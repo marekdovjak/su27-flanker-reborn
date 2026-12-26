@@ -535,6 +535,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
     }
     // The debriefing, as the original leaves its debrf.tmp after every flight.
     setup.debriefing = &files.debriefing;
+    setup.notes = news != nullptr ? news->notes : nullptr;
     // The joystick (app.md "The joystick"): the first one connected, unless the flight is scripted (a script is the
     // pilot: --keys, --controls-from, --press, --joystick), the window hidden (the tests') or the setting says off;
     // its calibration --joystick-calibration's, else the user's folder's joywin.ini, else the default one.
@@ -1970,7 +1971,15 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
         }
         debriefing = pathIn(user, "debrf.tmp");
     }
-    return writeFlightDebriefing(debriefing, files) && traced && recorded ? 0 : kExitFailed;
+    if (!writeFlightDebriefing(debriefing, files) || !traced || !recorded)
+    {
+        return kExitFailed;
+    }
+    if (news != nullptr)
+    {
+        news->debriefing = files.debriefing.bytes();
+    }
+    return 0;
 }
 
 } // namespace reborn::app

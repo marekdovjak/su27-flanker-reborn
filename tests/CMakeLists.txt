@@ -38,6 +38,8 @@ add_executable(reborn_unit_tests
   unit/data/MissionWriterTests.cpp
   unit/data/TrackWriterTests.cpp
   unit/data/MissionSummaryTests.cpp
+  unit/data/DebriefingSummaryTests.cpp
+  unit/data/DebriefingSummaryGameTests.cpp
   unit/data/MissionGameTests.cpp
   unit/menu/MissionListTests.cpp
   unit/menu/MenuTests.cpp
@@ -185,7 +187,7 @@ if(REBORN_GAME_DIR)
 endif()
 # The game's tracks are also compared with the reference traces when REBORN_TRACES_DIR names their folder.
 if(REBORN_TRACES_DIR)
-  set_property(SOURCE unit/data/MissionGameTests.cpp unit/sim/GroundGameTests.cpp unit/sim/HitsGameTests.cpp
+  set_property(SOURCE unit/data/MissionGameTests.cpp unit/data/DebriefingSummaryGameTests.cpp unit/sim/GroundGameTests.cpp unit/sim/HitsGameTests.cpp
     unit/scene/ReferenceFramesGameTests.cpp unit/scene/OverlayFramesGameTests.cpp unit/render/WorldDrawGameTests.cpp unit/scene/GroundMeshesGameTests.cpp
     APPEND PROPERTY
     COMPILE_DEFINITIONS "REBORN_TRACES_DIR_STRING=\"${REBORN_TRACES_DIR}\"")

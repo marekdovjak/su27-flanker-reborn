@@ -24,6 +24,12 @@
     <ClCompile Include="..\..\src\menu\SettingsPages.cpp">
       <Filter>src\menu</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\menu\DebriefingPage.h">
+      <Filter>src\menu</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\menu\DebriefingPage.cpp">
+      <Filter>src\menu</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\menu\Menu.h">
       <Filter>src\menu</Filter>
     </ClInclude>

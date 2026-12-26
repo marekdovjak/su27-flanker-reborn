@@ -44,8 +44,9 @@ here only while its proof holds; the defaults are the settings' (`app.md` "The s
 | The original's picture | - | classic flat and classic smooth at F12, during a flight | `verification.md` "The reference frames": classic flat's 3D world the same pixel for pixel in every reference frame |
 | Open source | - | MIT | `LICENSE` |
 
-What must be said beside the first video (0.1.0): no menu, no mission editor, no network game yet. Since 0.4.0 only the
-debriefing's screen and the models and the encyclopedia of the original's editor are missing.
+What must be said beside the first video (0.1.0): no menu, no mission editor, no network game yet. In 0.4.0 only the
+debriefing's screen and the models and the encyclopedia of the original's editor are missing; the debriefing's screen
+is built since.
 
 The limits of the proofs: the 144 Hz was measured on the desktop PC (`verification.md`). On the notebook (2026-12-25,
 Intel Iris Xe, `AEROS_D`'s first minute, fullscreen at 3072 x 1920 and 60 Hz, the defaults, other programs running):

@@ -655,6 +655,10 @@ uint32_t TargetMark::run(World& world)
                 record.mode == 1 ? world.playerSide : static_cast<uint8_t>((world.playerSide == 1 ? 1 : 0) + 1);
         }
         object->flags |= kObjectMarked;
+        if (world.debriefing != nullptr)
+        {
+            world.debriefing->marked(*object);
+        }
         if (world.networkRunning())
         {
             world.network->targetMarked(*object);

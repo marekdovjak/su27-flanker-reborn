@@ -14,6 +14,9 @@
 #include "app/Settings.h"
 #include "app/Start.h"
 #include "app/WindowFlight.h"
+#include "data/Debriefing.h"
+#include "data/GameText.h"
+#include "menu/DebriefingPage.h"
 #include "menu/Menu.h"
 #include "platform/Platform.h"
 #include "render/ui/UiPainter.h"
@@ -21,6 +24,7 @@
 #include <array>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string_view>
 #include <vector>
 
@@ -274,6 +278,12 @@ private:
             return 1;
         }
         FlightNews news;
+        menu_->setFlown(nullptr);
+        if (flown_ == nullptr)
+        {
+            flown_ = std::make_unique<menu::FlownFlight>();
+        }
+        news.notes = &flown_->notes;
         const int ended = runWindowFlight(flight, &display_, &news);
         if (ended != 0)
         {
@@ -285,7 +295,49 @@ private:
         {
             menu_->tell("The game is over", news.gameOver);
         }
+        if (ended == 0 && debrief(news.debriefing))
+        {
+            flown_->watched = !flight.play.empty();
+            flown_->network = flight.hosts || !flight.join.empty();
+            menu_->setFlown(flown_.get());
+        }
         return ended;
+    }
+
+    // The flight's debriefing put together for its page; false when there is none.
+    bool debrief(std::span<const uint8_t> file)
+    {
+        data::DebriefingReader reader;
+        if (!reader.open(file))
+        {
+            return false;
+        }
+        std::vector<data::DebriefingEvent> events(reader.eventCount());
+        for (size_t i = 0; i < events.size(); ++i)
+        {
+            events[i] = reader.event(i);
+        }
+        if (!namesRead_)
+        {
+            // The names are in the original's editor; without it the page says kinds by their numbers.
+            namesRead_ = true;
+            std::vector<uint8_t> exe;
+            std::string error;
+            if (!readWholeFile(pathIn(folders_.game, "SU27.EXE"), exe, error) ||
+                !data::readEditorObjects(exe, flown_->names))
+            {
+                log("The debriefing has no names of objects: " + (error.empty() ? "another SU27.EXE" : error));
+            }
+        }
+        flown_->summary.make(events, &flown_->notes, &flown_->names);
+        std::array<char, data::MissionSummary::kMaxTitle> title{};
+        const size_t length = data::gameTextToUtf8(reader.title(), data::GameTextLines::One, title);
+        flown_->title.clear();
+        flown_->title.add({title.data(), length});
+        log("Debriefing: " + std::to_string(events.size()) + " events, " +
+            std::to_string(flown_->summary.lines().size()) + " lines" +
+            (flown_->summary.leftOut() != 0 ? ", no room for " + std::to_string(flown_->summary.leftOut()) : ""));
+        return true;
     }
 
     // What the network's page says of this computer; the address typed there stays.
@@ -364,7 +416,13 @@ private:
         menu_->choose(index);
         if (track)
         {
-            return fly(flight, file);
+            const int ended = fly(flight, file);
+            // One watched from the page after its flight comes back there.
+            if (ended == 0 && menu_->page() != menu::MenuPage::After)
+            {
+                menu_->openAfterPlayed();
+            }
+            return ended;
         }
         keepLastMission(options_, {entry.place, std::string(entry.path())});
         // With the setting on the flight is recorded; its file is named here, so that the menu knows it.
@@ -1379,6 +1437,8 @@ private:
     GameFinder finder_;                    // on the network game's page
     std::unique_ptr<EditorWindow> editor_; // kept while its mission is flown
     menu::MenuPage editorFrom_ = menu::MenuPage::Start;
+    std::unique_ptr<menu::FlownFlight> flown_; // the last one, for its debriefing
+    bool namesRead_ = false;
     bool editing_ = false; // its page is shown, not the menu's
     bool touchPage_ = platform::touchDevice();
     bool reading_ = false;

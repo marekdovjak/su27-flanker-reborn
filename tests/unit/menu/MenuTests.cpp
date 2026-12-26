@@ -326,7 +326,7 @@ TEST_CASE("menu: after a flight")
     CHECK(action.what == MenuAction::What::Fly);
     CHECK(action.entry == 4);
     CHECK(p.says("DEBRIEFING"));
-    CHECK_FALSE(p.has("debriefing")); // grey: nothing behind it yet
+    CHECK_FALSE(p.has("debriefing")); // grey: the flight left none
 
     p.menu->setRecording(1);
     CHECK(p.says("Recorded as DAWN-1.TRK  \u00B7  2 min 05 s"));
@@ -344,6 +344,188 @@ TEST_CASE("menu: after a flight")
     p.menu->findChosen();
     p.send({});
     CHECK(p.menu->page() == MenuPage::Missions);
+}
+
+namespace
+{
+// A flight over Ukraine: a MiG-29 shot down, a house and a tank hit from the ground's side, then the player's end.
+struct Flown
+{
+    std::unique_ptr<menu::FlownFlight> flight = std::make_unique<menu::FlownFlight>();
+    std::vector<data::DebriefingEvent> events;
+
+    static constexpr uint32_t kStart = 16 * (6 * 3600 + 40 * 60); // 06:40
+
+    void name(uint16_t kind, std::string_view text, uint8_t places)
+    {
+        for (size_t i = 0; i < text.size(); ++i)
+        {
+            flight->names[kind].name[i] = text[i];
+        }
+        flight->names[kind].places = places;
+    }
+    void add(uint32_t second, int what, uint16_t side, uint16_t objectClass, uint16_t kind, uint16_t id, uint16_t value)
+    {
+        events.push_back({kStart + 16 * second, static_cast<uint16_t>(what), side, objectClass, kind, id, value});
+    }
+    explicit Flown(bool lost = true)
+    {
+        name(45, "MiG-29", data::kEditorAircraftKind | data::kEditorStanding);
+        name(24, "bridge", 0);
+        name(63, "R-73", 0);
+        name(70, "T-72 tank", data::kEditorStanding);
+        name(87, "shell", 0);
+        name(336, "Su-27 N 2", data::kEditorAircraftKind);
+        const int came = data::kDebriefAdded | data::kDebriefWithId;
+        const int gone = data::kDebriefHit | data::kDebriefWithId | data::kDebriefDestroyed;
+        add(0, came, 1, data::kDebriefPlayer, 68, 1, 1);
+        add(0, came, 2, data::kDebriefAiAircraft, 45, 2, 2);
+        add(60, came, 1, data::kDebriefMissile, 63, 10, 1);
+        add(70, gone, 2, data::kDebriefAiAircraft, 45, 2, 10);
+        add(80, came, 0, data::kDebriefShell, 87, 11, 1);
+        add(80, came, 0, data::kDebriefShell, 87, 12, 1);
+        add(81, data::kDebriefHitAround | data::kDebriefDestroyed | data::kDebriefMarked, 2, data::kDebriefGroundObject,
+            70, 0, 11);
+        add(81, data::kDebriefHitAround | data::kDebriefDamaged, 0, data::kDebriefGroundObject, 24, 0, 11);
+        if (lost)
+        {
+            add(90, came, 2, data::kDebriefAiAircraft, 336, 3, 3);
+            add(95, came, 2, data::kDebriefMissile, 63, 13, 3);
+            add(100, gone, 1, data::kDebriefPlayer, 68, 1, 13);
+            flight->notes.player = data::FlightNotes::Player::Lost;
+            flight->notes.moments[0] = {kStart + 16 * 101, data::FlightNotes::Happened::Ejected};
+            flight->notes.momentCount = 1;
+        }
+        flight->notes.start = kStart;
+        flight->notes.end = kStart + 16 * 185;
+        flight->notes.marks[0] = {40, 2};
+        flight->notes.marks[1] = {41, 2};
+        flight->notes.markCount = 2;
+        flight->title.add("Dawn patrol");
+        make();
+    }
+    void make()
+    {
+        flight->summary.make(events, &flight->notes, &flight->names);
+    }
+};
+} // namespace
+
+TEST_CASE("menu: the debriefing of a flight, and back where it was opened")
+{
+    Flown flown;
+    for (const bool phone : {false, true})
+    {
+        CAPTURE(phone);
+        const ui::Area area = phone ? ui::Area{2340.0f, 1080.0f, 3.0f} : ui::Area{};
+        Program p({true, phone, "1.2.3"}, area);
+        p.menu->choose(4);
+        p.menu->open(MenuPage::After);
+        p.menu->setFlown(flown.flight.get());
+        p.tap("debriefing");
+        CHECK(p.menu->page() == MenuPage::Debriefing);
+        CHECK(p.says("Shot down"));
+        CHECK(p.says("At 06:41:40 by R-73 from Su-27, Ukraine  \u00B7  Ejected"));
+        CHECK(p.says("Dawn patrol"));
+        CHECK(p.says("06:40:00 \u2013 06:43:05  \u00B7  3 min 05 s"));
+        CHECK(p.says("YOUR WEAPONS"));
+        CHECK(p.says("Destroyed MiG-29"));
+        CHECK(p.says("Gun"));
+        CHECK_FALSE(p.says("Shell"));
+        if (phone)
+        {
+            p.go(ui::Direction::Right);
+        }
+        CHECK(p.says("Ground units"));
+        CHECK(p.says("Mission targets"));
+        CHECK(p.says("1 of 2"));
+        CHECK(p.says("No side"));
+        if (phone)
+        {
+            CHECK_FALSE(p.has("course"));
+            p.go(ui::Direction::Right);
+        }
+        CHECK(p.says("06:41:00"));
+        CHECK(p.says("\u00D7 2"));
+        CHECK(p.says("T-72 tank, Bridge"));
+        CHECK(p.says("1 destroyed, 1 damaged"));
+        p.key(Kind::Back);
+        CHECK(p.menu->page() == MenuPage::After);
+        CHECK(p.ui.focused("debriefing"));
+        CHECK(p.says("FLY AGAIN"));
+    }
+
+    // From the editor's flight and from a recording: the page after them stays theirs.
+    Program p;
+    p.menu->openAfterEdited("My work");
+    p.menu->setFlown(flown.flight.get());
+    p.tap("debriefing");
+    p.tap("back");
+    CHECK(p.says("My work"));
+    CHECK(p.has("to-editor"));
+    p.menu->choose(2);
+    p.menu->openAfterPlayed();
+    CHECK(p.says("The recording has ended"));
+    CHECK(p.says("Air show"));
+    CHECK_FALSE(p.has("watch"));
+    flown.flight->watched = true;
+    // Two of one name, of two sides: told together.
+    flown.add(150, data::kDebriefAdded | data::kDebriefWithId, 1, data::kDebriefMissile, 63, 20, 1);
+    flown.add(155, data::kDebriefHit | data::kDebriefWithId | data::kDebriefDestroyed, 3, data::kDebriefAiAircraft, 45,
+              30, 20);
+    flown.make();
+    p.tap("debriefing");
+    CHECK(p.says("THE PILOT\u2019S WEAPONS"));
+    CHECK(p.says("Destroyed 2 \u00D7 MiG-29"));
+    CHECK_FALSE(p.says("You"));
+    p.tap("back");
+    const MenuAction again = p.tap("again");
+    CHECK(again.what == MenuAction::What::Fly);
+    CHECK(again.entry == 2);
+    p.tap("to-recordings");
+    CHECK(p.menu->page() == MenuPage::Recordings);
+}
+
+TEST_CASE("menu: the debriefing of a network game, the other player by the name")
+{
+    Flown flown;
+    data::FlightNotes& notes = flown.flight->notes;
+    notes.names[0].id = 3;
+    notes.names[0].length = 5;
+    notes.names[0].letters = {'B', 'R', 'A', 'V', 'O'};
+    notes.nameCount = 1;
+    flown.make();
+    Program p;
+    p.menu->open(MenuPage::Network);
+    CHECK_FALSE(p.has("debriefing"));
+    p.menu->setFlown(flown.flight.get());
+    CHECK_FALSE(p.has("debriefing")); // the flight flown last was not one
+    flown.flight->network = true;
+    p.tap("debriefing");
+    CHECK(p.says("by R-73 from BRAVO, Ukraine"));
+    CHECK(p.says("Su-27, Ukraine")); // under the name in the course
+    p.key(Kind::Back);
+    CHECK(p.menu->page() == MenuPage::Network);
+}
+
+TEST_CASE("menu: a debriefing with nothing in it")
+{
+    Flown flown(false);
+    flown.events.resize(2);
+    flown.flight->notes.markCount = 0;
+    flown.flight->notes.player = data::FlightNotes::Player::OnTheGround;
+    flown.make();
+    Program p;
+    p.menu->choose(4);
+    p.menu->open(MenuPage::After);
+    p.menu->setFlown(flown.flight.get());
+    p.tap("debriefing");
+    CHECK(p.says("On the ground"));
+    CHECK(p.says("None used"));
+    CHECK(p.says("LOSSES"));
+    CHECK(p.says("Nothing happened"));
+    p.key(Kind::Press); // the keys are on Back
+    CHECK(p.menu->page() == MenuPage::After);
 }
 
 TEST_CASE("menu: an address of a network game")
@@ -613,6 +795,27 @@ TEST_CASE("menu: every page fits its windows")
             CHECK(box.bottom() <= p.ui.height() + 0.1f);
             CHECK(box.h >= ui::Ui::kFinger);
         }
+        const Flown flown;
+        p.menu->setFlown(flown.flight.get());
+        p.tap("debriefing");
+        p.send({});
+        float below = 0.0f;
+        const bool phone = area.height / area.scale < Menu::kPhoneHigh; // its parts one at a time: the next test
+        for (const std::string_view name : {"back", "weapons", "losses", "course"})
+        {
+            CAPTURE(std::string(name));
+            if (phone && (name == "losses" || name == "course"))
+            {
+                continue;
+            }
+            ui::Box box;
+            REQUIRE(p.ui.find(name, box));
+            CHECK(box.y >= below); // under each other, the course beside them
+            below = name == "losses" ? 0.0f : box.bottom();
+            CHECK(box.right() <= p.ui.width() + 0.1f);
+            CHECK(box.bottom() <= p.ui.height() + 0.1f);
+            CHECK(box.h >= ui::Ui::kFinger);
+        }
     }
 }
 
@@ -702,7 +905,17 @@ TEST_CASE("menu: on a phone, one column, the chosen one on a page of its own")
         p.menu->choose(4);
         p.menu->setRecording(1);
         p.menu->open(MenuPage::After);
-        fits({"again", "to-missions", "watch"});
+        const Flown flown;
+        p.menu->setFlown(flown.flight.get());
+        fits({"again", "to-missions", "watch", "debriefing"});
+        p.tap("debriefing");
+        fits({"back", "part", "weapons"});
+        p.ui.focus("part");
+        p.go(ui::Direction::Right);
+        fits({"back", "part", "losses"});
+        p.go(ui::Direction::Right);
+        fits({"back", "part", "course"});
+        p.tap("back");
         p.menu->tell("A long story", std::string(3000, 'x') + " " + std::string(900, 'y'));
         fits({"ok"});
     }

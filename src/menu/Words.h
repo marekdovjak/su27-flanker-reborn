@@ -64,4 +64,9 @@ private:
     size_t size_ = 0;
 };
 
+// "06:40"
+Words<8> timeOfDay(uint32_t minute);
+// "24 min 10 s", "1 h 02 min"
+Words<24> duration(uint32_t seconds);
+
 } // namespace reborn::menu

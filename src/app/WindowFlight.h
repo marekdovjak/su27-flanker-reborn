@@ -4,10 +4,13 @@
 #pragma once
 
 #include "app/CommandLine.h"
+#include "data/FlightNotes.h"
 #include "data/ProgramSettings.h"
 #include "platform/Platform.h"
 
+#include <cstdint>
 #include <string>
+#include <vector>
 
 namespace reborn::app
 {
@@ -22,6 +25,10 @@ struct FlightNews
 {
     bool began = false;   // the world stood and, in a network game, the other side was there
     std::string gameOver; // a network game the host or the network ended: why; empty when the player ended it
+    // For the debriefing's page: the file as it was written (empty: none was), and what the flight keeps beside it,
+    // when the menu gives it room.
+    std::vector<uint8_t> debriefing;
+    data::FlightNotes* notes = nullptr;
 };
 
 // The flight of the options in a window; the exit code (0 flown, 1 a file, the game's data, the window or GL that

@@ -138,6 +138,15 @@
     <ClCompile Include="..\..\src\data\Debriefing.cpp">
       <Filter>src\data</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\data\DebriefingSummary.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\DebriefingSummary.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\FlightNotes.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\src\data\TrackSteps.h">
       <Filter>src\data</Filter>
     </ClInclude>
