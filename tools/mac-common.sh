@@ -4,10 +4,14 @@
 read -r -a ssh_options <<< "${REBORN_MAC_SSH:-}"
 ssh_() { ssh -o BatchMode=yes -o ConnectTimeout=10 "${ssh_options[@]}" "$host" "$@"; }
 
-# send_tree FOLDER: the repository's files (tracked and changed, not ignored) into ~/FOLDER on the Mac, made anew.
+# send_tree FOLDER: the repository's files (tracked and changed, not ignored) into ~/FOLDER on the Mac, those no longer
+# here deleted there. A file whose content is another gets the time it came, the others keep theirs: with this machine's
+# times a file changed before the Mac's last build of another branch would count as built, and the program would be
+# linked of objects that do not fit together (2026-12-26: it fell at its start on the iPad).
 send_tree() {
     git ls-files -z --cached --others --exclude-standard | tar c --null -T - |
-        ssh_ "rm -rf ~/$1 && mkdir -p ~/$1 && tar x -C ~/$1"
+        ssh_ "set -e; mkdir -p ~/$1; new=\$(mktemp -d ~/reborn-check/sent.XXXXXX); tar x -C \"\$new\"; \
+              rsync -rlpc --delete \"\$new/\" ~/$1/; rm -rf \"\$new\""
 }
 
 # send_sdl BUILD: SDL3's archive from this machine's own build to where CMake looks for it in ~/BUILD before it would

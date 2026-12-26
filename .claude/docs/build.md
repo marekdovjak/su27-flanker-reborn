@@ -89,7 +89,8 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
   `tools/package/third-party.sh` the licences.
 - `tools/check-linux.sh` — the portable libraries and their tests built and run on Linux with GCC or Clang.
 - `tools/check-mac.sh` — everything, the app too, on a Mac over SSH with Apple Clang; `tools/mac-common.sh` — what it
-  shares with `tools/package-mac.sh` (the way to the Mac, the tree and SDL3's archive sent there).
+  shares with `tools/package-mac.sh` (the way to the Mac, the tree and SDL3's archive sent there; only a
+  file whose content changed gets a new time, so that what is built there is always built of what was sent).
 - `tools/android/` — Android ("Building for Android"): `check.sh` (the libraries and their tests built and run in the
   emulator), `app.sh` (the application built, packed, installed and started), `emulator.sh` (this project's own virtual
   devices), `package.py` (a package put together without Gradle),
