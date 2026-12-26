@@ -393,8 +393,8 @@ one folder of the same name with four files and nothing else (checked: nothing o
   libraries of Windows' own from the script's fixed list (a new one of Windows is added there by hand).
 - `README.txt` from `tools/package/README.txt` by `tools/package/readme.sh` (`@VERSION@` the version, the lines
   between `@if windows` or `@if mac` and `@end` that platform's alone; plain ASCII, at most 80 columns, checked):
-  what the player needs, the start, the keys, the settings, what is not there yet. Its facts are the
-  program's: a change of a key, a setting or the start (`app.md`) changes it too.
+  what the player needs, the start, the menu, the keys, the settings, what is not there yet. Its facts are the
+  program's: a change of a key, a setting, the menu (`menu.md`) or the start (`app.md`) changes it too.
 - `LICENSE.txt`, the repository's; `THIRD-PARTY.txt`, the licences of what is linked in, taken from SDL3's source of
   the build: SDL's own and those of the code inside it (HIDAPI, yuv2rgb, fdlibm, stb_image).
   One that is not found fails it.
