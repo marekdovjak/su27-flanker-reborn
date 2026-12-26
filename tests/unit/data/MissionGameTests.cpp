@@ -403,12 +403,24 @@ TEST_CASE("mission (game): the summary of every mission and track, the four dama
     size_t untitled = 0;
     size_t nobody = 0;
     size_t missions = 0;
+    size_t together = 0;
+    size_t against = 0;
     for (const std::filesystem::path& path : gameFiles(".MIS"))
     {
         INFO(path.string());
         const std::optional<std::vector<uint8_t>> bytes = readFile(path);
         REQUIRE(bytes.has_value());
         const MissionSummary summary = summariseMission(*bytes, MissionFileKind::Mission);
+        if (summary.joinable)
+        {
+            // The game names its missions for two by it: NC_ the players together, NO_ one against the other.
+            const std::string start = upper(path.stem().string()).substr(0, 3);
+            CHECK((start != "NC_" || !summary.against()));
+            CHECK((start != "NO_" || summary.against()));
+            MESSAGE(path.filename().string(), ": ", missionSideName(summary.side), " and ",
+                    missionSideName(summary.otherSide), ", ", summary.title());
+            (summary.against() ? against : together) += 1;
+        }
         const std::string name = upper(path.stem().string());
         const bool known = upper(path.parent_path().filename().string()) == "HMASP" &&
                            (name == "MISSION4" || name == "MISSION5" || name == "POWERUP" || name == "WARMUP");
@@ -434,5 +446,6 @@ TEST_CASE("mission (game): the summary of every mission and track, the four dama
         ++tracks;
     }
     MESSAGE(missions, " missions: ", damaged, " damaged, ", untitled, " without a title, ", nobody,
-            " in which nobody is the player; ", tracks, " tracks, the longest ", longest / 16, " s");
+            " in which nobody is the player, for two ", together, " together and ", against, " against each other; ",
+            tracks, " tracks, the longest ", longest / 16, " s");
 }

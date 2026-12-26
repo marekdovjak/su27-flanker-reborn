@@ -12,7 +12,7 @@ of its own) when it comes. What was learned goes into `.claude/docs`, never here
     "Performance"); every other platform has them.
   - A run on an N8 (Symbian Anna) once Marek has the phone; B leaving out of system code; A on Linux, without the VM.
   - EKA2L1's stall while the demo-track player runs (`player.md`).
-- **M6h, to be judged first** (Marek, 2026-12-20: whether it is done at all): the world's rate, the player and the world
+- **M6h, put off** (Marek, 2026-12-26; an idea, nothing is built until he says): the world's rate, the player and the world
   at 128+128 or 256+256 steps a second, every quantity a step scaled to the step's length (`sim.md` "The rates"), the
   original's 128+16 the default, a gate of its own (no recordings of the original at those rates).
   Also a key that switches the simulation's style during a flight (Marek, 2026-12-20): at a step's boundary, the

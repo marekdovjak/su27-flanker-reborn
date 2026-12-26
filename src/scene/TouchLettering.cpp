@@ -102,6 +102,30 @@ const char* drawing(char c)
         return "2626";
     case ':':
         return "2222 2525";
+    case ',':
+        return "2516";
+    case '\'':
+        return "2021";
+    case '!':
+        return "2024 2626";
+    case '?':
+        return "01103041422324 2626";
+    case '_':
+        return "0646";
+    case '=':
+        return "0242 0444";
+    case '*':
+        return "2125 0244 0442";
+    case '#':
+        return "1115 3135 0242 0444";
+    case '(':
+    case '[':
+        return "30212536";
+    case ')':
+    case ']':
+        return "10212516";
+    case '<':
+        return "311335";
     case '>':
         return "113315";
     case kTouchSignMenu:

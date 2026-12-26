@@ -245,6 +245,11 @@ size_t Session::others() const
     return count;
 }
 
+bool Session::flies(uint8_t player) const
+{
+    return isHost_ && transport_.active(player) && feeds_[slotOf(player)] == Feed::Fed;
+}
+
 bool Session::otherPlayersGroup(const data::Mission& mission, data::MissionFlightGroup& group)
 {
     data::MissionRecordCursor records = mission.records();

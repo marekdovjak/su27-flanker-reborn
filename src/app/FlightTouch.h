@@ -46,6 +46,10 @@ bool playerStartsInAir(std::span<const uint8_t> mission);
 // The same of the player's own flight group.
 bool startsInAir(const data::MissionFlightGroup& group);
 
+// The window's area for what is drawn over the picture: its size, a point's pixels, the edges the system keeps.
+// `hidden`: it lies on no display, a pixel a point and no edges.
+scene::TouchArea touchArea(const platform::Window& window, bool hidden);
+
 class FlightTouch
 {
 public:
@@ -55,6 +59,11 @@ public:
     bool on() const
     {
         return on_;
+    }
+    // Where the controls lie; null without them.
+    const scene::TouchLayout* layout() const
+    {
+        return on_ ? &controls_.layout() : nullptr;
     }
 
     // The virtual joystick the fingers move, and its readings under a real one's.

@@ -273,8 +273,8 @@ flies them and comes back to the editor; the original opens and flies what was s
     *Check*: a mission made new here opened and flown by the original; the same change made in both editors, the files
     compared.
 17. **The other objects and the mission**: air defence, ships, radars, still objects, target marks; the time and the
-    day, the side, the title, the briefing, the weather, the failures, the skills and the toughness. A mission locked
-    by a password: by what step 12 finds. *Check*: as step 16's, each kind once.
+    day, the side, the title, the briefing, the weather, the failures, the skills and the toughness. A classified
+    mission is opened and changed as any other, its class and password kept as they are (Marek, 2026-12-26). *Check*: as step 16's, each kind once.
 18. **The debriefing; the models and the encyclopedia**: `debrf.tmp`'s events after a flight (`debriefing.md`): the
     losses, the hits, by side and in time; in the editor and the menu an object's model turned by a finger, with
     `TECH.DAT`'s text read from the player's file. *Files*: `src/menu/`, `src/data/` (a reader of `TECH.DAT`),

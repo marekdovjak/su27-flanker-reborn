@@ -362,6 +362,7 @@ TEST_CASE("menu: a network game hosted, only missions for two offered")
     Program p;
     data::MissionSummary two = summary(data::MissionFileKind::Mission, "Two against two", 600, 1);
     two.joinable = true;
+    two.otherSide = 1;
     p.list.setSummary(4, two);
     p.menu->listChanged();
     p.menu->setNetwork("192.168.1.7", "", "EAGLE");
@@ -373,6 +374,16 @@ TEST_CASE("menu: a network game hosted, only missions for two offered")
     CHECK(p.menu->page() == MenuPage::Host);
     CHECK(p.says("Two against two"));
     CHECK_FALSE(p.says("Free flight"));
+    // How they fly: by the sides of their groups.
+    CHECK(p.says("Together"));
+    CHECK(p.says("You both fly for Russia"));
+    CHECK_FALSE(p.says("Against each other"));
+    two.otherSide = 2;
+    p.list.setSummary(4, two);
+    p.send({});
+    CHECK(p.says("Against each other"));
+    CHECK(p.says("You fly for Russia, the other player for Ukraine"));
+    CHECK_FALSE(p.says("Together"));
     REQUIRE(p.list.shown().size() == 1);
     p.menu->choose(5); // the missions' own page keeps its choice apart
     CHECK(p.menu->chosen() != 5);

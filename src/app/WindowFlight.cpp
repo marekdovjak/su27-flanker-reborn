@@ -11,6 +11,7 @@
 #include "app/FlightTouch.h"
 #include "app/FlightVideo.h"
 #include "app/FrameTimesFile.h"
+#include "app/HostNotice.h"
 #include "app/ModernPictures.h"
 #include "app/NetGame.h"
 #include "app/NumpadByAlt.h"
@@ -622,6 +623,12 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
         netGame.play(player);
         setup.network = &netGame.session();
     }
+    // Who is there, told to the host over the picture.
+    HostNotice notice;
+    if (options.hosts)
+    {
+        notice.start(netGame.session(), options.hiddenWindow);
+    }
     const bool inAir = setup.joined != nullptr ? startsInAir(setup.joined->group) : playerStartsInAir(files.bytes);
     // The controls for fingers (touch.md): a joystick of their own under a real one's readings.
     FlightTouch touch;
@@ -734,6 +741,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
         render::modern::ModernRenderer& modern;
         GpuTimer& gpuTimer;
         FlightTouch& touch;
+        HostNotice& notice;
         bool there = true;
 
         void giveBack()
@@ -745,6 +753,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
             there = false;
             gpuTimer.destroy();
             touch.destroyPainter();
+            notice.destroyPainter();
             modern.destroy();
             if (keepsWindow)
             {
@@ -759,7 +768,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
         {
             giveBack();
         }
-    } made{display, shared != nullptr, modern, gpuTimer, touch};
+    } made{display, shared != nullptr, modern, gpuTimer, touch, notice};
     const uint32_t displayClock = options.displayClock;
     // The renderers in the window's context, from what the flight holds; false logged.
     const auto makePictures = [&]()
@@ -770,7 +779,8 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
             platform::log((std::string("The modern renderer cannot be made: ") + glLog.data()).c_str());
             return false;
         }
-        if (!display.makeSmooth() || (touch.on() && !touch.makePainter(display.gl)))
+        if (!display.makeSmooth() || (touch.on() && !touch.makePainter(display.gl)) ||
+            (notice.on() && !notice.makePainter(display.gl)))
         {
             return false;
         }
@@ -1229,6 +1239,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
             const bool timed = gpuTimer.on();
             gpuTimer.destroy();
             touch.destroyPainter();
+            notice.destroyPainter();
             modern.destroy();
             if (!display.renew(true) || !makePictures())
             {
@@ -1596,6 +1607,8 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
                 reportUs += platform::microseconds() - start;
             }
         }
+        notice.refresh(display.window, world, static_cast<uint32_t>(refreshUs / 1000));
+        notice.draw(width, height, touch.layout()); // under an open list of the controls
         touch.draw(width, height);
         if (gpuMeasured)
         {
@@ -1728,9 +1741,9 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
     if (!capture.empty() && frames > 0 && !failed)
     {
         std::string error;
-        if (touch.on())
+        if (touch.on() || notice.on())
         {
-            // The window's whole picture with the controls over it, drawn once more.
+            // The window's whole picture with what lies over it (the controls, the host's notice), drawn once more.
             int32_t width = 0;
             int32_t height = 0;
             display.window.pixelSize(width, height);
@@ -1746,6 +1759,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
             {
                 display.smooth.present(width, height, classicFit);
             }
+            notice.draw(width, height, touch.layout());
             touch.draw(width, height);
             const std::vector<uint8_t> rgba = readWindowPicture(display.gl, width, height);
             if (rgba.empty())
@@ -1761,8 +1775,9 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
             else
             {
                 platform::log(("Wrote " + capture + ": the window's picture of step " +
-                               std::to_string(pictures.step()) + " with the touch controls, " + std::to_string(width) +
-                               " x " + std::to_string(height))
+                               std::to_string(pictures.step()) +
+                               (touch.on() ? " with the touch controls, " : " with the host's notice, ") +
+                               std::to_string(width) + " x " + std::to_string(height))
                                   .c_str());
             }
         }

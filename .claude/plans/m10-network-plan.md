@@ -20,10 +20,12 @@ _Last updated: 2026-12-26_
 - **Packets without sense** (2026-12-26): a test of the session with spoiled and made-up content, also under GCC's
   sanitizers and in a Debug build; what it found is refused now (`network.md` "What is not believed").
 - **Step 8 done** (2026-12-26): the original hosts and joins, hits count both ways, the debriefings agree step by step.
+- **Step 11 done** (2026-12-26): the host is told who is there, in every view and renderer (`network.md` "Who is there");
+  the missions to be hosted say "Together" or "Against each other" (`menu.md`).
 
 ## Decided
 
-- **The original's protocol is the base** (recommended, Marek to confirm): over UDP, without IPX. What this program
+- **The original's protocol is the base** (built and released so in 0.3.0): over UDP, without IPX. What this program
   adds later goes into control messages the original walks past, so both stay able to play together.
 - **No server, nothing paid.** The game is for one home network; over the internet not for now (Marek, 2026-12-25). An idea
   for later, not decided: Bluetooth before the internet (Marek, 2026-12-25), as another carrier behind
@@ -55,6 +57,11 @@ _Last updated: 2026-12-26_
    see each other at the same places over a minute; a hit both ways.
 9. **The recorded network game** played (`F=12`). *Check*: a game of step 5 recorded and played: the same states.
 10. **Marek**, by hand (nobody has flown it with a stick or fingers yet): "The flights by hand" below.
+11. **Who is there** (Marek, 2026-12-26). In the flight the host sees that a player is waited for, and a short message
+    when one joins or leaves; the picture alone, no step of the simulation and no recording changes. In the missions'
+    list for hosting each mission says whether the players fly together or against each other, by the sides of their
+    groups. *Check*: two flights in one test, joined and left; the list over the game's missions; pictures of both on
+    the PC and at the phone's size.
 
 ## The flights by hand
 
@@ -69,13 +76,13 @@ game's.
 
 | Where | Press | See |
 |---|---|---|
-| Windows | NETWORK GAME; write down the address under "Your address, for the other player"; CHOOSE A MISSION, "Wingmen Gun Fight", HOST | the flight begins at once, in the air; nothing says that the host waits. Windows asks about the network the first time: allow it for the kind yours is, a home Wi-Fi is often "public" |
+| Windows | NETWORK GAME; write down the address under "Your address, for the other player"; CHOOSE A MISSION, "Wingmen Gun Fight", HOST | the flight begins at once, in the air; "WAITING FOR A PLAYER" at the left at the top. Windows asks about the network the first time: allow it for the kind yours is, a home Wi-Fi is often "public" |
 | Mac | NETWORK GAME, the address into the field under JOIN A GAME, JOIN | "Looking for the host" (30 s at most), then the flight, about 1.5 km from the host's aircraft. macOS may ask about the local network: allow it |
 | both | F2, again F2 for the next aircraft (Mac: Command+2) | the other player's Su-27 with its callsign in the line below; it flies smoothly |
 | one | G (the gear), B (the air brake), C and Space (the gun) | the same on the other's screen |
 | Windows | another window in front for half a minute | on the Mac that aircraft flies on |
-| Mac | Escape | the Mac is on the page NETWORK GAME again; Windows flies on without that aircraft |
-| Mac | JOIN again (the address is still there) | back in the same flight |
+| Mac | Escape | the Mac is on the page NETWORK GAME again; Windows flies on without that aircraft and says for 6 s who left |
+| Mac | JOIN again (the address is still there) | back in the same flight; Windows says for 6 s who joined |
 | Windows | Escape | the Mac's flight ends too and its page NETWORK GAME comes with the message "The game is over": the other player has quit the mission |
 
 **2. Against each other, the Mac hosts**

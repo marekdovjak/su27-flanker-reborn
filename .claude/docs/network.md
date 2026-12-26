@@ -7,7 +7,8 @@ original *Su-27 Flanker SCE 1.5* as any of them. The protocol is the original's 
 
 There is no server. One of the players is the **host**: it holds the mission and simulates the computer's aircraft and
 the ground units; every other player joins it by its address. Each computer simulates its own objects and sends their
-states; what the others simulate it shows from the states it receives, run on by the time they were on their way.
+states; what the others simulate it shows from the states it receives, run on by the time they were on their way. In its
+flight the host is told who is there ("Who is there").
 
 State: the transport, the socket, the session, the simulation's side and the start are built, tested by two flights in
 one program over a network the test makes and by two programs on one computer; with the original as the host and as the
@@ -29,6 +30,9 @@ and the track's files (`mission.md`), a hit and its damage (`weapons.md`), the s
 - `src/net/Transport.h`, `src/net/Transport.cpp` — the players' table, joining and leaving, the delivery.
 - `src/net/Session.h`, `src/net/Session.cpp` — the session: a joiner fed by the host, the items of the packets read and
   written, the clock, who leaves.
+- `src/net/PlayersNews.h`, `src/net/PlayersNews.cpp` — what the host is told of the others; `src/scene/Notice.h`,
+  `src/scene/Notice.cpp` — where the words lie and their shapes; `src/app/HostNotice.h`, `src/app/HostNotice.cpp` —
+  both in a window's flight.
 - `src/net/ObjectStates.h`, `src/net/ObjectStates.cpp` — an object's state into bytes and back, a new object from one.
 - `src/sim/NetworkGame.h` — what the world tells and asks (the session is it); `src/sim/RemoteAircraft.h`,
   `src/sim/RemoteAircraft.cpp` — another computer's aircraft.
@@ -250,6 +254,33 @@ as this computer's own object without being sent.
 host's next word before its window opens. A flight left with Ctrl+Q tells the others; the host's leaving ends their
 flights ("The other player has quit the mission."); the menu shows the reason (`menu.md` "The network game").
 
+## Who is there
+
+The original's host sees nothing of who comes. This program's has a line over its flight's picture (Marek,
+2026-12-26), in every view and with every renderer:
+
+- **"WAITING FOR A PLAYER"** as long as nobody flies with it: from the start, and again after the last one left. One
+  who is still being fed the mission does not count yet.
+- **"BRAVO JOINED"** for 6 s once that player flies, **"BRAVO LEFT"** for 6 s when it left or went silent; at the least 2 s
+  each when more of them wait. Both go to the log too ("The network game: BRAVO joined"). The callsign is the one its
+  aircraft comes with, an original's too; without one after 3 s it is "A PLAYER".
+
+`PlayersNews::look` reads the session and the world before each picture and changes nothing in them: no packet is sent
+for it, no step and no recording is another (**verified** by the test below: the same flight looked at and not). Those who
+join have no such line, nor has a recorded game played.
+
+**Where it lies** (`noticeBox`): with the touch controls in their top row, between the menu's button and the next one;
+on a tablet whose row is too narrow under the menu's button, over the systems' block, and where there is no room either the letters
+are smaller. Without them in the left upper corner, under the three boxes of the radio (`scene.md`). It is drawn as the
+touch controls are and before them (`touch.md` "The picture"), so an open list lies over it, a finger on it does what it
+does beside it, and the report key's pictures are without it. The mirrors (with the head turned to them too), the map's
+clock and F11's lie elsewhere (looked at in pictures of each).
+
+**Traps**: the callsign in the game's own `su27.ini` may be empty, so a test or a flight that expects a name gives one
+(`--callsign`). `--capture` takes the last picture: with `--frames` beyond the 6 s after a join the words are gone. A
+relative path of `--capture` is taken from the user's folder. A mission's groups that wait for a player are not all
+Su-27s: only those take one, so the other's side is read from the first of them.
+
 ## A recorded network game
 
 The version `F=12`, the number of the player who recorded (32 bits), then an `FM15` mission and its step records
@@ -320,6 +351,9 @@ What the systems do:
   program over the made network: each player where the other sees it, the clocks together; the same with a tenth of the
   datagrams lost and up to 100 ms late; a shell that hits counted at both, each way, until the aircraft falls; a player
   who leaves and comes again; the host leaving; a mission without a place for a second player.
+- The same file: what the host is told (waited for, joined, left, both in a row), each step the same as in the flight
+  nobody looks at. `tests/unit/scene/TouchControlsTests.cpp`, "notice": its place on thirteen windows, over no
+  control, not over the HUD, the letters' height.
 - `tests/unit/net/SessionGameTests.cpp` also records both players' flights over a late network (`NO_A2A6.MIS`, 25 s, with
   launches and hits, the guest leaves) and plays each at the same frame times: every object the same after every step.
 - `tests/unit/net/NonsenseGameTests.cpp` (the desktop, with the game): the same two flights with packets spoiled on
@@ -329,7 +363,7 @@ What the systems do:
   `REBORN_NONSENSE_ROUNDS` (how many rounds of each) and `REBORN_NONSENSE_FIRST` (the first round's number, a round told by
   a failure again) for longer runs.
 - `tests/tools/NetworkFlights.cmake` (`app-window-network`, with the game): two programs, the host at 127.0.0.1 and one
-  who joins at 127.0.0.2 (on a Mac, which has 127.0.0.1 alone, at the same address), both hidden: the one leaves and the host flies on; the host leaves and the other is told and
+  who joins at 127.0.0.2 (on a Mac, which has 127.0.0.1 alone, at the same address), both hidden: the one leaves and the host flies on, both told in its log; the host leaves and the other is told and
   ends; both flights recorded, each track played without a window to its end. Then once more
   from two menus: the mission chosen, the address typed, both back on the menu's page;
   once more with the host leaving first, and with an address the host cannot have: each menu's message.

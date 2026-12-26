@@ -50,7 +50,8 @@ endfunction()
 
 fly(NO_A2A1.MIS 900 200)
 expect("this computer is the host" "joining the host at 127.0.0.1" "Flew NO_A2A1.MIS" "Flew the host's mission"
-  "Ended after 900 pictures" "Ended after 200 pictures")
+  "Ended after 900 pictures" "Ended after 200 pictures" "The network game: BRAVO joined"
+  "The network game: BRAVO left")
 if(log MATCHES "has quit the mission|not heard any more")
   message(FATAL_ERROR "The one who joined ended by itself, not with the host")
 endif()
