@@ -47,8 +47,7 @@ _Last updated: 2026-12-26_
   flight", `editor.md`). The rules change nothing in the 650 flights of the game's missions.
 - **17 done but for the original** (2026-12-26): units, objects, targets, the time and the rules, the failures, the
   weather, the briefing (`mission-editor.md` "Units, objects and targets", "The mission itself").
-- **18 and 19 not begun** (2026-12-26). The players' texts of 16 and 17 wait for the next release: `README.md` and the
-  page still say what 0.3.0 can do, `tools/package/README.txt` has the new text; pictures of the editor are to be made.
+- **18 and 19 not begun** (2026-12-26). The readme and the page have 16 and 17 with 0.4.0, with two pictures (`video.md`).
 - **Open**: a mission saved here opened and flown by the original, and the same change made in both editors (they need
   the original run); the editor on a real iPad and on Android; a question before the old recording behind a mission is
   lost (now the mission's panel says it); values that take their time by single presses, such as a start an hour later.

@@ -95,6 +95,7 @@ footer .in{padding:30px max(5vw,16px);max-width:calc(1160px + 10vw)}
 <a href="#top">su27-flanker-reborn</a>
 <a href="#video">Video</a>
 <a href="#pictures">Pictures</a>
+<a href="#editor">Editor</a>
 <a href="#fly">Fly it</a>
 <a href="https://github.com/marekdovjak/su27-flanker-reborn">GitHub</a>
 </div></nav>
@@ -128,10 +129,10 @@ footer .in{padding:30px max(5vw,16px);max-width:calc(1160px + 10vw)}
 <li><h3>A sharp cockpit</h3><p>The HUD, the needles and the texts at any size, the mirrors at the window's resolution.</p></li>
 <li><h3>The outside view by the mouse</h3><p>It turns and zooms smoothly, by the keys too. The original's moves in steps.</p></li>
 <li><h3>With others on a home network</h3><p>One mission flown by several players, together or against each other. One of them may even fly the original game.</p></li>
-<li><h3>A mission changed on the map</h3><p>The first part of a mission editor: flights, units and routes moved, copied and deleted, the mission saved as your own and flown at once.</p></li>
+<li><h3>A mission of your own on the map</h3><p>The mission editor: flights put on the map with their route, aircraft, weapons and fuel; air defence, ships and targets; the time, the weather and the briefing; everything moved, copied and deleted, the mission saved as your own and flown at once.</p></li>
 <li><h3>No emulator, no patched game</h3><p>A program for Windows 11 and for the Mac, with a joystick or a gamepad. The game's files are only read.</p></li>
 </ul>
-<p class="note">Not there yet: the rest of the mission editor (new flights and units, their values changed) and a screen for the debriefing.</p>
+<p class="note">Not there yet: a screen for the debriefing, and the models and the encyclopedia of the original's editor.</p>
 </div></section>
 
 <section class="band deep" id="pictures"><div class="in">
@@ -149,7 +150,16 @@ footer .in{padding:30px max(5vw,16px);max-width:calc(1160px + 10vw)}
 <p class="note">It flies on an iPad and an iPhone too. There is nothing to download for them: you <a href="https://github.com/marekdovjak/su27-flanker-reborn#on-an-ipad-or-an-iphone">build it yourself</a> on a Mac.</p>
 </div></section>
 
-<section class="band" id="fly"><div class="in">
+<section class="band" id="editor"><div class="in">
+<h2>Make your own mission</h2>
+<div class="pics">
+<figure><img src="pictures/editor-route.png" width="1600" height="900" loading="lazy" alt="The mission editor: a flight's route from its airfield over the Crimea and back, air defence, ships and another flight on the map"><figcaption>A flight's route from its airfield and back, air defence, ships and another flight</figcaption></figure>
+<figure><img src="pictures/editor-weapons.png" width="1600" height="900" loading="lazy" alt="The mission editor near an airfield: the weapons and the fuel of the flight on its runway"><figcaption>The weapons and the fuel of the flight on its runway</figcaption></figure>
+</div>
+<p class="note">A new mission, or a copy of one of the game's. FLY takes you straight into it and back to the editor.</p>
+</div></section>
+
+<section class="band deep" id="fly"><div class="in">
 <h2>Fly it</h2>
 <div class="two">
 <div>
@@ -157,7 +167,7 @@ footer .in{padding:30px max(5vw,16px);max-width:calc(1160px + 10vw)}
 <ol class="steps">
 <li>Take the <code>windows-x64</code> zip from <a href="https://github.com/marekdovjak/su27-flanker-reborn/releases/latest">the latest release</a> and unzip it anywhere.</li>
 <li>Start <code>reborn.exe</code>. Windows may warn of an unknown publisher: "More info", then "Run anyway".</li>
-<li>Choose the folder of your game. The menu comes: a first flight at once, the missions with their briefings, the recorded flights, the network game.</li>
+<li>Choose the folder of your game. The menu comes: a first flight at once, the missions with their briefings, the recorded flights, the mission editor, the network game.</li>
 </ol>
 </div>
 <div>
@@ -173,7 +183,7 @@ footer .in{padding:30px max(5vw,16px);max-width:calc(1160px + 10vw)}
 <p class="note">The keys are the original's; <a href="https://github.com/marekdovjak/su27-flanker-reborn#fly-it">the readme</a> has the ones to try first.</p>
 </div></section>
 
-<section class="band deep" id="source"><div class="in text">
+<section class="band" id="source"><div class="in text">
 <h2>The source</h2>
 <a class="repo" href="https://github.com/marekdovjak/su27-flanker-reborn">github.com/marekdovjak/su27-flanker-reborn</a>
 <p>C++, under the MIT License. No code of the original program is in it, and none of the game's files: the terrain, the models, the missions and the aircraft's data are read from your installed game.</p>

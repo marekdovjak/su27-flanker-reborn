@@ -142,10 +142,9 @@ another name: SETTINGS, GAME, Callsign.
    network: allow it.
 @end
 
-The host's list has only the missions made for more players. Type NC_ into its
-Search for those of the game's that are flown together ("Wingmen Gun Fight",
-"Defend the Fleet"), NO_ for those against each other ("Gun fight", "Missile
-fight").
+The host's list has only the missions made for more players and says of each
+whether you fly together or against each other. While the host is alone, its
+picture says WAITING FOR A PLAYER; when somebody joins or leaves, it says who.
 
 There is no pause and no faster time then, also with the window behind another.
 When the host leaves, the flight ends for everybody. A player of the original

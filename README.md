@@ -1,8 +1,7 @@
 # Su-27 Flanker Reborn
 
 An open reimplementation of the flight simulator **Su-27 Flanker** (SSI / Eagle Dynamics, 1995; *Squadron
-Commander's Edition* 1.5, 1997), written anew: the simulator, its menu and the first part of its mission
-editor.
+Commander's Edition* 1.5, 1997), written anew: the simulator, its menu and a mission editor.
 
 The goal is the original's behaviour: the same flight model, the same missions, the same feel. It is built on what is
 known about how the original works. No code of the original program is in this repository.
@@ -15,8 +14,8 @@ pictures compared.
 
 ![The aircraft from outside, over the land](docs/pictures/over-the-land.png)
 
-**Status: version 0.3.0, for Windows 11 and macOS.** Choose one of the original's missions in the menu and fly it, alone
-or with others on your home network, or watch one of its recorded flights: the player's aircraft with its cockpit,
+**Status: version 0.4.0, for Windows 11 and macOS.** Choose one of the original's missions in the menu, or make your own
+on the map, and fly it, alone or with others on your home network, or watch one of the recorded flights: the player's aircraft with its cockpit,
 avionics and weapons, the computer's aircraft, the ground units and ships, the sound, a joystick or a gamepad. It flies
 on an iPad and an iPhone too, by touch; that one you [build yourself](#on-an-ipad-or-an-iphone).
 
@@ -35,10 +34,10 @@ on an iPad and an iPhone too, by touch; that one you [build yourself](#on-an-ipa
 - The original's own picture one key away (F12), and the same flight in both.
 - One mission flown by several players on a home network, together or against each other; one of them may even fly the
   original game.
+- A mission editor on the game's own terrain seen from above, with every step taken back, and the mission flown at once.
 - Open source (MIT).
 
-Not there yet: the rest of the mission editor (new flights and units, their values changed) and a screen for the
-debriefing.
+Not there yet: a screen for the debriefing, and the models and the encyclopedia of the original's editor.
 
 ## Fly it
 
@@ -70,15 +69,20 @@ On Windows and on a Mac the picture is the same, here from outside (F2):
 |---|---|
 | ![On the runway in the evening](docs/pictures/on-the-runway.png) | ![A group at dawn](docs/pictures/at-dawn.png) |
 
-**The mission editor**, its first part: choose a mission under MISSIONS and press EDIT A COPY. Its flights, units and
-routes lie on the map; what you select there can be moved, copied and deleted, each step taken back, the mission saved as
-your own and flown straight from the editor. The game's own missions stay as they are. New things cannot be put in yet,
-and aircraft, weapons, times and the weather are only shown.
+**The mission editor**: press MISSION EDITOR for a new mission, or choose one under MISSIONS and press EDIT A COPY. Put
+flights on the map, from an airfield or in the air, click out their routes and choose the aircraft, their task, pilots,
+weapons and fuel. Add air defence, ships, radars, vehicles and targets, set the time, the weather and your aircraft's
+failures and write the briefing. What is on the map can be moved, copied and deleted, each step taken back, the mission
+saved as your own and flown straight from the editor. The game's own missions stay as they are.
+
+![The mission editor: a flight's route from its airfield over the Crimea and back, air defence, ships and another flight on the map, the chosen point's action, height and speed at the right](docs/pictures/editor-route.png)
+
+![The mission editor near an airfield: the weapons and the fuel of the flight on its runway](docs/pictures/editor-weapons.png)
 
 **With others on your home network**: NETWORK GAME in the menu. One player hosts: tells the others the address shown
-there and chooses a mission made for two or more (typed into its Search, `NC_` finds those flown together, `NO_` those
-against each other). The others type that address and join, once the host is in its flight. Each needs a game folder of
-its own. The first time Windows asks whether the program may use the network: allow it for the kind of network yours is
+there and chooses a mission made for two or more; the list says of each whether you fly together or against each other.
+The others type that address and join, once the host is in its flight. While the host is alone, its picture says WAITING
+FOR A PLAYER; when somebody joins or leaves, it says who. Each needs a game folder of its own. The first time Windows asks whether the program may use the network: allow it for the kind of network yours is
 (Settings, Network & internet: Windows often calls a home Wi-Fi "public").
 
 The keys are the original's. The ones to try first:

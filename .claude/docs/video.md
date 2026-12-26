@@ -44,8 +44,8 @@ here only while its proof holds; the defaults are the settings' (`app.md` "The s
 | The original's picture | - | classic flat and classic smooth at F12, during a flight | `verification.md` "The reference frames": classic flat's 3D world the same pixel for pixel in every reference frame |
 | Open source | - | MIT | `LICENSE` |
 
-What must be said beside the first video (0.1.0): no menu, no mission editor, no network game yet. Since 0.3.0 only the
-rest of the mission editor (`mission-editor.md`) and the debriefing's screen are missing.
+What must be said beside the first video (0.1.0): no menu, no mission editor, no network game yet. Since 0.4.0 only the
+debriefing's screen and the models and the encyclopedia of the original's editor are missing.
 
 The limits of the proofs: the 144 Hz was measured on the desktop PC (`verification.md`). On the notebook (2026-12-25,
 Intel Iris Xe, `AEROS_D`'s first minute, fullscreen at 3072 x 1920 and 60 Hz, the defaults, other programs running):
@@ -125,3 +125,13 @@ device of that size without its safe edges:
 `menu` is the start menu before any flight: `reborn --game <folder> --user <an empty folder> --hidden-window
 --menu-script <file>`, the script's lines `wait`, `live 14:00`, `shot 1600 900 1 mouse <file.bmp>`, `quit` (`menu.md`).
 Its aircraft has no country's marking (`menu.md` "The live background").
+
+`editor-route` and `editor-weapons` are the mission editor with a mission put together by such a script, never one of
+the game's (its map stays near the Crimea, so that the map's square ends are not seen; Marek). After `tap editor` and
+`tap add-flight` the lines `editor put <km north> <km east>` put the player's flight on the airfield -1.2 -1.2 and its
+route over 30 -8, 66 28, 48 78 and 12 52 back to the airfield; `tap defence` two of the air defence at 52 34 and 60 44,
+`tap object` one at 56 38, `tap ship` two at -34 104 and -42 116, `tap aircraft` a flight from 86 64 over 62 70 to 40
+100, `tap target` one at 56 39, a `tap mode-done` after each; saved as "Round trip". Then `editor press flight 1`,
+`editor press flight 1.3` and the first `shot 1600 900 1 mouse <file.bmp>`; `editor look 0 3 12`, `editor put 1 4`,
+`editor press flight 1`, `tap tab` (its middle one, WEAPONS) and the second. With a new version the menu's picture is
+made again, for the number in its corner.

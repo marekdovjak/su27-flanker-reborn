@@ -43,6 +43,7 @@ written and closed: `git show f26c2b3:.claude/plans/roadmap-plan.md`.
 | R1: the first version for Windows (0.1.0), and R1's video | 2026-12-25 | `app.md` "The start", `build.md` "The package", `video.md` |
 | R2: 0.2.0, the Mac, the gamepad and the touch controls | 2026-12-25 | `build.md` "The package", `gamepad.md`, `touch.md` |
 | R3: 0.3.0, the start menu, the network game and the mission editor's first part | 2026-12-26 | `menu.md`, `network.md`, `mission-editor.md` |
+| R4: 0.4.0, the mission editor | 2026-12-26 | `mission-editor.md` |
 
 ## The modern picture's extras: optional
 

@@ -109,6 +109,7 @@ None.
 | 2026-12-26 | **The network game's menu** (Marek): the host sees in the flight that a player is waited for, and a short message when one joins or leaves; the missions' list for hosting says of each mission whether the players fly together or against each other (`m10-network-plan.md` step 11). |
 | 2026-12-26 | **Classified missions in the editor** (Marek): opened and changed as any other; the class and the password stay in the file as they are (`editor.md` "The class and the password"). |
 | 2026-12-26 | **M6h put off** (Marek): the finer steps of the simulation (128 or 256 a second) stay an idea in `roadmap-plan.md`, nothing is built. |
+| 2026-12-26 | **0.4.0 with the whole mission editor** (Marek, after trying it), its two pictures in the readme and on the page. The picture in the menu before its live scene has only the outline of the scene's land: no aircraft, no runway, its own colours. |
 
 ## Waiting for Marek
 
