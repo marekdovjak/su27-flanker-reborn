@@ -1,10 +1,11 @@
 // The start menu's pages (.claude/docs/menu.md "The pages"): the first one, the missions and the recordings with what
-// is known of the one chosen, what comes after a flight, a question or a message over them. Built of ui's elements;
-// what has to be done outside (a flight, a file read) is given to the application. Knows no window and no files.
-// Portable.
+// is known of the one chosen, what comes after a flight and its debriefing, a question or a message over them. Built of
+// ui's elements; what has to be done outside (a flight, a file read) is given to the application. Knows no window and
+// no files. Portable.
 #pragma once
 
 #include "core/Types.h"
+#include "menu/DebriefingPage.h"
 #include "menu/MissionList.h"
 #include "menu/SettingsPages.h"
 #include "menu/Words.h"
@@ -52,7 +53,8 @@ enum class MenuPage : uint8_t
     Network, // a network game: hosted, or another's joined
     Host,    // the missions for two, one of them to be hosted
     Settings,
-    After, // a mission was flown: once more, or back
+    After,      // a mission was flown or a recording played: once more, or back
+    Debriefing, // what happened in that flight
 };
 
 // What the page asks the application to do.
@@ -150,6 +152,15 @@ public:
         open(MenuPage::After);
         fromEditor_ = true;
     }
+    // The page after the recording chosen was played.
+    void openAfterPlayed()
+    {
+        open(MenuPage::After);
+        played_ = true;
+    }
+
+    // The flight flown last, for its debriefing: the application's, alive until the next call; null: there is none.
+    void setFlown(const FlownFlight* flown);
 
     // The settings as the file has them, and what the player changes of them.
     SettingsPages& settings()
@@ -225,6 +236,8 @@ private:
     // The games found, a button each; true when one was pressed: its address is the host's.
     bool gamesFound(ui::Ui& ui, const ui::Box& box);
     MenuAction afterPage(ui::Ui& ui);
+    void openDebriefing();
+    MenuAction debriefingPage(ui::Ui& ui);
     MenuAction settingsPage(ui::Ui& ui);
     // The message or the question; the action when it is answered so.
     MenuAction message(ui::Ui& ui);
@@ -245,6 +258,9 @@ private:
     ListPage hosted_;
     SettingsPages settings_;
     Words<data::ProgramSettings::kMaxGameFolder> folder_;
+    const FlownFlight* flown_ = nullptr;
+    DebriefingPage debriefing_;
+    MenuPage debriefingFrom_ = MenuPage::After;
     std::array<char, 21> host_{}; // "255.255.255.255:65535"
     size_t hostLength_ = 0;
     std::array<NetworkGame, kMaxGames> games_{};
@@ -257,6 +273,7 @@ private:
     size_t last_ = kNone;
     size_t recording_ = kNone;
     bool fromEditor_ = false;
+    bool played_ = false;     // the page after a recording
     bool editorLeft_ = false; // the first page is entered from the editor
     Words<data::MissionSummary::kMaxTitle + 8> edited_;
     Words<MissionEntry::kMaxPath + 100> gone_;
@@ -273,10 +290,5 @@ private:
     Words<128> tellTitle_;
     Words<1024> tellText_;
 };
-
-// "06:40"
-Words<8> timeOfDay(uint32_t minute);
-// "24 min 10 s", "1 h 02 min"
-Words<24> duration(uint32_t seconds);
 
 } // namespace reborn::menu

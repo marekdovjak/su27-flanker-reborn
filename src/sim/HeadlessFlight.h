@@ -5,6 +5,7 @@
 // (FlightHost); nothing here reads a file or allocates by itself.
 #pragma once
 
+#include "data/FlightNotes.h"
 #include "data/Trace.h"
 #include "sim/GameData.h"
 #include "sim/Joystick.h"
@@ -112,6 +113,9 @@ struct FlightSetup
     data::TraceSink* traceHead = nullptr;
     // The flight's debriefing written into it at the end (.claude/docs/debriefing.md); null: none kept.
     data::TraceSink* debriefing = nullptr;
+    // With `debriefing`: what this program's own debriefing screen needs beside the file (debriefing.md "Beside the
+    // file"); null: not kept.
+    data::FlightNotes* notes = nullptr;
     // The flight written into it as a track as the original's recorder writes one (a mission flown, not a track
     // played; mission.md "Writing a track"): the head as the mission is loaded, each record as its step ends. Null:
     // not recorded.

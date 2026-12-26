@@ -5,5 +5,6 @@ reborn_add_library(menu
     MissionList.h MissionList.cpp
     Words.h
     SettingsPages.h SettingsPages.cpp
+    DebriefingPage.h DebriefingPage.cpp
     Menu.h Menu.cpp
 )

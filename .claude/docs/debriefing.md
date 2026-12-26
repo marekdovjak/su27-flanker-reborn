@@ -6,14 +6,15 @@
 title as the flight started, then one event of 16 bytes for each thing that happened to a target or a weapon. This
 program keeps the events in flight and writes the same file (M6d step 7). State: written, the original's for all 27
 reference flights with a recorded file: 12 byte for byte, 15 in all but the events' length, which their recordings lack
-("Tests"); the screen that shows it is the menu's (M9).
+("Tests"). The events are put together for a person ("The summary") with what the flight keeps beside them ("Beside the
+file"); the menu's page shows it (`menu.md` "The debriefing").
 
 ## Scope
 
 Owns: the file's format, its events and when each is written, where this program puts the file, its check against the
-original's. Does not own: the explosion, the damage and the destruction that send the events (`weapons.md` "Hits"), the
-object list that sends the others (`sim.md` "The object list"), the mission's head (`mission.md`), the debriefing's
-screen and the flight saved as a mission (M9; "What it does not hold").
+original's; what a flight keeps beside it; the summary made of both. Does not own: the explosion, the damage and the
+destruction that send the events (`weapons.md` "Hits"), the object list that sends the others (`sim.md` "The object list"), the mission's head (`mission.md`), the debriefing's
+page and its words (`menu.md` "The debriefing"), the flight saved as a mission (planned; "What it does not hold").
 
 ## Key Files
 
@@ -21,6 +22,11 @@ screen and the flight saved as a mission (M9; "What it does not hold").
   written and read.
 - `src/sim/DebriefingLog.h`, `src/sim/DebriefingLog.cpp` — the events a flight keeps (`LoadOptions::debriefing`, beside
   the world; null: none), what each holds of its object. No step reads it.
+- `src/data/FlightNotes.h` — what a flight keeps beside the file.
+- `src/data/DebriefingSummary.h`, `src/data/DebriefingSummary.cpp` — the summary: the end, the weapons, the losses, the
+  course's lines.
+- `tests/unit/data/DebriefingSummaryTests.cpp`, `tests/unit/data/DebriefingSummaryGameTests.cpp` — the summary on made
+  events; the recorded debriefings against another count.
 - `tests/tools/DebriefingCheck.cpp`, `tests/tools/DebriefingFlight.cmake` — the comparison with the original's file
   (`debriefing-<flight>`).
 - `tests/unit/sim/DebriefingTests.cpp` — the file and the events on hand-worked values.
@@ -74,6 +80,55 @@ the events still to come are not in it. The original keeps those lists for the "
 the flight as a new mission; that belongs to the dialog (M9). This program keeps the hits and the craters
 (`weapons.md` "Hits"), as the trace compares them.
 
+## Beside the file
+
+What this program's page needs and the file does not have, kept in `data::FlightNotes` when the flight is given room for
+it (`FlightSetup::notes`; the menu's flights). `DebriefingLog` fills it; the file is byte for byte the same with it and
+without it, and no step reads it.
+
+| What | When it is kept |
+|---|---|
+| the clock at the flight's start and end; whether the player's aircraft is in the air, on the ground or lost at the end | the start, the end |
+| the player's take-offs, landings and ejection | a step after which the aircraft is off the ground, or on it, and stays so for 3 s; so no bounce is one. At the flight's end the last change counts at once |
+| what a guided weapon was let go at | its event `0x44` |
+| the id and the place of a ground object hit | its event `0xA` or `0x22`: many have no id there |
+| the mission's marked targets and whose they are | the mark set (`mission.md`), here or by the other computer |
+| the callsigns of the other players' aircraft | each second of a network game, and its end |
+
+## The summary
+
+`data::DebriefingSummary::make`, of the events, the notes and the names' table of the player's `SU27.EXE` (which kinds
+are ships, aircraft, units). Without the notes it says as much as the events do.
+
+- **How it ended for the player**: shot down (destroyed by a weapon, whose and which), destroyed by a weapon of its own
+  or by another aircraft's explosion, crashed (went off undestroyed; with the weapon that had hit it last before),
+  ejected (left while nothing had destroyed it), landed, on the ground without a take-off, in the air. The seat that
+  leaves a destroyed aircraft changes none of the first four; it is said beside them.
+- **The player's weapons** by type: how many were let go, how many of those did damage (a weapon once, whatever it
+  met; one that struck only the remains did none), what they destroyed. A store jettisoned is none.
+- **The losses** by side and group (aircraft, ground units, ships, objects): each object once, destroyed or damaged. An
+  aircraft that went off is destroyed. An aircraft parked is an aircraft; a radar, a launcher or a vehicle is a ground
+  unit; what no mission can place (a bridge, a house) is an object, mostly of no side. An object without an id is known
+  again by its place (in the map's units of 8) and kind: also a ship or a vehicle hit again while its destruction goes
+  on, which the file has as another, of no side (`weapons.md` "Hits"). The marked targets are counted again apart, with
+  how many there were.
+- **The course**, a line for what belongs together: a guided weapon with its target and its result, at its launch;
+  bombs, rockets and rounds of one shooter within 3 s of each other; guided weapons of one shooter at one target that
+  all did nothing, within 60 s of each other; an aircraft lost by no weapon; the player's take-off, landing and
+  ejection. No line: what comes into the world, an aircraft that leaves it alive, others' bombs, rockets and rounds
+  that met nothing.
+
+### The original's debriefing
+
+**Verified** 2026-12-26: the editor's Flight, Debriefing (`SU27.EXE`) shown the recorded files of `CAS_1`, `CAS_3`,
+`SHIP1`, `GATTACK4` and `SWEEP1` (a copy of the game, on a desktop nobody sees). A line for each hit and for each
+missile that met nothing: the time of the launch, the initiator, the weapon, the status (`hit` damaged, `destroy`,
+`kill` of an aircraft, `miss`), the target, its side and category; below them the aircraft, SAMs, ships and radars
+destroyed and lost. The summary has the same launches with the same results (the last four lines of `SHIP1` and the last
+of `CAS_1`, below the window's edge, were counted, not read). It says more: a missile destroyed on its way (`miss`
+there), one still flying at the end (no line there), a crash (`SWEEP1`: no line and no aircraft lost there), the objects
+of no side (in no number there); an aircraft that destroys itself is its side's loss (`CAS_3`: one destroyed there).
+
 ## Where this program writes it
 
 - **`--debriefing <file>`** (`reborn`, with a window or without, and `reborn-headless`): there, at the flight's end; a
@@ -100,6 +155,10 @@ The log holds 65,536 events; one more is counted, and logged at the end.
 - The flights in the window (`app-window-*`, `app.md` "Tests"): `debrf.tmp` in the user's folder the same as the
   headless flight's.
 - `tests/unit/sim/DebriefingTests.cpp` (every platform): the file byte by byte, read back, refused when cut; each kind
-  of event; the limit.
+  of event; the limit; the notes, a bounce among them, and the same events without them.
+- `tests/unit/data/DebriefingSummaryTests.cpp` (every platform): the summary on made events: each end, the lines put
+  together, a target hit many times, the marked targets, another player's aircraft. `DebriefingSummaryGameTests.cpp`
+  (`REBORN_TRACES_DIR`): every recorded debriefing beside the references, M6g's too: the weapons let go and those that
+  hit, the losses and the missiles told equal a count made straight over the events.
 - `tests/unit/fsimcode/HitsOriginalTests.cpp` (Windows x86, with the game): the events of its 5,000 scenes of explosions
   and destructions, and 200,000 events of objects of every class added, hit and removed, against the original's own.

@@ -617,6 +617,10 @@ void Session::takeControl(ControlKind kind, ByteReader& in)
             {
                 nearest.object->side = side;
                 nearest.object->flags |= sim::kObjectMarked;
+                if (world.debriefing != nullptr)
+                {
+                    world.debriefing->marked(*nearest.object);
+                }
             }
         }
         return;

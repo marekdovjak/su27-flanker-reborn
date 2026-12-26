@@ -62,7 +62,14 @@ if(log MATCHES "Ended after 6000 pictures")
   message(FATAL_ERROR "The one who joined flew on without the host")
 endif()
 
-# The same from the two menus: the mission found among those for two, the host's address typed; each back on its page.
+# The same from the two menus: the mission found among those for two, the host's address typed; each back on its page,
+# with the debriefing of the game there.
+set(debriefing "tap debriefing
+expect Gun fight
+expect YOUR WEAPONS
+key escape
+expect JOIN A GAME
+")
 file(WRITE "${OUT}/host.txt" "wait
 tap network
 expect NETWORK GAME
@@ -74,7 +81,7 @@ tap host-it
 wait
 expect JOIN A GAME
 lacks The game is over
-")
+${debriefing}")
 file(WRITE "${OUT}/guest.txt" "wait
 tap network
 tap address
@@ -84,7 +91,7 @@ wait
 expect JOIN A GAME
 expect 127.0.0.1
 lacks The game is over
-")
+${debriefing}")
 execute_process(
   COMMAND "${PROGRAM}" --game "${GAME}" --user "${OUT}/host" --menu-script "${OUT}/host.txt" --callsign ALPHA
     --net-address 127.0.0.1 --hidden-window --sound off --frames 900
@@ -145,6 +152,7 @@ expect The game was not hosted
 lacks The flight ended with an error
 tap ok
 expect JOIN A GAME" script "${script}")
+string(REPLACE "${debriefing}" "" script "${script}")
 file(WRITE "${OUT}/host.txt" "${script}")
 execute_process(
   COMMAND "${PROGRAM}" --game "${GAME}" --user "${OUT}/host" --menu-script "${OUT}/host.txt"

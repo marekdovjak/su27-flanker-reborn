@@ -22,10 +22,12 @@ _Last updated: 2026-12-26_
 - **6 done** (2026-12-26): the program starts in the menu: the first page, the missions, the recordings played, each
   flight and back; `--menu-script`, `app-window-menu` (`menu.md`).
 - **7 done** (2026-12-26): the page after a flight, a recording watched from it, the player's own deleted after a
-  question (`menu.md`). The debriefing's button waits for its screen.
+  question (`menu.md`).
 - **8 done** (2026-12-26): the settings' pages, each change written at once (`menu.md` "The settings"); the levels
   measured on the notebook in a hidden window (`verification.md`). Left: fullscreen there, and the iPad (step 10); the
   map's perspective comes with the editor.
+- **18, the debriefing, done** (2026-12-26): its page after every kind of flight (`menu.md` "The debriefing",
+  `debriefing.md` "The summary"). Left: the models and the encyclopedia.
 - **12, the reading part, done** (2026-12-26): `editor.md`, and the head and the weather in `mission.md`. Left: a
   mission saved by the original before and after one change (it needs the original run), what is "Not known yet" there.
 - The sketches are with the developer, not in the repository; approved by Marek 2026-12-26 (`decisions.md`).
@@ -64,7 +66,7 @@ _Last updated: 2026-12-26_
 - **The editor**: the map over the whole window, the kinds of objects on the left, one panel of what is selected on
   the right. A step back and forward from the first version on, copy and paste (between missions too), a flight by one
   button and back to the same place.
-- **After the editor, still in M9**: the debriefing's screen, the objects' models with the encyclopedia.
+- **After the editor, still in M9**: the objects' models with the encyclopedia.
 - **Later**: campaigns, a pilot's log, an instant fight, random missions, keys chosen by the player. **Never**: triggers
   and scripts (the mission's file has no place for them), an editor on a phone.
 - **The program's own elements** (buttons, lists, fields) over `render/gl`, the same for the menu and the editor;
@@ -94,7 +96,7 @@ _Last updated: 2026-12-26_
 | 15 | The editor's first whole circle | | 5, 6, 10, 14 |
 | 16 | The aircraft whole | | 12, 15 |
 | 17 | The other objects and the mission | | 12, 15 |
-| 18 | The debriefing; the models and the encyclopedia | | 7, 15 |
+| 18 | The debriefing (done); the models and the encyclopedia | | 7, 15 |
 | 19 | Everywhere | | all |
 
 Three lines can go side by side: 1 to 4, then the menu (5 to 10); 12; 13 and 14. Steps 1 and 2 touch the same file and
@@ -276,12 +278,9 @@ flies them and comes back to the editor; the original opens and flies what was s
 17. **The other objects and the mission**: air defence, ships, radars, still objects, target marks; the time and the
     day, the side, the title, the briefing, the weather, the failures, the skills and the toughness. A classified
     mission is opened and changed as any other, its class and password kept as they are (Marek, 2026-12-26). *Check*: as step 16's, each kind once.
-18. **The debriefing; the models and the encyclopedia**: `debrf.tmp`'s events after a flight (`debriefing.md`): the
-    losses, the hits, by side and in time; in the editor and the menu an object's model turned by a finger, with
-    `TECH.DAT`'s text read from the player's file. *Files*: `src/menu/`, `src/data/` (a reader of `TECH.DAT`),
-    `src/render/modern/`.
-    *Check*: the 27 recorded debriefings shown and their counts compared with the original's own screen on three of
-    them; every model drawn once.
+18. **The models and the encyclopedia** (the debriefing is done): in the editor and the menu an object's model turned by
+    a finger, with `TECH.DAT`'s text read from the player's file. *Files*: `src/menu/`, `src/data/` (a reader of
+    `TECH.DAT`), `src/render/modern/`. *Check*: every model drawn once.
 19. **Everywhere**: the whole `ctest` on Windows x64 and x86, the Mac, the iPad and the iPhone; `tools/check.sh`; the
     frame times of the menu and the editor; `README.md` and the page with pictures of the editor (Marek, for the next
     release), the packages' texts and `CLAUDE.md`; the docs read against

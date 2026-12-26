@@ -176,6 +176,9 @@
     <ClCompile Include="..\..\src\data\MissionWriter.cpp" />
     <ClInclude Include="..\..\src\data\Debriefing.h" />
     <ClCompile Include="..\..\src\data\Debriefing.cpp" />
+    <ClInclude Include="..\..\src\data\DebriefingSummary.h" />
+    <ClCompile Include="..\..\src\data\DebriefingSummary.cpp" />
+    <ClInclude Include="..\..\src\data\FlightNotes.h" />
     <ClInclude Include="..\..\src\data\TrackSteps.h" />
     <ClCompile Include="..\..\src\data\TrackSteps.cpp" />
     <ClInclude Include="..\..\src\data\TrackWriter.h" />

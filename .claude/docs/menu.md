@@ -5,7 +5,7 @@
 What a player sees before and after a flight: the missions and the recordings to choose from, the settings
 (`.claude/plans/m9-editor-plan.md`). A person's start (`app.md` "The start") comes into it once the game's folder is
 found, and every flight returns to it. Built: the first page, the missions, the recordings, a flight and what
-comes after it, the network game, the settings, the live background, the ways into the mission editor. **Planned**: the debriefing's screen.
+comes after it, the network game, the settings, the live background, the ways into the mission editor, the debriefing.
 
 ## Scope
 
@@ -18,7 +18,7 @@ the elements and their letters (`ui.md`).
 
 - `src/menu/` — the library `menu`: portable, no files, no window. `src/menu/MissionList.h`,
   `src/menu/MissionList.cpp`: the list of missions and recordings. `src/menu/Menu.h`, `src/menu/Menu.cpp`: the
-  pages. `src/menu/SettingsPages.h`, `src/menu/SettingsPages.cpp`: the settings' pages. `src/menu/Words.h`: a short text put together without the heap.
+  pages. `src/menu/DebriefingPage.h`, `src/menu/DebriefingPage.cpp`: the debriefing's page and its words. `src/menu/SettingsPages.h`, `src/menu/SettingsPages.cpp`: the settings' pages. `src/menu/Words.h`: a short text put together without the heap.
 - `src/app/MenuWindow.h`, `src/app/MenuWindow.cpp` — the menu's window: its input, the drawing, the flights started.
 - `src/app/LiveBackground.h`, `src/app/LiveBackground.cpp` — the aircraft on its runway behind the pages.
 - `src/app/LastHost.h`, `src/app/LastHost.cpp` — the host joined last, this computer's own address.
@@ -70,12 +70,15 @@ opens no file and no window; a briefing it wants to show it asks for (`wantedBri
   shown in the menu's window in place of the menu's (`MenuFacts::editor`; the library `menu` does not know it).
 - **The same line stays chosen** by the place and the path when the files are found again after a flight, or the
   order and the filter change.
-- **After a mission** (`MenuPage::After`; a recording played comes back to where it was started): FLY AGAIN, which has
-  the keys, BACK TO THE MISSIONS (also Escape) on the mission flown, WATCH IT and the file's name with its length when
-  the flight was recorded; DEBRIEFING is grey until its screen is built. The length is the recording's, to its last
+- **After a mission** (`MenuPage::After`): FLY AGAIN, which has the keys, BACK TO THE MISSIONS (also Escape) on the
+  mission flown, WATCH IT and the file's name with its length when the flight was recorded, DEBRIEFING. After a
+  recording the same page has PLAY AGAIN and BACK TO THE RECORDINGS; one watched from the page after its flight comes
+  back there. The length is the recording's, to its last
   record (`mission.md` "Where a track ends"): what is flown after the last touch of the controls is not in it.
 - **A recording deleted**: DELETE stands beside PLAY for the player's own only, never for the game's. It asks first;
   the keys are on KEEP IT. The line beside it is chosen then. A file that cannot be deleted says why.
+- **The debriefing** (`MenuPage::Debriefing`, "The debriefing"): opened by its button on the page after a flight, and on
+  the network game's page when the last flight was a network game. Back leads to the page it was opened from.
 - **The search** has a button that clears it, for fingers.
 - **A message** (`tell`) lies over the page until it is read: a flight that ended with an error, with the log's last
   line as its reason.
@@ -228,17 +231,35 @@ With it `--callsign` and `--net-address` are taken too: for a network game start
 
 Past its last line the program ends with 0. A line that cannot be done is logged with the page's words, exit 1.
 
+## The debriefing
+
+The flight flown last, from the summary (`debriefing.md` "The summary") that `MenuWindow.cpp` makes after each flight
+that ended without an error; another flight's start takes it away.
+
+- **At the top** how it ended for the player, with the weapon and who fired it; at the right the mission's title, the
+  time of day from the start to the end and the length.
+- **At the left** the player's weapons (type, what they destroyed, fired, hit) and under them the losses, a row for a
+  side's aircraft, ground units, ships and objects that lost something and for its marked targets ("1 of 3"). Each has
+  the height it needs; when both are too high they share the room and scroll.
+- **At the right** the course: the time, who, the weapon and how many, the target, the result. What the player did or
+  suffered is written stronger. The lists are for reading: a row is marked only where the keys are.
+- **On a phone** three parts, one at a time: RESULT (the end and the weapons), LOSSES, COURSE.
+- **The names** are the long ones of the player's `SU27.EXE` (`editor.md`), with a capital, without "unknown" before
+  them and without a Su-27's number; the guns' rounds, "shell" there, are "Gun". Without that file a kind has its number.
+  The player is "You", in a recording "The pilot", since another may have flown it; another player goes by the callsign,
+  the aircraft's type under it.
+
 ## Tests
 
-`menu: ...` in `reborn_unit_tests`: every page's actions, a recording deleted only after the question, the line kept, messages, a network game hosted and joined, each page inside its window at six
+`menu: ...` in `reborn_unit_tests`: every page's actions, a recording deleted only after the question, the line kept, messages, the debriefing from each page that opens it and back, a network game hosted and joined, each page inside its window at six
 sizes and on two phones. `app-window-menu`: the live background's aircraft without a marking; the first flight, the same mission from the list and a track played, their traces the same
 byte for byte as from the command line, with the live background before and between them; CONTINUE at the next start; a mission gone before the start, gone while the
-menu is open, damaged; with `record = on` a flight recorded, watched, one of two recordings deleted; settings changed on each page,
+menu is open, damaged; the debriefing after a mission and after a recording; with `record = on` a flight recorded, watched, one of two recordings deleted; settings changed on each page,
 the other lines of `reborn.ini` the same byte for byte, the next flight in the picture chosen, the defaults back.
 
 `tools/android/app.sh check-menu`: the menu by a finger in Android's emulator (`build.md` "The application on Android").
 
-`app-window-network`: a network game from two menus (`network.md` "Tests").
+`app-window-network`: a network game from two menus, with its debriefing in both (`network.md` "Tests").
 
 `mission list: ...` in `reborn_unit_tests`, `missions' folders: ...` in `reborn_gl_tests`. With `REBORN_GAME_DIR` the
 second also reads the game's own folder and prints how long the finding, the reading and one showing take.
