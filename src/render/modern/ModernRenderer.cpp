@@ -221,6 +221,7 @@ void ModernRenderer::destroy()
         deleteTarget(f, target);
         target = Target{};
     }
+    deleteTarget(f, scaled_);
     if (starProgram_ != 0)
     {
         f.deleteProgram(starProgram_);
@@ -394,6 +395,104 @@ void ModernRenderer::drawPicture(const scene::FrameSnapshot& snapshot, int64_t s
     report_.placed = true;
     takeFade(snapshot, camera);
 
+    if (renderScale_ < 100)
+    {
+        GLint framebuffer = 0;
+        f.getIntegerv(kFramebufferBinding, &framebuffer);
+        ModernCamera smaller;
+        if (startScaled(width, height) &&
+            smaller.place(motion_.camera(),
+                          CameraTarget{scaled_.width, scaled_.height, fieldOfView_,
+                                       axis_ * static_cast<float>(scaled_.width) / static_cast<float>(width)}))
+        {
+            if (motion_.cameraMade())
+            {
+                smaller.refine(motion_.cameraPose());
+            }
+            f.clear(kColorBufferBit | kDepthBufferBit);
+            drawWorld(smaller, snapshot, scaled_.depthBits, scaled_.stencilBits);
+            showScaled(static_cast<GLuint>(framebuffer), width, height);
+        }
+        else
+        {
+            f.bindFramebuffer(kFramebuffer, static_cast<GLuint>(framebuffer));
+            f.viewport(0, 0, width, height);
+            renderScale_ = 100;
+        }
+    }
+    if (renderScale_ >= 100)
+    {
+        drawWorld(camera, snapshot, depthBits_, stencilBits_);
+    }
+
+    // The 2D overlay over the world (the mirrors drawn and shown where their items stand).
+    const uint64_t start = clock_ != nullptr ? clock_() : 0;
+    drawOverlay(&camera, snapshot, width, height);
+    if (clock_ != nullptr)
+    {
+        report_.overlayUs = static_cast<int64_t>(clock_() - start);
+    }
+}
+
+bool ModernRenderer::startScaled(int32_t width, int32_t height)
+{
+    // As many samples as the picture it is shown in.
+    const Functions& f = *gl_;
+    GLint samples = 0;
+    f.getIntegerv(kSamples, &samples);
+    const int32_t w = scaledSide(width);
+    const int32_t h = scaledSide(height);
+    if (scaled_.width != w || scaled_.height != h || scaled_.texture == 0 || scaledSamples_ != samples)
+    {
+        scaledSamples_ = samples;
+        if (!makeTarget(f, scaled_, w, h, samples, true))
+        {
+            scaled_ = Target{};
+            return false;
+        }
+        f.activeTexture(kTexture0);
+        f.bindTexture(kTexture2d, scaled_.texture);
+        setSampling(f, Filter::Linear, Wrap::ClampToEdge);
+        f.bindTexture(kTexture2d, 0);
+    }
+    f.bindFramebuffer(kFramebuffer, scaled_.framebuffer);
+    f.viewport(0, 0, w, h);
+    return true;
+}
+
+void ModernRenderer::showScaled(GLuint framebuffer, int32_t width, int32_t height)
+{
+    const Functions& f = *gl_;
+    resolveTarget(f, scaled_);
+    f.bindFramebuffer(kFramebuffer, framebuffer);
+    f.viewport(0, 0, width, height);
+    f.disable(kDepthTest);
+    f.disable(kStencilTest);
+    f.disable(kBlend);
+    const auto w = static_cast<GLfloat>(width);
+    const auto h = static_cast<GLfloat>(height);
+    const std::array<GLfloat, 4 * 6> corners = {0.0f, h,    0.0f, 0.0f, w, h, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f,
+                                                0.0f, 0.0f, 0.0f, 1.0f, w, h, 1.0f, 0.0f, w,    0.0f, 1.0f, 1.0f};
+    f.useProgram(mirrorProgram_);
+    f.uniform2f(mirrorSize_, w, h);
+    f.activeTexture(kTexture0);
+    f.bindTexture(kTexture2d, scaled_.texture);
+    f.bindBuffer(kArrayBuffer, mirrorBuffer_);
+    streamData(f, kArrayBuffer, static_cast<GLsizeiptr>(sizeof(corners)), corners.data());
+    f.enableVertexAttribArray(0);
+    f.enableVertexAttribArray(1);
+    f.vertexAttribPointer(0, 2, kFloat, kFalse, 4 * sizeof(GLfloat), nullptr);
+    f.vertexAttribPointer(1, 2, kFloat, kFalse, 4 * sizeof(GLfloat), offsetPointer(2 * sizeof(GLfloat)));
+    f.drawArrays(kTriangles, 0, 6);
+    f.disableVertexAttribArray(0);
+    f.disableVertexAttribArray(1);
+    f.bindBuffer(kArrayBuffer, 0);
+}
+
+void ModernRenderer::drawWorld(const ModernCamera& camera, const scene::FrameSnapshot& snapshot, int32_t depthBits,
+                               int32_t stencilBits)
+{
+    const Functions& f = *gl_;
     // The backdrop, the stars and the sun, behind everything: no depth.
     drawBackdrop(camera, motion_.camera(), snapshot);
     drawStars(camera, snapshot);
@@ -428,24 +527,20 @@ void ModernRenderer::drawPicture(const scene::FrameSnapshot& snapshot, int64_t s
     // objects.
     ground_.prepare(camera, motion_.camera(), snapshot, completeGround_);
     lap(report_.groundUs);
-    report_.depthPasses = depthPasses(kNear, kFar, depthBits_, report_.passes);
+    report_.depthPasses = depthPasses(kNear, kFar, depthBits, report_.passes);
     for (size_t i = 0; i < report_.depthPasses; ++i)
     {
         f.clear(kDepthBufferBit);
         ground_.draw(camera, snapshot, report_.passes[i]);
         if (objects)
         {
-            painter_.draw(objects_, camera, report_.passes[i], look_, light, paletteTexture_, stencilBits_ > 0);
+            painter_.draw(objects_, camera, report_.passes[i], look_, light, paletteTexture_, stencilBits > 0);
         }
     }
     f.disable(kDepthTest);
     f.disable(kBlend);
     report_.ground = ground_.report();
     lap(report_.passesUs);
-
-    // The 2D overlay over the world (the mirrors drawn and shown where their items stand).
-    drawOverlay(&camera, snapshot, width, height);
-    lap(report_.overlayUs);
 }
 
 void ModernRenderer::startMirrors()
@@ -464,10 +559,10 @@ bool ModernRenderer::drawMirror(const scene::FrameSnapshot& snapshot, size_t ind
     {
         return false;
     }
-    // Its picture at the target's scale.
+    // Its picture at the target's scale (and the render scale's share of it).
     const OverlayMapping mapping = overlayMapping(width, height);
-    const int32_t w = static_cast<int32_t>(static_cast<float>(m.file->head.width) * mapping.scale + 0.5f);
-    const int32_t h = static_cast<int32_t>(static_cast<float>(m.file->head.height) * mapping.scale + 0.5f);
+    const int32_t w = scaledSide(static_cast<int32_t>(static_cast<float>(m.file->head.width) * mapping.scale + 0.5f));
+    const int32_t h = scaledSide(static_cast<int32_t>(static_cast<float>(m.file->head.height) * mapping.scale + 0.5f));
     if (w <= 0 || h <= 0)
     {
         return false;
@@ -485,6 +580,13 @@ bool ModernRenderer::drawMirror(const scene::FrameSnapshot& snapshot, size_t ind
             target = Target{};
             f.bindFramebuffer(kFramebuffer, static_cast<GLuint>(framebuffer));
             return false;
+        }
+        if (renderScale_ < 100)
+        {
+            f.activeTexture(kTexture0);
+            f.bindTexture(kTexture2d, target.texture);
+            setSampling(f, Filter::Linear, Wrap::ClampToEdge);
+            f.bindTexture(kTexture2d, 0);
         }
     }
     f.bindFramebuffer(kFramebuffer, target.framebuffer);

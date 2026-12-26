@@ -115,6 +115,14 @@ public:
     {
         fieldOfView_ = degrees;
     }
+    // The world drawn at a share of the target's width and height (percent, 25 to 100) and brought to its size
+    // smoothed, the overlay over it at the target's own pixels (render-modern.md "The render scale"); 100 (the
+    // default): straight into the target.
+    void setRenderScale(uint32_t percent)
+    {
+        renderScale_ = percent < kRenderScaleLeast ? kRenderScaleLeast : (percent > 100 ? 100 : percent);
+    }
+    static constexpr uint32_t kRenderScaleLeast = 25;
     // How far right of its own place the view's axis lies, in the target's pixels (the menu's background: the aircraft
     // beside the buttons); 0 in a flight.
     void setAxis(float pixels)
@@ -240,6 +248,19 @@ public:
 
 private:
     void drawPicture(const scene::FrameSnapshot& snapshot, int64_t sinceStepUs, int32_t width, int32_t height);
+    // The world of a picture through its camera into the bound framebuffer, whose depth and stencil have so many bits.
+    void drawWorld(const ModernCamera& camera, const scene::FrameSnapshot& snapshot, int32_t depthBits,
+                   int32_t stencilBits);
+    // The smaller picture of the render scale bound for the world; false (nothing bound) when the driver cannot make
+    // it.
+    bool startScaled(int32_t width, int32_t height);
+    // It brought to the whole of the target, the framebuffer bound before.
+    void showScaled(gl::GLuint framebuffer, int32_t width, int32_t height);
+    int32_t scaledSide(int32_t pixels) const
+    {
+        const int32_t side = (pixels * static_cast<int32_t>(renderScale_) + 50) / 100;
+        return side < 1 ? 1 : side;
+    }
     // The picture's fade from its eye and its time, given to the ground and the objects.
     void takeFade(const scene::FrameSnapshot& snapshot, const ModernCamera& camera);
     void drawBackdrop(const ModernCamera& camera, const scene::ViewCamera& view, const scene::FrameSnapshot& snapshot);
@@ -340,6 +361,9 @@ private:
 
     ModernGround ground_;
     float axis_ = 0.0f;
+    uint32_t renderScale_ = 100;
+    gl::Target scaled_{};
+    gl::GLint scaledSamples_ = 0; // what it was asked for
     bool completeGround_ = false; // a captured picture: the ground wanted made before it is drawn
     Clock clock_ = nullptr;
     ModernOverlay overlay_;

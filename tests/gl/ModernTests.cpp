@@ -354,6 +354,44 @@ TEST_CASE("modern renderer: the depth's passes reported, none without a view")
     CHECK(drawn.renderer->report().depthPasses == 0);
 }
 
+TEST_CASE("modern renderer: the world at a share of the pixels, in its place; at all of them the picture as it is")
+{
+    reborn::render::gl::Functions* context = glTestContext();
+    REQUIRE(context != nullptr);
+    Drawn drawn;
+    REQUIRE(drawn.make(*context));
+    drawn.renderer->setLook(modern::Look::Smooth);
+    REQUIRE(drawn.capture());
+    const std::vector<uint8_t> whole = drawn.rgba;
+    drawn.renderer->setRenderScale(100);
+    REQUIRE(drawn.capture());
+    CHECK(drawn.rgba == whole);
+
+    // Half and a quarter of the width and height: the bands' gradients and the horizon where they were, but for a row
+    // or two of the smaller picture at an edge.
+    for (const uint32_t percent : {50u, 25u, 1u})
+    {
+        CAPTURE(percent);
+        drawn.renderer->setRenderScale(percent);
+        REQUIRE(drawn.capture());
+        CHECK(drawn.renderer->report().placed);
+        CHECK(drawn.renderer->report().depthPasses > 0);
+        size_t off = 0;
+        for (size_t i = 0; i < whole.size(); ++i)
+        {
+            const int difference = static_cast<int>(whole[i]) - static_cast<int>(drawn.rgba[i]);
+            off += difference > 12 || difference < -12 ? 1 : 0;
+        }
+        MESSAGE("colours apart by more than 12: " << off << " of " << whole.size());
+        CHECK(off < whole.size() / 50);
+        CHECK(drawn.rgba != whole);
+    }
+    // And back.
+    drawn.renderer->setRenderScale(100);
+    REQUIRE(drawn.capture());
+    CHECK(drawn.rgba == whole);
+}
+
 TEST_CASE("modern renderer: every part from the smooth motion's camera (the backdrop's horizon is the ground's)")
 {
     reborn::render::gl::Functions* context = glTestContext();

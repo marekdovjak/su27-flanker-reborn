@@ -1002,6 +1002,7 @@ TEST_CASE("program settings: every setting written into the defaults' file and r
         "look = flat",
         "night-lights = off",
         "detail-fade = off",
+        "render-scale = 60",
         "field-of-view = 65",
         "classic-size = whole",
         "mirrors = on",

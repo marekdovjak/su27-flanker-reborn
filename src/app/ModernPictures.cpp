@@ -23,6 +23,7 @@ void setUpModern(render::modern::ModernRenderer& modern, const FlightPictures& p
     modern.setFieldOfView(settings.fieldOfView);
     modern.setNightLights(settings.nightLights);
     modern.setFade(settings.detailFade);
+    modern.setRenderScale(settings.renderScale);
     modern.setMapFiles(pictures.mapFiles());
     modern.setGroundDistance(settings.groundDistance);
     modern.setOverlay(pictures.overlay(), pictures.overlayData());

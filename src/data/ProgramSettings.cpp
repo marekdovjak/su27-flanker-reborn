@@ -563,6 +563,17 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
                 problem(lineNumber, "detail-fade takes on or off");
             }
         }
+        else if (sameWord(name, "render-scale"))
+        {
+            if (parseNumber(value, number) && number >= ProgramSettings::kLeastRenderScale && number <= 100)
+            {
+                settings.renderScale = number;
+            }
+            else
+            {
+                problem(lineNumber, "render-scale takes 25 to 100");
+            }
+        }
         else if (sameWord(name, "antialiasing"))
         {
             ok = parseNumber(value, number) &&
@@ -949,7 +960,7 @@ struct SettingLine
     std::string_view comment;
 };
 
-constexpr std::array<SettingLine, 39> kSettingLines = {{
+constexpr std::array<SettingLine, 40> kSettingLines = {{
     {"renderer", "# The picture at the start: modern, classic (classic flat, the original's software picture) or\n"
                  "# classic-smooth (the original's OpenGL picture). F12 cycles them.\n"},
     {"fullscreen", "\n# Borderless fullscreen at the start: on or off (Alt+Enter switches it).\n"},
@@ -972,6 +983,9 @@ constexpr std::array<SettingLine, 39> kSettingLines = {{
                      "stars) or off (the\n# original's square dots).\n"},
     {"detail-fade", "\n# The modern picture's detail in the smooth look: on (what comes nearer appears softly, over a "
                     "quarter of a\n# second) or off (at once, as the original's).\n"},
+    {"render-scale", "\n# The modern picture's world drawn at so many percent of the window's width and height, 25 to "
+                     "100 (less:\n# faster on a weak graphics card, less sharp; the cockpit and the HUD stay "
+                     "sharp).\n"},
     {"field-of-view", "\n# The modern picture's vertical field of view: original (about 47 degrees; a wider window "
                       "shows more at the\n# sides) or 20 to 120 degrees.\n"},
     {"classic-size",
@@ -1048,6 +1062,10 @@ void addValue(Text& text, const ProgramSettings& settings, std::string_view name
     else if (name == "detail-fade")
     {
         text.add(settings.detailFade ? std::string_view("on") : std::string_view("off"));
+    }
+    else if (name == "render-scale")
+    {
+        text.add(settings.renderScale);
     }
     else if (name == "fullscreen")
     {

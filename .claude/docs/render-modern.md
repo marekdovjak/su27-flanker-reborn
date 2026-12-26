@@ -426,6 +426,22 @@ of detail does so over a quarter of a second (`kFadeUs`), not between two pictur
   height then beside the one now. A region made while one flies comes in from the moment it is made.
 - The mirrors fade by the view's eye; the radar screen, the menu's background and the editor's map do not.
 
+## The render scale
+
+This program's own addition (the setting `render-scale`, 25 to 100 % of the window's width and height, 100 by default;
+`ModernRenderer::setRenderScale`), for a graphics card that does not keep up with the window's pixels (a phone, 4K):
+
+- **At 100** nothing is different: the world straight into the window, the picture of every other test.
+- **Below** the world (the backdrop, the stars, the sun, the ground, the objects) is drawn into a target of its own of
+  so many percent of the width and the height (`startScaled`; kept while the size stays), through a camera placed on that
+  size, with the window's samples, a depth and a stencil of its own; then resolved and laid over the window by linear
+  sampling (`showScaled`). The mirrors' pictures are smaller by the same share.
+- **At the window's own pixels stay** the cockpit's pictures, the HUD, the instruments, the radar screen, the status line
+  and what the program draws over the picture (the touch controls, the notices): the overlay is drawn after it, through
+  the camera of the full size.
+- **Without multisampled framebuffers** (OpenGL ES 2.0 without the extension) the scaled world has no antialiasing.
+  When a driver cannot make the target the world is drawn at 100.
+
 ## Smooth motion
 
 The simulation's state moves once a step (1/16 s; our live flights' split is 0, `decisions.md` 2026-12-19) and its
@@ -701,6 +717,9 @@ the original's reach (the user's settings with the distances at 1): the world's 
 `overlay-average`, the status line's alone `status`, `status-average`); `modern-es2-<flight>` the same pictures in OpenGL ES 2.0 against GL 3.3 core (`verification.md`
 "The modern picture in OpenGL ES 2.0"); `modern-agree-depth24-<flight>` the first with the depth packed at 24 bits and
 the same ratchets. The ground's triangles: `scene.md` "Tests".
+
+The render scale in `ModernTests.cpp`: at 100 the picture the same to the byte, at 50, 25 and below the least the world
+in its place (at most one colour in 50 off by more than 12), and 100 again the first one.
 
 `tests/unit/render/PictureFadeTests.cpp` (no context): the shares with and without a crossing, the eye a quarter of a
 second ago in a steady flight at 30 to 1000 pictures a second and after standing, begun anew by a jump, a pause, another
