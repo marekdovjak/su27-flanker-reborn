@@ -189,7 +189,8 @@ the menu comes even with `--hidden-window` or `--frames` (which each flight then
 - `shot <width> <height> <scale> <mouse|touch> <file.bmp>`: the page drawn at that size off the window.
 - `trace <file>`: the next flight's `--trace`. `remove <file>`: a file deleted, as another program would. `folder
   <path>`: the next folder asked for, without the system's dialog. `live <hh:mm>`: the live background at that time of
-  day, whole at once (a script has the calm one otherwise). `quit`.
+  day, whole at once (a script has the calm one otherwise). `renew`: everything
+  of GL made anew, as after Android took the context. `quit`.
 - `write`: a text of 8,000 letters in a field over the whole window (`ui.md` "Fields of text"), to be tried by hand with
   a long `pause` after it.
 

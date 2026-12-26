@@ -457,13 +457,37 @@ private:
         }
         samplesAsked_ = window.samples;
         painter_ = std::make_unique<render::ui::UiPainter>();
+        if (!makePainter())
+        {
+            closeWindow();
+            return false;
+        }
+        return true;
+    }
+
+    bool makePainter()
+    {
         std::array<char, 1024> shaderLog{};
         if (!painter_->create(display_.gl, shaderLog.data(), shaderLog.size()))
         {
             log(std::string("The menu cannot be drawn: ") + shaderLog.data());
-            closeWindow();
             return false;
         }
+        return true;
+    }
+
+    // The system took the window's context and gave an empty one (Android): all of the old given back, then all made.
+    bool renewGl()
+    {
+        live_.dropGl();
+        painter_->destroy();
+        if (!display_.renew(false) || !makePainter())
+        {
+            return false;
+        }
+        live_.makeGl(display_.gl);
+        dirty_ = true;
+        log("The graphics were made anew");
         return true;
     }
 
@@ -577,6 +601,10 @@ private:
             if (!readEvents(window))
             {
                 return Shown::Ended;
+            }
+            if (window.contextRenewed() && !renewGl())
+            {
+                return Shown::Failed;
             }
             if (gamepad)
             {
@@ -930,6 +958,12 @@ private:
         switch (line.what)
         {
         case What::Wait:
+            break;
+        case What::Renew:
+            if (!renewGl())
+            {
+                return failed("the graphics cannot be made anew");
+            }
             break;
         case What::Tap:
         case What::Finger:

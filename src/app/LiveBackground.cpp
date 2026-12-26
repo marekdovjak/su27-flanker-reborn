@@ -243,13 +243,50 @@ void LiveBackground::stop()
 {
     Parts& p = *parts_;
     p.join();
+    dropGl();
+    p.loading.reset();
+    p.scene.reset();
+}
+
+void LiveBackground::dropGl()
+{
+    Parts& p = *parts_;
     if (p.modern != nullptr)
     {
         p.modern->destroy();
         p.modern.reset();
     }
-    p.loading.reset();
-    p.scene.reset();
+}
+
+void LiveBackground::makeGl(const render::gl::Functions& gl)
+{
+    Parts& p = *parts_;
+    if (p.scene != nullptr && makeModern(gl, *p.scene))
+    {
+        p.near = false; // comes in again once its ground is there
+    }
+}
+
+bool LiveBackground::makeModern(const render::gl::Functions& gl, Scene& scene)
+{
+    Parts& p = *parts_;
+    if (p.modern == nullptr)
+    {
+        p.modern = std::make_unique<render::modern::ModernRenderer>();
+        std::array<char, 1024> log{};
+        if (!p.modern->create(gl, log.data(), log.size()))
+        {
+            p.modern.reset();
+            giveUp(log.data());
+            return false;
+        }
+        p.settling = 0;
+        p.measured = 0;
+        p.measuredUs = 0;
+    }
+    setUpModern(*p.modern, *scene.pictures, p.settings);
+    p.modern->setOverlay(nullptr, nullptr); // no status line, no instruments
+    return true;
 }
 
 void LiveBackground::giveUp(const char* why)
@@ -268,24 +305,12 @@ void LiveBackground::take(const render::gl::Functions& gl, uint64_t now)
         giveUp(p.loading->error.c_str());
         return;
     }
-    if (p.modern == nullptr)
-    {
-        p.modern = std::make_unique<render::modern::ModernRenderer>();
-        std::array<char, 1024> log{};
-        if (!p.modern->create(gl, log.data(), log.size()))
-        {
-            p.modern.reset();
-            giveUp(log.data());
-            return;
-        }
-        p.settling = 0;
-        p.measured = 0;
-        p.measuredUs = 0;
-    }
     const uint64_t loadedUs = platform::microseconds();
     // The renderer keeps pointers into the scene before until it has the new one's.
-    setUpModern(*p.modern, *p.loading->pictures, p.settings);
-    p.modern->setOverlay(nullptr, nullptr); // no status line, no instruments
+    if (!makeModern(gl, *p.loading))
+    {
+        return;
+    }
     p.scene = std::move(p.loading);
     p.sceneFrom = now;
     p.near = false;

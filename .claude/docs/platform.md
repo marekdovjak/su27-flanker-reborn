@@ -293,8 +293,10 @@ On Android the system takes the window's surface from a program put aside. SDL t
 stops the sound and stands inside its event pump until the program is back; `pollEvent` gives what came before it first
 (`FocusLost`) and returns only then, so nothing is drawn without a surface. When the program is back the context is
 current again with everything in it. Should the system have taken the context too, SDL makes a new one, empty:
-`Window::contextRenewed()` tells it once, and what was made by GL is to be made again (**planned**: the program does not
-do it yet). A program ended while it is behind another gets its `Quit` as any.
+`Window::contextRenewed()` tells it once, and the program gives back all it had made by GL, then makes it again from
+what it holds (`WindowFlight.cpp`, `MenuWindow.cpp`; the old names are nobody's in the new context as long as nothing
+new is made between). Checked on Windows (`app-window-renew`, `app-window-menu`) by `--press renew@picture` and the menu script's `renew`; a new context itself
+only Android gives. A program ended while it is behind another gets its `Quit` as any.
 
 Android's process outlives its window, and this program's own state is made once in a process: so the process ends with
 the window (`FlankerActivity.onDestroy`), and the next start is a new one.

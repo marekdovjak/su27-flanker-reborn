@@ -155,7 +155,8 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
 - `--press <script>`: keys given as the window's own (`Name@picture[+pictures],...`, the names of `--keys`): each
   pressed before that frame of the window's flight (counted from 0) and let go so many frames later, through the
   window's key messages as a pressed key's would go (`sim.md` "The window's keys"; Alt's code as the right Ctrl); for
-  the tests: a flight "flown by hand". `prtscn@picture` is the report key at that picture's refresh (the window's own
+  the tests: a flight "flown by hand". `renew@picture` makes everything of GL anew before that
+  picture, as after Android took the context. `prtscn@picture` is the report key at that picture's refresh (the window's own
   name, no key of the game: "The report key"); `leftshift` held over `f12` is Shift+F12, the report key too; `leftalt`
   is the left Alt itself (the window's own name too: "Without a numpad"). Only in
   the window. A moment in seconds, `Name@<s>s[+<s>s]` (`num4@43.5s+0.2s`; held 0.03 s without the second number), is by
