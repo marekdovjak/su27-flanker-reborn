@@ -425,6 +425,10 @@ of detail does so over a quarter of a second (`kFadeUs`), not between two pictur
   their share (they have an order and no depth), the hills' faces in their part of the pixels; the reach at the eye's
   height then beside the one now. A region made while one flies comes in from the moment it is made.
 - The mirrors fade by the view's eye; the radar screen, the menu's background and the editor's map do not.
+- **Cost** (2026-12-26, this notebook's Intel Iris Xe, a hidden window 1920 x 1080, two flights low and at 1 km, 378
+  pictures, off and on twice each): the objects' CPU time 0.1 to 0.2 ms more in the low flight's median and about 0.5 ms
+  more in the slowest hundredth; a whole picture's median within the runs' own differences. A hidden window shades no
+  pixel: what the pixels cost is not measured.
 
 ## The render scale
 
@@ -441,6 +445,9 @@ This program's own addition (the setting `render-scale`, 25 to 100 % of the wind
   the camera of the full size.
 - **Without multisampled framebuffers** (OpenGL ES 2.0 without the extension) the scaled world has no antialiasing.
   When a driver cannot make the target the world is drawn at 100.
+- **What it saves** (2026-12-26, this notebook's Intel Iris Xe, 2560 x 1440, 4 samples, `CAS_1` low over a town, 378
+  pictures twice each; against 99, since a hidden window shades only the target of its own): the GPU's median from
+  3.7 ms at 99 to 2.6 at 60 and 2.1 at 40, the CPU's from 5.3 to 4.1 and 3.5 (fewer pixels choose coarser levels).
 
 ## Smooth motion
 
