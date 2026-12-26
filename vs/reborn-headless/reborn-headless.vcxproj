@@ -61,7 +61,7 @@
     <Link>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <SubSystem>Console</SubSystem>
-      <AdditionalDependencies>kernel32.lib;user32.lib;gdi32.lib;winmm.lib;imm32.lib;ole32.lib;oleaut32.lib;version.lib;uuid.lib;advapi32.lib;setupapi.lib;shell32.lib;dinput8.lib;winspool.lib;comdlg32.lib</AdditionalDependencies>
+      <AdditionalDependencies>kernel32.lib;user32.lib;gdi32.lib;winmm.lib;imm32.lib;ole32.lib;oleaut32.lib;version.lib;uuid.lib;advapi32.lib;setupapi.lib;shell32.lib;dinput8.lib;ws2_32.lib;iphlpapi.lib;winspool.lib;comdlg32.lib</AdditionalDependencies>
     </Link>
     <ProjectReference>
       <LinkLibraryDependencies>true</LinkLibraryDependencies>
@@ -124,7 +124,7 @@
     <Link>
       <GenerateDebugInformation>false</GenerateDebugInformation>
       <SubSystem>Console</SubSystem>
-      <AdditionalDependencies>kernel32.lib;user32.lib;gdi32.lib;winmm.lib;imm32.lib;ole32.lib;oleaut32.lib;version.lib;uuid.lib;advapi32.lib;setupapi.lib;shell32.lib;dinput8.lib;winspool.lib;comdlg32.lib</AdditionalDependencies>
+      <AdditionalDependencies>kernel32.lib;user32.lib;gdi32.lib;winmm.lib;imm32.lib;ole32.lib;oleaut32.lib;version.lib;uuid.lib;advapi32.lib;setupapi.lib;shell32.lib;dinput8.lib;ws2_32.lib;iphlpapi.lib;winspool.lib;comdlg32.lib</AdditionalDependencies>
     </Link>
     <ProjectReference>
       <LinkLibraryDependencies>true</LinkLibraryDependencies>
@@ -175,6 +175,9 @@
     </ProjectReference>
     <ProjectReference Include="..\reborn_data\reborn_data.vcxproj">
       <Project>{3BC272BF-6FCF-5FAD-9FC0-EE8AF8B1B614}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\reborn_net\reborn_net.vcxproj">
+      <Project>{9FABD042-E16A-5478-A811-895286EFFDF5}</Project>
     </ProjectReference>
     <ProjectReference Include="..\reborn_platform\reborn_platform.vcxproj" Condition="'$(Platform)'=='x64'">
       <Project>{0BB5F24E-33E2-5563-BEFC-67A8E06F566B}</Project>
