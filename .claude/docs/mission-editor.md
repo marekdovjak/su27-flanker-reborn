@@ -113,7 +113,7 @@ editor drops when it saves (`editor.md`).
 
 - A mission of the game is opened **as a copy**: its first SAVE asks for a name (plain letters, digits, spaces, `-`,
   `_`) and writes `missions` of the user's folder; one of that name there is replaced only after a question. The
-  player's own is saved where it is. Written beside and then renamed: a full disk leaves the old one whole.
+  player's own is saved where it is, in a folder of `missions` too. Written beside and then renamed: a full disk leaves the old one whole.
 - **The work not saved** is kept in `editor/unsaved.mis` and `unsaved.txt` (whose it is) of the user's folder, a moment
   after each change and when the program is put aside, since a tablet may end it then. The editor's next start opens it,
   also when another mission was asked for, and says so. Saved or left without saving it is deleted.
