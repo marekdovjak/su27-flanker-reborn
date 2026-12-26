@@ -48,13 +48,14 @@ written and closed: `git show f26c2b3:.claude/plans/roadmap-plan.md`.
 
 ## The modern picture's extras: optional
 
-**On hold, low priority** (Marek, 2026-12-26). What was begun of E4 lies unfinished on the local branch `modern/extras`.
+**In work** (Marek, 2026-12-26), on the local branch `modern/extras`: E4, E2, E6, E5. After them, in a session of its own, E3
+and E1 (of E1 only what the ground's light has not yet: `render-modern.md`).
 
 Common remaster features and other ideas, each picture-only (no trace moves; the ground's drawn shape stays the
 simulation's, so finer ground only in its look, never its height), from the original's data only (anything new made by
 this program's own code: generated, not drawn by hand or taken from elsewhere), on the ES 2.0 base with any extra
 optional per platform. Value for the player, cost of the work, risk; Marek chooses which and in what order
-(`decisions.md` 2026-12-20): first E4, E6, E5; the others later.
+(`decisions.md` 2026-12-20 and 2026-12-26); the others later.
 
 | # | What | Value | Cost | Risk |
 |---|---|---|---|---|
