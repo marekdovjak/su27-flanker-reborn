@@ -11,11 +11,12 @@ what is done gets one or two lines here.
 ## Status
 _Last updated: 2026-12-26_
 
-- Steps 1 and 2 begun 2026-12-26; step 3 waits until M10 is in `main` (both change `platform` and the app). **Looked at on Marek's notebook**: Android's SDK (platforms 29, 36, 37; build tools to 37.0.0), the
-  emulator with the processor's acceleration, a virtual Pixel 7 with Android 15 (x86-64), Java 21, and since
-  2026-12-26 the NDK, release 30 (Clang 21; a small C++20 program built by it for ARM 64 and x86-64, not run yet).
-- **Known from SDL 3.4.22's source**: it builds an `.apk` by CMake alone, without Gradle (for its own tests, one
-  processor a package); its dialogs on Android open files but no folder.
+- **Step 1 done** (2026-12-26): SDL's `testgles2` draws on a virtual tablet with Android 15, from a package the SDK's
+  own tools put together (`build.md` "Building for Android"); SDL 3.4.22 builds with the NDK r30 without a warning.
+- **Step 2 done** (2026-12-26): the portable libraries and their tests build for x86-64 and ARM 64 without a warning,
+  and `ctest` gives in the emulator what it gives on Windows (`verification.md` "Determinism across builds").
+- Step 3 waits until M10 is in `main` (both change `platform` and the app).
+- **Known from SDL 3.4.22's source**: its dialogs on Android open files but no folder.
 
 ## What is there already
 
@@ -36,7 +37,11 @@ _Last updated: 2026-12-26_
    part, the log into the app's folder and the system's log; put aside and called back (the flight paused, the GL
    context perhaps lost and made again), the back gesture as the menu's key and never the flight's end, the cut-out
    and the system's bars kept free (`Window::safeEdges`).
-   *Check*: started by `adb`, the window's picture captured, put aside and called back ten times.
+   The icon is the other systems' (Marek, 2026-12-26: like that of iOS, the iPad, the Mac and Symbian): the same aircraft
+   drawn by `tools/icon/generate.py`, which gets Android's files to write (an adaptive icon: the aircraft and the sky as
+   two layers, the aircraft inside the part no launcher's mask cuts off; the plain sizes for Android 7).
+   *Check*: started by `adb`, the window's picture captured, put aside and called back ten times; the icon in the
+   launcher beside the iPad's.
 4. **The game's files**: the player shows the game's folder once in the system's own window (a small Java class of this
    project, as SDL's dialog knows no folder), and the files are copied into the app's own folder with the progress
    shown, checked as on the other platforms; a copy over USB found there too. The program's package holds nothing of
@@ -55,6 +60,13 @@ _Last updated: 2026-12-26_
    into the repository, with a readme how to install it and copy the game in. No shop. *Check*: installed as a player
    does, an update over the version before keeps the game and the settings.
 10. **Everywhere**: the whole `ctest` on Windows, Android's part in `tools/check.sh`; the docs, `README.md`, `CLAUDE.md`.
+11. **A Visual Studio solution of its own** (Marek, 2026-12-26: separate, not in `vs/Su27FlankerReborn.slnx`, which must
+    open and build without Android's tools); any time after step 3. Written by `tools/vs/generate.py` over the same
+    sources; its projects start this project's own CMake presets and scripts (build, package, install, start), so
+    there is one build, not two. *To find out*: whether Visual Studio can debug the C++ code on the device. Its own
+    Android part for C++ is not installed on the notebook (a download to ask for), and the NDK brings LLDB, not GDB. If it
+    does not work comfortably, the solution builds and starts, and that is said. *Check*: built and started in the
+    emulator from Visual Studio; a breakpoint, if debugging works.
 
 ## Open for Marek
 
