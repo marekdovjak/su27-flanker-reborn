@@ -10,6 +10,7 @@
 #include "data/PictureTables.h"
 #include "render/modern/ModelMeshes.h"
 #include "render/modern/ModernCamera.h"
+#include "render/modern/PictureFade.h"
 #include "render/modern/SkyBackdrop.h"
 #include "render/modern/SmoothMotion.h"
 #include "scene/ModelColours.h"
@@ -104,6 +105,10 @@ struct ModelDraw
     Vec3 sun{};
     uint32_t firstEntry = 0;
     uint16_t entryCount = 0;
+    // The pixels it is drawn in while it fades (PictureFade.h): those whose number times 255 lies from `from` up to
+    // `to`; 0 to 255 all of them.
+    uint8_t from = 0;
+    uint8_t to = 255;
     float depth = 0.0f;     // the origin along the camera's axis
     float radius = 0.0f;    // world units
     float pointSize = 0.0f; // the light points' size in the target's pixels; 0 by day
@@ -121,7 +126,8 @@ struct MarkDraw
 {
     Vec3 at{};
     float size = 1.0f;
-    uint8_t colour = 0; // a frame index
+    uint8_t colour = 0;  // a frame index
+    uint8_t share = 255; // how much of it shows (below 255 while it fades)
 };
 
 // A light point at night as a glowing one (ModernObjects::setLamps): its place, its glow's side in the target's pixels,
@@ -225,6 +231,12 @@ public:
     // The night's light points as glowing ones in the smooth look (render-modern.md "The night's lights"); off: as the
     // original's square dots. Turned on the first time it takes their list, a block of its own.
     void setLamps(bool on);
+    // The eye's way since the fade's beginning (render-modern.md "The fade"): in the smooth look the next builds'
+    // objects and their levels of detail come and go by it; a Fade that is not on: at once.
+    void setFade(const Fade& fade)
+    {
+        fade_ = fade;
+    }
     // The level choices recorded while building (the tests), at most kMaxLevelChoices; null: none.
     void recordLevels(bool on)
     {
@@ -317,7 +329,10 @@ private:
     struct Item
     {
         float lodDistance = 0.0f; // the level of detail's distance over the size factor
-        float halfSize = 0.0f;    // half the object's model's size (the light points)
+        float lodBefore = 0.0f;   // the same at the fade's beginning
+        float from = 0.0f;        // the pixels it is drawn in while it fades (ModelDraw's, 0 to 1)
+        float to = 1.0f;
+        float halfSize = 0.0f; // half the object's model's size (the light points)
         uint32_t object = 0;
         bool shadows = false; // by day
         float ground = 0.0f;  // the ground's height under it, relative to the camera
@@ -381,11 +396,21 @@ private:
     // A cell's objects read from the map (its kept ones with a model), each given to `visit`.
     template <typename Visit>
     void readCell(int32_t bz, int32_t bx, const data::MapSubBlock& sub, Visit&& visit);
-    // `lampsOnly`: the cell is past the objects' reach, only their glowing lamps are drawn.
-    void cellObject(const ModernCamera& camera, const CellObject& object, float fullMultiplier, bool lampsOnly,
+    // `shown`: how much of the cell shows (1 within the objects' reach, less while it fades); 0: it is past that
+    // reach, only its objects' glowing lamps are drawn.
+    void cellObject(const ModernCamera& camera, const CellObject& object, float fullMultiplier, float shown,
                     std::span<const int16_t> stateWords = {});
     void changedCellObjects(const ModernCamera& camera, const scene::DrawnCell& cell, int64_t centreZ, int64_t centreX,
-                            float fullMultiplier, bool lampsOnly);
+                            float fullMultiplier, float shown);
+    // The picture's things come and go softly (the smooth look, not the radar screen).
+    bool fades() const
+    {
+        return fade_.on && look_ == Look::Smooth && screen_ == nullptr;
+    }
+    // The distance of a thing at the fade's beginning, as the original measures it now (`distance` without a fade):
+    // the eye where it was, the thing as far back as its velocity (world units a step) says.
+    int32_t distanceBefore(int32_t distance, const core::fixed::Vector3i& at,
+                           const core::fixed::Vector3s& velocity) const;
     bool lampsFar(int32_t mesh) const; // light points in the mesh's farthest level
     // The picture's light points are glowing ones (at night, in the smooth look, not on the radar screen).
     bool glowing() const
@@ -403,9 +428,11 @@ private:
     // The original's own test of an object's sphere (classic's sphereInView): in its camera's scaled space, in front
     // by the radius and within three radii of the view's wider sides.
     static bool inOriginalView(const ModernCamera& camera, const Vec3& centre, float radius);
-    void mark(const Vec3& at, float pixels, const ModernCamera& camera);
+    void mark(const Vec3& at, float pixels, const ModernCamera& camera, float share);
     void model(int32_t mesh, const Frame& frame, const scene::ColourWords* colours, bool nested, const Item& item,
                int depth);
+    void modelAtLevel(int32_t mesh, int32_t level, const Frame& frame, const scene::ColourWords& colours,
+                      const Item& item, int depth);
     void shadow(int32_t mesh, const Frame& frame, const scene::ColourWords& colours, const Item& item, int depth);
     // The flat parts a model drew, in its order: a later one in the plane of an earlier one is drawn a layer over it
     // (the original draws a model's faces and parts in order, the later over the earlier); and the model they lie on:
@@ -460,6 +487,7 @@ private:
     const RadarScreenScene* screen_ = nullptr;
     bool recordLevels_ = false;
     bool lampsOn_ = false;
+    Fade fade_{};
 
     // The picture's.
     const scene::FrameSnapshot* snapshot_ = nullptr;

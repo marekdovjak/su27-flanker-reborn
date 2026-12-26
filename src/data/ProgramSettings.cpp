@@ -555,6 +555,14 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
                 problem(lineNumber, "night-lights takes on or off");
             }
         }
+        else if (sameWord(name, "detail-fade"))
+        {
+            ok = parseOnOff(value, settings.detailFade);
+            if (!ok)
+            {
+                problem(lineNumber, "detail-fade takes on or off");
+            }
+        }
         else if (sameWord(name, "antialiasing"))
         {
             ok = parseNumber(value, number) &&
@@ -941,7 +949,7 @@ struct SettingLine
     std::string_view comment;
 };
 
-constexpr std::array<SettingLine, 38> kSettingLines = {{
+constexpr std::array<SettingLine, 39> kSettingLines = {{
     {"renderer", "# The picture at the start: modern, classic (classic flat, the original's software picture) or\n"
                  "# classic-smooth (the original's OpenGL picture). F12 cycles them.\n"},
     {"fullscreen", "\n# Borderless fullscreen at the start: on or off (Alt+Enter switches it).\n"},
@@ -962,6 +970,8 @@ constexpr std::array<SettingLine, 38> kSettingLines = {{
              "(the\n# original's flat colours and patterns).\n"},
     {"night-lights", "\n# The modern picture's night in the smooth look: on (lamps that glow, seen from far, and "
                      "stars) or off (the\n# original's square dots).\n"},
+    {"detail-fade", "\n# The modern picture's detail in the smooth look: on (what comes nearer appears softly, over a "
+                    "quarter of a\n# second) or off (at once, as the original's).\n"},
     {"field-of-view", "\n# The modern picture's vertical field of view: original (about 47 degrees; a wider window "
                       "shows more at the\n# sides) or 20 to 120 degrees.\n"},
     {"classic-size",
@@ -1034,6 +1044,10 @@ void addValue(Text& text, const ProgramSettings& settings, std::string_view name
     else if (name == "night-lights")
     {
         text.add(settings.nightLights ? std::string_view("on") : std::string_view("off"));
+    }
+    else if (name == "detail-fade")
+    {
+        text.add(settings.detailFade ? std::string_view("on") : std::string_view("off"));
     }
     else if (name == "fullscreen")
     {

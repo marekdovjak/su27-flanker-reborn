@@ -327,7 +327,29 @@ void ModernRenderer::setPalette(const data::FramePalette& palette)
     paletteSet_ = true;
 }
 
+void ModernRenderer::takeFade(const scene::FrameSnapshot& snapshot, const ModernCamera& camera)
+{
+    fade_ = Fade{};
+    if (fades_ && pictureTimed_ && look_ == Look::Smooth)
+    {
+        const double steps = motion_.report().smoothed ? static_cast<double>(motion_.momentSteps()) +
+                                                             static_cast<double>(motion_.momentFraction()) / 65536.0
+                                                       : static_cast<double>(snapshot.timeSteps);
+        const uint32_t view = static_cast<uint32_t>(snapshot.view) << 16 | snapshot.camera.subject.id;
+        fade_ = eyes_.take(pictureUs_, camera, steps, view);
+    }
+    objects_.setFade(fade_);
+    ground_.setFade(fade_, pictureUs_);
+}
+
 void ModernRenderer::draw(const scene::FrameSnapshot& snapshot, int64_t sinceStepUs, int32_t width, int32_t height)
+{
+    drawPicture(snapshot, sinceStepUs, width, height);
+    pictureTimed_ = false;
+}
+
+void ModernRenderer::drawPicture(const scene::FrameSnapshot& snapshot, int64_t sinceStepUs, int32_t width,
+                                 int32_t height)
 {
     report_ = DrawReport{};
     // The objects' poses and the camera for the picture's moment (the snapshot's own with the smooth motion off).
@@ -370,6 +392,7 @@ void ModernRenderer::draw(const scene::FrameSnapshot& snapshot, int64_t sinceSte
         camera.refine(motion_.cameraPose());
     }
     report_.placed = true;
+    takeFade(snapshot, camera);
 
     // The backdrop, the stars and the sun, behind everything: no depth.
     drawBackdrop(camera, motion_.camera(), snapshot);
@@ -513,7 +536,12 @@ void ModernRenderer::drawMirrorWorld(const scene::FrameSnapshot& snapshot, size_
     drawSun(camera, snapshot);
     // Its objects: the player's own aircraft where its file shows it.
     objects_.setHidden(true, m.showsPlayer ? uint16_t{0} : m.playerId);
+    // They fade by the view's eye's way (the mirror is on the same aircraft), along the mirror's own axes.
+    Fade fade = fade_;
+    fade.axes = camera.axes;
+    objects_.setFade(fade);
     objects_.build(snapshot, camera, &motion_);
+    objects_.setFade(fade_);
     objects_.setHidden(false, 0);
     const bool objects = !objects_.empty();
     if (objects)
@@ -684,6 +712,7 @@ void ModernRenderer::ScreenScene::drawScene()
     f.scissor(left, height_ - bottom, boxWidth, boxHeight);
     f.enable(kDepthTest);
     f.depthFunc(kLequal);
+    r.ground_.setFade(Fade{});
     r.ground_.setScreenLook(snapshot_.screenScope ? &r.tables_.scopeGroundStyles : &r.tables_.tvGroundStyles);
     r.ground_.prepare(camera, snapshot_.screenCamera, snapshot_, true);
     // The cells' objects, which the original's terrain draws in its tree: through the screen's tables and light.
@@ -711,6 +740,7 @@ void ModernRenderer::ScreenScene::drawScene()
         }
     }
     r.ground_.setScreenLook(nullptr);
+    r.ground_.setFade(r.fade_, r.pictureUs_); // the mirrors' again
     // Back to the overlay's own state.
     f.disable(kDepthTest);
     f.disable(kScissorTest);

@@ -639,6 +639,40 @@ struct ShadowModel
         u16(faces[0]);
     }
 
+    // A square facing up of the colour given; within a level's distance of 60 a smaller one of the second colour over
+    // it.
+    void writeLevels(uint16_t colour, uint16_t second)
+    {
+        size = 0;
+        constexpr std::array<std::array<int16_t, 3>, 8> vertices = {{
+            {-200, 0, -200},
+            {200, 0, -200},
+            {200, 0, 200},
+            {-200, 0, 200},
+            {-100, 50, -100},
+            {100, 50, -100},
+            {100, 50, 100},
+            {-100, 50, 100},
+        }};
+        const size_t root = head();
+        std::array<uint16_t, 2> faces{};
+        squares(root, vertices, faces, colour, 0x4000);
+        set16(faces[1] - data::kModelOffsetBase + 5, second);
+        set16(root + 0x13, here());
+        u16(2);
+        u16(faces[0]);
+        u16(faces[1]);
+        set16(root + 0x0F, here());
+        u16(2);
+        for (const std::array<uint16_t, 2> level : {std::array<uint16_t, 2>{0x7FFF, 1}, {60, 2}})
+        {
+            u16(level[0]);
+            u8(0);
+            u16(level[1]);
+            u16(static_cast<uint32_t>(vertices.size()));
+        }
+    }
+
     // A light point alone, in the colour given.
     void writeLamp(uint16_t colour)
     {
@@ -852,6 +886,101 @@ TEST_CASE("modern objects: a light point at night glows round, its colour in the
     REQUIRE(drawn.capture());
     CHECK(drawn.renderer->report().objects.lamps == 1);
     CHECK(same(drawn.pixel((left + right) / 2, (top + bottom) / 2), data::Rgb{10, 20, 30}, 1));
+    drawn.renderer->setObjectModels(nullptr, nullptr);
+}
+
+TEST_CASE("modern objects: a level of detail that comes in shows in its share of the pixels, no pixel left empty")
+{
+    reborn::render::gl::Functions* context = glTestContext();
+    REQUIRE(context != nullptr);
+    Drawn drawn;
+    REQUIRE(drawn.make(*context));
+    drawn.renderer->setLook(modern::Look::Smooth);
+    const auto made = std::make_unique<ShadowScene>();
+    ShadowScene& s = *made;
+    s.model.writeLevels(0x0F03, 0x0803);
+    REQUIRE(s.models.models[ShadowScene::kKind].open(std::span<const uint8_t>(s.model.bytes.data(), s.model.size)) ==
+            data::ModelError::None);
+    s.models.present[ShadowScene::kKind] = true;
+    s.models.trig = &s.trig;
+    data::ObjectKind& kind = s.models.kinds[ShadowScene::kKind];
+    kind.hasShape = true;
+    kind.radius = 20;
+    kind.drawDistance = 3000;
+    drawn.renderer->setObjectModels(&s.models, nullptr);
+
+    // Looked at from above; the light 120 and 64: between the grey ramp's shades 14 and 15, 7 and 8.
+    scene::FrameSnapshot& snap = *drawn.snapshot;
+    snap.view = scene::ViewKind::Outside;
+    snap.camera.pose.axes.axis[0] = {0x4000, 0, 0};
+    snap.camera.pose.axes.axis[1] = {0, 0, -0x4000};
+    snap.camera.pose.axes.axis[2] = {0, -0x4000, 0};
+    const data::Rgb far{200, 200, 200};
+    const data::Rgb near{250, 0, 0};
+    const data::Rgb none{0, 0, 90};
+    snap.palette.fill(none);
+    snap.palette[40] = snap.palette[41] = far;
+    snap.palette[33] = snap.palette[34] = near;
+    snap.timeOfDay.cameraFlags = 0;
+    snap.timeOfDay.ambient = 0x2000;
+    snap.objectCount = 1;
+    scene::DrawnObject& o = snap.objects[0];
+    o.id = 1;
+    o.kind = ShadowScene::kKind;
+    o.flags = 0;
+    o.drawn.axes = reborn::core::fixed::identityAxes();
+    o.drawn.position = {0, 0, 0};
+    struct Counts
+    {
+        size_t far = 0;
+        size_t near = 0;
+    };
+    const auto count = [&]()
+    {
+        Counts c;
+        for (int y = 0; y < 480; ++y)
+        {
+            for (int x = 0; x < 640; ++x)
+            {
+                const Pixel p = drawn.pixel(x, y);
+                c.far += same(p, far, 2) ? 1 : 0;
+                c.near += same(p, near, 2) ? 1 : 0;
+            }
+        }
+        return c;
+    };
+    // 84 m away the far level (its distance three quarters: 63), 76 m the near one (57).
+    snap.camera.pose.position = {0, 84 * 32, 0};
+    REQUIRE(drawn.capture());
+    CHECK(count().near == 0);
+    snap.camera.pose.position = {0, 76 * 32, 0};
+    REQUIRE(drawn.capture());
+    const Counts whole = count();
+    CHECK(whole.near > 1500);
+    CHECK(whole.far > 4000);
+
+    // The same way in a quarter of a second: half of it past the level's distance.
+    drawn.renderer->setFade(true);
+    snap.camera.pose.position = {0, 84 * 32, 0};
+    drawn.renderer->setPictureTime(1000000);
+    REQUIRE(drawn.capture());
+    CHECK(count().near == 0);
+    snap.camera.pose.position = {0, 76 * 32, 0};
+    drawn.renderer->setPictureTime(1250000);
+    REQUIRE(drawn.capture());
+    const Counts half = count();
+    MESSAGE("the near level's pixels: " << whole.near << ", half way " << half.near);
+    CHECK(half.near > whole.near * 45 / 100);
+    CHECK(half.near < whole.near * 55 / 100);
+    CHECK(half.far + half.near == whole.far + whole.near);
+    // A quarter of a second later the near one whole.
+    drawn.renderer->setPictureTime(1500000);
+    REQUIRE(drawn.capture());
+    CHECK(count().near == whole.near);
+    // A picture that is given no time does not fade.
+    snap.camera.pose.position = {0, 84 * 32, 0};
+    REQUIRE(drawn.capture());
+    CHECK(count().near == 0);
     drawn.renderer->setObjectModels(nullptr, nullptr);
 }
 

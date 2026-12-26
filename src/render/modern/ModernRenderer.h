@@ -15,6 +15,7 @@
 #include "render/modern/ModernObjects.h"
 #include "render/modern/ModernOverlay.h"
 #include "render/modern/ObjectPainter.h"
+#include "render/modern/PictureFade.h"
 #include "render/modern/SkyBackdrop.h"
 #include "render/modern/SmoothMotion.h"
 #include "render/modern/Stars.h"
@@ -140,6 +141,18 @@ public:
         objects_.setLamps(on);
         ground_.setLamps(on);
     }
+    // The change of detail over a quarter of a second in the smooth look (render-modern.md "The fade"); off (the
+    // default): at once. Only pictures given the window's time fade (setPictureTime, before each).
+    void setFade(bool on)
+    {
+        fades_ = on;
+        eyes_.clear();
+    }
+    void setPictureTime(uint64_t us)
+    {
+        pictureUs_ = us;
+        pictureTimed_ = true;
+    }
     const ModernObjects& objects() const
     {
         return objects_;
@@ -226,6 +239,9 @@ public:
     }
 
 private:
+    void drawPicture(const scene::FrameSnapshot& snapshot, int64_t sinceStepUs, int32_t width, int32_t height);
+    // The picture's fade from its eye and its time, given to the ground and the objects.
+    void takeFade(const scene::FrameSnapshot& snapshot, const ModernCamera& camera);
     void drawBackdrop(const ModernCamera& camera, const scene::ViewCamera& view, const scene::FrameSnapshot& snapshot);
     void drawStars(const ModernCamera& camera, const scene::FrameSnapshot& snapshot);
     void drawSun(const ModernCamera& camera, const scene::FrameSnapshot& snapshot);
@@ -283,6 +299,12 @@ private:
     gl::GLint backdropSize_ = -1;
     gl::GLuint backdropBuffer_ = 0;
     std::array<BackdropVertex, kMaxBackdropVertices> backdrop_{};
+
+    bool fades_ = false;
+    bool pictureTimed_ = false;
+    uint64_t pictureUs_ = 0;
+    EyeHistory eyes_{};
+    Fade fade_{}; // the picture's
 
     bool nightLights_ = false;
     gl::GLuint starProgram_ = 0;

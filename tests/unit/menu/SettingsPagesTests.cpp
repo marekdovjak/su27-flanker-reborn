@@ -260,20 +260,24 @@ TEST_CASE("settings pages: the drawing: the limit of pictures a second")
     p.pages.setSettings(own);
     CHECK(p.says("480"));
     CHECK(p.pages.settings().frameLimit == 480);
-    CHECK(p.tap("defaults") == "night-lights,frame-limit,");
+    CHECK(p.tap("defaults") == "night-lights,detail-fade,frame-limit,");
     CHECK(p.pages.settings().frameLimit == 0);
 }
 
-TEST_CASE("settings pages: the drawing: the night's lights, and the page's own defaults")
+TEST_CASE("settings pages: the drawing: the night's lights, the soft detail, and the page's own defaults")
 {
     Pages p;
     p.tap("tab-drawing");
     CHECK(p.pages.settings().nightLights);
     CHECK(p.tap("night-lights") == "night-lights,");
     CHECK_FALSE(p.pages.settings().nightLights);
+    CHECK(p.pages.settings().detailFade);
+    CHECK(p.tap("detail-fade") == "detail-fade,");
+    CHECK_FALSE(p.pages.settings().detailFade);
     CHECK(p.tap("frame-limit", 0.0f) == "frame-limit,");
-    CHECK(p.tap("defaults") == "night-lights,frame-limit,");
+    CHECK(p.tap("defaults") == "night-lights,detail-fade,frame-limit,");
     CHECK(p.pages.settings().nightLights);
+    CHECK(p.pages.settings().detailFade);
     CHECK(p.pages.settings().frameLimit == 0);
 }
 
@@ -290,9 +294,9 @@ TEST_CASE("settings pages: every control inside its window")
             ui::Box defaults;
             REQUIRE(p.ui.find("defaults", defaults));
             for (const std::string_view name :
-                 {"renderer", "fullscreen", "detail", "antialiasing", "field-of-view", "night-lights", "frame-limit",
-                  "sound", "sound-volume", "gamepad", "joystick", "invert-x", "invert-rudder", "outside-mouse", "game",
-                  "callsign", "record"})
+                 {"renderer", "fullscreen", "detail", "antialiasing", "field-of-view", "night-lights", "detail-fade",
+                  "frame-limit", "sound", "sound-volume", "gamepad", "joystick", "invert-x", "invert-rudder",
+                  "outside-mouse", "game", "callsign", "record"})
             {
                 ui::Box box;
                 if (p.ui.find(name, box))

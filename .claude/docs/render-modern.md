@@ -58,6 +58,8 @@ the RGB comparison (`frames.md` "frame-diff").
   and the marks' programs, the objects drawn in a depth pass.
 - `src/render/modern/Stars.h`, `src/render/modern/Stars.cpp` — the night sky's stars: the catalogue, how strongly they
   show; `src/render/modern/LampGlow.h` — a lamp's glow, its sizes, its light and the shaders' part (portable, no GL).
+- `src/render/modern/PictureFade.h`, `src/render/modern/PictureFade.cpp` — the soft change of detail: how much of a
+  thing shows by its distances now and then, where the eye was then, the shaders' part (portable, no GL).
 - `src/render/modern/CMakeLists.txt` — the library `reborn::render_modern` (`scene`, `sim`; with the app `render/gl`
   and the parts that draw).
 - `src/app/ModernPictures.h`, `src/app/ModernPictures.cpp` — the renderer set up from the settings (the distances,
@@ -69,6 +71,7 @@ the RGB comparison (`frames.md` "frame-diff").
 - `tests/unit/render/SmoothMotionTests.cpp` — the smooth motion on snapshots the tests write (no context).
 - `tests/unit/render/OverlayLayoutTests.cpp` — the overlay's mapping and the HUD's anchor (no context).
 - `tests/unit/render/StarsTests.cpp` — the stars' catalogue and strength, a glow's sizes (no context).
+- `tests/unit/render/PictureFadeTests.cpp` — the fade's shares and the eye's history (no context).
 - `tests/gl/ModernOverlayTests.cpp` — the HUD's angles and attitude, the overlay drawn.
 - `tests/unit/render/ModernObjectsTests.cpp`, `tests/unit/render/ModernObjectsGameTests.cpp` — the meshes and the
   objects without GL (in `reborn_unit_tests` where the app's libraries are built), with the game every model and the
@@ -399,6 +402,30 @@ renderer's other tests draw without it):
 - **Cost** (2026-12-26, this notebook's Intel Iris Xe, a hidden window 1920 x 1080, `PILOT_7` and `PILOT_2` at night, 734
   pictures twice each): the CPU's median at most 0.1 ms more a picture, the GPU's within the runs' own differences.
 
+## The fade
+
+This program's own addition (the setting `detail-fade`, on by default; only in the look `smooth`;
+`ModernRenderer::setFade`, off until the program turns it on): what comes into its reach, leaves it or changes its level
+of detail does so over a quarter of a second (`kFadeUs`), not between two pictures.
+
+- **How much shows** (`fadeShare`): the part of the last quarter of a second a thing was within its reach, its distance
+  taken as going evenly from what it was then to what it is now. So nothing is kept of the things themselves: 1 when it
+  was and is within, 0 when neither, and a thing at rest is whole or not there. What is kept is where the eye was
+  (`EyeHistory`: its place, its axes and the simulation's moment at most every 8 ms); an object of the list was then as
+  far back as its velocity says, so a wingman beside the player does not fade.
+- **Begun anew** (nothing fades in the first picture then) in another view or of another object, by a jump of the eye
+  (300 m and 8 km/s), by half a second without a picture and by a time that goes back. The time is the window's
+  (`setPictureTime` before each picture, the display clock's when one is set); a picture given none does not fade.
+- **The objects**: a level of detail that changed is drawn beside the one before it, each in its own part of the pixels
+  (`ModelDraw::from`, `to`: a pixel's number from its place on the target, `REBORN_FADE_NOISE`), so that together they
+  fill what either fills alone, and each writes its depth; each with its own parts. An object at its draw distance, its
+  mark (whose opacity is the share), a cell at the cells' reach and a shadow at its own come the same way. Without
+  blending, since the models have a depth and no order.
+- **The ground** (in its vertex shader, by each tile's and each mesh's middle): the sea level's polygons see-through by
+  their share (they have an order and no depth), the hills' faces in their part of the pixels; the reach at the eye's
+  height then beside the one now. A region made while one flies comes in from the moment it is made.
+- The mirrors fade by the view's eye; the radar screen, the menu's background and the editor's map do not.
+
 ## Smooth motion
 
 The simulation's state moves once a step (1/16 s; our live flights' split is 0, `decisions.md` 2026-12-19) and its
@@ -674,6 +701,13 @@ the original's reach (the user's settings with the distances at 1): the world's 
 `overlay-average`, the status line's alone `status`, `status-average`); `modern-es2-<flight>` the same pictures in OpenGL ES 2.0 against GL 3.3 core (`verification.md`
 "The modern picture in OpenGL ES 2.0"); `modern-agree-depth24-<flight>` the first with the depth packed at 24 bits and
 the same ratchets. The ground's triangles: `scene.md` "Tests".
+
+`tests/unit/render/PictureFadeTests.cpp` (no context): the shares with and without a crossing, the eye a quarter of a
+second ago in a steady flight at 30 to 1000 pictures a second and after standing, begun anew by a jump, a pause, another
+view and a time that goes back. The fade drawn: `ModernObjectsTests.cpp` (a level between two distances as two draws
+whose parts of the pixels meet, the part of the nearer level with it, an object flying along whole, a mark and the reach
+by their shares, none in the flat look) and `ModernTests.cpp` (half way between two levels the nearer one's face in 45 to
+55 % of its pixels and no pixel of either left empty).
 
 `tests/unit/render/ModernObjectsTests.cpp` (no context) on a model
 and tables written there: a concave polygon and one of 128 corners cut into triangles; a model's lists, levels,

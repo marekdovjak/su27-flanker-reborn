@@ -631,6 +631,18 @@ TEST_CASE("program settings: the night's lights on or off")
     CHECK_FALSE(settings.nightLights);
 }
 
+TEST_CASE("program settings: the soft change of detail on or off")
+{
+    CHECK(ProgramSettings{}.detailFade);
+    std::array<ProgramSettingsProblem, 1> problems{};
+    ProgramSettings settings;
+    CHECK(readProgramSettings("detail-fade = off\n", settings, problems) == 0);
+    CHECK_FALSE(settings.detailFade);
+    CHECK(readProgramSettings("detail-fade = slow\n", settings, problems) == 1);
+    CHECK(problems[0].reason == std::string_view("detail-fade takes on or off"));
+    CHECK_FALSE(settings.detailFade);
+}
+
 TEST_CASE("program settings: a file of version 1 upgraded once, its old defaults made comments")
 {
     // Written by version 1 with every value: the then-defaults (smooth off among them) pinned, and the player's own.
@@ -989,6 +1001,7 @@ TEST_CASE("program settings: every setting written into the defaults' file and r
         "smooth = interpolate",
         "look = flat",
         "night-lights = off",
+        "detail-fade = off",
         "field-of-view = 65",
         "classic-size = whole",
         "mirrors = on",
