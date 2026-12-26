@@ -44,7 +44,8 @@ here only while its proof holds; the defaults are the settings' (`app.md` "The s
 | The original's picture | - | classic flat and classic smooth at F12, during a flight | `verification.md` "The reference frames": classic flat's 3D world the same pixel for pixel in every reference frame |
 | Open source | - | MIT | `LICENSE` |
 
-What must be said beside it: no menu, no mission editor, no network game yet.
+What must be said beside the first video (0.1.0): no menu, no mission editor, no network game yet. Since 0.3.0 only the
+mission editor and the debriefing's screen are missing.
 
 The limits of the proofs: the 144 Hz was measured on the desktop PC (`verification.md`). On the notebook (2026-12-25,
 Intel Iris Xe, `AEROS_D`'s first minute, fullscreen at 3072 x 1920 and 60 Hz, the defaults, other programs running):
@@ -120,3 +121,7 @@ device of that size without its safe edges:
 | `ipad-turn` | `--mission T_FREEF.MIS` | 240 | `pinch@60=120,drag@90=-300/20,touch@180=stick/30/14+400` | 1376x1032 |
 | `ipad-runway` | `--mission AIR1.MIS` | 260 | `pinch@60=120,drag@90=-280/-45` | 1376x1032 |
 | `iphone-turn` | `--mission T_FREEF.MIS` | 240 | `pinch@60=130,drag@90=170/15,touch@190=stick/-24/14+400` | 932x430 |
+
+`menu` is the start menu before any flight: `reborn --game <folder> --user <an empty folder> --hidden-window
+--menu-script <file>`, the script's lines `wait`, `live 14:00`, `shot 1600 900 1 mouse <file.bmp>`, `quit` (`menu.md`).
+The flag on this aircraft's fins is the model's own paint, not a side's marking: `--side-marks colours` leaves it.

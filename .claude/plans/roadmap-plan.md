@@ -42,6 +42,8 @@ written and closed: `git show f26c2b3:.claude/plans/roadmap-plan.md`.
 | M6f: the joystick and classic smooth | 2026-12-25 | `sim.md` "The joystick", `render-classic.md` |
 | M6g: every track and mission of the game, our own flights as tracks | 2026-12-25 | `verification.md` "M6g's survey", `mission.md` |
 | R1: the first version for Windows (0.1.0), and R1's video | 2026-12-25 | `app.md` "The start", `build.md` "The package", `video.md` |
+| R2: 0.2.0, the Mac, the gamepad and the touch controls | 2026-12-25 | `build.md` "The package", `gamepad.md`, `touch.md` |
+| R3: 0.3.0, the start menu and the network game | 2026-12-26 | `menu.md`, `network.md` |
 
 ## The modern picture's extras: optional
 

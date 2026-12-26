@@ -1,7 +1,7 @@
 # Su-27 Flanker Reborn
 
 An open reimplementation of the flight simulator **Su-27 Flanker** (SSI / Eagle Dynamics, 1995; *Squadron
-Commander's Edition* 1.5, 1997), written anew: the simulator now, the menu and the mission editor later.
+Commander's Edition* 1.5, 1997), written anew: the simulator and its menu now, the mission editor later.
 
 The goal is the original's behaviour: the same flight model, the same missions, the same feel. It is built on what is
 known about how the original works. No code of the original program is in this repository.
@@ -14,10 +14,10 @@ pictures compared.
 
 ![The aircraft from outside, over the land](docs/pictures/over-the-land.png)
 
-**Status: version 0.2.0, for Windows 11 and macOS.** Choose one of the original's missions and fly it, or watch one of
-its recorded flights: the player's aircraft with its cockpit, avionics and weapons, the computer's aircraft, the ground
-units and ships, the sound, a joystick or a gamepad. It flies on an iPad and an iPhone too, by touch; that one you
-[build yourself](#on-an-ipad-or-an-iphone).
+**Status: version 0.3.0, for Windows 11 and macOS.** Choose one of the original's missions in the menu and fly it, alone
+or with others on your home network, or watch one of its recorded flights: the player's aircraft with its cockpit,
+avionics and weapons, the computer's aircraft, the ground units and ships, the sound, a joystick or a gamepad. It flies
+on an iPad and an iPhone too, by touch; that one you [build yourself](#on-an-ipad-or-an-iphone).
 
 ## What is better than the original
 
@@ -36,7 +36,7 @@ units and ships, the sound, a joystick or a gamepad. It flies on an iPad and an 
   original game.
 - Open source (MIT).
 
-Not there yet: the menu and the mission editor. A window asks for the mission.
+Not there yet: the mission editor and a screen for the debriefing.
 
 ## Fly it
 
@@ -56,16 +56,22 @@ copied from a PC). The game is not part of this project; its files are only read
 2. Open it. The first time macOS does not know who made it and refuses: System Settings, Privacy & Security, "Open
    Anyway".
 
-Then choose the folder of your game (the one with `FSIM.LBB` and `SU27.EXE`), and a mission (`.MIS`) to fly or a track
-(`.TRK`) to watch. On Windows and on a Mac the picture is the same, here from outside (F2):
+Then choose the folder of your game (the one with `FSIM.LBB` and `SU27.EXE`), and the menu comes. Its green button puts
+you straight into an aircraft; MISSIONS has every mission of your game with its briefing, RECORDINGS the recorded
+flights, the game's and your own. Behind it stands an aircraft on its runway, at the time of your clock:
+
+![The menu: the first flight, the missions, the recordings, the network game and the settings beside an aircraft on its runway](docs/pictures/menu.png)
+
+On Windows and on a Mac the picture is the same, here from outside (F2):
 
 | ![Over a town](docs/pictures/over-the-town.png) | ![Over a base](docs/pictures/over-the-base.png) |
 |---|---|
 | ![On the runway in the evening](docs/pictures/on-the-runway.png) | ![A group at dawn](docs/pictures/at-dawn.png) |
 
-**With others on your home network**: one player chooses "Host a game" and a mission made for two or more (`NC_...`
-together, `NO_...` against each other), the others "Join" and the address the host's window shows. Each needs a game
-folder of its own. The first time Windows asks whether the program may use the network: allow it for the kind of network yours is
+**With others on your home network**: NETWORK GAME in the menu. One player hosts: tells the others the address shown
+there and chooses a mission made for two or more (typed into its Search, `NC_` finds those flown together, `NO_` those
+against each other). The others type that address and join, once the host is in its flight. Each needs a game folder of
+its own. The first time Windows asks whether the program may use the network: allow it for the kind of network yours is
 (Settings, Network & internet: Windows often calls a home Wi-Fi "public").
 
 The keys are the original's. The ones to try first:
@@ -111,7 +117,7 @@ and how its flight is compared with the original's: [the docs](.claude/docs/arch
 There is nothing to download: Apple lets an application run only when it is signed for the device, so you build it on a
 Mac with Xcode and sign it with your own Apple account
 ([how](.claude/docs/build.md#the-application-on-the-ipad-and-the-iphone)). Copy the game's folder into the
-application's folder with the Files app, and choose a mission from the list. The stick is under the right thumb, all the
+application's folder with the Files app, and choose a mission in the menu. The stick is under the right thumb, all the
 rest under the left; a tap on the HUD opens its modes; one finger turns the outside view, two zoom it. A gamepad or a
 keyboard connected to it should fly it as well; neither was tried on a device yet.
 
