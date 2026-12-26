@@ -314,13 +314,15 @@ Studio's environment is there for its CMake and Ninja and for the one program of
 ### The tests in the emulator
 
 `ctest` runs on this PC, as for the desktop, and each test's program on the device. After the build a Windows program,
-`device-run`, lies in each Android program's place under its name, and the Android program beside it as `<name>.android`
-(`tools/android/device-run/`). Whoever runs `.../reborn-headless` runs `device-run`: it sends the Android program and
+`device-run`, lies in each Android program's place under its name (and as `<name>.exe`, which `ctest` itself looks for),
+and the Android program beside it as `<name>.android` (`tools/android/device-run/`). Whoever runs `.../reborn-headless` runs `device-run`: it sends the Android program and
 the files its arguments name over `adb`, runs it there, brings back what it wrote and ends with its exit code (125:
 `adb` or the device failed). So neither `tests/CMakeLists.txt` nor the tests' scripts know of Android. To know:
 
 - **The whole build makes the programs runnable**: after `--target reborn-headless` alone the Android program itself lies
   in its place, which Windows cannot run.
+- **Do not build while the tests run**: the launchers in use cannot be replaced; the build then ends with an error, and
+  the old ones stay until the next one.
 - **The PC's paths hold on the device**: every program runs in `/data/local/tmp/reborn/pc`, where `C:/Users/...` is an
   ordinary relative path. The paths compiled into the unit tests stay as they are.
 - **`trace-diff` on a trace over 64 MB runs on the PC** (the program of `build/windows-msvc-x64`, Release, when it is

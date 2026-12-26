@@ -175,12 +175,20 @@ long long unixTime(const fs::path& path) {
 
 // Sends the files the device has not, or has in another state. One program at a time: two tests starting together need
 // the same files.
-void send(const std::vector<std::string>& files, const std::string& program) {
+void send(std::vector<std::string> files, const std::vector<std::string>& folders, const std::string& program) {
     const HANDLE one = CreateMutexA(nullptr, FALSE, "Local\\reborn-device-run");
     WaitForSingleObject(one, INFINITE);
     std::string question = "stat -c '%s %Y %n'";
     for (const std::string& file : files) {
         question += " " + quotedThere(there(file));
+    }
+    for (const std::string& folder : folders) { // its files by the shell's *: a list of them all can be too long a line
+        question += " " + quotedThere(there(folder)) + "/*";
+        for (const fs::directory_entry& entry : fs::directory_iterator(folder)) {
+            if (entry.is_regular_file()) {
+                files.push_back(slashed(entry.path()));
+            }
+        }
     }
     // A file that is not there makes stat fail: only the lines count.
     const Ended answer = run(adb({"shell", "-n", question + " 2>/dev/null; echo device-run"}), true);
@@ -260,10 +268,11 @@ int main(int count, char** words) {
     }
 
     // What goes there and what comes back: whole paths only; a relative one is a file of the device's own, in the
-    // folder of the same name as this one's.
+    // folder of the same name as this one's. The unit tests have whole paths compiled in.
     std::vector<std::string> inputs{program};
+    std::vector<std::string> folders;
     std::vector<std::string> outputs;
-    bool whole = false;
+    bool whole = name == "reborn_unit_tests";
     std::uintmax_t largest = 0;
     const bool samples = name.ends_with("_samples"); // their only argument is the folder they write
     for (std::size_t i = 0; i < arguments.size(); ++i) {
@@ -277,11 +286,7 @@ int main(int count, char** words) {
             outputs.push_back(slashed(path));
         } else if (fs::is_regular_file(path, error)) {
             if (path.filename() == "manifest.txt") {
-                for (const fs::directory_entry& entry : fs::directory_iterator(path.parent_path())) {
-                    if (entry.is_regular_file()) {
-                        inputs.push_back(slashed(entry.path()));
-                    }
-                }
+                folders.push_back(slashed(path.parent_path()));
             } else {
                 inputs.push_back(slashed(path));
                 largest = std::max(largest, fs::file_size(path));
@@ -294,7 +299,7 @@ int main(int count, char** words) {
         command.insert(command.end(), arguments.begin(), arguments.end());
         return run(command, false).code;
     }
-    send(inputs, program);
+    send(inputs, folders, program);
 
     std::string command = "mkdir -p " + quotedThere(kTemporary);
     for (const std::string& output : outputs) {
