@@ -48,7 +48,7 @@ written and closed: `git show f26c2b3:.claude/plans/roadmap-plan.md`.
 
 ## The modern picture's extras: optional
 
-**In work** (Marek, 2026-12-26), on the local branch `modern/extras`: E4, E2, E6, E5. After them, in a session of its own, E3
+**Done** (2026-12-26): E4, E2, E6 and E5's scale. After them, in a session of its own, E3
 and E1 (of E1 only what the ground's light has not yet: `render-modern.md`).
 
 Common remaster features and other ideas, each picture-only (no trace moves; the ground's drawn shape stays the

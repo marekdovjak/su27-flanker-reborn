@@ -33,6 +33,12 @@
     <ClInclude Include="..\..\src\render\modern\LampGlow.h">
       <Filter>src\render\modern</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\src\render\modern\PictureFade.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\modern\PictureFade.cpp">
+      <Filter>src\render\modern</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\render\modern\SmoothMotion.h">
       <Filter>src\render\modern</Filter>
     </ClInclude>
