@@ -74,7 +74,7 @@ begins anew.
 ## What is drawn
 
 `Canvas` keeps three kinds of shapes in the window's pixels, in their order: a box (round corners, a border inside its
-edge, a gradient from top to bottom), sloping ground under a line, a letter. Each has its clip, cut on the processor,
+edge, a gradient from top to bottom or from left to right), sloping ground under a line, a letter. Each has its clip, cut on the processor,
 so a page is one kind of vertex and a draw for every few hundred shapes. What lies wholly outside the clip takes no
 room.
 

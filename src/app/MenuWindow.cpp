@@ -1,9 +1,12 @@
 #include "app/MenuWindow.h"
 
+#include "app/Callsign.h"
 #include "app/Capture.h"
 #include "app/Display.h"
 #include "app/Files.h"
+#include "app/LastHost.h"
 #include "app/LastMission.h"
+#include "app/LiveBackground.h"
 #include "app/MenuScript.h"
 #include "app/MissionFolders.h"
 #include "app/Settings.h"
@@ -27,6 +30,7 @@ namespace
 using ui::Direction;
 using ui::Input;
 
+constexpr const char* kTitle = "Su-27 Flanker Reborn " REBORN_VERSION;
 constexpr size_t kMostFiles = 4096;
 constexpr size_t kMostShapes = 16384;
 constexpr uint64_t kReadAtOnce = 6000; // us of files read between two pictures
@@ -95,6 +99,13 @@ public:
         menu_ = std::make_unique<menu::Menu>(list_, menuFacts(platform::touchDevice()));
     }
 
+    ~MenuProgram()
+    {
+        closeWindow();
+    }
+    MenuProgram(const MenuProgram&) = delete;
+    MenuProgram& operator=(const MenuProgram&) = delete;
+
     int run()
     {
         if (!options_.menuScript.empty() && !readMenuScript(options_.menuScript, script_))
@@ -102,15 +113,18 @@ public:
             return 1;
         }
         folders_.game = options_.gameFolder;
+        menu_->setNetwork({}, readLastHost(options_), {});
         menu_->setGameFolder(options_.gameFolder);
         menu_->settings().setSettings(loadFileSettings(options_));
         if (!userFolder(options_, folders_.player))
         {
             folders_.player.clear(); // said in the log; the game's missions can be flown all the same
         }
-        if (!options_.mission.empty() || !options_.play.empty())
+        if (!options_.mission.empty() || !options_.play.empty() || !options_.join.empty())
         {
-            const int ended = fly(options_, options_.mission.empty() ? options_.play : options_.mission);
+            const int ended = fly(options_, !options_.mission.empty() ? options_.mission
+                                            : !options_.play.empty()  ? options_.play
+                                                                      : "the game of " + options_.join);
             if (platform::quitAsked())
             {
                 return ended;
@@ -119,6 +133,7 @@ public:
         for (;;)
         {
             findFiles();
+            tellNetwork();
             menu::MenuAction action;
             const Shown shown = show(action);
             if (shown != Shown::Action)
@@ -129,9 +144,12 @@ public:
             {
                 return 0;
             }
-            if (action.what == menu::MenuAction::What::Fly)
+            if (action.what == menu::MenuAction::What::Fly || action.what == menu::MenuAction::What::Host ||
+                action.what == menu::MenuAction::What::Join)
             {
-                const int ended = flyEntry(action.entry);
+                const int ended = action.what == menu::MenuAction::What::Fly    ? flyEntry(action.entry)
+                                  : action.what == menu::MenuAction::What::Host ? host(action.entry)
+                                                                                : join();
                 if (platform::quitAsked())
                 {
                     return ended;
@@ -219,15 +237,86 @@ private:
 
     // ---- the flights
 
-    int fly(const Options& flight, const std::string& file)
+    int fly(const Options& flight, const std::string& file, std::string_view title = "The flight ended with an error")
     {
-        const int ended = runWindowFlight(flight);
+        // Nothing of the menu's scene is there while a flight runs.
+        live_.stop();
+        if (!haveWindow())
+        {
+            return 1;
+        }
+        const int ended = runWindowFlight(flight, &display_);
         if (ended != 0)
         {
             const std::string reason = platform::lastLogLine();
-            menu_->tell("The flight ended with an error",
-                        file + "\n\n" + reason + (logFile_.empty() ? "" : "\n\nThe log: " + logFile_));
+            menu_->tell(title, file + "\n\n" + reason + (logFile_.empty() ? "" : "\n\nThe log: " + logFile_));
         }
+        return ended;
+    }
+
+    // What the network's page says of this computer; the address typed there stays.
+    void tellNetwork()
+    {
+        menu_->setNetwork(ownAddress(), menu_->hostAddress(),
+                          playerCallsign(options_.callsign, menu_->settings().settings()));
+    }
+
+    // A page drawn once, seen while the host is waited for: the wait asks the window's events itself.
+    void showWait(const std::string& address)
+    {
+        menu_->wait("Joining the game at " + address, platform::touchDevice()
+                                                          ? "Looking for the host\u2026\nTouch the screen to give up."
+                                                          : "Looking for the host\u2026\nEscape or a click gives up.");
+        if (haveWindow())
+        {
+            platform::Window& window = display_.window;
+            int32_t width = 0;
+            int32_t height = 0;
+            window.pixelSize(width, height);
+            setArea(window, width, height);
+            menu_->setLive(0.0f);
+            feed({});
+            display_.gl.bindFramebuffer(render::gl::kFramebuffer, display_.gl.windowFramebuffer);
+            painter_->draw(canvas_->shapes(), width, height);
+            window.swap();
+        }
+        menu_->waited();
+    }
+
+    // This start's options without its own flight.
+    Options nextFlight()
+    {
+        Options flight = options_;
+        flight.mission.clear();
+        flight.play.clear();
+        flight.join.clear();
+        flight.hosts = false;
+        flight.record.clear();
+        flight.trace = nextTrace_;
+        nextTrace_.clear();
+        return flight;
+    }
+
+    // A network game, back on its page after it.
+    int host(size_t index)
+    {
+        const std::string file = missionPath(folders_, list_.entry(index));
+        Options flight = nextFlight();
+        flight.mission = file;
+        flight.hosts = true;
+        const int ended = fly(flight, file);
+        menu_->open(menu::MenuPage::Network);
+        return ended;
+    }
+
+    int join()
+    {
+        Options flight = nextFlight();
+        flight.join = menu_->hostAddress();
+        keepLastHost(options_, flight.join);
+        showWait(flight.join);
+        const int ended = fly(flight, "The game at " + flight.join, "The game was not joined");
+        menu_->open(menu::MenuPage::Network);
         return ended;
     }
 
@@ -235,14 +324,9 @@ private:
     {
         const menu::MissionEntry& entry = list_.entry(index);
         const std::string file = missionPath(folders_, entry);
-        Options flight = options_;
-        flight.mission.clear();
-        flight.play.clear();
+        Options flight = nextFlight();
         const bool track = entry.summary.kind == data::MissionFileKind::Track;
         (track ? flight.play : flight.mission) = file;
-        flight.trace = nextTrace_;
-        nextTrace_.clear();
-        flight.record.clear();
         menu_->choose(index);
         if (track)
         {
@@ -307,6 +391,10 @@ private:
         }
         for (const std::string_view name : names)
         {
+            if (name == "callsign")
+            {
+                tellNetwork();
+            }
             if (name == "fullscreen" && !options_.hiddenWindow)
             {
                 window.setFullscreen(settings.fullscreen);
@@ -349,42 +437,69 @@ private:
 
     // ---- the window
 
-    Shown show(menu::MenuAction& action)
+    // The one window of the menu and its flights, opened when there is none yet or the settings ask for another one
+    // (its samples); false logged.
+    bool haveWindow()
     {
-        Display display;
-        platform::WindowSettings window;
-        window.context = options_.glEs2 ? platform::GlContext::Es2 : platform::GlContext::Core33;
-        window.title = "Su-27 Flanker Reborn " REBORN_VERSION;
-        window.hidden = options_.hiddenWindow;
-        if (options_.windowWidth != 0)
-        {
-            window.width = options_.windowWidth;
-            window.height = options_.windowHeight;
-        }
         const data::ProgramSettings settings = loadSettings(options_);
-        window.fullscreen = !window.hidden && settings.fullscreen;
-        window.depthBits = 0;
-        window.stencilBits = 0;
-        if (!display.open(window, false))
+        platform::WindowSettings window = flightWindow(options_, settings);
+        if (display_.window.isOpen() && window.samples == samplesAsked_)
         {
-            return Shown::Failed;
+            return true;
         }
-        const auto painter = std::make_unique<render::ui::UiPainter>();
+        window.fullscreen =
+            !window.hidden && (display_.window.isOpen() ? display_.window.fullscreen() : window.fullscreen);
+        closeWindow();
+        window.title = kTitle;
+        if (!display_.open(window, false))
+        {
+            return false;
+        }
+        samplesAsked_ = window.samples;
+        painter_ = std::make_unique<render::ui::UiPainter>();
         std::array<char, 1024> shaderLog{};
-        if (!painter->create(display.gl, shaderLog.data(), shaderLog.size()))
+        if (!painter_->create(display_.gl, shaderLog.data(), shaderLog.size()))
         {
             log(std::string("The menu cannot be drawn: ") + shaderLog.data());
+            closeWindow();
+            return false;
+        }
+        return true;
+    }
+
+    void closeWindow()
+    {
+        live_.stop();
+        if (painter_ != nullptr)
+        {
+            painter_->destroy();
+            painter_.reset();
+        }
+        display_.close();
+    }
+
+    Shown show(menu::MenuAction& action)
+    {
+        if (!haveWindow())
+        {
             return Shown::Failed;
         }
+        const data::ProgramSettings settings = loadSettings(options_);
+        platform::WindowSettings window;
+        window.title = kTitle;
+        display_.takeOver(window, false);
+        if (options_.menuScript.empty() && settings.menuLive)
+        {
+            live_.start(options_, settings);
+        }
         const bool gamepad =
-            !window.hidden && settings.gamepad == data::GamepadSetting::On && platform::startJoysticks(true);
-        const Shown shown = loop(display, *painter, gamepad, action);
+            !options_.hiddenWindow && settings.gamepad == data::GamepadSetting::On && platform::startJoysticks(true);
+        const Shown shown = loop(display_, *painter_, gamepad, action);
         if (gamepad)
         {
             platform::stopJoysticks();
         }
-        display.window.stopText();
-        painter->destroy();
+        display_.window.stopText();
         return shown;
     }
 
@@ -394,6 +509,16 @@ private:
         ui_->setArea({static_cast<float>(width), static_cast<float>(height), window.displayScale(), edges.left,
                       edges.top, edges.right, edges.bottom},
                      menu::Menu::kLeast, menu::Menu::kUsual);
+    }
+
+    LiveBackground::Room room() const
+    {
+        const ui::Box box = menu_->room(*ui_);
+        LiveBackground::Room room;
+        float y = 0.0f;
+        ui_->toPixels(box.x, box.y, room.left, y);
+        ui_->toPixels(box.right(), box.y, room.right, y);
+        return room;
     }
 
     // The page built for one input; what it asks for is kept until it is done.
@@ -452,7 +577,8 @@ private:
                 readGamepad(padBefore);
             }
             dirty_ = readFiles() || dirty_;
-            if (!options_.menuScript.empty() && action_.what == menu::MenuAction::What::Nothing)
+            if (!options_.menuScript.empty() && platform::milliseconds() >= pausedTo_ &&
+                action_.what == menu::MenuAction::What::Nothing)
             {
                 feed({}); // the page as it is now, so that its elements and words are known
                 const std::optional<Shown> ended = scriptStep(display, painter);
@@ -462,14 +588,21 @@ private:
                 }
             }
             const uint64_t now = platform::milliseconds();
-            if (action_.what == menu::MenuAction::What::Nothing &&
+            // Nothing is drawn for a window nobody sees, and the scene in it stands still.
+            const bool seen = options_.hiddenWindow || window.seen();
+            dirty_ = (seen && live_.refresh(display.gl, now)) || dirty_;
+            if (seen && action_.what == menu::MenuAction::What::Nothing &&
                 (dirty_ || ui_->moving() || now - drawn >= kDrawnAgain))
             {
+                const uint64_t from = platform::microseconds();
+                menu_->setLive(live_.shown(now));
                 feed({});
                 dirty_ = false;
                 display.gl.bindFramebuffer(render::gl::kFramebuffer, display.gl.windowFramebuffer);
+                live_.draw(width, height, room(), window.depthBits(), window.stencilBits());
                 painter.draw(canvas_->shapes(), width, height);
                 window.swap();
+                live_.tookUs(platform::microseconds() - from);
                 drawn = now;
                 typeInto(window);
             }
@@ -861,6 +994,12 @@ private:
                 return Shown::Failed;
             }
             break;
+        case What::Live:
+            live_.stop();
+            live_.start(options_, loadSettings(options_), line.width);
+            live_.wait();
+            live_.refresh(display.gl, platform::milliseconds());
+            break;
         case What::Folder:
             nextFolder_ = line.text;
             break;
@@ -874,7 +1013,7 @@ private:
             }
             break;
         case What::Pause:
-            platform::sleep(static_cast<uint32_t>(line.width));
+            pausedTo_ = platform::milliseconds() + static_cast<uint64_t>(line.width);
             break;
         case What::Quit:
             return Shown::Ended;
@@ -888,7 +1027,7 @@ private:
         namespace gl = render::gl;
         const gl::Functions& f = display.gl;
         gl::Target target;
-        if (!gl::makeTarget(f, target, line.width, line.height))
+        if (!gl::makeTarget(f, target, line.width, line.height, 4, true))
         {
             log("The page cannot be drawn off the window");
             return false;
@@ -903,11 +1042,14 @@ private:
         ui_->setArea(
             {static_cast<float>(line.width), static_cast<float>(line.height), line.scale, 0.0f, 0.0f, 0.0f, 0.0f},
             menu::Menu::kLeast, menu::Menu::kUsual);
+        menu_->setLive(live_.shown(platform::milliseconds()));
         feed({});
         f.bindFramebuffer(gl::kFramebuffer, target.framebuffer);
         f.clearColor(0.0f, 0.0f, 0.0f, 1.0f);
         f.clear(gl::kColorBufferBit);
+        live_.draw(line.width, line.height, room(), target.depthBits, target.stencilBits, true);
         painter.draw(canvas_->shapes(), line.width, line.height);
+        gl::resolveTarget(f, target);
         std::vector<uint8_t> rgba(static_cast<size_t>(line.width) * static_cast<size_t>(line.height) * 4);
         f.pixelStorei(gl::kPackAlignment, 4);
         f.readPixels(0, 0, line.width, line.height, gl::kRgba, gl::kUnsignedByte, rgba.data());
@@ -936,6 +1078,10 @@ private:
     std::unique_ptr<menu::Menu> menu_;
     MissionFolders folders_;
     LastMission last_;
+    Display display_;
+    int32_t samplesAsked_ = 0;
+    std::unique_ptr<render::ui::UiPainter> painter_;
+    LiveBackground live_;
     bool reading_ = false;
     bool found_ = false;   // the files were found once already
     std::string recorded_; // the last flight's recording within the user's folder; empty: none
@@ -951,6 +1097,7 @@ private:
     std::vector<MenuScriptLine> script_;
     size_t scriptAt_ = 0;
     std::string nextTrace_;
+    uint64_t pausedTo_ = 0; // the script's pause: drawn and moving as for a person meanwhile
     std::string nextFolder_;
 };
 } // namespace

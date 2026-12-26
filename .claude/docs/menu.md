@@ -5,7 +5,7 @@
 What a player sees before and after a flight: the missions and the recordings to choose from, the settings
 (`.claude/plans/m9-editor-plan.md`). A person's start (`app.md` "The start") comes into it once the game's folder is
 found, and every flight returns to it. Built: the first page, the missions, the recordings, a flight and what
-comes after it, the settings. **Planned**: the debriefing's screen, one column on a phone.
+comes after it, the network game, the settings, the live background. **Planned**: the debriefing's screen, one column on a phone.
 
 ## Scope
 
@@ -20,6 +20,8 @@ the elements and their letters (`ui.md`).
   `src/menu/MissionList.cpp`: the list of missions and recordings. `src/menu/Menu.h`, `src/menu/Menu.cpp`: the
   pages. `src/menu/SettingsPages.h`, `src/menu/SettingsPages.cpp`: the settings' pages. `src/menu/Words.h`: a short text put together without the heap.
 - `src/app/MenuWindow.h`, `src/app/MenuWindow.cpp` — the menu's window: its input, the drawing, the flights started.
+- `src/app/LiveBackground.h`, `src/app/LiveBackground.cpp` — the aircraft on its runway behind the pages.
+- `src/app/LastHost.h`, `src/app/LastHost.cpp` — the host joined last, this computer's own address.
 - `src/app/LastMission.h`, `src/app/LastMission.cpp` — the mission flown last, kept in a file.
 - `src/app/MenuScript.h`, `src/app/MenuScript.cpp` — `--menu-script`'s lines read.
 - `src/app/MissionFolders.h`, `src/app/MissionFolders.cpp` — the folders walked and the files read for the list.
@@ -54,7 +56,7 @@ the elements and their letters (`ui.md`).
 opens no file and no window; a briefing it wants to show it asks for (`wantedBriefing`).
 
 - **The first page**: the green button leads straight into the aircraft and has the keys at once: CONTINUE with the
-  mission flown last, FIRST FLIGHT (`MISSION/T_FREEF.MIS`) when none was. Then MISSIONS, RECORDINGS, SETTINGS, and QUIT where a
+  mission flown last, FIRST FLIGHT (`MISSION/T_FREEF.MIS`) when none was. Then MISSIONS, RECORDINGS, NETWORK GAME, SETTINGS, and QUIT where a
   program ends itself (not on the iPad and the iPhone). Escape does nothing here, so that nobody leaves the program by
   one Escape too many. What is not built yet has no button.
 - **The missions, the recordings**: the list at the left, the chosen one's briefing with FLY or PLAY at the right,
@@ -73,6 +75,43 @@ opens no file and no window; a briefing it wants to show it asks for (`wantedBri
 - **The search** has a button that clears it, for fingers.
 - **A message** (`tell`) lies over the page until it is read: a flight that ended with an error, with the log's last
   line as its reason.
+
+## The network game
+
+`MenuPage::Network`: HOST A GAME and JOIN A GAME side by side, below them the name the other player sees. What is behind
+it: `network.md`; what the application gives a flight: `app.md` "The start".
+
+- **Hosting**: this computer's address to be told to the other player (`platform::ownAddresses`' first; "No network"
+  when there is only the computer itself), then CHOOSE A MISSION: the missions' page again (`MenuPage::Host`) with only
+  those that have a group for another player (`MissionSummary::joinable`), HOST in place of FLY, its own chosen line, and
+  Escape back.
+- **Joining**: the field has the host joined last (`last-host.txt` in the user's folder); JOIN, or Enter in the field,
+  works once it is an address (`isNetworkAddress`: four numbers, with or without a port).
+- **While the host is looked for** (up to 30 s) the page says so; Escape, a click or a touch gives up, without an error.
+- After either flight the menu is on this page again; what went wrong lies over it as a message. No mission flown so is
+  the one CONTINUE offers, and none is recorded by the setting.
+
+## The live background
+
+`LiveBackground` (`menu-background` = `live`, the default): behind the pages the game's own mission `T_FTOFF.MIS`, the
+player's Su-27 on its runway, drawn by the modern renderer from the outside view, at the device's time of day. The
+simulation runs, so what turns there turns. Nobody hears it, nothing of it is written, no 2D is drawn over it.
+
+- **Loaded on a thread of its own** with its own files, 80 to 130 ms on the development PC; till then, and whenever it
+  is not to be had (logged), the calm picture is there: a sky, hills and the ground, drawn by `Menu::background`. The
+  scene fades in over it once the ground around the aircraft is made (0.7 s after the loading). Its models are made at the first picture, 110 to 270 ms once.
+- **The time** is written into the mission's bytes in memory. When the scene's is more than 90 s off the device's, or
+  the mission nears its end, it is loaded again.
+- **The place**: the view's axis slides into the room right of the first page's buttons (`CameraTarget::axis`), farther
+  away where the room is narrow. Behind the buttons the picture is darkened from the left, on the other pages all over.
+- **The night** has a moon the game's has not: the light never below a late dusk's and the sky's and the ground's
+  colours lifted together, else the aircraft cannot be seen. It is the menu's picture alone; a flight's night stays the
+  game's.
+- **When not**: with `calm`, in a script without `live`, in a window nobody sees (`Window::seen`), and once 45 pictures
+  took over 50 ms on average (the first 60 not counted, the ground comes in them; the log says the average): then the calm picture for the rest of the run. It is taken down before every flight and
+  made again after it, so a flight has the memory for itself.
+- **Its cost**: 2 to 4 ms of the processor a picture on the development PC, about 16 pictures a second; an hour of it
+  leaves the parked aircraft where it was, bit for bit.
 
 ## The settings
 
@@ -96,12 +135,15 @@ at once. A setting that cannot be written says why.
 - **Back to the defaults** is the page's alone; the game's folder stays.
 - **The game's folder**: a chosen one is checked as at the start (`app.md` "The start") before it is kept; then the
   missions are its own. One that is not the game is named with what is missing, the old one stays.
-- **The callsign** that cannot be one (`data::isCallsign`) is not kept, the last good one stays. No flight reads it yet.
+- **The callsign** that cannot be one (`data::isCallsign`) is not kept, the last good one stays. A flight takes
+  `--callsign`, else this one, else the game's own (`playerCallsign`).
 
 ## The window
 
-`runMenu` (`MenuWindow.cpp`): the menu has a window of its own, closed before a flight and opened after it; the flight
-opens its own as from the command line, so it flies the same. The files are found again before each opening (a flight
+`runMenu` (`MenuWindow.cpp`): **one window** (`Display`) from the start to the end; a flight started from the menu draws
+into it (`runWindowFlight`'s `shared`) and gives it back, so nothing flashes between them and the full screen stays.
+What a flight made in the context it takes away however it ends; the menu's own painter stays. The window is opened
+anew only when `antialiasing` has changed, since a window's samples are its own for good. The files are found again before each opening (a flight
 may have made a recording), and after a recording is deleted, their lines read about 6 ms at a time between two pictures. A picture is drawn after an
 input, a change, while something moves (`Ui::moving`), and every half a second; else the loop sleeps.
 
@@ -131,17 +173,22 @@ the menu comes even with `--hidden-window` or `--frames` (which each flight then
 - `expect <text>`, `lacks <text>`: the page's words (`Ui::spoken`).
 - `shot <width> <height> <scale> <mouse|touch> <file.bmp>`: the page drawn at that size off the window.
 - `trace <file>`: the next flight's `--trace`. `remove <file>`: a file deleted, as another program would. `folder
-  <path>`: the next folder asked for, without the system's dialog. `quit`.
+  <path>`: the next folder asked for, without the system's dialog. `live <hh:mm>`: the live background at that time of
+  day, whole at once (a script has the calm one otherwise). `quit`.
+
+With it `--callsign` and `--net-address` are taken too: for a network game started from the menu.
 
 Past its last line the program ends with 0. A line that cannot be done is logged with the page's words, exit 1.
 
 ## Tests
 
-`menu: ...` in `reborn_unit_tests`: every page's actions, a recording deleted only after the question, the line kept, messages, each page inside its window at six
+`menu: ...` in `reborn_unit_tests`: every page's actions, a recording deleted only after the question, the line kept, messages, a network game hosted and joined, each page inside its window at six
 sizes. `app-window-menu`: the first flight, the same mission from the list and a track played, their traces the same
-byte for byte as from the command line; CONTINUE at the next start; a mission gone before the start, gone while the
+byte for byte as from the command line, with the live background before and between them; CONTINUE at the next start; a mission gone before the start, gone while the
 menu is open, damaged; with `record = on` a flight recorded, watched, one of two recordings deleted; settings changed on each page,
 the other lines of `reborn.ini` the same byte for byte, the next flight in the picture chosen, the defaults back.
+
+`app-window-network`: a network game from two menus (`network.md` "Tests").
 
 `mission list: ...` in `reborn_unit_tests`, `missions' folders: ...` in `reborn_gl_tests`. With `REBORN_GAME_DIR` the
 second also reads the game's own folder and prints how long the finding, the reading and one showing take.

@@ -20,6 +20,7 @@ add_executable(reborn
   MissionFolders.h MissionFolders.cpp
   LastMission.h LastMission.cpp
   MenuScript.h MenuScript.cpp
+  LiveBackground.h LiveBackground.cpp
   MenuWindow.h MenuWindow.cpp
   FrameTimesFile.h FrameTimesFile.cpp
   Reports.h Reports.cpp
@@ -29,8 +30,7 @@ add_executable(reborn
   VirtualJoystick.h VirtualJoystick.cpp
   FlightVideo.h FlightVideo.cpp
   NetGame.h NetGame.cpp
-  NetMenu.h NetMenu.cpp
-  NetScreen.h NetScreen.cpp
+  LastHost.h LastHost.cpp
   StartPlan.h StartPlan.cpp
   Dialogs.h Dialogs.cpp
   Start.h Start.cpp

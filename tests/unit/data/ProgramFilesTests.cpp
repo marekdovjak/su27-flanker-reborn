@@ -981,6 +981,7 @@ TEST_CASE("program settings: every setting written into the defaults' file and r
         "joystick-axes = 3 2 none 0",
         "joystick-invert = x throttle",
         "gamepad = joystick",
+        "menu-background = calm",
         "touch = off",
         "record = on",
         "callsign = Viper 1",

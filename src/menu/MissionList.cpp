@@ -194,7 +194,8 @@ std::span<const uint16_t> MissionList::show(const MissionFilter& filter)
     for (size_t i = 0; i < size_; ++i)
     {
         const MissionEntry& entry = entries_[i];
-        if (entry.summary.kind == filter.kind && belongs(entry, filter.owner) && found(entry, filter.search))
+        if (entry.summary.kind == filter.kind && (!filter.joinable || entry.summary.joinable) &&
+            belongs(entry, filter.owner) && found(entry, filter.search))
         {
             shown_[shownSize_++] = static_cast<uint16_t>(i);
         }

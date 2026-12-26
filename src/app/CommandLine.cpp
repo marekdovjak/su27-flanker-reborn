@@ -664,7 +664,8 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
                 "--controls-from or --display-clock";
         return false;
     }
-    if ((!options.callsign.empty() || !options.netAddress.empty()) && !options.hosts && options.join.empty())
+    if ((!options.callsign.empty() || !options.netAddress.empty()) && !options.hosts && options.join.empty() &&
+        options.menuScript.empty())
     {
         error = "--callsign and --net-address need a network game: --host or --join <address>";
         return false;

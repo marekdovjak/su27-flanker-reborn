@@ -1,6 +1,6 @@
 # The program started in its menu and used by a script (menu.md "A script"): the first flight, the same mission again
 # from the list found by the search, a track played, each back in the menu on the line it was started from; their state
-# traces the same byte for byte as flown from the command line. The next start offers the mission flown last; one that
+# traces the same byte for byte as flown from the command line, over the live background's scene too. The next start offers the mission flown last; one that
 # is gone is said, one that goes while the menu is open ends its flight with a message.
 #   cmake -DPROGRAM=<reborn> -DGAME=<folder> -DMISSION=<name in MISSION> -DOUT=<folder> -P MenuFlights.cmake
 cmake_minimum_required(VERSION 3.28)
@@ -45,6 +45,7 @@ foreach(flight "--mission;${GAME}/MISSION/${MISSION};mission" "--play;${GAME}/MI
 endforeach()
 
 start(0 "wait
+live 19:20
 expect FIRST FLIGHT
 expect Free flight
 trace ${OUT}/first.trace

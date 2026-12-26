@@ -304,7 +304,8 @@ What the systems do:
   launches and hits, the guest leaves) and plays each at the same frame times: every object the same after every step.
 - `tests/tools/NetworkFlights.cmake` (`app-window-network`, with the game): two programs, the host at 127.0.0.1 and one
   who joins at 127.0.0.2 (on a Mac, which has 127.0.0.1 alone, at the same address), both hidden: the one leaves and the host flies on; the host leaves and the other is told and
-  ends; both flights recorded, each track played without a window to its end.
+  ends; both flights recorded, each track played without a window to its end. Then once more
+  from two menus: the mission chosen, the address typed, both back on the menu's page.
 - `tests/unit/fsimcode/NetworkOriginalTests.cpp` (Windows x86, with the game): an aircraft's state written, read and
   flown on by the original's routines and by this code, the same bytes and numbers.
 - `tests/net/SocketTests.cpp` (`net-socket`, with the app): the platform's sockets at 127.0.0.1 and the transport over

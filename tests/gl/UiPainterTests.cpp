@@ -116,6 +116,12 @@ TEST_CASE("ui painter: boxes, round corners, a border, a gradient, a slope, the 
     CHECK(a.at(rgba, 100, 75, 0) == doctest::Approx(192).epsilon(0.03));
 
     a.begin();
+    a.canvas.gradientAcross({0, 0, 200, 100}, kLight, kLight.with(0.0f));
+    rgba = a.drawn();
+    CHECK(a.at(rgba, 50, 25, 0) == doctest::Approx(192).epsilon(0.03));
+    CHECK(a.at(rgba, 150, 75, 0) == doctest::Approx(64).epsilon(0.03));
+
+    a.begin();
     a.canvas.slope(0, 60, 100, 20, 100, kLight);
     rgba = a.drawn();
     CHECK(a.sum(rgba) == doctest::Approx(100.0 * 60.0).epsilon(0.02)); // 40 high at the left, 80 at the right

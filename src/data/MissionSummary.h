@@ -43,6 +43,7 @@ struct MissionSummary
     uint8_t side = 0;           // the player's
     uint8_t playerType = 0;     // his aircraft's type as his group has it (FlightGroupRecord::type)
     uint8_t playerAircraft = 0; // the aircraft of his group with his own; 0: nobody is the player
+    bool joinable = false;      // a group of another player's: a mission for a network game
     bool clouds = false;        // the weather record's; without a record none
     uint16_t wind = 0;          // near the ground, m/s, rounded; without a record 0
     uint16_t titleLength = 0;

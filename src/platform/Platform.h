@@ -202,6 +202,10 @@ public:
     void swap();
     // The title in UTF-8.
     void setTitle(const char* title);
+    // What F1 to F12 do from now on (WindowSettings::functionKeys); none: nothing shown there.
+    void setFunctionKeys(const std::array<const char*, 12>& names);
+    // Whether any of it can be seen: not hidden, not put away, not covered whole (where the system tells).
+    bool seen() const;
     // The size of the drawing area in pixels.
     void pixelSize(int32_t& width, int32_t& height) const;
     // The pixels of a point, in which a finger's reach is measured: 2 on an iPad, the display's scaling on Windows.

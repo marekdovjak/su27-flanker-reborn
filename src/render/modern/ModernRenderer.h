@@ -113,6 +113,17 @@ public:
     {
         fieldOfView_ = degrees;
     }
+    // How far right of its own place the view's axis lies, in the target's pixels (the menu's background: the aircraft
+    // beside the buttons); 0 in a flight.
+    void setAxis(float pixels)
+    {
+        axis_ = pixels;
+    }
+    // The ground wanted made whole before a picture is drawn, not a part a picture (a picture that is kept).
+    void setGroundWhole(bool whole)
+    {
+        completeGround_ = whole;
+    }
     // The objects' kinds and models (built into meshes here, in the current context) and the map's files of the
     // cells' objects and the ground under the shadows; null: none. They must live while it draws.
     void setObjectModels(const scene::ObjectModels* models, sim::MapFiles* map);
@@ -290,6 +301,7 @@ private:
     ModernObjects objects_;
 
     ModernGround ground_;
+    float axis_ = 0.0f;
     bool completeGround_ = false; // a captured picture: the ground wanted made before it is drawn
     Clock clock_ = nullptr;
     ModernOverlay overlay_;

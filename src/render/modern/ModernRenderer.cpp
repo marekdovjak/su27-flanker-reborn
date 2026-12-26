@@ -314,7 +314,7 @@ void ModernRenderer::draw(const scene::FrameSnapshot& snapshot, int64_t sinceSte
         return;
     }
     if (!haveTables_ || !snapshot.viewDrawn ||
-        !camera.place(motion_.camera(), CameraTarget{width, height, fieldOfView_}))
+        !camera.place(motion_.camera(), CameraTarget{width, height, fieldOfView_, axis_}))
     {
         drawOverlay(nullptr, snapshot, width, height); // the overlay without a world (its HUD where the list has it)
         return;

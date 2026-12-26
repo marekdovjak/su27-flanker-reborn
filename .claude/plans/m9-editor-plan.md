@@ -35,6 +35,9 @@ _Last updated: 2026-12-26_
   there, not 8: the bytes after the fourth pilot are the fuel. Left for the map's steps: the airfield a take-off
   belongs to, the ground's height under a moved unit.
 
+- **11 done** (2026-12-26): one window, the live background, the network game's page (`menu.md`). Left: seen on the Mac,
+  the iPad and the iPhone (steps 9 and 10).
+
 ## What it is
 
 - **The menu**: Continue (the mission flown last; at the first start First flight, `T_FREEF.MIS`), Missions,

@@ -187,6 +187,7 @@ struct ProgramSettings
     std::array<int8_t, 4> joystickAxes{0, 1, 2, 3};
     std::array<bool, 4> joystickInvert{};
     GamepadSetting gamepad = GamepadSetting::On;
+    bool menuLive = true; // the menu's background: the scene drawn by the engine, else the calm sky and ground
     TouchSetting touch = TouchSetting::Auto; // the controls for fingers
 
     // Each mission flown in the window written as a track into the user's folder's tracks (app.md "The settings";

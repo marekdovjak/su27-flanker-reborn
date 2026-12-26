@@ -814,6 +814,18 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
                 problem(lineNumber, "joystick-invert takes none or any of x, y, throttle, rudder");
             }
         }
+        else if (sameWord(name, "menu-background"))
+        {
+            ok = sameWord(value, "live") || sameWord(value, "calm");
+            if (ok)
+            {
+                settings.menuLive = sameWord(value, "live");
+            }
+            else
+            {
+                problem(lineNumber, "menu-background takes live or calm");
+            }
+        }
         else if (sameWord(name, "outside-mouse") || sameWord(name, "outside-mouse-classic"))
         {
             ok = parseOnOff(value,
@@ -893,7 +905,7 @@ struct SettingLine
     std::string_view comment;
 };
 
-constexpr std::array<SettingLine, 34> kSettingLines = {{
+constexpr std::array<SettingLine, 35> kSettingLines = {{
     {"renderer", "# The picture at the start: modern, classic (classic flat, the original's software picture) or\n"
                  "# classic-smooth (the original's OpenGL picture). F12 cycles them.\n"},
     {"fullscreen", "\n# Borderless fullscreen at the start: on or off (Alt+Enter switches it).\n"},
@@ -952,6 +964,9 @@ constexpr std::array<SettingLine, 34> kSettingLines = {{
     {"gamepad", "\n# A gamepad (Xbox, PlayStation and the like): on (its sticks, triggers and buttons each have their "
                 "work in\n# the flight) or joystick (read as the plain joystick it is too).\n"},
     {"touch", "\n# The controls for fingers over the picture: auto (on an iPad or an iPhone), on or off.\n"},
+    {"menu-background",
+     "\n# The menu's background: live (your aircraft on its runway at this hour, drawn by the engine) or "
+     "calm (the sky\n# and the ground, for a slow computer).\n"},
     {"record", "\n# Each mission flown written as a track (*.TRK, as the original records one) into this folder's "
                "tracks:\n# on or off.\n"},
     {"callsign", "\n# Your callsign, up to 10 letters (no diacritics); none: the one of the game's su27.ini.\n"},
@@ -1032,6 +1047,10 @@ void addValue(Text& text, const ProgramSettings& settings, std::string_view name
     else if (name == "sound-interpolation")
     {
         text.add(soundInterpolationName(settings.soundInterpolation));
+    }
+    else if (name == "menu-background")
+    {
+        text.add(settings.menuLive ? std::string_view("live") : std::string_view("calm"));
     }
     else if (name == "outside-mouse" || name == "outside-mouse-classic")
     {

@@ -204,7 +204,7 @@ bool UiPainter::put(const Shape& shape, float* out)
         *out++ = shape.box.h / 2.0f;
         *out++ = radius;
         *out++ = shape.border;
-        float down = shape.box.h > 0.0f ? (y - shape.box.y) / shape.box.h : 0.0f;
+        float down = shape.across ? across : shape.box.h > 0.0f ? (y - shape.box.y) / shape.box.h : 0.0f;
         down = down < 0.0f ? 0.0f : down > 1.0f ? 1.0f : down;
         const auto between = [down](float a, float b) { return a + (b - a) * down; };
         const bool letter = shape.kind == Shape::Kind::Letter;

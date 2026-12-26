@@ -81,6 +81,7 @@ struct Shape
     Colour top; // a letter's colour too
     Colour bottom;
     Colour line;
+    bool across = false; // a box's fill goes from `top` at the left to `bottom` at the right
 };
 
 enum class Align : uint8_t
@@ -115,6 +116,7 @@ public:
     void box(const Box& box, const Colour& fill, float radius = 0.0f, const Colour& line = {0, 0, 0, 0},
              float border = 0.0f);
     void gradient(const Box& box, const Colour& top, const Colour& bottom);
+    void gradientAcross(const Box& box, const Colour& left, const Colour& right);
     void slope(float x0, float y0, float x1, float y1, float bottom, const Colour& fill);
     // One line, its pen on `y`; cut with "…" when it is wider than `widest` (0: never). Its width.
     float text(float x, float y, std::string_view text, float size, const Colour& colour,

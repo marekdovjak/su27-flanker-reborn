@@ -261,6 +261,8 @@ nothing is written from there on, so what is written opens.
 - **The player** is the first flight group whose first pilot is 4 in a type he can fly (0, or one past the types'
   table: `sim.md`): its side, type and number of aircraft. No such group: the head's side, nobody the player; the file
   still counts as sound.
+- **A mission for two** (`joinable`): a flight group whose first pilot is 5, the player who joins (`network.md` "Who flies
+  which group").
 - **The sides' names**: 0 unknown, 1 Russia, 2 Ukraine, 3 the USA, 4 Turkey (**read**: the order of the original
   editor's names, as many as the sides its reader allows).
 - **The weather** in a few words: clouds or none, and the wind near the ground by its parts in the record; a mission

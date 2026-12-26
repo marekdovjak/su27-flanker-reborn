@@ -35,6 +35,8 @@ enum class MenuPage : uint8_t
     Start,
     Missions,
     Recordings,
+    Network, // a network game: hosted, or another's joined
+    Host,    // the missions for two, one of them to be hosted
     Settings,
     After, // a mission was flown: once more, or back
 };
@@ -46,6 +48,8 @@ struct MenuAction
     {
         Nothing,
         Fly,        // the entry flown (a mission) or played (a recording)
+        Host,       // the entry flown as the host of a network game
+        Join,       // the game at hostAddress() joined
         Delete,     // the player's own recording deleted; he was asked
         ChooseGame, // another folder of the game
         Quit,
@@ -53,6 +57,9 @@ struct MenuAction
     What what = What::Nothing;
     size_t entry = 0; // of the list
 };
+
+// Whether the text is an address: four numbers up to 255, with or without a port.
+bool isNetworkAddress(std::string_view text);
 
 class Menu
 {
@@ -69,6 +76,14 @@ public:
     {
         facts_ = facts;
     }
+
+    // How much of the live scene drawn under the page is seen, 0 to 1 (0: the calm sky and ground alone).
+    void setLive(float shown)
+    {
+        live_ = shown;
+    }
+    // The first page's room right of its buttons, in points: the scene's aircraft stands there.
+    ui::Box room(const ui::Ui& ui) const;
 
     // The page's elements, between ui's begin and end.
     MenuAction build(ui::Ui& ui);
@@ -114,6 +129,17 @@ public:
         folder_.add(folder);
     }
 
+    // The network game's page: this computer's address for the others (empty: no network), the host joined last, the
+    // name the others see (empty: the game's own).
+    // A message without a button, for a wait the application ends itself (a flight's window follows it).
+    void wait(std::string_view title, std::string_view text);
+    void waited();
+    void setNetwork(std::string_view own, std::string_view host, std::string_view callsign);
+    std::string_view hostAddress() const
+    {
+        return {host_.data(), hostLength_};
+    }
+
     // The entry whose text is shown and not given yet; the application reads the file and gives its briefing.
     std::optional<size_t> wantedBriefing() const;
     void setBriefing(size_t entry, std::string_view text);
@@ -135,6 +161,7 @@ private:
         data::MissionFileKind kind = data::MissionFileKind::Mission;
         Whose whose = Whose::All;
         MissionOrder order = MissionOrder::Title;
+        bool hosts = false; // chosen to be hosted
         std::array<char, 64> search{};
         size_t searchLength = 0;
         size_t entry = kNone;
@@ -151,6 +178,7 @@ private:
     MenuAction listPage(ui::Ui& ui, ListPage& page);
     // What is known of the entry chosen, and its buttons.
     MenuAction about(ui::Ui& ui, const ui::Box& box, const ListPage& page);
+    MenuAction networkPage(ui::Ui& ui);
     MenuAction afterPage(ui::Ui& ui);
     MenuAction settingsPage(ui::Ui& ui);
     // The message or the question; the action when it is answered so.
@@ -160,16 +188,22 @@ private:
     void chooseBeside(ListPage& page, size_t entry) const;
     ListPage& listOf(MenuPage page)
     {
-        return page == MenuPage::Recordings ? recordings_ : missions_;
+        return page == MenuPage::Recordings ? recordings_ : page == MenuPage::Host ? hosted_ : missions_;
     }
 
     MissionList& list_;
     MenuFacts facts_;
     MenuPage page_ = MenuPage::Start;
+    float live_ = 0.0f;
     ListPage missions_;
     ListPage recordings_;
+    ListPage hosted_;
     SettingsPages settings_;
     Words<data::ProgramSettings::kMaxGameFolder> folder_;
+    std::array<char, 21> host_{}; // "255.255.255.255:65535"
+    size_t hostLength_ = 0;
+    Words<48> own_;
+    Words<48> callsign_;
     bool stale_ = true;
     bool entered_ = true; // the page is built the first time since it was opened
     size_t last_ = kNone;
@@ -181,6 +215,7 @@ private:
     std::array<char, data::kMaxBriefingText> briefing_{};
 
     bool telling_ = false;
+    bool waiting_ = false;
     bool asked_ = false;      // the message is built the first time
     size_t deleting_ = kNone; // the message asks whether this one is to be deleted
     Words<128> tellTitle_;

@@ -46,17 +46,35 @@ bool Display::open(const platform::WindowSettings& settings, bool withPresenter)
          (features.timerQueries ? " timer-queries" : "") + (features.uint32Indices ? " 32-bit-indices" : "") +
          (features.npotTextures ? " any-size-textures" : ""))
             .c_str());
-    if (withPresenter)
+    if (withPresenter && !makePresenter())
     {
-        char log[1024];
-        if (!presenter.create(gl, log, sizeof log))
-        {
-            platform::log((std::string("The frame presenter's shaders: ") + log).c_str());
-            close();
-            return false;
-        }
-        presenterMade_ = true;
+        close();
+        return false;
     }
+    return true;
+}
+
+bool Display::takeOver(const platform::WindowSettings& settings, bool withPresenter)
+{
+    window.setTitle(settings.title);
+    window.setFunctionKeys(settings.functionKeys);
+    window.setSwapInterval(settings.swapInterval);
+    return !withPresenter || makePresenter();
+}
+
+bool Display::makePresenter()
+{
+    if (presenterMade_)
+    {
+        return true;
+    }
+    char log[1024];
+    if (!presenter.create(gl, log, sizeof log))
+    {
+        platform::log((std::string("The frame presenter's shaders: ") + log).c_str());
+        return false;
+    }
+    presenterMade_ = true;
     return true;
 }
 
@@ -76,7 +94,7 @@ bool Display::makeSmooth()
     return true;
 }
 
-void Display::close()
+void Display::dropRenderers()
 {
     if (smoothMade_)
     {
@@ -88,6 +106,11 @@ void Display::close()
         presenter.destroy();
         presenterMade_ = false;
     }
+}
+
+void Display::close()
+{
+    dropRenderers();
     window.close();
     if (video_)
     {

@@ -17,6 +17,7 @@ constexpr float kEdge = 24.0f; // the panels' distance from the window's edges
 constexpr float kGap = 16.0f;
 constexpr float kHeadHigh = 48.0f; // the row above the panels
 constexpr float kPanelTop = 84.0f;
+constexpr float kStartLeft = 70.0f; // the first page's buttons
 constexpr std::string_view kDot = "  \u00B7  ";
 
 // "Su-27 × 2": the aircraft of the player's flight, always this one.
@@ -29,6 +30,11 @@ void addFlight(Words<Size>& words, const data::MissionSummary& summary)
         return;
     }
     words.add("Su-27 \u00D7 ").number(summary.playerAircraft);
+}
+
+float startWide(bool touch)
+{
+    return touch ? 440.0f : 400.0f;
 }
 
 std::string_view windWords(uint16_t speed)
@@ -44,6 +50,40 @@ std::string_view fileName(const MissionEntry& entry)
     return slash == std::string_view::npos ? path : path.substr(slash + 1);
 }
 } // namespace
+
+bool isNetworkAddress(std::string_view text)
+{
+    int32_t parts = 0;
+    size_t at = 0;
+    const auto number = [&](int32_t most) -> bool
+    {
+        int32_t value = 0;
+        size_t digits = 0;
+        while (at < text.size() && text[at] >= '0' && text[at] <= '9' && digits < 6)
+        {
+            value = value * 10 + (text[at] - '0');
+            ++at;
+            ++digits;
+        }
+        return digits != 0 && value <= most;
+    };
+    for (; parts < 4; ++parts)
+    {
+        if (parts != 0 && (at >= text.size() || text[at++] != '.'))
+        {
+            return false;
+        }
+        if (!number(255))
+        {
+            return false;
+        }
+    }
+    if (at == text.size())
+    {
+        return true;
+    }
+    return text[at++] == ':' && number(65535) && at == text.size();
+}
 
 Words<8> timeOfDay(uint32_t minute)
 {
@@ -73,6 +113,7 @@ Words<24> duration(uint32_t seconds)
 Menu::Menu(MissionList& list, const MenuFacts& facts) : list_(list), facts_(facts)
 {
     recordings_.kind = data::MissionFileKind::Track;
+    hosted_.hosts = true;
 }
 
 void Menu::open(MenuPage page)
@@ -80,7 +121,7 @@ void Menu::open(MenuPage page)
     page_ = page;
     entered_ = true;
     stale_ = true;
-    if (page == MenuPage::Missions || page == MenuPage::Recordings)
+    if (page == MenuPage::Missions || page == MenuPage::Recordings || page == MenuPage::Host)
     {
         listOf(page).show = true;
     }
@@ -88,7 +129,7 @@ void Menu::open(MenuPage page)
 
 void Menu::keepChosen()
 {
-    for (ListPage* page : {&missions_, &recordings_})
+    for (ListPage* page : {&missions_, &recordings_, &hosted_})
     {
         page->path.clear();
         if (page->entry < list_.size())
@@ -106,7 +147,7 @@ void Menu::keepChosen()
 
 void Menu::findChosen()
 {
-    for (ListPage* page : {&missions_, &recordings_})
+    for (ListPage* page : {&missions_, &recordings_, &hosted_})
     {
         if (!page->path.empty())
         {
@@ -131,7 +172,10 @@ void Menu::choose(size_t entry)
 
 size_t Menu::chosen() const
 {
-    return page_ == MenuPage::Start ? last_ : page_ == MenuPage::Recordings ? recordings_.entry : missions_.entry;
+    return page_ == MenuPage::Start        ? last_
+           : page_ == MenuPage::Recordings ? recordings_.entry
+           : page_ == MenuPage::Host       ? hosted_.entry
+                                           : missions_.entry;
 }
 
 void Menu::setLast(size_t entry, std::string_view gone)
@@ -143,7 +187,8 @@ void Menu::setLast(size_t entry, std::string_view gone)
 
 std::optional<size_t> Menu::wantedBriefing() const
 {
-    const size_t entry = page_ == MenuPage::Missions || page_ == MenuPage::Recordings ? chosen() : kNone;
+    const size_t entry =
+        page_ == MenuPage::Missions || page_ == MenuPage::Recordings || page_ == MenuPage::Host ? chosen() : kNone;
     if (entry >= list_.size() || entry == briefingEntry_ || !list_.entry(entry).read)
     {
         return std::nullopt;
@@ -169,7 +214,20 @@ void Menu::tell(std::string_view title, std::string_view text)
     tellText_.add(text.substr(0, 1024));
     telling_ = true;
     asked_ = true;
+    waiting_ = false;
     deleting_ = kNone;
+}
+
+void Menu::wait(std::string_view title, std::string_view text)
+{
+    tell(title, text);
+    waiting_ = true;
+}
+
+void Menu::waited()
+{
+    telling_ = telling_ && !waiting_;
+    waiting_ = false;
 }
 
 void Menu::askToDelete(size_t entry)
@@ -211,13 +269,38 @@ std::string_view Menu::tellsApart(const MissionEntry& entry) const
     return by;
 }
 
-// A calm sky, far hills and the ground over the whole window; nothing is loaded for it.
+ui::Box Menu::room(const ui::Ui& ui) const
+{
+    const float left = kStartLeft + startWide(facts_.touch) + kEdge;
+    return {left, 0.0f, ui.width() - left, ui.height()};
+}
+
+// A calm sky, far hills and the ground over the whole window; nothing is loaded for it. The live scene drawn before is
+// seen through it by its share.
 void Menu::background(ui::Ui& ui, float dimmed) const
 {
     ui::Canvas& canvas = ui.canvas();
     const Box all = ui.window();
+    const float calm = 1.0f - live_;
+    if (live_ > 0.0f)
+    {
+        // The words stay readable on any sky: darker behind the buttons on the first page, everywhere on the others.
+        const float to = room(ui).x + 60.0f;
+        if (dimmed <= 0.0f)
+        {
+            canvas.gradientAcross({all.x, all.y, to - all.x, all.h}, ui::kInk.with(0.62f * live_), ui::kInk.with(0.0f));
+        }
+    }
+    if (calm <= 0.0f)
+    {
+        if (dimmed > 0.0f)
+        {
+            canvas.box(all, ui::kInk.with(dimmed));
+        }
+        return;
+    }
     const float horizon = all.y + all.h * 0.63f;
-    canvas.gradient(all, colour(0x2F5F8F), colour(0xB9D0DA));
+    canvas.gradient(all, colour(0x2F5F8F).with(calm), colour(0xB9D0DA).with(calm));
     struct Peak
     {
         float x;
@@ -235,9 +318,10 @@ void Menu::background(ui::Ui& ui, float dimmed) const
     for (size_t i = 0; i + 1 < kHills.size(); ++i)
     {
         canvas.slope(all.x + all.w * kHills[i].x, horizon - all.h * kHills[i].high, all.x + all.w * kHills[i + 1].x,
-                     horizon - all.h * kHills[i + 1].high, horizon + 1.0f, colour(0x55706B));
+                     horizon - all.h * kHills[i + 1].high, horizon + 1.0f, colour(0x55706B).with(calm));
     }
-    canvas.gradient({all.x, horizon, all.w, all.bottom() - horizon}, colour(0x6F8459), colour(0x3D4F36));
+    canvas.gradient({all.x, horizon, all.w, all.bottom() - horizon}, colour(0x6F8459).with(calm),
+                    colour(0x3D4F36).with(calm));
     if (dimmed > 0.0f)
     {
         canvas.box(all, ui::kInk.with(dimmed));
@@ -256,7 +340,11 @@ MenuAction Menu::build(ui::Ui& ui)
         break;
     case MenuPage::Missions:
     case MenuPage::Recordings:
+    case MenuPage::Host:
         action = listPage(ui, listOf(page_));
+        break;
+    case MenuPage::Network:
+        action = networkPage(ui);
         break;
     case MenuPage::Settings:
         action = settingsPage(ui);
@@ -281,8 +369,8 @@ MenuAction Menu::startPage(ui::Ui& ui)
         ui.focus("continue");
         entered_ = false;
     }
-    const float x = 70.0f;
-    const float wide = facts_.touch ? 440.0f : 400.0f;
+    const float x = kStartLeft;
+    const float wide = startWide(facts_.touch);
     const float high = facts_.touch ? 62.0f : 54.0f;
     const float first = facts_.touch ? 104.0f : 92.0f;
     float y = facts_.touch ? 170.0f : 150.0f;
@@ -331,6 +419,10 @@ MenuAction Menu::startPage(ui::Ui& ui)
     {
         open(MenuPage::Recordings);
     }
+    if (entry("network", "NETWORK GAME"))
+    {
+        open(MenuPage::Network);
+    }
     if (entry("settings", "SETTINGS"))
     {
         open(MenuPage::Settings);
@@ -354,7 +446,7 @@ MenuAction Menu::listPage(ui::Ui& ui, ListPage& page)
 {
     MenuAction action;
     const bool tracks = page.kind == data::MissionFileKind::Track;
-    const std::string_view listName = tracks ? "recordings-list" : "missions-list";
+    const std::string_view listName = tracks ? "recordings-list" : page.hosts ? "host-list" : "missions-list";
     if (entered_)
     {
         ui.focus(listName);
@@ -362,8 +454,12 @@ MenuAction Menu::listPage(ui::Ui& ui, ListPage& page)
     }
 
     // The row above: back, the page's name, whose files, the search.
-    bool leave = ui.button("back", {kEdge, 20.0f, 110.0f, kHeadHigh}, "\u2039  MENU");
-    const float nameEnd = 160.0f + ui.label(160.0f, 53.0f, tracks ? "RECORDINGS" : "MISSIONS", 26.0f, Weight::Bold);
+    bool leave = ui.button("back", {kEdge, 20.0f, 110.0f, kHeadHigh}, page.hosts ? "\u2039  BACK" : "\u2039  MENU");
+    const float nameEnd = 160.0f + ui.label(160.0f, 53.0f,
+                                            tracks       ? "RECORDINGS"
+                                            : page.hosts ? "HOST A GAME"
+                                                         : "MISSIONS",
+                                            26.0f, Weight::Bold);
     const float whoseAt = nameEnd + 24.0f > 360.0f ? nameEnd + 24.0f : 360.0f;
     const float room = ui.width() - kEdge - whoseAt - 20.0f;
     const float whoseWide = room * 0.548f;
@@ -400,6 +496,7 @@ MenuAction Menu::listPage(ui::Ui& ui, ListPage& page)
                        : page.whose == Whose::Game     ? MissionOwner::Game
                                                        : MissionOwner::All;
         filter.order = page.order;
+        filter.joinable = page.hosts;
         filter.search = {page.search.data(), page.searchLength};
         list_.show(filter);
         stale_ = false;
@@ -502,6 +599,7 @@ MenuAction Menu::listPage(ui::Ui& ui, ListPage& page)
     if (shown.empty())
     {
         const std::string_view none = page.searchLength != 0        ? "Nothing found"
+                                      : page.hosts                  ? "No mission for two players here"
                                       : page.whose != Whose::Player ? "Nothing here"
                                       : tracks ? "Your flights are kept here once their recording is on"
                                                : "Your own missions will be here";
@@ -518,13 +616,13 @@ MenuAction Menu::listPage(ui::Ui& ui, ListPage& page)
     if (result.activated && page.entry != kNone && list_.entry(page.entry).read &&
         list_.entry(page.entry).summary.sound())
     {
-        action = {MenuAction::What::Fly, page.entry};
+        action = {page.hosts ? MenuAction::What::Host : MenuAction::What::Fly, page.entry};
     }
     leave = ui.back() || leave;
     if (leave)
     {
-        open(MenuPage::Start);
-        ui.focus(tracks ? "recordings" : "missions");
+        open(page.hosts ? MenuPage::Network : MenuPage::Start);
+        ui.focus(tracks ? "recordings" : page.hosts ? "host" : "missions");
         entered_ = false;
     }
     return action;
@@ -587,9 +685,10 @@ MenuAction Menu::about(ui::Ui& ui, const Box& box, const ListPage& page)
     ButtonLook look;
     look.kind = sound ? ButtonKind::Go : ButtonKind::Dim;
     look.size = 26.0f;
-    if (ui.button(tracks ? "play" : "fly", fly, tracks ? "PLAY" : "FLY", look))
+    const std::string_view name = tracks ? "play" : page.hosts ? "host-it" : "fly";
+    if (ui.button(name, fly, tracks ? "PLAY" : page.hosts ? "HOST" : "FLY", look))
     {
-        action = {MenuAction::What::Fly, page.entry};
+        action = {page.hosts ? MenuAction::What::Host : MenuAction::What::Fly, page.entry};
     }
     const Box text{x, y, wide + 16.0f, fly.y - 14.0f - y};
     if (entry.read && !summary.sound())
@@ -625,6 +724,100 @@ MenuAction Menu::settingsPage(ui::Ui& ui)
     {
         open(MenuPage::Start);
         ui.focus("settings");
+        entered_ = false;
+    }
+    return action;
+}
+
+void Menu::setNetwork(std::string_view own, std::string_view host, std::string_view callsign)
+{
+    own_.clear();
+    own_.add(own);
+    callsign_.clear();
+    callsign_.add(callsign);
+    hostLength_ = host.size() < host_.size() ? host.size() : host_.size();
+    for (size_t i = 0; i < hostLength_; ++i)
+    {
+        host_[i] = host[i];
+    }
+}
+
+MenuAction Menu::networkPage(ui::Ui& ui)
+{
+    MenuAction action;
+    if (entered_)
+    {
+        ui.focus("host");
+        entered_ = false;
+    }
+    const bool leave = ui.button("back", {kEdge, 20.0f, 110.0f, kHeadHigh}, "\u2039  MENU");
+    ui.label(160.0f, 53.0f, "NETWORK GAME", 26.0f, Weight::Bold);
+
+    const float wide = (ui.width() - 2.0f * kEdge - kGap) / 2.0f;
+    const float inside = wide - 2.0f * kEdge;
+    const Box hosts{kEdge, kPanelTop, wide, 330.0f};
+    const Box joins{hosts.right() + kGap, kPanelTop, wide, hosts.h};
+    ButtonLook go;
+    go.kind = ButtonKind::Go;
+    go.size = 24.0f;
+    const auto panel = [&](const Box& box, std::string_view title, std::string_view first, std::string_view second)
+    {
+        ui.panel(box);
+        const float x = box.x + kEdge;
+        ui.label(x, box.y + 46.0f, title, 26.0f, Weight::Bold);
+        ui.label(x, box.y + 78.0f, first, 16.0f, Weight::Regular, 0.85f, Align::Left, inside);
+        ui.label(x, box.y + 100.0f, second, 16.0f, Weight::Regular, 0.85f, Align::Left, inside);
+    };
+    const auto below = [&](const Box& box) { return Box{box.x + kEdge, box.bottom() - 18.0f - 66.0f, inside, 66.0f}; };
+
+    panel(hosts, "HOST A GAME", "You choose the mission and fly it with another player.",
+          "Start first: the other one joins your flight.");
+    const float x = hosts.x + kEdge;
+    ui.label(x, hosts.y + 146.0f, "Your address, for the other player", 15.0f, Weight::Regular, 0.7f);
+    if (own_.empty())
+    {
+        ui.label(x, hosts.y + 182.0f, "No network", 22.0f, Weight::Strong, 0.7f);
+    }
+    else
+    {
+        ui.label(x, hosts.y + 184.0f, own_.text(), 28.0f, Weight::Bold);
+    }
+    if (ui.button("host", below(hosts), "CHOOSE A MISSION", go))
+    {
+        open(MenuPage::Host);
+    }
+
+    panel(joins, "JOIN A GAME", "The mission comes from the host.", "The host has to be in its flight already.");
+    ui.label(joins.x + kEdge, joins.y + 146.0f, "The host\u2019s address", 15.0f, Weight::Regular, 0.7f);
+    ui.field("address", {joins.x + kEdge, joins.y + 160.0f, inside, 52.0f}, host_, hostLength_, "192.168.1.10", 22.0f);
+    const bool ready = isNetworkAddress(hostAddress());
+    if (!ready && hostLength_ != 0)
+    {
+        ui.label(joins.x + kEdge, joins.y + 234.0f, "Four numbers with points between them", 14.0f, Weight::Regular,
+                 0.7f);
+    }
+    go.kind = ready ? ButtonKind::Go : ButtonKind::Dim;
+    if (ui.button("join", below(joins), "JOIN", go) || (ui.entered("address") && ready))
+    {
+        action.what = MenuAction::What::Join;
+    }
+
+    Words<160> name;
+    if (callsign_.empty())
+    {
+        name.add("The other player sees the name kept in the game. Yours is set in Settings, Game.");
+    }
+    else
+    {
+        name.add("The other player sees you as ").add(callsign_.text()).add(". It is set in Settings, Game.");
+    }
+    const Box strip{kEdge, hosts.bottom() + kGap, ui.width() - 2.0f * kEdge, 52.0f};
+    ui.panel(strip);
+    ui.label(strip.x + kEdge, strip.y + 32.0f, name.text(), 16.0f, Weight::Regular, 0.85f, Align::Left, inside * 2.0f);
+    if (ui.back() || leave)
+    {
+        open(MenuPage::Start);
+        ui.focus("network");
         entered_ = false;
     }
     return action;
@@ -707,11 +900,15 @@ MenuAction Menu::message(ui::Ui& ui)
         lines += 1.0f;
     }
     lines = lines < 14.0f ? lines : 14.0f;
-    const float high = 190.0f + lines * 26.0f;
+    const float high = (waiting_ ? 110.0f : 190.0f) + lines * 26.0f;
     const Box box{(ui.width() - wide) / 2.0f, (ui.height() - high) / 2.0f, wide, high};
     ui.panel(box, 1.0f, 18.0f);
     ui.label(box.x + 40.0f, box.y + 58.0f, tellTitle_.text(), 26.0f, Weight::Bold, 1.0f, Align::Left, wide - 80.0f);
     ui.longText("message", {box.x + 40.0f, box.y + 78.0f, wide - 64.0f, lines * 26.0f + 4.0f}, text, 17.0f, 26.0f);
+    if (waiting_)
+    {
+        return action;
+    }
     const bool question = deleting_ < list_.size();
     if (asked_)
     {

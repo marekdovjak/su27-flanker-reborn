@@ -22,6 +22,7 @@ struct MenuScriptLine
         Trace,  // the next flight's state trace into `text`
         Pause,  // `width` ms
         Remove, // the file `text` is deleted, as another program would
+        Live,   // the live background at the time of day `width` (its minute), whole from the next picture on
         Folder, // the next folder asked for is `text`, without the system's dialog
         Quit,
     };

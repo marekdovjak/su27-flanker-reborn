@@ -576,13 +576,27 @@ bool Window::open(const WindowSettings& settings)
     // Without the swap interval asked the program still runs, only paced otherwise.
     swapInterval_ = SwapInterval::Off;
     setSwapInterval(settings.swapInterval);
-#if defined(SDL_PLATFORM_MACOS)
     if (settings.functionKeys[0] != nullptr)
     {
-        showFunctionKeys(window, settings.functionKeys);
+        setFunctionKeys(settings.functionKeys);
+    }
+    return true;
+}
+
+void Window::setFunctionKeys([[maybe_unused]] const std::array<const char*, 12>& names)
+{
+#if defined(SDL_PLATFORM_MACOS)
+    if (window_ != nullptr)
+    {
+        showFunctionKeys(static_cast<SDL_Window*>(window_), names);
     }
 #endif
-    return true;
+}
+
+bool Window::seen() const
+{
+    return window_ != nullptr && (SDL_GetWindowFlags(static_cast<SDL_Window*>(window_)) &
+                                  (SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED)) == 0;
 }
 
 bool Window::setSwapInterval(SwapInterval interval)

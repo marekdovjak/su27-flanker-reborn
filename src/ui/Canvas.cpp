@@ -76,6 +76,17 @@ void Canvas::gradient(const Box& box, const Colour& top, const Colour& bottom)
     }
 }
 
+void Canvas::gradientAcross(const Box& box, const Colour& left, const Colour& right)
+{
+    if (Shape* shape = add(Shape::Kind::Box))
+    {
+        shape->box = pixels(box);
+        shape->top = left;
+        shape->bottom = right;
+        shape->across = true;
+    }
+}
+
 void Canvas::slope(float x0, float y0, float x1, float y1, float bottom, const Colour& fill)
 {
     if (Shape* shape = add(Shape::Kind::Slope))

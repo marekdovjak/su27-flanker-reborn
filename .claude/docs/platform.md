@@ -92,6 +92,8 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
   go at once (a Shift may be held: Shift+F12; not with Ctrl or Option). Any other key pressed with it is the system's
   and is not given (Command+H, Command+Q). The key's own letting go is given, as it may have been pressed before. Option
   is the Alt.
+- **A window's changes while it is open**: `Window::setFunctionKeys` puts other words on the Touch Bar, none takes it
+  away (the menu has none, a flight its own); `Window::seen` is false while it is hidden, minimized or covered whole.
 - **The Touch Bar** of a MacBook that has one instead of the F keys: `WindowSettings::functionKeys` (a word for each of
   F1 to F12) shows them there while the window is the one in front (`showFunctionKeys`, AppKit's `NSTouchBar` on SDL's
   window); a touch comes as the key pressed and let go, with a Shift held if one is. No words, or a Mac without a Touch

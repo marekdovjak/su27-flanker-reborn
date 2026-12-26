@@ -1,7 +1,6 @@
 #include "app/Dialogs.h"
 
 #include "app/Files.h"
-#include "app/NetScreen.h"
 
 #include <string_view>
 
@@ -110,37 +109,30 @@ bool Dialogs::askQuestion(const std::string& text, const char* yes, const char* 
     return agreed;
 }
 
-NetChoice Dialogs::askGame(const Options& options, std::string& address)
+NetChoice Dialogs::askGame(std::string& address)
 {
     NetChoice choice = NetChoice::Alone;
     address.clear();
-    if (standIn_)
+    const std::string_view line = next_ < answers_.size() ? std::string_view(answers_[next_]) : std::string_view();
+    constexpr std::string_view kJoin = "join ";
+    if (next_ >= answers_.size())
     {
-        const std::string_view line = next_ < answers_.size() ? std::string_view(answers_[next_]) : std::string_view();
-        constexpr std::string_view kJoin = "join ";
-        if (next_ >= answers_.size())
-        {
-            choice = NetChoice::Quit;
-        }
-        else if (line == "host")
-        {
-            choice = NetChoice::Host;
-        }
-        else if (line.starts_with(kJoin))
-        {
-            choice = NetChoice::Join;
-            address = line.substr(kJoin.size());
-        }
-        next_ += choice == NetChoice::Host || choice == NetChoice::Join || line == "alone" ? 1 : 0;
+        choice = NetChoice::Quit;
     }
-    else if (!showNetScreen(options, choice, address))
+    else if (line == "host")
     {
-        choice = NetChoice::Alone;
+        choice = NetChoice::Host;
     }
-    log("The start's screen: " + (choice == NetChoice::Alone  ? std::string("fly alone")
-                                  : choice == NetChoice::Host ? std::string("host a game")
-                                  : choice == NetChoice::Join ? "join " + address
-                                                              : std::string("quit")));
+    else if (line.starts_with(kJoin))
+    {
+        choice = NetChoice::Join;
+        address = line.substr(kJoin.size());
+    }
+    next_ += choice == NetChoice::Host || choice == NetChoice::Join || line == "alone" ? 1 : 0;
+    log("The answers' choice: " + (choice == NetChoice::Alone  ? std::string("fly alone")
+                                   : choice == NetChoice::Host ? std::string("host a game")
+                                   : choice == NetChoice::Join ? "join " + address
+                                                               : std::string("quit")));
     return choice;
 }
 

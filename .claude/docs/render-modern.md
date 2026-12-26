@@ -83,6 +83,9 @@ a distance) and the target's size:
 - **On the target**: scaled by the target's height over the view's (the original's vertical angle kept), the view's
   middle across in the target's middle; a wider target shows more at the sides. The original's pixel `i` is the
   target's continuous `(i + 0.5) × scale`: at 640 x 480 the modern camera projects where the classic one does.
+- **The axis** (`CameraTarget::axis`, `ModernRenderer::setAxis`; 0 in a flight): pixels the picture slides to the right,
+  unstretched; the menu's scene has its aircraft beside the buttons by it. `setGroundWhole` has that scene's ground
+  made whole before a picture is drawn, not a part a picture.
 - **The field of view** (`field-of-view` in the settings, `app.md`): 0 the original's; else the vertical angle in
   degrees over the target's height, the view's axis in the target's centre, the pixels' shape the original's.
 - **Positions**: the camera's position the simulation's integers; every other position relative to it, the

@@ -68,6 +68,7 @@ struct MissionFilter
     MissionOrder order = MissionOrder::Title;
     // Words with spaces between them, each found in the title or the path, letters A to Z in any case; none: all.
     std::string_view search;
+    bool joinable = false; // only those another player can join
 };
 
 class MissionList

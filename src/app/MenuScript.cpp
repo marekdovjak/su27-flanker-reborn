@@ -15,7 +15,7 @@ namespace reborn::app
 bool readMenuScript(const std::string& path, std::vector<MenuScriptLine>& lines)
 {
     using What = MenuScriptLine::What;
-    constexpr std::array<std::pair<std::string_view, What>, 13> kWords{{{"wait", What::Wait},
+    constexpr std::array<std::pair<std::string_view, What>, 14> kWords{{{"wait", What::Wait},
                                                                         {"tap", What::Tap},
                                                                         {"finger", What::Finger},
                                                                         {"key", What::Key},
@@ -26,6 +26,7 @@ bool readMenuScript(const std::string& path, std::vector<MenuScriptLine>& lines)
                                                                         {"trace", What::Trace},
                                                                         {"pause", What::Pause},
                                                                         {"remove", What::Remove},
+                                                                        {"live", What::Live},
                                                                         {"folder", What::Folder},
                                                                         {"quit", What::Quit}}};
     std::vector<uint8_t> bytes;
@@ -74,6 +75,17 @@ bool readMenuScript(const std::string& path, std::vector<MenuScriptLine>& lines)
         else if (line.what == What::Pause)
         {
             known = static_cast<bool>(std::istringstream(line.text) >> line.width);
+        }
+        else if (line.what == What::Live)
+        {
+            // live <hh:mm>
+            std::istringstream rest(line.text);
+            int hour = -1;
+            int minute = -1;
+            char colon = 0;
+            known = static_cast<bool>(rest >> hour >> colon >> minute) && colon == ':' && hour >= 0 && hour < 24 &&
+                    minute >= 0 && minute < 60;
+            line.width = hour * 60 + minute;
         }
         if (!known)
         {

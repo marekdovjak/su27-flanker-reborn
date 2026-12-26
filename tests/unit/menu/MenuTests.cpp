@@ -343,6 +343,77 @@ TEST_CASE("menu: after a flight")
     CHECK(p.menu->page() == MenuPage::Missions);
 }
 
+TEST_CASE("menu: an address of a network game")
+{
+    CHECK(menu::isNetworkAddress("192.168.1.20"));
+    CHECK(menu::isNetworkAddress("10.0.0.1:10325"));
+    CHECK(menu::isNetworkAddress("255.255.255.255:65535"));
+    for (const std::string_view text : {"", "10.0.0", "10.0.0.", "10.0.0.256", "10.0.0.1:", "10.0.0.1:65536",
+                                        "10.0.0.1 ", "host", "10.0.0.1.2", "10..0.1"})
+    {
+        CAPTURE(std::string(text));
+        CHECK_FALSE(menu::isNetworkAddress(text));
+    }
+}
+
+TEST_CASE("menu: a network game hosted, only missions for two offered")
+{
+    Program p;
+    data::MissionSummary two = summary(data::MissionFileKind::Mission, "Two against two", 600, 1);
+    two.joinable = true;
+    p.list.setSummary(4, two);
+    p.menu->listChanged();
+    p.menu->setNetwork("192.168.1.7", "", "EAGLE");
+    p.tap("network");
+    CHECK(p.menu->page() == MenuPage::Network);
+    CHECK(p.says("192.168.1.7"));
+    CHECK(p.says("as EAGLE"));
+    p.tap("host");
+    CHECK(p.menu->page() == MenuPage::Host);
+    CHECK(p.says("Two against two"));
+    CHECK_FALSE(p.says("Free flight"));
+    REQUIRE(p.list.shown().size() == 1);
+    p.menu->choose(5); // the missions' own page keeps its choice apart
+    CHECK(p.menu->chosen() != 5);
+    p.key(Kind::Back);
+    CHECK(p.menu->page() == MenuPage::Network);
+    p.tap("host");
+    p.go(ui::Direction::Down);
+    const MenuAction asked = p.tap("host-it");
+    CHECK(asked.what == MenuAction::What::Host);
+    CHECK(asked.entry == 4);
+    p.tap("back");
+    p.tap("back");
+    CHECK(p.menu->page() == MenuPage::Start);
+}
+
+TEST_CASE("menu: a network game joined at the address typed or kept")
+{
+    Program p;
+    p.menu->setNetwork("", "10.0.0.5", "");
+    p.tap("network");
+    CHECK(p.says("No network"));
+    CHECK(p.tap("join").what == MenuAction::What::Join);
+    CHECK(p.menu->hostAddress() == "10.0.0.5");
+    p.tap("address");
+    ui::Input input;
+    input.kind = Kind::Text;
+    input.text = ":99999";
+    p.send(input);
+    CHECK(p.menu->hostAddress() == "10.0.0.5:99999");
+    CHECK_FALSE(p.has("join")); // grey, not to be pressed
+    CHECK(p.key(Kind::Press).what == MenuAction::What::Nothing);
+    // The facts told again keep what is typed.
+    p.menu->setNetwork("10.0.0.9", p.menu->hostAddress(), "");
+    CHECK(p.menu->hostAddress() == "10.0.0.5:99999");
+
+    p.menu->wait("Joining the game at 10.0.0.5", "Looking for the host");
+    CHECK(p.says("Joining the game"));
+    CHECK_FALSE(p.has("ok"));
+    p.menu->waited();
+    CHECK_FALSE(p.says("Joining the game"));
+}
+
 TEST_CASE("menu: a recording deleted after a question, never one of the game's")
 {
     Program p;
@@ -397,14 +468,15 @@ TEST_CASE("menu: every page fits its windows")
     {
         CAPTURE(area.width);
         Program p({true, true, "1.2.3"}, area);
-        for (const std::string_view page : {"", "missions", "recordings", "settings"})
+        for (const std::string_view page : {"", "missions", "recordings", "network", "settings"})
         {
             if (!page.empty())
             {
                 p.tap(page);
             }
-            for (const std::string_view name : {"continue", "missions", "recordings", "quit", "back", "whose", "search",
-                                                "by-time", "missions-list", "fly", "play"})
+            for (const std::string_view name :
+                 {"continue", "missions", "recordings", "quit", "back", "whose", "search", "by-time", "missions-list",
+                  "fly", "play", "network", "host", "address", "join"})
             {
                 ui::Box box;
                 if (p.ui.find(name, box))

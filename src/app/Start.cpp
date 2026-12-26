@@ -314,7 +314,7 @@ int runAskedFlights(const Options& options, Dialogs& dialogs, const std::string&
 {
     std::string folder = pathIn(options.gameFolder, "MISSION");
     bool named = !options.mission.empty() || !options.play.empty() || !options.join.empty();
-    // What the start's screen chose; asked again when the dialog of files is cancelled, or a joined game is over.
+    // What the answers' file chose; asked again when the dialog of files is cancelled, or a joined game is over.
     NetChoice choice = NetChoice::Alone;
     std::string address;
     bool chosen = false;
@@ -326,7 +326,7 @@ int runAskedFlights(const Options& options, Dialogs& dialogs, const std::string&
         {
             if (!chosen)
             {
-                choice = dialogs.askGame(options, address);
+                choice = dialogs.askGame(address);
                 if (choice == NetChoice::Quit)
                 {
                     return 0;

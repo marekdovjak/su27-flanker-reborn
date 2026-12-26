@@ -8,6 +8,7 @@ namespace reborn::data
 namespace
 {
 constexpr uint8_t kPilotIsPlayer = 4;     // FlightGroupRecord::pilots
+constexpr uint8_t kPilotIsOther = 5;      // the player who joins a network game
 constexpr uint8_t kLastTableType = 0xD;   // the aircraft types' table's last; above it a Su-27's flight model
 constexpr uint32_t kStepsADay = 0x151800; // 1/16 s each
 
@@ -65,12 +66,14 @@ MissionSummary summariseMission(std::span<const uint8_t> file, MissionFileKind k
             summary.clouds = weather.clouds != 0;
             summary.wind = windSpeed(weather);
         }
-        if (summary.playerAircraft != 0 || !record.is(MissionRecordType::FlightGroup))
+        if (!record.is(MissionRecordType::FlightGroup))
         {
             continue;
         }
         const MissionFlightGroup group = record.flightGroup();
-        if (group.group.pilots[0] == kPilotIsPlayer && (group.group.type == 0 || group.group.type > kLastTableType))
+        summary.joinable = summary.joinable || group.group.pilots[0] == kPilotIsOther;
+        if (summary.playerAircraft == 0 && group.group.pilots[0] == kPilotIsPlayer &&
+            (group.group.type == 0 || group.group.type > kLastTableType))
         {
             summary.side = group.group.side;
             summary.playerType = group.group.type;
