@@ -634,15 +634,17 @@ size_t letterAfter(std::string_view text, size_t at)
     return at;
 }
 
-float glyphAdvance(char32_t letter)
+float glyphAdvance(char32_t letter, Weight weight)
 {
     const Letter found = letterOf(letter);
-    return (found.drawing->width + 2.0f * kSide + (found.accent == Accent::Apostrophe ? 1.2f : 0.0f)) * kUnit;
+    // A thicker stroke takes the room between the letters: it is given back.
+    return 2.0f * (strokeHalf(weight) - strokeHalf(Weight::Regular)) * 1.2f +
+           (found.drawing->width + 2.0f * kSide + (found.accent == Accent::Apostrophe ? 1.2f : 0.0f)) * kUnit;
 }
 
 float strokeHalf(Weight weight)
 {
-    return weight == Weight::Bold ? 0.066f : weight == Weight::Strong ? 0.054f : 0.043f;
+    return weight == Weight::Bold ? 0.069f : weight == Weight::Strong ? 0.057f : 0.043f;
 }
 
 size_t glyphLines(char32_t letter, std::span<GlyphLine> out)
@@ -690,24 +692,24 @@ size_t glyphLines(char32_t letter, std::span<GlyphLine> out)
     return pen.count();
 }
 
-float textWidth(std::string_view text, float size)
+float textWidth(std::string_view text, float size, Weight weight)
 {
     float wide = 0.0f;
     while (!text.empty())
     {
-        wide += glyphAdvance(nextLetter(text));
+        wide += glyphAdvance(nextLetter(text), weight);
     }
     return wide * size;
 }
 
-size_t textFitting(std::string_view text, float size, float width)
+size_t textFitting(std::string_view text, float size, float width, Weight weight)
 {
     std::string_view rest = text;
     float wide = 0.0f;
     while (!rest.empty())
     {
         const size_t at = text.size() - rest.size();
-        wide += glyphAdvance(nextLetter(rest)) * size;
+        wide += glyphAdvance(nextLetter(rest), weight) * size;
         if (wide > width)
         {
             return at;
@@ -716,7 +718,7 @@ size_t textFitting(std::string_view text, float size, float width)
     return text.size();
 }
 
-size_t lineOfText(std::string_view text, float size, float width, size_t& next)
+size_t lineOfText(std::string_view text, float size, float width, size_t& next, Weight weight)
 {
     std::string_view rest = text;
     float wide = 0.0f;
@@ -735,7 +737,7 @@ size_t lineOfText(std::string_view text, float size, float width, size_t& next)
         {
             space = at;
         }
-        wide += glyphAdvance(letter) * size;
+        wide += glyphAdvance(letter, weight) * size;
         if (wide > width && letter != U' ')
         {
             if (space < at)

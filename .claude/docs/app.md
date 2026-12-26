@@ -28,6 +28,8 @@ the 8-bit picture drawn through its palette (`render-classic.md`), the build (`b
   `tests/unit/app/StartPlanTests.cpp` its table of cases.
 - `src/app/Start.h`, `src/app/Start.cpp` — the game's folder found, asked for and kept, the flights chosen one after
   another, the log's file.
+- `src/app/MenuWindow.h`, `src/app/MenuWindow.cpp`, `src/app/LastMission.*`, `src/app/MenuScript.*`,
+  `src/app/MissionFolders.*` — the menu (`menu.md`).
 - `src/app/Dialogs.h`, `src/app/Dialogs.cpp` — the dialogs through the platform, or answered from a file.
 - `tests/tools/StartFlights.cmake` — the whole start with its dialogs answered from a file (`app-window-start`).
 - `src/app/GameCheck.h`, `src/app/GameCheck.cpp` — reads the expected files of the game folder and compares their
@@ -127,7 +129,8 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
   missing; for the tests and for a player who keeps both in one folder (`architecture.md` "Data").
 - `--dialog-answers <file>` (for the tests, not in `--help`): "The start" with its dialogs answered from the file, a
   line each in their order: `folder <path>`, `file <path>`, `yes`, `no`, `cancel`; past the end every dialog is
-  cancelled, a message is only logged ("Shown: ...").
+  cancelled, a message is only logged ("Shown: ..."). With it the flights are chosen by the file dialog, not the menu.
+- `--menu-script <file>` (for the tests, not in `--help`): the menu used by a script (`menu.md` "A script").
 - `--packed-depth` (for the tests, not in `--help`; the modern pictures only, else exit 2): their target's depth packed
   with the stencil, 24 bits (`render-gl.md` "Drawing with the layer"), as on the drivers that take the two only
   together; a context without that form: the pictures cannot be made.
@@ -312,7 +315,10 @@ decided by `planStart` (`StartPlan`), without files or dialogs.
    what is needed, "Choose another folder" or "Quit". A folder chosen that passes is kept in `reborn.ini`: its line
    `game = <folder>` written in place of the one in force, else of the default's comment `# game =`, else at the end;
    every other line stays byte for byte (`data::setGameFolderLine`). One given by `--game` is not kept.
-3. **The flights**: a file dialog for a mission or a track (`*.mis`, `*.trk`, any case), shown first in the game's
+3. **The flights**: the menu (`menu.md`), to which every flight returns; a flight named by `--play` or `--mission` in
+   a person's start is flown before it. A flight that ended with an error says its reason in the menu.
+
+   With `--dialog-answers` instead of the menu: a file dialog for a mission or a track (`*.mis`, `*.trk`, any case), shown first in the game's
    `MISSION` folder, later where the last one was chosen (within this run). The extension says flown or played; then
    "A flight in the window" with the command line's options. After it the dialog comes again. A flight that ended with
    an error: its reason in a box, then the dialog.
@@ -322,8 +328,8 @@ decided by `planStart` (`StartPlan`), without files or dialogs.
    a script's (`StartFacts::script`: `--steps`, `--frames`, `--headless`, `--hidden-window`, `--pictures`, `--keys`,
    `--controls-from`, `--press`, the video's): that flight ends and the process with it.
 
-A dialog cancelled, or "Quit", ends the program with 0. A flight's window closed ends that flight and the dialog comes
-again; the program's own end asked for during a flight (the Mac's Command+Q; `platform::quitAsked`) ends the program
+A dialog cancelled, "Quit", or the menu's window closed ends the program with 0. A flight's window closed ends that
+flight and the menu (or the dialog) comes again; the program's own end asked for during a flight (the Mac's Command+Q; `platform::quitAsked`) ends the program
 after it. The process flies any number of flights: each opens and
 closes its own window, GL, sound and joystick; only the video stays on. The options of a flight in the window may be
 given to such a start (`reborn --renderer classic`); those that need `--mission` may not.

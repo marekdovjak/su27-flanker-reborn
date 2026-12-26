@@ -22,7 +22,7 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
   `SwapInterval`, `WindowSettings`, `Window`, `AltEnter`,
   `glProcAddress`, `Key`, `Event`, `MouseButton`, `kScanCodeExtended`, `pollEvent`, `quitAsked`, `startJoysticks`, `JoystickState`,
   `stopJoysticks`, `joystickState`, `GamepadState`, `gamepadState`, `milliseconds`, `microseconds`, `sleep`, `userFolder`, `programFolder`,
-  `sharedFolder`, `listFolder`, `makeFolder`, `renameFile`, `environment`, `hasConsole`, `openLogFile`, `lastLogLine`, the dialogs (`askFolder`,
+  `sharedFolder`, `listFolder`, `makeFolder`, `renameFile`, `removeFile`, `environment`, `hasConsole`, `openLogFile`, `lastLogLine`, the dialogs (`askFolder`,
   `askFile`, `showMessage`, `askQuestion`), `InputFile`, `OutputFile`; `Window::copyPicture` ("The clipboard"); `Window::startText`, `clipboardText`, `copyText` ("Typed text").
 - `src/platform/sdl/Main.cpp` — the entry point: SDL's `main`, which calls `programMain`; on the iPad and the iPhone it
   ends the process after it (SDL's application would run on there, its screen black).

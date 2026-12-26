@@ -45,18 +45,18 @@ size_t letterBefore(std::string_view text, size_t at);
 size_t letterAfter(std::string_view text, size_t at);
 
 // How far the pen moves after a letter, and the half of the strokes' width, in the letters' size.
-float glyphAdvance(char32_t letter);
+float glyphAdvance(char32_t letter, Weight weight = Weight::Regular);
 float strokeHalf(Weight weight);
 // The letter's strokes; their count. A letter without a drawing is an empty box.
 size_t glyphLines(char32_t letter, std::span<GlyphLine> out);
 
 // A line of text's width at the size.
-float textWidth(std::string_view text, float size);
+float textWidth(std::string_view text, float size, Weight weight = Weight::Regular);
 // The most of the text's start that fits into the width: its bytes.
-size_t textFitting(std::string_view text, float size, float width);
+size_t textFitting(std::string_view text, float size, float width, Weight weight = Weight::Regular);
 
 // The next line of a text broken into lines of the width at its spaces and "\n": the line's bytes (without the space
 // or the end it breaks at), and in `next` where the line after it starts. A word longer than the width is cut.
-size_t lineOfText(std::string_view text, float size, float width, size_t& next);
+size_t lineOfText(std::string_view text, float size, float width, size_t& next, Weight weight = Weight::Regular);
 
 } // namespace reborn::ui

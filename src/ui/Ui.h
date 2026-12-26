@@ -74,10 +74,11 @@ struct Area
 enum class ButtonKind : uint8_t
 {
     Plain,
-    On,  // the one chosen
-    Go,  // the green one: into the aircraft
-    Red, // what cannot be taken back
-    Dim, // cannot be pressed
+    On,   // the one chosen
+    Go,   // the green one: into the aircraft
+    Red,  // what cannot be taken back
+    Dim,  // cannot be pressed
+    Bare, // only its text (a column's name)
 };
 
 struct ButtonLook
@@ -86,6 +87,7 @@ struct ButtonLook
     float size = 17.0f;
     Align align = Align::Middle;
     std::string_view sub; // a smaller line under the text
+    float opacity = 1.0f; // the text's
 };
 
 // The colours the pages share.
@@ -158,6 +160,12 @@ public:
     // One line of typed text in `text` (`length` bytes of it in use); true when it changed.
     bool field(std::string_view name, const Box& box, std::span<char> text, size_t& length, std::string_view empty,
                float size = 17.0f);
+
+    // The field in which Enter was pressed.
+    bool entered(std::string_view name) const
+    {
+        return entered_ == idOf(name);
+    }
 
     // A list of rows as high as each other. Between beginList and endList the page draws rows first..last (each at
     // row(i)), cut at the list's box.
@@ -302,6 +310,7 @@ private:
     Box typingBox_;
     float typingCaret_ = 0.0f;
     bool typing_ = false;
+    Id entered_ = 0;
     Id typedInto_ = 0; // the field of the build before
     std::array<char, kMaxCopied> copied_{};
     size_t copiedSize_ = 0;

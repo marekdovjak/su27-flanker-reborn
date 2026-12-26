@@ -238,6 +238,10 @@ part in `sim.md` "A flight in a window". The original records a track only when 
 - **The player** is the first flight group whose first pilot is 4 in a type he can fly (0, or one past the types'
   table: `sim.md`): its side, type and number of aircraft. No such group: the head's side, nobody the player; the file
   still counts as sound.
+- **The sides' names**: 0 unknown, 1 Russia, 2 Ukraine, 3 the USA, 4 Turkey (**read**: the order of the original
+  editor's names, as many as the sides its reader allows).
+- **The weather** in a few words: clouds or none, and the wind near the ground by its parts in the record; a mission
+  without a weather record has neither.
 - **A track's length** is its last record's step; a key in it may end the flight before.
 - **Damaged** is what `Mission::open` refuses, a track without step records, and a file whose records run past its end
   before any player's group: the simulation would fly such a one as an empty world. Four missions of the game folder's

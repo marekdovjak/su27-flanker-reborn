@@ -111,6 +111,8 @@ struct Options
     bool attended = false;
     // --dialog-answers <file>: the dialogs answered from it (for the tests, not in --help); empty: the system's.
     std::string dialogAnswers;
+    // --menu-script <file>: the menu used by it instead of a person (for the tests, not in --help).
+    std::string menuScript;
 };
 
 // The options of argv; false with the reason in error when the command line is wrong.

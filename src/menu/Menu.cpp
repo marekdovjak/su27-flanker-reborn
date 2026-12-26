@@ -1,0 +1,571 @@
+#include "menu/Menu.h"
+
+namespace reborn::menu
+{
+
+using ui::Align;
+using ui::Box;
+using ui::ButtonKind;
+using ui::ButtonLook;
+using ui::Colour;
+using ui::colour;
+using ui::Weight;
+
+namespace
+{
+constexpr float kEdge = 24.0f; // the panels' distance from the window's edges
+constexpr float kGap = 16.0f;
+constexpr float kHeadHigh = 48.0f; // the row above the panels
+constexpr float kPanelTop = 84.0f;
+constexpr std::string_view kDot = "  \u00B7  ";
+
+// "Su-27 × 2": the aircraft of the player's flight, always this one.
+template <size_t Size>
+void addFlight(Words<Size>& words, const data::MissionSummary& summary)
+{
+    if (summary.playerAircraft == 0)
+    {
+        words.add("\u2013");
+        return;
+    }
+    words.add("Su-27 \u00D7 ").number(summary.playerAircraft);
+}
+
+std::string_view windWords(uint16_t speed)
+{
+    return speed == 0 ? "no wind" : speed < 5 ? "light wind" : speed < 10 ? "moderate wind" : "strong wind";
+}
+
+// A list's title of an entry: a recording is told from the others of its mission by its file.
+std::string_view fileName(const MissionEntry& entry)
+{
+    const std::string_view path = entry.path();
+    const size_t slash = path.rfind('/');
+    return slash == std::string_view::npos ? path : path.substr(slash + 1);
+}
+} // namespace
+
+Words<8> timeOfDay(uint32_t minute)
+{
+    Words<8> words;
+    words.number(minute / 60, 2).add(":").number(minute % 60, 2);
+    return words;
+}
+
+Words<24> duration(uint32_t seconds)
+{
+    Words<24> words;
+    if (seconds >= 3600)
+    {
+        words.number(seconds / 3600).add(" h ").number(seconds / 60 % 60, 2).add(" min");
+    }
+    else
+    {
+        if (seconds >= 60)
+        {
+            words.number(seconds / 60).add(" min ");
+        }
+        words.number(seconds % 60, seconds >= 60 ? 2 : 1).add(" s");
+    }
+    return words;
+}
+
+Menu::Menu(MissionList& list, const MenuFacts& facts) : list_(list), facts_(facts)
+{
+    recordings_.kind = data::MissionFileKind::Track;
+}
+
+void Menu::open(MenuPage page)
+{
+    page_ = page;
+    entered_ = true;
+    stale_ = true;
+    if (page != MenuPage::Start)
+    {
+        listOf(page).show = true;
+    }
+}
+
+void Menu::keepChosen()
+{
+    for (ListPage* page : {&missions_, &recordings_})
+    {
+        page->path.clear();
+        if (page->entry < list_.size())
+        {
+            const MissionEntry& entry = list_.entry(page->entry);
+            page->place = entry.place;
+            page->path.add(entry.path());
+        }
+        page->entry = kNone;
+    }
+    last_ = kNone;
+    briefingEntry_ = kNone;
+}
+
+void Menu::findChosen()
+{
+    for (ListPage* page : {&missions_, &recordings_})
+    {
+        if (!page->path.empty())
+        {
+            page->entry = list_.find(page->place, page->path.text()).value_or(kNone);
+        }
+        page->show = true;
+    }
+    stale_ = true;
+}
+
+void Menu::choose(size_t entry)
+{
+    if (entry >= list_.size())
+    {
+        return;
+    }
+    const bool track = list_.entry(entry).summary.kind == data::MissionFileKind::Track;
+    ListPage& page = track ? recordings_ : missions_;
+    page.entry = entry;
+    page.show = true;
+}
+
+size_t Menu::chosen() const
+{
+    return page_ == MenuPage::Start ? last_ : page_ == MenuPage::Recordings ? recordings_.entry : missions_.entry;
+}
+
+void Menu::setLast(size_t entry, std::string_view gone)
+{
+    last_ = entry;
+    gone_.clear();
+    gone_.add(gone);
+}
+
+std::optional<size_t> Menu::wantedBriefing() const
+{
+    const size_t entry = page_ == MenuPage::Start ? kNone : chosen();
+    if (entry >= list_.size() || entry == briefingEntry_ || !list_.entry(entry).read)
+    {
+        return std::nullopt;
+    }
+    return entry;
+}
+
+void Menu::setBriefing(size_t entry, std::string_view text)
+{
+    briefingEntry_ = entry;
+    briefingLength_ = text.size() < briefing_.size() ? text.size() : briefing_.size();
+    for (size_t i = 0; i < briefingLength_; ++i)
+    {
+        briefing_[i] = text[i];
+    }
+}
+
+void Menu::tell(std::string_view title, std::string_view text)
+{
+    tellTitle_.clear();
+    tellTitle_.add(title);
+    tellText_.clear();
+    tellText_.add(text.substr(0, 1024));
+    telling_ = true;
+    asked_ = true;
+}
+
+// A calm sky, far hills and the ground over the whole window; nothing is loaded for it.
+void Menu::background(ui::Ui& ui, float dimmed) const
+{
+    ui::Canvas& canvas = ui.canvas();
+    const Box all = ui.window();
+    const float horizon = all.y + all.h * 0.63f;
+    canvas.gradient(all, colour(0x2F5F8F), colour(0xB9D0DA));
+    struct Peak
+    {
+        float x;
+        float high;
+    };
+    constexpr std::array<Peak, 9> kHills{{{0.0f, 0.0f},
+                                          {0.12f, 0.035f},
+                                          {0.2f, 0.012f},
+                                          {0.34f, 0.06f},
+                                          {0.47f, 0.015f},
+                                          {0.62f, 0.045f},
+                                          {0.8f, 0.01f},
+                                          {0.92f, 0.03f},
+                                          {1.0f, 0.0f}}};
+    for (size_t i = 0; i + 1 < kHills.size(); ++i)
+    {
+        canvas.slope(all.x + all.w * kHills[i].x, horizon - all.h * kHills[i].high, all.x + all.w * kHills[i + 1].x,
+                     horizon - all.h * kHills[i + 1].high, horizon + 1.0f, colour(0x55706B));
+    }
+    canvas.gradient({all.x, horizon, all.w, all.bottom() - horizon}, colour(0x6F8459), colour(0x3D4F36));
+    if (dimmed > 0.0f)
+    {
+        canvas.box(all, ui::kInk.with(dimmed));
+    }
+}
+
+MenuAction Menu::build(ui::Ui& ui)
+{
+    MenuAction action;
+    background(ui, page_ == MenuPage::Start ? 0.0f : 0.45f);
+    ui.enable(!telling_);
+    switch (page_)
+    {
+    case MenuPage::Start:
+        action = startPage(ui);
+        break;
+    case MenuPage::Missions:
+    case MenuPage::Recordings:
+        action = listPage(ui, listOf(page_));
+        break;
+    }
+    ui.enable(true);
+    if (telling_)
+    {
+        message(ui);
+    }
+    return action;
+}
+
+MenuAction Menu::startPage(ui::Ui& ui)
+{
+    MenuAction action;
+    if (entered_)
+    {
+        ui.focus("continue");
+        entered_ = false;
+    }
+    const float x = 70.0f;
+    const float wide = facts_.touch ? 440.0f : 400.0f;
+    const float high = facts_.touch ? 62.0f : 54.0f;
+    const float first = facts_.touch ? 104.0f : 92.0f;
+    float y = facts_.touch ? 170.0f : 150.0f;
+    ui.label(x, y - 62.0f, "SU-27 FLANKER", 40.0f, Weight::Bold);
+    ui.label(x, y - 30.0f, "REBORN", 22.0f, Weight::Strong, 0.85f);
+
+    // Straight into the aircraft: the mission flown last, or the first one.
+    const bool again = last_ < list_.size();
+    const size_t fly = again ? last_ : list_.find(MissionPlace::Game, kFirstMission).value_or(kNone);
+    ButtonLook look;
+    look.align = Align::Left;
+    look.size = 28.0f;
+    look.kind = fly == kNone ? ButtonKind::Dim : ButtonKind::Go;
+    Words<data::MissionSummary::kMaxTitle + 64> about;
+    if (fly != kNone)
+    {
+        const MissionEntry& entry = list_.entry(fly);
+        about.add(entry.title());
+        if (entry.read && entry.summary.sound())
+        {
+            about.add(kDot).add(timeOfDay(entry.summary.minuteOfDay()).text()).add(kDot);
+            addFlight(about, entry.summary);
+        }
+    }
+    look.sub = about.text();
+    if (ui.button("continue", {x, y, wide, first}, again || fly == kNone ? "CONTINUE" : "FIRST FLIGHT", look))
+    {
+        action = {MenuAction::What::Fly, fly};
+    }
+    y += first + 14.0f;
+
+    look = {};
+    look.align = Align::Left;
+    look.size = 20.0f;
+    const auto entry = [&](std::string_view name, std::string_view text)
+    {
+        const bool pressed = ui.button(name, {x, y, wide, high}, text, look);
+        y += high + 10.0f;
+        return pressed;
+    };
+    if (entry("missions", "MISSIONS"))
+    {
+        open(MenuPage::Missions);
+    }
+    if (entry("recordings", "RECORDINGS"))
+    {
+        open(MenuPage::Recordings);
+    }
+    if (facts_.quit && entry("quit", "QUIT"))
+    {
+        action.what = MenuAction::What::Quit;
+    }
+    if (!gone_.empty())
+    {
+        ui.label(x, ui.height() - 20.0f, gone_.text(), 14.0f, Weight::Regular, 0.9f, Align::Left,
+                 ui.width() - x - 200.0f);
+    }
+    Words<64> version;
+    version.add("version ").add(facts_.version);
+    ui.label(ui.width() - kEdge, ui.height() - 20.0f, version.text(), 14.0f, Weight::Regular, 0.8f, Align::Right);
+    return action;
+}
+
+MenuAction Menu::listPage(ui::Ui& ui, ListPage& page)
+{
+    MenuAction action;
+    const bool tracks = page.kind == data::MissionFileKind::Track;
+    const std::string_view listName = tracks ? "recordings-list" : "missions-list";
+    if (entered_)
+    {
+        ui.focus(listName);
+        entered_ = false;
+    }
+
+    // The row above: back, the page's name, whose files, the search.
+    bool leave = ui.button("back", {kEdge, 20.0f, 110.0f, kHeadHigh}, "\u2039  MENU");
+    const float nameEnd = 160.0f + ui.label(160.0f, 53.0f, tracks ? "RECORDINGS" : "MISSIONS", 26.0f, Weight::Bold);
+    const float whoseAt = nameEnd + 24.0f > 360.0f ? nameEnd + 24.0f : 360.0f;
+    const float room = ui.width() - kEdge - whoseAt - 20.0f;
+    const float whoseWide = room * 0.548f;
+    constexpr std::array<std::string_view, 4> kWhose{"ALL", "TRAINING", "THE GAME\u2019S", "MINE"};
+    constexpr std::array<std::string_view, 3> kWhoseTracks{"ALL", "THE GAME\u2019S", "MINE"};
+    size_t whose = static_cast<size_t>(page.whose);
+    whose = tracks && whose > 0 ? whose - 1 : whose;
+    bool changed = ui.choice("whose", {whoseAt, 20.0f, whoseWide, kHeadHigh},
+                             tracks ? std::span<const std::string_view>(kWhoseTracks) : kWhose, whose);
+    page.whose = static_cast<Whose>(tracks && whose > 0 ? whose + 1 : whose);
+    changed = ui.field("search", {whoseAt + whoseWide + 20.0f, 20.0f, room - whoseWide, kHeadHigh}, page.search,
+                       page.searchLength, "Search") ||
+              changed;
+    if (ui.entered("search"))
+    {
+        ui.focus(listName);
+    }
+    if (changed || stale_)
+    {
+        MissionFilter filter;
+        filter.kind = page.kind;
+        filter.owner = page.whose == Whose::Player     ? MissionOwner::Player
+                       : page.whose == Whose::Training ? MissionOwner::Training
+                       : page.whose == Whose::Game     ? MissionOwner::Game
+                                                       : MissionOwner::All;
+        filter.order = page.order;
+        filter.search = {page.search.data(), page.searchLength};
+        list_.show(filter);
+        stale_ = false;
+        page.show = page.show || changed;
+    }
+    const std::span<const uint16_t> shown = list_.shown();
+    size_t chosen = kNone;
+    for (size_t i = 0; i < shown.size(); ++i)
+    {
+        chosen = shown[i] == page.entry ? i : chosen;
+    }
+    if (chosen == kNone && !shown.empty())
+    {
+        chosen = 0; // what was chosen is not among them: the first
+    }
+
+    // The list, its columns from the right.
+    const float aboutWide = ui.width() * 0.356f;
+    const Box panel{kEdge, kPanelTop, ui.width() - 2.0f * kEdge - kGap - aboutWide, ui.height() - kPanelTop - kEdge};
+    const Box right{panel.right() + kGap, kPanelTop, aboutWide, panel.h};
+    ui.panel(panel);
+    const float side = panel.right() - 120.0f;
+    const float flight = side - 144.0f;
+    const float time = flight - 90.0f;
+    const float name = panel.x + kEdge;
+    const auto column = [&](std::string_view id, float x, float to, std::string_view text, MissionOrder order)
+    {
+        ButtonLook look;
+        look.kind = ButtonKind::Bare;
+        look.align = Align::Left;
+        look.size = 13.0f;
+        look.opacity = page.order == order ? 1.0f : 0.65f;
+        if (ui.button(id, {x, panel.y, to - x, 44.0f}, text, look) && page.order != order)
+        {
+            page.order = order;
+            page.show = true;
+            stale_ = true;
+        }
+    };
+    column("by-name", name, time - 10.0f, "NAME", MissionOrder::Title);
+    column("by-time", time, flight - 10.0f, "TIME", MissionOrder::TimeOfDay);
+    ui.label(flight, panel.y + 26.5f, tracks ? "LENGTH" : "YOUR FLIGHT", 13.0f, Weight::Regular, 0.65f);
+    ui.label(side, panel.y + 26.5f, "SIDE", 13.0f, Weight::Regular, 0.65f);
+
+    constexpr float kRow = 62.0f;
+    const Box rows{panel.x + 8.0f, panel.y + 44.0f, panel.w - 12.0f, panel.h - 52.0f};
+    if (page.show && chosen != kNone)
+    {
+        ui.show(listName, chosen);
+        page.show = false;
+    }
+    size_t from = 0;
+    size_t to = 0;
+    ui.beginList(listName, rows, kRow, shown.size(), chosen, from, to);
+    for (size_t i = from; i < to; ++i)
+    {
+        const MissionEntry& entry = list_.entry(shown[i]);
+        const data::MissionSummary& summary = entry.summary;
+        const Box row = ui.row(i);
+        const float base = row.y + 37.0f;
+        const float opacity = entry.read && !summary.sound() ? 0.5f : 1.0f;
+        const float widest = time - 16.0f - name;
+        if (tracks)
+        {
+            ui.label(name, row.y + 28.0f, entry.title(), 18.0f, Weight::Strong, opacity, Align::Left, widest);
+            ui.label(name, row.y + 48.0f, fileName(entry), 13.0f, Weight::Regular, 0.65f * opacity, Align::Left,
+                     widest);
+        }
+        else
+        {
+            ui.label(name, base, entry.title(), 18.0f, Weight::Strong, opacity, Align::Left, widest);
+        }
+        if (entry.read && summary.sound())
+        {
+            ui.label(time, base, timeOfDay(summary.minuteOfDay()).text(), 18.0f);
+            Words<32> text;
+            if (tracks)
+            {
+                text.add(duration(summary.trackSteps / 16).text());
+            }
+            else
+            {
+                addFlight(text, summary);
+            }
+            ui.label(flight, base, text.text(), 18.0f);
+            ui.label(side, base, data::missionSideName(summary.side), 18.0f);
+        }
+        else if (entry.read)
+        {
+            ui.label(flight, base, "damaged", 18.0f, Weight::Regular, opacity);
+        }
+        if (i != chosen)
+        {
+            ui.line(name, row.bottom() - 1.0f, panel.right() - kEdge);
+        }
+    }
+    const ui::Ui::ListResult result = ui.endList();
+    if (shown.empty())
+    {
+        const std::string_view none = page.searchLength != 0        ? "Nothing found"
+                                      : page.whose != Whose::Player ? "Nothing here"
+                                      : tracks ? "Your flights are kept here once their recording is on"
+                                               : "Your own missions will be here";
+        ui.label(name, rows.y + 37.0f, none, 18.0f, Weight::Regular, 0.7f, Align::Left, panel.w - 2.0f * kEdge);
+    }
+    const size_t before = page.entry;
+    page.entry = chosen < shown.size() ? shown[chosen] : kNone;
+    if (page.entry != before)
+    {
+        ui.toStart("briefing");
+    }
+
+    action = about(ui, right, page);
+    if (result.activated && page.entry != kNone && list_.entry(page.entry).read &&
+        list_.entry(page.entry).summary.sound())
+    {
+        action = {MenuAction::What::Fly, page.entry};
+    }
+    leave = ui.back() || leave;
+    if (leave)
+    {
+        open(MenuPage::Start);
+        ui.focus(tracks ? "recordings" : "missions");
+        entered_ = false;
+    }
+    return action;
+}
+
+MenuAction Menu::about(ui::Ui& ui, const Box& box, const ListPage& page)
+{
+    MenuAction action;
+    ui.panel(box);
+    if (page.entry >= list_.size())
+    {
+        return action;
+    }
+    const bool tracks = page.kind == data::MissionFileKind::Track;
+    const MissionEntry& entry = list_.entry(page.entry);
+    const data::MissionSummary& summary = entry.summary;
+    const float x = box.x + kEdge;
+    const float wide = box.w - 2.0f * kEdge;
+    float y = box.y + 40.0f;
+    // The title, on two lines when it needs them.
+    const std::string_view title = entry.title();
+    size_t next = 0;
+    const size_t line = ui::lineOfText(title, 26.0f, wide, next, Weight::Bold);
+    if (next < title.size())
+    {
+        ui.canvas().text(x, y, title.substr(0, line), 26.0f, ui::kLight, Weight::Bold);
+        y += 32.0f;
+        ui.canvas().text(x, y, title.substr(next), 26.0f, ui::kLight, Weight::Bold, Align::Left, wide);
+    }
+    else
+    {
+        ui.canvas().text(x, y, title, 26.0f, ui::kLight, Weight::Bold, Align::Left, wide);
+    }
+    y += 28.0f;
+    const bool sound = entry.read && summary.sound();
+    if (sound)
+    {
+        Words<128> words;
+        words.add(timeOfDay(summary.minuteOfDay()).text()).add(kDot);
+        words.add(summary.clouds ? "clouds, " : "clear, ").add(windWords(summary.wind)).add(kDot);
+        words.add(data::missionSideName(summary.side));
+        ui.label(x, y, words.text(), 16.0f, Weight::Regular, 0.85f, Align::Left, wide);
+        y += 22.0f;
+    }
+    ui.label(x, y, entry.path(), 13.0f, Weight::Regular, 0.6f, Align::Left, wide);
+    y += 16.0f;
+
+    const Box fly{x, box.bottom() - 18.0f - 66.0f, wide, 66.0f};
+    ButtonLook look;
+    look.kind = sound ? ButtonKind::Go : ButtonKind::Dim;
+    look.size = 26.0f;
+    if (ui.button(tracks ? "play" : "fly", fly, tracks ? "PLAY" : "FLY", look))
+    {
+        action = {MenuAction::What::Fly, page.entry};
+    }
+    const Box text{x, y, wide + 16.0f, fly.y - 14.0f - y};
+    if (entry.read && !summary.sound())
+    {
+        Words<256> words;
+        words.add("This file cannot be ")
+            .add(tracks ? "played: " : "flown: ")
+            .add(data::missionSummaryProblem(summary));
+        ui.longText("briefing", text, words.add(".").text(), 17.0f, 26.0f);
+    }
+    else if (briefingEntry_ == page.entry)
+    {
+        ui.longText("briefing", text, {briefing_.data(), briefingLength_}, 17.0f, 26.0f);
+    }
+    return action;
+}
+
+void Menu::message(ui::Ui& ui)
+{
+    ui.canvas().box(ui.window(), ui::kInk.with(0.45f));
+    const float wide = 640.0f;
+    float lines = 0.0f;
+    const std::string_view text = tellText_.text();
+    for (size_t at = 0; at < text.size();)
+    {
+        size_t next = 0;
+        ui::lineOfText(text.substr(at), 17.0f, wide - 98.0f, next);
+        at += next;
+        lines += 1.0f;
+    }
+    lines = lines < 14.0f ? lines : 14.0f;
+    const float high = 190.0f + lines * 26.0f;
+    const Box box{(ui.width() - wide) / 2.0f, (ui.height() - high) / 2.0f, wide, high};
+    ui.panel(box, 0.97f, 18.0f);
+    ui.label(box.x + 40.0f, box.y + 58.0f, tellTitle_.text(), 26.0f, Weight::Bold, 1.0f, Align::Left, wide - 80.0f);
+    ui.longText("message", {box.x + 40.0f, box.y + 78.0f, wide - 64.0f, lines * 26.0f + 4.0f}, text, 17.0f, 26.0f);
+    if (asked_)
+    {
+        ui.focus("ok");
+        asked_ = false;
+    }
+    ButtonLook look;
+    look.kind = ButtonKind::On;
+    look.size = 20.0f;
+    const bool ok = ui.button("ok", {box.x + 40.0f, box.bottom() - 90.0f, wide - 80.0f, 60.0f}, "OK", look);
+    if (ok || ui.back())
+    {
+        telling_ = false;
+        entered_ = true;
+    }
+}
+
+} // namespace reborn::menu

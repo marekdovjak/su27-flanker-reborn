@@ -39,6 +39,7 @@ add_executable(reborn_unit_tests
   unit/data/MissionSummaryTests.cpp
   unit/data/MissionGameTests.cpp
   unit/menu/MissionListTests.cpp
+  unit/menu/MenuTests.cpp
   unit/ui/FontTests.cpp
   unit/ui/UiTests.cpp
   unit/data/MapTests.cpp
@@ -983,6 +984,11 @@ if(REBORN_BUILD_APP)
       "-DGAME=${REBORN_GAME_DIR}" -DOUT=${CMAKE_CURRENT_BINARY_DIR}/start -DMISSION=T_FREEF.MIS
       -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/StartFlights.cmake)
     set_tests_properties(app-window-start PROPERTIES TIMEOUT 600)
+    # The program in its menu, used by a script: flights and back, the mission flown last, one that is gone.
+    add_test(NAME app-window-menu COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:reborn>
+      "-DGAME=${REBORN_GAME_DIR}" -DOUT=${CMAKE_CURRENT_BINARY_DIR}/menu -DMISSION=T_FREEF.MIS
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/MenuFlights.cmake)
+    set_tests_properties(app-window-menu PROPERTIES TIMEOUT 600)
     add_test(NAME app-view-unknown COMMAND reborn --game ${REBORN_GAME_DIR} --view nosuch.img --frames 0)
     set_tests_properties(app-view-unknown PROPERTIES
       PASS_REGULAR_EXPRESSION "nosuch\\.img: not a page of the viewer")

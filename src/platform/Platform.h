@@ -470,6 +470,8 @@ bool listFolder(const char* folder, void (*entry)(void* user, const char* name, 
 
 // A file moved or renamed, over one of that name; false with lastError().
 bool renameFile(const char* from, const char* to);
+// A file deleted for good; false with lastError().
+bool removeFile(const char* path);
 
 // A folder and any missing folders above it; true when it is there afterwards.
 bool makeFolder(const char* path);

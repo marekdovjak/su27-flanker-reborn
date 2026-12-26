@@ -3,23 +3,29 @@
 ## Overview
 
 What a player sees before and after a flight: the missions and the recordings to choose from, the settings
-(`.claude/plans/m9-editor-plan.md`). Built: the list's data, without a window: the files found, each file's line, what
-is shown and in which order. **Planned**: the pages (made of the elements of `ui.md`) and the program starting in the menu; until
-then the program starts as `app.md` "The start" says.
+(`.claude/plans/m9-editor-plan.md`). A person's start (`app.md` "The start") comes into it once the game's folder is
+found, and every flight returns to it. Built: the first page, the missions, the recordings, a flight and back.
+**Planned**: what comes after a flight, a recording deleted, the settings' pages, one column on a phone.
 
 ## Scope
 
-Owns: the library `menu` and the missions' folders read for it. Does not own: a mission's line made from its file's
+Owns: the library `menu`, the menu's window and the missions' folders read for it. Does not own: a mission's line made from its file's
 bytes (`mission.md` "A mission's line in a list"), the settings file and how one setting is written (`app.md` "The
-settings"), the start without a menu (`app.md` "The start"), typed text and the clipboard (`platform.md` "Typed text"),
+settings"), the start up to the menu (`app.md` "The start"), typed text and the clipboard (`platform.md` "Typed text"),
 the elements and their letters (`ui.md`).
 
 ## Key Files
 
 - `src/menu/` — the library `menu`: portable, no files, no window. `src/menu/MissionList.h`,
-  `src/menu/MissionList.cpp`: the list of missions and recordings.
+  `src/menu/MissionList.cpp`: the list of missions and recordings. `src/menu/Menu.h`, `src/menu/Menu.cpp`: the
+  pages. `src/menu/Words.h`: a short text put together without the heap.
+- `src/app/MenuWindow.h`, `src/app/MenuWindow.cpp` — the menu's window: its input, the drawing, the flights started.
+- `src/app/LastMission.h`, `src/app/LastMission.cpp` — the mission flown last, kept in a file.
+- `src/app/MenuScript.h`, `src/app/MenuScript.cpp` — `--menu-script`'s lines read.
 - `src/app/MissionFolders.h`, `src/app/MissionFolders.cpp` — the folders walked and the files read for the list.
 - `tests/unit/menu/MissionListTests.cpp` — the list on made entries; every platform.
+- `tests/unit/menu/MenuTests.cpp` — the pages used by made input, on made entries; every platform.
+- `tests/tools/MenuFlights.cmake` — the program in its menu, used by a script (`app-window-menu`).
 - `tests/gl/MissionFoldersTests.cpp` — the folders on made files, and the game's own with the time they take (in
   `reborn_gl_tests`, which has the application's sources and the platform).
 
@@ -41,7 +47,62 @@ the elements and their letters (`ui.md`).
   same.
 - **The briefing** is not kept: it is read from the file when it is shown (`missionBriefingText`).
 
+## The pages
+
+`Menu` builds the page of one input (`ui.md`) and says what the application is to do: nothing, fly an entry, quit. It
+opens no file and no window; a briefing it wants to show it asks for (`wantedBriefing`).
+
+- **The first page**: the green button leads straight into the aircraft and has the keys at once: CONTINUE with the
+  mission flown last, FIRST FLIGHT (`MISSION/T_FREEF.MIS`) when none was. Then MISSIONS, RECORDINGS, and QUIT where a
+  program ends itself (not on the iPad and the iPhone). Escape does nothing here, so that nobody leaves the program by
+  one Escape too many. What is not built yet has no button.
+- **The missions, the recordings**: the list at the left, the chosen one's briefing with FLY or PLAY at the right,
+  above them whose files are shown and the search. NAME and TIME, pressed, are the order. Enter or a double press on
+  a line flies it at once; Enter in the search goes into the list. A recording has its file's name as a second line,
+  since many are made of one mission. A damaged one says why and has no FLY.
+- **The same line stays chosen** by the place and the path when the files are found again after a flight, or the
+  order and the filter change.
+- **A message** (`tell`) lies over the page until it is read: a flight that ended with an error, with the log's last
+  line as its reason.
+
+## The window
+
+`runMenu` (`MenuWindow.cpp`): the menu has a window of its own, closed before a flight and opened after it; the flight
+opens its own as from the command line, so it flies the same. The files are found again before each opening (a flight
+may have made a recording), their lines read about 6 ms at a time between two pictures. A picture is drawn after an
+input, a change, while something moves (`Ui::moving`), and every half a second; else the loop sleeps.
+
+One finger is the pointer, the others are not looked at. The gamepad: the directions and the left stick with a
+repeat, South presses, East goes back, the shoulders turn a list's page; a button still held from the flight presses
+nothing. The desktop's fullscreen follows the settings.
+
+## The mission flown last
+
+`last-mission.txt` in the user's folder, one line: `game: <path>` or `player: <path>`, the path within that place's
+folder. Written before the flight, for missions only (a recording played does not change what CONTINUE flies). A file
+that is missing or says something else means none. A mission that is gone or damaged is named at the first page's
+bottom and the first flight is offered.
+
+## A script
+
+`--menu-script <file>` (for the tests, not in `--help`) uses the menu instead of a person; it is a person's start, so
+the menu comes even with `--hidden-window` or `--frames` (which each flight then keeps). A line each, `#` a comment:
+
+- `wait` until every file's line and the briefing are read; `pause <ms>`.
+- `tap <element>`, `finger <element>` in its middle; `key <name>` (`escape enter space tab backspace up down left right
+  home end pageup pagedown`); `type <text>`. The elements' names are those `Menu.cpp` gives them.
+- `expect <text>`, `lacks <text>`: the page's words (`Ui::spoken`).
+- `shot <width> <height> <scale> <mouse|touch> <file.bmp>`: the page drawn at that size off the window.
+- `trace <file>`: the next flight's `--trace`. `remove <file>`: a file deleted, as another program would. `quit`.
+
+Past its last line the program ends with 0. A line that cannot be done is logged with the page's words, exit 1.
+
 ## Tests
+
+`menu: ...` in `reborn_unit_tests`: every page's actions, the line kept, messages, each page inside its window at six
+sizes. `app-window-menu`: the first flight, the same mission from the list and a track played, their traces the same
+byte for byte as from the command line; CONTINUE at the next start; a mission gone before the start, gone while the
+menu is open, damaged.
 
 `mission list: ...` in `reborn_unit_tests`, `missions' folders: ...` in `reborn_gl_tests`. With `REBORN_GAME_DIR` the
 second also reads the game's own folder and prints how long the finding, the reading and one showing take.

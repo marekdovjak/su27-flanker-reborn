@@ -1409,6 +1409,11 @@ bool renameFile(const char* from, const char* to)
     return SDL_RenamePath(from, to);
 }
 
+bool removeFile(const char* path)
+{
+    return SDL_RemovePath(path);
+}
+
 bool openLogFile(const char* path)
 {
     SDL_IOStream* file = SDL_IOFromFile(path, "wb");

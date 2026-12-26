@@ -70,6 +70,20 @@ struct MadeFile
         }
         add(1, 2);
     }
+    // The weather: the wind near the ground in 1/2 m/s, the clouds; the rest 0.
+    void weather(int16_t windX, int16_t windZ, bool clouds)
+    {
+        add(2 + 52, 2);
+        add(10, 2);
+        for (int i = 0; i < 26; ++i)
+        {
+            add(i == 11   ? static_cast<uint16_t>(windX)
+                : i == 13 ? static_cast<uint16_t>(windZ)
+                : i == 24 ? (clouds ? 1U : 0U)
+                          : 0U,
+                2);
+        }
+    }
 };
 
 std::string_view utf8(std::string_view text, GameTextLines lines, std::span<char> out)
@@ -97,14 +111,19 @@ TEST_CASE("mission summary: the title, the time of day and the player's aircraft
 {
     MadeFile file;
     file.head(" Dawn patrol\r\n", "Two aircraft.\r\nReturn.", 16 * 60 * (6 * 60 + 40) + 17);
-    file.group(1, 3, 4, 2); // nobody's
-    file.group(1, 5, 2, 4); // the player in a type he cannot fly: not his (sim.md)
-    file.group(3, 0, 2, 4); // his
-    file.group(4, 0, 7, 4); // a second is not looked at
+    file.group(1, 3, 4, 2);    // nobody's
+    file.group(1, 5, 2, 4);    // the player in a type he cannot fly: not his (sim.md)
+    file.group(3, 0, 2, 4);    // his
+    file.group(4, 0, 7, 4);    // a second is not looked at
+    file.weather(-6, 8, true); // 5 m/s
     file.add(0, 2);
     const MissionSummary summary = summariseMission(file.whole(), MissionFileKind::Mission);
     CHECK(summary.sound());
     CHECK(missionSummaryProblem(summary).empty());
+    CHECK(summary.clouds);
+    CHECK(summary.wind == 5);
+    CHECK(missionSideName(summary.side) == "USA");
+    CHECK(missionSideName(200) == "Unknown");
     CHECK(summary.title() == "Dawn patrol");
     CHECK(summary.minuteOfDay() == 6 * 60 + 40);
     CHECK(summary.side == 3);

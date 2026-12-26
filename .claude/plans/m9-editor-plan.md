@@ -19,6 +19,8 @@ _Last updated: 2026-12-26_
   search and the order (`menu.md`); shown from step 5.
 - **5 done** (2026-12-26): the libraries `ui` and `render_ui` (`ui.md`), with letters of their own; the touch controls'
   drawing and letters stay as they are.
+- **6 done** (2026-12-26): the program starts in the menu: the first page, the missions, the recordings played, each
+  flight and back; `--menu-script`, `app-window-menu` (`menu.md`).
 - **12, the reading part, done** (2026-12-26): `editor.md`, and the head and the weather in `mission.md`. Left: a
   mission saved by the original before and after one change (it needs the original run), what is "Not known yet" there.
 - The sketches are with the developer, not in the repository; approved by Marek 2026-12-26 (`decisions.md`).

@@ -15,6 +15,22 @@ MissionStart startOf(MissionFileKind kind)
 {
     return kind == MissionFileKind::Track ? MissionStart::Play : MissionStart::Fly;
 }
+
+// The wind's speed in m/s from its parts, in 1/2 m/s each (mission.md "The weather's own numbers").
+uint16_t windSpeed(const WeatherRecord& weather)
+{
+    const int64_t x = weather.windLowX;
+    const int64_t y = weather.windLowY;
+    const int64_t z = weather.windLowZ;
+    const int64_t square = x * x + y * y + z * z;
+    // The whole number w with (2w - 1)^2 <= the square of the speed in halves < (2w + 1)^2.
+    int64_t speed = 0;
+    while ((2 * speed + 1) * (2 * speed + 1) <= square)
+    {
+        ++speed;
+    }
+    return static_cast<uint16_t>(speed);
+}
 } // namespace
 
 uint32_t MissionSummary::minuteOfDay() const
@@ -41,9 +57,15 @@ MissionSummary summariseMission(std::span<const uint8_t> file, MissionFileKind k
     // aircraft placed"); its side is the player's.
     MissionRecordCursor cursor = mission.records();
     MissionRecord record;
-    while (summary.playerAircraft == 0 && cursor.next(record))
+    while (cursor.next(record))
     {
-        if (!record.is(MissionRecordType::FlightGroup))
+        if (record.is(MissionRecordType::Weather))
+        {
+            const WeatherRecord weather = record.as<WeatherRecord>();
+            summary.clouds = weather.clouds != 0;
+            summary.wind = windSpeed(weather);
+        }
+        if (summary.playerAircraft != 0 || !record.is(MissionRecordType::FlightGroup))
         {
             continue;
         }
@@ -74,6 +96,13 @@ MissionSummary summariseMission(std::span<const uint8_t> file, MissionFileKind k
         }
     }
     return summary;
+}
+
+std::string_view missionSideName(uint8_t side)
+{
+    constexpr std::array<std::string_view, Mission::kMaxSide + 1> kNames{"Unknown", "Russia", "Ukraine", "USA",
+                                                                         "Turkey"};
+    return kNames[side < kNames.size() ? side : 0];
 }
 
 std::string_view missionSummaryProblem(const MissionSummary& summary)

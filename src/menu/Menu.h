@@ -1,0 +1,157 @@
+// The start menu's pages (.claude/docs/menu.md "The pages"): the first one, the missions and the recordings with what
+// is known of the one chosen, a question or a message over them. Built of ui's elements; what has to be done outside
+// (a flight, a file read) is given to the application. Knows no window and no files. Portable.
+#pragma once
+
+#include "core/Types.h"
+#include "menu/MissionList.h"
+#include "menu/Words.h"
+#include "ui/Ui.h"
+
+#include <array>
+#include <cstddef>
+#include <optional>
+#include <string_view>
+
+namespace reborn::menu
+{
+
+// The mission a player who never flew is offered.
+inline constexpr std::string_view kFirstMission = "MISSION/T_FREEF.MIS";
+
+// What this device and this program have.
+struct MenuFacts
+{
+    bool quit = true;   // the program can be ended (not on the iPad and the iPhone)
+    bool touch = false; // flown by fingers: larger buttons
+    std::string_view version;
+};
+
+enum class MenuPage : uint8_t
+{
+    Start,
+    Missions,
+    Recordings,
+};
+
+// What the page asks the application to do.
+struct MenuAction
+{
+    enum class What : uint8_t
+    {
+        Nothing,
+        Fly, // the entry flown (a mission) or played (a recording)
+        Quit,
+    };
+    What what = What::Nothing;
+    size_t entry = 0; // of the list
+};
+
+class Menu
+{
+public:
+    static constexpr size_t kNone = static_cast<size_t>(-1);
+    // The layout's least size and the usual one, in points (ui's setArea).
+    static constexpr ui::Box kLeast{0.0f, 0.0f, 1000.0f, 680.0f};
+    static constexpr ui::Box kUsual{0.0f, 0.0f, 1280.0f, 720.0f};
+
+    // The list must live while the menu does.
+    Menu(MissionList& list, const MenuFacts& facts);
+
+    void setFacts(const MenuFacts& facts)
+    {
+        facts_ = facts;
+    }
+
+    // The page's elements, between ui's begin and end.
+    MenuAction build(ui::Ui& ui);
+
+    MenuPage page() const
+    {
+        return page_;
+    }
+    void open(MenuPage page);
+
+    // The list was made anew: what was chosen is found again by its name. Before findMissions: keepChosen().
+    void keepChosen();
+    void findChosen();
+    // A file's line was read: what is shown is sorted again before the next build.
+    void listChanged()
+    {
+        stale_ = true;
+    }
+    // The entry chosen on both the start page's list and its own.
+    void choose(size_t entry);
+    size_t chosen() const;
+
+    // The mission flown last, kNone when there is none (the start page then offers the first flight); `gone`: the
+    // name of one that was kept and is not there or is damaged, said on the start page.
+    void setLast(size_t entry, std::string_view gone = {});
+
+    // The entry whose text is shown and not given yet; the application reads the file and gives its briefing.
+    std::optional<size_t> wantedBriefing() const;
+    void setBriefing(size_t entry, std::string_view text);
+
+    // A message over the page until OK is pressed.
+    void tell(std::string_view title, std::string_view text);
+
+private:
+    enum class Whose : uint8_t
+    {
+        All,
+        Training,
+        Game,
+        Player,
+    };
+    // One of the two lists' pages.
+    struct ListPage
+    {
+        data::MissionFileKind kind = data::MissionFileKind::Mission;
+        Whose whose = Whose::All;
+        MissionOrder order = MissionOrder::Title;
+        std::array<char, 64> search{};
+        size_t searchLength = 0;
+        size_t entry = kNone;
+        // The entry's name, while the list is made anew.
+        MissionPlace place = MissionPlace::Game;
+        Words<MissionEntry::kMaxPath> path;
+        bool show = true; // brought into view at the next build
+    };
+
+    void background(ui::Ui& ui, float dimmed) const;
+    MenuAction startPage(ui::Ui& ui);
+    MenuAction listPage(ui::Ui& ui, ListPage& page);
+    // What is known of the entry chosen, and its buttons.
+    MenuAction about(ui::Ui& ui, const ui::Box& box, const ListPage& page);
+    void message(ui::Ui& ui);
+    ListPage& listOf(MenuPage page)
+    {
+        return page == MenuPage::Recordings ? recordings_ : missions_;
+    }
+
+    MissionList& list_;
+    MenuFacts facts_;
+    MenuPage page_ = MenuPage::Start;
+    ListPage missions_;
+    ListPage recordings_;
+    bool stale_ = true;
+    bool entered_ = true; // the page is built the first time since it was opened
+    size_t last_ = kNone;
+    Words<MissionEntry::kMaxPath + 100> gone_;
+
+    size_t briefingEntry_ = kNone;
+    size_t briefingLength_ = 0;
+    std::array<char, data::kMaxBriefingText> briefing_{};
+
+    bool telling_ = false;
+    bool asked_ = false; // the message is built the first time
+    Words<128> tellTitle_;
+    Words<1024> tellText_;
+};
+
+// "06:40"
+Words<8> timeOfDay(uint32_t minute);
+// "24 min 10 s", "1 h 02 min"
+Words<24> duration(uint32_t seconds);
+
+} // namespace reborn::menu

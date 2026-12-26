@@ -91,17 +91,17 @@ float Canvas::text(float x, float y, std::string_view text, float size, const Co
                    Align align, float widest)
 {
     constexpr char32_t kMore = U'\u2026';
-    float wide = textWidth(text, size);
+    float wide = textWidth(text, size, weight);
     bool cut = false;
     if (widest > 0.0f && wide > widest)
     {
-        const float more = glyphAdvance(kMore) * size;
-        text = text.substr(0, textFitting(text, size, widest - more));
+        const float more = glyphAdvance(kMore, weight) * size;
+        text = text.substr(0, textFitting(text, size, widest - more, weight));
         while (!text.empty() && text.back() == ' ')
         {
             text.remove_suffix(1);
         }
-        wide = textWidth(text, size) + more;
+        wide = textWidth(text, size, weight) + more;
         cut = true;
     }
     float pen = align == Align::Left ? x : align == Align::Middle ? x - wide / 2.0f : x - wide;
@@ -126,7 +126,7 @@ float Canvas::text(float x, float y, std::string_view text, float size, const Co
                 }
             }
         }
-        pen += glyphAdvance(letter) * size;
+        pen += glyphAdvance(letter, weight) * size;
     };
     while (!text.empty())
     {

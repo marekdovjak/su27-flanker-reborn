@@ -30,7 +30,7 @@ library's folder gets its own doc when it gets code.
 ```
 app          command line, modes, main loop, F12, settings
  ├ editor    (planned) the mission editor                         Windows, the Mac, the iPad
- ├ menu      (planned) the start menu, the missions, the settings' pages
+ ├ menu      the start menu, the missions, the settings' pages
  ├ ui        the program's own buttons, lists and fields
  ├ render    classic (flat, smooth) │ modern │ gl (a thin layer)
  ├ scene     views and cameras, the frame snapshot, the 2D overlay list
@@ -59,7 +59,7 @@ A library depends only on those below it. `platform` knows nothing of the game; 
 | `render/gl` | a thin OpenGL / OpenGL ES layer: loader, shaders, textures, the platforms' differences | `platform` |
 | `platform` | window, GL context, input events, time, files and paths, sound output, the app's life cycle on phones. Backends: `sdl` (SDL3: Windows, macOS, iOS, Android), `symbian` (native) | - |
 | `ui` | the menu's and the editor's own elements (`ui.md`): buttons, lists, fields for the mouse, fingers, keys and a gamepad, their letters; they give shapes and know no GL | `core` |
-| `menu` | the list of missions and recordings (`menu.md`); **planned** (M9): the start menu's pages, the settings' among them; portable, without a window, knows no editor | `core`, `data`; planned `ui` |
+| `menu` | the start menu (`menu.md`): its pages, the list of missions and recordings; **planned** (M9): the settings' pages; portable, without a window, knows no editor | `core`, `data`, `ui` |
 | `editor` | **planned** (M9): the mission editor, its document and commands apart from its panels (`.claude/plans/m9-editor-plan.md`) | all but the `platform` backends |
 | `app` | the executable | all |
 

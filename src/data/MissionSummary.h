@@ -43,6 +43,8 @@ struct MissionSummary
     uint8_t side = 0;           // the player's
     uint8_t playerType = 0;     // his aircraft's type as his group has it (FlightGroupRecord::type)
     uint8_t playerAircraft = 0; // the aircraft of his group with his own; 0: nobody is the player
+    bool clouds = false;        // the weather record's; without a record none
+    uint16_t wind = 0;          // near the ground, m/s, rounded; without a record 0
     uint16_t titleLength = 0;
     uint32_t clock = 0;      // the clock at the start, in 1/16 s steps
     uint32_t trackSteps = 0; // a track's steps to its last record, 1/16 s each
@@ -63,6 +65,9 @@ struct MissionSummary
 
 // The summary of a file's bytes; every file gives one, a damaged one with what could be read of it.
 MissionSummary summariseMission(std::span<const uint8_t> file, MissionFileKind kind);
+
+// A side's name; "Unknown" for 0 and any past the last (Mission::kMaxSide).
+std::string_view missionSideName(uint8_t side);
 
 // Why the file cannot be flown or played, for a person; empty when it can.
 std::string_view missionSummaryProblem(const MissionSummary& summary);

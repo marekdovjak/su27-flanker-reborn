@@ -1,0 +1,352 @@
+// The start menu's pages (src/menu/Menu.h, .claude/docs/menu.md "The pages") used by made input, on made entries: what
+// each asks the application to do, what is chosen after going away and back, what a damaged or a missing mission says.
+#include <doctest/doctest.h>
+
+#include "menu/Menu.h"
+
+#include <array>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+using namespace reborn;
+using menu::Menu;
+using menu::MenuAction;
+using menu::MenuPage;
+using menu::MissionPlace;
+using Kind = ui::Input::Kind;
+
+namespace
+{
+
+data::MissionSummary summary(data::MissionFileKind kind, std::string_view title, uint32_t minute, uint8_t aircraft)
+{
+    data::MissionSummary s;
+    s.kind = kind;
+    s.state = data::MissionSummary::State::Sound;
+    s.titleLength = static_cast<uint16_t>(title.size());
+    for (size_t i = 0; i < title.size(); ++i)
+    {
+        s.titleBytes[i] = title[i];
+    }
+    s.clock = minute * 960;
+    s.side = 1;
+    s.playerAircraft = aircraft;
+    s.wind = 3;
+    s.trackSteps = kind == data::MissionFileKind::Track ? 16 * 125 : 0;
+    return s;
+}
+
+struct Program
+{
+    std::vector<menu::MissionEntry> entries = std::vector<menu::MissionEntry>(64);
+    std::vector<uint16_t> shown = std::vector<uint16_t>(64);
+    menu::MissionList list{entries, shown};
+    std::vector<ui::Shape> shapes = std::vector<ui::Shape>(16384);
+    ui::Canvas canvas{shapes};
+    std::vector<char> spoken = std::vector<char>(65536);
+    ui::Ui ui{canvas, spoken};
+    std::unique_ptr<Menu> menu;
+    MenuAction action;
+    uint64_t now = 1000;
+
+    explicit Program(const menu::MenuFacts& facts = {true, false, "1.2.3"}, const ui::Area& area = {})
+    {
+        ui.setArea(area, Menu::kLeast, Menu::kUsual);
+        menu = std::make_unique<Menu>(list, facts);
+        fill();
+        send({});
+    }
+    // As findMissions and readMissions make them.
+    void fill()
+    {
+        using data::MissionFileKind;
+        menu->keepChosen();
+        list.clear();
+        list.add(MissionPlace::Player, "missions/MY.MIS");
+        list.add(MissionPlace::Player, "tracks/DAWN-1.TRK");
+        list.add(MissionPlace::Game, "MISSION/AIR1.TRK");
+        list.add(MissionPlace::Game, "MISSION/BAD.MIS");
+        list.add(MissionPlace::Game, "MISSION/DAWN.MIS");
+        list.add(MissionPlace::Game, "MISSION/T_FREEF.MIS");
+        list.add(MissionPlace::Game, "MISSION/T_LAND.MIS");
+        list.setSummary(0, summary(MissionFileKind::Mission, "My own", 60, 1));
+        list.setSummary(1, summary(MissionFileKind::Track, "Dawn patrol", 400, 2));
+        list.setSummary(2, summary(MissionFileKind::Track, "Air show", 720, 1));
+        data::MissionSummary bad;
+        bad.missionError = data::MissionError::TextCutShort;
+        list.setSummary(3, bad);
+        list.setSummary(4, summary(MissionFileKind::Mission, "Dawn patrol", 400, 2));
+        list.setSummary(5, summary(MissionFileKind::Mission, "Free flight", 770, 1));
+        list.setSummary(6, summary(MissionFileKind::Mission, "Landing", 90, 1));
+        menu->findChosen();
+    }
+    void send(const ui::Input& input)
+    {
+        ui.begin(input, now);
+        const MenuAction asked = menu->build(ui);
+        ui.end();
+        action = asked;
+        CHECK(canvas.leftOut() == 0);
+    }
+    MenuAction key(Kind kind)
+    {
+        ui::Input input;
+        input.kind = kind;
+        send(input);
+        return action;
+    }
+    MenuAction go(ui::Direction direction)
+    {
+        ui::Input input;
+        input.kind = Kind::Go;
+        input.direction = direction;
+        send(input);
+        return action;
+    }
+    MenuAction tap(std::string_view name)
+    {
+        CAPTURE(std::string(name));
+        now += 2000;
+        send({}); // the page as it is now
+        ui::Box box;
+        REQUIRE(ui.find(name, box));
+        ui::Input input;
+        ui.toPixels(box.x + box.w / 2.0f, box.y + box.h / 2.0f, input.x, input.y);
+        input.kind = Kind::Down;
+        send(input);
+        input.kind = Kind::Up;
+        send(input);
+        return action;
+    }
+    bool says(std::string_view text)
+    {
+        send({});
+        return ui.spoken().find(text) != std::string_view::npos;
+    }
+    bool has(std::string_view name)
+    {
+        send({});
+        ui::Box box;
+        return ui.find(name, box);
+    }
+};
+
+} // namespace
+
+TEST_CASE("menu: the first start, the mission flown last, one that is gone")
+{
+    Program p;
+    CHECK(p.says("FIRST FLIGHT"));
+    CHECK(p.says("Free flight  \u00B7  12:50  \u00B7  Su-27 \u00D7 1"));
+    CHECK(p.says("version 1.2.3"));
+    // Enter alone, without looking for anything, is the first flight.
+    MenuAction action = p.key(Kind::Press);
+    CHECK(action.what == MenuAction::What::Fly);
+    CHECK(action.entry == 5);
+    p.menu->setLast(4);
+    CHECK(p.says("CONTINUE"));
+    CHECK(p.says("Dawn patrol  \u00B7  06:40  \u00B7  Su-27 \u00D7 2"));
+    action = p.tap("continue");
+    CHECK(action.what == MenuAction::What::Fly);
+    CHECK(action.entry == 4);
+    p.menu->setLast(Menu::kNone, "The mission flown last is no longer there: missions/OLD.MIS");
+    CHECK(p.says("no longer there: missions/OLD.MIS"));
+    CHECK(p.says("FIRST FLIGHT"));
+    CHECK(p.tap("quit").what == MenuAction::What::Quit);
+    // Escape on the first page ends nothing.
+    CHECK(p.key(Kind::Back).what == MenuAction::What::Nothing);
+    CHECK(p.menu->page() == MenuPage::Start);
+
+    Program pad({false, true, "1.2.3"}, {2360, 1640, 2.0f, 0, 48, 0, 40});
+    CHECK_FALSE(pad.has("quit"));
+    ui::Box box;
+    REQUIRE(pad.ui.find("missions", box));
+    CHECK(box.h * pad.ui.unit() / 2.0f >= ui::Ui::kFinger); // a finger's size on the display
+}
+
+TEST_CASE("menu: an empty list offers nothing to fly")
+{
+    Program p;
+    p.list.clear();
+    p.menu->listChanged();
+    CHECK_FALSE(p.has("continue"));
+    CHECK(p.key(Kind::Press).what == MenuAction::What::Nothing);
+    p.tap("missions");
+    CHECK(p.says("Nothing here"));
+    CHECK_FALSE(p.has("fly"));
+    p.tap("whose");
+    p.key(Kind::Back);
+    CHECK(p.menu->page() == MenuPage::Start);
+}
+
+TEST_CASE("menu: a mission chosen and flown, the page left and opened again on the same line")
+{
+    Program p;
+    p.tap("missions");
+    CHECK(p.menu->page() == MenuPage::Missions);
+    CHECK(p.says("NAME"));
+    CHECK(p.says("Landing"));
+    CHECK_FALSE(p.says("Air show")); // a recording
+    // By the title: BAD, Dawn patrol, Free flight, Landing, My own. The arrows go in the list at once.
+    CHECK(p.menu->chosen() == 3);
+    p.go(ui::Direction::Down);
+    CHECK(p.menu->chosen() == 4);
+    REQUIRE(p.menu->wantedBriefing().has_value());
+    CHECK(*p.menu->wantedBriefing() == 4);
+    p.menu->setBriefing(4, "Two aircraft take off before sunrise.");
+    CHECK_FALSE(p.menu->wantedBriefing().has_value());
+    CHECK(p.says("Two aircraft take off"));
+    CHECK(p.says("06:40  \u00B7  clear, light wind  \u00B7  Russia"));
+    CHECK(p.says("MISSION/DAWN.MIS"));
+    MenuAction action = p.tap("fly");
+    CHECK(action.what == MenuAction::What::Fly);
+    CHECK(action.entry == 4);
+
+    // After the flight the files are found again, one more before it: the same mission is chosen.
+    p.menu->keepChosen();
+    p.list.clear();
+    p.list.add(MissionPlace::Player, "missions/NEW.MIS");
+    p.list.add(MissionPlace::Player, "missions/MY.MIS");
+    p.list.add(MissionPlace::Game, "MISSION/DAWN.MIS");
+    p.menu->findChosen();
+    p.menu->listChanged();
+    p.send({});
+    CHECK(p.menu->page() == MenuPage::Missions);
+    CHECK(p.menu->chosen() == 2);
+
+    p.fill();
+    p.tap("back");
+    CHECK(p.menu->page() == MenuPage::Start);
+    CHECK(p.key(Kind::Press).what == MenuAction::What::Nothing); // the keys are where he came from
+    CHECK(p.menu->page() == MenuPage::Missions);
+    action = p.key(Kind::Press); // Enter in the list flies
+    CHECK(action.what == MenuAction::What::Fly);
+}
+
+TEST_CASE("menu: a damaged mission says why and cannot be flown")
+{
+    Program p;
+    p.tap("missions");
+    CHECK(p.says("damaged"));
+    CHECK(p.menu->chosen() == 3);
+    CHECK(p.says("This file cannot be flown"));
+    CHECK_FALSE(p.has("fly"));
+    CHECK(p.key(Kind::Press).what == MenuAction::What::Nothing);
+}
+
+TEST_CASE("menu: whose missions, the search, the order")
+{
+    Program p;
+    p.tap("missions");
+    p.tap("search");
+    ui::Input typed;
+    typed.kind = Kind::Text;
+    typed.text = "land";
+    p.send(typed);
+    CHECK(p.menu->chosen() == 6);
+    CHECK_FALSE(p.says("Dawn patrol"));
+    p.key(Kind::Press); // Enter: into the list
+    CHECK(p.key(Kind::Press).what == MenuAction::What::Fly);
+    p.tap("search");
+    p.key(Kind::SelectAll);
+    typed.text = "nothing like this";
+    p.send(typed);
+    CHECK(p.says("Nothing found"));
+    CHECK_FALSE(p.has("fly"));
+    p.key(Kind::SelectAll);
+    p.key(Kind::Erase);
+    CHECK(p.list.shown().size() == 5);
+    // The element "whose" by the keys: training missions.
+    p.ui.focus("whose");
+    p.go(ui::Direction::Right);
+    CHECK(p.list.shown().size() == 2);
+    p.go(ui::Direction::Right);
+    p.go(ui::Direction::Right);
+    CHECK(p.list.shown().size() == 1);
+    CHECK(p.menu->chosen() == 0);
+    p.key(Kind::Press); // round to all of them
+    CHECK(p.list.shown().size() == 5);
+    CHECK(p.menu->chosen() == 0); // still the one chosen
+    p.tap("by-time");
+    p.send({});
+    CHECK(p.list.shown()[1] == 0); // 01:00 after the damaged one at 00:00
+    CHECK(p.menu->chosen() == 0);
+}
+
+TEST_CASE("menu: the recordings, played")
+{
+    Program p;
+    p.tap("recordings");
+    CHECK(p.says("RECORDINGS"));
+    CHECK(p.says("DAWN-1.TRK"));
+    CHECK(p.says("2 min 05 s"));
+    CHECK_FALSE(p.says("Landing"));
+    const MenuAction action = p.tap("play");
+    CHECK(action.what == MenuAction::What::Fly);
+    CHECK(action.entry == 2); // Air show, the first by its title
+    p.ui.focus("whose");
+    p.go(ui::Direction::Right);
+    p.go(ui::Direction::Right);
+    CHECK(p.list.shown().size() == 1);
+    CHECK(p.menu->chosen() == 1);
+}
+
+TEST_CASE("menu: a message lies over the page until it is read")
+{
+    Program p;
+    p.tap("missions");
+    p.menu->tell("The flight ended with an error", "MISSION/DAWN.MIS\n\nThe file cannot be read.");
+    CHECK(p.says("cannot be read"));
+    CHECK_FALSE(p.has("fly"));
+    p.key(Kind::Press); // OK has the keys
+    CHECK(p.has("back"));
+    CHECK_FALSE(p.says("cannot be read"));
+    CHECK(p.menu->page() == MenuPage::Missions);
+}
+
+TEST_CASE("menu: words")
+{
+    CHECK(menu::timeOfDay(0).text() == "00:00");
+    CHECK(menu::timeOfDay(1439).text() == "23:59");
+    CHECK(menu::duration(9).text() == "9 s");
+    CHECK(menu::duration(1450).text() == "24 min 10 s");
+    CHECK(menu::duration(3725).text() == "1 h 02 min");
+}
+
+TEST_CASE("menu: every page fits its windows")
+{
+    for (const ui::Area& area : {ui::Area{1280, 720, 1.0f}, ui::Area{1920, 1080, 1.0f}, ui::Area{3840, 2160, 1.5f},
+                                 ui::Area{640, 480, 1.0f}, ui::Area{3440, 1440, 1.0f}, ui::Area{2360, 1640, 2.0f}})
+    {
+        CAPTURE(area.width);
+        Program p({true, true, "1.2.3"}, area);
+        for (const std::string_view page : {"", "missions", "recordings"})
+        {
+            if (!page.empty())
+            {
+                p.tap(page);
+            }
+            for (const std::string_view name : {"continue", "missions", "recordings", "quit", "back", "whose", "search",
+                                                "by-time", "missions-list", "fly", "play"})
+            {
+                ui::Box box;
+                if (p.ui.find(name, box))
+                {
+                    CAPTURE(std::string(name));
+                    CHECK(box.x >= 0.0f);
+                    CHECK(box.y >= 0.0f);
+                    CHECK(box.right() <= p.ui.width() + 0.1f);
+                    CHECK(box.bottom() <= p.ui.height() + 0.1f);
+                    CHECK(box.w > 60.0f);
+                    CHECK(box.h >= ui::Ui::kFinger);
+                }
+            }
+            if (!page.empty())
+            {
+                p.tap("back");
+            }
+        }
+    }
+}

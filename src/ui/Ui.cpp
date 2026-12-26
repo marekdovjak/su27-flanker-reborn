@@ -84,6 +84,7 @@ void Ui::begin(const Input& input, uint64_t milliseconds)
     enabled_ = true;
     moving_ = false;
     typing_ = false;
+    entered_ = 0;
     list_.id = 0;
     using Kind = Input::Kind;
     switch (input.kind)
@@ -270,17 +271,24 @@ bool Ui::button(std::string_view name, const Box& box, std::string_view text, co
         fill = kPanel.with(0.4f);
         edge = 0.15f;
         break;
+    case ButtonKind::Bare:
+        break;
     }
-    canvas_.box(box, fill, 10.0f, kLight.with(edge), kLine);
+    const bool bare = look.kind == ButtonKind::Bare;
+    if (!bare)
+    {
+        canvas_.box(box, fill, 10.0f, kLight.with(edge), kLine);
+    }
     if (usable && over(box))
     {
         const bool down = held_ == id;
         canvas_.box(box, down ? kInk.with(0.35f) : kLight.with(finger_ ? 0.0f : 0.07f), 10.0f);
     }
-    const float opacity = look.kind == ButtonKind::Dim ? 0.45f : 1.0f;
-    const float x = look.align == Align::Middle ? box.x + box.w / 2.0f : box.x + 20.0f;
-    const float widest = box.w - (look.align == Align::Middle ? 16.0f : 36.0f);
-    const Weight weight = look.kind == ButtonKind::On || look.kind == ButtonKind::Go ? Weight::Strong : Weight::Regular;
+    const float opacity = look.kind == ButtonKind::Dim ? 0.45f : look.opacity;
+    const float in = bare ? 0.0f : 20.0f;
+    const float x = look.align == Align::Middle ? box.x + box.w / 2.0f : box.x + in;
+    const float widest = box.w - (bare ? 0.0f : look.align == Align::Middle ? 16.0f : 36.0f);
+    const Weight weight = look.kind == ButtonKind::Bare ? Weight::Regular : Weight::Strong;
     const float middle = box.y + box.h / 2.0f;
     if (look.sub.empty())
     {
@@ -470,7 +478,8 @@ bool Ui::field(std::string_view name, const Box& box, std::span<char> text, size
     if (usable)
     {
         const bool down = input_.kind == Kind::Down && !used_ && over(box);
-        pressed(id, box);
+        const bool enter = input_.kind == Kind::Press;
+        entered_ = pressed(id, box) && enter ? id : entered_;
         if (focus_ == id && !was)
         {
             caret_ = length;

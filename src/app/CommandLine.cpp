@@ -498,6 +498,15 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
             }
             options.dialogAnswers = file;
         }
+        else if (argument == "--menu-script")
+        {
+            std::string_view file;
+            if (!value(file))
+            {
+                return false;
+            }
+            options.menuScript = file;
+        }
         else if (argument == "--capture" || argument == "--user")
         {
             std::string_view text;

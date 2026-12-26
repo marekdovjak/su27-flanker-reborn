@@ -1,5 +1,8 @@
-# The start menu without its window (.claude/docs/menu.md): its data first, its pages come with the elements (ui).
+# The start menu without its window (.claude/docs/menu.md): its list and its pages.
 reborn_add_library(menu
-  DEPENDS core data
-  SOURCES MissionList.h MissionList.cpp
+  DEPENDS core data ui
+  SOURCES
+    MissionList.h MissionList.cpp
+    Words.h
+    Menu.h Menu.cpp
 )
