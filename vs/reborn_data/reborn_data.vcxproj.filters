@@ -219,6 +219,12 @@
     <ClCompile Include="..\..\src\data\EditorTables.cpp">
       <Filter>src\data</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\data\TechTexts.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\TechTexts.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\data\HudLayout.h">
       <Filter>src\data</Filter>
     </ClInclude>

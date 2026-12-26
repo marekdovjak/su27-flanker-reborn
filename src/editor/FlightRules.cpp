@@ -70,6 +70,17 @@ void FlightRules::read(std::span<const uint8_t> exe)
     }
 }
 
+uint16_t FlightRules::kindOf(uint8_t type) const
+{
+    constexpr uint8_t kLastPaint = 0x27;
+    constexpr uint16_t kKindAboveTypes = 0x141;
+    if (aircraft.empty() || type < aircraft.size() || type > kLastPaint)
+    {
+        return aircraft.empty() ? uint16_t{0} : aircraft[type < aircraft.size() ? type : 0].kind;
+    }
+    return static_cast<uint16_t>(type + kKindAboveTypes);
+}
+
 const AircraftFacts* FlightRules::typeOf(uint8_t type) const
 {
     if (aircraft.empty())

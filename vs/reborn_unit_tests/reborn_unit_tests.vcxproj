@@ -206,6 +206,9 @@
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\menu\MissionListTests.cpp" />
     <ClCompile Include="..\..\tests\unit\menu\MenuTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\menu\EncyclopediaTests.cpp">
+      <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\menu\SettingsPagesTests.cpp" />
     <ClCompile Include="..\..\tests\unit\editor\MissionDocumentTests.cpp">
       <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
@@ -218,6 +221,9 @@
       <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\data\EditorTablesTests.cpp">
+      <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\data\TechTextsTests.cpp">
       <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\ui\FontTests.cpp">
@@ -353,9 +359,12 @@
     <ClCompile Include="..\..\src\app\NumpadByAlt.cpp" />
     <ClInclude Include="..\..\src\app\Seconds.h" />
     <ClCompile Include="..\..\src\app\Seconds.cpp" />
+    <ClInclude Include="..\..\src\app\PicturePace.h" />
+    <ClCompile Include="..\..\src\app\PicturePace.cpp" />
     <ClCompile Include="..\..\tests\unit\app\StartPlanTests.cpp" />
     <ClCompile Include="..\..\tests\unit\app\NumpadByAltTests.cpp" />
     <ClCompile Include="..\..\tests\unit\app\SecondsTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\app\PicturePaceTests.cpp" />
     <ClCompile Include="..\..\tests\unit\core\X86CpuTests.cpp">
       <ExcludedFromBuild Condition="'$(Platform)'=='Win32'">true</ExcludedFromBuild>
     </ClCompile>
@@ -370,6 +379,7 @@
       <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <PreprocessorDefinitions Condition="'$(RebornTracesDir)'!=''">REBORN_TRACES_DIR_STRING="$(RebornTracesDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\render\StarsTests.cpp" />
     <ClCompile Include="..\..\tests\unit\player\PlayerKeysTests.cpp" />
     <ClCompile Include="..\..\tests\unit\player\TouchLayerTests.cpp" />
     <ClCompile Include="..\..\tests\unit\player\PlayerFlightGameTests.cpp">

@@ -261,7 +261,7 @@ void EditorPage::unitPanel(ui::Ui& ui, const Item& item)
 {
     const ItemId id = item.id;
     const float x = panel_.x + 20.0f;
-    ui.label(x, barHigh_ + 34.0f, nameOf({id, -1}), 22.0f, Weight::Bold, 1.0f, Align::Left, panelWide_ - 40.0f);
+    heading(ui, nameOf({id, -1}), item.is(MissionRecordType::Unit) ? item.as<data::UnitRecord>().kind : uint16_t{0});
     const float high = facts_.touch ? 56.0f : 48.0f;
     const float bottom = ui.height() - (facts_.touch ? 50.0f : 44.0f) - 22.0f;
     float y = barHigh_ + 76.0f;
@@ -302,7 +302,8 @@ void EditorPage::unitPanel(ui::Ui& ui, const Item& item)
     {
         about += kDot + std::string("on land!");
     }
-    ui.label(x, barHigh_ + 58.0f, about, 15.0f, Weight::Regular, 0.85f, Align::Left, panelWide_ - 40.0f);
+    ui.label(x, barHigh_ + 58.0f, about, 15.0f, Weight::Regular, 0.85f, Align::Left,
+             panelWide_ - 34.0f - kInfoWide - 8.0f);
     pickRow(ui, y, high, "Side", "side", data::missionSideName(unit.side), Pick::UnitSide);
     y += high;
     if (fights)

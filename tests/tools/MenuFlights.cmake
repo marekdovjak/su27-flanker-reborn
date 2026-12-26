@@ -44,6 +44,56 @@ if(NOT result EQUAL 0)
   message(FATAL_ERROR "The menu's aircraft has a country's marking")
 endif()
 
+# The encyclopedia from the first page and back there: one object found, turned, brought nearer, another group.
+start(0 "wait
+tap encyclopedia
+wait
+expect ENCYCLOPEDIA
+expect AIR DEFENCE
+tap search-objects
+type su-27
+wait
+expect 1 of
+expect 100 %
+shot 1180 820 1 mouse ${OUT}/first-look.bmp
+tap version
+tap nearer
+tap reset-look
+pinch 1.5
+pause 200
+expect 150 %
+tap reset-look
+expect 100 %
+shot 1180 820 1 mouse ${OUT}/reset.bmp
+key pageup
+finger model
+key enter
+key right
+key pageup
+expect 115 %
+shot 1180 820 1 touch ${OUT}/turned.bmp
+renew
+shot 1180 820 1 touch ${OUT}/renewed.bmp
+key escape
+tap clear-objects
+tap groups
+key escape
+expect FIRST FLIGHT
+lacks 115 %
+key enter
+wait
+expect ENCYCLOPEDIA
+key escape
+expect FIRST FLIGHT
+quit
+")
+same(turned.bmp renewed.bmp)
+file(SHA256 "${OUT}/first-look.bmp" first)
+file(SHA256 "${OUT}/turned.bmp" turned)
+if(first STREQUAL turned)
+  message(FATAL_ERROR "The object of the encyclopedia does not turn")
+endif()
+
 # Alone, from the command line.
 foreach(flight "--mission;${GAME}/MISSION/${MISSION};mission" "--play;${GAME}/MISSION/AIR1.TRK;track")
   list(GET flight 0 option)
@@ -88,6 +138,10 @@ expect MISSIONS
 expect T_FREEF.MIS
 key escape
 expect CONTINUE
+tap encyclopedia
+wait
+expect AIR DEFENCE
+key escape
 tap missions
 wait
 tap search
@@ -123,6 +177,10 @@ expect AIR1.TRK
 key escape
 expect CONTINUE
 expect Free flight
+tap encyclopedia
+wait
+expect AIR DEFENCE
+key escape
 tap quit
 ")
 same(first.trace mission.trace)

@@ -120,6 +120,8 @@
     <ClCompile Include="..\..\src\app\NumpadByAlt.cpp" />
     <ClInclude Include="..\..\src\app\Seconds.h" />
     <ClCompile Include="..\..\src\app\Seconds.cpp" />
+    <ClInclude Include="..\..\src\app\PicturePace.h" />
+    <ClCompile Include="..\..\src\app\PicturePace.cpp" />
     <ClInclude Include="..\..\src\app\Settings.h" />
     <ClCompile Include="..\..\src\app\Settings.cpp" />
     <ClInclude Include="..\..\src\app\Callsign.h" />
@@ -132,6 +134,12 @@
     <ClCompile Include="..\..\src\app\MenuScript.cpp" />
     <ClInclude Include="..\..\src\app\LiveBackground.h" />
     <ClCompile Include="..\..\src\app\LiveBackground.cpp" />
+    <ClInclude Include="..\..\src\app\NoonLight.h" />
+    <ClCompile Include="..\..\src\app\NoonLight.cpp" />
+    <ClInclude Include="..\..\src\app\GameModels.h" />
+    <ClCompile Include="..\..\src\app\GameModels.cpp" />
+    <ClInclude Include="..\..\src\app\EncyclopediaView.h" />
+    <ClCompile Include="..\..\src\app\EncyclopediaView.cpp" />
     <ClInclude Include="..\..\src\app\EditorWindow.h" />
     <ClCompile Include="..\..\src\app\EditorWindow.cpp" />
     <ClInclude Include="..\..\src\app\MenuWindow.h" />
@@ -206,6 +214,9 @@
     </ProjectReference>
     <ProjectReference Include="..\reborn_render_map\reborn_render_map.vcxproj">
       <Project>{31D2AA62-3BFC-5DE5-8C85-C048B02E9192}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\reborn_render_model\reborn_render_model.vcxproj">
+      <Project>{A9E026D2-389E-5990-916A-4C29C6EB84FC}</Project>
     </ProjectReference>
     <ProjectReference Include="..\reborn_render_modern\reborn_render_modern.vcxproj">
       <Project>{0CF80A0A-2048-58A5-AE68-21A766F80B52}</Project>

@@ -609,7 +609,13 @@ EditorAction EditorPage::build(ui::Ui& ui)
     statusLine(ui);
     strip(ui);
     zoomBar(ui);
+    asked_ = 0;
     panel(ui);
+    if (asked_ != 0)
+    {
+        action.what = EditorAction::What::Show;
+        action.kind = asked_;
+    }
     topBar(ui, action);
     if (over_ != Over::None)
     {
@@ -1227,11 +1233,11 @@ void EditorPage::flightPanel(ui::Ui& ui, const Item& item)
     const float x = panel_.x + 20.0f;
     const bool player = std::any_of(group.record.pilots.begin(), group.record.pilots.begin() + 4,
                                     [](uint8_t skill) { return skill == 4; });
-    ui.label(x, barHigh_ + 34.0f, flightName(item.id), 22.0f, Weight::Bold);
+    heading(ui, flightName(item.id), facts_.rules.kindOf(group.record.type));
     ui.label(x, barHigh_ + 58.0f,
              aircraftName(group.record.type) + " \u00D7 " + std::to_string(group.record.countMinus1 + 1) + kDot +
                  std::string(data::missionSideName(group.record.side)) + (player ? std::string(kDot) + "you lead" : ""),
-             15.0f, Weight::Regular, 0.85f, Align::Left, panelWide_ - 40.0f);
+             15.0f, Weight::Regular, 0.85f, Align::Left, panelWide_ - 34.0f - kInfoWide - 8.0f);
     const float high = facts_.touch ? 50.0f : 44.0f;
     constexpr std::array<std::string_view, 3> kTabs{"FLIGHT", "WEAPONS", "ROUTE"};
     size_t tab = static_cast<size_t>(tab_);
@@ -1256,6 +1262,19 @@ void EditorPage::flightPanel(ui::Ui& ui, const Item& item)
         weaponsTab(ui, item, group, y);
     }
     ui.enable(over_ == Over::None);
+}
+
+void EditorPage::heading(ui::Ui& ui, std::string_view name, uint16_t kind)
+{
+    ui.label(panel_.x + 20.0f, barHigh_ + 34.0f, name, 22.0f, Weight::Bold, 1.0f, Align::Left,
+             panelWide_ - 34.0f - kInfoWide - 8.0f);
+    ButtonLook look;
+    look.size = 14.0f;
+    if (kind != 0 && ui.button("info", {panel_.x + panelWide_ - 14.0f - kInfoWide, barHigh_ + 14.0f, kInfoWide, 44.0f},
+                               "INFO", look))
+    {
+        asked_ = kind;
+    }
 }
 
 Box EditorPage::control(ui::Ui& ui, float y, float high, std::string_view name, float words)

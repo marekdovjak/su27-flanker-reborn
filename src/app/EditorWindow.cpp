@@ -2,6 +2,7 @@
 
 #include "app/Files.h"
 #include "app/Flight.h"
+#include "app/NoonLight.h"
 #include "app/Settings.h"
 #include "data/EditorTables.h"
 #include "data/FileLookup.h"
@@ -110,48 +111,6 @@ struct GameMap
     editor::EditorFacts facts;
     std::string problem; // why there is no ground; the editor goes on without it
 };
-
-// The day's colours and light at noon; the game's own colours without the day's keys.
-struct Noon
-{
-    data::GamePalette palette{};
-    sim::TimeOfDayState light{};
-};
-
-Noon readNoon(const data::Library& library, const std::vector<uint8_t>& fsim, const data::GamePalette& palette)
-{
-    Noon noon;
-    noon.palette = palette;
-    const std::optional<data::TimeOfDayTables> tables = data::readTimeOfDayTables(fsim);
-    const std::optional<data::TrigTableData> trig = data::readTrigTables(fsim);
-    if (!tables || !trig)
-    {
-        return noon;
-    }
-    std::array<data::TimeKeyRecord, data::kTimeKeys> keys{};
-    for (size_t i = 0; i < keys.size(); ++i)
-    {
-        const std::optional<data::LibraryEntry> entry = library.find(data::timeKeyName(tables->keys[i]));
-        std::vector<uint8_t> file(entry ? entry->size : 0);
-        if (!entry || library.read(*entry, file) != data::LibraryRead::Ok)
-        {
-            return noon;
-        }
-        const std::optional<data::TimeKeyRecord> key = data::readTimeKey(file);
-        if (!key)
-        {
-            return noon;
-        }
-        keys[i] = *key;
-    }
-    noon.palette = sim::paletteAt(palette, *tables, keys.data(), *trig, sim::kNoonSteps);
-    sim::TimeOfDay time;
-    time.setData(&*tables, keys.data(), &*trig, {});
-    time.start();
-    time.refresh(sim::kNoonSteps);
-    noon.light = time.state;
-    return noon;
-}
 
 // The map's own objects with the flight's models of them; none, and a line in the log, where the models cannot be read.
 void readMapObjects(const std::string& folder, const std::vector<uint8_t>& fsim, const data::PictureTables& tables,
@@ -278,6 +237,10 @@ editor::EditorFacts readFacts(const std::string& folder, const std::vector<uint8
     }
     if (const std::optional<data::SimTables> tables = data::readSimTables(fsim))
     {
+        for (size_t type = 0; type < facts.rules.aircraft.size() && type < tables->aircraftTypes.size(); ++type)
+        {
+            facts.rules.aircraft[type].kind = static_cast<uint16_t>(tables->aircraftTypes[type].kind);
+        }
         for (const data::AirfieldData& field : tables->airfields)
         {
             editor::AirfieldFacts fact;
@@ -347,6 +310,7 @@ struct EditorWindow::Parts
     editor::MissionDocument document;
     editor::EditorPage page{document};
     Asks asks = Asks::Nothing;
+    uint16_t shownKind = 0;
     std::string flightFile;
 
     // The work not saved: written when what save() gives has rested.
@@ -591,6 +555,10 @@ void EditorWindow::act(const editor::EditorAction& action)
     case What::Fly:
         writeFlight();
         break;
+    case What::Show:
+        p.shownKind = action.kind;
+        p.asks = Asks::Show;
+        break;
     case What::MapView:
     {
         data::ProgramSettings settings = loadFileSettings(p.options);
@@ -610,6 +578,11 @@ EditorWindow::Asks EditorWindow::takeAsks()
     const Asks asks = parts_->asks;
     parts_->asks = Asks::Nothing;
     return asks;
+}
+
+uint16_t EditorWindow::shownKind() const
+{
+    return parts_->shownKind;
 }
 
 const std::string& EditorWindow::flightFile() const

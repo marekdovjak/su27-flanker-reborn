@@ -161,8 +161,9 @@ this WSL), so both skip (`build.md` "Traps").
   name in a test.
 - On OpenGL ES 2.0 a texture of sides not powers of two without `npotTextures` samples black with mipmaps or repeat.
 - A stencil apart from the depth (`kStencilIndex8` beside `kDepthComponent16`) is an incomplete framebuffer on some
-  drivers (AMD's): there only the packed form gives one, so `--no-optional` (no `packedDepthStencil`) leaves a
-  target without a stencil, and the shadows take the depth's fallback (`render-modern.md` "Drawing").
+  drivers (AMD's, NVIDIA's on the notebook): there only the packed form gives one, so `--no-optional` (no
+  `packedDepthStencil`) leaves a target without a stencil: the shadows take the depth's fallback and a marking has its
+  layers alone (`render-modern.md` "Drawing"), so the marking's test asks for its hidden part only with a stencil.
 - `glGetString(GL_EXTENSIONS)` is an error in desktop GL's core profile: `hasExtension` uses `getStringi` there.
 - A pattern by the window's pixels (classic smooth's stipple, `render-classic.md`) reads `gl_FragCoord` in `highp`
   where the fragment shader has it (`GL_FRAGMENT_PRECISION_HIGH`): `mediump`'s 10 bits of mantissa may round a pixel's

@@ -39,8 +39,10 @@ struct EditorAction
         SaveLeave, // then to the menu
         Fly,       // a copy of the mission as it is now
         MapView,   // the map's view was switched: a setting
+        Show,      // the object kind `kind` in the encyclopedia, then back here
     };
     What what = What::Nothing;
+    uint16_t kind = 0;
     std::string name;
     bool replace = false;
 };
@@ -266,6 +268,8 @@ private:
     void keepBriefing();
     void briefingPage(ui::Ui& ui);
 
+    // The panel's name of what is selected, beside it the way to its page in the encyclopedia.
+    void heading(ui::Ui& ui, std::string_view name, uint16_t kind);
     float row(ui::Ui& ui, float y, std::string_view name, std::string_view value);
     void statusLine(ui::Ui& ui);
     void overPage(ui::Ui& ui, EditorAction& action);
@@ -295,7 +299,8 @@ private:
 
     Tab tab_ = Tab::Route;
     Mode mode_ = Mode::Select;
-    ui::Box banner_; // what the mode asks for, over the map
+    ui::Box banner_;     // what the mode asks for, over the map
+    uint16_t asked_ = 0; // the kind whose page in the encyclopedia is wanted
     Pick pick_ = Pick::Aircraft;
     size_t pickPilot_ = 0;
     float pickY_ = 0.0f;

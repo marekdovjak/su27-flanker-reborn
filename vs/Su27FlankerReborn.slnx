@@ -28,6 +28,10 @@
       <Platform Project="x64" />
       <Build Solution="*|x86" Project="false" />
     </Project>
+    <Project Path="reborn_render_model/reborn_render_model.vcxproj" Id="a9e026d2-389e-5990-916a-4c29c6eb84fc">
+      <Platform Project="x64" />
+      <Build Solution="*|x86" Project="false" />
+    </Project>
     <Project Path="reborn_render_modern/reborn_render_modern.vcxproj" Id="0cf80a0a-2048-58a5-ae68-21a766f80b52" />
     <Project Path="reborn_render_touch/reborn_render_touch.vcxproj" Id="65e2c683-bb33-5914-ad87-58e356bcde92">
       <Platform Project="x64" />

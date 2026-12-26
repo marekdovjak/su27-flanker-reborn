@@ -5,15 +5,15 @@
 This program's own mission editor (M9). Built (2026-12-26): the mission edited without a window (the document, its
 history, the commands, the checks), on `data`'s reader and writer; the map and its page: things looked at, selected,
 moved, copied, deleted, the mission saved, flown and back; every kind of thing put on the map and its values changed;
-the mission's time, rules, failures, weather, title and briefing. **Planned**: the models and the encyclopedia, the
-whole of it on every platform (`.claude/plans/m9-editor-plan.md` steps 18 and 19). It must save what the original opens, and never lose or
+the mission's time, rules, failures, weather, title and briefing; the way to an object's page in the encyclopedia.
+**Planned**: the whole of it on every platform (`.claude/plans/m9-editor-plan.md` step 19). It must save what the original opens, and never lose or
 change a group's weapons unasked.
 
 ## Scope
 
 Owns: `src/editor/`. Does not own: the file's format, its reading and writing (`mission.md`), what the original's
 editor does (`editor.md`), the menu and its ways into the editor (`menu.md`), the elements it is made of (`ui.md`),
-the ground's picture (`render-map.md`).
+the ground's picture (`render-map.md`), an object's page in the encyclopedia (`encyclopedia.md`).
 
 ## Key Files
 
@@ -99,7 +99,9 @@ which FLY asks about ("A flight").
 - **The strip** at the left: SELECT and what can be put on the map: AIRCRAFT ("A flight"), AIR DEF., SHIP, RADAR,
   OBJECT, TARGET ("Units, objects and targets"). Dim when the player's `SU27.EXE` cannot be read.
 - **The panel** at the right: of a flight three tabs ("A flight"), of a unit, an object or a mark its values, of nothing the mission's counts and what the checks found, and ADD YOUR FLIGHT while nobody is
-  the player.
+  the player. INFO beside the name of a flight, a unit or an object opens the encyclopedia at it (`EditorAction::Show`
+  with the object's kind; a flight's by its aircraft type, `FlightRules::kindOf`). The editor stays open under that
+  page: back from it the selection, the history and the map are as they were.
 - **MENU** leads back to where the editor was opened from; on the first page its button is then the one in hand.
 - **The status line**: the place under the pointer in kilometres north and east of the map's middle, its ground's
   height, the view. The game's data name neither degrees nor the airfields, so there are none here.
@@ -232,7 +234,8 @@ texts, all taken back to the first bytes. A classified mission changed keeps its
 `app-window-editor`: a mission made of nothing and saved flies from the editor as by itself, then with everything else
 a mission can have, each kind once; a game's mission saved as
 it is is the same file, flown from the editor its trace is the mission's
-own; a waypoint moved, taken back, saved; work left waits in the next start; the game's folder unchanged.
+own; a waypoint moved, taken back, saved; work left waits in the next start; the game's folder unchanged; from a unit
+and from a flight to the encyclopedia and back, the same picture and the same bytes.
 `tests/unit/editor/MissionDocumentTests.cpp`: random changes of every kind, undone and done again, on a mission of the
 test's and on every mission of the game folder: all taken back give the file's bytes, all done again the last ones,
 each group's weapons the same bytes throughout, and what is written opens; saving, the tail, a damaged file, the

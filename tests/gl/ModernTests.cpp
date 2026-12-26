@@ -1093,6 +1093,17 @@ TEST_CASE("modern objects: a marking partly under the face it lies on is drawn w
     MESSAGE("the marking's pixels: " << markings << ", the plate's " << plates << ", different " << different);
     CHECK(markings > 2000);
     CHECK(plates > 200);
+    // The faces that would hide the marking are marked in the stencil. Without the optional features a driver may give
+    // the capture's target none (render-gl.md "Traps"): then the marking has its layers alone.
+    reborn::render::gl::Target target;
+    REQUIRE(reborn::render::gl::makeTarget(*context, target, 640, 480, 0, true));
+    const bool stencil = target.stencilBits > 0;
+    reborn::render::gl::deleteTarget(*context, target);
+    if (!stencil)
+    {
+        MESSAGE("no stencil here: the marking's hidden part is not asked for");
+        return;
+    }
     CHECK(different == 0);
 }
 

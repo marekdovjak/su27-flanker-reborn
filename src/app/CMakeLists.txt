@@ -32,6 +32,9 @@ target_sources(reborn PRIVATE
   LastMission.h LastMission.cpp
   MenuScript.h MenuScript.cpp
   LiveBackground.h LiveBackground.cpp
+  NoonLight.h NoonLight.cpp
+  GameModels.h GameModels.cpp
+  EncyclopediaView.h EncyclopediaView.cpp
   EditorWindow.h EditorWindow.cpp
   MenuWindow.h MenuWindow.cpp
   FrameTimesFile.h FrameTimesFile.cpp
@@ -53,7 +56,7 @@ target_sources(reborn PRIVATE
 target_link_libraries(reborn PRIVATE
   reborn::core reborn::data reborn::sim reborn::net reborn::scene reborn::audio reborn::menu reborn::ui
   reborn::render_gl reborn::render_classic reborn::render_modern reborn::render_touch
-  reborn::render_ui reborn::render_map reborn::editor
+  reborn::render_ui reborn::render_map reborn::render_model reborn::editor
   reborn::platform
 )
 target_compile_definitions(reborn PRIVATE REBORN_VERSION="${PROJECT_VERSION}")

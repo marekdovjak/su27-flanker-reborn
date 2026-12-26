@@ -294,6 +294,52 @@ endif()
 compare("${OUT}/full.trace" "${OUT}/full-alone.trace" same)
 compare("${OUT}/full.trace" "${OUT}/made.trace" different)
 
+# From a flight and from a unit to their pages in the encyclopedia and back: the same thing in hand, the same picture
+# (with the pointer where it was), the mission's bytes as they were; then the work goes on.
+file(COPY_FILE "${made}" "${OUT}/made-before.mis")
+start(0 "wait
+tap missions
+tap search
+type missions/made
+wait
+tap edit
+wait
+editor look 10 20 250
+lacks Course
+editor press unit 1
+expect Course
+shot 1180 820 1 touch ${OUT}/before-info.bmp
+tap info
+wait
+expect ENCYCLOPEDIA
+expect EDITOR
+expect 100 %
+tap back
+wait
+lacks ENCYCLOPEDIA
+expect Course
+expect DELETE
+editor press unit 1
+shot 1180 820 1 touch ${OUT}/after-info.bmp
+editor press flight 2
+tap info
+wait
+expect ENCYCLOPEDIA
+expect 100 %
+key escape
+wait
+expect Flight 2
+tap copy
+tap paste
+tap undo
+tap menu
+wait
+expect The bridge
+quit
+")
+compare("${OUT}/before-info.bmp" "${OUT}/after-info.bmp" same)
+compare("${made}" "${OUT}/made-before.mis" same)
+
 file(READ "${user}/reborn.ini" settings)
 if(NOT settings MATCHES "editor-map *= *flat")
   message(FATAL_ERROR "The map's view is not kept in the settings")

@@ -57,6 +57,15 @@
     <ClCompile Include="..\..\tests\gl\MapObjectsTests.cpp">
       <Filter>tests\gl</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\tests\gl\ModelPictureTests.cpp">
+      <Filter>tests\gl</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\app\NoonLight.cpp">
+      <Filter>src\app</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\app\GameModels.cpp">
+      <Filter>src\app</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\tests\gl\GamepadTests.cpp">
       <Filter>tests\gl</Filter>
     </ClCompile>

@@ -140,6 +140,10 @@
     <ClCompile Include="..\..\src\menu\SettingsPages.cpp" />
     <ClInclude Include="..\..\src\menu\DebriefingPage.h" />
     <ClCompile Include="..\..\src\menu\DebriefingPage.cpp" />
+    <ClInclude Include="..\..\src\menu\Encyclopedia.h" />
+    <ClCompile Include="..\..\src\menu\Encyclopedia.cpp" />
+    <ClInclude Include="..\..\src\menu\EncyclopediaPage.h" />
+    <ClCompile Include="..\..\src\menu\EncyclopediaPage.cpp" />
     <ClInclude Include="..\..\src\menu\Menu.h" />
     <ClCompile Include="..\..\src\menu\Menu.cpp" />
     <None Include="..\..\src\menu\CMakeLists.txt" />

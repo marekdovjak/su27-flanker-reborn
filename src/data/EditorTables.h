@@ -104,11 +104,24 @@ enum EditorPlaces : uint8_t
     kEditorStanding = 0x10, // can be put as an object that only stands there
 };
 
+// A kind's part of the original's encyclopedia (`part`): its group, and whether it is shown there.
+enum EncyclopediaPart : uint8_t
+{
+    kPartVehicle = 0x0,
+    kPartAirDefence = 0x1,
+    kPartShip = 0x2,
+    kPartRadar = 0x4,
+    kPartAircraft = 0x8,
+    kPartWeapon = 0x20,
+    kPartShown = 0x40,
+};
+
 struct EditorObject
 {
     std::array<char, 24> name{}; // empty: none
     uint8_t unitType = 0;        // the ground unit's type, for one of the first three
     uint8_t places = 0;
+    uint8_t part = 0;
 
     std::string_view nameText() const;
 };
