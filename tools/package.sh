@@ -39,8 +39,8 @@ msvc cmake --build --preset windows-msvc-x64-release --target reborn -- -j 4
 [ -f "$exe" ] || fail "the build made no $exe"
 
 # Windows' own libraries only: SDL3 and the C and C++ run-time libraries are linked in.
-windows_dlls=" advapi32 bcrypt cfgmgr32 comctl32 comdlg32 dwmapi gdi32 hid imm32 kernel32 ole32 oleaut32 opengl32 \
-rpcrt4 setupapi shell32 shlwapi user32 uxtheme version winmm "
+windows_dlls=" advapi32 bcrypt cfgmgr32 comctl32 comdlg32 dwmapi gdi32 hid imm32 iphlpapi kernel32 ole32 oleaut32 \
+opengl32 rpcrt4 setupapi shell32 shlwapi user32 uxtheme version winmm ws2_32 "
 dependents="$(msvc dumpbin /nologo /dependents "${exe//\//\\}" | tr -d '\r' |
     sed -n 's/^ *\([^ ]*\)\.[dD][lL][lL]$/\1/p' | tr '[:upper:]' '[:lower:]')"
 [ -n "$dependents" ] || fail "dumpbin names no library of $exe"
