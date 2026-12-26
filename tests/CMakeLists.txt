@@ -43,12 +43,14 @@ add_executable(reborn_unit_tests
   unit/data/MissionGameTests.cpp
   unit/menu/MissionListTests.cpp
   unit/menu/MenuTests.cpp
+  unit/menu/EncyclopediaTests.cpp
   unit/menu/SettingsPagesTests.cpp
   unit/editor/MissionDocumentTests.cpp
   unit/editor/EditorPageTests.cpp
   unit/editor/MissionRulesTests.cpp
   unit/editor/FlightRulesTests.cpp
   unit/data/EditorTablesTests.cpp
+  unit/data/TechTextsTests.cpp
   unit/ui/FontTests.cpp
   unit/ui/UiTests.cpp
   unit/data/MapTests.cpp
@@ -175,7 +177,7 @@ if(REBORN_GAME_DIR)
   set_source_files_properties(unit/data/LibraryGameTests.cpp unit/data/PictureGameTests.cpp unit/data/FontGameTests.cpp
     unit/data/MissionGameTests.cpp unit/data/MapGameTests.cpp unit/sim/GroundGameTests.cpp unit/sim/WorldGameTests.cpp
     unit/editor/MissionDocumentTests.cpp unit/editor/FlightRulesTests.cpp unit/data/EditorTablesTests.cpp
-    unit/editor/MissionRulesTests.cpp
+    unit/data/TechTextsTests.cpp unit/menu/EncyclopediaTests.cpp unit/editor/MissionRulesTests.cpp
     unit/sim/HitsGameTests.cpp unit/sim/JoystickGameTests.cpp
     unit/data/PictureDataGameTests.cpp unit/data/GroundUnitTypesGameTests.cpp unit/data/WeaponTablesGameTests.cpp
     unit/scene/ReferenceFramesGameTests.cpp
@@ -869,6 +871,8 @@ if(REBORN_BUILD_APP)
     gl/TouchPainterTests.cpp gl/UiPainterTests.cpp gl/MapGroundTests.cpp
     # The map's own objects, against the flight's with the game's files (render-map.md "The objects").
     gl/MapObjectsTests.cpp
+    # Every object's model as the encyclopedia shows it (encyclopedia.md "The picture").
+    gl/ModelPictureTests.cpp ${PROJECT_SOURCE_DIR}/src/app/NoonLight.cpp ${PROJECT_SOURCE_DIR}/src/app/GameModels.cpp
     gl/GamepadTests.cpp
     # The settings written into the user's folder, by the application's own sources (app.md "The settings").
     gl/SettingsTests.cpp ${PROJECT_SOURCE_DIR}/src/app/Settings.cpp ${PROJECT_SOURCE_DIR}/src/app/Files.cpp
@@ -876,7 +880,7 @@ if(REBORN_BUILD_APP)
     # The missions' folders found and read for the menu's list (menu.md).
     gl/MissionFoldersTests.cpp ${PROJECT_SOURCE_DIR}/src/app/MissionFolders.cpp)
   if(REBORN_GAME_DIR)
-    set_source_files_properties(gl/MissionFoldersTests.cpp gl/MapObjectsTests.cpp PROPERTIES
+    set_source_files_properties(gl/MissionFoldersTests.cpp gl/MapObjectsTests.cpp gl/ModelPictureTests.cpp PROPERTIES
       COMPILE_DEFINITIONS "REBORN_GAME_DIR_STRING=\"${REBORN_GAME_DIR}\"")
   endif()
   if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
@@ -885,7 +889,7 @@ if(REBORN_BUILD_APP)
   endif()
   target_include_directories(reborn_gl_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/src)
   target_link_libraries(reborn_gl_tests PRIVATE reborn::render_modern reborn::render_classic reborn::render_touch
-    reborn::render_ui reborn::render_map
+    reborn::render_ui reborn::render_map reborn::render_model
     reborn::render_gl
     reborn::menu reborn::editor
     reborn::ui

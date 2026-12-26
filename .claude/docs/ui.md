@@ -64,6 +64,15 @@ scrolled, where the keys are, the cursor) `Ui` keeps by the element's name; a na
 - A field of one line come to by a key has all its text selected; pressed, the cursor goes under the pointer. A text that does not
   fit whole is refused whole, so no letter is ever cut in half.
 
+## What a page draws in a box of its own
+
+- **A box that scrolls** (`Ui::beginScroll`, `Ui::endScroll`): the page draws between the two, cut at the box; the bar,
+  the wheel, a finger and the keys as of a long text.
+- **What is turned** (`Ui::turntable`): a drag gives points across and down, the wheel notches; the page keeps the angles
+  and draws the thing. The keys pass it by until Enter takes it in hand; then the arrows turn it, Page Up and Page Down
+  go nearer and farther, Enter and Escape let it go. What lies on it is named before it, since the first element
+  that takes an input has it.
+
 ## Fields of text
 
 `Ui::field` has one line, `Ui::textArea` many (`src/ui/TextArea.*`; the typing itself, `EditedText`, is the same for

@@ -219,9 +219,26 @@ public:
     // A list or a text back at its start.
     void toStart(std::string_view name);
 
+    // What the page draws itself in a box that scrolls where `content` is higher: between the two it draws at the
+    // height given back, cut at the box. Keys go by two of `lineHeight`; they come to it only when it scrolls.
+    float beginScroll(std::string_view name, const Box& box, float content, float lineHeight);
+    void endScroll();
+
     // A long text in lines of the box's width, scrolled where it is higher.
     void longText(std::string_view name, const Box& box, std::string_view text, float size, float lineHeight,
                   float opacity = 1.0f);
+
+    // What is turned by dragging over the box, a model to look at: drawn by the page. The wheel goes nearer. The keys
+    // pass it by until it is taken in hand by Enter: then the arrows turn it, Page Up and Page Down go nearer and
+    // farther; Enter and Escape let it go.
+    struct TurnResult
+    {
+        float across = 0.0f; // points to the right
+        float down = 0.0f;
+        float nearer = 0.0f; // notches of the wheel
+        bool inHand = false; // the keys turn it
+    };
+    TurnResult turntable(std::string_view name, const Box& box);
 
     // Without an answer.
     float label(float x, float y, std::string_view text, float size, Weight weight = Weight::Regular,
@@ -353,6 +370,21 @@ private:
         size_t* chosen = nullptr;
         ListResult result;
     } list_;
+
+    // The box being scrolled.
+    struct
+    {
+        Id id = 0;
+        Box box;
+        Box clipBefore;
+        float content = 0.0f;
+        bool usable = false;
+    } scrolled_;
+
+    // What is turned: where the pointer was, and the one the keys turn.
+    float turnedX_ = 0.0f;
+    float turnedY_ = 0.0f;
+    Id inHand_ = 0;
 
     // The time in hand.
     struct

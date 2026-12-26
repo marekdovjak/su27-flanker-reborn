@@ -15,7 +15,7 @@ airfields, weapon types, the gear's contact, the moving parts, the clouds) and t
 `shplib.bin` (M3 step 4); the aircraft types' AI numbers and the ground units' tables (M6a step 2); the weapons' and
 the avionics' tables (M6c step 2); the picture's data: the models, the symbols, the picture's and the time of day's tables, the
 keys of the time of day and the HUD's layout (`models.md`, M4 step 4); the player's settings file `su27.ini`, its object
-detail (M4 step 8, "The settings"). It reads no file itself: the program reads them
+detail (M4 step 8, "The settings"); the texts about the objects, `TECH.DAT` (`encyclopedia.md`). It reads no file itself: the program reads them
 through the platform and gives `data` the bytes.
 
 ## Scope

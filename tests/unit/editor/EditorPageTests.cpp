@@ -1166,3 +1166,39 @@ TEST_CASE("editor page: the title and the briefing written; not kept by CANCEL")
     e.tap("briefing-done");
     CHECK(e.says("question marks"));
 }
+
+TEST_CASE("editor page: what is selected asks for its page in the encyclopedia; nothing of the work changes")
+{
+    Editor e;
+    EditorFacts facts;
+    facts.rules = someRules();
+    facts.rules.aircraft[0].kind = 68;
+    facts.rules.aircraft[1].kind = 71;
+    CHECK(facts.rules.kindOf(0) == 68);
+    CHECK(facts.rules.kindOf(1) == 71);
+    CHECK(facts.rules.kindOf(0x27) == 0x168); // past the table the Su-27s in other paints
+    CHECK(facts.rules.kindOf(0x28) == 68);
+    CHECK(FlightRules{}.kindOf(0) == 0);
+
+    // Without the kinds a flight has no such button; a unit's kind is in the mission.
+    e.press(Picked{e.enemy});
+    CHECK_FALSE(e.shows("info"));
+    e.page.setFacts(facts);
+    CHECK(e.tap("info") == What::Show);
+    CHECK(e.last.kind == 68);
+    data::UnitRecord record = e.document.find(e.unit)->as<data::UnitRecord>();
+    record.kind = 3;
+    setUnit(e.document, e.unit, record);
+    const std::vector<uint8_t> before = e.document.save();
+    e.press(Picked{e.unit});
+    CHECK(e.tap("info") == What::Show);
+    CHECK(e.last.kind == 3);
+    CHECK(e.document.save() == before);
+    CHECK(e.document.isSelected(e.unit));
+    // Nor has a target one, or nothing.
+    addTargetMark(e.document, {});
+    CHECK(e.shows("delete"));
+    CHECK_FALSE(e.shows("info"));
+    e.document.select({});
+    CHECK_FALSE(e.shows("info"));
+}

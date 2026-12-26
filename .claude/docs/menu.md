@@ -5,14 +5,16 @@
 What a player sees before and after a flight: the missions and the recordings to choose from, the settings
 (`.claude/plans/m9-editor-plan.md`). A person's start (`app.md` "The start") comes into it once the game's folder is
 found, and every flight returns to it. Built: the first page, the missions, the recordings, a flight and what
-comes after it, the network game, the settings, the live background, the ways into the mission editor, the debriefing.
+comes after it, the network game, the settings, the live background, the ways into the mission editor, the debriefing,
+the encyclopedia.
 
 ## Scope
 
 Owns: the library `menu`, the menu's window and the missions' folders read for it. Does not own: a mission's line made from its file's
 bytes (`mission.md` "A mission's line in a list"), the settings file and how one setting is written (`app.md` "The
 settings"), the start up to the menu (`app.md` "The start"), typed text and the clipboard (`platform.md` "Typed text"),
-the elements and their letters (`ui.md`).
+the elements and their letters (`ui.md`), the encyclopedia, whose page and list lie in `src/menu/` too
+(`encyclopedia.md`).
 
 ## Key Files
 
@@ -56,9 +58,9 @@ the elements and their letters (`ui.md`).
 opens no file and no window; a briefing it wants to show it asks for (`wantedBriefing`).
 
 - **The first page**: the green button leads straight into the aircraft and has the keys at once: CONTINUE with the
-  mission flown last, FIRST FLIGHT (`MISSION/T_FREEF.MIS`) when none was. Then MISSIONS, RECORDINGS, MISSION EDITOR, NETWORK GAME, SETTINGS, and QUIT where a
+  mission flown last, FIRST FLIGHT (`MISSION/T_FREEF.MIS`) when none was. Then MISSIONS, RECORDINGS, MISSION EDITOR, NETWORK GAME, ENCYCLOPEDIA, SETTINGS, and QUIT where a
   program ends itself (not on the iPad and the iPhone). Escape does nothing here, so that nobody leaves the program by
-  one Escape too many. What is not built yet has no button.
+  one Escape too many. What is not built yet has no button. The buttons are as high as the window has room for.
 - **The missions, the recordings**: the list at the left, the chosen one's briefing with FLY or PLAY at the right,
   above them whose files are shown and the search. NAME and TIME, pressed, are the order. Enter or a double press on
   a line flies it at once; Enter in the search goes into the list. A recording has its file's name as a second line,
@@ -79,6 +81,8 @@ opens no file and no window; a briefing it wants to show it asks for (`wantedBri
   the keys are on KEEP IT. The line beside it is chosen then. A file that cannot be deleted says why.
 - **The debriefing** (`MenuPage::Debriefing`, "The debriefing"): opened by its button on the page after a flight, and on
   the network game's page when the last flight was a network game. Back leads to the page it was opened from.
+- **The encyclopedia** (`MenuPage::Encyclopedia`, `encyclopedia.md`): back leads to the first page, from the editor's INFO
+  to the editor.
 - **The search** has a button that clears it, for fingers.
 - **A message** (`tell`) lies over the page until it is read: a flight that ended with an error, with the log's last
   line as its reason.
@@ -89,6 +93,7 @@ A touch screen lower than 500 points (`Menu::setArea`: `kPhoneHigh`) has the sam
 than a finger or than 13 points of text:
 
 - **The first page**: the green button and below it the others two beside each other; the aircraft at the right.
+- **The encyclopedia**: the list alone, an object touched on a page of its own.
 - **The list is alone on its page.** A line touched opens the mission's own page: BACK, FLY (or PLAY and DELETE, HOST) in
   the row above, below them the whole briefing. A gamepad's or a keyboard's directions only move in the list, the
   press opens.
@@ -208,7 +213,7 @@ bottom and the first flight is offered.
 `--menu-script <file>` (for the tests, not in `--help`) uses the menu instead of a person; it is a person's start, so
 the menu comes even with `--hidden-window` or `--frames` (which each flight then keeps). A line each, `#` a comment:
 
-- `wait` until every file's line and the briefing are read; `pause <ms>`.
+- `wait` until every file's line and the briefing are read, on the encyclopedia's page its files; `pause <ms>`.
 - `pinch <times>`: two fingers on the editor's map, at the end so many times farther from each other; they come as the
   system's own events do.
 - `tap <element>`, `finger <element>` in its middle; `key <name>` (`escape enter space tab backspace up down left right
@@ -254,7 +259,7 @@ that ended without an error; another flight's start takes it away.
 `menu: ...` in `reborn_unit_tests`: every page's actions, a recording deleted only after the question, the line kept, messages, the debriefing from each page that opens it and back, a network game hosted and joined, each page inside its window at six
 sizes and on two phones. `app-window-menu`: the live background's aircraft without a marking; the first flight, the same mission from the list and a track played, their traces the same
 byte for byte as from the command line, with the live background before and between them; CONTINUE at the next start; a mission gone before the start, gone while the
-menu is open, damaged; the debriefing after a mission and after a recording; with `record = on` a flight recorded, watched, one of two recordings deleted; settings changed on each page,
+menu is open, damaged; the encyclopedia opened, its object turned, the same picture after GL is made anew, and back; the debriefing after a mission and after a recording; with `record = on` a flight recorded, watched, one of two recordings deleted; settings changed on each page,
 the other lines of `reborn.ini` the same byte for byte, the next flight in the picture chosen, the defaults back.
 
 `tools/android/app.sh check-menu`: the menu by a finger in Android's emulator (`build.md` "The application on Android").

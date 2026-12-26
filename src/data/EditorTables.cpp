@@ -189,6 +189,7 @@ bool readEditorObjects(std::span<const uint8_t> exe, EditorObjectTable& table)
         object = {};
         object.unitType = (*bytes)[kSize * kind];
         object.places = (*bytes)[kSize * kind + 2];
+        object.part = (*bytes)[kSize * kind + 0x1A];
         const auto name =
             image->bytesAt(number(*bytes, kSize * kind + 0x12, 4), static_cast<uint32_t>(sizeof object.name));
         if (name)

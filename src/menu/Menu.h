@@ -6,6 +6,7 @@
 
 #include "core/Types.h"
 #include "menu/DebriefingPage.h"
+#include "menu/EncyclopediaPage.h"
 #include "menu/MissionList.h"
 #include "menu/SettingsPages.h"
 #include "menu/Words.h"
@@ -55,6 +56,7 @@ enum class MenuPage : uint8_t
     Settings,
     After,      // a mission was flown or a recording played: once more, or back
     Debriefing, // what happened in that flight
+    Encyclopedia,
 };
 
 // What the page asks the application to do.
@@ -66,7 +68,7 @@ struct MenuAction
         Fly,        // the entry flown (a mission) or played (a recording)
         Host,       // the entry flown as the host of a network game
         Join,       // the game at hostAddress() joined
-        Editor,     // the mission editor: as it was left, else with a new mission
+        Editor,     // the mission editor: as it was left, else with a new mission (back from the encyclopedia too)
         Edit,       // the player's own entry in it
         EditCopy,   // a copy of the entry in it
         FlyEdited,  // the editor's mission once more
@@ -162,6 +164,27 @@ public:
     // The flight flown last, for its debriefing: the application's, alive until the next call; null: there is none.
     void setFlown(const FlownFlight* flown);
 
+    // What the encyclopedia tells of: the application's, alive until the next call; null: it is being read. `problem`:
+    // why its models are not seen, empty when they are.
+    void setEncyclopedia(const Encyclopedia* book, std::string_view problem)
+    {
+        book_ = book;
+        bookProblem_.clear();
+        bookProblem_.add(problem);
+    }
+    // The encyclopedia at this object from the editor, where its button leads back.
+    void openEncyclopedia(size_t kind);
+    // The model on the page built last, which the application draws; its kind is 0 when there is none.
+    ModelShown model() const
+    {
+        return page_ == MenuPage::Encyclopedia ? encyclopedia_.model() : ModelShown{};
+    }
+    // The model turned as by dragging so many points and brought so many times nearer: two fingers, a gamepad.
+    void turnModel(float across, float down, float times)
+    {
+        encyclopedia_.turn(across, down, times);
+    }
+
     // The settings as the file has them, and what the player changes of them.
     SettingsPages& settings()
     {
@@ -239,6 +262,7 @@ private:
     void openDebriefing();
     MenuAction debriefingPage(ui::Ui& ui);
     MenuAction settingsPage(ui::Ui& ui);
+    MenuAction encyclopediaPage(ui::Ui& ui);
     // The message or the question; the action when it is answered so.
     MenuAction message(ui::Ui& ui);
     void askToDelete(size_t entry);
@@ -261,6 +285,10 @@ private:
     const FlownFlight* flown_ = nullptr;
     DebriefingPage debriefing_;
     MenuPage debriefingFrom_ = MenuPage::After;
+    const Encyclopedia* book_ = nullptr;
+    Words<200> bookProblem_;
+    EncyclopediaPage encyclopedia_;
+    bool toEditor_ = false;       // the encyclopedia was opened from the editor
     std::array<char, 21> host_{}; // "255.255.255.255:65535"
     size_t hostLength_ = 0;
     std::array<NetworkGame, kMaxGames> games_{};

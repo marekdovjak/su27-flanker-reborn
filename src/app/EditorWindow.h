@@ -26,6 +26,7 @@ public:
         Nothing,
         Leave, // back to the menu
         Fly,   // flightFile() flown, then back here
+        Show,  // shownKind() in the encyclopedia, then back here
     };
 
     // Begins to read the map on a thread of its own.
@@ -66,6 +67,7 @@ public:
 
     Asks takeAsks();
     const std::string& flightFile() const;
+    uint16_t shownKind() const;
     std::string title() const;
 
     // A script's word: "look <north km> <east km> <metres a point>", "drag <name> <north km> <east km>"; false with

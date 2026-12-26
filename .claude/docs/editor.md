@@ -135,7 +135,9 @@ height locked, 12 unlocked. What it puts right at each change and before saving:
 - **The object kinds** lie at `0x453A38`, 27 (`0x1B`) bytes each, by the kind (1 to 362): `+0x00` the ground unit
   type the kind is (8 bits), `+0x02` what it is (8 bits: 1 air defence, 2 a ship, 4 a radar, 8 an aircraft, `0x80`
   another thing, `0x10` it can be put into a mission), `+0x0E` the address of its short name, `+0x12` of its long one,
-  `+0x16` its size (32 bits), `+0x1A` which part of the encyclopedia shows it.
+  `+0x16` its size (32 bits), `+0x1A` which part of the encyclopedia shows it (8 bits, **read**: `0x40` it is shown, with
+  one of 1 air defence, 2 a ship, 4 a radar, 8 an aircraft, `0x20` a weapon; `0x40` alone a vehicle). What the
+  encyclopedia says of a kind: `encyclopedia.md` "The texts".
 - **What can be put** (compared: every kind in the missions is among them): 14 kinds of air defence, 13 ships, 2
   radars, 40 aircraft and 17 other things. As a thing that only stands there any of them, the first three too.
 - **A unit's dialog**: the side, the kind (those of its sort), the heading, the skill, by chance. A standing object has

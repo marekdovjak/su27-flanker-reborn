@@ -5,7 +5,7 @@
 # Each library: its folder under src/ and the libraries it may use directly (architecture.md "The libraries": a
 # library depends only on those below it; platform knows nothing of the game).
 set(REBORN_LIBRARIES core data sim net scene audio menu ui editor render_gl render_classic render_modern
-    render_touch render_ui render_map platform)
+    render_touch render_ui render_map render_model platform)
 
 set(REBORN_FOLDER_core core)
 set(REBORN_FOLDER_data data)
@@ -22,6 +22,7 @@ set(REBORN_FOLDER_render_modern render/modern)
 set(REBORN_FOLDER_render_touch render/touch)
 set(REBORN_FOLDER_render_ui render/ui)
 set(REBORN_FOLDER_render_map render/map)
+set(REBORN_FOLDER_render_model render/model)
 set(REBORN_FOLDER_platform platform)
 
 set(REBORN_ALLOWED_core "")
@@ -39,6 +40,7 @@ set(REBORN_ALLOWED_render_modern core data sim scene render_gl)
 set(REBORN_ALLOWED_render_touch core scene render_gl)
 set(REBORN_ALLOWED_render_ui core ui render_gl)
 set(REBORN_ALLOWED_render_map core data sim scene render_gl render_modern)
+set(REBORN_ALLOWED_render_model core data sim scene render_gl render_modern)
 set(REBORN_ALLOWED_platform "")
 
 # The portable libraries build for every platform, Symbian included: no exceptions, no RTTI, and of the standard
