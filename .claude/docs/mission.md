@@ -79,7 +79,7 @@ All numbers little-endian. A **string** is a 16-bit length and that many charact
 | `+0x0C`, `+0x0D` | 1, 1 | the lowest and the highest skill |
 | `+0x0E` | 1 | the options: 1 a lenient touchdown, 2 no view keys, 4 fly on, 8 the map shows every object |
 | `+0x0F` | 1 | 0 |
-| `+0x10` | 12 | where the editor's map stood: x, a height or a scale (0x00F42400 at first; which was not settled), z (32 bits each) |
+| `+0x10` | 12 | where the camera of the editor's map stood: x, its height (16,000,000 at first, 500 km), z (32 bits each, 1/32 m; `editor.md` "The map") |
 | `+0x1C` | 2 | the length of the class's password |
 | `+0x1E` | 8 | the password, scrambled |
 | `+0x26` | 1 | the damage level 0..3 (more is 3): the player's strengths and health shifted left by it |

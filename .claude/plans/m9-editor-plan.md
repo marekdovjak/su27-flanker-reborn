@@ -148,7 +148,8 @@ and ends in it, the settings are changed there, and the docs agree with the code
    `object-distance` and `detail` together; other numbers in the file show as Custom and are left alone),
    antialiasing, the field of view. Sound: the style, the volume. Controls: the joystick, its axes turned round, the
    gamepad, the touch controls, the outside view by the mouse. Game: the game's folder (Windows, the Mac), the
-   callsign, each flight recorded. Every change is written at once by step 1 and holds from the next flight on. What a
+   callsign, each flight recorded; the editor's map without perspective (the default) or with it, where there is an
+   editor (not on the iPhone; `decisions.md` 2026-12-26). Every change is written at once by step 1 and holds from the next flight on. What a
    device has not is not shown.
    *Files*: `src/menu/SettingsPages.*`, `src/app/MenuWindow.*`.
    *Check*: each page by the script, `reborn.ini` read back, the player's own lines and comments the same; the low
@@ -207,10 +208,15 @@ flies them and comes back to the editor; the original opens and flies what was s
     the editor takes a copy, so an unsaved mission can be tried; the work is kept in the user's folder all the time,
     since the iPad may end a program put aside. First to find out: the modern renderer's ground from straight above or
     a picture made of the map's blocks, whichever keeps 60 Hz from the whole theatre down to one airfield (the map
-    F10's own picture is 640 x 480, too coarse for this).
+    F10's own picture is 640 x 480, too coarse for this). Both views are measured; a picture made ahead has to fit
+    the perspective from high up too.
+    **Two views** (Marek, `decisions.md` 2026-12-26): without perspective and with it, straight down at about 55°, from
+    the same 3D data; the setting of step 8, also under More. The switch keeps the map's middle and its zoom. The
+    point under the pointer or the finger is found on the real ground in both, not at the height 0 as in the original.
     *Files*: `src/editor/`, new `src/app/EditorWindow.*`, `src/render/modern/` or `src/scene/` by what is found.
     *Check*: `app-window-editor` by a script on made and on the game's missions; the saved file differs only where it
-    was changed; Marek with the mouse and on the iPad.
+    was changed; the same waypoint placed in both views lands at the same place, in hills and at the picture's edge
+    too; Marek with the mouse and on the iPad.
 16. **The aircraft whole**: a new flight, its side, type, number, task, pilots and their skill, when and by what chance
     it comes; the route by taps, a point's action, height, speed and time; the weapons by whole loads with their
     weight, station by station too if step 12 finds that the original allows it; the fuel; the route's summary.

@@ -96,6 +96,7 @@ None.
 | 2026-12-26 | **The debriefing's screen and the objects' models with the encyclopedia stay in M9**, after the editor (taken by the orchestrator, not yet confirmed by Marek). |
 | 2026-12-26 | **The weapons in the editor** (taken by the orchestrator, not yet confirmed by Marek): whole loads first; station by station in the first version only if the original's editor allows it. The weapons of a mission that is there are never lost or changed unless the player chooses others. |
 | 2026-12-26 | **A page of the project on GitHub Pages** (Marek): from `docs/` of `main`, with the readme's pictures and the video, so that a search for "su27-flanker-reborn" finds the project (`website.md`). |
+| 2026-12-26 | **The editor's map with a switch between a view without perspective and one with it** (Marek: "add an ortho/persp switch somewhere in the settings, a lot of programs have it so"). Both are drawn from the same 3D data, only the camera differs; the perspective looks straight down with about 55° like the original's (`editor.md` "The map"). Added by the orchestrator, Marek may change it: without perspective by default; one setting in `reborn.ini`, on the page Settings where there is an editor (not on the iPhone) and in the editor under More; the point under the pointer or the finger is found on the real ground in both (`m9-editor-plan.md` steps 8 and 15). |
 
 ## Waiting for Marek
 

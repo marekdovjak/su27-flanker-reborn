@@ -42,6 +42,18 @@ The password lies in the head scrambled, its length before it; the right one mak
 clears both. **It protects nothing**: the records are plain. An editor that keeps the head's bytes keeps the class and
 the password.
 
+## The map
+
+- Drawn by the same kind of 3D drawing as the simulator's: a perspective camera looking straight down. Its place is
+  three numbers, north, height and east (saved in the head, `mission.md`); the height, from 100 m to 500 km, is what
+  the zoom changes.
+- **The field of view**: half the width is 0x4000 at a distance of 0x7AE9, so about 55° across the width (the map F10
+  in the flight has 90°).
+- **The ground** is drawn with its shading; the map's objects only while the camera is below 10 km. Above that the
+  ground's picture is kept and drawn again only when the view changes.
+- **The point under the pointer** is where the ray from the camera meets the height 0; the ground's height is not
+  asked for, so over hills it is beside what is seen there.
+
 ## The aircraft types
 
 40 pointers at `0x45C670`: the 14 types in the order of the simulation's table (`data.md`), then the Su-27 again for
