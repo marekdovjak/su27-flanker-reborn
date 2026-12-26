@@ -95,4 +95,4 @@ None.
 
 ## Waiting for Marek
 
-- The project's page: the push, GitHub's Pages and "About", Google's Search Console (`website.md` "Publishing").
+- The project's page: GitHub's "About", Google's Search Console (`website.md` "Publishing").

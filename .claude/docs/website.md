@@ -39,8 +39,8 @@ is the same but the video may refuse to play. It is laid out for a phone (375 po
 
 1. Push `main`. On GitHub: Settings, Pages, "Deploy from a branch", `main` and `/docs`.
 2. The repository's "About": the page's address as the website.
-3. Google's Search Console: a property of the kind "URL prefix" with the page's address; the HTML file it gives goes to
-   `docs/` and stays there (Google looks for it again); then "URL inspection", "Request indexing", and
-   `sitemap.xml` under "Sitemaps".
+3. Google's Search Console: a property of the kind "URL prefix" with the page's address, verified by the HTML tag
+   `google-site-verification` in the page's head, which stays there (Google looks for it again); then "URL inspection",
+   "Request indexing", and `sitemap.xml` under "Sitemaps".
 
 Google promises no time and no place in the results.
