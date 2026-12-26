@@ -13,8 +13,9 @@ does; no code and no file of the original is in it. It is free, under the MIT
 License (LICENSE.txt), and not affiliated with the original game's makers or
 rights holders.
 
-It opens in a menu: the game's missions to fly, its recorded flights to watch, a
-flight with others on your home network, and the settings.
+It opens in a menu: the game's missions to fly, its recorded flights to watch,
+the first part of a mission editor, a flight with others on your home network,
+and the settings.
 
 
 What you need
@@ -78,6 +79,7 @@ a gamepad: its directions, A (cross) and B (circle, back).
                 of the file's name. NAME and TIME put the list in order.
   RECORDINGS    The game's recorded flights and your own: PLAY shows one again.
                 DELETE is there for your own only, and asks first.
+  MISSION EDITOR  See "The mission editor".
   NETWORK GAME  See "With others".
   SETTINGS      The picture, the sound, the controls and the game: see
                 "Settings and files".
@@ -88,6 +90,24 @@ SETTINGS, GAME.
 
 Missions of your own (.MIS) go into a folder named missions, which you make in
 the program's folder (see "Settings and files"). The list has them under MINE.
+
+
+The mission editor
+------------------
+
+Its first part. Under MISSIONS choose a mission and press EDIT A COPY (one of
+your own also EDIT). Its flights, units and routes lie on the map.
+
+- Drag the map to move it, turn the wheel to zoom (with fingers: one, two).
+- Click a thing to select it. What is selected can be dragged, copied, pasted
+  and deleted, also a single point of a flight's route.
+- Every step can be taken back.
+- SAVE asks for a name and keeps the mission as yours, under MINE. The game's
+  own missions are never changed.
+- FLY flies it at once, also when it is not saved. BACK TO THE EDITOR follows.
+
+New flights and units cannot be put in yet. The aircraft, their weapons, the
+times and the weather are only shown.
 
 
 With others

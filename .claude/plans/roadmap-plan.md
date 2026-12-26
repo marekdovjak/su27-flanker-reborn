@@ -6,8 +6,7 @@ of its own) when it comes. What was learned goes into `.claude/docs`, never here
 
 ## Now
 
-- **In work** (2026-12-26), each on a branch of its own: M10 the network game, M9 the start menu and the mission editor,
-  Android. The order and what each is: "Later" below.
+- **In work** (2026-12-26), each on a branch of its own: M9's mission editor from its step 16, Android from its step 8. The order and what each is: "Later" below.
 - **Left from what is done**:
   - The Nokia 808: the flights and pictures of M6b to M6f there, with `T_DSHIP`'s worst step (`verification.md`
     "Performance"); every other platform has them.
@@ -43,7 +42,7 @@ written and closed: `git show f26c2b3:.claude/plans/roadmap-plan.md`.
 | M6g: every track and mission of the game, our own flights as tracks | 2026-12-25 | `verification.md` "M6g's survey", `mission.md` |
 | R1: the first version for Windows (0.1.0), and R1's video | 2026-12-25 | `app.md` "The start", `build.md` "The package", `video.md` |
 | R2: 0.2.0, the Mac, the gamepad and the touch controls | 2026-12-25 | `build.md` "The package", `gamepad.md`, `touch.md` |
-| R3: 0.3.0, the start menu and the network game | 2026-12-26 | `menu.md`, `network.md` |
+| R3: 0.3.0, the start menu, the network game and the mission editor's first part | 2026-12-26 | `menu.md`, `network.md`, `mission-editor.md` |
 
 ## The modern picture's extras: optional
 

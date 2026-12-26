@@ -1,7 +1,8 @@
 # Su-27 Flanker Reborn
 
 An open reimplementation of the flight simulator **Su-27 Flanker** (SSI / Eagle Dynamics, 1995; *Squadron
-Commander's Edition* 1.5, 1997), written anew: the simulator and its menu now, the mission editor later.
+Commander's Edition* 1.5, 1997), written anew: the simulator, its menu and the first part of its mission
+editor.
 
 The goal is the original's behaviour: the same flight model, the same missions, the same feel. It is built on what is
 known about how the original works. No code of the original program is in this repository.
@@ -36,7 +37,8 @@ on an iPad and an iPhone too, by touch; that one you [build yourself](#on-an-ipa
   original game.
 - Open source (MIT).
 
-Not there yet: the mission editor and a screen for the debriefing.
+Not there yet: the rest of the mission editor (new flights and units, their values changed) and a screen for the
+debriefing.
 
 ## Fly it
 
@@ -60,13 +62,18 @@ Then choose the folder of your game (the one with `FSIM.LBB` and `SU27.EXE`), an
 you straight into an aircraft; MISSIONS has every mission of your game with its briefing, RECORDINGS the recorded
 flights, the game's and your own. Behind it stands an aircraft on its runway, at the time of your clock:
 
-![The menu: the first flight, the missions, the recordings, the network game and the settings beside an aircraft on its runway](docs/pictures/menu.png)
+![The menu: the first flight, the missions, the recordings, the mission editor, the network game and the settings beside an aircraft on its runway](docs/pictures/menu.png)
 
 On Windows and on a Mac the picture is the same, here from outside (F2):
 
 | ![Over a town](docs/pictures/over-the-town.png) | ![Over a base](docs/pictures/over-the-base.png) |
 |---|---|
 | ![On the runway in the evening](docs/pictures/on-the-runway.png) | ![A group at dawn](docs/pictures/at-dawn.png) |
+
+**The mission editor**, its first part: choose a mission under MISSIONS and press EDIT A COPY. Its flights, units and
+routes lie on the map; what you select there can be moved, copied and deleted, each step taken back, the mission saved as
+your own and flown straight from the editor. The game's own missions stay as they are. New things cannot be put in yet,
+and aircraft, weapons, times and the weather are only shown.
 
 **With others on your home network**: NETWORK GAME in the menu. One player hosts: tells the others the address shown
 there and chooses a mission made for two or more (typed into its Search, `NC_` finds those flown together, `NO_` those

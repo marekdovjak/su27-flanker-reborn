@@ -45,7 +45,7 @@ here only while its proof holds; the defaults are the settings' (`app.md` "The s
 | Open source | - | MIT | `LICENSE` |
 
 What must be said beside the first video (0.1.0): no menu, no mission editor, no network game yet. Since 0.3.0 only the
-mission editor and the debriefing's screen are missing.
+rest of the mission editor (`mission-editor.md`) and the debriefing's screen are missing.
 
 The limits of the proofs: the 144 Hz was measured on the desktop PC (`verification.md`). On the notebook (2026-12-25,
 Intel Iris Xe, `AEROS_D`'s first minute, fullscreen at 3072 x 1920 and 60 Hz, the defaults, other programs running):
