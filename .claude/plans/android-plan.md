@@ -11,11 +11,10 @@ what is done gets one or two lines here.
 ## Status
 _Last updated: 2026-12-26_
 
-- Steps 1 and 2 begun 2026-12-26; step 3 waits until M10 is in `main` (both change `platform` and the app). **Looked at on Marek's notebook**: Android's SDK (platforms 29, 36, 37; build tools to 37.0.0), the
-  emulator with the processor's acceleration, a virtual Pixel 7 with Android 15 (x86-64), Java 21, and since
-  2026-12-26 the NDK, release 30 (Clang 21; a small C++20 program built by it for ARM 64 and x86-64, not run yet).
-- **Known from SDL 3.4.22's source**: it builds an `.apk` by CMake alone, without Gradle (for its own tests, one
-  processor a package); its dialogs on Android open files but no folder.
+- **Step 1 done** (2026-12-26): SDL's `testgles2` draws on a virtual tablet with Android 15, from a package the SDK's
+  own tools put together (`build.md` "Building for Android"); SDL 3.4.22 builds with the NDK r30 without a warning.
+- Step 2 in work; step 3 waits until M10 is in `main` (both change `platform` and the app).
+- **Known from SDL 3.4.22's source**: its dialogs on Android open files but no folder.
 
 ## What is there already
 

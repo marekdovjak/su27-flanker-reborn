@@ -4,8 +4,8 @@
 
 What a development PC needs, in order, with a check after each part: the Windows host (the game's build, the
 agents' tools), Symbian's two compilers (B in WSL, A in the Windows 7 VM), the phones over CODA, the emulator, and
-later the Mac for macOS and the Apple devices (**planned**, M7). State: Windows and Symbian as used in M0 and M1;
-macOS, iOS and Android not yet.
+the Mac for macOS and the Apple devices, and Android. State: Windows and Symbian as used in M0 and M1;
+the Mac, the iPad and the iPhone as used in M7; Android in the emulator, a device not yet.
 
 ## Scope
 
@@ -17,6 +17,8 @@ CODA and the emulator work and their traps (`architecture.md` "Building for Symb
 ## Key Files
 
 - `tools/msvc.cmd` — the Visual Studio environment for a command (`build.md`).
+- `tools/android/common.sh` — finds Android's SDK, NDK and Java on the machine; `tools/android/emulator.sh` — this
+  project's virtual devices.
 - `tools/symbian/vm/setup-vm.ps1` — registers and prepares the Symbian VM on a PC.
 - `tools/symbian/vm/install-autostart.cmd` — starts the VM's command runner at every logon.
 
@@ -158,6 +160,22 @@ an installation or a copy of its files.
 
 ## Android
 
-**Planned** (`.claude/plans/android-plan.md`): Android's SDK with its build tools, platform tools and emulator, a virtual
-device with a system image for the PC's own processor, Java 17 or later and the NDK. Visual Studio's setup for C# brings
-all but the NDK. Nothing is built for Android yet.
+On Windows; nothing here needs an administrator once the SDK is installed. The scripts in `tools/android/` find each part
+in its usual place or by the variable named.
+
+1. **Android's SDK** (`ANDROID_HOME`): platform tools (`adb`), build tools 35 or later (`aapt2`, `d8`, `zipalign`,
+   `apksigner`), a platform (`android.jar`), the emulator and a system image for x86-64 with Android 15. Visual Studio's
+   setup for .NET MAUI brings all of these (`C:\Program Files (x86)\Android\android-sdk`), Android Studio its own
+   (`%LOCALAPPDATA%\Android\Sdk`).
+2. **The NDK** (`ANDROID_NDK_HOME`), release 28 or later (r30 is used): in the SDK's `ndk\` or in `~/Android/ndk/`,
+   unpacked from Google's zip.
+3. **Java 17 or later** (`JAVA_HOME`): Visual Studio's (`C:\Program Files\Android\openjdk\`) or Android Studio's.
+4. **The processor's virtualisation** for the emulator: "Windows Hypervisor Platform" among Windows' features;
+   `emulator -accel-check` says whether it is used.
+5. **Check**: `bash tools/android/emulator.sh start`, `bash tools/android/sdl-test.sh`, then `bash
+   tools/android/check.sh` (`build.md` "Building for Android"), `bash tools/android/emulator.sh stop`. The desktop program
+   must have been built once (SDL's source comes from there).
+
+Gradle and Android Studio are not needed. The virtual devices (`reborn_tablet`, `reborn_phone`) are made in
+`build/android/avd`, 32 GB at most each and about 15 GB with the game and the references; those in the user's
+`~/.android/avd` are not touched, and `adb` runs on a port of its own (5047), so that an IDE's keeps running.

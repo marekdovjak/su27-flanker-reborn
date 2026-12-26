@@ -84,3 +84,7 @@ endif()
 if(REBORN_BUILD_TESTS)
   add_subdirectory(tests)
 endif()
+# The tests' programs built for Android run in the emulator from this PC's ctest (build.md "Building for Android").
+if(ANDROID AND REBORN_BUILD_TESTS)
+  add_subdirectory(tools/android)
+endif()
