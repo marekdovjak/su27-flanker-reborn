@@ -216,6 +216,7 @@ void loadOptional(Functions& f)
 
 bool load(Functions& f, const char** missing, bool optional)
 {
+    loadOne(f.getString, "glGetString", nullptr); // first: a driver that lacks others is named by it
 #define REBORN_GL_LOAD(type, member, name, parameters)                                                                 \
     if (!loadOne(f.member, name, missing))                                                                             \
     {                                                                                                                  \

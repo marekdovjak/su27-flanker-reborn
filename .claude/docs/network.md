@@ -6,7 +6,8 @@ A mission flown by several players, each on its own computer: with each other, a
 original *Su-27 Flanker SCE 1.5* as any of them. The protocol is the original's over UDP; IPX is left out.
 
 There is no server. One of the players is the **host**: it holds the mission and simulates the computer's aircraft and
-the ground units; every other player joins it by its address. Each computer simulates its own objects and sends their
+the ground units; every other player joins it, chosen from the games found on the network ("Finding a game") or by its
+address. Each computer simulates its own objects and sends their
 states; what the others simulate it shows from the states it receives, run on by the time they were on their way. In its
 flight the host is told who is there ("Who is there").
 
@@ -30,13 +31,16 @@ and the track's files (`mission.md`), a hit and its damage (`weapons.md`), the s
 - `src/net/Transport.h`, `src/net/Transport.cpp` — the players' table, joining and leaving, the delivery.
 - `src/net/Session.h`, `src/net/Session.cpp` — the session: a joiner fed by the host, the items of the packets read and
   written, the clock, who leaves.
+- `src/net/GameSearch.h`, `src/net/GameSearch.cpp` — the games on the network looked for, the question and the answer;
+  `src/app/GameFinder.h`, `src/app/GameFinder.cpp` — with a socket, for the menu's page.
 - `src/net/PlayersNews.h`, `src/net/PlayersNews.cpp` — what the host is told of the others; `src/scene/Notice.h`,
   `src/scene/Notice.cpp` — where the words lie and their shapes; `src/app/FlightNotice.h`, `src/app/FlightNotice.cpp`
   — both in a window's flight.
 - `src/net/ObjectStates.h`, `src/net/ObjectStates.cpp` — an object's state into bytes and back, a new object from one.
 - `src/sim/NetworkGame.h` — what the world tells and asks (the session is it); `src/sim/RemoteAircraft.h`,
   `src/sim/RemoteAircraft.cpp` — another computer's aircraft.
-- `src/app/NetGame.h`, `src/app/NetGame.cpp` — the program's: the socket opened, the host looked for, the waiting.
+- `src/app/NetGame.h`, `src/app/NetGame.cpp` — the program's: the socket opened, the host asked, the waiting;
+  `src/app/NetSocket.h`, `src/app/NetSocket.cpp` — the platform's socket as `net` sees it.
 - `src/platform/UdpSocket.h` and its backend — the system's socket (`platform.md` "The network").
 - `tests/unit/net/` — the tests, with the made network (`MadeNetwork.h`) and two flights over it (`TwoFlights.h`); `tests/net/` — the socket's.
 
@@ -62,7 +66,7 @@ The rest of this doc is the original's protocol, **read** unless marked. Numbers
 |---|---|---|
 | 0 | 1 | `0xAB` |
 | 1 | 1 | 1: reliable (it is acknowledged and repeated), 0: sent once |
-| 2 | 1 | the kind: 0 data, 1 an acknowledgement, 2 join, 3 the table of the players, 4 left |
+| 2 | 1 | the kind: 0 data, 1 an acknowledgement, 2 join, 3 the table of the players, 4 left; this program's own: 5 who hosts?, 6 the answer ("Finding a game") |
 | 3 | 2 | the number: `1..0x3FF`, then 1 again; one count for all receivers |
 | 5 | 1 | the players it waits for so far; read by nothing |
 | 6 | 2 | the CRC-16 of the bytes after the head (the libraries' sum, `lbb.md`), 0 when there are none |
@@ -100,6 +104,25 @@ The rest of this doc is the original's protocol, **read** unless marked. Numbers
   have 10325; one who joins a host on its own computer leaves that port to it, whichever starts first.
 - **Left** (kind 4): the number of the player who leaves (32 bits), three times, not reliable; the host's own ends
   everybody's game.
+
+### Finding a game
+
+This program's own (Marek, 2026-12-26), so that nobody types an address at home. While the menu's page NETWORK GAME is
+open, `GameSearch` sends a small question (kind 5) to the port 10325 of every address that shares the first three
+numbers with one of this computer's own: 254 a network, up to four networks, 32 of them each turn of the loop, a round
+every 3 s; first to the host joined last, which may be on another network. A host in its flight answers (kind 6) with its
+game's number, its players and places, together or against each other, the program's version, its callsign and the mission's title. The game is in
+the list until 10 s pass without an answer; one host found at two of its addresses is one game (its number).
+
+- **Every address and no broadcast**: an iPhone and an iPad send and take no broadcast without a permission Apple gives
+  one by one (from Apple's documentation), single addresses need only the player's yes to the local network.
+- **The data of both**: the mark `REBORN` and the form's number 1 (7 bytes), the question's number (32 bits, by chance),
+  which the answer repeats; in the answer then the game's number (32), the players, the places and the flags (1: against
+  each other) (8 each), and three texts in UTF-8, each after its length (8): the version, the callsign, the title.
+- **The original** is not disturbed: it takes only a join from an address it does not know. So one that hosts is not
+  found: its address is typed. Nor is a host of this program up to 0.4.0, or one whose mission has no place for another player.
+- **Not found** is a host on another network (a second router, a guest Wi-Fi) or whose system does not let the question
+  in. The address typed works as before.
 
 ## The data
 
@@ -171,6 +194,16 @@ every joiner takes the first group with a 5.
 In the code: the host's `Session::host`, `begin`, `World::load`, `loaded`; a joiner's `join`, `poll` until
 `MissionReady`, `begin`, `World::loadJoined`, `loaded`, `poll` until `Flying`. The packet that says `0x03` can hold more:
 the rest of it is kept until the world is loaded, and nothing is received meanwhile.
+
+### On one runway
+
+Both groups may take off from the same airfield, as in the game's `NC_A2A4.MIS`. The one who joins makes its aircraft
+before any object of the host's comes, so both stood at the same place and destroyed each other in the first step
+(**verified** 2026-12-26 with 0.4.0). This program's own answer: the group of one who joins gets the number `0xA0` + the
+player's (`FlightGroup::kJoinedNumber`; `Session::missionStarts`), and a take-off with it is moved beside
+(`Airfields::moveBeside`): `0x500` units to the right for the player 1, as far to the left for 2, twice as far to the right
+for 3, and so on, also on an airfield where nobody else is. The collision's box test needs 880 between two Su-27s. The number is in the recorded flight's group too, so its replay stands there as well; the original
+overwrites it. The host and a flight alone are never moved. An original that joins is not either (its computer places it).
 
 ## The clock
 
@@ -312,6 +345,7 @@ aircraft's path is the recorded one only nearly; with the frames at the same tim
   visible window: the same events in both debriefings, at most 5 steps apart; the others' aircraft 0.2 to 2 m (the
   middle of the steps) from where their own computer has them at the same clock, up to 220 m in the first seconds,
   before the clocks are set again. Tracks of both sides of the first, played: the flights' debriefings.
+- **A game found**: a Mac hosts, Windows' menu lists it by its callsign and a press joins it.
 - **The iPad's simulator joins Windows** and flies until the host leaves.
 - By hands, and a real iPad or iPhone: not yet.
 
@@ -347,6 +381,8 @@ What the systems do:
   damaged packets, a stranger's, noise; four and sixteen players, a seventeenth; 1,500 reliable packets each way over a
   network that loses a fifth, doubles a tenth and swaps the rest, each come once; a player silent, leaving, starting
   again; the host leaving.
+- `tests/unit/net/GameSearchTests.cpp` (every platform): a game found, its players counted, forgotten; two hosts, one at
+  two addresses, one with another mission; who does not answer; answers cut short and changed; which addresses are asked.
 - `tests/unit/net/SessionGameTests.cpp` (the desktop, with the game): two flights of the game's own missions in one
   program over the made network: each player where the other sees it, the clocks together; the same with a tenth of the
   datagrams lost and up to 100 ms late; a shell that hits counted at both, each way, until the aircraft falls; a player
@@ -366,7 +402,9 @@ What the systems do:
   who joins at 127.0.0.2 (on a Mac, which has 127.0.0.1 alone, at the same address), both hidden: the one leaves and the host flies on, both told in its log; the host leaves and the other is told and
   ends; both flights recorded, each track played without a window to its end. Then once more
   from two menus: the mission chosen, the address typed, both back on the menu's page;
-  once more with the host leaving first, and with an address the host cannot have: each menu's message.
+  once more with the game found and pressed and the host leaving first, and with an address the host cannot have: each
+  menu's message.
+- Both from one runway (`NC_A2A4.MIS`, `SessionGameTests.cpp`): beside each other and whole, both recordings the same.
 - `tests/unit/fsimcode/NetworkOriginalTests.cpp` (Windows x86, with the game): the states of every class (an aircraft, the
   ground units, a shell, a falling and a guided weapon, an effect, the ejection seat) written and read, whole and in
   parts, by the original's routines and by this code: the same bytes, the same fields, the same types refused; an

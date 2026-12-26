@@ -15,13 +15,14 @@ namespace reborn::app
 bool readMenuScript(const std::string& path, std::vector<MenuScriptLine>& lines)
 {
     using What = MenuScriptLine::What;
-    constexpr std::array<std::pair<std::string_view, What>, 17> kWords{{{"wait", What::Wait},
+    constexpr std::array<std::pair<std::string_view, What>, 18> kWords{{{"wait", What::Wait},
                                                                         {"tap", What::Tap},
                                                                         {"finger", What::Finger},
                                                                         {"key", What::Key},
                                                                         {"type", What::Type},
                                                                         {"expect", What::Expect},
                                                                         {"lacks", What::Lacks},
+                                                                        {"until", What::Until},
                                                                         {"shot", What::Shot},
                                                                         {"trace", What::Trace},
                                                                         {"pause", What::Pause},

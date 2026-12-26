@@ -7,6 +7,7 @@
 #include <array>
 #include <initializer_list>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -400,6 +401,55 @@ TEST_CASE("menu: a network game hosted, only missions for two offered")
     CHECK(p.menu->page() == MenuPage::Start);
 }
 
+TEST_CASE("menu: a game found on the network is joined by a press")
+{
+    Program p({true, true, "1.2.3"});
+    p.menu->setNetwork("192.168.1.7", "10.0.0.5", "EAGLE");
+    p.tap("network");
+    p.menu->setGames({}, true);
+    p.send({});
+    CHECK(p.says("Looking for games"));
+    CHECK_FALSE(p.has("game-1"));
+
+    std::array<menu::NetworkGame, 3> games;
+    games[0].address.add("192.168.1.20");
+    games[0].title.add("Defend the Fleet");
+    games[0].callsign.add("BRAVO");
+    games[0].version.add("1.2.3");
+    games[1] = games[0];
+    games[1].address.clear();
+    games[1].address.add("192.168.1.21");
+    games[1].against = true;
+    games[1].players = 2;
+    games[1].version.clear();
+    games[1].version.add("1.2.4");
+    p.menu->setGames(std::span(games).first(2), true);
+    p.send({});
+    CHECK_FALSE(p.says("Looking for games"));
+    CHECK(p.says("Defend the Fleet"));
+    CHECK(p.says("BRAVO"));
+    CHECK(p.says("Together"));
+    CHECK(p.says("1 player"));
+    CHECK(p.says("version 1.2.4, yours is 1.2.3"));
+    CHECK_FALSE(p.has("game-2")); // another version: not to be pressed
+    CHECK(p.tap("game-1").what == MenuAction::What::Join);
+    CHECK(p.menu->hostAddress() == "192.168.1.20");
+
+    games[1].version = games[0].version;
+    p.menu->setGames(std::span(games).first(2), true);
+    p.send({});
+    CHECK(p.says("Against each other"));
+    CHECK(p.says("2 players"));
+    CHECK(p.tap("game-2").what == MenuAction::What::Join);
+    CHECK(p.menu->hostAddress() == "192.168.1.21");
+    games[1].full = true;
+    p.menu->setGames(std::span(games).first(2), true);
+    p.send({});
+    CHECK_FALSE(p.has("game-2"));
+    // The address by hand all the same.
+    CHECK(p.tap("join").what == MenuAction::What::Join);
+}
+
 TEST_CASE("menu: a network game joined at the address typed or kept")
 {
     Program p;
@@ -518,6 +568,12 @@ TEST_CASE("menu: every page fits its windows")
     {
         CAPTURE(area.width);
         Program p({true, true, "1.2.3"}, area);
+        std::array<menu::NetworkGame, 4> games;
+        for (menu::NetworkGame& game : games)
+        {
+            game.version.add("1.2.3");
+        }
+        p.menu->setGames(games, true);
         for (const std::string_view page : {"", "missions", "recordings", "network", "settings"})
         {
             if (!page.empty())
@@ -526,7 +582,7 @@ TEST_CASE("menu: every page fits its windows")
             }
             for (const std::string_view name :
                  {"continue", "missions", "recordings", "quit", "back", "whose", "search", "by-time", "missions-list",
-                  "fly", "play", "network", "host", "address", "join"})
+                  "fly", "play", "network", "host", "address", "join", "game-1", "game-2", "game-3"})
             {
                 ui::Box box;
                 if (p.ui.find(name, box))
@@ -620,6 +676,11 @@ TEST_CASE("menu: on a phone, one column, the chosen one on a page of its own")
         p.menu->setNetwork("192.168.100.200", "192.168.100.201", "EAGLE");
         p.tap("network");
         fits({"back", "host", "address", "join"});
+        std::array<menu::NetworkGame, 2> games;
+        games[0].version.add("1.2.3");
+        games[1].version.add("1.2.3");
+        p.menu->setGames(games, true);
+        fits({"game-1", "game-2", "address", "join"});
         p.tap("back");
 
         p.tap("settings");

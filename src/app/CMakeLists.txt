@@ -41,6 +41,8 @@ target_sources(reborn PRIVATE
   VirtualJoystick.h VirtualJoystick.cpp
   FlightVideo.h FlightVideo.cpp
   NetGame.h NetGame.cpp
+  NetSocket.h NetSocket.cpp
+  GameFinder.h GameFinder.cpp
   FlightNotice.h FlightNotice.cpp
   LastHost.h LastHost.cpp
   StartPlan.h StartPlan.cpp

@@ -815,7 +815,9 @@ tools\trace-diff\Release\trace-diff.exe freef.trace replay.trace
 Starts the video, opens a 1280x720 window (in the desktop's units, high pixel density) with an OpenGL 3.3 core
 context (OpenGL ES 2.0 with `--gl es2`), loads the GL functions it uses (`render-gl.md`) and logs the context's
 version, renderer and vendor and its optional features ("OpenGL's optional features: ...", and those it does not have:
-"OpenGL's optional features this driver lacks: ..."). Alt+Enter switches the
+"OpenGL's optional features this driver lacks: ..."). Without such a driver the log names the first function missing
+and then, as its last line, which the message box shows, what is needed, what this computer has ("OpenGL 1.1.0 (GDI
+Generic)" of Windows without a maker's driver, so also in Windows Sandbox) and what to install. Alt+Enter switches the
 window to borderless fullscreen and back (the platform's, `platform.md`). Each
 picture: the events (the window closed ends the loop; F12 pressed, not held, writes "F12: the picture's mode (a
 flight's)" to the log: the renderers' cycle is a flight's), the viewport to the window's pixel size, the clear colour,

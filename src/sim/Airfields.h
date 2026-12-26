@@ -30,9 +30,9 @@ struct Approach
 class Airfields
 {
 public:
-    static constexpr int32_t kNearEnough = 48000;   // an airfield nearer than this is taken at once
-    static constexpr int32_t kRunwayClaim = 0x1E0;  // the steps a group's take-off keeps the runway busy
-    static constexpr int32_t kRunwayClear = 32000;  // no moving object this near the touchdown ...
+    static constexpr int32_t kNearEnough = 48000;        // an airfield nearer than this is taken at once
+    static constexpr int32_t kRunwayClaim = 0x1E0;       // the steps a group's take-off keeps the runway busy
+    static constexpr int32_t kRunwayClear = 32000;       // no moving object this near the touchdown ...
     static constexpr int32_t kRunwayClearHeight = 0x3C0; // ... and below this height
 
     // The six slots as the start-up sets them.
@@ -68,6 +68,13 @@ public:
     // aircraft to the next. False when there is no airfield or the runway is busy.
     bool place(World& world, core::fixed::Vector3i& position, int16_t& heading, int32_t count,
                core::fixed::Vector3s& step);
+    // This program's own: a group placed on the runway with the heading `heading` moved beside the one that starts
+    // from the same runway on another computer (network.md "On one runway"): the player `player`, 1 to 15, to the right
+    // for the odd, to the left for the even, kBeside further out every second one. The host (0) stays where it is.
+    static void moveBeside(core::fixed::Vector3i& position, int16_t heading, uint8_t player,
+                           const core::fixed::TrigTables& trig);
+    // More than the collision's box test needs of the two: the player's wing (464) and the other's half width (416).
+    static constexpr int32_t kBeside = 0x500;
 
 private:
     std::array<data::AirfieldData, data::kAirfieldSlots> slots_{};

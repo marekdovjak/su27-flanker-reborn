@@ -3,8 +3,8 @@
 #pragma once
 
 #include "app/CommandLine.h"
+#include "app/NetSocket.h"
 #include "net/Session.h"
-#include "platform/UdpSocket.h"
 
 #include <array>
 #include <memory>
@@ -27,6 +27,9 @@ public:
     bool open(const Options& options, std::vector<uint8_t> ownMission);
     // A recorded network game to be played: its packets come from its track, no network is opened.
     void play(int32_t player);
+    // The host's game told to those who look for one (net/GameSearch.h): the mission's title (UTF-8), whether the other
+    // player flies for the other side, the host's callsign as the game has it.
+    void tell(std::string_view title, bool against, std::string_view callsign);
     bool isOpen() const
     {
         return session_ != nullptr;
@@ -54,22 +57,10 @@ public:
     std::string close();
 
 private:
-    // The socket as the session sees it.
-    struct Socket final : net::Datagrams
-    {
-        platform::UdpSocket socket;
-        std::array<std::array<uint8_t, 4>, 16> own{}; // this computer's addresses, when it stands at all of them
-        size_t ownCount = 0;
-
-        void send(const net::Address& to, std::span<const uint8_t> bytes) override;
-        size_t receive(net::Address& from, std::span<uint8_t> into) override;
-        bool isOwn(const net::Address& address) const override;
-    };
-
     bool isOwnAddress(const std::array<uint8_t, 4>& ip) const;
     bool waitFor(net::Session::Stage stage, const char* what, GoOn goOn);
 
-    Socket socket_;
+    NetSocket socket_;
     std::unique_ptr<net::Session> session_;
     std::vector<uint8_t> ownFile_;
     data::Mission ownMission_;

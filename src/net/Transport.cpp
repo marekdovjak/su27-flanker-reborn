@@ -56,6 +56,7 @@ void Transport::open(Datagrams& datagrams, bool host, uint32_t nowMs)
     number_ = 1;
     gone_ = 0;
     askAgainAt_ = nowMs;
+    told_ = {};
 }
 
 void Transport::host(Datagrams& datagrams, uint32_t nowMs)
@@ -144,6 +145,11 @@ std::optional<Transport::Received> Transport::receive(uint32_t nowMs)
             }
             continue;
         }
+        if (head->kind == PacketKind::WhoHosts)
+        {
+            takeQuestion(data, from);
+            continue;
+        }
         received.from = playerAt(from);
         if (received.from != kPlayers && takeFrom(received.from, *head, data, nowMs))
         {
@@ -183,6 +189,8 @@ bool Transport::takeFrom(uint8_t player, const PacketHead& head, std::span<const
         takeLeft(data, nowMs);
         break;
     case PacketKind::Join:
+    case PacketKind::WhoHosts:
+    case PacketKind::Hosted:
         break;
     }
     return false;
@@ -284,6 +292,23 @@ void Transport::takeJoin(std::span<const uint8_t> data, const Address& from, uin
     }
     peers_[player].hostAddress = used;
     sendTable(nowMs);
+}
+
+void Transport::takeQuestion(std::span<const uint8_t> data, const Address& from)
+{
+    const std::optional<uint32_t> token = host_ && told_.id != 0 ? readQuestion(data) : std::nullopt;
+    if (!token)
+    {
+        return;
+    }
+    told_.players = 0;
+    for (const Peer& peer : peers_)
+    {
+        told_.players = static_cast<uint8_t>(told_.players + (peer.active ? 1 : 0));
+    }
+    Packet packet;
+    writeAnswer(packet, *token, told_);
+    datagrams_->send(from, packet.whole());
 }
 
 void Transport::takeAck(Peer& peer, uint16_t number)

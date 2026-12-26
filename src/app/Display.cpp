@@ -10,6 +10,19 @@ Display::~Display()
     close();
 }
 
+namespace
+{
+// The last line of the log is what a person reads in the message box: what to do, not a function's name.
+void logNoOpenGl(platform::GlContext context, const std::string& found)
+{
+    const std::string needed = context == platform::GlContext::Es2 ? "OpenGL ES 2.0" : "OpenGL 3.3";
+    platform::log(("The program needs a graphics driver with " + needed + "; this computer has " +
+                   (found.empty() ? "none" : found) +
+                   ". Install the driver of your graphics card from its maker (Intel, AMD or NVIDIA).")
+                      .c_str());
+}
+} // namespace
+
 bool Display::open(const platform::WindowSettings& settings, bool withPresenter)
 {
     if (!platform::startVideo())
@@ -24,11 +37,16 @@ bool Display::open(const platform::WindowSettings& settings, bool withPresenter)
                                                                                 : "No window with OpenGL 3.3: ") +
                        platform::lastError())
                           .c_str());
+        logNoOpenGl(settings.context, {});
         close();
         return false;
     }
     if (!loadGl())
     {
+        const std::string version = render::gl::contextString(gl, render::gl::kVersion);
+        logNoOpenGl(settings.context, version.empty() ? version
+                                                      : "OpenGL " + version + " (" +
+                                                            render::gl::contextString(gl, render::gl::kRenderer) + ")");
         close();
         return false;
     }
@@ -45,12 +63,11 @@ bool Display::open(const platform::WindowSettings& settings, bool withPresenter)
          (features.npotTextures ? " any-size-textures" : "") +
          (features.packedDepthStencil ? " packed-depth-stencil" : ""))
             .c_str());
-    const std::string without = std::string(features.multisample ? "" : " multisampling") +
-                                (features.anisotropy ? "" : " anisotropy") +
-                                (features.timerQueries ? "" : " timer-queries") +
-                                (features.uint32Indices ? "" : " 32-bit-indices") +
-                                (features.npotTextures ? "" : " any-size-textures") +
-                                (features.packedDepthStencil ? "" : " packed-depth-stencil");
+    const std::string without =
+        std::string(features.multisample ? "" : " multisampling") + (features.anisotropy ? "" : " anisotropy") +
+        (features.timerQueries ? "" : " timer-queries") + (features.uint32Indices ? "" : " 32-bit-indices") +
+        (features.npotTextures ? "" : " any-size-textures") +
+        (features.packedDepthStencil ? "" : " packed-depth-stencil");
     if (!without.empty())
     {
         platform::log(("OpenGL's optional features this driver lacks:" + without).c_str());

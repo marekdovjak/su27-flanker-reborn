@@ -131,12 +131,13 @@ Several players fly one mission over their home network, on Windows and Macs
 alike. Each has this program and a game folder of its own. Give each player
 another name: SETTINGS, GAME, Callsign.
 
-1. One player, the host, opens NETWORK GAME and tells the others the address
-   shown under HOST A GAME; it is not shown during the flight. Then CHOOSE A
-   MISSION and HOST: the flight begins at once.
-2. Each of the others opens NETWORK GAME, types that address under JOIN A GAME
-   and presses JOIN. The host has to be in its flight already; they may come at
-   any time of it. The address is kept for the next time.
+1. One player, the host, opens NETWORK GAME, then CHOOSE A MISSION and HOST:
+   the flight begins at once.
+2. Each of the others opens NETWORK GAME: the game appears under JOIN A GAME
+   in a few seconds. Press it. The host has to be in its flight already; the
+   others may come at any time of it.
+   A game that does not appear is joined by its address: the host's is shown
+   under HOST A GAME before its flight; type it and press JOIN.
 @if windows
 3. The first time, Windows asks whether the program may use the network. Allow
    it for the kind of network yours is: Windows often calls a home Wi-Fi
@@ -153,7 +154,8 @@ picture says WAITING FOR A PLAYER; when somebody joins or leaves, it says who.
 
 There is no pause and no faster time then, also with the window behind another.
 When the host leaves, the flight ends for everybody. A player of the original
-game can join or host as well (its network game over TCP/IP).
+game can join or host as well (its network game over TCP/IP); join it by its
+address, it does not appear by itself.
 
 
 Keys

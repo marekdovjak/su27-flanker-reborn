@@ -23,6 +23,9 @@ enum class PacketKind : uint8_t
     Join = 2,  // a player asks the host in
     Table = 3, // the host's table of the players
     Left = 4,  // a player is gone
+    // This program's own (GameSearch.h), which the original does not take from a computer it does not know.
+    WhoHosts = 5, // is a game hosted there?
+    Hosted = 6,   // the host's answer
 };
 
 #pragma pack(push, 1)

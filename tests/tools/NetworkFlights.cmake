@@ -102,7 +102,9 @@ if(NOT kept MATCHES "^127\\.0\\.0\\.1")
   message(FATAL_ERROR "The host's address is not kept: ${kept}")
 endif()
 
-# The host leaves first: the other's menu says why its flight ended.
+# The host leaves first: the other's menu says why its flight ended. This time the game is found on the network and
+# joined by a press, by one who never joined anything.
+file(REMOVE "${OUT}/guest/last-host.txt")
 file(READ "${OUT}/guest.txt" script)
 string(REPLACE "wait
 expect JOIN A GAME" "wait
@@ -112,7 +114,13 @@ tap ok
 expect JOIN A GAME" script "${script}")
 string(REPLACE "tap address
 type 127.0.0.1
-" "" script "${script}") # it is kept from before
+tap join
+" "expect Looking for games
+until ALPHA
+expect Against each other
+expect 1 player
+tap game-1
+" script "${script}")
 file(WRITE "${OUT}/guest.txt" "${script}")
 execute_process(
   COMMAND "${PROGRAM}" --game "${GAME}" --user "${OUT}/host" --menu-script "${OUT}/host.txt" --callsign ALPHA
@@ -123,6 +131,10 @@ execute_process(
 message("${output}${errors}")
 if(NOT results STREQUAL "0;0")
   message(FATAL_ERROR "The exit codes of the two menus, the host leaving first: ${results}")
+endif()
+file(READ "${OUT}/guest/last-host.txt" kept)
+if(NOT kept MATCHES "^127\\.0\\.0\\.1")
+  message(FATAL_ERROR "The address of the host found is not kept: ${kept}")
 endif()
 
 # A host whose address is none of this computer's: no flight began, and the message says so.

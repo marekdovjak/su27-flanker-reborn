@@ -906,6 +906,76 @@ void Menu::setNetwork(std::string_view own, std::string_view host, std::string_v
     }
 }
 
+void Menu::setGames(std::span<const NetworkGame> games, bool looks)
+{
+    gameCount_ = games.size() < kMaxGames ? games.size() : kMaxGames;
+    for (size_t i = 0; i < gameCount_; ++i)
+    {
+        games_[i] = games[i];
+    }
+    looks_ = looks;
+}
+
+bool Menu::gamesFound(ui::Ui& ui, const ui::Box& box)
+{
+    if (gameCount_ == 0)
+    {
+        const float middle = box.y + box.h / 2.0f;
+        ui.label(box.x, middle - 4.0f,
+                 own_.empty() ? "No network"
+                 : looks_     ? "Looking for games on your network\u2026"
+                              : "No games are looked for",
+                 18.0f, Weight::Strong, 0.85f, Align::Left, box.w);
+        ui.label(box.x, middle + 20.0f, "The host has to be in its flight already.", 15.0f, Weight::Regular, 0.7f,
+                 Align::Left, box.w);
+        return false;
+    }
+    const float each = phone_ ? 52.0f : 60.0f;
+    const float gap = 8.0f;
+    // As many as fit; the rest is named, to be joined by its address.
+    const size_t room = static_cast<size_t>((box.h + gap) / (each + gap));
+    const size_t rows = gameCount_ <= room ? gameCount_ : room;
+    for (size_t i = 0; i < rows; ++i)
+    {
+        const NetworkGame& game = games_[i];
+        const bool same = game.version.text() == facts_.version;
+        Words<200> about;
+        about.add(game.callsign.empty() ? game.address.text() : game.callsign.text());
+        if (!same)
+        {
+            about.add(kDot).add("version ").add(game.version.text()).add(", yours is ").add(facts_.version);
+        }
+        else if (game.full)
+        {
+            about.add(kDot).add("full");
+        }
+        else
+        {
+            about.add(kDot).add(game.against ? "Against each other" : "Together").add(kDot);
+            about.number(game.players).add(game.players == 1 ? " player" : " players");
+        }
+        ButtonLook look;
+        look.kind = same && !game.full ? ButtonKind::Go : ButtonKind::Dim;
+        look.size = 18.0f;
+        look.align = Align::Left;
+        look.sub = about.text();
+        Words<8> name;
+        name.add("game-").number(static_cast<uint32_t>(i + 1));
+        const Box row{box.x, box.y + static_cast<float>(i) * (each + gap), box.w, each};
+        if (ui.button(name.text(), row, game.title.empty() ? "A mission" : game.title.text(), look))
+        {
+            const std::string_view address = game.address.text();
+            hostLength_ = 0;
+            for (const char c : address)
+            {
+                host_[hostLength_++] = c;
+            }
+            return true;
+        }
+    }
+    return false;
+}
+
 MenuAction Menu::networkPage(ui::Ui& ui)
 {
     MenuAction action;
@@ -919,8 +989,14 @@ MenuAction Menu::networkPage(ui::Ui& ui)
 
     const float wide = (ui.width() - 2.0f * edge() - kGap) / 2.0f;
     const float inside = wide - 2.0f * kEdge;
-    const Box hosts{edge(), panelTop(), wide, phone_ ? 252.0f : 330.0f};
-    const float said = hosts.y + (phone_ ? 106.0f : 146.0f); // the addresses
+    // On a wide window's page three games found have room, in a low one fewer.
+    const float below3 = ui.height() - panelTop() - 52.0f - kGap - kEdge;
+    const Box hosts{edge(), panelTop(), wide,
+                    phone_            ? 252.0f
+                    : below3 < 330.0f ? 330.0f
+                    : below3 < 404.0f ? below3
+                                      : 404.0f};
+    const float said = hosts.y + (phone_ ? 106.0f : 146.0f); // this computer's address
     const Box joins{hosts.right() + kGap, hosts.y, wide, hosts.h};
     ButtonLook go;
     go.kind = ButtonKind::Go;
@@ -943,7 +1019,7 @@ MenuAction Menu::networkPage(ui::Ui& ui)
     };
 
     panel(hosts, "HOST A GAME", "Choose a mission and fly it with another player.",
-          "Start first: the other one joins your flight.");
+          "Start first: the others then see your game on this page.");
     const float x = hosts.x + kEdge;
     ui.label(x, said, "Your address, for the other player", 15.0f, Weight::Regular, 0.7f);
     if (own_.empty())
@@ -959,16 +1035,24 @@ MenuAction Menu::networkPage(ui::Ui& ui)
         open(MenuPage::Host);
     }
 
-    panel(joins, "JOIN A GAME", "The mission comes from the host.", "The host has to be in its flight already.");
-    ui.field("address", {joins.x + kEdge, said + 14.0f, inside, phone_ ? 48.0f : 52.0f}, host_, hostLength_,
-             "192.168.1.10", 22.0f);
+    // The games found, and under them the address of one that is not (the original's, another network's).
+    ui.panel(joins);
+    ui.label(joins.x + kEdge, joins.y + (phone_ ? 32.0f : 46.0f), "JOIN A GAME", phone_ ? 22.0f : 26.0f, Weight::Bold);
+    const float high = phone_ ? 48.0f : 52.0f;
+    const Box row{joins.x + kEdge, joins.bottom() - (phone_ ? 12.0f : 18.0f) - high, inside, high};
+    const float listTop = joins.y + (phone_ ? 42.0f : 64.0f);
+    const bool pressed = gamesFound(ui, {row.x, listTop, inside, row.y - (phone_ ? 26.0f : 34.0f) - listTop});
+    const float joinWide = phone_ ? 100.0f : 140.0f;
+    ui.field("address", {row.x, row.y, inside - joinWide - 10.0f, high}, host_, hostLength_, "192.168.1.10", 22.0f);
     const bool ready = isNetworkAddress(hostAddress());
-    ui.label(joins.x + kEdge, said,
-             ready || hostLength_ == 0 ? "The host\u2019s address"
+    ui.label(row.x, row.y - 10.0f,
+             ready || hostLength_ == 0 ? "Or by the host\u2019s address"
                                        : "The host\u2019s address: four numbers with points between them",
              15.0f, Weight::Regular, 0.7f, Align::Left, inside);
-    go.kind = ready ? ButtonKind::Go : ButtonKind::Dim;
-    if (ui.button("join", below(joins), "JOIN", go) || (ui.entered("address") && ready))
+    go.kind = ready ? ButtonKind::Plain : ButtonKind::Dim;
+    go.size = 20.0f;
+    if (ui.button("join", {row.right() - joinWide, row.y, joinWide, high}, "JOIN", go) || pressed ||
+        (ui.entered("address") && ready))
     {
         action.what = MenuAction::What::Join;
     }

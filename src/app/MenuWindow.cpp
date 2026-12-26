@@ -5,6 +5,7 @@
 #include "app/Display.h"
 #include "app/EditorWindow.h"
 #include "app/Files.h"
+#include "app/GameFinder.h"
 #include "app/LastHost.h"
 #include "app/LastMission.h"
 #include "app/LiveBackground.h"
@@ -261,8 +262,9 @@ private:
     int fly(const Options& flight, const std::string& file,
             std::string_view notBegun = "The flight ended with an error")
     {
-        // Nothing of the menu's scene is there while a flight runs.
+        // Nothing of the menu's scene is there while a flight runs, and no game is looked for.
         live_.stop();
+        finder_.stop();
         if (editor_ != nullptr)
         {
             editor_->dropGl();
@@ -767,6 +769,9 @@ private:
                 readGamepad(padBefore);
             }
             dirty_ = readFiles() || dirty_;
+            dirty_ = finder_.look(!editing_ && menu_->page() == menu::MenuPage::Network, options_, menu_->hostAddress(),
+                                  *menu_) ||
+                     dirty_;
             if (editing_)
             {
                 dirty_ = editor_->refresh(platform::milliseconds()) || dirty_;
@@ -1160,11 +1165,21 @@ private:
         {
             return std::nullopt;
         }
-        ++scriptAt_;
         const bool has = ui_->spoken().find(line.text) != std::string_view::npos;
+        if (line.what == What::Until && !has)
+        {
+            const uint64_t now = platform::milliseconds();
+            untilFrom_ = untilFrom_ == 0 ? now : untilFrom_;
+            return now - untilFrom_ < kUntilMost
+                       ? std::nullopt
+                       : std::optional<Shown>(failed("the page never had \"" + line.text + "\""));
+        }
+        untilFrom_ = 0;
+        ++scriptAt_;
         switch (line.what)
         {
         case What::Wait:
+        case What::Until:
             break;
         case What::Renew:
             if (!renewGl())
@@ -1361,6 +1376,7 @@ private:
     int32_t samplesAsked_ = 0;
     std::unique_ptr<render::ui::UiPainter> painter_;
     LiveBackground live_;
+    GameFinder finder_;                    // on the network game's page
     std::unique_ptr<EditorWindow> editor_; // kept while its mission is flown
     menu::MenuPage editorFrom_ = menu::MenuPage::Start;
     bool editing_ = false; // its page is shown, not the menu's
@@ -1383,7 +1399,9 @@ private:
     std::vector<MenuScriptLine> script_;
     size_t scriptAt_ = 0;
     std::string nextTrace_;
-    uint64_t pausedTo_ = 0; // the script's pause: drawn and moving as for a person meanwhile
+    static constexpr uint64_t kUntilMost = 30000;
+    uint64_t untilFrom_ = 0; // the script's `until` waits since
+    uint64_t pausedTo_ = 0;  // the script's pause: drawn and moving as for a person meanwhile
     std::string nextFolder_;
 };
 } // namespace

@@ -23,6 +23,9 @@ _Last updated: 2026-12-26_
 - **Step 11 done** (2026-12-26): the host is told who is there, in every view and renderer (`network.md` "Who is there");
   the missions to be hosted say "Together" or "Against each other" (`menu.md`).
 
+- **Steps 12 and 13 done** (2026-12-26): games on the network found and joined by a press; two players on one runway
+  stand beside each other (`network.md` "Finding a game", "On one runway").
+
 ## Decided
 
 - **The original's protocol is the base** (built and released so in 0.3.0): over UDP, without IPX. What this program
@@ -62,6 +65,11 @@ _Last updated: 2026-12-26_
     list for hosting each mission says whether the players fly together or against each other, by the sides of their
     groups. *Check*: two flights in one test, joined and left; the list over the game's missions; pictures of both on
     the PC and at the phone's size.
+
+12. **Games found on the network** (Marek, 2026-12-26): the page NETWORK GAME lists the hosts, a press joins. *Check*:
+    the search in unit tests, two menus on one computer, Windows with the Mac.
+13. **Both from one runway** (found with step 12): the one who joins stands beside the host. *Check*: two flights in one
+    test on `NC_A2A4.MIS`, a picture.
 
 ## The flights by hand
 

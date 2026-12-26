@@ -52,6 +52,11 @@ public:
 
     // This player the host, its computer's port open: the others may ask in from now on.
     void host(Datagrams& datagrams, uint32_t nowMs);
+    // The host's game as one who looks for games is told of it (GameSearch.h), from the flight's first step on.
+    void tell(const HostedGame& game)
+    {
+        transport_.tell(game);
+    }
     // This player joins the host at `address`. `own`: its own file of the host's mission, for a host that does not send
     // the flight group (the original); null without one. Its bytes must live until the world is loaded.
     void join(Datagrams& datagrams, const Address& address, const data::Mission* own, uint32_t nowMs);

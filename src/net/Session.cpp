@@ -746,6 +746,7 @@ void Session::missionStarts()
         return;
     }
     mission_.group.group.pilots[0] = sim::FlightGroup::kPilotPlayer;
+    mission_.group.group.number = static_cast<uint8_t>(sim::FlightGroup::kJoinedNumber | (ownPlayer() & 0xF));
     mission_.head.playerSide = mission_.group.group.side;
     stage_ = Stage::MissionReady;
 }

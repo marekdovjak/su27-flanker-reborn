@@ -18,6 +18,7 @@ struct MenuScriptLine
         Type,   // `text` typed
         Expect, // the page's words have `text`
         Lacks,  // they have it not
+        Until,  // waited until they have it, 30 s at most
         Shot,   // the page drawn into the BMP `text`, `width` x `height` pixels at `scale`, for fingers or not
         Trace,  // the next flight's state trace into `text`
         Pause,  // `width` ms

@@ -281,6 +281,11 @@ uint32_t FlightGroup::run(World& world)
             return kRunwayBusyAgain;
         }
         heading = static_cast<uint16_t>(runwayHeading);
+        if (world.networkOn() && !world.network->isHost() && (record.number & 0xF0) == kJoinedNumber)
+        {
+            // The host may stand on this runway: its aircraft come only after this one is made.
+            Airfields::moveBeside(position, runwayHeading, record.number & 0xF, world.game.trigTables());
+        }
         if (targetId != 0)
         {
             // The route: from the runway to the enemy (at least 64,000 high), up to 96,000 over the runway, land.

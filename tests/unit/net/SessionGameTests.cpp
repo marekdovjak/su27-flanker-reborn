@@ -394,3 +394,62 @@ TEST_CASE("net (game): the flights of both players recorded, each played is the 
     checkPlayed(f.host, 0);
     checkPlayed(f.guest, 1);
 }
+
+TEST_CASE("net (game): both start from one runway, beside each other, also in the flight recorded")
+{
+    if (noGame())
+    {
+        return;
+    }
+    // Both groups take off from the same airfield at the mission's start: at one place they would hit each other.
+    const auto flights = std::make_unique<TwoFlights>("MISSION/NC_A2A4.MIS");
+    TwoFlights& f = *flights;
+    f.recorded = true;
+    REQUIRE(f.startHost());
+    const SimObject& hostPlayer = f.host.world->player;
+    const SimObject& guestPlayer = f.guest.world->player;
+    const int32_t hostHealth = hostPlayer.health;
+    f.run(1000);
+    f.join();
+    f.run(10000);
+    REQUIRE(f.guest.session->stage() == Session::Stage::Flying);
+    CHECK(f.hostEnd == sim::FrameEnd::Going);
+    CHECK(f.guestEnd == sim::FrameEnd::Going);
+    CHECK(hostPlayer.health == hostHealth);
+    CHECK(guestPlayer.health == hostHealth);
+    const int32_t between = core::fixed::approxLength3(guestPlayer.pose.position.x - hostPlayer.pose.position.x, 0,
+                                                       guestPlayer.pose.position.z - hostPlayer.pose.position.z);
+    CHECK(between > sim::Airfields::kBeside * 7 / 8);
+    CHECK(between < sim::Airfields::kBeside * 9 / 8);
+    CHECK(std::abs(guestPlayer.pose.position.y - hostPlayer.pose.position.y) <= 1);
+    checkPlayed(f.host, 0);
+    checkPlayed(f.guest, 1);
+}
+
+TEST_CASE("sim: the players of a network game beside each other on a runway")
+{
+    if (noGame())
+    {
+        return;
+    }
+    const core::fixed::TrigTables trig = game().data.trigTables();
+    for (const int16_t heading : {int16_t{0}, int16_t{0x1234}, int16_t{-0x2A00}})
+    {
+        CAPTURE(heading);
+        core::fixed::Vector3i host{1000, 160, -2000};
+        sim::Airfields::moveBeside(host, heading, 0, trig);
+        CHECK(host.x == 1000);
+        CHECK(host.z == -2000);
+        core::fixed::Vector3i right = host;
+        core::fixed::Vector3i left = host;
+        core::fixed::Vector3i third = host;
+        sim::Airfields::moveBeside(right, heading, 1, trig);
+        sim::Airfields::moveBeside(left, heading, 2, trig);
+        sim::Airfields::moveBeside(third, heading, 3, trig);
+        CHECK(std::abs(right.x + left.x - 2 * host.x) <= 1);
+        CHECK(std::abs(right.z + left.z - 2 * host.z) <= 1);
+        CHECK(std::abs(third.x - host.x - 2 * (right.x - host.x)) <= 1);
+        CHECK(std::abs(third.z - host.z - 2 * (right.z - host.z)) <= 1);
+        CHECK(right.y == host.y);
+    }
+}

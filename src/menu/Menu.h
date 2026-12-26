@@ -13,6 +13,7 @@
 #include <array>
 #include <cstddef>
 #include <optional>
+#include <span>
 #include <string_view>
 
 namespace reborn::menu
@@ -29,6 +30,18 @@ struct MenuFacts
     std::string_view version{};
     SettingsFacts settings{};
     bool editor = true; // missions can be made here (never on a phone's page)
+};
+
+// A game another computer hosts on this network, to be joined by a press.
+struct NetworkGame
+{
+    Words<21> address; // as hostAddress()
+    Words<120> title;  // the mission's
+    Words<48> callsign;
+    Words<16> version; // the other program's
+    uint8_t players = 1;
+    bool full = false;
+    bool against = false;
 };
 
 enum class MenuPage : uint8_t
@@ -150,16 +163,19 @@ public:
         folder_.add(folder);
     }
 
-    // The network game's page: this computer's address for the others (empty: no network), the host joined last, the
-    // name the others see (empty: the game's own).
     // A message without a button, for a wait the application ends itself (a flight's window follows it).
     void wait(std::string_view title, std::string_view text);
     void waited();
+    // The network game's page: this computer's address for the others (empty: no network), the host joined last, the
+    // name the others see (empty: the game's own).
     void setNetwork(std::string_view own, std::string_view host, std::string_view callsign);
     std::string_view hostAddress() const
     {
         return {host_.data(), hostLength_};
     }
+    // The games found on the network, the first kMaxGames of them; `looks`: they are looked for.
+    static constexpr size_t kMaxGames = 8;
+    void setGames(std::span<const NetworkGame> games, bool looks);
 
     // The entry whose text is shown and not given yet; the application reads the file and gives its briefing.
     std::optional<size_t> wantedBriefing() const;
@@ -206,6 +222,8 @@ private:
     float headTop() const;
     float panelTop() const;
     MenuAction networkPage(ui::Ui& ui);
+    // The games found, a button each; true when one was pressed: its address is the host's.
+    bool gamesFound(ui::Ui& ui, const ui::Box& box);
     MenuAction afterPage(ui::Ui& ui);
     MenuAction settingsPage(ui::Ui& ui);
     // The message or the question; the action when it is answered so.
@@ -229,6 +247,9 @@ private:
     Words<data::ProgramSettings::kMaxGameFolder> folder_;
     std::array<char, 21> host_{}; // "255.255.255.255:65535"
     size_t hostLength_ = 0;
+    std::array<NetworkGame, kMaxGames> games_{};
+    size_t gameCount_ = 0;
+    bool looks_ = false;
     Words<48> own_;
     Words<48> callsign_;
     bool stale_ = true;

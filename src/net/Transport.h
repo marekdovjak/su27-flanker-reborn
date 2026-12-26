@@ -5,6 +5,7 @@
 
 #include "core/Types.h"
 #include "net/Datagrams.h"
+#include "net/GameSearch.h"
 #include "net/Packet.h"
 
 #include <array>
@@ -38,6 +39,12 @@ public:
     void host(Datagrams& datagrams, uint32_t nowMs);
     // This computer joins the host at `address`: joining until its table comes (receive).
     void join(Datagrams& datagrams, const Address& address, uint32_t nowMs);
+    // The host: what one who looks for games is told of this one, with the players it has then; without it nobody is
+    // answered.
+    void tell(const HostedGame& game)
+    {
+        told_ = game;
+    }
     // The others are told (three times), then closed.
     void leave();
 
@@ -109,6 +116,7 @@ private:
     void takeFirstTable(const PacketHead& head, std::span<const uint8_t> data, const Address& from, uint32_t nowMs);
     void takeTable(std::span<const uint8_t> data, uint32_t nowMs);
     void takeJoin(std::span<const uint8_t> data, const Address& from, uint32_t nowMs);
+    void takeQuestion(std::span<const uint8_t> data, const Address& from);
     void takeAck(Peer& peer, uint16_t number);
     void takeLeft(std::span<const uint8_t> data, uint32_t nowMs);
     // A packet of a known player: true for a data packet to give on.
@@ -137,6 +145,7 @@ private:
     uint32_t askAgainAt_ = 0;
     uint16_t lastKept_ = 0;
     Address hostAddress_;
+    HostedGame told_;
     std::array<Peer, kPlayers> peers_{};
     // Each player's packets waiting are at most kMostWaiting; one to everyone is kept once.
     static constexpr size_t kKept = 1024;

@@ -122,6 +122,7 @@ add_executable(reborn_unit_tests
   unit/scene/OutsideLookGameTests.cpp
   unit/scene/GroundMeshesGameTests.cpp
   unit/net/TransportTests.cpp
+  unit/net/GameSearchTests.cpp
   unit/net/SessionGameTests.cpp
   unit/net/NonsenseGameTests.cpp
   unit/audio/AudioTests.cpp

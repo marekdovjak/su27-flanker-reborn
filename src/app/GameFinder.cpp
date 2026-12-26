@@ -1,0 +1,107 @@
+#include "app/GameFinder.h"
+
+#include "platform/Platform.h"
+
+#include <random>
+#include <string>
+
+namespace reborn::app
+{
+
+uint32_t numberByChance()
+{
+    std::random_device chance;
+    const uint32_t number = static_cast<uint32_t>(chance()) ^ static_cast<uint32_t>(platform::microseconds());
+    return number != 0 ? number : 1u;
+}
+
+bool GameFinder::start(const Options& options, std::string_view lastHost)
+{
+    platform::NetAddress at; // any port: the game's own is the host's
+    if (!options.netAddress.empty() && platform::lookUpAddress(options.netAddress.c_str(), at.ip))
+    {
+        socket_.own[0] = at.ip;
+        socket_.ownCount = 1;
+    }
+    else
+    {
+        socket_.ownCount = platform::ownAddresses(socket_.own);
+    }
+    if (!socket_.socket.open(at))
+    {
+        platform::log(("Games on the network are not looked for: " + std::string(socket_.socket.error())).c_str());
+        return false;
+    }
+    net::Address also;
+    const std::string host(lastHost.substr(0, lastHost.find(':')));
+    if (menu::isNetworkAddress(host) && platform::lookUpAddress(host.c_str(), also.ip))
+    {
+        also.port = net::kPort;
+    }
+    search_.begin(socket_, std::span(socket_.own).first(socket_.ownCount), also, numberByChance(),
+                  static_cast<uint32_t>(platform::milliseconds()));
+    return true;
+}
+
+void GameFinder::stop()
+{
+    search_.end();
+    socket_.socket.close();
+}
+
+bool GameFinder::look(bool wanted, const Options& options, std::string_view lastHost, menu::Menu& menu)
+{
+    if (!wanted)
+    {
+        failed_ = false;
+        if (search_.looks())
+        {
+            stop();
+            give(menu, {}, false);
+        }
+        return false;
+    }
+    if (!search_.looks())
+    {
+        if (failed_)
+        {
+            return false;
+        }
+        failed_ = !start(options, lastHost);
+        give(menu, {}, !failed_);
+        return true;
+    }
+    if (!search_.look(static_cast<uint32_t>(platform::milliseconds())))
+    {
+        return false;
+    }
+    give(menu, search_.games(), true);
+    return true;
+}
+
+void GameFinder::give(menu::Menu& menu, std::span<const net::GameSearch::Found> games, bool looks)
+{
+    std::array<menu::NetworkGame, menu::Menu::kMaxGames> shown;
+    size_t count = 0;
+    for (const net::GameSearch::Found& found : games)
+    {
+        if (count == shown.size())
+        {
+            break;
+        }
+        menu::NetworkGame& game = shown[count++];
+        for (size_t i = 0; i < found.at.ip.size(); ++i)
+        {
+            game.address.add(i == 0 ? "" : ".").number(found.at.ip[i]);
+        }
+        game.title.add(found.game.title.view());
+        game.callsign.add(found.game.callsign.view());
+        game.version.add(found.game.version.view());
+        game.players = found.game.players;
+        game.full = found.game.players >= found.game.places;
+        game.against = found.game.against;
+    }
+    menu.setGames(std::span(shown).first(count), looks);
+}
+
+} // namespace reborn::app

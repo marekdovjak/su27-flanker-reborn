@@ -1,5 +1,7 @@
 #include "app/NetGame.h"
 
+#include "app/GameFinder.h"
+#include "data/GameText.h"
 #include "platform/Platform.h"
 
 #include <algorithm>
@@ -49,39 +51,6 @@ bool addressOf(const std::string& given, net::Address& address)
     return platform::lookUpAddress(name.c_str(), address.ip);
 }
 } // namespace
-
-void NetGame::Socket::send(const net::Address& to, std::span<const uint8_t> bytes)
-{
-    socket.send({to.ip, to.port}, bytes);
-}
-
-size_t NetGame::Socket::receive(net::Address& from, std::span<uint8_t> into)
-{
-    platform::NetAddress address;
-    const size_t size = socket.receive(address, into);
-    from = {address.ip, address.port};
-    return size;
-}
-
-bool NetGame::Socket::isOwn(const net::Address& address) const
-{
-    if (address.port != socket.address().port)
-    {
-        return false;
-    }
-    if (socket.address().ip != std::array<uint8_t, 4>{})
-    {
-        return address.ip == socket.address().ip;
-    }
-    for (size_t i = 0; i < ownCount; ++i)
-    {
-        if (address.ip == own[i])
-        {
-            return true;
-        }
-    }
-    return false;
-}
 
 NetGame::~NetGame()
 {
@@ -160,6 +129,18 @@ bool NetGame::open(const Options& options, std::vector<uint8_t> ownMission)
     session_->join(socket_, host, own, now());
     log("A network game: joining the host at " + text(host.ip) + ":" + std::to_string(host.port));
     return true;
+}
+
+void NetGame::tell(std::string_view title, bool against, std::string_view callsign)
+{
+    net::HostedGame game;
+    game.id = numberByChance();
+    game.against = against;
+    game.version.set(REBORN_VERSION);
+    std::array<char, 96> name{};
+    game.callsign.set({name.data(), data::gameTextToUtf8(callsign, data::GameTextLines::One, name)});
+    game.title.set(title);
+    session_->tell(game);
 }
 
 void NetGame::play(int32_t player)

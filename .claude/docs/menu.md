@@ -106,8 +106,12 @@ it: `network.md`; what the application gives a flight: `app.md` "The start".
   player's group and of the other's (`MissionSummary::against`; the other's is the first Su-27 group that waits for a
   player, the one everybody who joins flies in). The page of one says it whole: "You both fly for Russia", "You fly for
   Russia, the other player for Ukraine". Of the game's 30 missions for two 23 are together, 7 against each other.
-- **Joining**: the field has the host joined last (`last-host.txt` in the user's folder); JOIN, or Enter in the field,
-  works once it is an address (`isNetworkAddress`: four numbers, with or without a port).
+- **Joining**: the games found on the network (`network.md` "Finding a game"; `Menu::setGames`), a green button each with
+  the mission's title and under it who hosts, together or against each other and how many players: a press joins. Three have
+  room in a high window, two on a phone. One of another version, or full, is grey and says so. Until one is found:
+  "Looking for games on your network…".
+- **By the address**, for a host that is not found: the field has the host joined last (`last-host.txt` in the user's
+  folder); JOIN, or Enter in the field, works once it is an address (`isNetworkAddress`: four numbers, with or without a port).
 - **While the host is looked for** (up to 30 s) the page says so; Escape, a click or a touch gives up, without an error.
 - After either flight the menu is on this page again; what went wrong lies over it as a message: "The game was not
   hosted", "The game was not joined", and "The game is over" when the host left or is not heard any more
@@ -204,7 +208,8 @@ the menu comes even with `--hidden-window` or `--frames` (which each flight then
 - `wait` until every file's line and the briefing are read; `pause <ms>`.
 - `tap <element>`, `finger <element>` in its middle; `key <name>` (`escape enter space tab backspace up down left right
   home end pageup pagedown`); `type <text>`. The elements' names are those `Menu.cpp` gives them.
-- `expect <text>`, `lacks <text>`: the page's words (`Ui::spoken`).
+- `expect <text>`, `lacks <text>`: the page's words (`Ui::spoken`). `until <text>`: waits until they have it, 30 s at
+  most (a game found on the network).
 - `shot <width> <height> <scale> <mouse|touch> <file.bmp>`: the page drawn at that size off the window.
 - `trace <file>`: the next flight's `--trace`. `remove <file>`: a file deleted, as another program would. `folder
   <path>`: the next folder asked for, without the system's dialog. `live <hh:mm>`: the live background at that time of

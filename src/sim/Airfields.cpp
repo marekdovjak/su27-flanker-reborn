@@ -153,4 +153,13 @@ bool Airfields::place(World& world, Vector3i& position, int16_t& heading, int32_
     return true;
 }
 
+void Airfields::moveBeside(Vector3i& position, int16_t heading, uint8_t player, const TrigTables& trig)
+{
+    const int32_t rows = (player + 1) / 2;
+    const int32_t out = (player % 2 != 0 ? rows : -rows) * kBeside;
+    const int16_t along = x86::neg(heading); // the runway's own heading
+    position.x = x86::sub(position.x, mulShift14Wide(out, static_cast<int16_t>(sine(trig, along))));
+    position.z = x86::add(position.z, mulShift14Wide(out, static_cast<int16_t>(cosine(trig, along))));
+}
+
 } // namespace reborn::sim

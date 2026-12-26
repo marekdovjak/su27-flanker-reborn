@@ -20,6 +20,7 @@
 #include "app/Settings.h"
 #include "app/VirtualJoystick.h"
 #include "core/Random.h"
+#include "data/MissionSummary.h"
 #include "data/TraceKeys.h"
 #include "platform/Platform.h"
 #include "render/classic/FramePresenter.h"
@@ -617,6 +618,22 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
         setup.network = &netGame.session();
         setup.joined = netGame.joins() ? &netGame.session().mission() : nullptr;
         setup.callsign = playerCallsign(options.callsign, settings);
+        if (options.hosts)
+        {
+            const data::MissionSummary summary = data::summariseMission(files.bytes, data::MissionFileKind::Mission);
+            if (summary.joinable)
+            {
+                // A mission without a title goes by its file's name, as in the menu's list.
+                std::string_view title = summary.title();
+                if (title.empty())
+                {
+                    title = options.mission;
+                    title = title.substr(title.find_last_of("/\\") + 1); // (nothing found: + 1 is 0)
+                    title = title.substr(0, title.rfind('.'));
+                }
+                netGame.tell(title, summary.against(), setup.callsign);
+            }
+        }
     }
     else if (int32_t player = 0; !options.play.empty() && isNetworkTrack(files, player))
     {
