@@ -178,7 +178,8 @@ tests and on the phones.
 
 **Verified** 2026-12-26 with B's build: in EKA2L1 1060 steps, 851360 values the same as the PC's; on the E7 a take-off
 flown by a person's fingers, 31 touches, two at once, 1531 steps at 15.9 a second and about 7 pictures a second, 613931
-values the same as the PC's replay of its trace. Not tried yet: the E7's keyboard, the gun on the phone, the 808.
+values the same as the PC's replay of its trace. To the hand it is slow and lags at that
+picture rate; left so (Marek). Not tried: the E7's keyboard, the gun on the phone, the 808.
 
 ### The tests
 
