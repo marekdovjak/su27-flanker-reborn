@@ -1,7 +1,9 @@
 # Android: the tablet and the phone
 
 The game on an Android tablet and phone, flown by fingers as on the iPad and the iPhone (Marek, 2026-12-26). It comes
-after the work that runs now: M10, the controls on Symbian, M9. Tried in the emulator first; Marek's tablet a few days
+after the work that runs now (M10, the controls on Symbian, M9), but need not wait for all of it: when one of the three
+ends, the session that orchestrates the agents decides by the notebook's load (processor, memory, disk) whether Android
+starts then or later (Marek, 2026-12-26). Tried in the emulator first; Marek's tablet a few days
 later; there is no phone, so the phone is checked in the emulator only. What is still to do and how each step is
 checked; what is learned goes into `.claude/docs` (`platform.md`, `build.md`, `app.md`, `render-gl.md`, `setup.md`),
 what is done gets one or two lines here.
