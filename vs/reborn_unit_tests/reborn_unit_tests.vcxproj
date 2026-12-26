@@ -206,6 +206,9 @@
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\menu\MissionListTests.cpp" />
     <ClCompile Include="..\..\tests\unit\menu\MenuTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\menu\EncyclopediaTests.cpp">
+      <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\menu\SettingsPagesTests.cpp" />
     <ClCompile Include="..\..\tests\unit\editor\MissionDocumentTests.cpp">
       <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
@@ -218,6 +221,9 @@
       <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\data\EditorTablesTests.cpp">
+      <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\data\TechTextsTests.cpp">
       <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\ui\FontTests.cpp">

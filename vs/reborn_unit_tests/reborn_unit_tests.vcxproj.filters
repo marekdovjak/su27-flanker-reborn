@@ -144,6 +144,9 @@
     <ClCompile Include="..\..\tests\unit\menu\MenuTests.cpp">
       <Filter>tests\unit\menu</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\menu\EncyclopediaTests.cpp">
+      <Filter>tests\unit\menu</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\menu\SettingsPagesTests.cpp">
       <Filter>tests\unit\menu</Filter>
     </ClCompile>
@@ -160,6 +163,9 @@
       <Filter>tests\unit\editor</Filter>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\data\EditorTablesTests.cpp">
+      <Filter>tests\unit\data</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\data\TechTextsTests.cpp">
       <Filter>tests\unit\data</Filter>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\ui\FontTests.cpp">

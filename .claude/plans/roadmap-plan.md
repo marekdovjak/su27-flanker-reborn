@@ -6,7 +6,7 @@ of its own) when it comes. What was learned goes into `.claude/docs`, never here
 
 ## Now
 
-- **Next** (2026-12-26), each in a session and on a branch of its own: the models with the encyclopedia (the rest of M9's step 18), M9's step 19,
+- **Next** (2026-12-26), each in a session and on a branch of its own: M9's step 19,
   sharing missions, Android from its step 8 (Marek's tablet). The order and what each is: "Later" below.
 - **Left from what is done**:
   - The Nokia 808: the flights and pictures of M6b to M6f there, with `T_DSHIP`'s worst step (`verification.md`

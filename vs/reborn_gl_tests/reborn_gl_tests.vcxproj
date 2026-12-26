@@ -106,6 +106,11 @@
     <ClCompile Include="..\..\tests\gl\MapObjectsTests.cpp">
       <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
+    <ClCompile Include="..\..\tests\gl\ModelPictureTests.cpp">
+      <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\..\src\app\NoonLight.cpp" />
+    <ClCompile Include="..\..\src\app\GameModels.cpp" />
     <ClCompile Include="..\..\tests\gl\GamepadTests.cpp" />
     <ClCompile Include="..\..\tests\gl\SettingsTests.cpp" />
     <ClCompile Include="..\..\src\app\Settings.cpp" />
@@ -144,6 +149,9 @@
     </ProjectReference>
     <ProjectReference Include="..\reborn_render_map\reborn_render_map.vcxproj">
       <Project>{31D2AA62-3BFC-5DE5-8C85-C048B02E9192}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\reborn_render_model\reborn_render_model.vcxproj">
+      <Project>{A9E026D2-389E-5990-916A-4C29C6EB84FC}</Project>
     </ProjectReference>
     <ProjectReference Include="..\reborn_render_modern\reborn_render_modern.vcxproj">
       <Project>{0CF80A0A-2048-58A5-AE68-21A766F80B52}</Project>
