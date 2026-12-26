@@ -252,7 +252,9 @@ native side starts it and asks for its state while it pumps the events:
 - The copy grows in `Copying/` beside its place and is moved there when it is whole, so half a copy is never taken for
   the game. Not in the cache: a folder cannot be moved from there (tried on Android 15).
 - What fails is told in `lastError()` in words for the person. A program put aside while it copies goes on copying, as
-  long as the system lets it live; killed, it starts anew at the next choice.
+  long as the system lets it live; killed, it starts anew at the next choice. What a killed copy left is not looked at
+  as a game (it lies a folder deeper than one is looked for) and is removed as the application starts, also when the
+  player brings the game by the cable instead.
 - No lambda in the Java part: the build tools have no stubs of them for `javac` (`build.md` "The application on
   Android").
 

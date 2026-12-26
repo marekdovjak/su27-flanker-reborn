@@ -13,7 +13,8 @@
 #                                                     back ten times (REBORN_APP_TIMES), a run that ends by itself
 #   tools/android/app.sh check-copy GAME_FOLDER [FOLDER]   the game's folder chosen in the system's window and copied, by
 #                                                     taps in the emulator: a folder without the game, another version,
-#                                                     a full device, a copy given up, then the whole one
+#                                                     a full device, a copy given up, the application ended in the
+#                                                     middle of one, then the whole one
 # REBORN_APP_CONFIG: Release (default) or Debug. REBORN_ANDROID_KEY: the key of a package for a player, with
 # REBORN_ANDROID_KEY_PASSWORD; without it the package is one for tests: open to a debugger, and the only one that takes
 # a command line.
@@ -150,6 +151,7 @@ texts() {
         | sed -nE 's/.*text="([^"]+)".* bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\2 \3 \4 \5 \1/p' \
         | awk '{ x = int(($1 + $3) / 2); y = int(($2 + $4) / 2); $1 = $2 = $3 = $4 = ""; sub(/^ +/, ""); print x, y, $0 }'
 }
+shown() { texts | grep -q -E "^[0-9]+ [0-9]+ $1\$"; }
 # A tap on the text; false when it is not there within the seconds.
 tap() {
     local found x y rest
@@ -168,6 +170,16 @@ choose() {
     tap "$1" 10 || fail "no folder $1"
     tap "USE THIS FOLDER" 10 || fail "$1 cannot be chosen"
     tap ALLOW 10 || true
+}
+# The copy of the whole folder begun and the application ended in the middle of it: the device itself waits for the files
+# the game is known by, as the copy takes only seconds.
+end_copying() {
+    device shell "rm -rf $1/Game; cd $1; for i in \$(seq 1200); do ls Copying/Game 2> /dev/null | grep -q -i '^su27.exe' && ls Copying/Game | grep -q -i '^fsim.lbb' && am force-stop $name && break; sleep 0.05; done" &
+    local waiting=$!
+    choose Whole
+    until_ 60 gone || { kill "$waiting" 2> /dev/null; fail "no copy to end"; }
+    wait "$waiting" || true
+    device shell "[ -e $1/Copying ] && [ ! -e $1/Game ]" || fail "the copy ended before the application did"
 }
 sums() { device shell "cd $1 && find . -type f -exec md5sum {} + | sort" | md5sum; }
 
@@ -192,6 +204,17 @@ check_copy() {
     tap Cancel 20 || fail "a copy cannot be cancelled"
     until_ 20 said "given up" 1 || fail "a copy cancelled goes on"
     device shell "[ ! -e $files/Copying ]" || fail "half a copy is left"
+    end_copying "$files"
+    start
+    until_ 20 device shell "[ ! -e $files/Copying ]" || fail "half a copy stays after the next start"
+    until_ 20 shown "Choose the folder" || fail "half a copy is taken for the game"
+    end_copying "$files"
+    device shell "cp -r $test/Whole $files/Game" # the player brings the game by the cable instead
+    start
+    until_ 20 said "Found Su-27" 1 || fail "the game brought by the cable is not found"
+    device shell "[ ! -e $files/Copying ]" || fail "half a copy stays beside the game"
+    device shell "am force-stop $name; rm -rf $files/Game"
+    start
     choose Whole
     sleep 3
     device exec-out screencap -p > "$out/copy.png"
@@ -200,7 +223,7 @@ check_copy() {
     sleep 2
     device exec-out screencap -p > "$out/copied.png"
     device shell "am force-stop $name; rm -rf $test"
-    echo "the game is copied whole; a wrong folder, a full device and a copy given up are told: $out"
+    echo "the game is copied whole; a wrong folder, a full device and a copy given up are told, one ended in the middle leaves nothing: $out"
 }
 
 case "${1:-}" in

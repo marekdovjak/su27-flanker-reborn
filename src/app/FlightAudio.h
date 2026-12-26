@@ -56,6 +56,7 @@ private:
         uint32_t queuedBytes() const override;
         void clear() override;
         uint32_t gaps() const override;
+        uint32_t now() const override;
 
         platform::AudioStream stream;
     };

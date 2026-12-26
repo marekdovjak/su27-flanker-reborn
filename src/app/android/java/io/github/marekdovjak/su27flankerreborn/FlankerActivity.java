@@ -2,6 +2,7 @@ package io.github.marekdovjak.su27flankerreborn;
 
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
+import android.os.Bundle;
 import android.os.Process;
 
 import org.libsdl.app.SDLActivity;
@@ -9,6 +10,13 @@ import org.libsdl.app.SDLActivity;
 /** The application's window on Android: SDL's own, which runs the program (libmain.so, SDL linked into it). */
 public class FlankerActivity extends SDLActivity {
     private volatile FolderCopy copy;
+
+    /** Before the program runs: a copy of the game the system ended in the middle leaves its files. */
+    @Override
+    protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        FolderCopy.removeHalf(getExternalFilesDir(null));
+    }
 
     @Override
     protected String[] getLibraries() {

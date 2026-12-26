@@ -577,8 +577,9 @@ and SDL's source, which it takes from the desktop's build folder.
   them with Windows' (`verification.md` "The pictures on Android").
 - **The copy's check**: `app.sh check-copy <the game folder>` puts folders of its own into the emulator's Download and
   chooses them by taps in the system's window, found by their texts (English): one without the game, another version, the
-  whole game with the device nearly full, a copy given up, then the whole copy, its files compared by their MD5. It
-  removes the game from the application's folder first, so it is for the emulator. About two minutes.
+  whole game with the device nearly full, a copy given up, the application ended in the middle of a copy (what it left
+  gone at the next start, with the game brought by the cable meanwhile too), then the whole copy, its files compared by
+  their MD5. It removes the game from the application's folder first, so it is for the emulator. About two and a half minutes.
 - **An update needs the same key**: a package signed by another machine's test key is refused until the old one is
   removed, with its folder.
 

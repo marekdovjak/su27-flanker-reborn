@@ -65,6 +65,7 @@ void ModernSound::startWithoutOutput(const SoundBank& bank, const data::SoundTab
     settings_ = settings;
     aheadMs_ = settings.latencyMs;
     gaps_ = 0;
+    follows_ = false;
     rate_ = rate != 0 ? rate : kDefaultRate;
     step_ = static_cast<double>(data::kSoundRate) / static_cast<double>(rate_);
     smoothing_ = 1.0f / (kEngineSmoothing * static_cast<float>(rate_));
@@ -150,6 +151,7 @@ void ModernSound::queue(uint8_t sound, int32_t shift)
 void ModernSound::pause()
 {
     paused_ = true;
+    follows_ = false;
     if (output_ != nullptr)
     {
         output_->clear();
@@ -214,13 +216,17 @@ void ModernSound::top()
     {
         return;
     }
-    // The refreshes come too far apart for what is made ahead (a slow device): more from now on.
+    // The refreshes come too far apart for what is made ahead (a slow device): more from now on. A gap after a pause or
+    // after a longer stop than any amount made ahead would last (a loading, a window dragged) says nothing of that.
     const uint32_t gaps = output_->gaps();
-    if (gaps != gaps_ && aheadMs_ < kMostAhead)
+    const uint32_t now = output_->now();
+    if (gaps != gaps_ && follows_ && now - toppedAt_ <= kMostAhead && aheadMs_ < kMostAhead)
     {
         aheadMs_ = aheadMs_ + kMoreAhead < kMostAhead ? aheadMs_ + kMoreAhead : kMostAhead;
     }
     gaps_ = gaps;
+    toppedAt_ = now;
+    follows_ = true;
     const uint32_t wanted = aheadMs_ * rate_ / 1000;
     const uint32_t queued = output_->queuedBytes() / sizeof(float);
     if (queued >= wanted)

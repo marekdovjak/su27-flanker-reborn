@@ -47,6 +47,11 @@ uint32_t FlightAudio::Output::gaps() const
     return stream.gaps();
 }
 
+uint32_t FlightAudio::Output::now() const
+{
+    return static_cast<uint32_t>(platform::milliseconds());
+}
+
 FlightAudio::~FlightAudio()
 {
     stop();
