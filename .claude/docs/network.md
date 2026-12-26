@@ -246,6 +246,11 @@ packets come from the file, nothing is sent and the ids are the recorded player'
   300 ms from which the clocks are set again. Its Ctrl+Q ends the flight here with "The other player has quit".
 - **This one hosts, the original joins**: 16 s; it lists the host's player and both computer's aircraft and flies its
   own `0x1001`; the lag 8 to 14 ms. Its process ends without a fault.
+- **Hits** (`NO_A2A6.MIS`, whose opponents fire after 16 s; 38 to 52 s): the debriefings of the two programs name the
+  same launches, explosions and damage, the same ids, at the same steps or one apart. Opponents simulated here hit
+  the original's player, and its health falls (320, 291, 238, 209); opponents the original simulates hit and destroy a
+  wingman simulated here. An explosion told after the weapon has already ended here by itself is written with the kind
+  of its smoke (73) in place of the weapon's; the original reads the same field at the same moment (**read**).
 
 ## Tests
 

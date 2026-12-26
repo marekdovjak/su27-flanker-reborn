@@ -13,7 +13,8 @@ _Last updated: 2026-12-26_
   network too. The other classes' states than an aircraft's not compared with the original's routines yet.
 - **Step 7 built** (2026-12-26): `--host`, `--join`, the start's screen; two hidden programs fly together. By a person not
   tried yet.
-- **Step 8 begun** (2026-12-26): the original hosts and joins, each sees the other; hits with it to do.
+- **Step 6 done** (2026-12-26): the other's aircraft looked at in the modern picture, classic flat and on the map.
+- **Step 8 done** (2026-12-26): the original hosts and joins, hits count both ways, the debriefings agree step by step.
 
 ## Decided
 
