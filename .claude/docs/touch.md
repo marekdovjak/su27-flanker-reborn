@@ -27,7 +27,8 @@ simulation (`sim.md` "The joystick"), the keys' meaning (`sim.md` "The keys"), t
 - `src/scene/TouchLayout.cpp` — where each control lies (`TouchLayout`).
 - `src/scene/TouchPicture.cpp` — the shapes drawn, back to front, and the labels' words.
 - `src/scene/TouchLettering.h`, `src/scene/TouchLettering.cpp` — the labels' own lettering.
-- `src/render/touch/` — the painter: the shapes drawn by GL over the picture.
+- `src/render/touch/` — the painter: the shapes drawn by GL over the picture; without GL the Symbian player's own
+  `tools/symbian/player/TouchLayer.cpp` (`player.md`).
 - `src/app/FlightTouch.h`, `src/app/FlightTouch.cpp` — the controls in a window's flight: the window's area, the
   flight's state, the keyboard and a real joystick beside them, the script; `src/app/VirtualJoystick.h`,
   `src/app/VirtualJoystick.cpp` — its readings, the keyboard's keys that move it (shared with `gamepad.md`).
@@ -74,6 +75,14 @@ radar is switched on by its own key and the contact chosen by another (`avionics
 force green; a tap on one chooses it, a touch beside them closes them. Only with the HUD in its place (the pilot looks
 ahead, `TouchFlight::hudAhead` from the 2D list's `HudRecord`): with the head turned the same tap is the first of the two
 that bring it forward. While they are open the tablet's top row has none of them. The phone's button opens the same.
+
+**The small phone's layout** (`TouchArea::pocket`, which only the Symbian player sets: `player.md` "Flying"): 640 x 360
+on four inches with the 4:3 picture in the middle, so the controls are fewer and larger and those not held in the fight
+lie in the black bars of 80 pixels beside it. The left bar: the menu, GEAR, GUN, the throttle; the right one: the view,
+the pause, the master modes' button; the left hand over the picture: FIRE, WPN, DECOY, LOCK, TARGET, the rudder; the
+right hand: the stick alone. The menu holds the rest in three columns (END FLIGHT, TIME, JAMMER, EJECT; FLAPS, AIR
+BRAKE, WHEELS; AUTOPILOT, RADAR, EOS) and neither PICTURE nor SOUND, which that player has not.
+`TouchLayout::firstInMenu` says from which of the systems on a phone's layout has them in its menu.
 
 ## What the fingers do
 
@@ -142,7 +151,7 @@ given. `--capture` with the controls on writes the window's whole picture with t
 
 ## The tests
 
-- `reborn_unit_tests`, "touch ...": the layout on six windows (inside the safe edges, nothing over anything, a finger's
+- `reborn_unit_tests`, "touch ...": the layout on seven windows, the small phone's among them (inside the safe edges, nothing over anything, a finger's
   size, no button at the right hand's side), every finger's effect, the throttle by the default calibration, the keys'
   times, the lettering. Every platform.
 - `reborn_gl_tests`, "touch painter ...": the shapes' places, colours and areas, in GL 3.3 and OpenGL ES 2.0, and the

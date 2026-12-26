@@ -1637,9 +1637,10 @@ then the last line's.
   copies are run on by the packets' lag. Here the same protocol over UDP, IPX left out, so that the original itself can
   be the other player. Checked by two flights in one test over a network the test makes (late, lost and swapped
   packets), two windows on one computer, a game with the original there, then Windows with the Mac and the iPad.
-- **The controls on Symbian** (M8's first part): a mission flown in the demo-track player (`player.md`) by the E7's
-  keyboard and by fingers after the iPhone's (`touch.md`); two fingers at once tried on the phone first. Left as it is
-  if the phones are too slow for it.
+- **The controls on Symbian** (M8's first part): built (2026-12-26): a mission flown in the player by the E7's keyboard
+  and by fingers (`player.md` "Flying"), checked on the desktop, in EKA2L1 and by a flight by fingers on the E7. Put
+  aside by Marek the same day: on the E7 it is slow and lags (about 7 pictures a second), and it was a side trip.
+  Not tried: the E7's keyboard, the gun on the phone, the 808.
 - **M9: the start menu and the mission editor.** Marek, 2026-12-25: first of all what comes up when the game starts and
   where the flight is started from, on every device (perhaps with the settings; on the iPhone and Symbian probably a
   simpler one), and a flight ends there; then a whole mission editor, on Windows, the Mac and the iPad only, made for

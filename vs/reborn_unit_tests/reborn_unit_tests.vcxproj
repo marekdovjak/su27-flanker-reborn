@@ -57,7 +57,7 @@
       <RuntimeTypeInfo>false</RuntimeTypeInfo>
       <AdditionalOptions>/utf-8 /Zc:__cplusplus /Zc:preprocessor %(AdditionalOptions)</AdditionalOptions>
       <PreprocessorDefinitions>WIN32;_WINDOWS;DOCTEST_CONFIG_USE_STD_HEADERS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <AdditionalIncludeDirectories>$(RebornRoot)tests;$(RebornRoot)src;$(RebornThirdPartyDir)SDL3-3.4.22\include;$(RebornThirdPartyDir)doctest-2.5.3;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(RebornRoot)tests;$(RebornRoot)src;$(RebornRoot)tools\symbian\player;$(RebornRoot)tools\symbian\shared;$(RebornThirdPartyDir)SDL3-3.4.22\include;$(RebornThirdPartyDir)doctest-2.5.3;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
     </ClCompile>
     <Link>
@@ -89,7 +89,7 @@
       <RuntimeTypeInfo>false</RuntimeTypeInfo>
       <AdditionalOptions>/utf-8 /Zc:__cplusplus /Zc:preprocessor %(AdditionalOptions)</AdditionalOptions>
       <PreprocessorDefinitions>WIN32;_WINDOWS;DOCTEST_CONFIG_USE_STD_HEADERS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <AdditionalIncludeDirectories>$(RebornRoot)tests;$(RebornRoot)src;$(RebornThirdPartyDir)doctest-2.5.3;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(RebornRoot)tests;$(RebornRoot)src;$(RebornRoot)tools\symbian\player;$(RebornRoot)tools\symbian\shared;$(RebornThirdPartyDir)doctest-2.5.3;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
     </ClCompile>
     <Link>
@@ -122,7 +122,7 @@
       <RuntimeTypeInfo>false</RuntimeTypeInfo>
       <AdditionalOptions>/utf-8 /Zc:__cplusplus /Zc:preprocessor %(AdditionalOptions)</AdditionalOptions>
       <PreprocessorDefinitions>WIN32;_WINDOWS;NDEBUG;DOCTEST_CONFIG_USE_STD_HEADERS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <AdditionalIncludeDirectories>$(RebornRoot)tests;$(RebornRoot)src;$(RebornThirdPartyDir)SDL3-3.4.22\include;$(RebornThirdPartyDir)doctest-2.5.3;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(RebornRoot)tests;$(RebornRoot)src;$(RebornRoot)tools\symbian\player;$(RebornRoot)tools\symbian\shared;$(RebornThirdPartyDir)SDL3-3.4.22\include;$(RebornThirdPartyDir)doctest-2.5.3;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
     </ClCompile>
     <Link>
@@ -154,7 +154,7 @@
       <RuntimeTypeInfo>false</RuntimeTypeInfo>
       <AdditionalOptions>/utf-8 /Zc:__cplusplus /Zc:preprocessor %(AdditionalOptions)</AdditionalOptions>
       <PreprocessorDefinitions>WIN32;_WINDOWS;NDEBUG;DOCTEST_CONFIG_USE_STD_HEADERS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <AdditionalIncludeDirectories>$(RebornRoot)tests;$(RebornRoot)src;$(RebornThirdPartyDir)doctest-2.5.3;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(RebornRoot)tests;$(RebornRoot)src;$(RebornRoot)tools\symbian\player;$(RebornRoot)tools\symbian\shared;$(RebornThirdPartyDir)doctest-2.5.3;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
     </ClCompile>
     <Link>
@@ -333,6 +333,19 @@
       <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <PreprocessorDefinitions Condition="'$(RebornTracesDir)'!=''">REBORN_TRACES_DIR_STRING="$(RebornTracesDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\player\PlayerKeysTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\player\TouchLayerTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\player\PlayerFlightGameTests.cpp">
+      <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\..\tools\symbian\player\PlayerRun.cpp">
+      <PreprocessorDefinitions>REBORN_VERSION="0.2.0";%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\..\tools\symbian\player\PlayerControls.cpp" />
+    <ClCompile Include="..\..\tools\symbian\player\PlayerKeys.cpp" />
+    <ClCompile Include="..\..\tools\symbian\player\TouchLayer.cpp" />
+    <ClCompile Include="..\..\tools\symbian\shared\FlightIo.cpp" />
+    <ClCompile Include="..\..\src\app\VirtualJoystick.cpp" />
     <ClCompile Include="..\..\cmake\DebugReports.cpp" />
     <ClInclude Include="..\..\tests\unit\fsimcode\OriginalImage.h" />
     <ClCompile Include="..\..\tests\unit\fsimcode\OriginalImage.cpp">

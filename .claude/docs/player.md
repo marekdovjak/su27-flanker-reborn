@@ -1,10 +1,11 @@
-# The demo-track player on Symbian
+# The player on Symbian: tracks shown, missions flown
 
 ## Overview
 
-A small Symbian program ahead of M8 (`.claude/plans/roadmap-plan.md`): it plays a track of the game (a demo `*.TRK`,
-or a flight the player's file names) at the original's pace and shows classic flat's picture, landscape, on a
-640 x 360 phone. No controls, no sound, no menu. Built with compilers A and B (`build.md` "Building for Symbian"),
+A small Symbian program (M8 of `.claude/plans/roadmap-plan.md`): it plays a track of the game (a demo `*.TRK`, or a
+flight the player's file names) at the original's pace and shows classic flat's picture, landscape, on a 640 x 360
+phone; a mission it lets the pilot fly, by the fingers and by the E7's keyboard ("Flying"). No sound, no choice of the
+mission, no menu before the flight. Built with compilers A and B (`build.md` "Building for Symbian"),
 checked in EKA2L1 (below); the phones by hand (Marek).
 
 ## Scope
@@ -12,19 +13,29 @@ checked in EKA2L1 (below); the phones by hand (Marek).
 Owns: the player's program (`tools/symbian/player/`), the Symbian code it shares with the headless program and the
 window test (`tools/symbian/shared/`), the player's file, its log, its check in the emulator. Does not own: the
 flight it runs (`sim.md` "A flight in a window", "The time loop"), the picture it draws (`render-classic.md` "A
-flight's pictures"; the scaling: "The picture on a small screen" there), the builds (`build.md`), the window
-server's ways and the budgets (`architecture.md` "A window with EGL and OpenGL ES 2.0", "The budgets"), the M8 game
+flight's pictures"; the scaling: "The picture on a small screen" there), the touch controls themselves (`touch.md`: their
+layout for a small phone, what each finger does), the keys' effects (`sim.md` "The keys"), the builds (`build.md`),
+the window server's ways and the budgets (`architecture.md` "A window with EGL and OpenGL ES 2.0", "The budgets"), the M8 game
 (**planned**).
 
 ## Key Files
 
 - `tools/symbian/player/PlayerSymbian.cpp` — the Symbian part: the window, the two threads, the picture shown, the
-  player's file, the log.
+  player's file, the log; the window's fingers and keys put into the flight's queue.
 - `tools/symbian/player/PlayerRun.cpp` — the portable part: the line read, the flight run and paced, each picture
   handed over; the picture's scaling through `render/classic`'s `ScreenPicture`.
 - `tools/symbian/player/PlayerBridge.h` — between the two parts, built-in types only.
+- `tools/symbian/player/PlayerControls.h`/`.cpp` — a flown mission's controls: the fingers and keys taken, given to the
+  flight before each frame.
+- `tools/symbian/player/PlayerKeys.h`/`.cpp` — the phone's keyboard as the game's keys.
+- `tools/symbian/player/TouchLayer.h`/`.cpp` — the controls' picture without GL, in whole numbers.
+- `src/app/VirtualJoystick.h`/`.cpp` — the virtual joystick as the flight's (`touch.md` "The virtual joystick"), built
+  into the player from its place.
+- `tests/unit/player/` — the tests on the desktop: the keys, the controls' picture, whole flights by a script.
+- `tools/symbian/touch/` — a program of its own that shows and logs the fingers and keys a phone tells ("The fingers'
+  test").
 - `tools/symbian/player/CMakeLists.txt`, `tools/symbian/player/symbian.toml` — compiler B's target and package (UID
-  0xE527000F); compiler A's build is in `tests/symbian/build-gcc14.cmd` (UID 0xE527000E).
+  0xE527000F), on the phone "Su-27 Flanker Reborn" with the icon `icon.svg` (`build.md` "The icon"); compiler A's build is in `tests/symbian/build-gcc14.cmd` (UID 0xE527000E).
 - `tools/symbian/player/run-player.sh` — the check in EKA2L1: the pictures against the PC's, the pace, the back key.
 - `tools/symbian/player/compare-screen.py` — a captured screen against the PC's frame of the same step, scaled the
   same way.
@@ -40,7 +51,8 @@ file next to the game folder `Game\` (`architecture.md` "Data"); without the fil
 `Game\MISSION\` by name (`*.TRK`; on the CD `AEROS_D.TRK`). The line is either a track's file name, played as
 `--play <name>`, or a flight's command line as the headless program takes it (`sim.md` "A flight run headless":
 `--play AIR1.TRK`, `--mission T_FREEF.MIS --controls-from <trace>`, `--steps`, `--seed`, ...; the game folder `Game\`
-unless `--game` names another; no `--trace`, no `--pictures`). Two words of the player's own:
+unless `--game` names another; no `--pictures`). A `--mission` without `--controls-from`, `--keys`, `--joystick` and
+`--pacing steps` is flown by hand, and needs no `--steps`: the pilot ends it; everything else is only shown. Three words of the player's own:
 
 | Word | What it does |
 |---|---|
@@ -48,7 +60,54 @@ unless `--game` names another; no `--trace`, no `--pictures`). Two words of the 
 | `--pacing steps` | a picture after each step at the step's moment (16 a second), the drawn poses not predicted: each picture the one the headless program and the reference frames draw at that step (for checking the picture) |
 | `--hold <step>` | the first picture of that step or later stays on the screen, the flight stops there (`player.held=yes` in the log) |
 
-A track played to its end starts again (`player.again=`); with `--hold` it stays at its last picture.
+A track played to its end starts again (`player.again=`); with `--hold` it stays at its last picture. A flown mission
+that ends (END FLIGHT in the menu, Ctrl+Q, `--steps`) ends the program.
+
+`--trace <file>` writes the flight's trace in two files, since the head (with the controls given) is known only at the
+end and the file cannot be put together in the phone's memory: the steps into the file named, the head into the same name
+with `.head`. The head before the steps is the whole trace (`cat live.trace.head live.trace > whole.trace`), which
+`reborn-headless --controls-from` replays.
+
+## Flying
+
+The fingers and the keys go the way `reborn`'s window gives them (`touch.md`, `app.md`), so the simulation sees a
+joystick's readings and the window's keys, and the trace holds them: `scene`'s `TouchControls`, `TouchKeys` and
+`VirtualStick` with the small phone's layout (`touch.md` "The layout", `TouchArea::pocket`), then
+`FlightRun::windowJoystick` and `windowKey` before each frame. The window's thread puts each event into a queue of 64
+under the mutex (a finger's move takes the place of its move still waiting; with no room left all is dropped for one
+"all let go", so nothing stays held), its place turned into the landscape picture's; the flight's thread empties it at
+its next frame. A screen's change lets go of everything.
+
+- **The fingers**: the window asks for every finger (`RWindowBase::EnableAdvancedPointers` before it is activated); each
+  event's `TAdvancedPointerEvent::PointerNumber` says whose it is. With only one finger told the flight still flies: the
+  throttle stays where it is left, then the same finger takes the stick. In an outside view a finger the controls do not
+  take turns the camera by the numpad's steps, one every 40 pixels.
+- **In a flown mission** the corner's tap and Backspace do not end the program: both are the pilot's.
+- **A key hides the controls** but for the menu's button, unless a finger is down; the next finger shows them.
+
+### The keyboard
+
+The arrows, Space, Backspace and Enter act by their scan codes when they go down. Every other key acts by the character it
+gives (its `EEventKey`), which on the E7 depends on Fn, and is let go by its scan code; so a digit written with Fn works.
+
+| Key | What it does |
+|---|---|
+| The arrows | the stick (down pulls the nose up); with Shift the view turned (numpad 4 6 8 2), repeated while held |
+| R, D | the throttle up, down while held |
+| Z, X | the rudder |
+| Space | fires; with Shift the look ahead (numpad 5) |
+| Backspace, Enter, N | the next weapon, the lock (Tab), the target (`` ` ``) |
+| U, Y | the outside view, the map; again: the cockpit |
+| 1 to 6 | the master modes |
+| `(` `)` | `[` `]`, the attack orders |
+| The other letters and signs, Ctrl with a letter | the game's own (G the gear, F the flaps, B the air brake, W the wheels, C the gun, I the radar, O the EOS, Q the decoys, S the pause, Ctrl+Q the end, Ctrl+E the ejection, ...) |
+
+### The controls' picture
+
+The phone draws without GL, and its processor has no fast floating point, so `TouchLayer` draws `TouchControls::shapes`
+in whole numbers by the rule of `render/touch`'s shader into a layer of 640 x 360 (colours multiplied by their alpha).
+The layer is kept in tiles of 40 x 40: only the tiles of shapes that changed are drawn again, and only tiles with anything
+in them are laid over the scaled picture, turned as it is. Buttons at rest cost their laying over alone.
 
 ## How it runs
 
@@ -78,7 +137,9 @@ A track played to its end starts again (`player.again=`); with `--hold` it stays
   `player.pace=` every 5 s and `player.played=` at the end (from the second frame's end, so that the first
   picture's lateness made up in the second does not count: the wall clock's ms, the steps, the pictures shown, the
   steps a second), `player.key=`, `player.key_down=`, `player.tap=`, `player.focus=`, `player.held_step=`,
-  `player.held=yes`, `player.again=`; at the program's end `player.thread=`, `player.exit=` (why), `player.end=ok`.
+  `player.held=yes`, `player.again=`; of a flown mission `player.controls=` (whether its joystick is read and the controls
+  drawn), `player.flying=yes` after the first picture, `player.input=` (the fingers, the most at once, the keys),
+  `player.trace=`; at the program's end `player.thread=`, `player.exit=` (why), `player.end=ok`.
 
 ## Checking it
 
@@ -92,14 +153,46 @@ screen and presses keys through the emulator's control socket):
    player must end (`player.end=ok`). `reborn-headless` draws the PC's frame of the held step (`--pictures` with a
    manifest of that step, the flight a few steps longer: the last step's picture is not drawn) and
    `compare-screen.py` scales it as `ScreenPicture` does, places it as the log's turn says and compares: each
-   channel within 2, the bars black.
+   channel within 2, the bars black. A capture that holds each of the phone's pixels as a block (the emulator's window
+   on a scaled display) is made smaller first.
 2. **The pace**: `AIR1.TRK --hold 480` by the original's pacing; `player.played=` is reported, not required: EKA2L1
    is slower than a phone (12.5 steps a second); then the tap again.
 
-Results in `build/player/emulator/<tag>/`. The phones: the same package installed through CODA
-(`tools/symbian/coda`: `put` the game's files, the tracks and `player.txt`, `install`, `run`), or started from the
-menu; the log read with `get`. On the E7 (B's build, `AEROS_S.TRK`, 2026-12-21): 16.0 steps a second from the
+`run-flight.sh` flies a mission (below). Results in `build/player/emulator/<tag>/`. The phones: the same package
+installed through CODA (`tools/symbian/coda`: `put` the game's files, the tracks and `player.txt`, `install`, `run`),
+or started from the menu; the log read with `get`. On the E7 (B's build, `AEROS_S.TRK`, 2026-12-21): 16.0 steps a second from the
 first 5 s on, about 8 pictures a second. On the 808 (B's build, `AIR2.TRK`, 2026-12-21): 16.0 steps a second
 from the first 5 s on, about 14 pictures a second. A redraw before the flight's first picture (the screen's
 change event comes first) shows nothing and logs nothing; `player.error=the picture does not fit the screen` means
 a picture that could not be scaled into the window.
+
+### A flown mission
+
+`tools/symbian/player/run-flight.sh <gcc14|clang>` flies `T_FTOFF.MIS` in EKA2L1 by a script's finger
+(`REBORN_EMU_GESTURES` of `run-in-emulator.sh`): the throttle to the afterburner, the stick pulled, the gear, the outside
+view and back, the gun, the menu's END FLIGHT, the screen captured on the way; then `reborn-headless` replays the phone's
+trace from its controls and `trace-diff` must find every step the same. It fails when the emulator took a gesture not at
+all, the gun's rounds are whole at the end or the aircraft was lost. EKA2L1 0.1.0's control socket gives one finger, no
+moves (a finger let go at another place went there) and no keys: two fingers and the keyboard are checked by the unit
+tests and on the phones.
+
+**Verified** 2026-12-26 with B's build: in EKA2L1 1060 steps, 851360 values the same as the PC's; on the E7 a take-off
+flown by a person's fingers, 31 touches, two at once, 1531 steps at 15.9 a second and about 7 pictures a second, 613931
+values the same as the PC's replay of its trace. To the hand it is slow and lags at that
+picture rate; left so (Marek). Not tried: the E7's keyboard, the gun on the phone, the 808.
+
+### The tests
+
+`tests/unit/player/` (in `reborn_unit_tests`): `PlayerKeysTests.cpp` (the key events of the E7's kind as the game's
+keys), `TouchLayerTests.cpp` (the layer against the shader's rule in floating point, the tiles drawn again, the turns)
+and, with the game, `PlayerFlightGameTests.cpp`: the player's portable part run on the desktop with a script of fingers
+(two at once) and keys as the window hands them over, a take-off and a flight by the keyboard, each trace replayed
+headless byte for byte.
+
+### The fingers' test
+
+`tools/symbian/touch/` (`build-clang.sh`, UID 0xE5270010, compiler B only) shows a coloured disc under each finger and a
+bar for each one down at once, and logs what the phone tells to `User\reborn-touch-clang.txt`: the fingers the device
+promises (`touch.device=`), each finger's number, place and event, each key's scan code, character and modifiers,
+`touch.most_at_once=`. It ends by the red or the menu key, else after three minutes. In EKA2L1 with the E7's firmware the
+device promises 8 fingers. The E7 tells two at once (**verified** in the player, 2026-12-26); the 808 is not tried yet.

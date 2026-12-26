@@ -175,7 +175,7 @@ TouchControls::Popup TouchControls::popupOf(TouchControl control)
 bool TouchControls::inMenu(TouchControl control) const
 {
     return popupOf(control) == Popup::Menu ||
-           (layout_.phone() && between(control, TouchControl::WheelBrakes, TouchControl::Eos));
+           (layout_.phone() && between(control, layout_.firstInMenu(), TouchControl::Eos));
 }
 
 bool TouchControls::ofList(TouchControl control) const

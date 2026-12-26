@@ -24,8 +24,9 @@ public:
     // Everything made, the window activated over the whole screen: KErrNone, else the system's error with what
     // failed in `failed` (a short text). With `nameForTaskList` the group gets the application's UID and caption
     // under a TRAP of its own (nameError: its result); else only `caption` as the group's name. The group asks for
-    // the screen's change events, the window for its visibility's.
-    TInt Open(TUid uid, const TDesC& caption, TBool nameForTaskList, const char*& failed);
+    // the screen's change events, the window for its visibility's. With `everyFinger` its pointer events tell the
+    // fingers apart (TAdvancedPointerEvent::PointerNumber); without it only the first finger comes.
+    TInt Open(TUid uid, const TDesC& caption, TBool nameForTaskList, const char*& failed, TBool everyFinger = EFalse);
     // The screen turned (EEventScreenDeviceChanged: the E7's keyboard slid out, the 808 on its side): the window
     // server hides a group whose screen mode is not the current one and takes its focus, so the application follows
     // the mode and the window takes the mode's size. Returns the mode's size and rotation.

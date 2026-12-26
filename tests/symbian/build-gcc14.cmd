@@ -90,7 +90,9 @@ for %%f in (tests\unit\TestRunner tests\unit\BuildTests tests\unit\core\X86Tests
 set LIST=%WORK%\headless.rsp
 call :compile headless\HeadlessRun || exit /b 1
 set LIST=%WORK%\player.rsp
-call :compile player\PlayerRun || exit /b 1
+for %%f in (player\PlayerRun player\PlayerControls player\PlayerKeys player\TouchLayer src\app\VirtualJoystick) do (
+    call :compile %%f || exit /b 1
+)
 set LIST=%WORK%\shared.rsp
 call :compile shared\FlightIo || exit /b 1
 

@@ -31,6 +31,9 @@
     <Filter Include="tests\unit\fsimcode">
       <UniqueIdentifier>{83276ED6-49FD-54E3-A26A-19FB31D48989}</UniqueIdentifier>
     </Filter>
+    <Filter Include="tests\unit\player">
+      <UniqueIdentifier>{6BD394EF-AEA8-53D7-BBAF-107CAB12BD88}</UniqueIdentifier>
+    </Filter>
     <Filter Include="tests\unit\render">
       <UniqueIdentifier>{423C8E2F-7078-5AAA-9441-D8764140F23A}</UniqueIdentifier>
     </Filter>
@@ -39,6 +42,18 @@
     </Filter>
     <Filter Include="tests\unit\sim">
       <UniqueIdentifier>{E893A284-0812-50EF-9451-0E52F8B752A1}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="tools">
+      <UniqueIdentifier>{5BA6D11F-37DA-54B5-9FF4-45A19A9E3926}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="tools\symbian">
+      <UniqueIdentifier>{98745858-F77C-5A11-A5C3-E868DE88E4CF}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="tools\symbian\player">
+      <UniqueIdentifier>{CDC8D599-D972-5A23-ADA1-BE36EFE5D099}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="tools\symbian\shared">
+      <UniqueIdentifier>{DFDD222F-1BAC-5446-AB8E-DCF1D09049B0}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -368,6 +383,33 @@
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\render\ModernObjectsGameTests.cpp">
       <Filter>tests\unit\render</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\player\PlayerKeysTests.cpp">
+      <Filter>tests\unit\player</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\player\TouchLayerTests.cpp">
+      <Filter>tests\unit\player</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\player\PlayerFlightGameTests.cpp">
+      <Filter>tests\unit\player</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tools\symbian\player\PlayerRun.cpp">
+      <Filter>tools\symbian\player</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tools\symbian\player\PlayerControls.cpp">
+      <Filter>tools\symbian\player</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tools\symbian\player\PlayerKeys.cpp">
+      <Filter>tools\symbian\player</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tools\symbian\player\TouchLayer.cpp">
+      <Filter>tools\symbian\player</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tools\symbian\shared\FlightIo.cpp">
+      <Filter>tools\symbian\shared</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\app\VirtualJoystick.cpp">
+      <Filter>src\app</Filter>
     </ClCompile>
     <ClCompile Include="..\..\cmake\DebugReports.cpp">
       <Filter>cmake</Filter>
