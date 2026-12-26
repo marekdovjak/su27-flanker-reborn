@@ -103,6 +103,9 @@ None.
 | 2026-12-26 | **Android next** (Marek): the tablet and the phone are the step after those that run now (the network game, the controls on Symbian, the menu and the mission editor), before the rest of M8. In the emulator first, on Marek's tablet some days later; no phone at hand (`android-plan.md`). |
 | 2026-12-26 | **The controls on Symbian put aside** (Marek): the player flies a mission by fingers on the E7, but slowly and with a lag; what is built stays, nothing is made faster (`player.md` "Flying"). |
 | 2026-12-26 | **Android's icon and its Visual Studio solution** (Marek): the icon like the one on iOS, the iPad, the Mac and Symbian; a Visual Studio solution of its own for Android, not one for everything (`android-plan.md` steps 3 and 11). One for Symbian perhaps too, low priority. |
+| 2026-12-26 | **0.3.0 with the mission editor's first part** (Marek), the menu and the network game. The next release when the editor is of use (new things put in, values changed), with pictures of it in the readme and on the page. |
+| 2026-12-26 | **The menu's aircraft** (Marek): the common Su-27 without a country's marking in place of the display one, the shot unchanged (`menu.md` "The live background"). |
+| 2026-12-26 | **The editor's first view** (Marek): Crimea across the picture, nearer than the original's, no end of the map seen (`mission-editor.md` "The map"). |
 
 ## Waiting for Marek
 

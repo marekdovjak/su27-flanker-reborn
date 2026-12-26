@@ -98,6 +98,10 @@ editor drops when it saves (`editor.md`).
 
 - **Two views** straight down: with perspective (55° across, hills lean outwards) and without. The switch keeps the
   middle and the zoom; it is the setting `editor-map`, also under MORE. The camera never goes into a hill.
+- **The first view**: all of the mission's things; in a mission with nothing in it Crimea across the picture
+  (`MapCamera::showCrimea`; Marek, 2026-12-26), nearer than the original's editor starts (`editor.md` "The map"). In both
+  the middle lies so far south that the map's end north of Crimea, 163.8 km from the middle, is not seen. ALL leads back
+  to it.
 - **A place pressed is the ground seen there**, hills and all (`MapCamera::toGround` goes along the look until it meets
   the ground the simulation has); the marks stand on that ground. So a point put down in one view is at the same place
   in the other.
@@ -123,7 +127,8 @@ editor drops when it saves (`editor.md`).
 ## Tests
 
 `editor camera: ...`, `editor page: ...`: a place pressed and seen the same at every zoom in both views, a waypoint
-dragged over hills landing at the same place in both, one step back for a drag, two fingers, the questions.
+dragged over hills landing at the same place in both, one step back for a drag, two fingers, the questions, the first view of a mission
+with nothing in it at three windows' shapes.
 `app-window-editor`: a game's mission saved as it is is the same file, flown from the editor its trace is the mission's
 own; a waypoint moved, taken back, saved; work left waits in the next start; the game's folder unchanged.
 `tests/unit/editor/MissionDocumentTests.cpp`: random changes of every kind, undone and done again, on a mission of the

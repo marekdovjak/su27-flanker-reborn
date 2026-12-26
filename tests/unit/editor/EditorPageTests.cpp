@@ -6,6 +6,7 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <string>
 #include <vector>
@@ -42,6 +43,28 @@ Group flight(int32_t north, int32_t east, uint8_t side, uint8_t pilot)
     }
     return group;
 }
+
+// A mission with nothing in it, the ground's bounds about the game's map's (the whole Black Sea).
+struct EmptyEditor
+{
+    std::vector<ui::Shape> shapes = std::vector<ui::Shape>(32768);
+    ui::Canvas canvas{shapes};
+    std::vector<char> spoken = std::vector<char>(8192);
+    ui::Ui ui{canvas, spoken};
+    MissionDocument document;
+    EditorPage page{document};
+
+    explicit EmptyEditor(float wide, float high)
+    {
+        page.setFacts({});
+        page.setGround(hills, {-530000.0, 270000.0, -660000.0, 640000.0, 1600.0});
+        document.startNew();
+        ui.setArea({wide, high}, EditorPage::kLeast, EditorPage::kUsual);
+        ui.begin({}, 1000);
+        page.build(ui);
+        ui.end();
+    }
+};
 
 struct Editor
 {
@@ -218,6 +241,35 @@ TEST_CASE("editor camera: the switch of the view keeps the middle and the zoom; 
     camera.toPage({12000.0, 7000.0 + 4000.0, 900.0}, x, y); // without perspective a hill's top is over its foot
     CHECK(x == doctest::Approx(580.0));
     CHECK(y == doctest::Approx(390.0));
+}
+
+TEST_CASE("editor page: a mission with nothing in it starts over Crimea, no end of the map seen, whatever the window")
+{
+    // A PC's window, an iPad's, a very wide one.
+    for (const auto& [wide, high] : {std::array{1600.0f, 900.0f}, {1376.0f, 1032.0f}, {2560.0f, 1080.0f}})
+    {
+        CAPTURE(wide);
+        EmptyEditor e(wide, high);
+        const MapCamera& camera = e.page.camera();
+        const auto place = [&](double north, double east)
+        {
+            std::array<double, 2> at{};
+            camera.toPage({north, east, 0.0}, at[0], at[1]);
+            return at;
+        };
+        // The peninsula's ends inside the map's part of the page: right of the strip, left of the panel, below the bar.
+        const double right = 2.0 * camera.middleX();
+        CHECK(place(0.0, -98000.0)[0] > 84.0);
+        CHECK(place(0.0, 170000.0)[0] < right);
+        CHECK(place(114000.0, 0.0)[1] > 58.0);
+        CHECK(place(-55000.0, 0.0)[1] < e.ui.height());
+        // It fills the map one way or the other; the map's blocks end above the bar and right of the map.
+        const double filledWide = (place(0.0, 170000.0)[0] - place(0.0, -98000.0)[0]) / (right - 84.0);
+        const double filledHigh = (place(-55000.0, 0.0)[1] - place(114000.0, 0.0)[1]) / (e.ui.height() - 58.0);
+        CHECK(std::max(filledWide, filledHigh) > 0.85);
+        CHECK(place(163840.0, 0.0)[1] < 58.0);
+        CHECK(place(0.0, 268000.0)[0] > right);
+    }
 }
 
 TEST_CASE("editor page: a waypoint dragged lands where it is let go, the same in both views; one step back for it all")

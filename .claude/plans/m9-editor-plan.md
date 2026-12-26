@@ -275,7 +275,8 @@ flies them and comes back to the editor; the original opens and flies what was s
     *Check*: the 27 recorded debriefings shown and their counts compared with the original's own screen on three of
     them; every model drawn once.
 19. **Everywhere**: the whole `ctest` on Windows x64 and x86, the Mac, the iPad and the iPhone; `tools/check.sh`; the
-    frame times of the menu and the editor; `README.md`, the packages' texts and `CLAUDE.md`; the docs read against
+    frame times of the menu and the editor; `README.md` and the page with pictures of the editor (Marek, for the next
+    release), the packages' texts and `CLAUDE.md`; the docs read against
     the code.
 
 ## The rules of every step
