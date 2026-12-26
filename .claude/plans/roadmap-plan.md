@@ -858,7 +858,7 @@ optional per platform. Value for the player, cost of the work, risk; Marek choos
 | E5 | **A render scale and a fixed resolution**: drawn at a share of the window's pixels (weak GPUs, 4K) or at a fixed size scaled by whole factors with square pixels and bars; screenshots at full or larger resolution (a key, PNG) | medium | low | low |
 | E6 | **No popping**: the models' levels and the ground's tiles faded in over a few refreshes (dithered, ES 2.0) instead of switching | medium | medium | low |
 | E7 | **Smooth outside cameras**: F2's turn and distance eased between the numpad's steps; later the fly-by and the other views (M6e) | medium | low | low: the views' angles the simulation reads stay the original's |
-| E8 | **Free look** by the mouse and head tracking (TrackIR, OpenTrack): a picture-only turn on top of the original's pan (the look angles the fire control reads stay the original's; a free look the simulation sees would be an option recorded in a track's head, `.claude/rules/core-code.md`) | high for sim players | medium | medium: the panel is a flat picture, so it moves as a whole |
+| E8 | **Free look** by the mouse and head tracking: a picture-only turn on top of the original's pan (the look angles the fire control reads stay the original's; a free look the simulation sees would be an option recorded in a track's head, `.claude/rules/core-code.md`). Later (Marek, 2026-12-26, asked for under the video). OpenTrack first: its UDP output (six little-endian doubles: x, y, z in cm, yaw, pitch, roll in degrees), tested by a script's head and by its webcam tracker. TrackIR itself open: no device here, its SDK seems to need an agreement with its maker, and OpenTrack does not list its camera as an input | high for sim players | medium | medium: the panel is a flat picture, so it moves as a whole |
 | E9 | **Detail textures of the ground** by its style (fields, forest, town, runway), generated, with anisotropic filtering where the platform has it; normals for the look only | high low down | medium to high | medium: can clash with the original's flat look |
 | E10 | **Lighting per pixel** on the models (the sun's glint on the canopy and the metal) beside Gouraud | medium | low to medium | low; fill rate on the phones |
 | E11 | **The shadows on the ground's shape**: the flat shadows laid on the meshes (as decals); later real shadows (shadow maps: depth textures are an ES 2.0 extension) with self-shadowing | medium near the ground | medium; high for shadow maps | medium |
@@ -1625,7 +1625,8 @@ Done when Marek takes the videos and the description. What comes next is decided
 ## Later, each with its own plan
 
 **The order** (Marek, 2026-12-25; the numbers are names, not the order): M7, M10 the network game, the controls on
-Symbian, M9 the menu and the mission editor, the rest of M8, Android, then the last line's.
+Symbian, M9 the start menu and the mission editor, Android (before the rest of M8 since 2026-12-26), the rest of M8,
+then the last line's.
 
 - **M7: the Mac, then the iPad and the iPhone**: its own plan `m7-apple-plan.md`; built, flown and checked on the
   Mac, an iPad Pro and an iPhone 15 Plus (2026-12-25). Left: a real gamepad, and what only Marek's hands can try on the Mac.
@@ -1639,10 +1640,18 @@ Symbian, M9 the menu and the mission editor, the rest of M8, Android, then the l
 - **The controls on Symbian** (M8's first part): a mission flown in the demo-track player (`player.md`) by the E7's
   keyboard and by fingers after the iPhone's (`touch.md`); two fingers at once tried on the phone first. Left as it is
   if the phones are too slow for it.
-- M9: the menu and the mission editor (`SU27.EXE`'s part, one window in the original), its behaviour mapped first;
-  after it the joystick's modern devices (the hat, the buttons past four, a calibration of the program's own; M6f
-  step 4).
+- **M9: the start menu and the mission editor.** Marek, 2026-12-25: first of all what comes up when the game starts and
+  where the flight is started from, on every device (perhaps with the settings; on the iPhone and Symbian probably a
+  simpler one), and a flight ends there; then a whole mission editor, on Windows, the Mac and the iPad only, made for
+  fingers too. In the original both are one window (`SU27.EXE`). **Before anything of it is designed or built** what
+  others made is looked through: the community's tools (the mission managers, the payload editor, the merger, the
+  random missions, the campaigns, and whether anyone made an editor with a map; the start:
+  <https://www.tales-from-darkenedroom.com/post/su-27-flanker-part-4-tool-assisted-flanking>), and the menus, the
+  settings and the editors of Flanker 2.5 and DCS World; Marek chooses what this one takes over (ideas only, no code
+  and no pictures of theirs). Then the menu, the original editor's behaviour mapped, the editor; after it the
+  joystick's modern devices (the hat, the buttons past four, a calibration of the program's own; M6f step 4).
 - M8: Symbian: the native platform backend on the toolchain M0 chose; the E7 first, then the 808, N8 and X7 with
   touch; the budgets checked on the whole flight.
-- After Apple and Symbian: Android (SDL3, GLES 3, the data through the Storage Access Framework).
+- **Android, the tablet and the phone**: its own plan `android-plan.md`; the next step after M10, the controls on Symbian
+  and M9 (Marek, 2026-12-26). In the emulator first, then on Marek's tablet; no phone at hand. Not started.
 - The fixes of the original's simulation bugs as options; videos; help.

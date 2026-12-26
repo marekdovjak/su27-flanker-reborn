@@ -90,8 +90,13 @@ None.
 | 2026-12-25 | **The flight by fingers** (Marek, after flying on the iPad): the right thumb holds the stick and is never free, so all that a take-off or a turn needs is at the left hand; the master modes open by a tap on the HUD, the tablet's top row of them stays; the stick stands in its place and never comes to a finger, so two fingers beside it always turn and zoom the view (`touch.md`). |
 | 2026-12-25 | **What comes after the Mac and the iPad** (Marek): the network game first, then the controls on Symbian, then the menu and the mission editor (`roadmap-plan.md` "Later"). |
 | 2026-12-25 | **The network game at home only, for now** (Marek): players of one local network, no game over the internet outside it (`.claude/plans/m10-network-plan.md`). |
+| 2026-12-25 | **The start menu and the mission editor are two things** (Marek): the program starts in a menu on every device, from which the flight is started and to which it returns, simpler on the iPhone and Symbian; the whole mission editor is on Windows, the Mac and the iPad only and works by fingers too. What the community's tools, Flanker 2.5 and DCS World do is looked at before it is designed (`roadmap-plan.md` M9). |
 | 2026-12-25 | **Pictures of this program in the readme** (Marek): flights drawn by this program from outside, the same ones for Windows and the Mac, others with the touch controls for the iPad and the iPhone, in `docs/pictures/` (`video.md` "The readme's pictures"). An exception for these alone: anything else made from the game's files stays out of the repository. |
+| 2026-12-26 | **A page of the project on GitHub Pages** (Marek): from `docs/` of `main`, with the readme's pictures and the video, so that a search for "su27-flanker-reborn" finds the project (`website.md`). |
+| 2026-12-26 | **Android next** (Marek): the tablet and the phone are the step after those that run now (the network game, the controls on Symbian, the menu and the mission editor), before the rest of M8. In the emulator first, on Marek's tablet some days later; no phone at hand (`android-plan.md`). |
 
 ## Waiting for Marek
 
-Nothing.
+- The repository's link in the video's description, once YouTube allows the channel links that can be clicked.
+- Android: the NDK's download (release 30, 728 MB), and whether the mission editor is on the tablet too
+  (`android-plan.md` "Open for Marek").
