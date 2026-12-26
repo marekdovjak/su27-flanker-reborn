@@ -77,6 +77,11 @@
   <ItemGroup>
     <ClInclude Include="..\..\src\render\map\MapGround.h" />
     <ClCompile Include="..\..\src\render\map\MapGround.cpp" />
+    <ClInclude Include="..\..\src\render\map\MapLight.h" />
+    <ClInclude Include="..\..\src\render\map\MapObjectSet.h" />
+    <ClCompile Include="..\..\src\render\map\MapObjectSet.cpp" />
+    <ClInclude Include="..\..\src\render\map\MapObjects.h" />
+    <ClCompile Include="..\..\src\render\map\MapObjects.cpp" />
     <None Include="..\..\src\render\map\CMakeLists.txt" />
   </ItemGroup>
   <ItemGroup>

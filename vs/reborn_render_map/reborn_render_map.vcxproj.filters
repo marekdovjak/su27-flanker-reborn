@@ -18,6 +18,21 @@
     <ClCompile Include="..\..\src\render\map\MapGround.cpp">
       <Filter>src\render\map</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\render\map\MapLight.h">
+      <Filter>src\render\map</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\render\map\MapObjectSet.h">
+      <Filter>src\render\map</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\map\MapObjectSet.cpp">
+      <Filter>src\render\map</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\map\MapObjects.h">
+      <Filter>src\render\map</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\map\MapObjects.cpp">
+      <Filter>src\render\map</Filter>
+    </ClCompile>
     <None Include="..\..\src\render\map\CMakeLists.txt">
       <Filter>src\render\map</Filter>
     </None>
