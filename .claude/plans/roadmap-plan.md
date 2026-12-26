@@ -1637,8 +1637,8 @@ Symbian, M9 the start menu and the mission editor, the rest of M8, Android, then
   be the other player. Checked by two flights in one test over a network the test makes (late, lost and swapped
   packets), two windows on one computer, a game with the original there, then Windows with the Mac and the iPad.
 - **The controls on Symbian** (M8's first part): built (2026-12-26): a mission flown in the player by the E7's keyboard
-  and by fingers (`player.md` "Flying"), checked on the desktop and in EKA2L1. Left: the phones (two fingers at once, the
-  keyboard, the pace), by Marek's hands. Left as it is if the phones are too slow for it.
+  and by fingers (`player.md` "Flying"), checked on the desktop, in EKA2L1 and by a flight by fingers on the E7. Left, by
+  Marek's hands: the E7's keyboard, the gun on the phone, the 808.
 - **M9: the start menu and the mission editor.** Marek, 2026-12-25: first of all what comes up when the game starts and
   where the flight is started from, on every device (perhaps with the settings; on the iPhone and Symbian probably a
   simpler one), and a flight ends there; then a whole mission editor, on Windows, the Mac and the iPad only, made for
