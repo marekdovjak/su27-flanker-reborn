@@ -102,8 +102,11 @@ it: `network.md`; what the application gives a flight: `app.md` "The start".
 - **Joining**: the field has the host joined last (`last-host.txt` in the user's folder); JOIN, or Enter in the field,
   works once it is an address (`isNetworkAddress`: four numbers, with or without a port).
 - **While the host is looked for** (up to 30 s) the page says so; Escape, a click or a touch gives up, without an error.
-- After either flight the menu is on this page again; what went wrong lies over it as a message. No mission flown so is
-  the one CONTINUE offers, and none is recorded by the setting.
+- After either flight the menu is on this page again; what went wrong lies over it as a message: "The game was not
+  hosted", "The game was not joined", and "The game is over" when the host left or is not heard any more
+  (`FlightNews`). A flight the player ended has none.
+- No mission flown so is the one CONTINUE offers. With `record` on it is recorded as any other flight, by the flight
+  itself (`WindowFlight`): a joined one as `joined`.
 
 ## The live background
 

@@ -248,7 +248,7 @@ as this computer's own object without being sent.
 `--mission <file>` with `--join` this player's own file of the mission, which only an original as the host needs
 (`app.md` "The command line"). The host logs the addresses the others can join it at. A joiner waits up to 30 s for the
 host's next word before its window opens. A flight left with Ctrl+Q tells the others; the host's leaving ends their
-flights ("The other player has quit the mission.").
+flights ("The other player has quit the mission."); the menu shows the reason (`menu.md` "The network game").
 
 ## A recorded network game
 
@@ -331,7 +331,8 @@ What the systems do:
 - `tests/tools/NetworkFlights.cmake` (`app-window-network`, with the game): two programs, the host at 127.0.0.1 and one
   who joins at 127.0.0.2 (on a Mac, which has 127.0.0.1 alone, at the same address), both hidden: the one leaves and the host flies on; the host leaves and the other is told and
   ends; both flights recorded, each track played without a window to its end. Then once more
-  from two menus: the mission chosen, the address typed, both back on the menu's page.
+  from two menus: the mission chosen, the address typed, both back on the menu's page;
+  once more with the host leaving first, and with an address the host cannot have: each menu's message.
 - `tests/unit/fsimcode/NetworkOriginalTests.cpp` (Windows x86, with the game): the states of every class (an aircraft, the
   ground units, a shell, a falling and a guided weapon, an effect, the ejection seat) written and read, whole and in
   parts, by the original's routines and by this code: the same bytes, the same fields, the same types refused; an

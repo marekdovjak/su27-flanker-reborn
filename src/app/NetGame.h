@@ -49,9 +49,9 @@ public:
     {
         return givenUp_;
     }
-    // The flight is over: why, when the host or the network ended it, logged. The others are told. The host's mission
-    // stays with the session as long as this lives: longer than the flight.
-    void close();
+    // The flight is over: why, when the host or the network ended it, logged and returned, else empty. The others are
+    // told. The host's mission stays with the session as long as this lives: longer than the flight.
+    std::string close();
 
 private:
     // The socket as the session sees it.

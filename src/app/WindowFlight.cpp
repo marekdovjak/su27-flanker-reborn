@@ -485,7 +485,7 @@ platform::WindowSettings flightWindow(const Options& options, const data::Progra
     return window;
 }
 
-int runWindowFlight(const Options& options, Display* shared)
+int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
 {
     // The next flight of the same start opens the joystick of its own (app.md "The start").
     struct Joysticks
@@ -691,6 +691,10 @@ int runWindowFlight(const Options& options, Display* shared)
     {
         run.finish();
         return netGame.givenUp() ? 0 : kExitFailed;
+    }
+    if (news != nullptr)
+    {
+        news->began = true;
     }
     if (touch.on())
     {
@@ -1859,7 +1863,10 @@ int runWindowFlight(const Options& options, Display* shared)
     sound.stop();
     made.giveBack();
 
-    netGame.close();
+    if (const std::string over = netGame.close(); news != nullptr)
+    {
+        news->gameOver = over;
+    }
     const sim::FlightOutcome outcome = run.finish();
     platform::log(("Ended after " + std::to_string(frames) + " pictures").c_str());
     if (refreshes != 0)

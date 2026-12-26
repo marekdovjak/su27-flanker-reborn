@@ -76,7 +76,7 @@ game's.
 | Windows | another window in front for half a minute | on the Mac that aircraft flies on |
 | Mac | Escape | the Mac is on the page NETWORK GAME again; Windows flies on without that aircraft |
 | Mac | JOIN again (the address is still there) | back in the same flight |
-| Windows | Escape | the Mac's flight ends too and its page NETWORK GAME comes, without a message |
+| Windows | Escape | the Mac's flight ends too and its page NETWORK GAME comes with the message "The game is over": the other player has quit the mission |
 
 **2. Against each other, the Mac hosts**
 
