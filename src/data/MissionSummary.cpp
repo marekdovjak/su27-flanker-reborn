@@ -71,7 +71,11 @@ MissionSummary summariseMission(std::span<const uint8_t> file, MissionFileKind k
             continue;
         }
         const MissionFlightGroup group = record.flightGroup();
-        summary.joinable = summary.joinable || group.group.pilots[0] == kPilotIsOther;
+        if (!summary.joinable && group.group.pilots[0] == kPilotIsOther && group.group.type == 0)
+        {
+            summary.joinable = true;
+            summary.otherSide = group.group.side;
+        }
         if (summary.playerAircraft == 0 && group.group.pilots[0] == kPilotIsPlayer &&
             (group.group.type == 0 || group.group.type > kLastTableType))
         {

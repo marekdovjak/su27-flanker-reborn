@@ -20,6 +20,8 @@ _Last updated: 2026-12-26_
 - **Packets without sense** (2026-12-26): a test of the session with spoiled and made-up content, also under GCC's
   sanitizers and in a Debug build; what it found is refused now (`network.md` "What is not believed").
 - **Step 8 done** (2026-12-26): the original hosts and joins, hits count both ways, the debriefings agree step by step.
+- **Step 11 done** (2026-12-26): the host is told who is there, in every view and renderer (`network.md` "Who is there");
+  the missions to be hosted say "Together" or "Against each other" (`menu.md`).
 
 ## Decided
 
@@ -74,13 +76,13 @@ game's.
 
 | Where | Press | See |
 |---|---|---|
-| Windows | NETWORK GAME; write down the address under "Your address, for the other player"; CHOOSE A MISSION, "Wingmen Gun Fight", HOST | the flight begins at once, in the air; nothing says that the host waits. Windows asks about the network the first time: allow it for the kind yours is, a home Wi-Fi is often "public" |
+| Windows | NETWORK GAME; write down the address under "Your address, for the other player"; CHOOSE A MISSION, "Wingmen Gun Fight", HOST | the flight begins at once, in the air; "WAITING FOR A PLAYER" at the left at the top. Windows asks about the network the first time: allow it for the kind yours is, a home Wi-Fi is often "public" |
 | Mac | NETWORK GAME, the address into the field under JOIN A GAME, JOIN | "Looking for the host" (30 s at most), then the flight, about 1.5 km from the host's aircraft. macOS may ask about the local network: allow it |
 | both | F2, again F2 for the next aircraft (Mac: Command+2) | the other player's Su-27 with its callsign in the line below; it flies smoothly |
 | one | G (the gear), B (the air brake), C and Space (the gun) | the same on the other's screen |
 | Windows | another window in front for half a minute | on the Mac that aircraft flies on |
-| Mac | Escape | the Mac is on the page NETWORK GAME again; Windows flies on without that aircraft |
-| Mac | JOIN again (the address is still there) | back in the same flight |
+| Mac | Escape | the Mac is on the page NETWORK GAME again; Windows flies on without that aircraft and says for 6 s who left |
+| Mac | JOIN again (the address is still there) | back in the same flight; Windows says for 6 s who joined |
 | Windows | Escape | the Mac's flight ends too and its page NETWORK GAME comes with the message "The game is over": the other player has quit the mission |
 
 **2. Against each other, the Mac hosts**

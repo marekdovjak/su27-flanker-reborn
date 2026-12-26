@@ -238,21 +238,27 @@ void FlightTouch::windowLeft()
     }
 }
 
-void FlightTouch::refresh(const platform::Window& window, const sim::World& world, scene::ViewKind view,
-                          const scene::OverlayList* overlay, double us)
+scene::TouchArea touchArea(const platform::Window& window, bool hidden)
 {
     int32_t width = 0;
     int32_t height = 0;
     window.pixelSize(width, height);
-    const platform::WindowEdges edges = hidden_ ? platform::WindowEdges{} : window.safeEdges();
+    const platform::WindowEdges edges = hidden ? platform::WindowEdges{} : window.safeEdges();
     scene::TouchArea area;
     area.width = width;
     area.height = height;
-    area.scale = hidden_ ? 1.0 : static_cast<double>(window.displayScale());
+    area.scale = hidden ? 1.0 : static_cast<double>(window.displayScale());
     area.left = static_cast<double>(edges.left);
     area.top = static_cast<double>(edges.top);
     area.right = static_cast<double>(edges.right);
     area.bottom = static_cast<double>(edges.bottom);
+    return area;
+}
+
+void FlightTouch::refresh(const platform::Window& window, const sim::World& world, scene::ViewKind view,
+                          const scene::OverlayList* overlay, double us)
+{
+    const scene::TouchArea area = touchArea(window, hidden_);
     const scene::TouchArea before = controls_.layout().area();
     const bool phone = controls_.layout().phone();
     controls_.setArea(area);

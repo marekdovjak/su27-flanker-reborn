@@ -2,6 +2,7 @@
 // pass): two flights in one program over a network made here, each with its own world (.claude/docs/network.md
 // "Tests").
 #define _CRT_SECURE_NO_WARNINGS // std::fopen, as the other platforms have it
+#include "net/PlayersNews.h"
 #include "unit/net/TwoFlights.h"
 
 using namespace reborn;
@@ -239,6 +240,110 @@ TEST_CASE("net (game): a player who leaves takes its aircraft along; the host's 
         CHECK(f.guest.world->flightEnd == sim::kFlightOtherQuit);
         CHECK(f.guest.session->end() == Session::End::HostLeft);
     }
+}
+
+TEST_CASE("net (game): the host is told that a player is waited for, who joined and who left")
+{
+    if (noGame())
+    {
+        return;
+    }
+    // Both players' aircraft have the callsign of the game's settings.
+    struct Callsign
+    {
+        std::array<uint8_t, data::kCallsignSize> before = game().data.callsign;
+        ~Callsign()
+        {
+            game().data.callsign = before;
+        }
+    } restored;
+    game().data.callsign = {'B', 'r', 'a', 'v', 'o', ' ', '2'};
+    const std::string name = "Bravo 2";
+    // The same flights with nobody looking are the same after every step: the news only read.
+    std::vector<std::pair<uint32_t, uint64_t>> alone;
+    for (const bool looked : {false, true})
+    {
+        CAPTURE(looked);
+        const auto flights = std::make_unique<TwoFlights>("MISSION/NC_A2A1.MIS");
+        TwoFlights& f = *flights;
+        PlayersNews news;
+        PlayersNews guests;
+        std::vector<std::string> told; // each once, as it came
+        const auto run = [&](uint32_t ms)
+        {
+            for (uint32_t passed = 0; passed < ms; passed += TwoFlights::kFrame)
+            {
+                f.run(TwoFlights::kFrame);
+                if (!looked)
+                {
+                    continue;
+                }
+                if (news.look(*f.host.session, *f.host.world, f.network.now))
+                {
+                    CHECK(news.isNews());
+                    told.emplace_back(news.words());
+                }
+                CHECK_FALSE(guests.look(*f.guest.session, *f.guest.world, f.network.now));
+                CHECK(guests.words().empty());
+            }
+        };
+        const auto says = [&](std::string_view words) { return !looked || news.words() == words; };
+        REQUIRE(f.startHost());
+        run(1000);
+        CHECK(says("Waiting for a player"));
+        CHECK_FALSE(news.isNews());
+
+        f.join();
+        run(5000);
+        REQUIRE(f.guest.session->stage() == Session::Stage::Flying);
+        CHECK(says(name + " joined"));
+        run(PlayersNews::kTold);
+        CHECK(says(""));
+
+        f.guest.session->leave();
+        run(1000);
+        CHECK(says(name + " left"));
+        run(PlayersNews::kTold);
+        CHECK(says("Waiting for a player"));
+
+        // Comes again and leaves at once: each is still told, one after the other.
+        f.guest.world = std::make_unique<World>(game().data);
+        f.join();
+        run(1500);
+        REQUIRE(f.guest.session->stage() == Session::Stage::Flying);
+        f.guest.session->leave();
+        run(3000);
+        CHECK(says(name + " left"));
+        run(PlayersNews::kTold);
+        CHECK(says("Waiting for a player"));
+        CHECK(f.hostEnd == sim::FrameEnd::Going);
+        if (looked)
+        {
+            CHECK(told == std::vector<std::string>{name + " joined", name + " left", name + " joined", name + " left"});
+            CHECK(f.host.states.of == alone);
+        }
+        else
+        {
+            alone = f.host.states.of;
+        }
+    }
+
+    // Without a callsign: told all the same, a little later.
+    game().data.callsign = {' ', ' '};
+    const auto flights = std::make_unique<TwoFlights>("MISSION/NC_A2A1.MIS");
+    TwoFlights& f = *flights;
+    PlayersNews news;
+    REQUIRE(f.startHost());
+    f.join();
+    bool told = false;
+    for (int i = 0; i < 400 && !told; ++i)
+    {
+        f.run(TwoFlights::kFrame);
+        told = news.look(*f.host.session, *f.host.world, f.network.now);
+        CHECK((told || news.words() == "Waiting for a player"));
+    }
+    CHECK(told);
+    CHECK(news.words() == "A player joined");
 }
 
 TEST_CASE("net (game): a mission without a place for another player, and a host that is not there")

@@ -102,7 +102,10 @@ it: `network.md`; what the application gives a flight: `app.md` "The start".
 - **Hosting**: this computer's address to be told to the other player (`platform::ownAddresses`' first; "No network"
   when there is only the computer itself), then CHOOSE A MISSION: the missions' page again (`MenuPage::Host`) with only
   those that have a group for another player (`MissionSummary::joinable`), HOST in place of FLY, its own chosen line, and
-  Escape back.
+  Escape back. In place of YOUR FLIGHT the list has PLAYERS: "Together" or "Against each other", by the sides of the
+  player's group and of the other's (`MissionSummary::against`; the other's is the first Su-27 group that waits for a
+  player, the one everybody who joins flies in). The page of one says it whole: "You both fly for Russia", "You fly for
+  Russia, the other player for Ukraine". Of the game's 30 missions for two 23 are together, 7 against each other.
 - **Joining**: the field has the host joined last (`last-host.txt` in the user's folder); JOIN, or Enter in the field,
   works once it is an address (`isNetworkAddress`: four numbers, with or without a port).
 - **While the host is looked for** (up to 30 s) the page says so; Escape, a click or a touch gives up, without an error.

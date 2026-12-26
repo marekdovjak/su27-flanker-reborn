@@ -7,5 +7,6 @@ reborn_add_library(scene
     ModelParts.cpp PictureLooks.h PictureLooks.cpp PoseSmoothing.h PoseSmoothing.cpp GlyphTrace.h GlyphTrace.cpp
     GroundMeshes.h GroundMeshes.cpp CockpitSides.h CockpitSides.cpp OutsideLook.h OutsideLook.cpp
     VirtualStick.h VirtualStick.cpp GamepadControls.h GamepadControls.cpp
-    TouchControls.h TouchControls.cpp TouchLayout.cpp TouchPicture.cpp TouchLettering.h TouchLettering.cpp
+    TouchControls.h TouchControls.cpp TouchLayout.cpp TouchPicture.cpp TouchLettering.h TouchLettering.cpp TouchShapes.h
+    Notice.h Notice.cpp
 )

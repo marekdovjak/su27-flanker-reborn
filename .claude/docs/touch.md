@@ -26,6 +26,8 @@ simulation (`sim.md` "The joystick"), the keys' meaning (`sim.md` "The keys"), t
   readings; the gamepad's too (`gamepad.md`).
 - `src/scene/TouchLayout.cpp` — where each control lies (`TouchLayout`).
 - `src/scene/TouchPicture.cpp` — the shapes drawn, back to front, and the labels' words.
+- `src/scene/TouchShapes.h` — boxes and words made into the painter's shapes (the host's notice in a network game too,
+  `network.md` "Who is there").
 - `src/scene/TouchLettering.h`, `src/scene/TouchLettering.cpp` — the labels' own lettering.
 - `src/render/touch/` — the painter: the shapes drawn by GL over the picture; without GL the Symbian player's own
   `tools/symbian/player/TouchLayer.cpp` (`player.md`).
@@ -137,7 +139,7 @@ blending and the attribute arrays off, as the renderers do.
 
 ### The labels
 
-Capitals, digits and a few signs as strokes, drawn for this project: sharp at any size, and nothing of the game's fonts
+Capitals, digits and signs (those of a callsign among them) as strokes, drawn for this project: sharp at any size, and nothing of the game's fonts
 is needed.
 
 ## A script's fingers

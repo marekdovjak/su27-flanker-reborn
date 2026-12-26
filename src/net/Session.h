@@ -88,6 +88,8 @@ public:
     }
     // The others in the game (a joiner counts the host).
     size_t others() const;
+    // The host's: this player joined, has the whole world and was told to fly.
+    bool flies(uint8_t player) const;
 
     // The first Su-27 group whose first pilot is another player's; false when the mission has none.
     static bool otherPlayersGroup(const data::Mission& mission, data::MissionFlightGroup& group);

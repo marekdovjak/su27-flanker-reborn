@@ -5,14 +5,18 @@
 // keys kept until a step saw them, the lettering and the shapes drawn.
 #include "core/FixedMath.h"
 #include "data/JoystickCalibration.h"
+#include "scene/Notice.h"
 #include "scene/TouchControls.h"
 #include "scene/TouchLettering.h"
 #include "sim/Keys.h"
 
 #include "unit/Test.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
+#include <string>
+#include <string_view>
 
 using namespace reborn;
 using scene::TouchAction;
@@ -177,6 +181,72 @@ TEST_CASE("touch layout: tablets and phones, everything inside, nothing over any
             }
         }
     }
+}
+
+TEST_CASE("notice: over no control and not over the HUD, within the window, to be read")
+{
+    for (const TouchArea& area : kAreas)
+    {
+        CAPTURE(area.width);
+        CAPTURE(area.height);
+        for (const std::string_view words : {"Waiting for a player", "WWWWWWWWWW joined", "I left"})
+        {
+            CAPTURE(std::string(words));
+            Fixture f(area);
+            const scene::TouchLayout& layout = f.controls.layout();
+            if (!area.pocket) // no network game there
+            {
+                const TouchBox box = scene::noticeBox(words, area, &layout);
+                REQUIRE(box.made());
+                CHECK(box.x - box.halfWide >= area.left - kRounding);
+                CHECK(box.y - box.halfHigh >= area.top);
+                for (size_t i = 1; i < scene::kTouchControls; ++i)
+                {
+                    const TouchControl control = static_cast<TouchControl>(i);
+                    if (f.controls.shown(control))
+                    {
+                        CAPTURE(i);
+                        CHECK_FALSE(over(box, f.controls.box(control)));
+                    }
+                }
+                CHECK_FALSE(layout.onHud(box.x + box.halfWide, box.y + box.halfHigh));
+                std::array<scene::TouchShape, 200> shapes{};
+                const size_t count = scene::noticeShapes(words, true, area, &layout, shapes);
+                REQUIRE(count > 1);
+                REQUIRE(count < shapes.size());
+                double highest = area.height;
+                double lowest = 0.0;
+                for (size_t i = 1; i < count; ++i)
+                {
+                    const scene::TouchShape& s = shapes[i];
+                    const double wide = absolute(static_cast<double>(s.alongX)) * static_cast<double>(s.halfLong);
+                    const double high = absolute(static_cast<double>(s.alongY)) * static_cast<double>(s.halfLong);
+                    CHECK(static_cast<double>(s.x) - wide > box.x - box.halfWide);
+                    CHECK(static_cast<double>(s.x) + wide < box.x + box.halfWide);
+                    highest = std::min(highest, static_cast<double>(s.y) - high);
+                    lowest = std::max(lowest, static_cast<double>(s.y) + high);
+                }
+                CHECK(highest > box.y - box.halfHigh);
+                CHECK(lowest < box.y + box.halfHigh);
+                // The capitals of 7 points at the least: the letters of a text of 10.
+                MESSAGE((area.width / area.scale), " x ", (area.height / area.scale), ", ", std::string(words), ": ",
+                        ((lowest - highest) / area.scale), " points high");
+                CHECK((lowest - highest) / area.scale >= 7.0);
+            }
+            // Without the controls: the left upper corner, under the radio's boxes (19 rows of the 480).
+            const TouchBox alone = scene::noticeBox(words, area, nullptr);
+            REQUIRE(alone.made());
+            CHECK(alone.x - alone.halfWide >= area.left);
+            CHECK(alone.y - alone.halfHigh >= area.top);
+            const double picture = std::min(area.width / 640.0, area.height / 480.0);
+            CHECK(alone.y - alone.halfHigh > (area.height - 480.0 * picture) / 2.0 + 19.0 * picture);
+            CHECK(alone.y + alone.halfHigh < area.height * 0.25);
+            CHECK(alone.x + alone.halfWide < area.width * 0.5);
+        }
+    }
+    CHECK_FALSE(scene::noticeBox("", kIpad, nullptr).made());
+    std::array<scene::TouchShape, 4> none{};
+    CHECK(scene::noticeShapes("", false, kIpad, nullptr, none) == 0);
 }
 
 TEST_CASE("touch layout: the right hand has the stick alone, all a turn needs is the left one's")

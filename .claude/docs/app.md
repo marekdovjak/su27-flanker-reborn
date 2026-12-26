@@ -724,7 +724,7 @@ switched <k> times".
 At the end `--capture`'s picture is read back (classic flat: as below; classic smooth: its GL target as shown or its
 frame through the presenter, "Wrote <path>: classic smooth's picture of step <n>, 640 x 480", nothing beside it; the modern picture: drawn again off the window
 at the window's pixel size and read back, "Wrote <path>: the modern picture of step <n>, <w> x <h>", nothing beside
-it), the flight finished (`Flew <file>: FM15, <n> steps`, with the end:
+it; with the touch controls or a network game's notice on: the window's whole picture with them, in every mode), the flight finished (`Flew <file>: FM15, <n> steps`, with the end:
 "the game ended the flight (7)" for Escape or Ctrl+Q; a mission closed or at `--steps` is finished, a track closed
 before its end cut short "the window was closed"), "Ended after <n> pictures", the trace written (its head, then its
 steps: "Wrote <trace>: <n> steps"). Exit codes as headless.

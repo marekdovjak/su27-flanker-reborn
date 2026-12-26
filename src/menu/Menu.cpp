@@ -604,8 +604,10 @@ MenuAction Menu::listPage(ui::Ui& ui, ListPage& page)
     const Box panel{edge(), panelTop(), phone_ ? all : all - kGap - aboutWide, ui.height() - panelTop() - edge()};
     const Box right{panel.right() + kGap, panel.y, aboutWide, panel.h};
     ui.panel(panel);
-    const float side = panel.right() - 120.0f;
-    const float flight = side - 144.0f;
+    // A mission to be hosted says how the players fly in place of the player's flight.
+    const float side = panel.right() - (page.hosts ? 280.0f : 120.0f);
+    const float players = panel.right() - 172.0f;
+    const float flight = side - (page.hosts ? 0.0f : 144.0f);
     const float time = flight - 90.0f;
     const float name = panel.x + kEdge;
     const auto column = [&](std::string_view id, float x, float to, std::string_view text, MissionOrder order)
@@ -624,7 +626,14 @@ MenuAction Menu::listPage(ui::Ui& ui, ListPage& page)
     };
     column("by-name", name, time - 10.0f, "NAME", MissionOrder::Title);
     column("by-time", time, flight - 10.0f, "TIME", MissionOrder::TimeOfDay);
-    ui.label(flight, panel.y + 26.5f, tracks ? "LENGTH" : "YOUR FLIGHT", 13.0f, Weight::Regular, 0.65f);
+    if (page.hosts)
+    {
+        ui.label(players, panel.y + 26.5f, "PLAYERS", 13.0f, Weight::Regular, 0.65f);
+    }
+    else
+    {
+        ui.label(flight, panel.y + 26.5f, tracks ? "LENGTH" : "YOUR FLIGHT", 13.0f, Weight::Regular, 0.65f);
+    }
     ui.label(side, panel.y + 26.5f, "SIDE", 13.0f, Weight::Regular, 0.65f);
 
     constexpr float kRow = 62.0f;
@@ -661,7 +670,11 @@ MenuAction Menu::listPage(ui::Ui& ui, ListPage& page)
         {
             ui.label(time, base, timeOfDay(summary.minuteOfDay()).text(), 18.0f);
             Words<32> text;
-            if (tracks)
+            if (page.hosts)
+            {
+                text.add(summary.against() ? "Against each other" : "Together");
+            }
+            else if (tracks)
             {
                 text.add(duration(summary.trackSteps / 16).text());
             }
@@ -669,7 +682,7 @@ MenuAction Menu::listPage(ui::Ui& ui, ListPage& page)
             {
                 addFlight(text, summary);
             }
-            ui.label(flight, base, text.text(), 18.0f);
+            ui.label(page.hosts ? players : flight, base, text.text(), 18.0f);
             ui.label(side, base, data::missionSideName(summary.side), 18.0f);
         }
         else if (entry.read)
@@ -758,7 +771,19 @@ MenuAction Menu::about(ui::Ui& ui, const Box& box, const ListPage& page)
         Words<128> words;
         words.add(timeOfDay(summary.minuteOfDay()).text()).add(kDot);
         words.add(summary.clouds ? "clouds, " : "clear, ").add(windWords(summary.wind)).add(kDot);
+        if (page.hosts)
+        {
+            addFlight(words, summary);
+            ui.label(x, y, words.text(), 16.0f, Weight::Regular, 0.85f, Align::Left, wide);
+            y += 22.0f;
+            words = {};
+            words.add(summary.against() ? "You fly for " : "You both fly for ");
+        }
         words.add(data::missionSideName(summary.side));
+        if (page.hosts && summary.against())
+        {
+            words.add(", the other player for ").add(data::missionSideName(summary.otherSide));
+        }
         ui.label(x, y, words.text(), 16.0f, Weight::Regular, 0.85f, Align::Left, wide);
         y += 22.0f;
     }
