@@ -24,6 +24,7 @@ namespace
 {
 constexpr const char* kMission = "T_FTOFF.MIS"; // one Su-27, its engines running, at the start of its runway
 constexpr size_t kClockAt = 8;                  // the file's u32: the time of day in 1/16 s
+constexpr size_t kBareKindAt = 17;              // the head's "bare kind" flag: the display aircraft's own paint
 constexpr int64_t kDayMs = 24 * 60 * 60 * 1000;
 
 // The view, in degrees and in parts of the original's distance: from ahead and to the left, low.
@@ -135,7 +136,7 @@ struct LiveBackground::Scene
         {
             return;
         }
-        if (bytes.size() < kClockAt + 4)
+        if (bytes.size() <= kBareKindAt)
         {
             error = path + ": not a mission";
             return;
@@ -146,6 +147,7 @@ struct LiveBackground::Scene
         {
             bytes[kClockAt + i] = static_cast<uint8_t>(clock >> (8 * i));
         }
+        bytes[kBareKindAt] = 0; // the common Su-27: the display one has a flag in its paint
         setup.path = path;
         setup.file = bytes;
         setup.keys = sim::startViewKeys("outside");
@@ -161,6 +163,7 @@ struct LiveBackground::Scene
         }
         else
         {
+            run->world().player.side = 0; // no country's marking on it
             error = pictures->error();
         }
     }

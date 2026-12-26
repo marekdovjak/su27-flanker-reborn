@@ -1017,6 +1017,7 @@ if(REBORN_BUILD_APP)
     set_tests_properties(app-window-start PROPERTIES TIMEOUT 600)
     # The program in its menu, used by a script: flights and back, the mission flown last, one that is gone.
     add_test(NAME app-window-menu COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:reborn>
+      -DCHECK=$<TARGET_FILE:reborn_capture_check>
       "-DGAME=${REBORN_GAME_DIR}" -DOUT=${CMAKE_CURRENT_BINARY_DIR}/menu -DMISSION=T_FREEF.MIS
       -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/MenuFlights.cmake)
     set_tests_properties(app-window-menu PROPERTIES TIMEOUT 600)

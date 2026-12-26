@@ -2,7 +2,7 @@
 # from the list found by the search, a track played, each back in the menu on the line it was started from; their state
 # traces the same byte for byte as flown from the command line, over the live background's scene too. The next start offers the mission flown last; one that
 # is gone is said, one that goes while the menu is open ends its flight with a message.
-#   cmake -DPROGRAM=<reborn> -DGAME=<folder> -DMISSION=<name in MISSION> -DOUT=<folder> -P MenuFlights.cmake
+#   cmake -DPROGRAM=<reborn> -DCHECK=<reborn_capture_check> -DGAME=<folder> -DMISSION=<name in MISSION> -DOUT=<folder> -P MenuFlights.cmake
 cmake_minimum_required(VERSION 3.28)
 
 file(REMOVE_RECURSE "${OUT}")
@@ -30,6 +30,19 @@ function(same a b)
     message(FATAL_ERROR "${a} and ${b} differ: ${first} ${second}")
   endif()
 endfunction()
+
+# The aircraft behind the pages has no country's marking.
+start(0 "wait
+live 14:00
+shot 1600 900 1 mouse ${OUT}/unmarked.bmp
+quit
+")
+execute_process(COMMAND "${CHECK}" --unmarked "${OUT}/unmarked.bmp" RESULT_VARIABLE result OUTPUT_VARIABLE output
+  ERROR_VARIABLE errors TIMEOUT 60)
+message("${output}${errors}")
+if(NOT result EQUAL 0)
+  message(FATAL_ERROR "The menu's aircraft has a country's marking")
+endif()
 
 # Alone, from the command line.
 foreach(flight "--mission;${GAME}/MISSION/${MISSION};mission" "--play;${GAME}/MISSION/AIR1.TRK;track")

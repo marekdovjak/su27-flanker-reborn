@@ -114,6 +114,11 @@ it: `network.md`; what the application gives a flight: `app.md` "The start".
 player's Su-27 on its runway, drawn by the modern renderer from the outside view, at the device's time of day. The
 simulation runs, so what turns there turns. Nobody hears it, nothing of it is written, no 2D is drawn over it.
 
+**The aircraft** has no country's marking (Marek, 2026-12-26). The mission's own is the display Su-27 (the head's "bare
+kind" flag, `sim.md`), white, blue and red with a flag in the model's own paint. So the flag is cleared in the mission's
+bytes in memory, which gives the common Su-27, and its side is 0 once it is loaded, whose markings are none (`scene.md`
+"The model's state words", words 10 and 11). A flight of the same mission stays the game's.
+
 - **Loaded on a thread of its own** with its own files, 80 to 130 ms on the development PC; till then, and whenever it
   is not to be had (logged), the calm picture is there: a sky, hills and the ground, drawn by `Menu::background`. The
   scene fades in over it once the ground around the aircraft is made (0.7 s after the loading). Its models are made at the first picture, 110 to 270 ms once.
@@ -204,7 +209,7 @@ Past its last line the program ends with 0. A line that cannot be done is logged
 ## Tests
 
 `menu: ...` in `reborn_unit_tests`: every page's actions, a recording deleted only after the question, the line kept, messages, a network game hosted and joined, each page inside its window at six
-sizes and on two phones. `app-window-menu`: the first flight, the same mission from the list and a track played, their traces the same
+sizes and on two phones. `app-window-menu`: the live background's aircraft without a marking; the first flight, the same mission from the list and a track played, their traces the same
 byte for byte as from the command line, with the live background before and between them; CONTINUE at the next start; a mission gone before the start, gone while the
 menu is open, damaged; with `record = on` a flight recorded, watched, one of two recordings deleted; settings changed on each page,
 the other lines of `reborn.ini` the same byte for byte, the next flight in the picture chosen, the defaults back.

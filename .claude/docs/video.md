@@ -124,4 +124,4 @@ device of that size without its safe edges:
 
 `menu` is the start menu before any flight: `reborn --game <folder> --user <an empty folder> --hidden-window
 --menu-script <file>`, the script's lines `wait`, `live 14:00`, `shot 1600 900 1 mouse <file.bmp>`, `quit` (`menu.md`).
-The flag on this aircraft's fins is the model's own paint, not a side's marking: `--side-marks colours` leaves it.
+Its aircraft has no country's marking (`menu.md` "The live background").

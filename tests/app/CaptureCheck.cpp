@@ -6,6 +6,7 @@
 //   reborn_capture_check --frame <frame.bmp> <capture.bmp>
 //   reborn_capture_check --near <one.png> <other.png>
 //   reborn_capture_check --report <modern.png> <width> <height> <classic.png> <frame.bmp>
+//   reborn_capture_check --unmarked <menu.bmp>
 // Its own readers, independent of the program's writers: the BMP a 24-bit BI_RGB file, the bottom row first; the PNG
 // 8-bit RGB in stored deflate blocks (what the program writes), its CRCs and Adler-32 checked.
 #define _CRT_SECURE_NO_WARNINGS // std::fopen, as the other platforms have it
@@ -303,8 +304,46 @@ int checkNear(const std::string& one, const std::string& other)
     return most <= kNear && differ <= kNearPixels ? 0 : 1;
 }
 
+// The menu's aircraft without a country's marking: next to no pure blue, which every marking of the Su-27 has (the
+// flag's stripe, the one colour, the display aircraft's paint; .claude/docs/menu.md "The live background").
+int checkUnmarked(const char* path)
+{
+    constexpr size_t kMostBlue = 20; // the smallest marking has over 200 pixels at 1600 x 900, the pilot none so bright
+    const std::optional<std::vector<uint8_t>> file = readFile(path);
+    if (!file || file->size() < 54 || (*file)[0] != 'B' || (*file)[1] != 'M' || get16(*file, 28) != 24)
+    {
+        std::fprintf(stderr, "%s: not a BMP of 24 bits\n", path);
+        return 1;
+    }
+    const std::vector<uint8_t>& b = *file;
+    const size_t start = get32(b, 10);
+    const size_t width = get32(b, 18);
+    const size_t height = get32(b, 22);
+    const size_t stride = (width * 3 + 3) / 4 * 4;
+    if (width == 0 || width > 16384 || height == 0 || height > 16384 || b.size() < start + stride * height)
+    {
+        std::fprintf(stderr, "%s: cut short\n", path);
+        return 1;
+    }
+    size_t blue = 0;
+    for (size_t y = 0; y < height; ++y)
+    {
+        for (size_t x = 0; x < width; ++x)
+        {
+            const size_t at = start + y * stride + x * 3;
+            blue += b[at] >= 160 && b[at + 1] < 48 && b[at + 2] < 48 ? 1 : 0;
+        }
+    }
+    std::printf("%zu pixels of a marking's blue\n", blue);
+    return blue <= kMostBlue ? 0 : 1;
+}
+
 int main(int argc, char** argv)
 {
+    if (argc == 3 && std::string(argv[1]) == "--unmarked")
+    {
+        return checkUnmarked(argv[2]);
+    }
     if (argc == 4 && std::string(argv[1]) == "--near")
     {
         return checkNear(argv[2], argv[3]);
@@ -318,7 +357,8 @@ int main(int argc, char** argv)
         std::fprintf(stderr, "Usage: reborn_capture_check <game folder> <SWnn.IMG or SU27.PCX> <capture.bmp>\n"
                              "       reborn_capture_check --frame <frame.bmp> <capture.bmp>\n"
                              "       reborn_capture_check --report <modern.png> <width> <height> <classic.png> "
-                             "<frame.bmp>\n");
+                             "<frame.bmp>\n"
+                             "       reborn_capture_check --unmarked <menu.bmp>\n");
         return 2;
     }
     const std::string game = argv[1];

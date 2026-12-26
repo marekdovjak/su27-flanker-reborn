@@ -194,7 +194,7 @@ and ends in it, the settings are changed there, and the docs agree with the code
     time is the device's own and goes on. Not Marek's words but the plan's, to be changed for a better reason:
     - *The scene*: `MISSION/T_FTOFF.MIS` from the player's files, the outside view at heading -72, pitch -12, distance
       59 %, the modern picture; the view's axis moved right (`ModernCamera`, its centre), nothing stretched. The
-      mission's clock (offset 8 of the head, 1/16 s since midnight) set in memory only; the player's file is never
+      mission's clock (offset 8 of the head, 1/16 s since midnight) set in memory only, its aircraft the common Su-27 without a marking (`menu.md`); the player's file is never
       written.
     - *It comes in*: the menu shows at once with today's calm background, the scene fades in when loaded. The calm one
       stays for a mission missing, a scene that does not load, and a slow device. The other pages have the same scene,
