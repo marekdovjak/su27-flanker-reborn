@@ -206,7 +206,8 @@ reliable when asked; then the changes are cleared. A state is that byte and the 
   target not known yet is none, and the weapon flies straight on until its next state; one that needs its owner's radar
   is lost without an owner.
 
-The fields of each class: the code's (`net`), each read back in a test.
+The fields of each class: the code's (`net`), each written and read by the original's own routines too (the tests).
+A SAM site as such is never sent, its radars and launchers are; the original makes none from a state either.
 
 ### What is not believed
 
@@ -330,7 +331,9 @@ What the systems do:
 - `tests/tools/NetworkFlights.cmake` (`app-window-network`, with the game): two programs, the host at 127.0.0.1 and one
   who joins at 127.0.0.2 (on a Mac, which has 127.0.0.1 alone, at the same address), both hidden: the one leaves and the host flies on; the host leaves and the other is told and
   ends; both flights recorded, each track played without a window to its end.
-- `tests/unit/fsimcode/NetworkOriginalTests.cpp` (Windows x86, with the game): an aircraft's state written, read and
-  flown on by the original's routines and by this code, the same bytes and numbers.
+- `tests/unit/fsimcode/NetworkOriginalTests.cpp` (Windows x86, with the game): the states of every class (an aircraft, the
+  ground units, a shell, a falling and a guided weapon, an effect, the ejection seat) written and read, whole and in
+  parts, by the original's routines and by this code: the same bytes, the same fields, the same types refused; an
+  aircraft flown on by them.
 - `tests/net/SocketTests.cpp` (`net-socket`, with the app): the platform's sockets at 127.0.0.1 and the transport over
   them; nothing leaves the computer.
