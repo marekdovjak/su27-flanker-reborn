@@ -26,6 +26,9 @@ struct TouchArea
     double top = 0.0;
     double right = 0.0;
     double bottom = 0.0;
+    // A small phone with the 4:3 picture in its middle and black bars beside it (the Symbian phones' 640 x 360 on four
+    // inches): fewer and larger controls, what fits into the bars there.
+    bool pocket = false;
 
     bool operator==(const TouchArea&) const = default;
 };
@@ -108,8 +111,9 @@ struct TouchBox
     bool contains(double px, double py, double margin) const;
 };
 
-// The places of the controls in a window. A tablet's or a phone's by the window's shorter side in points; everything
-// in layout units, which are points made smaller where the window is too small for the layout.
+// The places of the controls in a window. A tablet's or a phone's by the window's shorter side in points, or a small
+// phone's where the area says so; everything in layout units, which are points made smaller where the window is too
+// small for the layout.
 class TouchLayout
 {
 public:
@@ -121,6 +125,11 @@ public:
     bool phone() const
     {
         return phone_;
+    }
+    // The first of the aircraft's systems a phone's menu holds, with all after it up to the EOS.
+    TouchControl firstInMenu() const
+    {
+        return area_.pocket ? TouchControl::Flaps : TouchControl::WheelBrakes;
     }
     // The pixels of a layout unit.
     double unit() const
@@ -151,6 +160,7 @@ private:
     void overHud(double wide, double high, double pitchAcross, double pitchDown);
     void tablet(double wide, double high);
     void handheld(double wide, double high);
+    void pocket(double wide, double high);
 
     TouchArea area_;
     bool phone_ = false;

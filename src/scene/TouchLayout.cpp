@@ -13,6 +13,8 @@ constexpr double kTabletWide = 1080.0;
 constexpr double kTabletHigh = 820.0;
 constexpr double kPhoneWide = 760.0;
 constexpr double kPhoneHigh = 390.0;
+constexpr double kPocketWide = 640.0;
+constexpr double kPocketHigh = 360.0;
 
 constexpr TouchControl kMenuItems[] = {TouchControl::EndFlight, TouchControl::Picture, TouchControl::Sound,
                                        TouchControl::Time,      TouchControl::Jammer,  TouchControl::Eject};
@@ -23,6 +25,11 @@ constexpr TouchControl kSystemsRight[] = {TouchControl::HideSystems, TouchContro
                                           TouchControl::AirBrake};
 constexpr TouchControl kSystemsPhone[] = {TouchControl::WheelBrakes, TouchControl::Autopilot, TouchControl::Radar,
                                           TouchControl::Eos};
+// The small phone's menu: no other picture and no sound there.
+constexpr TouchControl kMenuPocket[] = {TouchControl::EndFlight, TouchControl::Time, TouchControl::Jammer,
+                                        TouchControl::Eject};
+constexpr TouchControl kSystemsPocket[] = {TouchControl::Flaps, TouchControl::AirBrake, TouchControl::WheelBrakes};
+constexpr TouchControl kSensorsPocket[] = {TouchControl::Autopilot, TouchControl::Radar, TouchControl::Eos};
 constexpr TouchControl kMasterModes[] = {TouchControl::Navigation, TouchControl::LongRange, TouchControl::CloseCombat,
                                          TouchControl::Ground,     TouchControl::Boresight, TouchControl::Helmet};
 constexpr TouchControl kViewsLeft[] = {TouchControl::ViewCockpit, TouchControl::ViewOutside, TouchControl::ViewTower,
@@ -111,9 +118,11 @@ void TouchLayout::set(const TouchArea& area)
     const double wide = (area.width - area.left - area.right) / scale;
     const double high = area.height / scale;
     const double shorter = area.width < area.height ? area.width / scale : high;
-    phone_ = shorter < kPhoneBelow;
-    double smaller = atMost(phone_ ? high / kPhoneHigh : high / kTabletHigh, 1.0);
-    smaller = atMost(smaller, wide / (phone_ ? kPhoneWide : kTabletWide));
+    phone_ = area.pocket || shorter < kPhoneBelow;
+    const double leastWide = area.pocket ? kPocketWide : phone_ ? kPhoneWide : kTabletWide;
+    const double leastHigh = area.pocket ? kPocketHigh : phone_ ? kPhoneHigh : kTabletHigh;
+    double smaller = atMost(high / leastHigh, 1.0);
+    smaller = atMost(smaller, wide / leastWide);
     unit_ = scale * atLeast(smaller, 0.1);
     // The cockpit's picture stands in the window's middle, as large as it fits.
     const double picture = atMost(area.width / kPictureWide, area.height / kPictureHigh);
@@ -121,7 +130,11 @@ void TouchLayout::set(const TouchArea& area)
             kGlassHalfWide * picture, kGlassHalfHigh * picture, 0.0};
     const double across = area.width / unit_;
     const double down = area.height / unit_;
-    if (phone_)
+    if (area.pocket)
+    {
+        pocket(across, down);
+    }
+    else if (phone_)
     {
         handheld(across, down);
     }
@@ -220,6 +233,48 @@ void TouchLayout::handheld(double wide, double high)
     column(kSystemsPhone, 4, left + kWide + 4.0, list, kWide, 34.0, 38.0);
     column(kViewsLeft, 5, right - 2.0 * kWide - 4.0, list, kWide, 34.0, 38.0);
     column(kViewsRight, 5, right - kWide, list, kWide, 34.0, 38.0);
+}
+
+// The 4:3 picture leaves a bar at each side: the throttle and what is reached at the edges lie in them, the weapons'
+// buttons and the stick over the picture's lower corners (the cockpit's panel, not its HUD).
+void TouchLayout::pocket(double wide, double high)
+{
+    constexpr double kEdge = 4.0;
+    constexpr double kBar = 72.0; // a bar's buttons across: 80 less the edges
+    const auto inBar = [&](TouchControl control, double x, double top, double down)
+    { place(control, x + kBar / 2.0, top + down / 2.0, kBar / 2.0, down / 2.0, 9.0); };
+
+    inBar(TouchControl::Menu, kEdge, 6.0, 42.0);
+    inBar(TouchControl::Gear, kEdge, 54.0, 42.0);
+    inBar(TouchControl::Gun, kEdge, 102.0, 42.0);
+    place(TouchControl::Throttle, kEdge + kBar / 2.0, high - 105.0, kBar / 2.0 - 6.0, 101.0, 12.0);
+    const double right = wide - kEdge;
+    inBar(TouchControl::View, right - kBar, 6.0, 48.0);
+    inBar(TouchControl::Pause, right - kBar, 60.0, 48.0);
+    inBar(TouchControl::Modes, right - kBar, 114.0, 48.0);
+
+    place(TouchControl::Stick, right - 80.0, high - 84.0, 80.0, 80.0, 80.0);
+
+    place(TouchControl::Fire, 128.0, high - 128.0, 38.0, 38.0, 38.0);
+    place(TouchControl::Weapon, 114.0, high - 200.0, 28.0, 28.0, 28.0);
+    place(TouchControl::Decoys, 176.0, high - 202.0, 28.0, 28.0, 28.0);
+    place(TouchControl::Lock, 198.0, high - 122.0, 28.0, 28.0, 28.0);
+    place(TouchControl::Target, 258.0, high - 128.0, 28.0, 28.0, 28.0);
+    place(TouchControl::Rudder, 170.0, high - 32.0, 84.0, 22.0, 22.0);
+
+    // The lists beside the bars.
+    overHud(100.0, 48.0, 106.0, 54.0);
+    constexpr double kWide = 112.0;
+    constexpr double kHigh = 46.0;
+    constexpr double kPitch = 52.0;
+    constexpr double kTop = 8.0;
+    const double first = kEdge + kBar + 10.0;
+    column(kMenuPocket, 4, first, kTop, kWide, kHigh, kPitch);
+    column(kSystemsPocket, 3, first + kWide + 4.0, kTop, kWide, kHigh, kPitch);
+    column(kSensorsPocket, 3, first + 2.0 * (kWide + 4.0), kTop, kWide, kHigh, kPitch);
+    const double last = right - kBar - 10.0;
+    column(kViewsLeft, 5, last - 2.0 * kWide - 4.0, kTop, kWide, kHigh, kPitch);
+    column(kViewsRight, 5, last - kWide, kTop, kWide, kHigh, kPitch);
 }
 
 } // namespace reborn::scene

@@ -280,9 +280,11 @@ with M8.
   budget's flights alone (`REBORN_FLIGHTS=- REBORN_PICTURES=0`) with a quiet time longer than the run (420 s on the
   808, under 250 s each build), under another NAME so the full run's results stay. Ends with 1 unless every flight of every build ran and equals its reference, every picture the base's, and
   every budget flight played to its end.
-- **The demo-track player** (`tools/symbian/player/`, `player.md`; UIDs 0xE527000E for A, 0xE527000F for B): the
+- **The player** (`tools/symbian/player/`, `player.md`; UIDs 0xE527000E for A, 0xE527000F for B): the
   Symbian part (`PlayerSymbian.cpp`: the window, the flight's thread, the exit keys) and the portable part
-  (`PlayerRun.cpp`), joined by `PlayerBridge.h` as the headless program's are. `tools/symbian/player/run-player.sh
+  (`PlayerRun.cpp`, the flown mission's controls beside it), joined by `PlayerBridge.h` as the headless program's are;
+  the portable part is also in `reborn_unit_tests` on the desktop. `run-flight.sh <gcc14|clang>` there flies a mission in
+  EKA2L1 and replays it on the PC; `tools/symbian/touch/build-clang.sh` builds the fingers' test (UID 0xE5270010). `tools/symbian/player/run-player.sh
   <gcc14|clang>` (in WSL, `REBORN_GAME_DIR`) runs it twice in EKA2L1: the screen at a held step against
   `reborn-headless`'s frame of that step scaled the same way (`compare-screen.py`), and the pace (reported only:
   EKA2L1 is slower than a phone). **Verified** 2026-12-21: both builds' screens equal the PC's frame at step 400 (no
@@ -432,6 +434,12 @@ the single PNGs). The files are committed, a build only takes them:
 | Windows | `src/app/windows/reborn.ico`, rounded corners | the resource compiler (`reborn.rc`) |
 | macOS | `src/app/macos/reborn.icns`, on Apple's grid with its shadow | copied into the bundle's `Resources`, `CFBundleIconFile` |
 | iPadOS, iOS | `src/app/ios/Assets.xcassets`, a full square without transparency, a second one for the dark look | Xcode's `actool` after the link, `CFBundleIcons` |
+
+| Symbian | `tools/symbian/player/icon.svg`, rounded corners | `symbian package` puts it into a MIF beside the program (`symbian.toml` `icon`); compiler B's package only |
+
+Symbian takes a vector drawing, so the generator traces the model's picture: 22 shades, each region a path of one
+colour with a thin line of its own round it, over the whole outline, the sky in 32 bands; no gradients and no pictures,
+which not every SVG Tiny player draws.
 
 The system cuts the corners of the iPad's: the aircraft keeps so far from them that its nose stays whole.
 

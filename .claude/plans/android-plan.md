@@ -11,9 +11,9 @@ what is done gets one or two lines here.
 ## Status
 _Last updated: 2026-12-26_
 
-- Not started. **Looked at on Marek's notebook**: Android's SDK (platforms 29, 36, 37; build tools to 37.0.0), the
-  emulator with the processor's acceleration, a virtual Pixel 7 with Android 15 (x86-64), Java 21. **Missing: the NDK**
-  (the C++ compiler); the setup in Visual Studio is for C#, which needs none.
+- Steps 1 and 2 begun 2026-12-26; step 3 waits until M10 is in `main` (both change `platform` and the app). **Looked at on Marek's notebook**: Android's SDK (platforms 29, 36, 37; build tools to 37.0.0), the
+  emulator with the processor's acceleration, a virtual Pixel 7 with Android 15 (x86-64), Java 21, and since
+  2026-12-26 the NDK, release 30 (Clang 21; a small C++20 program built by it for ARM 64 and x86-64, not run yet).
 - **Known from SDL 3.4.22's source**: it builds an `.apk` by CMake alone, without Gradle (for its own tests, one
   processor a package); its dialogs on Android open files but no folder.
 
@@ -26,8 +26,7 @@ _Last updated: 2026-12-26_
 
 ## Steps
 
-1. **The NDK** (Marek's yes to the download: release 30, 728 MB, from `dl.google.com`), in the user's own folder; SDL's
-   CMake functions tried with one of SDL's own tests in the emulator. If they do not carry this program, the package is
+1. **The first package**: the NDK is there; SDL's CMake functions tried with one of SDL's own tests in the emulator. If they do not carry this program, the package is
    put together by the SDK's tools directly (`aapt2`, `d8`, `zipalign`, `apksigner`); Gradle only if neither does (a
    download of its own to ask for). *Check*: SDL's test draws in the emulator.
 2. **The portable libraries and their tests** for Android (x86-64 for the emulator, ARM 64 for devices), warnings as
@@ -59,7 +58,6 @@ _Last updated: 2026-12-26_
 
 ## Open for Marek
 
-- The download of step 1.
 - **The mission editor on an Android tablet**: decided so far for Windows, the Mac and the iPad only. Recommended: on the
   tablet as well, since it is made for fingers and is the same code; never on the phone.
 - The tablet's type and its Android's version, for step 8.

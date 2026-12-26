@@ -528,7 +528,8 @@ breakpoints, from the console; Carbide is not needed.
   CMakePresets.json. Drive E: (`REBORN_EMU_PUT_E`, `REBORN_EMU_GET_E`, `REBORN_EMU_UNTIL_E`): a local
   folder copied onto it before the run, a folder of it copied out after, and the run ended (TERM, then KILL to what
   is left) as soon as a file of it holds a given line, so a program that writes its report's last line need not wait
-  for SECONDS.
+  for SECONDS. At that line the screen can be captured, a finger's gestures played (`REBORN_EMU_GESTURES`; EKA2L1 0.1.0
+  takes a press and a letting go, no move, no second finger, no keys) and a tap made.
 - **What runs** (E7 firmware, A and B): the probe, every must-match value equal to the PC and the phones, and the
   timer (deadlines 5.000 s); its division-by-zero panics come without the category. The budget program, the same
   checksums; it reports 2.5 to 3 us per body and 256 MB of RAM, all free, and gives a thread 4 MB and 16 MB stacks

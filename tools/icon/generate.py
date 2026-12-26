@@ -4,7 +4,7 @@
     python tools/icon/generate.py [--preview FOLDER]
 
 Writes src/app/windows/reborn.ico, src/app/macos/reborn.icns and the pictures of
-src/app/ios/Assets.xcassets/AppIcon.appiconset. The model is drawn once and scaled to every size by a browser without a window
+src/app/ios/Assets.xcassets/AppIcon.appiconset, and tools/symbian/player/icon.svg. The model is drawn once and scaled to every size by a browser without a window
 (Edge or Chrome; REBORN_BROWSER names another), so nothing else is needed. --preview also writes the single PNGs.
 Run it by hand after a change of the drawing; the icons are committed, a build only copies them.
 """
@@ -12,6 +12,7 @@ import base64, json, os, re, struct, subprocess, sys, tempfile, zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = os.path.join(HERE, "..", "..", "src", "app")
+SYMBIAN = os.path.join(HERE, "..", "symbian", "player", "icon.svg")
 
 # The shapes: the iPad's fills the square (the system rounds it); the Mac's stands on Apple's grid with a shadow;
 # Windows' fills the square with its corners rounded.
@@ -37,6 +38,13 @@ function picture(size, sky) {
   return canvas;
 }
 function draw(kind, size) {
+  if (kind === 'shape') { // the aircraft alone, every pixel one of the drawing's own (no smoothed edges), to be traced
+    const canvas = document.createElement('canvas'); canvas.width = canvas.height = size;
+    const c = canvas.getContext('2d'), k = 0.78 * size / Math.max(aircraft.width, aircraft.height);
+    const w = aircraft.width * k, h = aircraft.height * k; c.imageSmoothingEnabled = false;
+    c.drawImage(aircraft.canvas, aircraft.x, aircraft.y, aircraft.width, aircraft.height, (size - w) / 2, (size - h) / 2, w, h);
+    return canvas;
+  }
   if (kind === 'ios' || kind === 'iosdark') return picture(size, kind === 'ios' ? SKY.day : SKY.night);
   const canvas = document.createElement('canvas'); canvas.width = canvas.height = size;
   const c = canvas.getContext('2d'), u = size / 1024;
@@ -131,6 +139,158 @@ def icns(pictures):
     return b"icns" + struct.pack(">I", 8 + len(body)) + body
 
 
+# Symbian's icon: an SVG in the plainest form its phones draw (paths of one colour, no gradients, no pictures).
+SHAPE = 1024        # the pixels the aircraft is traced from
+VIEW = 128          # the SVG's own units
+COLOURS = 22        # the aircraft's shades
+BANDS = 32          # the sky's
+SKY = ((0x1f, 0x7f, 0xcb), (0xa8, 0xd4, 0xf0))
+
+
+def shades(colours):
+    """The colours of the aircraft's pixels as COLOURS ones: the colours' box halved at its longest side's middle."""
+    boxes = [list(colours.items())]
+    while len(boxes) < COLOURS:
+        def spread(box):
+            return max((max(c[k] for c, _ in box) - min(c[k] for c, _ in box), k) for k in range(3))
+        box = max(boxes, key=lambda b: spread(b)[0])
+        longest, k = spread(box)
+        if longest == 0:
+            break
+        middle = (max(c[k] for c, _ in box) + min(c[k] for c, _ in box)) / 2
+        boxes.remove(box)
+        boxes += [[e for e in box if e[0][k] <= middle], [e for e in box if e[0][k] > middle]]
+    of = {}
+    for box in boxes:
+        count = sum(n for _, n in box)
+        mean = tuple(round(sum(c[k] * n for c, n in box) / count) for k in range(3))
+        of.update((c, mean) for c, _ in box)
+    return of
+
+
+def regions(label, least=24):
+    """The pixels of one colour that touch, each region smaller than `least` given to the neighbour it touches most, in
+    a few rounds (two small ones side by side could swap for ever); what stays small is left to the outline below."""
+    for _ in range(5):
+        seen, found = {}, []
+        for start in label:
+            if start in seen:
+                continue
+            colour, todo, body, edge = label[start], [start], [], {}
+            seen[start] = True
+            while todo:
+                x, y = todo.pop()
+                body.append((x, y))
+                for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                    if q not in label:
+                        continue
+                    if label[q] != colour:
+                        edge[label[q]] = edge.get(label[q], 0) + 1
+                    elif q not in seen:
+                        seen[q] = True
+                        todo.append(q)
+            found.append((colour, body, edge))
+        for colour, body, edge in found:
+            if len(body) < least and edge:
+                label.update(dict.fromkeys(body, max(edge, key=edge.get)))
+    return [(colour, set(body)) for colour, body, _ in found if len(body) >= least]
+
+
+def outlines(body):
+    """The region's outlines on the pixels' corners, its inside on the right; thinned to within a pixel or so."""
+    follow = {}
+    for x, y in body:
+        for inside, a, b in (((x, y - 1), (x, y), (x + 1, y)), ((x + 1, y), (x + 1, y), (x + 1, y + 1)),
+                             ((x, y + 1), (x + 1, y + 1), (x, y + 1)), ((x - 1, y), (x, y + 1), (x, y))):
+            if inside not in body:
+                follow.setdefault(a, []).append(b)
+    loops = []
+    while follow:
+        start = at = next(iter(follow))
+        loop = []
+        while True:
+            loop.append(at)
+            ways = follow[at]
+            to = ways.pop()
+            if not ways:
+                del follow[at]
+            at = to
+            if at == start:
+                break
+        far = max(range(len(loop)), key=lambda i: (loop[i][0] - start[0]) ** 2 + (loop[i][1] - start[1]) ** 2)
+        thin = thinned(loop[:far + 1])[:-1] + thinned(loop[far:] + [start])[:-1]
+        if len(thin) > 2:
+            loops.append(thin)
+    return loops
+
+
+def thinned(line, within=1.3):
+    keep, todo = {0, len(line) - 1}, [(0, len(line) - 1)]
+    while todo:
+        a, b = todo.pop()
+        (ax, ay), (bx, by) = line[a], line[b]
+        length = ((bx - ax) ** 2 + (by - ay) ** 2) ** 0.5 or 1
+        most, at = 0, a
+        for i in range(a + 1, b):
+            away = abs((bx - ax) * (line[i][1] - ay) - (by - ay) * (line[i][0] - ax)) / length
+            if away > most:
+                most, at = away, i
+        if most > within:
+            keep.add(at)
+            todo += [(a, at), (at, b)]
+    return [line[i] for i in sorted(keep)]
+
+
+def svg(raw):
+    label = {}
+    count = {}
+    for at in range(SHAPE * SHAPE):
+        r, g, b, a = raw[4 * at:4 * at + 4]
+        if a > 127:
+            label[at % SHAPE, at // SHAPE] = (r, g, b)
+            count[r, g, b] = count.get((r, g, b), 0) + 1
+    of = shades(count)
+    label = {p: of[c] for p, c in label.items()}
+
+    def path(loops):
+        return "".join("M" + "L".join(f"{x * VIEW / SHAPE:.2f} {y * VIEW / SHAPE:.2f}" for x, y in loop) + "Z"
+                       for loop in loops)
+
+    def colour(c):
+        return "#%02x%02x%02x" % c
+    lines = ['<?xml version="1.0" encoding="UTF-8"?>',
+             "<!-- Written by tools/icon/generate.py from the project's own model; not to be edited. -->",
+             f'<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 {VIEW} {VIEW}">']
+    # The sky: each band from its top down to the bottom, over the one before, so no seam shows; the corners round.
+    edge, radius = 2, 30
+    low, high = edge, VIEW - edge
+
+    def inset(y):
+        away = max(low + radius - y, y - (high - radius), 0)
+        return radius - max(radius * radius - away * away, 0) ** 0.5
+    for band in range(BANDS):
+        top = low + (high - low) * band / BANDS
+        rows = [top] + [y / 2 for y in range(2 * low, 2 * high + 1)
+                        if y / 2 > top and (y / 2 < low + radius or y / 2 > high - radius)]
+        if top < high - radius:
+            rows = sorted(set(rows + [max(top, low + radius), high - radius]))
+        left = [(low + inset(y), y) for y in rows]
+        right = [(high - inset(y), y) for y in reversed(rows)]
+        k = band / (BANDS - 1)
+        shade = tuple(round(a + (b - a) * k) for a, b in zip(*SKY))
+        points = "L".join(f"{x:.1f} {y:.1f}" for x, y in left + right)
+        lines.append(f'<path fill="{colour(shade)}" d="M{points}Z"/>')
+    # The aircraft: its whole outline under its regions, each a little wider than itself, so no seam shows either.
+    parts = regions(label)
+    common = max(count.items(), key=lambda e: e[1])[0]
+    lines.append(f'<path fill="{colour(of[common])}" fill-rule="evenodd" d="{path(outlines(set(label)))}"/>')
+    for shade, body in sorted(parts, key=lambda e: -len(e[1])):
+        c = colour(shade)
+        lines.append(f'<path fill="{c}" stroke="{c}" stroke-width="0.3" fill-rule="evenodd" d="{path(outlines(body))}"/>')
+    lines.append("</svg>")
+    return ("\n".join(lines) + "\n").encode("ascii")
+
+
 def write(path, data):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "wb") as f:
@@ -140,13 +300,14 @@ def write(path, data):
 
 def main():
     jobs = [["windows", s] for s in WINDOWS] + [["mac", s] for s in sorted(set(MAC.values()))] \
-        + [["ios", 1024], ["iosdark", 1024]]
+        + [["ios", 1024], ["iosdark", 1024], ["shape", SHAPE]]
     pictures = render(jobs)
     write(os.path.join(APP, "windows", "reborn.ico"), ico(pictures))
     write(os.path.join(APP, "macos", "reborn.icns"), icns(pictures))
     for kind, name in (("ios", "icon-1024.png"), ("iosdark", "icon-1024-dark.png")):
         write(os.path.join(APP, "ios", "Assets.xcassets", "AppIcon.appiconset", name),
               opaque_png(pictures[f"{kind}1024raw"], 1024))
+    write(SYMBIAN, svg(pictures[f"shape{SHAPE}raw"]))
     if len(sys.argv) == 3 and sys.argv[1] == "--preview":
         for name, data in pictures.items():
             if not name.endswith("raw"):
