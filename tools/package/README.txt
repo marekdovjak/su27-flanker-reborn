@@ -13,8 +13,8 @@ does; no code and no file of the original is in it. It is free, under the MIT
 License (LICENSE.txt), and not affiliated with the original game's makers or
 rights holders.
 
-A window asks for a mission or a track, and you fly it. There is no menu yet
-(see "What is not there yet").
+A window asks for a mission or a track, and you fly it, alone or with others on
+your home network. There is no menu yet (see "What is not there yet").
 
 
 What you need
@@ -57,9 +57,9 @@ How to start
 @if mac
    macOS may ask whether the program may read that folder: allow it.
 @end
-4. Choose what to fly: a mission (.MIS), which you fly yourself, or a track
-   (.TRK), a recorded flight that you watch. The game's own are in its folder
-   MISSION.
+4. Choose "Fly alone" (or see "With others"), then what to fly: a mission
+   (.MIS), which you fly yourself, or a track (.TRK), a recorded flight that
+   you watch. The game's own are in its folder MISSION.
 @if windows
 5. After the flight you choose again. Cancel ends the program.
 @end
@@ -67,6 +67,32 @@ How to start
 5. After the flight you choose again. Cancel ends the program, and so does
    Command+Q during a flight.
 @end
+
+
+With others
+-----------
+
+Several players fly one mission over their home network, on Windows and Macs
+alike. Each has this program and a game folder of its own.
+
+1. One player, the host, chooses "Host a game" and a mission made for more
+   players: the game's NC_ missions are flown together, the NO_ ones against
+   each other.
+2. The others type the address that the host's first window shows ("The others
+   join this one at") and choose "Join". They may come at any time.
+@if windows
+3. The first time, Windows asks whether the program may use the network. Allow
+   it for the kind of network yours is: Windows often calls a home Wi-Fi
+   "public". Without it nobody can join your game.
+@end
+@if mac
+3. The first time, macOS may ask whether the program may find devices on your
+   network: allow it.
+@end
+
+There is no pause and no faster time then, also with the window behind another.
+When the host leaves, the flight ends for everybody. A player of the original
+game can join or host as well (its network game over TCP/IP).
 
 
 Keys
@@ -213,7 +239,7 @@ What is not there yet
 ---------------------
 
 - The original's menu, its mission editor and its debriefing screen.
-- The network game.
+- The network game over the internet; only a home network is tried.
 - The original's videos and its help.
 
 

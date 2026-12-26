@@ -6,6 +6,12 @@
 #   cmake -DPROGRAM=<reborn> -DGAME=<folder> -DOUT=<folder> -P NetworkFlights.cmake
 cmake_minimum_required(VERSION 3.28)
 
+# macOS has 127.0.0.1 alone: there the one who joins finds the game's port taken and takes another.
+set(guestAddress 127.0.0.2)
+if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Darwin")
+  set(guestAddress 127.0.0.1)
+endif()
+
 file(REMOVE_RECURSE "${OUT}")
 file(MAKE_DIRECTORY "${OUT}/host" "${OUT}/guest")
 
@@ -23,7 +29,7 @@ function(fly mission hostFrames guestFrames)
       --callsign ALPHA --net-address 127.0.0.1 --hidden-window --sound off --view outside --frames ${hostFrames}
       ${hostRecord}
     COMMAND "${PROGRAM}" --game "${GAME}" --user "${OUT}/guest" --join 127.0.0.1
-      --callsign BRAVO --net-address 127.0.0.2 --hidden-window --sound off --view outside --frames ${guestFrames}
+      --callsign BRAVO --net-address ${guestAddress} --hidden-window --sound off --view outside --frames ${guestFrames}
       ${guestRecord}
     RESULTS_VARIABLE results OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 120)
   message("${output}${errors}")

@@ -8,11 +8,12 @@ itself can be one of them. What is still to do and how each step is checked; wha
 _Last updated: 2026-12-26_
 
 - The protocol **read** whole and written down (`network.md`).
-- **Steps 1 and 2 done** (2026-12-25): the transport and the socket (Windows; POSIX not compiled yet).
+- **Steps 1 and 2 done** (2026-12-25): the transport and the socket (Windows, the Mac, Linux).
 - **Steps 3 to 5 done** (2026-12-26): the states, the simulation's side, the session; two flights in one test, a lossy
   network too. The other classes' states than an aircraft's not compared with the original's routines yet.
 - **Step 7 done** (2026-12-26): `--host`, `--join`, the start's screen (looked at in a real window); two programs fly
-  together, hidden, behind each other and minimised. Two devices at home: Marek's.
+  together, hidden, behind each other and minimised; Windows with the Mac over the Wi-Fi, each as the host, and with the
+  iPad's simulator. By hands at home, with a real iPad or iPhone: Marek's.
 - **Step 6 done** (2026-12-26): the other's aircraft looked at in the modern picture, classic flat and on the map.
 - **Step 9 done** (2026-12-26): both players' flights recorded and played, the same after every step in the test;
   two tracks the original recorded give its debriefings, event by event.

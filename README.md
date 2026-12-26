@@ -65,7 +65,8 @@ Then choose the folder of your game (the one with `FSIM.LBB` and `SU27.EXE`), an
 
 **With others on your home network**: one player chooses "Host a game" and a mission made for two or more (`NC_...`
 together, `NO_...` against each other), the others "Join" and the address the host's window shows. Each needs a game
-folder of its own. The first time Windows asks whether the program may use the network: allow it on private networks.
+folder of its own. The first time Windows asks whether the program may use the network: allow it for the kind of network yours is
+(Settings, Network & internet: Windows often calls a home Wi-Fi "public").
 
 The keys are the original's. The ones to try first:
 

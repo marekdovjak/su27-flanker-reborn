@@ -60,6 +60,7 @@ private:
         bool isOwn(const net::Address& address) const override;
     };
 
+    bool isOwnAddress(const std::array<uint8_t, 4>& ip) const;
     bool waitFor(net::Session::Stage stage, const char* what);
 
     Socket socket_;

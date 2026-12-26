@@ -93,7 +93,7 @@ The rest of this doc is the original's protocol, **read** unless marked. Numbers
   host ends its game. This program's host gives each player the address by which that player reached it, so that
   players of two networks of the host can both be in; the port belongs to an address, so a joiner may have another
   than 10325 (the original's host takes it too, **read**), two programs on one computer among them. Only the host has to
-  have 10325.
+  have 10325; one who joins a host on its own computer leaves that port to it, whichever starts first.
 - **Left** (kind 4): the number of the player who leaves (32 bits), three times, not reliable; the host's own ends
   everybody's game.
 
@@ -253,6 +253,24 @@ numbers and the refreshing of the contacts differ. No track of the game is one; 
 As any `FM15` track it does not hold the part of the step the frames ran at (`mission.md`): played in a window the own
 aircraft's path is the recorded one only nearly; with the frames at the same times it is the same.
 
+## Two computers at home
+
+**Verified** 2026-12-26 over the home Wi-Fi, nobody at the controls:
+
+- **A Mac hosts, Windows 11 joins** (`NO_A2A6.MIS`, 35 s) and **Windows hosts, the Mac joins** (`NC_A2A1.MIS`, 25 s), no
+  visible window: the same events in both debriefings, at most 5 steps apart; the others' aircraft 0.2 to 2 m (the
+  middle of the steps) from where their own computer has them at the same clock, up to 220 m in the first seconds,
+  before the clocks are set again. Tracks of both sides of the first, played: the flights' debriefings.
+- **The iPad's simulator joins Windows** and flies until the host leaves.
+- By hands, and a real iPad or iPhone: not yet.
+
+What the systems do:
+
+- **The Windows firewall** asks once for each program file, when it first opens the port. Without a yes for the
+  network's kind (a home Wi-Fi is often "public" for Windows) nobody should be able to join a host there (**guess**).
+- **A Mac whose screen is off** flies no window, so a host there stops and the others lose it: macOS lets no picture
+  through then (**verified**, a flight alone too). While the program runs, SDL's default keeps the screen on.
+
 ## With the original
 
 **Verified** 2026-12-26 on one computer (the original at one of `127.0.0.1` and `127.0.0.2`, this program at the other,
@@ -285,7 +303,7 @@ aircraft's path is the recorded one only nearly; with the frames at the same tim
 - `tests/unit/net/SessionGameTests.cpp` also records both players' flights over a late network (`NO_A2A6.MIS`, 25 s, with
   launches and hits, the guest leaves) and plays each at the same frame times: every object the same after every step.
 - `tests/tools/NetworkFlights.cmake` (`app-window-network`, with the game): two programs, the host at 127.0.0.1 and one
-  who joins at 127.0.0.2, both hidden: the one leaves and the host flies on; the host leaves and the other is told and
+  who joins at 127.0.0.2 (on a Mac, which has 127.0.0.1 alone, at the same address), both hidden: the one leaves and the host flies on; the host leaves and the other is told and
   ends; both flights recorded, each track played without a window to its end.
 - `tests/unit/fsimcode/NetworkOriginalTests.cpp` (Windows x86, with the game): an aircraft's state written, read and
   flown on by the original's routines and by this code, the same bytes and numbers.

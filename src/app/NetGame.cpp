@@ -2,8 +2,10 @@
 
 #include "platform/Platform.h"
 
+#include <algorithm>
 #include <charconv>
 #include <cstdio>
+#include <span>
 
 namespace reborn::app
 {
@@ -86,6 +88,12 @@ NetGame::~NetGame()
     close();
 }
 
+bool NetGame::isOwnAddress(const std::array<uint8_t, 4>& ip) const
+{
+    const auto own = std::span(socket_.own).first(socket_.ownCount);
+    return ip[0] == 127 || std::find(own.begin(), own.end(), ip) != own.end();
+}
+
 bool NetGame::open(const Options& options, std::vector<uint8_t> ownMission)
 {
     joins_ = !options.join.empty();
@@ -95,6 +103,17 @@ bool NetGame::open(const Options& options, std::vector<uint8_t> ownMission)
     {
         log("--net-address: no such address: " + options.netAddress);
         return false;
+    }
+    net::Address host;
+    if (joins_ && !addressOf(options.join, host))
+    {
+        log("--join: no such computer: " + options.join);
+        return false;
+    }
+    socket_.ownCount = platform::ownAddresses(socket_.own);
+    if (joins_ && host.port == at.port && (at.ip == host.ip || (at.ip == net::Address{}.ip && isOwnAddress(host.ip))))
+    {
+        at.port = 0; // the host on this very computer needs the game's port, and may open it only later
     }
     if (!socket_.socket.open(at))
     {
@@ -108,8 +127,6 @@ bool NetGame::open(const Options& options, std::vector<uint8_t> ownMission)
             return false;
         }
     }
-    socket_.ownCount = platform::ownAddresses(socket_.own);
-
     if (!joins_)
     {
         session_ = std::make_unique<net::Session>();
@@ -128,12 +145,6 @@ bool NetGame::open(const Options& options, std::vector<uint8_t> ownMission)
         return true;
     }
 
-    net::Address host;
-    if (!addressOf(options.join, host))
-    {
-        log("--join: no such computer: " + options.join);
-        return false;
-    }
     const data::Mission* own = nullptr;
     ownFile_ = std::move(ownMission);
     if (!ownFile_.empty())
