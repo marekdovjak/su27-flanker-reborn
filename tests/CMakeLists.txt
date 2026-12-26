@@ -865,6 +865,8 @@ if(REBORN_BUILD_APP)
   add_executable(reborn_gl_tests gl/GlTests.cpp gl/GlTestContext.h gl/ModernTests.cpp gl/ModernOverlayTests.cpp
     gl/SmoothTests.cpp gl/PictureScaleTests.cpp gl/EventTests.cpp gl/AudioTests.cpp gl/FileTests.cpp
     gl/TouchPainterTests.cpp gl/UiPainterTests.cpp gl/MapGroundTests.cpp
+    # The map's own objects, against the flight's with the game's files (render-map.md "The objects").
+    gl/MapObjectsTests.cpp
     gl/GamepadTests.cpp
     # The settings written into the user's folder, by the application's own sources (app.md "The settings").
     gl/SettingsTests.cpp ${PROJECT_SOURCE_DIR}/src/app/Settings.cpp ${PROJECT_SOURCE_DIR}/src/app/Files.cpp
@@ -872,7 +874,7 @@ if(REBORN_BUILD_APP)
     # The missions' folders found and read for the menu's list (menu.md).
     gl/MissionFoldersTests.cpp ${PROJECT_SOURCE_DIR}/src/app/MissionFolders.cpp)
   if(REBORN_GAME_DIR)
-    set_source_files_properties(gl/MissionFoldersTests.cpp PROPERTIES
+    set_source_files_properties(gl/MissionFoldersTests.cpp gl/MapObjectsTests.cpp PROPERTIES
       COMPILE_DEFINITIONS "REBORN_GAME_DIR_STRING=\"${REBORN_GAME_DIR}\"")
   endif()
   if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")

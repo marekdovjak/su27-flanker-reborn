@@ -171,6 +171,9 @@ which FLY asks about ("A flight").
 
 - **Two views** straight down: with perspective (55° across, hills lean outwards) and without. The switch keeps the
   middle and the zoom; it is the setting `editor-map`, also under MORE. The camera never goes into a hill.
+- **The map's own objects** (houses, trees, bridges, runways; `render-map.md` "The objects") appear when the map is
+  near. They are part of the picture only: a tap never chooses one, and the mission's marks, routes and rings lie over
+  them.
 - **The first view**: all of the mission's things; in a mission with nothing in it Crimea across the picture
   (`MapCamera::showCrimea`; Marek, 2026-12-26), nearer than the original's editor starts (`editor.md` "The map"). In both
   the middle lies so far south that the map's end north of Crimea, 163.8 km from the middle, is not seen. ALL leads back

@@ -58,7 +58,7 @@ A library depends only on those below it. `platform` knows nothing of the game; 
 | `render/modern` | 3D at full resolution, z-buffer, antialiasing, interpolation | `scene`, `render/gl` |
 | `render/touch` | the touch controls' shapes drawn over any renderer's picture (`touch.md`) | `scene`, `render/gl` |
 | `render/ui` | the shapes and letters of `ui` drawn (`ui.md`) | `ui`, `render/gl` |
-| `render/map` | the whole map's ground from above, for the editor (`render-map.md`) | `scene`, `render/gl` |
+| `render/map` | the whole map's ground and its objects from above, for the editor (`render-map.md`) | `scene`, `render/gl`, `render/modern` (the objects' shapes) |
 | `render/gl` | a thin OpenGL / OpenGL ES layer: loader, shaders, textures, the platforms' differences | `platform` |
 | `platform` | window, GL context, input events, time, files and paths, sound output, the app's life cycle on phones. Backends: `sdl` (SDL3: Windows, macOS, iOS, Android), `symbian` (native) | - |
 | `ui` | the menu's and the editor's own elements (`ui.md`): buttons, lists, fields for the mouse, fingers, keys and a gamepad, their letters; they give shapes and know no GL | `core` |
