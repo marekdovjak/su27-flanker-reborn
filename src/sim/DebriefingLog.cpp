@@ -105,14 +105,18 @@ void DebriefingLog::add(uint16_t what, SimObject& object, uint16_t value)
     if ((what & data::kDebriefAdded) != 0)
     {
         // Its flight's leader (itself when it leads or is alone), or who fired it. The clock it was made at: now for
-        // every object but the player's aircraft, which the original makes once, before any flight.
+        // every object but the player's aircraft, which the original makes once, before any flight, and another
+        // computer's, whose state tells its own.
+        const bool remote = (object.flags & kObjectRemote) != 0;
         if (Aircraft* aircraft = asAircraft(&object))
         {
             event.value = aircraft->topLeader()->id;
+            event.clock = remote ? aircraft->created : event.clock;
         }
         else if (const Weapon* weapon = object.weapon())
         {
             event.value = weapon->shooterId;
+            event.clock = remote ? weapon->created : event.clock;
         }
         if (&object == &world_->player)
         {

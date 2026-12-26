@@ -45,11 +45,12 @@ keeps the older one's tail after its events (**read**); this program writes a ne
 
 ## The events
 
-**Verified** 2026-12-22 against the original's own routines (x86) and its files; the network game's part is left out.
+**Verified** 2026-12-22 against the original's own routines (x86) and its files; a network game's part
+2026-12-26 by games with the original (`network.md` "With the original").
 
 | Offset | Bits | What |
 |---|---|---|
-| 0 | 32 | the simulation's clock; for an object that moves and comes into the world the clock it was made at: the same but for the player's aircraft, whose is 0 |
+| 0 | 32 | the simulation's clock; for an object that moves and comes into the world the clock it was made at: the same but for the player's aircraft, whose is 0, and another computer's object in a network game, whose state tells its own (**verified** 2026-12-26, `network.md` "With the original") |
 | 4 | 16 | what happened (below) |
 | 6 | 16 | the object's side |
 | 8 | 16 | its class (`data::DebriefingClass`): `0x3001` a ground object, `0x3005` the player, `0x3006` an AI aircraft, `0x3007` a missile, `0x3008` a bomb, `0x300F` a shell or a rocket, the ground units' seven, ... |

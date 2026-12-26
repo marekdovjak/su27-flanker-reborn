@@ -15,7 +15,7 @@ _Last updated: 2026-12-26_
   together, hidden, behind each other and minimised. Two devices at home: Marek's.
 - **Step 6 done** (2026-12-26): the other's aircraft looked at in the modern picture, classic flat and on the map.
 - **Step 9 done** (2026-12-26): both players' flights recorded and played, the same after every step in the test;
-  no such track of the original was at hand to compare.
+  two tracks the original recorded give its debriefings, event by event.
 - **Step 8 done** (2026-12-26): the original hosts and joins, hits count both ways, the debriefings agree step by step.
 
 ## Decided

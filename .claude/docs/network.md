@@ -248,7 +248,7 @@ step does what it did then; only `send` drops what it is given and the packets c
 recorded time (`TrackPlayer`: a joiner's before the first step by `readJoining`, then each at its step). The clock is not
 set by the recorded answers; the one who watches may pause and accelerate (`World::timeShared`). The original plays
 such a track with its network off (**read**): a hit told before the flight ran then burns anew, the aircraft's running
-numbers and the refreshing of the contacts differ. No track of the game is one, so none was compared.
+numbers and the refreshing of the contacts differ. No track of the game is one; two that the original recorded were played ("With the original").
 
 As any `FM15` track it does not hold the part of the step the frames ran at (`mission.md`): played in a window the own
 aircraft's path is the recorded one only nearly; with the frames at the same times it is the same.
@@ -267,7 +267,10 @@ aircraft's path is the recorded one only nearly; with the frames at the same tim
   same launches, explosions and damage, the same ids, at the same steps or one apart. Opponents simulated here hit
   the original's player, and its health falls (320, 291, 238, 209); opponents the original simulates hit and destroy a
   wingman simulated here. An explosion told after the weapon has already ended here by itself is written with the kind
-  of its smoke (73) in place of the weapon's; the original reads the same field at the same moment (**read**).
+  of its smoke (73) in place of the weapon's; the original's own debriefing has the same (**verified** 2026-12-26).
+- **Tracks the original recorded** (`NO_A2A6.MIS`, 30 s, one as the host with this program joined, one joined to this
+  program): each read to its last record and played here, its debriefing the same as the original's of that flight,
+  event by event: the launches, explosions and damage at the same steps.
 
 ## Tests
 
