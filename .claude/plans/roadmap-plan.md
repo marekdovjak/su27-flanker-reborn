@@ -6,8 +6,8 @@ of its own) when it comes. What was learned goes into `.claude/docs`, never here
 
 ## Now
 
-- **Next** (2026-12-26), each in a session and on a branch of its own: the debriefing's screen (M9's step 18, Marek 2026-12-26), then the modern
-  picture's extras (E4, E6, E5 first), the rest of M9's steps 18 and 19, Android from its step 8 (Marek's tablet). The order and what each is: "Later" below.
+- **Next** (2026-12-26), each in a session and on a branch of its own: the debriefing's screen (M9's step 18, Marek 2026-12-26) and the map's objects on
+  the editor's map (step 20), then the rest of M9's steps 18 and 19, Android from its step 8 (Marek's tablet). The order and what each is: "Later" below.
 - **Left from what is done**:
   - The Nokia 808: the flights and pictures of M6b to M6f there, with `T_DSHIP`'s worst step (`verification.md`
     "Performance"); every other platform has them.
@@ -47,6 +47,8 @@ written and closed: `git show f26c2b3:.claude/plans/roadmap-plan.md`.
 | R4: 0.4.0, the mission editor | 2026-12-26 | `mission-editor.md` |
 
 ## The modern picture's extras: optional
+
+**On hold, low priority** (Marek, 2026-12-26). What was begun of E4 lies unfinished on the local branch `modern/extras`.
 
 Common remaster features and other ideas, each picture-only (no trace moves; the ground's drawn shape stays the
 simulation's, so finer ground only in its look, never its height), from the original's data only (anything new made by
@@ -120,4 +122,14 @@ then the last line's.
 - **A Visual Studio solution for Symbian** (Marek's idea, 2026-12-26; low priority as all of Symbian), its own as
   Android's (`android-plan.md` step 11). `../symbian-vs-devkit` builds with GCC 14.2 on Windows and debugs by F5 on the
   E7 and the 808 through CODA (its readme; in EKA2L1 without single step). To find out: whether the player builds with it.
+- **Sharing missions and recordings** (Marek's idea, 2026-12-26; nothing decided or built): a mission sent to another
+  player and one received put among the own ones; recordings (`*.TRK`) the same way, both small files of the original's
+  form. Two ways, the first proposed as the start:
+  1. The system's own sharing: SHARE at a mission or a recording (the share sheet on the iPad, the iPhone, Android and
+     the Mac; on Windows the file shown in its folder), and the program opening a `*.MIS` or `*.TRK` given to it (from a
+     mail, AirDrop, a double click, dropped onto the window). It works with anybody anywhere and needs no server.
+  2. On the home network to a device found there, as the network games are (`network.md` "Finding a game"): the other one
+     is asked before anything is kept.
+  A file received is only data: read by the checks every mission goes through, never written over one of the same name.
+  Not to be shared: the game's own files.
 - The fixes of the original's simulation bugs as options; videos; help.
