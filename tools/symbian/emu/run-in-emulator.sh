@@ -137,22 +137,34 @@ capture() { # NAME: the guest's screen as OUT_DIR/NAME.png
     fi
     cp -- "$run/capture.log" "$out/" || true
 }
-gestures() {
-    local step what a b
+gestures() { # a request the emulator is too busy for is made again, up to ten times; gestures.txt: "all made" or not
+    local step what a b try missed=0
     while IFS= read -r step; do
         read -r what a b <<< "$step" || true
         case "$what" in
             '') ;;
             press|move|release)
-                control pointer "$a" "$b" "$what" >> "$run/gestures.log" 2>&1 ||
-                    echo "the gesture \"$step\" not made: $(tail -2 "$run/gestures.log")" >&2 ;;
+                for try in 1 2 3 4 5 6 7 8 9 10; do
+                    if control pointer "$a" "$b" "$what" > "$run/gesture.log" 2>&1; then
+                        try=0
+                        break
+                    fi
+                    grep -q busy "$run/gesture.log" || break
+                    sleep 0.2
+                done
+                cat "$run/gesture.log" >> "$run/gestures.log"
+                if [ "$try" != 0 ]; then
+                    missed=$((missed + 1))
+                    echo "the gesture \"$step\" not made: $(tail -2 "$run/gesture.log")" >&2
+                fi ;;
             wait) sleep "$a" ;;
             capture) capture "$a" ;;
             *) echo "no such gesture: $step" >&2 ;;
         esac
     done < <(printf '%s\n' "$REBORN_EMU_GESTURES" | tr ';' '\n')
     [ -f "$run/gestures.log" ] && cp -- "$run/gestures.log" "$out/"
-    echo "the gestures played"
+    if [ "$missed" = 0 ]; then echo "all made"; else echo "$missed not made"; fi > "$out/gestures.txt"
+    echo "the gestures played, $missed not made"
 }
 at_until() {
     if [ -n "${REBORN_EMU_CAPTURE:-}" ]; then

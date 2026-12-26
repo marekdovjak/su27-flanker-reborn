@@ -185,6 +185,19 @@ if(REBORN_TRACES_DIR)
   set_property(SOURCE unit/render/ModernObjectsGameTests.cpp APPEND PROPERTY
     COMPILE_DEFINITIONS "REBORN_TRACES_DIR_STRING=\"${REBORN_TRACES_DIR}\"")
 endif()
+# The Symbian player's portable part (tools/symbian/player/, player.md): its keyboard, its controls' picture and whole
+# flights flown by a script of the phone's fingers and keys.
+set(player ${PROJECT_SOURCE_DIR}/tools/symbian/player)
+target_sources(reborn_unit_tests PRIVATE unit/player/PlayerKeysTests.cpp unit/player/TouchLayerTests.cpp
+  unit/player/PlayerFlightGameTests.cpp
+  ${player}/PlayerRun.cpp ${player}/PlayerControls.cpp ${player}/PlayerKeys.cpp ${player}/TouchLayer.cpp
+  ${PROJECT_SOURCE_DIR}/tools/symbian/shared/FlightIo.cpp ${PROJECT_SOURCE_DIR}/src/app/VirtualJoystick.cpp)
+target_include_directories(reborn_unit_tests PRIVATE ${player} ${PROJECT_SOURCE_DIR}/tools/symbian/shared)
+set_property(SOURCE ${player}/PlayerRun.cpp APPEND PROPERTY COMPILE_DEFINITIONS "REBORN_VERSION=\"${PROJECT_VERSION}\"")
+if(REBORN_GAME_DIR)
+  set_property(SOURCE unit/player/PlayerFlightGameTests.cpp APPEND PROPERTY
+    COMPILE_DEFINITIONS "REBORN_GAME_DIR_STRING=\"${REBORN_GAME_DIR}\"")
+endif()
 reborn_compile_options(reborn_unit_tests)
 # Without RTTI, as the portable libraries are built: a test class derived from one of theirs (sim's SimObject, Event)
 # needs the base's type information, which GCC and Clang give only where the base's own code is built with RTTI.

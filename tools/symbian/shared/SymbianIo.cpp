@@ -89,9 +89,9 @@ bool IoOpenTrace(void* context, const char* path, unsigned pathLength)
 {
     IoState& state = *static_cast<IoState*>(context);
     TFileName name;
-    if (!ToFileName(path, pathLength, name))
+    if (!ToFileName(path, pathLength, name) || state.traceBuffer.MaxLength() == 0)
     {
-        return false;
+        return false; // (without a buffer, OpenIo's, nothing could ever be written)
     }
     const TInt folder = state.fs.MkDirAll(name);
     if (folder != KErrNone && folder != KErrAlreadyExists)

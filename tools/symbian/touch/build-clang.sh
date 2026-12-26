@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds the fingers' and keys' test (touch_symbian.cpp) with compiler B, symbian-platform 0.3.0 (Clang/LLD 23), in WSL
-# or on Linux, then packs and self-signs it, as tools/symbian/probe/build-clang.sh does for the probe. Result: build/symbian/reborn_touch_clang.sisx.
+# or on Linux, then packs and self-signs it, as tools/symbian/probe/build-clang.sh does for the probe. Result:
+# build/symbian/reborn_touch_clang.sisx.
 set -euo pipefail
 
 touch="$(cd "$(dirname "$0")" && pwd)"
