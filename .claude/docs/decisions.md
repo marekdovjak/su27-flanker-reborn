@@ -97,5 +97,4 @@ None.
 ## Waiting for Marek
 
 - The repository's link in the video's description, once YouTube allows the channel links that can be clicked.
-- Android: the NDK's download (release 30, 728 MB), and whether the mission editor is on the tablet too
-  (`android-plan.md` "Open for Marek").
+- Android: whether the mission editor is on the tablet too, and the tablet's type (`android-plan.md` "Open for Marek").
