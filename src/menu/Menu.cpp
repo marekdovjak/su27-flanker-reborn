@@ -123,6 +123,7 @@ void Menu::open(MenuPage page)
     fromEditor_ = false;
     played_ = false;
     editorLeft_ = false;
+    toEditor_ = false;
     page_ = page;
     entered_ = true;
     stale_ = true;
@@ -137,6 +138,13 @@ void Menu::leaveEditor(MenuPage page)
 {
     open(page);
     editorLeft_ = true;
+}
+
+void Menu::openEncyclopedia(size_t kind)
+{
+    open(MenuPage::Encyclopedia);
+    encyclopedia_.open(kind);
+    toEditor_ = true;
 }
 
 void Menu::keepChosen()
@@ -392,7 +400,15 @@ void Menu::background(ui::Ui& ui, float dimmed) const
 MenuAction Menu::build(ui::Ui& ui)
 {
     MenuAction action;
-    background(ui, page_ == MenuPage::Start ? 0.0f : 0.45f + 0.23f * live_);
+    if (page_ == MenuPage::Encyclopedia)
+    {
+        // Nothing behind a model but light: no land, no scene.
+        ui.canvas().gradient(ui.window(), colour(0x5A7282), colour(0x25333A));
+    }
+    else
+    {
+        background(ui, page_ == MenuPage::Start ? 0.0f : 0.45f + 0.23f * live_);
+    }
     ui.enable(!telling_);
     switch (page_)
     {
@@ -416,6 +432,9 @@ MenuAction Menu::build(ui::Ui& ui)
     case MenuPage::Debriefing:
         action = debriefingPage(ui);
         break;
+    case MenuPage::Encyclopedia:
+        action = encyclopediaPage(ui);
+        break;
     }
     ui.enable(true);
     if (telling_)
@@ -436,7 +455,7 @@ MenuAction Menu::startPage(ui::Ui& ui)
     }
     const float x = phone_ ? kPhoneLeft : kStartLeft;
     const float wide = phone_ ? kPhoneWide : startWide(facts_.touch);
-    const float high = phone_ ? 56.0f : facts_.touch ? 62.0f : 54.0f;
+    const float usual = facts_.touch ? 62.0f : 54.0f;
     const float first = phone_ ? 84.0f : facts_.touch ? 104.0f : 92.0f;
     float y = phone_ ? 84.0f : facts_.touch ? 170.0f : 150.0f;
     if (phone_)
@@ -478,6 +497,10 @@ MenuAction Menu::startPage(ui::Ui& ui)
     look = {};
     look.align = Align::Left;
     look.size = phone_ ? 17.0f : 20.0f;
+    // As high as the window has room for all of them, over the line at its foot.
+    const float entries = 5.0f + (facts_.editor ? 1.0f : 0.0f) + (facts_.quit ? 1.0f : 0.0f);
+    const float most = (ui.height() - 34.0f - y) / entries - 10.0f;
+    const float high = phone_ ? 56.0f : usual < most ? usual : most;
     bool second = false; // on a phone two stand beside each other
     const auto entry = [&](std::string_view name, std::string_view text)
     {
@@ -502,6 +525,10 @@ MenuAction Menu::startPage(ui::Ui& ui)
     if (entry("network", "NETWORK GAME"))
     {
         open(MenuPage::Network);
+    }
+    if (entry("encyclopedia", "ENCYCLOPEDIA"))
+    {
+        open(MenuPage::Encyclopedia);
     }
     if (entry("settings", "SETTINGS"))
     {
@@ -871,6 +898,39 @@ MenuAction Menu::about(ui::Ui& ui, const Box& box, const ListPage& page)
     {
         ui.longText("briefing", text, {briefing_.data(), briefingLength_}, 17.0f, 26.0f);
     }
+    return action;
+}
+
+MenuAction Menu::encyclopediaPage(ui::Ui& ui)
+{
+    EncyclopediaPage::Frame frame;
+    frame.edge = edge();
+    frame.headTop = headTop();
+    frame.headHigh = kHeadHigh;
+    frame.panelTop = panelTop();
+    frame.phone = phone_;
+    frame.touch = facts_.touch;
+    frame.entered = entered_;
+    frame.back = toEditor_ ? "\u2039  EDITOR" : "\u2039  MENU";
+    frame.problem = bookProblem_.text();
+    entered_ = false;
+    MenuAction action;
+    if (!encyclopedia_.build(ui, book_, frame))
+    {
+        if (encyclopedia_.missed())
+        {
+            tell("Not in the encyclopedia", "The game has no name for this object and no text about it.");
+        }
+        return action;
+    }
+    if (toEditor_)
+    {
+        action.what = MenuAction::What::Editor;
+        return action;
+    }
+    open(MenuPage::Start);
+    ui.focus("encyclopedia");
+    entered_ = false;
     return action;
 }
 

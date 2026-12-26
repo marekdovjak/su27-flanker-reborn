@@ -12,6 +12,8 @@ namespace reborn::editor
 
 inline constexpr double kUnits = 32.0; // of the world in a metre
 
+inline constexpr float kInfoWide = 58.0f; // the panel's button into the encyclopedia
+
 inline constexpr const char* kDot = "  \u00B7  ";
 inline constexpr std::array<const char*, 6> kSkills{"Average", "Good", "High", "Excellent", "You", "Another player"};
 

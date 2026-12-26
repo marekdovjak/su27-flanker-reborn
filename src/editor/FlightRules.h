@@ -32,6 +32,7 @@ inline constexpr int kMostFuel = 10;
 struct AircraftFacts : data::EditorAircraft
 {
     std::vector<data::EditorLoad> loads;
+    uint16_t kind = 0; // the object kind it is seen as; 0: not known
 };
 
 struct FlightRules
@@ -45,6 +46,8 @@ struct FlightRules
 
     // The types past the table are the Su-27 again; null without the table.
     const AircraftFacts* typeOf(uint8_t type) const;
+    // The object kind of a flight's aircraft: past the table the Su-27s in the paint of one regiment; 0: not known.
+    uint16_t kindOf(uint8_t type) const;
     bool isPlayers(uint8_t type) const; // the player can fly it
     bool canTask(uint8_t type, uint8_t task) const;
 

@@ -1039,23 +1039,12 @@ Ui::ListResult Ui::endList()
     return list_.result;
 }
 
-void Ui::longText(std::string_view name, const Box& box, std::string_view text, float size, float lineHeight,
-                  float opacity)
+float Ui::beginScroll(std::string_view name, const Box& box, float content, float lineHeight)
 {
     using Kind = Input::Kind;
     const Id id = idOf(name);
-    const float wide = box.w - 18.0f;
-    float content = 0.0f;
-    for (size_t at = 0; at < text.size();)
-    {
-        size_t next = 0;
-        lineOfText(text.substr(at), size, wide, next);
-        at += next;
-        content += lineHeight;
-    }
     Scroll& scroll = scrollOf(id);
     scrollBy(scroll, box, content);
-    // Keys come to it only when there is something to scroll.
     const bool usable = scroll.most > 0.0f && add(id, box, true);
     if (usable && !used_ && focus_ == id)
     {
@@ -1091,9 +1080,35 @@ void Ui::longText(std::string_view name, const Box& box, std::string_view text, 
         focus_ = id;
         used_ = true;
     }
+    scrolled_ = {id, box, canvas_.clip(box), content, usable};
+    return box.y - scroll.at;
+}
+
+void Ui::endScroll()
+{
+    canvas_.unclip(scrolled_.clipBefore);
+    scrollBar(scrollOf(scrolled_.id), scrolled_.box, scrolled_.content);
+    if (scrolled_.usable)
+    {
+        ring(scrolled_.id, scrolled_.box.inner(-6.0f), 8.0f);
+    }
+    scrolled_ = {};
+}
+
+void Ui::longText(std::string_view name, const Box& box, std::string_view text, float size, float lineHeight,
+                  float opacity)
+{
+    const float wide = box.w - 18.0f;
+    float content = 0.0f;
+    for (size_t at = 0; at < text.size();)
+    {
+        size_t next = 0;
+        lineOfText(text.substr(at), size, wide, next);
+        at += next;
+        content += lineHeight;
+    }
     say(text);
-    const Box before = canvas_.clip(box);
-    float y = box.y - scroll.at;
+    float y = beginScroll(name, box, content, lineHeight);
     for (size_t at = 0; at < text.size() && y < box.bottom();)
     {
         size_t next = 0;
@@ -1107,12 +1122,87 @@ void Ui::longText(std::string_view name, const Box& box, std::string_view text, 
         y += lineHeight;
         at += next;
     }
-    canvas_.unclip(before);
-    scrollBar(scroll, box, content);
-    if (usable)
+    endScroll();
+}
+
+Ui::TurnResult Ui::turntable(std::string_view name, const Box& box)
+{
+    using Kind = Input::Kind;
+    constexpr float kKeyTurn = 30.0f; // points an arrow is worth
+    const Id id = idOf(name);
+    TurnResult result;
+    const bool usable = add(id, box, true);
+    if (focus_ != id)
     {
-        ring(id, box.inner(-6.0f), 8.0f);
+        inHand_ = inHand_ == id ? 0 : inHand_;
     }
+    if (usable && !used_)
+    {
+        if (held_ == id && (input_.kind == Kind::Move || input_.kind == Kind::Up))
+        {
+            result.across = input_.x - turnedX_;
+            result.down = input_.y - turnedY_;
+            turnedX_ = input_.x;
+            turnedY_ = input_.y;
+            used_ = true;
+        }
+        else if (input_.kind == Kind::Down && over(box))
+        {
+            turnedX_ = input_.x;
+            turnedY_ = input_.y;
+            held_ = id;
+            focus_ = id;
+            used_ = true;
+        }
+        else if (input_.kind == Kind::Wheel && box.contains(input_.x, input_.y))
+        {
+            result.nearer = input_.amount;
+            used_ = true;
+        }
+        else if (focus_ == id && input_.kind == Kind::Press)
+        {
+            inHand_ = inHand_ == id ? 0 : id;
+            keys_ = true;
+            used_ = true;
+        }
+        else if (inHand_ == id)
+        {
+            used_ = true;
+            switch (input_.kind)
+            {
+            case Kind::Go:
+                result.across = input_.direction == Direction::Left    ? -kKeyTurn
+                                : input_.direction == Direction::Right ? kKeyTurn
+                                                                       : 0.0f;
+                result.down = input_.direction == Direction::Up     ? -kKeyTurn
+                              : input_.direction == Direction::Down ? kKeyTurn
+                                                                    : 0.0f;
+                break;
+            case Kind::PageUp:
+                result.nearer = 1.0f;
+                break;
+            case Kind::PageDown:
+                result.nearer = -1.0f;
+                break;
+            case Kind::Back:
+                inHand_ = 0;
+                break;
+            default:
+                used_ = false;
+                break;
+            }
+        }
+    }
+    result.inHand = inHand_ == id;
+    if (result.inHand)
+    {
+        canvas_.box(box.inner(2.0f), {0, 0, 0, 0}, 10.0f, kGreen, 2.0f);
+    }
+    else
+    {
+        ring(id, box.inner(5.0f), 8.0f);
+    }
+    return result;
 }
 
 // ---- the keys

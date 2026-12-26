@@ -4,6 +4,7 @@
 #include "app/Capture.h"
 #include "app/Display.h"
 #include "app/EditorWindow.h"
+#include "app/EncyclopediaView.h"
 #include "app/Files.h"
 #include "app/GameFinder.h"
 #include "app/LastHost.h"
@@ -269,6 +270,7 @@ private:
     {
         // Nothing of the menu's scene is there while a flight runs, and no game is looked for.
         live_.stop();
+        encyclopedia_.stop(*menu_);
         finder_.stop();
         if (editor_ != nullptr)
         {
@@ -609,6 +611,7 @@ private:
         menu_->setGameFolder(folder);
         options_.gameFolder = folder;
         folders_.game = folder;
+        encyclopedia_.stop(*menu_);
         findFiles();
     }
 
@@ -657,6 +660,7 @@ private:
     bool renewGl()
     {
         live_.dropGl();
+        encyclopedia_.dropGl();
         if (editor_ != nullptr)
         {
             editor_->dropGl();
@@ -675,6 +679,7 @@ private:
     void closeWindow()
     {
         live_.stop();
+        encyclopedia_.dropGl();
         if (editor_ != nullptr)
         {
             editor_->dropGl();
@@ -727,6 +732,30 @@ private:
         else
         {
             menu_->setArea(*ui_, area);
+        }
+    }
+
+    bool showsEncyclopedia() const
+    {
+        return !editing_ && menu_->page() == menu::MenuPage::Encyclopedia;
+    }
+
+    // The page built last, with what lies under it; the encyclopedia's model lies between two of its layers.
+    void drawPage(render::ui::UiPainter& painter, int32_t width, int32_t height, int32_t depthBits, int32_t stencilBits,
+                  bool whole = false)
+    {
+        const std::span<const ui::Shape> shapes = canvas_->shapes();
+        const menu::ModelShown model = showsEncyclopedia() ? menu_->model() : menu::ModelShown{};
+        if (!showsEncyclopedia())
+        {
+            drawUnder(width, height, depthBits, stencilBits, whole);
+        }
+        const size_t under = model.kind != 0 ? model.under : shapes.size();
+        painter.draw(shapes.first(under), width, height);
+        if (model.kind != 0)
+        {
+            encyclopedia_.draw(display_.gl, *ui_, model, width, height, stencilBits);
+            painter.draw(shapes.subspan(under), width, height);
         }
     }
 
@@ -846,6 +875,19 @@ private:
                     action = {};
                     return Shown::Action; // the menu anew, with what was saved in its list
                 }
+                if (asks == EditorWindow::Asks::Show)
+                {
+                    // It stays open as it is under the encyclopedia, whose button leads back.
+                    editor_->keepWork();
+                    editing_ = false;
+                    menu_->openEncyclopedia(editor_->shownKind());
+                    setArea(window, width, height);
+                    dirty_ = true;
+                }
+            }
+            if (showsEncyclopedia())
+            {
+                dirty_ = encyclopedia_.refresh(folders_.game, *menu_) || dirty_;
             }
             if (!options_.menuScript.empty() && platform::milliseconds() >= pausedTo_ &&
                 action_.what == menu::MenuAction::What::Nothing)
@@ -860,7 +902,7 @@ private:
             const uint64_t now = platform::milliseconds();
             // Nothing is drawn for a window nobody sees, and the scene in it stands still.
             const bool seen = options_.hiddenWindow || window.seen();
-            dirty_ = (seen && live_.refresh(display.gl, now)) || dirty_;
+            dirty_ = (seen && !showsEncyclopedia() && live_.refresh(display.gl, now)) || dirty_;
             if (seen && action_.what == menu::MenuAction::What::Nothing &&
                 (dirty_ || ui_->moving() || now - drawn >= kDrawnAgain))
             {
@@ -869,10 +911,12 @@ private:
                 feed({});
                 dirty_ = false;
                 display.gl.bindFramebuffer(render::gl::kFramebuffer, display.gl.windowFramebuffer);
-                drawUnder(width, height, window.depthBits(), window.stencilBits());
-                painter.draw(canvas_->shapes(), width, height);
+                drawPage(painter, width, height, window.depthBits(), window.stencilBits());
                 window.swap();
-                live_.tookUs(platform::microseconds() - from);
+                if (!showsEncyclopedia())
+                {
+                    live_.tookUs(platform::microseconds() - from);
+                }
                 drawn = now;
                 typeInto(window);
             }
@@ -960,7 +1004,8 @@ private:
         return true;
     }
 
-    // Two fingers put on the editor's map, moved apart (or together) and lifted, by the way the system's own come.
+    // Two fingers put on the editor's map or the encyclopedia's model, moved apart (or together) and lifted, by the way
+    // the system's own come.
     void pinch(float times)
     {
         using Type = platform::EventType;
@@ -1028,6 +1073,22 @@ private:
                 dirty_ = dirty_ || taken;
                 if (taken)
                 {
+                    continue;
+                }
+            }
+            else
+            {
+                bool cancel = false;
+                const bool taken = encyclopedia_.event(event, *ui_, *menu_, cancel);
+                if (cancel)
+                {
+                    move.reset();
+                    finger_.reset();
+                    feed(Input::Kind::Cancel);
+                }
+                if (taken)
+                {
+                    dirty_ = true;
                     continue;
                 }
             }
@@ -1200,6 +1261,34 @@ private:
         return input.kind == Kind::None ? std::nullopt : std::optional<Input>(input);
     }
 
+    // The encyclopedia's model by the right stick and the triggers, as fast as the picture goes on.
+    void turnByGamepad(const platform::GamepadState& pad)
+    {
+        constexpr float kPointsASecond = 420.0f;
+        constexpr float kTimesASecond = 1.6f;
+        const uint64_t now = platform::milliseconds();
+        const float seconds = static_cast<float>(now - padTurned_ < 100 ? now - padTurned_ : 0) / 1000.0f;
+        padTurned_ = now;
+        const auto pushed = [](int16_t value)
+        {
+            constexpr float kStill = 0.18f; // a stick let go never lies quite in its middle
+            const float share = static_cast<float>(value) / 32767.0f;
+            return share > kStill    ? (share - kStill) / (1.0f - kStill)
+                   : share < -kStill ? (share + kStill) / (1.0f - kStill)
+                                     : 0.0f;
+        };
+        const float across = pushed(pad.rightX);
+        const float down = pushed(pad.rightY);
+        const float nearer = pushed(pad.rightTrigger) - pushed(pad.leftTrigger);
+        if (across != 0.0f || down != 0.0f || nearer != 0.0f)
+        {
+            const float by = 1.0f + kTimesASecond * seconds * (nearer < 0.0f ? -nearer : nearer);
+            menu_->turnModel(across * kPointsASecond * seconds, down * kPointsASecond * seconds,
+                             nearer < 0.0f ? 1.0f / by : by);
+            dirty_ = true;
+        }
+    }
+
     void readGamepad(platform::GamepadState& before)
     {
         using Pad = platform::GamepadState;
@@ -1217,6 +1306,10 @@ private:
             constexpr std::array<Direction, 5> kWays{Direction::Up, Direction::Up, Direction::Down, Direction::Left,
                                                      Direction::Right};
             go(kWays[static_cast<size_t>(held)]);
+        }
+        if (pad.connected && showsEncyclopedia() && menu_->model().kind != 0)
+        {
+            turnByGamepad(pad);
         }
         const uint32_t pressed = pad.pressed & ~before.pressed;
         before = pad;
@@ -1256,7 +1349,8 @@ private:
             return Shown::Failed;
         };
         if (line.what == What::Wait &&
-            (reading_ || (!editing_ && menu_->wantedBriefing()) || (editing_ && !editor_->ready())))
+            (reading_ || (!editing_ && menu_->wantedBriefing()) || (editing_ && !editor_->ready()) ||
+             (showsEncyclopedia() && !encyclopedia_.ready())))
         {
             return std::nullopt;
         }
@@ -1438,8 +1532,7 @@ private:
         f.bindFramebuffer(gl::kFramebuffer, target.framebuffer);
         f.clearColor(0.0f, 0.0f, 0.0f, 1.0f);
         f.clear(gl::kColorBufferBit);
-        drawUnder(line.width, line.height, target.depthBits, target.stencilBits, true);
-        painter.draw(canvas_->shapes(), line.width, line.height);
+        drawPage(painter, line.width, line.height, target.depthBits, target.stencilBits, true);
         gl::resolveTarget(f, target);
         std::vector<uint8_t> rgba(static_cast<size_t>(line.width) * static_cast<size_t>(line.height) * 4);
         f.pixelStorei(gl::kPackAlignment, 4);
@@ -1474,6 +1567,7 @@ private:
     int32_t samplesAsked_ = 0;
     std::unique_ptr<render::ui::UiPainter> painter_;
     LiveBackground live_;
+    EncyclopediaView encyclopedia_;
     GameFinder finder_;                    // on the network game's page
     std::unique_ptr<EditorWindow> editor_; // kept while its mission is flown
     menu::MenuPage editorFrom_ = menu::MenuPage::Start;
@@ -1490,6 +1584,7 @@ private:
     bool shift_ = false;
     std::optional<uint64_t> finger_;
     PadRepeat padRepeat_;
+    uint64_t padTurned_ = 0; // the ms the gamepad's stick was read for the model last
     ui::Box fieldPlace_;
     float fieldCaret_ = 0.0f;
     bool fieldOpen_ = false; // the system was asked for its keyboard and gave it

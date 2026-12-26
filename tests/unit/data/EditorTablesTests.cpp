@@ -83,6 +83,7 @@ struct Exe
             put(object, i, 1);
             put(object + 2, i == 7 ? kEditorShip | kEditorStanding : 0, 1);
             put(object + 0x12, kRecords + 0xC00, 4);
+            put(object + 0x1A, i == 7 ? kPartShown | kPartShip : 0, 1);
         }
     }
 };
@@ -117,6 +118,8 @@ TEST_CASE("editor tables: the aircraft types from a file written here; not from 
     CHECK(objects[7].nameText() == "BOAT");
     CHECK(objects[7].unitType == 7);
     CHECK(objects[7].places == (kEditorShip | kEditorStanding));
+    CHECK(objects[7].part == (kPartShown | kPartShip));
+    CHECK(objects[8].part == 0);
     CHECK_FALSE(readEditorObjects({}, objects));
 
     CHECK_FALSE(readEditorAircraft({}));

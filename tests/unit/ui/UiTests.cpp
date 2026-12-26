@@ -684,6 +684,113 @@ TEST_CASE("ui: a long text scrolls only when it is longer than its box")
     CHECK(page.canvas.shapes()[1].box.y != before);
 }
 
+TEST_CASE("ui: what the page draws in a scrolled box: by the wheel, the keys, not when it is short")
+{
+    float content = 300.0f;
+    float at = 0.0f;
+    Page page(
+        [&](Ui& ui)
+        {
+            ui.button("before", {100, 40, 200, 40}, "BEFORE");
+            at = ui.beginScroll("text", {100, 100, 200, 100}, content, 20.0f);
+            ui.label(110.0f, at + 14.0f, "A line", 14.0f);
+            ui.endScroll();
+        });
+    CHECK(at == 100.0f);
+    page.wheel(150, 150, -1.0f);
+    CHECK(at == 100.0f - 72.0f);
+    page.wheel(150, 50, -1.0f); // beside it
+    CHECK(at == 100.0f - 72.0f);
+    page.press(150, 60);
+    page.go(Direction::Down);
+    CHECK(page.ui->focused("text"));
+    page.send(Kind::Home);
+    CHECK(at == 100.0f);
+    page.go(Direction::Down);
+    CHECK(at == 60.0f);
+    page.send(Kind::End);
+    CHECK(at == -100.0f);
+    page.go(Direction::Up);
+    CHECK(at == -60.0f);
+    content = 80.0f; // another text: nothing to scroll, no element of the keys
+    page.send({});
+    CHECK(at == 100.0f);
+    Box place;
+    CHECK_FALSE(page.ui->find("text", place));
+}
+
+TEST_CASE("ui: a turntable by the mouse, a finger, the wheel; the keys only when it is in hand")
+{
+    Ui::TurnResult all;
+    int over = 0;
+    Page page(
+        [&](Ui& ui)
+        {
+            over += ui.button("over", {120, 120, 40, 40}, "+") ? 1 : 0; // lies on it: named before it
+            const Ui::TurnResult now = ui.turntable("model", {100, 100, 300, 200});
+            all.across += now.across;
+            all.down += now.down;
+            all.nearer += now.nearer;
+            all.inHand = now.inHand;
+            ui.button("beside", {420, 100, 100, 40}, "BESIDE");
+        });
+    for (const bool finger : {false, true})
+    {
+        CAPTURE(finger);
+        all = {};
+        page.finger = finger;
+        page.point(Kind::Move, 180, 180); // nothing pressed
+        page.point(Kind::Down, 200, 200);
+        page.point(Kind::Move, 230, 190);
+        page.point(Kind::Move, 900, 190); // it goes on outside the box
+        page.point(Kind::Up, 910, 195);
+        page.point(Kind::Move, 300, 300);
+        CHECK(all.across == doctest::Approx(710.0f));
+        CHECK(all.down == doctest::Approx(-5.0f));
+        page.press(140, 140);
+        CHECK(all.across == doctest::Approx(710.0f));
+    }
+    CHECK(over == 2);
+    page.wheel(200, 200, 2.0f);
+    page.wheel(450, 200, 5.0f);
+    CHECK(all.nearer == 2.0f);
+
+    // Gone (the window lost the keys, a second finger came): the next move turns nothing.
+    page.finger = false;
+    all = {};
+    page.point(Kind::Down, 200, 200);
+    page.send(Kind::Cancel);
+    page.point(Kind::Move, 260, 200);
+    CHECK(all.across == 0.0f);
+
+    CHECK(page.ui->focused("model"));
+    page.go(Direction::Right); // goes by
+    CHECK(page.ui->focused("beside"));
+    CHECK(all.across == 0.0f);
+    page.go(Direction::Left);
+    REQUIRE(page.ui->focused("model"));
+    page.send(Kind::Press);
+    CHECK(all.inHand);
+    page.go(Direction::Right);
+    page.go(Direction::Right);
+    page.go(Direction::Up);
+    page.send(Kind::PageUp);
+    page.send(Kind::PageDown);
+    page.send(Kind::PageDown);
+    CHECK(page.ui->focused("model"));
+    CHECK(all.across > 0.0f);
+    CHECK(all.down == doctest::Approx(-all.across / 2.0f));
+    CHECK(all.nearer == -1.0f);
+    page.send(Kind::Back);
+    CHECK_FALSE(all.inHand);
+    CHECK_FALSE(page.ui->back()); // it was taken
+    page.send(Kind::Press);
+    CHECK(all.inHand);
+    page.send(Kind::Next); // Tab leaves it
+    page.send({});
+    CHECK_FALSE(all.inHand);
+}
+
 TEST_CASE("ui: the page's scale in the windows it is made for")
 {
     struct Window

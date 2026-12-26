@@ -6,5 +6,7 @@ reborn_add_library(menu
     Words.h
     SettingsPages.h SettingsPages.cpp
     DebriefingPage.h DebriefingPage.cpp
+    Encyclopedia.h Encyclopedia.cpp
+    EncyclopediaPage.h EncyclopediaPage.cpp
     Menu.h Menu.cpp
 )
