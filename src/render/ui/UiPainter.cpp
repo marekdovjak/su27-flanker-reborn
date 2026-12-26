@@ -32,7 +32,9 @@ constexpr const char* kVertexShader = "attribute vec2 position;\n"
                                       "}\n";
 
 // A box by the distance to its edge as the touch controls' (touch.md "The picture"); a radius of -1 is a letter (its
-// share of the pixel in the texture), -2 a slope (place.y the distance below its line).
+// share of the pixel in the texture), -2 a slope (place.y the distance below its line),
+// -3 a slow change of colour: a step of the target's 8 bits is wide there and seen as a stripe, so each pixel is moved
+// by up to half a step, by its place alone (a still picture stays still).
 constexpr const char* kFragmentShader =
     "#ifdef GL_ES\n"
     "#ifdef GL_FRAGMENT_PRECISION_HIGH\n"
@@ -51,7 +53,12 @@ constexpr const char* kFragmentShader =
     "{\n"
     "    vec4 inside = vec4(vFill.rgb * vFill.a, vFill.a);\n"
     "    float drawn = texture2D(letters, vLetter).r;\n"
-    "    if (vEdge.x < -1.5)\n"
+    "    if (vEdge.x < -2.5)\n"
+    "    {\n"
+    "        float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));\n"
+    "        fragmentColour = inside + vec4(vec3((noise - 0.5) / 255.0), 0.0);\n"
+    "    }\n"
+    "    else if (vEdge.x < -1.5)\n"
     "    {\n"
     "        fragmentColour = inside * clamp(vPlace.y + 0.5, 0.0, 1.0);\n"
     "    }\n"
@@ -168,6 +175,10 @@ bool UiPainter::put(const Shape& shape, float* out)
         const float high = shape.box.y < shape.rightY ? shape.box.y : shape.rightY;
         box = {shape.box.x, high - 1.0f, shape.box.w, shape.box.bottom() - high + 1.0f};
         radius = -2.0f;
+    }
+    else if (shape.slow)
+    {
+        radius = -3.0f;
     }
     else
     {

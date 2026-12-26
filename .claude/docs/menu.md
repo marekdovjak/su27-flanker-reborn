@@ -117,8 +117,9 @@ simulation runs, so what turns there turns. Nobody hears it, nothing of it is wr
 - **The time** is written into the mission's bytes in memory. When the scene's is more than 90 s off the device's, or
   the mission nears its end, it is loaded again.
 - **The place**: the view's axis slides into the room right of the first page's buttons (`CameraTarget::axis`), farther
-  away where the room is narrow. Behind the buttons the picture is darkened from the left, on the other pages all over.
-- **The night** has a moon the game's has not: the light never below a late dusk's and the sky's and the ground's
+  away where the room is narrow. Behind the buttons the picture is darkened from the left, on the other pages all over, so that
+  between the panels nothing shines.
+- **The night** has a moon the game's has not: the light on the objects never below a dusk's and the sky's and the ground's
   colours lifted together, else the aircraft cannot be seen. It is the menu's picture alone; a flight's night stays the
   game's.
 - **When not**: with `calm`, in a script without `live`, in a window nobody sees (`Window::seen`), and once 45 pictures

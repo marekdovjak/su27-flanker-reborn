@@ -81,6 +81,7 @@ struct Shape
     Colour top; // a letter's colour too
     Colour bottom;
     Colour line;
+    bool slow = false;   // a box's fill changes: no corners, no border, and noise in place of steps of colour
     bool across = false; // a box's fill goes from `top` at the left to `bottom` at the right
 };
 

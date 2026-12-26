@@ -46,11 +46,11 @@ constexpr uint32_t kSettling = 60;         // pictures first not measured: the g
 constexpr uint32_t kMeasured = 45;         // pictures
 constexpr uint64_t kSlowPictureUs = 50000; // on average: fewer than 20 a second
 
-// The game's nights are darker than an aircraft can be seen in: this one has a moon, its light never below these
-// (the game's own of a late dusk), the sky's and the ground's colours lightened together until their
-// mean is this (0..255). From dusk to dawn alone: the day is above all of them.
-constexpr int16_t kNightAmbient = 3276;
-constexpr int16_t kNightLight = 5734;
+// The game's nights are darker than an aircraft can be seen in: this one has a moon and the airfield's lamps, the light
+// on the objects never below these, the sky's and the ground's colours lightened together until their mean is this
+// (0..255). From dusk to dawn alone: the day is above all of them.
+constexpr int16_t kNightAmbient = 5600;
+constexpr int16_t kNightLight = 9800;
 constexpr int32_t kNightMean = 24;
 constexpr size_t kDayFirst = 170; // the frame's colours that darken with the time of day
 constexpr size_t kDayLast = 223;

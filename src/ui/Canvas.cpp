@@ -73,6 +73,7 @@ void Canvas::gradient(const Box& box, const Colour& top, const Colour& bottom)
         shape->box = pixels(box);
         shape->top = top;
         shape->bottom = bottom;
+        shape->slow = true;
     }
 }
 
@@ -84,6 +85,7 @@ void Canvas::gradientAcross(const Box& box, const Colour& left, const Colour& ri
         shape->top = left;
         shape->bottom = right;
         shape->across = true;
+        shape->slow = true;
     }
 }
 

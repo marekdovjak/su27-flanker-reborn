@@ -313,7 +313,21 @@ void Menu::background(ui::Ui& ui, float dimmed) const
         const float to = room(ui).x + 60.0f;
         if (dimmed <= 0.0f)
         {
-            canvas.gradientAcross({all.x, all.y, to - all.x, all.h}, ui::kInk.with(0.62f * live_), ui::kInk.with(0.0f));
+            // In parts, so that it begins and ends slowly: a straight slope's end is seen as a line.
+            struct Part
+            {
+                float at, dark;
+            };
+            constexpr std::array<Part, 6> kParts{
+                {{0.0f, 0.64f}, {0.3f, 0.54f}, {0.5f, 0.35f}, {0.7f, 0.15f}, {0.85f, 0.04f}, {1.0f, 0.0f}}};
+            const float wide = to - all.x;
+            for (size_t i = 0; i + 1 < kParts.size(); ++i)
+            {
+                const Part& a = kParts[i];
+                const Part& b = kParts[i + 1];
+                canvas.gradientAcross({all.x + wide * a.at, all.y, wide * (b.at - a.at), all.h},
+                                      ui::kInk.with(a.dark * live_), ui::kInk.with(b.dark * live_));
+            }
         }
     }
     if (calm <= 0.0f)
@@ -356,7 +370,7 @@ void Menu::background(ui::Ui& ui, float dimmed) const
 MenuAction Menu::build(ui::Ui& ui)
 {
     MenuAction action;
-    background(ui, page_ == MenuPage::Start ? 0.0f : page_ == MenuPage::After ? 0.35f : 0.45f);
+    background(ui, page_ == MenuPage::Start ? 0.0f : 0.45f + 0.23f * live_);
     ui.enable(!telling_);
     switch (page_)
     {
