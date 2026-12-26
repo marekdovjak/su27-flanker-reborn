@@ -17,6 +17,8 @@ readme's pictures").
 
 - `docs/index.html` — the whole page: its text, style and the data for search engines; no script and no font of others.
 - `docs/sitemap.xml` — the page's address, given to the Search Console.
+- `docs/googleb1edb9b9cb9fbd96.html` — Google's proof that the page is Marek's ("Publishing"); its name and content are
+  Google's.
 - `docs/favicon.ico` — a copy of `src/app/windows/reborn.ico` (`build.md` "The icon"); copied again when that changes.
 - `docs/.nojekyll` — GitHub serves the files as they are.
 
@@ -39,8 +41,8 @@ is the same but the video may refuse to play. It is laid out for a phone (375 po
 
 1. Push `main`. On GitHub: Settings, Pages, "Deploy from a branch", `main` and `/docs`.
 2. The repository's "About": the page's address as the website.
-3. Google's Search Console: a property of the kind "URL prefix" with the page's address, verified by the HTML tag
-   `google-site-verification` in the page's head, which stays there (Google looks for it again); then "URL inspection",
-   "Request indexing", and `sitemap.xml` under "Sitemaps".
+3. Google's Search Console: a property of the kind "URL prefix" with the page's address, verified by Google's
+   HTML file in `docs/` (the tag `google-site-verification` in the page's head is its second way); both stay there, since
+   Google looks for them again. Then "URL inspection", "Request indexing", and `sitemap.xml` under "Sitemaps".
 
 Google promises no time and no place in the results.
