@@ -346,27 +346,40 @@ void Menu::background(ui::Ui& ui, float dimmed) const
         }
         return;
     }
-    const float horizon = all.y + all.h * 0.63f;
+    // The land's outline is about the live scene's, which fades in over it: the same horizon, and hills as high at the
+    // same distance from the middle of the aircraft's room, both in shares of the window's height.
+    const float horizon = all.y + all.h * 0.539f;
     canvas.gradient(all, colour(0x2F5F8F).with(calm), colour(0xB9D0DA).with(calm));
     struct Peak
     {
         float x;
         float high;
     };
-    constexpr std::array<Peak, 9> kHills{{{0.0f, 0.0f},
-                                          {0.12f, 0.035f},
-                                          {0.2f, 0.012f},
-                                          {0.34f, 0.06f},
-                                          {0.47f, 0.015f},
-                                          {0.62f, 0.045f},
-                                          {0.8f, 0.01f},
-                                          {0.92f, 0.03f},
-                                          {1.0f, 0.0f}}};
+    constexpr std::array<Peak, 25> kHills{
+        {{-1.42f, 0.02f},  {-1.3f, 0.024f},  {-1.12f, 0.02f},  {-0.95f, 0.023f}, {-0.8f, 0.019f},
+         {-0.62f, 0.027f}, {-0.45f, 0.026f}, {-0.28f, 0.021f}, {-0.1f, 0.024f},  {0.08f, 0.035f},
+         {0.22f, 0.05f},   {0.33f, 0.063f},  {0.435f, 0.078f}, {0.52f, 0.06f},   {0.61f, 0.044f},
+         {0.71f, 0.027f},  {0.79f, 0.034f},  {0.86f, 0.055f},  {0.93f, 0.053f},  {1.02f, 0.063f},
+         {1.12f, 0.042f},  {1.23f, 0.05f},   {1.29f, 0.034f},  {1.36f, 0.018f},  {1.42f, 0.018f}}};
+    const Box right = room(ui);
+    const float middle = right.x + right.w / 2.0f;
+    const auto hill = [&](float x0, float high0, float x1, float high1)
+    {
+        if (x1 > all.x && x0 < all.right())
+        {
+            canvas.slope(x0, horizon - all.h * high0, x1, horizon - all.h * high1, horizon + 1.0f,
+                         colour(0x55706B).with(calm));
+        }
+    };
+    // As high as at its ends on to the edges of a very wide window.
+    const float first = middle + all.h * kHills.front().x;
+    const float last = middle + all.h * kHills.back().x;
+    hill(all.x, kHills.front().high, first, kHills.front().high);
     for (size_t i = 0; i + 1 < kHills.size(); ++i)
     {
-        canvas.slope(all.x + all.w * kHills[i].x, horizon - all.h * kHills[i].high, all.x + all.w * kHills[i + 1].x,
-                     horizon - all.h * kHills[i + 1].high, horizon + 1.0f, colour(0x55706B).with(calm));
+        hill(middle + all.h * kHills[i].x, kHills[i].high, middle + all.h * kHills[i + 1].x, kHills[i + 1].high);
     }
+    hill(last, kHills.back().high, all.right(), kHills.back().high);
     canvas.gradient({all.x, horizon, all.w, all.bottom() - horizon}, colour(0x6F8459).with(calm),
                     colour(0x3D4F36).with(calm));
     if (dimmed > 0.0f)

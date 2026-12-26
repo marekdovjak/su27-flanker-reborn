@@ -9,6 +9,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 using namespace reborn;
@@ -471,6 +472,43 @@ TEST_CASE("menu: words")
     CHECK(menu::duration(9).text() == "9 s");
     CHECK(menu::duration(1450).text() == "24 min 10 s");
     CHECK(menu::duration(3725).text() == "1 h 02 min");
+}
+
+TEST_CASE("menu: the calm picture's land lies where the live scene's is")
+{
+    for (const auto& [width, height] :
+         {std::pair{1280.0f, 720.0f}, {1024.0f, 768.0f}, {2560.0f, 720.0f}, {5120.0f, 720.0f}})
+    {
+        CAPTURE(width);
+        Program p({true, false, "1.2.3"}, {width, height, 1.0f});
+        const ui::Box room = p.menu->room(p.ui);
+        const float middle = (room.x + room.w / 2.0f) * p.canvas.unit();
+        float to =
+            0.0f; // the hills one after another from the window's left edge to its right one, no gap between them
+        float highest = height;
+        float highestAt = 0.0f;
+        for (const ui::Shape& shape : p.canvas.shapes())
+        {
+            if (shape.kind != ui::Shape::Kind::Slope)
+            {
+                continue;
+            }
+            CHECK(shape.box.x <= to + 0.5f);
+            CHECK(shape.box.bottom() == doctest::Approx(height * 0.539f).epsilon(0.005));
+            to = shape.box.x + shape.box.w;
+            if (shape.box.y < highest)
+            {
+                highest = shape.box.y;
+                highestAt = shape.box.x;
+            }
+        }
+        CHECK(to >= width - 0.5f);
+        if (width >= 1280.0f) // the hill right of the aircraft; a narrow window ends before its top
+        {
+            CHECK(highestAt - middle == doctest::Approx(height * 0.435f).epsilon(0.01));
+            CHECK(highest == doctest::Approx(height * 0.461f).epsilon(0.01));
+        }
+    }
 }
 
 TEST_CASE("menu: every page fits its windows")

@@ -127,7 +127,11 @@ bytes in memory, which gives the common Su-27, and its side is 0 once it is load
 "The model's state words", words 10 and 11). A flight of the same mission stays the game's.
 
 - **Loaded on a thread of its own** with its own files, 80 to 130 ms on the development PC; till then, and whenever it
-  is not to be had (logged), the calm picture is there: a sky, hills and the ground, drawn by `Menu::background`. The
+  is not to be had (logged), the calm picture is there: a sky, hills and the ground, drawn by `Menu::background` in
+  colours of its own. Its land has about the scene's outline (Marek, 2026-12-26), so that the land stays where it is
+  when the scene comes: the horizon at 0.539 of the window's height, the hills about as high at the same distance from
+  the middle of the aircraft's room (`Menu::room`), both in shares of the height. Whoever moves the scene's camera or
+  its place looks at `kHills` too. The
   scene fades in over it once the ground around the aircraft is made (0.7 s after the loading). Its models are made at the first picture, 110 to 270 ms once.
 - **The time** is written into the mission's bytes in memory. When the scene's is more than 90 s off the device's, or
   the mission nears its end, it is loaded again.
