@@ -1625,7 +1625,8 @@ Done when Marek takes the videos and the description. What comes next is decided
 ## Later, each with its own plan
 
 **The order** (Marek, 2026-12-25; the numbers are names, not the order): M7, M10 the network game, the controls on
-Symbian, M9 the start menu and the mission editor, the rest of M8, Android, then the last line's.
+Symbian, M9 the start menu and the mission editor, Android (before the rest of M8 since 2026-12-26), the rest of M8,
+then the last line's.
 
 - **M7: the Mac, then the iPad and the iPhone**: its own plan `m7-apple-plan.md`; built, flown and checked on the
   Mac, an iPad Pro and an iPhone 15 Plus (2026-12-25). Left: a real gamepad, and what only Marek's hands can try on the Mac.
@@ -1651,5 +1652,6 @@ Symbian, M9 the start menu and the mission editor, the rest of M8, Android, then
   joystick's modern devices (the hat, the buttons past four, a calibration of the program's own; M6f step 4).
 - M8: Symbian: the native platform backend on the toolchain M0 chose; the E7 first, then the 808, N8 and X7 with
   touch; the budgets checked on the whole flight.
-- After Apple and Symbian: Android (SDL3, GLES 3, the data through the Storage Access Framework).
+- **Android, the tablet and the phone**: its own plan `android-plan.md`; the next step after M10, the controls on Symbian
+  and M9 (Marek, 2026-12-26). In the emulator first, then on Marek's tablet; no phone at hand. Not started.
 - The fixes of the original's simulation bugs as options; videos; help.

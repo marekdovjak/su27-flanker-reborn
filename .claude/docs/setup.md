@@ -156,6 +156,8 @@ development certificate in the keychain and a profile that names the device, mad
 (`build.md` "The application on the iPad and the iPhone"). A device must be unlocked for a launch from the Mac, not for
 an installation or a copy of its files.
 
-## Android (maybe, later)
+## Android
 
-Nothing yet.
+**Planned** (`.claude/plans/android-plan.md`): Android's SDK with its build tools, platform tools and emulator, a virtual
+device with a system image for the PC's own processor, Java 17 or later and the NDK. Visual Studio's setup for C# brings
+all but the NDK. Nothing is built for Android yet.
