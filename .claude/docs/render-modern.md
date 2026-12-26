@@ -427,8 +427,9 @@ of detail does so over a quarter of a second (`kFadeUs`), not between two pictur
 - The mirrors fade by the view's eye; the radar screen, the menu's background and the editor's map do not.
 - **Cost** (2026-12-26, this notebook's Intel Iris Xe, a hidden window 1920 x 1080, two flights low and at 1 km, 378
   pictures, off and on twice each): the objects' CPU time 0.1 to 0.2 ms more in the low flight's median and about 0.5 ms
-  more in the slowest hundredth; a whole picture's median within the runs' own differences. A hidden window shades no
-  pixel: what the pixels cost is not measured.
+  more in the slowest hundredth; a whole picture's median within the runs' own differences. Its pixels (2560 x 1440, the world
+  in the target of "The render scale" at 99, since a hidden window shades none; three times each): the GPU's median 3.5
+  to 3.7 ms off and on alike.
 
 ## The render scale
 
