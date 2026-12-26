@@ -1639,16 +1639,12 @@ Symbian, M9 the start menu and the mission editor, the rest of M8, Android, then
 - **The controls on Symbian** (M8's first part): a mission flown in the demo-track player (`player.md`) by the E7's
   keyboard and by fingers after the iPhone's (`touch.md`); two fingers at once tried on the phone first. Left as it is
   if the phones are too slow for it.
-- **M9: the start menu and the mission editor.** Marek, 2026-12-25: first of all what comes up when the game starts and
-  where the flight is started from, on every device (perhaps with the settings; on the iPhone and Symbian probably a
-  simpler one), and a flight ends there; then a whole mission editor, on Windows, the Mac and the iPad only, made for
-  fingers too. In the original both are one window (`SU27.EXE`). **Before anything of it is designed or built** what
-  others made is looked through: the community's tools (the mission managers, the payload editor, the merger, the
-  random missions, the campaigns, and whether anyone made an editor with a map; the start:
-  <https://www.tales-from-darkenedroom.com/post/su-27-flanker-part-4-tool-assisted-flanking>), and the menus, the
-  settings and the editors of Flanker 2.5 and DCS World; Marek chooses what this one takes over (ideas only, no code
-  and no pictures of theirs). Then the menu, the original editor's behaviour mapped, the editor; after it the
-  joystick's modern devices (the hat, the buttons past four, a calibration of the program's own; M6f step 4).
+- **M9: the start menu and the mission editor**: its own plan `m9-editor-plan.md`. Marek, 2026-12-25: what comes up when
+  the game starts and where a flight is started from, on every device, and a flight ends there; then a whole mission
+  editor, on Windows, the Mac and the iPad only, made for fingers too. In the original both are one window (`SU27.EXE`).
+  What others made was looked through first (2026-12-26: the community's tools, Flanker 2.0 and 2.5, DCS World; ideas
+  only, no code and no pictures of theirs). After it the joystick's modern devices (the hat, the buttons past four, a
+  calibration of the program's own; M6f step 4).
 - M8: Symbian: the native platform backend on the toolchain M0 chose; the E7 first, then the 808, N8 and X7 with
   touch; the budgets checked on the whole flight.
 - After Apple and Symbian: Android (SDL3, GLES 3, the data through the Storage Access Framework).
