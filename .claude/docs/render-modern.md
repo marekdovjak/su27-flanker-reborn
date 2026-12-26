@@ -378,11 +378,13 @@ renderer's other tests draw without it):
 - **The lamps**: every light point the original draws at night as a square dot is a round glowing point: the objects'
   (`ModernObjects::addLamps`, drawn by `ObjectPainter::drawLamps` after the marks: tested against the depth, never
   written), the map's points (the runways' edges) and the dots of the style 1 polygons (the towns' street lamps), these
-  two by the ground's own shaders. One look for all (`LampGlow.h`): a radius of 40 world units, never under 1.15 nor
-  over 3 of the original's pixels (nor under 1.5 of the target's), so far lamps keep their size; the light falling to a
-  half at 16 km, so that far towns are fine points and not a solid line as the original's dots make; the colour the
-  palette's, the middle a little whiter. A blinking lamp's dark colour shows nothing. A model's lamp is raised by half
-  its radius, for the ground before it would cut it.
+  two by the ground's own shaders. One look for all (`LampGlow.h`): a bright middle, about 0.3 of the radius, and a soft
+  circle of light around it, half as strong beside the middle and gone at the edge (Marek, 2026-12-26: without a circle
+  one sees, the lamps looked only smaller than the original's dots). The radius is 140 world units, never under 3.4 nor
+  over 8 of the original's pixels (nor under 4 of the target's), so near lamps have the larger circle and far ones keep
+  their size; the light falling to a half at 16 km, so that far towns are fine points and not a solid line as the
+  original's dots make; the colour the palette's, the middle a little whiter. A blinking lamp's dark colour shows
+  nothing. A model's lamp is raised by 0.15 of its radius (half its middle), for the ground before it would cut it.
 - **Farther than their objects**: the lamps of the map's objects (the cells') are drawn at least 6 times their kind's
   draw distance away whatever `object-distance` says, alone (of the farthest level) where the object itself is too far
   or too small, their light going out over the last fifth of that reach. The object list's lamps (aircraft, ships) glow
