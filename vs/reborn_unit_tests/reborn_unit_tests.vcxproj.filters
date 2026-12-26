@@ -339,9 +339,6 @@
     <ClCompile Include="..\..\tests\unit\net\SessionGameTests.cpp">
       <Filter>tests\unit\net</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\tests\unit\net\NonsenseGameTests.cpp">
-      <Filter>tests\unit\net</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\tests\unit\audio\AudioTests.cpp">
       <Filter>tests\unit\audio</Filter>
     </ClCompile>
