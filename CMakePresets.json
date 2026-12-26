@@ -98,9 +98,51 @@
         "REBORN_BUILD_APP": "OFF",
         "REBORN_WARNINGS_AS_ERRORS": "ON"
       }
+    },
+    {
+      "name": "android-app-x64",
+      "inherits": "android-x64",
+      "displayName": "Android, the program for x86-64 (the emulator)",
+      "description": "libmain.so of the application (tools/android/app.sh makes the package)",
+      "cacheVariables": {
+        "REBORN_BUILD_APP": "ON",
+        "REBORN_BUILD_TESTS": "OFF",
+        "REBORN_BUILD_TOOLS": "OFF"
+      }
+    },
+    {
+      "name": "android-app-arm64",
+      "inherits": "android-arm64",
+      "displayName": "Android, the program for ARM 64 (devices)",
+      "description": "libmain.so of the application (tools/android/app.sh makes the package)",
+      "cacheVariables": {
+        "REBORN_BUILD_APP": "ON",
+        "REBORN_BUILD_TESTS": "OFF",
+        "REBORN_BUILD_TOOLS": "OFF"
+      }
     }
   ],
   "buildPresets": [
+    {
+      "name": "android-app-x64-debug",
+      "configurePreset": "android-app-x64",
+      "configuration": "Debug"
+    },
+    {
+      "name": "android-app-x64-release",
+      "configurePreset": "android-app-x64",
+      "configuration": "Release"
+    },
+    {
+      "name": "android-app-arm64-debug",
+      "configurePreset": "android-app-arm64",
+      "configuration": "Debug"
+    },
+    {
+      "name": "android-app-arm64-release",
+      "configurePreset": "android-app-arm64",
+      "configuration": "Release"
+    },
     {
       "name": "android-x64-debug",
       "configurePreset": "android-x64",

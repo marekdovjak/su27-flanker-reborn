@@ -62,6 +62,12 @@ enum class MessageKind : uint8_t
 // name.
 DialogPath askFolder(const char* title, const char* accept, const char* folder);
 DialogPath askFile(const char* title, const char* folder, std::span<const FileFilter> filters);
+// Whether this system gives another program's folder only through its own window, to be copied (Android).
+bool copiesFolders();
+// The folder chosen in the system's window that holds every file of `needed` (names, their case free; it may lie a
+// little below the one chosen), copied whole to the folder `to` with the progress shown under `title`; what `to` held
+// before is replaced, and only by a whole copy. Failed: lastError() says why in words for the person.
+DialogPath copyFolder(const char* title, const char* to, std::span<const char* const> needed);
 // A message with an OK; false when it could not be shown.
 bool showMessage(MessageKind kind, const char* title, const char* text);
 // A question of two buttons: true for `yes`; false for `no`, for a box closed or not shown.
@@ -122,7 +128,7 @@ enum class GlContext : uint8_t
     Es2     // OpenGL ES 2.0 (a driver may give a later ES): the desktop driver's ES profile, Mesa's, Symbian's
 };
 
-// The kind this platform's system has of its own: Es2 on the iPad and the iPhone, which have no desktop OpenGL.
+// The kind this platform's system has of its own: Es2 on the iPad, the iPhone and Android, which have no desktop OpenGL.
 GlContext nativeContext();
 
 // Whether this platform's own device is flown by fingers: the iPad and the iPhone (and Android's).
@@ -181,6 +187,9 @@ public:
 
     // Shows what was drawn: waits for the display as the swap interval says.
     void swap();
+    // Whether the system took the context while the program was behind another and gave a new one, current now: true
+    // once, after the events polled. Everything made by GL before is gone and is to be made again (Android).
+    bool contextRenewed();
     // The title in UTF-8.
     void setTitle(const char* title);
     // The size of the drawing area in pixels.
@@ -259,6 +268,7 @@ void* glProcAddress(const char* name);
 enum class Key : uint8_t
 {
     Unknown,
+    Back, // Android's gesture or button "back": no key of the PC keyboard (its scan code 0), so no key of the game
     Escape,
     Left,
     Right,

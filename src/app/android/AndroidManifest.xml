@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The application on Android (.claude/docs/build.md "The application on Android"). tools/android/package.py gives it
+     the version and the systems it runs on. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="io.github.marekdovjak.su27flankerreborn" android:installLocation="auto">
+    <uses-feature android:glEsVersion="0x00020000" android:required="true" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.hardware.gamepad" android:required="false" />
+    <uses-feature android:name="android.hardware.usb.host" android:required="false" />
+    <uses-feature android:name="android.hardware.type.pc" android:required="false" />
+    <!-- The network game in the home network. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- No backup of the application's folder: the player's copy of the game lies there. When the application is
+         removed, the system asks whether that folder is to be kept. -->
+    <application android:label="Flanker Reborn" android:icon="@mipmap/ic_launcher" android:appCategory="game"
+        android:allowBackup="false" android:hasFragileUserData="true" android:extractNativeLibs="false"
+        android:enableOnBackInvokedCallback="false" android:theme="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen">
+        <!-- A change of the device (its keyboard, its dark look, the window's size) is the running program's to take:
+             the activity is never made again for it. -->
+        <activity android:name=".FlankerActivity" android:exported="true" android:launchMode="singleTask"
+            android:alwaysRetainTaskState="true" android:screenOrientation="userLandscape"
+            android:preferMinimalPostProcessing="true"
+            android:configChanges="layoutDirection|locale|grammaticalGender|fontScale|fontWeightAdjustment|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|density|keyboard|keyboardHidden|navigation|touchscreen|colorMode">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

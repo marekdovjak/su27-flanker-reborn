@@ -5,6 +5,7 @@
 #include "app/CommandLine.h"
 #include "app/Display.h"
 #include "app/Files.h"
+#include "app/GameCopy.h"
 #include "app/Flight.h"
 #include "app/Settings.h"
 #include "app/Start.h"
@@ -319,7 +320,9 @@ int runProgram(int argc, char** argv, reborn::app::Options& options, reborn::app
             logf("The video cannot be started: %s", platform::lastError());
             return kExitFailed;
         }
-        const app::Asked asked = app::findGame(options, dialogs);
+        const app::Asked asked = options.gameFolder.empty() && platform::copiesFolders()
+                                     ? app::copyGame(options, dialogs)
+                                     : app::findGame(options, dialogs);
         if (asked != app::Asked::Done)
         {
             return asked == app::Asked::Quit ? kExitOk : kExitFailed;

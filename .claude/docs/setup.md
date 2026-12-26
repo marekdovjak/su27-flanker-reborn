@@ -173,8 +173,9 @@ in its usual place or by the variable named.
 4. **The processor's virtualisation** for the emulator: "Windows Hypervisor Platform" among Windows' features;
    `emulator -accel-check` says whether it is used.
 5. **Check**: `bash tools/android/emulator.sh start`, `bash tools/android/sdl-test.sh`, then `bash
-   tools/android/check.sh` (`build.md` "Building for Android"), `bash tools/android/emulator.sh stop`. The desktop program
-   must have been built once (SDL's source comes from there).
+   tools/android/check.sh` (`build.md` "Building for Android"); the application itself: `bash tools/android/app.sh build`,
+   `install` and `check <the game folder>` (`build.md` "The application on Android"); at the end `bash
+   tools/android/emulator.sh stop`. The desktop program must have been built once (SDL's source comes from there).
 
 Gradle and Android Studio are not needed. The virtual devices (`reborn_tablet`, `reborn_phone`) are made in
 `build/android/avd`, 32 GB at most each and about 20 GB with the game and the references; those in the user's

@@ -1,9 +1,19 @@
 # The executable: ties every library together (architecture.md "The layers"). Its entry point is the platform's
 # (src/platform/sdl/Main.cpp), which calls programMain (Main.cpp).
-add_executable(reborn
+# On Android a library, which the application's Java part loads (build.md "The application on Android").
+if(ANDROID)
+  add_library(reborn SHARED)
+  set_target_properties(reborn PROPERTIES OUTPUT_NAME main)
+  # The entry point lies in a static library and only Java asks for it.
+  target_link_options(reborn PRIVATE -Wl,--undefined=SDL_main)
+else()
+  add_executable(reborn)
+endif()
+target_sources(reborn PRIVATE
   Main.cpp
   CommandLine.h CommandLine.cpp
   GameCheck.h GameCheck.cpp
+  GameCopy.h GameCopy.cpp
   Files.h Files.cpp
   Capture.h Capture.cpp
   ViewerPages.h ViewerPages.cpp

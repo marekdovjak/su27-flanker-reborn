@@ -23,7 +23,7 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
   `glProcAddress`, `Key`, `Event`, `MouseButton`, `kScanCodeExtended`, `pollEvent`, `quitAsked`, `startJoysticks`, `JoystickState`,
   `stopJoysticks`, `joystickState`, `GamepadState`, `gamepadState`, `milliseconds`, `microseconds`, `sleep`, `userFolder`, `programFolder`,
   `sharedFolder`, `listFolder`, `makeFolder`, `renameFile`, `environment`, `hasConsole`, `openLogFile`, `lastLogLine`, the dialogs (`askFolder`,
-  `askFile`, `showMessage`, `askQuestion`), `InputFile`, `OutputFile`; `Window::copyPicture` ("The clipboard").
+  `askFile`, `copiesFolders`, `copyFolder`, `showMessage`, `askQuestion`), `InputFile`, `OutputFile`; `Window::copyPicture` ("The clipboard").
 - `src/platform/sdl/Main.cpp` — the entry point: SDL's `main`, which calls `programMain`; on the iPad and the iPhone it
   ends the process after it (SDL's application would run on there, its screen black).
 - `src/platform/sdl/Platform.cpp` — the SDL3 backend.
@@ -33,12 +33,14 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
 - `src/platform/sdl/PosixConsole.cpp` — the error stream elsewhere ("The console and the log").
 - `src/platform/sdl/Dialogs.cpp` — the dialogs ("The dialogs"); `src/platform/sdl/FileList.h`,
   `src/platform/sdl/FileList.mm` (Objective-C++, the iPad and the iPhone only) — their list of files.
+- `src/platform/sdl/AndroidFolder.cpp` — a folder copied on Android ("The dialogs"), over the application's Java part:
+  `src/app/android/java/io/github/marekdovjak/su27flankerreborn/FolderCopy.java`, which `FlankerActivity.java` starts.
 - `src/platform/sdl/PathCase.h`, `src/platform/sdl/PathCase.cpp` — a path's names found in any case ("The files' names
   in any case"); `tests/gl/FileTests.cpp` (in `reborn_gl_tests`) — its tests.
 - `src/platform/sdl/CommandKeys.h` — the keys by the Mac's Command; `src/platform/sdl/TouchBar.h`,
   `src/platform/sdl/TouchBar.mm` (Objective-C++, the Mac only) — F1 to F12 on the Touch Bar ("The interface").
 - `tests/gl/EventTests.cpp` (in `reborn_gl_tests`, which has a window) — events handed to SDL and read as the backend
-  gives them: the quit and a window closed told apart, the Mac's Command; `tests/gl/TouchBarTests.mm` (the Mac) — the
+  gives them: the quit and a window closed told apart, the Mac's Command, Android's "back", a context taken; `tests/gl/TouchBarTests.mm` (the Mac) — the
   Touch Bar's keys touched.
 - `src/platform/UdpSocket.h`, `src/platform/sdl/UdpSocket.cpp` — the network ("The network");
   `tests/net/SocketTests.cpp` — its tests.
@@ -57,7 +59,8 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
     driver's ES profile, `WGL_EXT_create_context_es2_profile` on Windows; on Linux Mesa's through EGL; Symbian's own,
     M8). A driver may give a later ES than 2.0; the GL layer reads which (`render-gl.md`). The program's `--gl es2`
     (`app.md`). `nativeContext()` is the kind the system has of its own, the program's without `--gl`: `Es2` on the
-    iPad and the iPhone (SDL's UIKit window over Apple's OpenGL ES, which have no desktop OpenGL), else `Core33`.
+    iPad, the iPhone (SDL's UIKit window over Apple's OpenGL ES) and Android, which have no desktop OpenGL, else
+    `Core33`. There the window is the whole screen, whatever `fullscreen` says.
   - `samples` (the window's own multisampling, 0 none), `depthBits` (24 by default) and `stencilBits` (8 by
     default; the modern picture's shadows use it, `render-modern.md` "The objects"): a driver without the samples
     refuses the pixel format, so `open` tries half as many down to none, then the same again without the stencil;
@@ -105,7 +108,11 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
 - **A device flown by touch** (`touch.md`): `touchDevice()` says whether the platform's own device is (iPadOS, iOS,
   Android); `Window::displayScale()` gives a point's pixels, `Window::safeEdges()` what the system keeps at each edge
   of the window, in pixels. On iOS the video starts with SDL's `SDL_HINT_IOS_HIDE_HOME_INDICATOR` at 2: the home
-  indicator is dimmed and the system's gestures from the edges wait for a second swipe.
+  indicator is dimmed and the system's gestures from the edges wait for a second swipe. On Android the edges are what
+  the system names (its bars, its gestures' zones, the camera's cut-out) from Android 11 on; before it SDL tells
+  none, and the system itself keeps the window off the cut-out.
+- **Android's "back"** (its button or the swipe from an edge) comes as a key, `Key::Back`, with the scan code 0, so it is
+  no key of the game and ends nothing by itself (`SDL_HINT_ANDROID_TRAP_BACK_BUTTON`).
 - **The mouse and the fingers**: `MouseDown` and `MouseUp` (the button: left, middle, right, other), `MouseMotion`
   (the place, the move since the event before and the buttons held, bit `1 << button`), `MouseWheel` (notches,
   positive away from the player whatever the system's natural scrolling: SDL's flipped direction turned back; a fine
@@ -145,6 +152,8 @@ none to be had), `stopJoysticks` closes the one open and stops them (after each 
 opened when it comes (the first of SDL's list), closed when it goes, its name, its axes' count and the first eight
 axes (each -32768..32767: SDL scales the device's own range so), its buttons' count and the first 32 held as bits.
 The hat is not used. A gamepad is a joystick here only when the gamepads are not asked for ("The gamepad").
+On Android a keyboard with a cross of arrows and a television's remote control call themselves gamepads too; SDL is told
+to leave out what has no stick (`SDL_HINT_TV_REMOTE_AS_JOYSTICK`).
 The program's use: `sim.md` "The joystick" makes the axes the original's readings (a quarter, 0..`0x3FFF`), the setting
 `joystick-axes` names which of them and `joystick-invert` which are turned round (`0x3FFF` less the reading: the
 device's lowest the highest, every step the same step back; `app.md` "The settings"). Turning round is the device's
@@ -205,8 +214,9 @@ is none; it writes the lines as they are (SDL's own way on the Mac is `NSLog`, t
 On Windows the backend writes the log itself (SDL's own way attaches the program to its parent's console, and drops the lines of a redirected
 stream when there is no console): to the error stream (UTF-16 to a console, UTF-8 to a pipe or a file) and to the
 debugger; SDL's own messages go the same way. Without an error stream the lines wait in memory until `openLogFile`,
-then go into that file, each flushed as it is written. `lastLogLine()` is the program's last one (a failure's reason,
-for a message box).
+then go into that file, each flushed as it is written. On Android a program's error stream leads nowhere: the lines go
+into that file and always to the system's log too (`adb logcat`, the tag `SDL/APP`). `lastLogLine()` is the program's
+last one (a failure's reason, for a message box).
 
 ## The dialogs
 
@@ -226,6 +236,23 @@ without it, a touch chooses; the part and the file chosen last are shown again. 
 there does not end itself. `askFolder` fails: the game lies in the program's own folder (`sharedFolder`, `app.md` "The
 start").
 
+**Android** gives a program no other program's folder by its path, only one the person shows in the system's own
+window, and that by documents, not files; SDL's dialog knows no folder there at all. So `copiesFolders()` is true and
+`copyFolder(title, to, needed)` copies the folder shown into this program's own. Java does it (`FolderCopy`), the
+native side starts it and asks for its state while it pumps the events:
+
+- The window opens in Download. The system refuses the storage's root and Download itself (it says so there), so the
+  folder wanted must be a folder in them. It may lie up to two folders below the one shown: the first that holds every
+  file of `needed`.
+- All its files are listed first, for their size: with less room than that and 32 MB more nothing is copied, and the
+  person reads how much to free. Then a bar shows the megabytes, "Cancel" gives up, the screen stays on.
+- The copy grows in `Copying/` beside its place and is moved there when it is whole, so half a copy is never taken for
+  the game. Not in the cache: a folder cannot be moved from there (tried on Android 15).
+- What fails is told in `lastError()` in words for the person. A program put aside while it copies goes on copying, as
+  long as the system lets it live; killed, it starts anew at the next choice.
+- No lambda in the Java part: the build tools have no stubs of them for `javac` (`build.md` "The application on
+  Android").
+
 ## The files' names in any case
 
 The game's files are asked for by the names the original uses, and Windows finds them in any case. Elsewhere
@@ -242,6 +269,16 @@ pump: what was drawn is finished (`glFinish`), and `pollEvent` then does not ret
 whole program stands. The keyboard is taken from the window before (`FocusLost`), so the flight is paused and goes on
 at `FocusGained` (`app.md`).
 
+On Android the system takes the window's surface from a program put aside. SDL then takes the context from the thread,
+stops the sound and stands inside its event pump until the program is back; `pollEvent` gives what came before it first
+(`FocusLost`) and returns only then, so nothing is drawn without a surface. When the program is back the context is
+current again with everything in it. Should the system have taken the context too, SDL makes a new one, empty:
+`Window::contextRenewed()` tells it once, and what was made by GL is to be made again (**planned**: the program does not
+do it yet). A program ended while it is behind another gets its `Quit` as any.
+
+Android's process outlives its window, and this program's own state is made once in a process: so the process ends with
+the window (`FlankerActivity.onDestroy`), and the next start is a new one.
+
 ## The user's folder
 
 Where the program writes its files; the game folder is only read (`architecture.md` "Data"). `userFolder(organisation,
@@ -250,8 +287,10 @@ application)` is SDL's preference path, made when missing, ending with the separ
 letters, digits and spaces only), so on Windows `%APPDATA%\Su27 Flanker Reborn\Reborn\`. The program's `--user`
 takes another (`app.md`). On the Mac `~/Library/Application Support/Su27 Flanker Reborn/Reborn/`. On the iPad and the iPhone `Reborn/` in
 `sharedFolder()`, the app's documents, which the Files app shows under the program's name: the settings, the log and the
-tracks are found there by the person too. **Planned**: Android the app's documents (SDL gives them), Symbian a folder on
-the memory card (its backend, M8).
+tracks are found there by the person too. On Android too: there `sharedFolder()` is the app's own folder in the storage a
+computer sees over the cable, `Android/data/io.github.marekdovjak.su27flankerreborn/files/` (the system's own file
+manager hides it from Android 11 on); without that storage SDL's preference path, inside the app. **Planned**: Symbian
+a folder on the memory card (its backend, M8).
 
 ## Traps
 

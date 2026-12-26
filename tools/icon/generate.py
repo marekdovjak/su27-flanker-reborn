@@ -3,9 +3,10 @@
 
     python tools/icon/generate.py [--preview FOLDER]
 
-Writes src/app/windows/reborn.ico, src/app/macos/reborn.icns and the pictures of
-src/app/ios/Assets.xcassets/AppIcon.appiconset, and tools/symbian/player/icon.svg. The model is drawn once and scaled to every size by a browser without a window
-(Edge or Chrome; REBORN_BROWSER names another), so nothing else is needed. --preview also writes the single PNGs.
+Writes src/app/windows/reborn.ico, src/app/macos/reborn.icns, the pictures of
+src/app/ios/Assets.xcassets/AppIcon.appiconset, src/app/android/res and tools/symbian/player/icon.svg. The model is
+drawn once and scaled to every size by a browser without a window (Edge or Chrome; REBORN_BROWSER names another), so
+nothing else is needed. --preview also writes the single PNGs.
 Run it by hand after a change of the drawing; the icons are committed, a build only copies them.
 """
 import base64, json, os, re, struct, subprocess, sys, tempfile, zlib
@@ -15,11 +16,18 @@ APP = os.path.join(HERE, "..", "..", "src", "app")
 SYMBIAN = os.path.join(HERE, "..", "symbian", "player", "icon.svg")
 
 # The shapes: the iPad's fills the square (the system rounds it); the Mac's stands on Apple's grid with a shadow;
-# Windows' fills the square with its corners rounded.
+# Windows' fills the square with its corners rounded. Android's is two layers, the sky and the aircraft, which the
+# launcher cuts by its own mask and moves a little against each other; a third is the aircraft's shape alone, for the
+# launcher's one-coloured icons; Android 7 has a whole picture, its corners rounded.
 WINDOWS = [16, 20, 24, 32, 40, 48, 64, 256]
 # The kinds of an ICNS file's pictures and their sizes in pixels: 16 to 512 points, once and twice as fine.
 MAC = {b"icp4": 16, b"ic11": 32, b"icp5": 32, b"ic12": 64, b"ic07": 128, b"ic13": 256, b"ic08": 256, b"ic14": 512,
        b"ic09": 512, b"ic10": 1024}
+
+# Android's screens by how fine they are, and the pixels of 1 dp there; a layer is 108 dp, of which the middle 72 are
+# seen, a whole icon 48.
+ANDROID = {"mdpi": 1, "hdpi": 1.5, "xhdpi": 2, "xxhdpi": 3, "xxxhdpi": 4}
+LAYER, WHOLE = 108, 48
 
 PAGE = """<!DOCTYPE html><html><body><pre id="out">waiting</pre><script>
 %s
@@ -37,6 +45,24 @@ function picture(size, sky) {
   c.drawImage(aircraft.canvas, aircraft.x, aircraft.y, aircraft.width, aircraft.height, (size - w) / 2, (size - h) / 2, w, h);
   return canvas;
 }
+// The smallest circle around the aircraft's pixels, from its picture's corner: its middle and its radius.
+let middle = [aircraft.width / 2, aircraft.height / 2], reach = 0;
+{
+  const all = aircraft.canvas.getContext('2d').getImageData(aircraft.x, aircraft.y, aircraft.width, aircraft.height).data;
+  const edge = [];
+  for (let y = 0; y < aircraft.height; y++) {
+    let first = -1, last = -1;
+    for (let x = 0; x < aircraft.width; x++) if (all[4 * (y * aircraft.width + x) + 3] > 8) { if (first < 0) first = x; last = x; }
+    if (first >= 0) edge.push([first, y], [last + 1, y + 1]);
+  }
+  for (let step = 0.5; step > 1e-4; step *= 0.98) { // towards the farthest one, by less and less
+    let far = edge[0], most = 0;
+    for (const p of edge) { const d = Math.hypot(p[0] - middle[0], p[1] - middle[1]); if (d > most) { most = d; far = p; } }
+    reach = most;
+    middle = [middle[0] + (far[0] - middle[0]) * step * 0.1, middle[1] + (far[1] - middle[1]) * step * 0.1];
+  }
+  reach = Math.max(...edge.map(p => Math.hypot(p[0] - middle[0], p[1] - middle[1])));
+}
 function draw(kind, size) {
   if (kind === 'shape') { // the aircraft alone, every pixel one of the drawing's own (no smoothed edges), to be traced
     const canvas = document.createElement('canvas'); canvas.width = canvas.height = size;
@@ -45,10 +71,19 @@ function draw(kind, size) {
     c.drawImage(aircraft.canvas, aircraft.x, aircraft.y, aircraft.width, aircraft.height, (size - w) / 2, (size - h) / 2, w, h);
     return canvas;
   }
+  if (kind === 'layer' || kind === 'mono') {
+    // Within the circle of 66 dp no mask cuts: by the aircraft's farthest pixel from the layer's middle.
+    const canvas = document.createElement('canvas'); canvas.width = canvas.height = size;
+    const c = canvas.getContext('2d'), k = size * 33 / 108 / reach; c.imageSmoothingQuality = 'high';
+    c.drawImage(aircraft.canvas, aircraft.x, aircraft.y, aircraft.width, aircraft.height, size / 2 - middle[0] * k,
+                size / 2 - middle[1] * k, aircraft.width * k, aircraft.height * k);
+    if (kind === 'mono') { c.globalCompositeOperation = 'source-in'; c.fillStyle = '#fff'; c.fillRect(0, 0, size, size); }
+    return canvas;
+  }
   if (kind === 'ios' || kind === 'iosdark') return picture(size, kind === 'ios' ? SKY.day : SKY.night);
   const canvas = document.createElement('canvas'); canvas.width = canvas.height = size;
   const c = canvas.getContext('2d'), u = size / 1024;
-  const edge = kind === 'mac' ? 100 * u : 0, side = size - 2 * edge, round = (kind === 'mac' ? 185 : 150) * u;
+  const edge = {mac: 100, whole: 56}[kind] * u || 0, side = size - 2 * edge, round = (kind === 'mac' ? 185 : 150) * u;
   if (kind === 'mac') {
     c.save(); c.shadowColor = 'rgba(0,0,0,0.35)'; c.shadowBlur = 24 * u; c.shadowOffsetY = 12 * u;
     c.fillStyle = SKY.day[0]; c.beginPath(); c.roundRect(edge, edge, side, side, round); c.fill(); c.restore();
@@ -291,6 +326,31 @@ def svg(raw):
     return ("\n".join(lines) + "\n").encode("ascii")
 
 
+def android(pictures):
+    """Android's resources: the layers' pictures for each screen, the sky's as a drawing, and what names them."""
+    note = '<?xml version="1.0" encoding="utf-8"?>\n<!-- Written by tools/icon/generate.py; not to be edited. -->\n'
+    files = {}
+    for screen, fine in ANDROID.items():
+        for name, kind, size in (("ic_launcher", "whole", WHOLE), ("ic_launcher_aircraft", "layer", LAYER),
+                                 ("ic_launcher_shape", "mono", LAYER)):
+            files[f"mipmap-{screen}/{name}.png"] = pictures[f"{kind}{round(size * fine)}"]
+    # The sky's two colours at the edges of what is seen, so farther ones at the layer's own.
+    beyond = (LAYER - 72) / 2 / 72
+    top, bottom = ("#%02x%02x%02x" % tuple(min(255, max(0, round(a + (a - b) * beyond))) for a, b in zip(*colours))
+                   for colours in (SKY, SKY[::-1]))
+    files["drawable/ic_launcher_sky.xml"] = (note + f"""<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient android:angle="270" android:startColor="{top}" android:endColor="{bottom}" />
+</shape>
+""").encode("ascii")
+    files["mipmap-anydpi-v26/ic_launcher.xml"] = (note + """<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_launcher_sky" />
+    <foreground android:drawable="@mipmap/ic_launcher_aircraft" />
+    <monochrome android:drawable="@mipmap/ic_launcher_shape" />
+</adaptive-icon>
+""").encode("ascii")
+    return files
+
+
 def write(path, data):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "wb") as f:
@@ -300,13 +360,17 @@ def write(path, data):
 
 def main():
     jobs = [["windows", s] for s in WINDOWS] + [["mac", s] for s in sorted(set(MAC.values()))] \
-        + [["ios", 1024], ["iosdark", 1024], ["shape", SHAPE]]
+        + [["ios", 1024], ["iosdark", 1024], ["shape", SHAPE]] \
+        + [[kind, round(size * fine)] for fine in ANDROID.values()
+           for kind, size in (("whole", WHOLE), ("layer", LAYER), ("mono", LAYER))]
     pictures = render(jobs)
     write(os.path.join(APP, "windows", "reborn.ico"), ico(pictures))
     write(os.path.join(APP, "macos", "reborn.icns"), icns(pictures))
     for kind, name in (("ios", "icon-1024.png"), ("iosdark", "icon-1024-dark.png")):
         write(os.path.join(APP, "ios", "Assets.xcassets", "AppIcon.appiconset", name),
               opaque_png(pictures[f"{kind}1024raw"], 1024))
+    for name, data in android(pictures).items():
+        write(os.path.join(APP, "android", "res", *name.split("/")), data)
     write(SYMBIAN, svg(pictures[f"shape{SHAPE}raw"]))
     if len(sys.argv) == 3 and sys.argv[1] == "--preview":
         for name, data in pictures.items():

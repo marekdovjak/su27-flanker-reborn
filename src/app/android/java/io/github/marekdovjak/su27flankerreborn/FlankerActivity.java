@@ -1,0 +1,67 @@
+package io.github.marekdovjak.su27flankerreborn;
+
+import android.content.Intent;
+import android.content.pm.ApplicationInfo;
+import android.os.Process;
+
+import org.libsdl.app.SDLActivity;
+
+/** The application's window on Android: SDL's own, which runs the program (libmain.so, SDL linked into it). */
+public class FlankerActivity extends SDLActivity {
+    private volatile FolderCopy copy;
+
+    @Override
+    protected String[] getLibraries() {
+        return new String[] { "main" };
+    }
+
+    /**
+     * The command line, in a package made for tests alone (package.py --debuggable), as any application may start
+     * this one: am start ... --esa arguments "--mission,..." (tools/android/app.sh start).
+     */
+    @Override
+    protected String[] getArguments() {
+        boolean forTests = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+        String[] arguments = forTests ? getIntent().getStringArrayExtra("arguments") : null;
+        return arguments == null ? new String[0] : arguments;
+    }
+
+    /** Called by the program (src/platform/sdl/AndroidFolder.cpp), from its own thread, as the two below. */
+    public void startFolderCopy(String title, String to, String[] needed) {
+        final FolderCopy started = new FolderCopy(this, title, to, needed);
+        copy = started;
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                started.ask();
+            }
+        });
+    }
+
+    public int folderCopyState() {
+        return copy.state();
+    }
+
+    public String folderCopyError() {
+        return copy.error();
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        if (request == FolderCopy.REQUEST && copy != null) {
+            copy.answered(result, data);
+        } else {
+            super.onActivityResult(request, result, data);
+        }
+    }
+
+    /**
+     * The process ends with its window: the program's own state is made once in a process, so the next start needs a
+     * new one. Killed, not left by exit, which would destroy that state under a thread still running.
+     */
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        Process.killProcess(Process.myPid());
+    }
+}

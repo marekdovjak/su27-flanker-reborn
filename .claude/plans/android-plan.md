@@ -15,8 +15,13 @@ _Last updated: 2026-12-26_
   own tools put together (`build.md` "Building for Android"); SDL 3.4.22 builds with the NDK r30 without a warning.
 - **Step 2 done** (2026-12-26): the portable libraries and their tests build for x86-64 and ARM 64 without a warning,
   and `ctest` gives in the emulator what it gives on Windows (`verification.md` "Determinism across builds").
-- Step 3 waits until M10 is in `main` (both change `platform` and the app).
-- **Known from SDL 3.4.22's source**: its dialogs on Android open files but no folder.
+- **Step 3 done** (2026-12-26): the program is an application for x86-64 and ARM 64 with its icon; in the emulator it flies
+  under the fingers' controls, takes "back" and comes back whole after being put aside ten times (`build.md` "The
+  application on Android", `platform.md` "Behind another program"). Left to M9's files: "back" opening the flight's menu,
+  everything of GL made again when the context was lost.
+- **Step 4 done** (2026-12-26): the game's folder chosen in the system's window and copied into the app's own, a folder
+  without the game, another version, a full device and a copy given up told (`platform.md` "The dialogs", `build.md` "The
+  application on Android").
 
 ## What is there already
 
