@@ -1,6 +1,6 @@
 // A track played: its step records read at their clock, their keys through the key handler, the controls and the look
 // angles they hold given to the pilot's controls every step, the flight ended at the track's end (.claude/docs/sim.md
-// "A track played").
+// "A track played"). A network game's track also holds the packets that came (network.md "A recorded network game").
 #pragma once
 
 #include "data/TrackSteps.h"
@@ -23,6 +23,10 @@ public:
     {
         return playing_;
     }
+
+    // A network game's track of a player who joined, after the load: the packets that came before its flight ran (the
+    // host's objects, its clock) read until it runs; the steps then count from the clock those set.
+    void readJoining(World& world);
 
     // The step's records, when the clock has reached the next one's: each one's keys through the key handler, then the
     // controls and look angles it holds kept. False when the track ended in this step (World::flightEnd

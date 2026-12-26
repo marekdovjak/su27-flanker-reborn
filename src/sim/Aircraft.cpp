@@ -81,6 +81,13 @@ void Switches::startMoving(uint16_t bits)
     moving = (now & kParts) != 0 ? static_cast<uint16_t>(now | kChanged) : now;
 }
 
+void Switches::moveAll(uint16_t bits, uint32_t now, const std::array<int16_t, 7>& wholeTravel)
+{
+    advance(now, wholeTravel);
+    moving = kParts;
+    on = static_cast<uint16_t>(bits & kParts);
+}
+
 void Switches::set(uint16_t bits, uint32_t now, const std::array<int16_t, 7>& wholeTravel)
 {
     advance(now, wholeTravel);
@@ -136,6 +143,9 @@ bool Aircraft::initAircraft(World& world, const Vector3i& position, uint16_t hea
     targetId = 0;
     flightFlags = 0;
     rates = {0, 0, 0};
+    changed = kStateAll;
+    pilotOutToSend = false;
+    created = this == &world.player ? 0 : world.clock;
     if (pose.position.y < kOnGroundBelow)
     {
         switches.reset(Switches::kGear, world.clock, game.tables.switchTravel);
@@ -169,6 +179,25 @@ bool Aircraft::initAircraft(World& world, const Vector3i& position, uint16_t hea
         ecm = static_cast<uint8_t>(ecm | kEcmPod | kEcmPodChanged);
     }
     return true;
+}
+
+void Aircraft::setName(std::string_view text)
+{
+    name = {};
+    for (size_t i = 0; i < text.size() && i < kNameLength && text[i] != '\0'; ++i)
+    {
+        name[i] = text[i];
+    }
+}
+
+std::string_view Aircraft::nameText() const
+{
+    size_t length = 0;
+    while (length < kNameLength && name[length] != '\0')
+    {
+        ++length;
+    }
+    return {name.data(), length};
 }
 
 Aircraft* asAircraft(SimObject* object)

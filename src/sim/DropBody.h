@@ -27,6 +27,9 @@ public:
     // height the curve, at it the rocket's drive or its end.
     StepResult step(World& world) override;
 
+    // Another computer's, its type, its velocity and its direction read: what its type and they give.
+    void stateRead(const World& world);
+
     const DropBody* dropBody() const override
     {
         return this;

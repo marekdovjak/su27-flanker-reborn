@@ -53,7 +53,7 @@
     <Link>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <SubSystem>Console</SubSystem>
-      <AdditionalDependencies>kernel32.lib;user32.lib;gdi32.lib;winmm.lib;imm32.lib;ole32.lib;oleaut32.lib;version.lib;uuid.lib;advapi32.lib;setupapi.lib;shell32.lib;dinput8.lib;winspool.lib;comdlg32.lib</AdditionalDependencies>
+      <AdditionalDependencies>kernel32.lib;user32.lib;gdi32.lib;winmm.lib;imm32.lib;ole32.lib;oleaut32.lib;version.lib;uuid.lib;advapi32.lib;setupapi.lib;shell32.lib;dinput8.lib;ws2_32.lib;iphlpapi.lib;winspool.lib;comdlg32.lib</AdditionalDependencies>
     </Link>
     <ProjectReference>
       <LinkLibraryDependencies>true</LinkLibraryDependencies>
@@ -84,7 +84,7 @@
     <Link>
       <GenerateDebugInformation>false</GenerateDebugInformation>
       <SubSystem>Console</SubSystem>
-      <AdditionalDependencies>kernel32.lib;user32.lib;gdi32.lib;winmm.lib;imm32.lib;ole32.lib;oleaut32.lib;version.lib;uuid.lib;advapi32.lib;setupapi.lib;shell32.lib;dinput8.lib;winspool.lib;comdlg32.lib</AdditionalDependencies>
+      <AdditionalDependencies>kernel32.lib;user32.lib;gdi32.lib;winmm.lib;imm32.lib;ole32.lib;oleaut32.lib;version.lib;uuid.lib;advapi32.lib;setupapi.lib;shell32.lib;dinput8.lib;ws2_32.lib;iphlpapi.lib;winspool.lib;comdlg32.lib</AdditionalDependencies>
     </Link>
     <ProjectReference>
       <LinkLibraryDependencies>true</LinkLibraryDependencies>
@@ -120,16 +120,6 @@
     <ClCompile Include="..\..\src\app\Seconds.cpp" />
     <ClInclude Include="..\..\src\app\Settings.h" />
     <ClCompile Include="..\..\src\app\Settings.cpp" />
-    <ClInclude Include="..\..\src\app\Callsign.h" />
-    <ClCompile Include="..\..\src\app\Callsign.cpp" />
-    <ClInclude Include="..\..\src\app\MissionFolders.h" />
-    <ClCompile Include="..\..\src\app\MissionFolders.cpp" />
-    <ClInclude Include="..\..\src\app\LastMission.h" />
-    <ClCompile Include="..\..\src\app\LastMission.cpp" />
-    <ClInclude Include="..\..\src\app\MenuScript.h" />
-    <ClCompile Include="..\..\src\app\MenuScript.cpp" />
-    <ClInclude Include="..\..\src\app\MenuWindow.h" />
-    <ClCompile Include="..\..\src\app\MenuWindow.cpp" />
     <ClInclude Include="..\..\src\app\FrameTimesFile.h" />
     <ClCompile Include="..\..\src\app\FrameTimesFile.cpp" />
     <ClInclude Include="..\..\src\app\Reports.h" />
@@ -144,6 +134,12 @@
     <ClCompile Include="..\..\src\app\VirtualJoystick.cpp" />
     <ClInclude Include="..\..\src\app\FlightVideo.h" />
     <ClCompile Include="..\..\src\app\FlightVideo.cpp" />
+    <ClInclude Include="..\..\src\app\NetGame.h" />
+    <ClCompile Include="..\..\src\app\NetGame.cpp" />
+    <ClInclude Include="..\..\src\app\NetMenu.h" />
+    <ClCompile Include="..\..\src\app\NetMenu.cpp" />
+    <ClInclude Include="..\..\src\app\NetScreen.h" />
+    <ClCompile Include="..\..\src\app\NetScreen.cpp" />
     <ClInclude Include="..\..\src\app\StartPlan.h" />
     <ClCompile Include="..\..\src\app\StartPlan.cpp" />
     <ClInclude Include="..\..\src\app\Dialogs.h" />
@@ -170,8 +166,8 @@
     <ProjectReference Include="..\reborn_data\reborn_data.vcxproj">
       <Project>{3BC272BF-6FCF-5FAD-9FC0-EE8AF8B1B614}</Project>
     </ProjectReference>
-    <ProjectReference Include="..\reborn_menu\reborn_menu.vcxproj">
-      <Project>{D0AA7E2B-9BF6-5E5B-957F-B9515D9A6741}</Project>
+    <ProjectReference Include="..\reborn_net\reborn_net.vcxproj">
+      <Project>{9FABD042-E16A-5478-A811-895286EFFDF5}</Project>
     </ProjectReference>
     <ProjectReference Include="..\reborn_platform\reborn_platform.vcxproj">
       <Project>{0BB5F24E-33E2-5563-BEFC-67A8E06F566B}</Project>
@@ -188,17 +184,11 @@
     <ProjectReference Include="..\reborn_render_touch\reborn_render_touch.vcxproj">
       <Project>{65E2C683-BB33-5914-AD87-58E356BCDE92}</Project>
     </ProjectReference>
-    <ProjectReference Include="..\reborn_render_ui\reborn_render_ui.vcxproj">
-      <Project>{A6D14F38-D325-50D6-A3E5-D271C3B255CB}</Project>
-    </ProjectReference>
     <ProjectReference Include="..\reborn_scene\reborn_scene.vcxproj">
       <Project>{34AB2970-AA5F-5329-99F3-DF75E18EEB37}</Project>
     </ProjectReference>
     <ProjectReference Include="..\reborn_sim\reborn_sim.vcxproj">
       <Project>{58E0A414-BC08-5C83-ACA7-57C1EAB8ED68}</Project>
-    </ProjectReference>
-    <ProjectReference Include="..\reborn_ui\reborn_ui.vcxproj">
-      <Project>{5E502113-2457-52B9-A93D-C646337CA97C}</Project>
     </ProjectReference>
     <ProjectReference Include="..\SDL3\SDL3.vcxproj">
       <Project>{36C3F9BD-B130-59EE-AA9D-4DF0C1362F2E}</Project>

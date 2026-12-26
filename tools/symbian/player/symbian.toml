@@ -1,4 +1,4 @@
-# symbian-platform's description of the demo-track player built with compiler B (build-clang.sh packs it with this).
+# symbian-platform's description of the player, the game on Symbian, built with compiler B (build-clang.sh packs it with this).
 [project]
 name = "reborn_player_clang"
 kind = "e32-import"
@@ -6,11 +6,12 @@ uid3 = 0xE527000F
 
 [package]
 uid = 0xE527000F
-name = "Reborn player clang"
+name = "Su-27 Flanker Reborn"
 vendor = "Su-27 Flanker Reborn"
 executable_name = "reborn_player_clang.exe"
 version = [1, 0, 0]
 
 [application]
-caption = "Reborn player clang"
-short_caption = "Player clang"
+caption = "Su-27 Flanker Reborn"
+short_caption = "Su-27 Flanker"
+icon = "icon.svg"

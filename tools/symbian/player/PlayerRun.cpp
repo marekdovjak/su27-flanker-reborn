@@ -1,18 +1,23 @@
-// The player's portable part (.claude/docs/player.md): the flight of the player's file loaded, its frames run at the
-// original's pace by the wall clock (sim's FlightRun::windowFrame and FrameClock, as reborn's window runs them), every
-// picture drawn by render/classic's FlightPictures and handed to the Symbian part, the pace logged. Built as the
-// portable libraries are (allow-list headers).
+// The player's portable part (.claude/docs/player.md): the flight of the player's file loaded, a mission flown by hand
+// (PlayerControls) or a flight only shown, its frames run at the original's pace by the wall clock (sim's
+// FlightRun::windowFrame and FrameClock, as reborn's window runs them), every picture drawn by render/classic's
+// FlightPictures and handed to the Symbian part, the pace logged. Built as the portable libraries are (allow-list
+// headers).
 #include "PlayerBridge.h"
 
 #include "FlightIo.h"
+#include "PlayerControls.h"
+#include "TouchLayer.h"
 #include "render/classic/FlightPictures.h"
 #include "render/classic/ScreenPicture.h"
+#include "scene/FrameSnapshot.h"
 #include "sim/HeadlessFlight.h"
 #include "sim/World.h"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <new>
 #include <span>
 #include <string_view>
 
@@ -24,8 +29,8 @@ namespace
 using bridge::FolderFiles;
 using bridge::Host;
 using bridge::Io;
-using bridge::Path;
 using bridge::log;
+using bridge::Path;
 
 constexpr uint32_t kPaceLogMs = 5000; // a pace line every 5 s of the wall clock
 
@@ -79,6 +84,19 @@ public:
     {
     }
 
+    // The controls drawn over the pictures from now on, into the screen's layer.
+    bool drawControls(PlayerControls& controls, TouchLayer& layer)
+    {
+        if (screen_.layer == nullptr)
+        {
+            return false;
+        }
+        controls_ = &controls;
+        layer_ = &layer;
+        layer.start(std::span<uint32_t>(reinterpret_cast<uint32_t*>(screen_.layer), kLayerPixels));
+        return true;
+    }
+
     // The latest picture to the screen when it was drawn.
     void show()
     {
@@ -94,7 +112,15 @@ public:
             colours[i * 3 + 1] = palette[i].g;
             colours[i * 3 + 2] = palette[i].b;
         }
-        screen_.show(screen_.context, pictures_.frame().data(), colours.data(), pictures_.step());
+        if (layer_ != nullptr)
+        {
+            const std::span<const scene::TouchShape> shapes = controls_->shapes();
+            screen_.lock(screen_.context);
+            layer_->update(shapes);
+            screen_.unlock(screen_.context);
+        }
+        screen_.show(screen_.context, pictures_.frame().data(), colours.data(), pictures_.step(),
+                     layer_ != nullptr ? layer_->used().data() : nullptr);
         ++shown_;
     }
 
@@ -123,9 +149,62 @@ private:
     Io& io_;
     Screen& screen_;
     render::classic::FlightPictures& pictures_;
+    PlayerControls* controls_ = nullptr;
+    TouchLayer* layer_ = nullptr;
     uint32_t shown_ = 0;
     uint32_t nextLog_ = kPaceLogMs;
 };
+
+// The trace's steps into the Symbian part's file as they come.
+class TraceFile final : public data::TraceSink
+{
+public:
+    explicit TraceFile(Io& io) : io_(io) {}
+    bool write(std::span<const uint8_t> bytes) override
+    {
+        return io_.writeTrace(io_.context, bytes.data(), static_cast<unsigned>(bytes.size()));
+    }
+
+private:
+    Io& io_;
+};
+
+// The trace's head, known only at the flight's end (the controls given are in it), kept in one block.
+class TraceHead final : public data::TraceSink
+{
+public:
+    static constexpr size_t kMost = size_t{1} << 20;
+
+    explicit TraceHead(std::span<uint8_t> memory) : memory_(memory) {}
+    bool write(std::span<const uint8_t> bytes) override
+    {
+        if (bytes.size() > memory_.size() - length_)
+        {
+            return false;
+        }
+        for (const uint8_t byte : bytes)
+        {
+            memory_[length_++] = byte;
+        }
+        return true;
+    }
+    std::span<const uint8_t> bytes() const
+    {
+        return memory_.first(length_);
+    }
+
+private:
+    std::span<uint8_t> memory_;
+    size_t length_ = 0;
+};
+
+// An object in the host's memory, which is freed whole after the flight (nothing here has a destructor to run).
+template <typename T>
+T* made(Host& host)
+{
+    const std::span<uint8_t> memory = host.memory(sizeof(T));
+    return memory.empty() ? nullptr : new (memory.data()) T();
+}
 } // namespace
 
 Ending playFlight(bridge::Io& io, Screen& screen, const char* text, unsigned length)
@@ -172,16 +251,30 @@ Ending playFlight(bridge::Io& io, Screen& screen, const char* text, unsigned len
             return Ending::Failed;
         }
     }
+    // A mission without a script is flown by hand; a track, a scripted flight and the steps' pacing are only shown.
+    const bool flown = line.has("--mission") && !line.has("--controls-from") && !line.has("--keys") &&
+                       !line.has("--joystick") && !words.stepsPacing;
+    // The pilot ends it, so it needs no --steps, which the command line asks of every mission without a script.
+    const bool endless = flown && !line.has("--steps");
+    if (endless && !line.add(io, "--steps", "1"))
+    {
+        return Ending::Failed;
+    }
     sim::FlightArguments arguments;
     if (!line.arguments(io, arguments))
     {
         return Ending::Failed;
     }
-    if (!arguments.trace.empty() || !arguments.pictures.empty())
+    if (endless)
     {
-        log(io, "The player writes no trace and no pictures' files");
+        arguments.steps = -1; // no limit
+    }
+    if (!arguments.pictures.empty())
+    {
+        log(io, "The player writes no pictures' files");
         return Ending::Failed;
     }
+    screen.flown(screen.context, flown);
     std::span<const uint8_t> file;
     Path found;
     if (!bridge::findFlightFile(io, arguments, file, found))
@@ -215,6 +308,38 @@ Ending playFlight(bridge::Io& io, Screen& screen, const char* text, unsigned len
     // poses not predicted), so a picture is the PC's of the same step.
     setup.drawnPrediction = !words.stepsPacing;
 
+    PlayerControls* hands = nullptr;
+    TouchLayer* layer = nullptr;
+    if (flown)
+    {
+        hands = made<PlayerControls>(host);
+        layer = made<TouchLayer>(host);
+        if (hands == nullptr || layer == nullptr)
+        {
+            log(io, "No memory for the controls");
+            return Ending::Failed;
+        }
+        hands->start(startsInAir(file));
+        hands->setUp(setup);
+    }
+    // The trace: its steps into the file named, its head (the controls given are known at the end) into the same name
+    // with ".head"; the head before the steps is the whole trace.
+    const bool tracing = !arguments.trace.empty();
+    TraceFile trace(io);
+    TraceHead head(tracing ? host.memory(TraceHead::kMost) : std::span<uint8_t>());
+    if (tracing)
+    {
+        if (!io.openTrace(io.context, arguments.trace.data(), static_cast<unsigned>(arguments.trace.size())))
+        {
+            Path message;
+            message.add(arguments.trace).add(": cannot be written");
+            log(io, message.view());
+            return Ending::Failed;
+        }
+        setup.trace = &trace;
+        setup.traceHead = &head;
+    }
+
     render::classic::FlightPictures pictures(files, host);
     pictures.drawEveryPicture(true);
     setup.pictures = &pictures;
@@ -229,19 +354,36 @@ Ending playFlight(bridge::Io& io, Screen& screen, const char* text, unsigned len
         return Ending::Failed;
     }
     Player player(io, screen, pictures);
+    if (flown)
+    {
+        log(io, !player.drawControls(*hands, *layer) ? "player.controls=not drawn"
+                : run.joystickReads()                ? "player.controls=yes"
+                                                     : "player.controls=not read");
+    }
     sim::FrameClock& clock = run.world().frameClock;
     const uint32_t opened = player.now();
     uint32_t start = opened;        // the steps' moments of --pacing steps count from here
     uint32_t measuredFrom = opened; // the pace is measured from here, and from these steps
     uint32_t stepsBefore = 0;
     uint32_t lastFrameAt = opened;
-    Ending ending = Ending::Again;
+    Ending ending = flown ? Ending::Ended : Ending::Again;
+    uint32_t inputAt = opened;
     for (uint32_t frame = 0;; ++frame)
     {
         if (screen.stopping(screen.context))
         {
             ending = Ending::Stopped;
             break;
+        }
+        if (flown)
+        {
+            for (Input input{}; screen.input(screen.context, &input);)
+            {
+                hands->take(input);
+            }
+            const uint32_t at = player.now();
+            hands->frame(run, pictures.snapshot().view, pictures.overlay(), at - inputAt);
+            inputAt = at;
         }
         bool flying = false;
         uint32_t wait = 0;
@@ -267,6 +409,10 @@ Ending playFlight(bridge::Io& io, Screen& screen, const char* text, unsigned len
             Path first;
             first.add("player.first_picture=").number(start - opened).add(" ms");
             log(io, first.view());
+            if (flown)
+            {
+                log(io, "player.flying=yes");
+            }
             if (words.stepsPacing)
             {
                 const int32_t left = static_cast<int32_t>(start + 125u / 2u - player.now());
@@ -300,8 +446,14 @@ Ending playFlight(bridge::Io& io, Screen& screen, const char* text, unsigned len
             if (frame < 8 || at - lastFrameAt > 1000)
             {
                 Path slow;
-                slow.add("player.frame=").number(frame).add(" at ").number(at - opened).add(" ms, step ").number(
-                    run.stepsDone()).add(", wait ").number(wait);
+                slow.add("player.frame=")
+                    .number(frame)
+                    .add(" at ")
+                    .number(at - opened)
+                    .add(" ms, step ")
+                    .number(run.stepsDone())
+                    .add(", wait ")
+                    .number(wait);
                 log(io, slow.view());
             }
             lastFrameAt = at;
@@ -316,7 +468,41 @@ Ending playFlight(bridge::Io& io, Screen& screen, const char* text, unsigned len
         }
     }
     logPace(io, "player.played=", player.now() - measuredFrom, run.stepsDone() - stepsBefore, player.shown());
+    if (flown)
+    {
+        Path input;
+        input.add("player.input=")
+            .number(hands->fingers())
+            .add(" fingers, at most ")
+            .number(hands->fingersAtOnce())
+            .add(" at once, ")
+            .number(hands->keysPressed())
+            .add(" keys of the keyboard, ")
+            .number(hands->keysGiven())
+            .add(" keys given");
+        log(io, input.view());
+    }
     const sim::FlightOutcome outcome = run.finish();
+    if (tracing)
+    {
+        const bool closed = io.closeTrace(io.context);
+        Path name;
+        name.add(arguments.trace).add(".head");
+        const bool written = io.writeFile(io.context, name.view().data(), static_cast<unsigned>(name.length),
+                                          head.bytes().data(), static_cast<unsigned>(head.bytes().size()));
+        Path message;
+        message.add("player.trace=");
+        if (closed && written && outcome.exitCode == 0)
+        {
+            message.number(outcome.traceSteps).add(" steps");
+        }
+        else
+        {
+            message.add("failed");
+            ending = ending == Ending::Stopped ? ending : Ending::Failed;
+        }
+        log(io, message.view());
+    }
     if (outcome.exitCode != 0 && ending != Ending::Stopped)
     {
         ending = Ending::Failed;
@@ -324,8 +510,8 @@ Ending playFlight(bridge::Io& io, Screen& screen, const char* text, unsigned len
     return ending;
 }
 
-bool showOnScreen(const unsigned char* frame, const unsigned char* palette, unsigned* pixels, unsigned words,
-                  int width, int height, int stride, Turn turn)
+bool showOnScreen(const unsigned char* frame, const unsigned char* palette, unsigned* pixels, unsigned words, int width,
+                  int height, int stride, Turn turn)
 {
     data::FramePalette colours{};
     for (size_t i = 0; i < colours.size(); ++i)
@@ -341,6 +527,18 @@ bool showOnScreen(const unsigned char* frame, const unsigned char* palette, unsi
                   : turn == Turn::Anticlockwise ? render::classic::ScreenTurn::Anticlockwise
                                                 : render::classic::ScreenTurn::None;
     return render::classic::showOnScreen(std::span<const uint8_t>(frame, 640u * 480u), colours, target);
+}
+
+bool showControls(const unsigned* layer, const unsigned char* used, unsigned* pixels, unsigned words, int width,
+                  int height, int stride, Turn turn)
+{
+    static_assert(TouchLayer::kTiles == kLayerTiles && TouchLayer::kPixels == kLayerPixels);
+    return layOver(std::span<const uint32_t>(reinterpret_cast<const uint32_t*>(layer), kLayerPixels),
+                   std::span<const uint8_t, TouchLayer::kTiles>(used, kLayerTiles),
+                   std::span<uint32_t>(reinterpret_cast<uint32_t*>(pixels), words), width, height, stride,
+                   turn == Turn::Clockwise       ? LayerTurn::Clockwise
+                   : turn == Turn::Anticlockwise ? LayerTurn::Anticlockwise
+                                                 : LayerTurn::None);
 }
 
 } // namespace reborn::player

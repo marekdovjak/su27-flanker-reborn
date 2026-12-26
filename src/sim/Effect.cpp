@@ -98,7 +98,8 @@ void Effect::makeMoving(World& world, uint32_t effectKind, const Vector3i& posit
     scale = effectScale;
     if (scale == 0 && world.version != data::MissionVersion::FM10)
     {
-        // (Its whole state to send: the network game's.) The decoys' flags kept by chance.
+        // Its whole state to send (a network game's). The decoys' flags kept by chance.
+        changed = kStateAll;
         if ((flags & kObjectSeenByRadar) != 0)
         {
             if (static_cast<int16_t>(world.random.draw(3)) == 0)

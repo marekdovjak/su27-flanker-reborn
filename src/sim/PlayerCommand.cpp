@@ -185,8 +185,8 @@ void PlayerAircraft::command(World& world, uint8_t key)
         cockpit = static_cast<uint16_t>(cockpit | kCockpitReload);
         if (world.keys.masterMode != kMasterNavigation)
         {
-            // Back to НАВ, its submode to НАВ through the landing's next mode; the fire control's stations unselected and
-            // its radar's lock off.
+            // Back to НАВ, its submode to НАВ through the landing's next mode; the fire control's stations unselected
+            // and its radar's lock off.
             world.keys.masterMode = kMasterNavigation;
             navigation.mode = Navigation::kLanding;
             navigation.directorPitch = 0;
@@ -299,6 +299,8 @@ void PlayerAircraft::storesKey(World& world)
         // Reloaded: the stations from the group's record (its weapon types were checked when it was placed), the mass
         // and the stores' drag of the layout's stations (the drag onto the drag there), the decoys filled.
         stations.load(groupExtra, tables);
+        changed |= kStateStations;
+        world.sendStatesNow = true;
         massFine = x86::add(engines.fuel, tables.flight.emptyMass);
         const size_t count = static_cast<size_t>(tables.aircraftTypes[typeIndex].stationCount);
         for (size_t i = 0; i < count && i < Stations::kCount; ++i)
@@ -350,6 +352,7 @@ void PlayerAircraft::eject(World& world)
     world.input.clear();
     world.input.throttle = throttle;
     flightFlags = static_cast<uint16_t>(flightFlags | kFlightPilotOut);
+    pilotOutToSend = true;
     ejectSeat(world, *this);
     tellWingman(world, kMessageTakeTheLead, 0);
     world.flightEnd = kFlightEjected;

@@ -25,8 +25,8 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
 ## Key Files
 
 - `CMakeLists.txt` — the project: options, the language, the run-time library, the order of the libraries.
-- `CMakePresets.json` — the presets (`windows-msvc-x64`, `windows-msvc-x86`, `macos`, their Debug and Release builds
-  and tests).
+- `CMakePresets.json` — the presets (`windows-msvc-x64`, `windows-msvc-x86`, `macos`, `android-x64`, `android-arm64`,
+  their Debug and Release builds and tests).
 - `cmake/RebornLibraries.cmake` — the libraries, their folders, the libraries each may use, the portable libraries'
   standard headers; `reborn_add_library` and `reborn_compile_options`.
 - `cmake/CheckIncludes.cmake` — the check of every library's includes (the test `includes`).
@@ -88,6 +88,10 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
 - `tools/check-linux.sh` — the portable libraries and their tests built and run on Linux with GCC or Clang.
 - `tools/check-mac.sh` — everything, the app too, on a Mac over SSH with Apple Clang; `tools/mac-common.sh` — what it
   shares with `tools/package-mac.sh` (the way to the Mac, the tree and SDL3's archive sent there).
+- `tools/android/` — Android ("Building for Android"): `check.sh` (the libraries and their tests built and run in the
+  emulator), `emulator.sh` (this project's own virtual devices), `package.py` (a package put together without Gradle),
+  `sdl-test.sh` with `sdl-test/` (one of SDL's own tests as a package), `device-run/` (what lets this PC's `ctest` run
+  the device's programs), `common.sh` (where the SDK, the NDK and Java are).
 - `tools/compare-pictures.sh` — two builds' pictures compared byte for byte by their manifests and digests (the
   frames too where they are), a line per flight; by default the flights the frame tests register (`frame-<flight>`:
   those with `tests/frames/<flight>.txt`), a flight neither build drew skipped with a note, a folder of a flight no
@@ -281,14 +285,69 @@ with M8.
   budget's flights alone (`REBORN_FLIGHTS=- REBORN_PICTURES=0`) with a quiet time longer than the run (420 s on the
   808, under 250 s each build), under another NAME so the full run's results stay. Ends with 1 unless every flight of every build ran and equals its reference, every picture the base's, and
   every budget flight played to its end.
-- **The demo-track player** (`tools/symbian/player/`, `player.md`; UIDs 0xE527000E for A, 0xE527000F for B): the
+- **The player** (`tools/symbian/player/`, `player.md`; UIDs 0xE527000E for A, 0xE527000F for B): the
   Symbian part (`PlayerSymbian.cpp`: the window, the flight's thread, the exit keys) and the portable part
-  (`PlayerRun.cpp`), joined by `PlayerBridge.h` as the headless program's are. `tools/symbian/player/run-player.sh
+  (`PlayerRun.cpp`, the flown mission's controls beside it), joined by `PlayerBridge.h` as the headless program's are;
+  the portable part is also in `reborn_unit_tests` on the desktop. `run-flight.sh <gcc14|clang>` there flies a mission in
+  EKA2L1 and replays it on the PC; `tools/symbian/touch/build-clang.sh` builds the fingers' test (UID 0xE5270010). `tools/symbian/player/run-player.sh
   <gcc14|clang>` (in WSL, `REBORN_GAME_DIR`) runs it twice in EKA2L1: the screen at a held step against
   `reborn-headless`'s frame of that step scaled the same way (`compare-screen.py`), and the pace (reported only:
   EKA2L1 is slower than a phone). **Verified** 2026-12-21: both builds' screens equal the PC's frame at step 400 (no
   pixel off), the tap in the corner ends them; on the E7 B's build plays at 16.0 steps a second. EKA2L1 sometimes
   holds the flight's thread for seconds to minutes around its fourth frame (not seen on the phone).
+
+## Building for Android
+
+The portable libraries, the tools and the tests are built by the NDK's Clang with the presets `android-x64` (the
+emulator's processor) and `android-arm64` (the devices'), warnings as errors, the least Android 7.0 (API 24), libc++
+linked in; the app is not built for Android yet (`.claude/plans/android-plan.md`). What the machine needs: `setup.md`
+"Android". From Git Bash on Windows, in the repository:
+
+```
+REBORN_GAME_DIR=<the game folder> REBORN_TRACES_DIR=<the references> bash tools/android/check.sh
+```
+
+builds both, starts this project's emulator, sends the game's files and the references there and runs `ctest`; each part
+alone by `build`, `data` or `test`. `bash tools/android/emulator.sh stop` ends the emulator. By hand:
+`tools\msvc.cmd cmake --preset android-x64` with `ANDROID_NDK_HOME` (and `ANDROID_HOME`, for the tests) set. Visual
+Studio's environment is there for its CMake and Ninja and for the one program of this PC's own that the tests need.
+
+### The tests in the emulator
+
+`ctest` runs on this PC, as for the desktop, and each test's program on the device. After the build a Windows program,
+`device-run`, lies in each Android program's place under its name (and as `<name>.exe`, which `ctest` itself looks for),
+and the Android program beside it as `<name>.android` (`tools/android/device-run/`). Whoever runs `.../reborn-headless` runs `device-run`: it sends the Android program and
+the files its arguments name over `adb`, runs it there, brings back what it wrote and ends with its exit code (125:
+`adb` or the device failed). So neither `tests/CMakeLists.txt` nor the tests' scripts know of Android. To know:
+
+- **The whole build makes the programs runnable**: after `--target reborn-headless` alone the Android program itself lies
+  in its place, which Windows cannot run.
+- **Do not build while the tests run**: the launchers in use cannot be replaced; the build then ends with an error, and
+  the old ones stay until the next one.
+- **The PC's paths hold on the device**: every program runs in `/data/local/tmp/reborn/pc`, where `C:/Users/...` is an
+  ordinary relative path. The paths compiled into the unit tests stay as they are.
+- **`trace-diff` on a trace over 64 MB runs on the PC** (the program of `build/windows-msvc-x64`, Release, when it is
+  built): the references of M6g are up to a gigabyte each. The trace compared is still the one the device's program
+  wrote. Its own tests and the smaller references run on the device.
+- **Files go over `adb` compressed with zstd** (`-z zstd`): a trace comes at 150 MB/s, by `adb`'s own choice at 20.
+- **The device needs about 18 GB** with the game and every reference the flights' clocks ask for; two runs of `ctest` at once
+  are fine, one per processor too.
+
+The emulator's image with Android 15 translates ARM 64 code too, programs of `adb shell` among them, so
+`REBORN_ANDROID_PRESET=android-arm64 bash tools/android/check.sh test` runs the devices' build there, more slowly.
+
+### A package without Gradle
+
+`tools/android/package.py` makes an `.apk` with the SDK's tools alone: `aapt2` (resources and manifest), `javac` and `d8`
+(SDL's Java part and the program's own), the libraries put in uncompressed on a 16 KB boundary (`zipalign -P 16`, which
+devices with pages of 16 KB need), `apksigner`. Several processors go into one package. The key is a file of the machine
+(`--key` or `REBORN_ANDROID_KEY`), or one made for tests in the build folder; never the repository's. SDL's own CMake
+functions for packages (`cmake/android/` in its source) do not run on Windows: they look for the tools under their Unix
+names and need `zip`; SDL calls them internal, and they take one processor a package.
+
+`tools/android/sdl-test.sh [TEST [ABI]]` builds one of SDL's own tests (`testgles2`), makes its package, starts it in the
+emulator and takes two pictures, which must differ: it tells a fault of the tools, of SDL or of a device from one of this
+program's. SDL is linked into the test's library, as it is into this program.
 
 ## The local check
 
@@ -356,7 +415,7 @@ libraries are needed and that no folder of the Mac is named in it. The files' ti
   included from `src/` (`"core/Types.h"`). A library without sources yet is an interface target with the same
   dependencies; it becomes a static library with its first source. No DLLs.
 - **Which library may use which** is one table in `cmake/RebornLibraries.cmake`, the layers of `architecture.md`:
-  `core` nothing; `data` `core`; `sim` `core`, `data`; `scene` and `audio` those and `sim`; `render_gl` `core` and
+  `core` nothing; `data` `core`; `sim` `core`, `data`; `net`, `scene` and `audio` those and `sim`; `render_gl` `core` and
   `platform`; `render_classic` and `render_modern` the core libraries, `scene` and `render_gl` (`render_classic` is
   built everywhere, Symbian included, and uses `render_gl` only for its frame presenter, built with the app;
   `render_modern` likewise: its parts without GL everywhere, Symbian included, the parts that draw through
@@ -434,6 +493,12 @@ the single PNGs). The files are committed, a build only takes them:
 | macOS | `src/app/macos/reborn.icns`, on Apple's grid with its shadow | copied into the bundle's `Resources`, `CFBundleIconFile` |
 | iPadOS, iOS | `src/app/ios/Assets.xcassets`, a full square without transparency, a second one for the dark look | Xcode's `actool` after the link, `CFBundleIcons` |
 
+| Symbian | `tools/symbian/player/icon.svg`, rounded corners | `symbian package` puts it into a MIF beside the program (`symbian.toml` `icon`); compiler B's package only |
+
+Symbian takes a vector drawing, so the generator traces the model's picture: 22 shades, each region a path of one
+colour with a thin line of its own round it, over the whole outline, the sky in 32 bands; no gradients and no pictures,
+which not every SVG Tiny player draws.
+
 The system cuts the corners of the iPad's: the aircraft keeps so far from them that its nose stays whole.
 
 ## The application on the Mac
@@ -443,7 +508,8 @@ the tests run). Its `Info.plist` is `src/app/macos/Info.plist.in`, the version f
 least system from `CMAKE_OSX_DEPLOYMENT_TARGET` (11.0 in the preset `macos`; to be set before `project()` runs, so by
 the preset or on the command line). In it: the names the Finder and the menu show, the identifier, the full resolution of a Retina
 display, the system's Game Mode in fullscreen, and what the system says when it asks the player whether the program
-may read a folder it guards (the desktop, the documents, the downloads, another disk): the game may lie in one.
+may read a folder it guards (the desktop, the documents, the downloads, another disk): the game may lie in one; and what
+it says before a network game (`network.md`) may reach the home network, on the iPad and the iPhone too (not tried yet).
 
 On a Mac: `cmake --preset macos`, `cmake --build --preset macos-release`, `ctest --preset macos-release`.
 

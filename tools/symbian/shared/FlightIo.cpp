@@ -172,6 +172,30 @@ bool FlightLine::take(std::string_view word, std::string_view& value)
     return false;
 }
 
+bool FlightLine::has(std::string_view word) const
+{
+    for (size_t i = 0; i < count_; ++i)
+    {
+        if (words_[i] == word)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool FlightLine::add(Io& io, std::string_view word, std::string_view value)
+{
+    if (count_ + 2 > words_.size())
+    {
+        log(io, "Too many words in the flight's command line");
+        return false;
+    }
+    words_[count_++] = word;
+    words_[count_++] = value;
+    return true;
+}
+
 bool FlightLine::arguments(Io& io, sim::FlightArguments& arguments)
 {
     // The program's folders (sim.md "A flight run headless"): the game folder when none is named, a relative trace,
@@ -193,15 +217,9 @@ bool FlightLine::arguments(Io& io, sim::FlightArguments& arguments)
             words_[i + 1] = path.view();
         }
     }
-    if (!hasGame)
+    if (!hasGame && !add(io, "--game", io.gameFolder))
     {
-        if (count_ + 2 > words_.size())
-        {
-            log(io, "Too many words in the flight's command line");
-            return false;
-        }
-        words_[count_++] = "--game";
-        words_[count_++] = io.gameFolder;
+        return false;
     }
     if (const sim::FlightArgumentsError error =
             sim::parseFlightArguments(std::span<const std::string_view>(words_.data(), count_), arguments))

@@ -31,8 +31,11 @@
     <Filter Include="tests\unit\fsimcode">
       <UniqueIdentifier>{83276ED6-49FD-54E3-A26A-19FB31D48989}</UniqueIdentifier>
     </Filter>
-    <Filter Include="tests\unit\menu">
-      <UniqueIdentifier>{D517FE2E-3BC5-5AE0-B438-9DD4C3EDF24E}</UniqueIdentifier>
+    <Filter Include="tests\unit\net">
+      <UniqueIdentifier>{94C0EE22-3CD6-5E85-AB88-7F868A832EA1}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="tests\unit\player">
+      <UniqueIdentifier>{6BD394EF-AEA8-53D7-BBAF-107CAB12BD88}</UniqueIdentifier>
     </Filter>
     <Filter Include="tests\unit\render">
       <UniqueIdentifier>{423C8E2F-7078-5AAA-9441-D8764140F23A}</UniqueIdentifier>
@@ -43,8 +46,17 @@
     <Filter Include="tests\unit\sim">
       <UniqueIdentifier>{E893A284-0812-50EF-9451-0E52F8B752A1}</UniqueIdentifier>
     </Filter>
-    <Filter Include="tests\unit\ui">
-      <UniqueIdentifier>{B152D8E8-0C38-5250-8F15-A843AD288072}</UniqueIdentifier>
+    <Filter Include="tools">
+      <UniqueIdentifier>{5BA6D11F-37DA-54B5-9FF4-45A19A9E3926}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="tools\symbian">
+      <UniqueIdentifier>{98745858-F77C-5A11-A5C3-E868DE88E4CF}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="tools\symbian\player">
+      <UniqueIdentifier>{CDC8D599-D972-5A23-ADA1-BE36EFE5D099}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="tools\symbian\shared">
+      <UniqueIdentifier>{DFDD222F-1BAC-5446-AB8E-DCF1D09049B0}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -102,26 +114,8 @@
     <ClCompile Include="..\..\tests\unit\data\TrackWriterTests.cpp">
       <Filter>tests\unit\data</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\tests\unit\data\MissionSummaryTests.cpp">
-      <Filter>tests\unit\data</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\tests\unit\data\MissionGameTests.cpp">
       <Filter>tests\unit\data</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\tests\unit\menu\MissionListTests.cpp">
-      <Filter>tests\unit\menu</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\tests\unit\menu\MenuTests.cpp">
-      <Filter>tests\unit\menu</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\tests\unit\menu\SettingsPagesTests.cpp">
-      <Filter>tests\unit\menu</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\tests\unit\ui\FontTests.cpp">
-      <Filter>tests\unit\ui</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\tests\unit\ui\UiTests.cpp">
-      <Filter>tests\unit\ui</Filter>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\data\MapTests.cpp">
       <Filter>tests\unit\data</Filter>
@@ -339,6 +333,12 @@
     <ClCompile Include="..\..\tests\unit\scene\GroundMeshesGameTests.cpp">
       <Filter>tests\unit\scene</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\net\TransportTests.cpp">
+      <Filter>tests\unit\net</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\net\SessionGameTests.cpp">
+      <Filter>tests\unit\net</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\audio\AudioTests.cpp">
       <Filter>tests\unit\audio</Filter>
     </ClCompile>
@@ -363,6 +363,12 @@
     <ClCompile Include="..\..\src\app\Seconds.cpp">
       <Filter>src\app</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\app\NetMenu.h">
+      <Filter>src\app</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\app\NetMenu.cpp">
+      <Filter>src\app</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\app\StartPlanTests.cpp">
       <Filter>tests\unit\app</Filter>
     </ClCompile>
@@ -370,6 +376,9 @@
       <Filter>tests\unit\app</Filter>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\app\SecondsTests.cpp">
+      <Filter>tests\unit\app</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\app\NetMenuTests.cpp">
       <Filter>tests\unit\app</Filter>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\core\X86CpuTests.cpp">
@@ -392,6 +401,33 @@
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\render\ModernObjectsGameTests.cpp">
       <Filter>tests\unit\render</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\player\PlayerKeysTests.cpp">
+      <Filter>tests\unit\player</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\player\TouchLayerTests.cpp">
+      <Filter>tests\unit\player</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\player\PlayerFlightGameTests.cpp">
+      <Filter>tests\unit\player</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tools\symbian\player\PlayerRun.cpp">
+      <Filter>tools\symbian\player</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tools\symbian\player\PlayerControls.cpp">
+      <Filter>tools\symbian\player</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tools\symbian\player\PlayerKeys.cpp">
+      <Filter>tools\symbian\player</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tools\symbian\player\TouchLayer.cpp">
+      <Filter>tools\symbian\player</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tools\symbian\shared\FlightIo.cpp">
+      <Filter>tools\symbian\shared</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\app\VirtualJoystick.cpp">
+      <Filter>src\app</Filter>
     </ClCompile>
     <ClCompile Include="..\..\cmake\DebugReports.cpp">
       <Filter>cmake</Filter>
@@ -511,6 +547,9 @@
       <Filter>tests\unit\fsimcode</Filter>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\fsimcode\SoundOriginalTests.cpp">
+      <Filter>tests\unit\fsimcode</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\fsimcode\NetworkOriginalTests.cpp">
       <Filter>tests\unit\fsimcode</Filter>
     </ClCompile>
     <None Include="..\..\tests\CMakeLists.txt">

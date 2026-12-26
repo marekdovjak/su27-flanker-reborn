@@ -45,10 +45,10 @@ public:
     // The debriefing's file; false when the sink failed.
     bool write(data::TraceSink& sink) const;
 
-private:
-    // The class the original's file names an object by.
-    uint16_t classOf(const SimObject& object) const;
+    // The class the original names an object by (data::DebriefingClass), in the debriefing and in a network game.
+    static uint16_t classOf(const World& world, const SimObject& object);
 
+private:
     World* world_ = nullptr;
     data::MissionHeadRecord head_{};
     std::string_view title_;

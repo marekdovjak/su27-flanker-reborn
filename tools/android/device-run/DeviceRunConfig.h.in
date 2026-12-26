@@ -1,0 +1,5 @@
+// Made by CMake (tools/android/CMakeLists.txt).
+#pragma once
+
+constexpr const char* kAdb = "@REBORN_ADB@";
+constexpr const char* kPcTraceDiff = "@REBORN_PC_TRACE_DIFF@";

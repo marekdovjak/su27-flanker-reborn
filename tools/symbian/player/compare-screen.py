@@ -8,7 +8,7 @@ step (frames.md: its first part an 8-bit BMP, 640 x 480, with its palette); TURN
 that screen (its log's "the picture turned": 0 none, 1 clockwise, 2 anticlockwise). The frame is scaled as
 render/classic's ScreenPicture scales it (each 4 x 4 block into 3 x 3: the rows, then the columns, the weights 3:1,
 2:2, 1:3, each sum of four rounded with the halves up), placed in the middle of the screen as turned, and compared
-pixel by pixel with the capture: the screen's bars must be black, each channel of the picture within TOLERANCE
+pixel by pixel with the capture (made smaller when it holds each pixel as a block): the screen's bars must be black, each channel of the picture within TOLERANCE
 (default 2: the display's own rounding). Prints the largest difference and how many pixels differ; ends with 0 when
 it passes, 1 when not, 2 on a wrong call. Standard library only (PNG read with zlib).
 """
@@ -110,6 +110,14 @@ def main():
         print(__doc__, file=sys.stderr)
         return 2
     width, height, screen = read_png(sys.argv[1])
+    # The emulator's window on a display of a larger scale captures each of the phone's pixels as a block.
+    scale = max(1, min(width, height) // 360)
+    if scale > 1:
+        if any(screen[y][x] != screen[y - y % scale][x - x % scale] for y in range(height) for x in range(width)):
+            print(f"the capture {width} x {height} is not the screen's pixels {scale} times as large")
+            return 1
+        screen = [row[::scale] for row in screen[::scale]]
+        width, height = width // scale, height // scale
     rows, palette = read_frame(sys.argv[2])
     turn = int(sys.argv[3])
     tolerance = int(sys.argv[4]) if len(sys.argv) == 5 else 2

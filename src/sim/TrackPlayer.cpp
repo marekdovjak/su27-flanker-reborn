@@ -2,6 +2,7 @@
 
 #include "core/X86.h"
 #include "sim/Keys.h"
+#include "sim/NetworkGame.h"
 #include "sim/World.h"
 
 namespace reborn::sim
@@ -20,6 +21,25 @@ void TrackPlayer::end(World& world)
 {
     playing_ = false;
     world.flightEnd = kFlightTrackEnded;
+}
+
+void TrackPlayer::readJoining(World& world)
+{
+    while (playing_ && world.network != nullptr && !world.network->running())
+    {
+        ++recordsRead_;
+        if (next_.hasPacket)
+        {
+            world.network->packetPlayed(next_.packetSender, next_.packetTime, next_.packet);
+        }
+        const uint32_t read = next_.step;
+        if (next_.cutShort || !cursor_.next(next_))
+        {
+            end(world);
+            return;
+        }
+        startClock_ = core::x86::sub(world.clock, read);
+    }
 }
 
 bool TrackPlayer::readRecords(World& world)
@@ -60,7 +80,10 @@ bool TrackPlayer::readRecords(World& world)
         {
             lookElevation_ = record.lookElevation;
         }
-        // A network packet: with the network game (not built; no track of the game has one).
+        if (record.hasPacket && world.network != nullptr)
+        {
+            world.network->packetPlayed(record.packetSender, record.packetTime, record.packet);
+        }
         // The last record, or one the file ends inside of: the original's read of the next step bytes fails.
         if (record.cutShort || !cursor_.next(next_))
         {

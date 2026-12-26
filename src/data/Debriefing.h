@@ -35,6 +35,8 @@ enum DebriefingClass : uint16_t
 {
     kDebriefObject = 0x3000,
     kDebriefGroundObject = 0x3001,
+    kDebriefRemoteAircraft = 0x3002, // another computer's aircraft in a network game
+    kDebriefRemoteUnit = 0x3003,     // and its ground unit
     kDebriefPlayer = 0x3005,
     kDebriefAiAircraft = 0x3006,
     kDebriefMissile = 0x3007,

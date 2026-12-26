@@ -270,8 +270,8 @@ namespace
 std::string_view objectName(const data::OverlayTables& t, const sim::World& world, const sim::SimObject& object)
 {
     const sim::SimObject* const looked = &object;
-    // The player's aircraft is named by its callsign: none set (the references' runs show none); another
-    // aircraft by its type's name (an aircraft's own name: none set), a weapon by its name; a ground unit by its
+    // An aircraft with a name is named by it: a player's callsign in a network game. Without one the player's aircraft
+    // has none (the references' runs show none), another its type's name; a weapon by its name; a ground unit by its
     // type's name, a still ground object by the objects' own name.
     std::string_view name = t.noName.view();
     if (const sim::Weapon* weapon = looked->weapon())
@@ -285,10 +285,15 @@ std::string_view objectName(const data::OverlayTables& t, const sim::World& worl
                : ground->type < types.size() ? types[ground->type].nameText()
                                              : t.blankName.view();
     }
-    else if (looked != &world.player && (looked->flags & sim::kObjectAircraft) != 0)
+    else if ((looked->flags & sim::kObjectAircraft) != 0)
     {
-        const size_t type = static_cast<const sim::Aircraft*>(looked)->typeIndex;
-        if (type < world.game.tables.aircraftTypes.size())
+        const sim::Aircraft& aircraft = static_cast<const sim::Aircraft&>(*looked);
+        const size_t type = aircraft.typeIndex;
+        if (!aircraft.nameText().empty())
+        {
+            name = aircraft.nameText();
+        }
+        else if (looked != &world.player && type < world.game.tables.aircraftTypes.size())
         {
             const std::array<char, 8>& typeName = world.game.tables.aircraftTypes[type].name;
             size_t n = 0;

@@ -130,7 +130,64 @@ struct Plan
     int16_t idA = kNone; // `id` in A's object table, when compared
     int16_t idB = kNone; // `id` in B's object table, when there
     bool takesOut = false;
+    // Both traces' tables are the same, so equal bytes are equal values; how many of A's fields no noise names.
+    bool sameStepTable = false;
+    bool sameObjectTable = false;
+    size_t plainStepFields = 0;
+    size_t plainObjectFields = 0;
 };
+
+bool sameTable(const TraceFieldTable& a, const TraceFieldTable& b)
+{
+    if (a.count() != b.count())
+    {
+        return false;
+    }
+    for (size_t i = 0; i < a.count(); ++i)
+    {
+        const TraceField& fieldA = a.field(i);
+        const TraceField& fieldB = b.field(i);
+        if (fieldA.name != fieldB.name || fieldA.type != fieldB.type || fieldA.size != fieldB.size)
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+// Compared in pieces without a branch inside, which a compiler turns into wide instructions: nearly all of two traces
+// of a flight is the same, and a gigabyte of it value by value takes a quarter of a minute.
+bool sameBytes(std::span<const uint8_t> a, std::span<const uint8_t> b)
+{
+    constexpr size_t kPiece = 64;
+    if (a.size() != b.size())
+    {
+        return false;
+    }
+    const uint8_t* const bytesA = a.data();
+    const uint8_t* const bytesB = b.data();
+    size_t at = 0;
+    for (; a.size() - at >= kPiece; at += kPiece)
+    {
+        uint8_t different = 0;
+        for (size_t i = 0; i < kPiece; ++i)
+        {
+            different = static_cast<uint8_t>(different | (bytesA[at + i] ^ bytesB[at + i]));
+        }
+        if (different != 0)
+        {
+            return false;
+        }
+    }
+    for (; at < a.size(); ++at)
+    {
+        if (bytesA[at] != bytesB[at])
+        {
+            return false;
+        }
+    }
+    return true;
+}
 
 bool whereMatches(const TraceNoiseEntry& entry, int16_t whereIndex, const TraceFieldTable& table,
                   std::span<const uint8_t> object)
@@ -497,8 +554,11 @@ TraceComparison compareTraces(const TraceReader& a, const TraceReader& b, const 
             {
                 noisy[i] = noisy[i] || noise.entry(n).field == field.name;
             }
+            (pass == 0 ? plan.plainStepFields : plan.plainObjectFields) += noisy[i] ? 0 : 1;
         }
     }
+    plan.sameStepTable = sameTable(a.stepFields(), b.stepFields());
+    plan.sameObjectTable = sameTable(a.objectFields(), b.objectFields());
     plan.idA = indexOf(a.objectFields(), "id");
     plan.idB = indexOf(b.objectFields(), "id");
     if (plan.idA != kNone && plan.objectMap[static_cast<size_t>(plan.idA)] == kNone)
@@ -579,9 +639,12 @@ TraceComparison compareTraces(const TraceReader& a, const TraceReader& b, const 
             continue;
         }
 
+        // The same bytes: only the fields the noise names are looked at, for what it leaves out.
+        const bool sameValues = plan.sameStepTable && sameBytes(stepA.values, stepB.values);
+        result.values += sameValues ? plan.plainStepFields : 0;
         for (size_t i = 0; i < a.stepFields().count() && going; ++i)
         {
-            if (plan.stepMap[i] == kNone)
+            if (plan.stepMap[i] == kNone || (sameValues && !plan.stepNoisy[i]))
             {
                 continue;
             }
@@ -649,12 +712,21 @@ TraceComparison compareTraces(const TraceReader& a, const TraceReader& b, const 
             }
             const std::span<const uint8_t> objectA = stepA.object(indexA);
             const std::span<const uint8_t> objectB = stepB.object(indexB);
+            const bool sameObject = plan.sameObjectTable && sameBytes(objectA, objectB);
+            result.values += sameObject ? plan.plainObjectFields : 0;
+            if (sameObject && plan.plainObjectFields == a.objectFields().count())
+            {
+                ++indexA;
+                ++indexB;
+                continue;
+            }
             // `id` first, so objects in another order show as their ids; then the fields in A's order.
             for (int32_t n = -1; n < static_cast<int32_t>(a.objectFields().count()) && going; ++n)
             {
                 const size_t i = n < 0 ? static_cast<size_t>(plan.idA) : static_cast<size_t>(n);
                 if ((n < 0 && plan.idA == kNone) ||
-                    (n >= 0 && plan.idA != kNone && i == static_cast<size_t>(plan.idA)) || plan.objectMap[i] == kNone)
+                    (n >= 0 && plan.idA != kNone && i == static_cast<size_t>(plan.idA)) || plan.objectMap[i] == kNone ||
+                    (sameObject && !plan.objectNoisy[i]))
                 {
                     continue;
                 }

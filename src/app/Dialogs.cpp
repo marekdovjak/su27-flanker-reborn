@@ -1,6 +1,7 @@
 #include "app/Dialogs.h"
 
 #include "app/Files.h"
+#include "app/NetScreen.h"
 
 #include <string_view>
 
@@ -107,6 +108,40 @@ bool Dialogs::askQuestion(const std::string& text, const char* yes, const char* 
                                  : platform::askQuestion(kTitle, text.c_str(), yes, no);
     log(std::string("Asked: ") + (agreed ? yes : no));
     return agreed;
+}
+
+NetChoice Dialogs::askGame(const Options& options, std::string& address)
+{
+    NetChoice choice = NetChoice::Alone;
+    address.clear();
+    if (standIn_)
+    {
+        const std::string_view line = next_ < answers_.size() ? std::string_view(answers_[next_]) : std::string_view();
+        constexpr std::string_view kJoin = "join ";
+        if (next_ >= answers_.size())
+        {
+            choice = NetChoice::Quit;
+        }
+        else if (line == "host")
+        {
+            choice = NetChoice::Host;
+        }
+        else if (line.starts_with(kJoin))
+        {
+            choice = NetChoice::Join;
+            address = line.substr(kJoin.size());
+        }
+        next_ += choice == NetChoice::Host || choice == NetChoice::Join || line == "alone" ? 1 : 0;
+    }
+    else if (!showNetScreen(options, choice, address))
+    {
+        choice = NetChoice::Alone;
+    }
+    log("The start's screen: " + (choice == NetChoice::Alone  ? std::string("fly alone")
+                                  : choice == NetChoice::Host ? std::string("host a game")
+                                  : choice == NetChoice::Join ? "join " + address
+                                                              : std::string("quit")));
+    return choice;
 }
 
 void Dialogs::showMessage(platform::MessageKind kind, const std::string& text)

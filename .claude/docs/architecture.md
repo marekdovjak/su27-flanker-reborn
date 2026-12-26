@@ -35,6 +35,7 @@ app          command line, modes, main loop, F12, settings
  ├ render    classic (flat, smooth) │ modern │ gl (a thin layer)
  ├ scene     views and cameras, the frame snapshot, the 2D overlay list
  ├ audio     the original's mixer, the modern one
+ ├ net       the network game: packets, the session, the objects' states
  ├ sim       world, objects, flight model, AI, weapons, avionics, mission, tracks
  ├ data      game folder, libraries, file structs and their converters
  └ core      types, x86 integer arithmetic, fixed-point and pose math, random numbers, log, containers
@@ -52,6 +53,7 @@ A library depends only on those below it. `platform` knows nothing of the game; 
 | `sim` | the world and the object list, the player's flight model, the other objects' movement, AI, weapons, damage, avionics (fire control, radar, EOS), the mission's events, tracks recorded and played, the time of 1/16 s and 1/128 s steps. Deterministic, no platform, no drawing | `core`, `data` |
 | `scene` | the views F1..F11 and their cameras, the frame snapshot, the 2D overlay list (HUD, cockpit instruments, texts, the map's symbols), the picture's data both renderers read (the objects' models, the map's blocks, the scene's slots, colours, parts' commands, bands, styles) | `sim` |
 | `audio` | the original's sound effects and mixer, the modern mixer of the same sounds; samples out to the platform through an output the app gives (`audio.md`) | `sim` |
+| `net` | the network game: the packets' delivery, the session, the objects' states; the datagrams through an interface the app gives (`network.md`) | `core`, `data`, `sim` |
 | `render/classic` | the original's 3D pipeline and its two drivers: the software rasteriser (8-bit) and the smooth one | `scene`, `render/gl` (smooth only) |
 | `render/modern` | 3D at full resolution, z-buffer, antialiasing, interpolation | `scene`, `render/gl` |
 | `render/touch` | the touch controls' shapes drawn over any renderer's picture (`touch.md`) | `scene`, `render/gl` |
@@ -172,7 +174,7 @@ the frames' loop (`sim::PictureListener`, `scene.md` "A picture"; built M4 step 
 | Windows 11 x64 (ARM64) | SDL3 | GL 3.3 core | first; MSVC |
 | macOS, universal | SDL3 | GL 4.1 core, then ANGLE/Metal | built remotely on a Mac over SSH; signing and notarisation to give it to others |
 | iPadOS, iOS | SDL3 | ANGLE/Metal | touch and gamepad; the data through the Files app; built on the Mac |
-| Android (maybe) | SDL3 | GLES 3 | the data through the Storage Access Framework |
+| Android (planned) | SDL3 | GLES 3 | the data through the Storage Access Framework |
 | Symbian Anna/Belle | native: a CONE window, EGL, key events, the audio output stream | GLES 2.0 | 640x360 (16:9); ARM11 at 680 MHz..1.3 GHz; 256..512 MB; the E7 first (keyboard), then the touch phones |
 
 ### Building for the Mac and the Apple devices
@@ -531,7 +533,8 @@ breakpoints, from the console; Carbide is not needed.
   CMakePresets.json. Drive E: (`REBORN_EMU_PUT_E`, `REBORN_EMU_GET_E`, `REBORN_EMU_UNTIL_E`): a local
   folder copied onto it before the run, a folder of it copied out after, and the run ended (TERM, then KILL to what
   is left) as soon as a file of it holds a given line, so a program that writes its report's last line need not wait
-  for SECONDS.
+  for SECONDS. At that line the screen can be captured, a finger's gestures played (`REBORN_EMU_GESTURES`; EKA2L1 0.1.0
+  takes a press and a letting go, no move, no second finger, no keys) and a tap made.
 - **What runs** (E7 firmware, A and B): the probe, every must-match value equal to the PC and the phones, and the
   timer (deadlines 5.000 s); its division-by-zero panics come without the category. The budget program, the same
   checksums; it reports 2.5 to 3 us per body and 256 MB of RAM, all free, and gives a thread 4 MB and 16 MB stacks

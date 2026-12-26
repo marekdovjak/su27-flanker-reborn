@@ -274,39 +274,88 @@ std::string failureText(const std::string& what, const std::string& logFile)
     return what + (reason.empty() ? "" : "\n\n" + reason) + (logFile.empty() ? "" : "\n\nThe log: " + logFile);
 }
 
-int runAskedFlights(const Options& options, Dialogs& dialogs, const std::string& logFile)
+namespace
+{
+// A mission or a track chosen in the dialog (a game hosted: a mission alone) into the flight's options; Quit when the
+// dialog is cancelled.
+Asked askFlight(Dialogs& dialogs, std::string& folder, NetChoice choice, Options& flight, std::string& file)
 {
     constexpr std::array<platform::FileFilter, 3> kFilters{{
         {"Missions and tracks (*.mis;*.trk)", "mis;trk"},
         {"Missions (*.mis)", "mis"},
         {"Tracks (*.trk)", "trk"},
     }};
+    const bool hosts = choice == NetChoice::Host;
+    const std::span<const platform::FileFilter> filters(kFilters);
+    for (;;)
+    {
+        file.clear();
+        const platform::DialogAnswer answer =
+            dialogs.askFile(hosts ? "A mission to host" : "A mission to fly or a track to play", folder,
+                            hosts ? filters.subspan(1, 1) : filters, file);
+        if (answer != platform::DialogAnswer::Chosen)
+        {
+            return answer == platform::DialogAnswer::Cancelled ? Asked::Quit : Asked::Failed;
+        }
+        folder = folderOf(file);
+        const FlightKind kind = flightKindOf(file);
+        if (kind == FlightKind::Mission || (kind == FlightKind::Track && !hosts))
+        {
+            (kind == FlightKind::Mission ? flight.mission : flight.play) = file;
+            return Asked::Done;
+        }
+        log(file + (hosts ? ": not a mission (*.mis)" : ": neither a mission (*.mis) nor a track (*.trk)"));
+        dialogs.showMessage(platform::MessageKind::Error, platform::lastLogLine());
+    }
+}
+} // namespace
+
+int runAskedFlights(const Options& options, Dialogs& dialogs, const std::string& logFile)
+{
     std::string folder = pathIn(options.gameFolder, "MISSION");
-    bool named = !options.mission.empty() || !options.play.empty();
+    bool named = !options.mission.empty() || !options.play.empty() || !options.join.empty();
+    // What the start's screen chose; asked again when the dialog of files is cancelled, or a joined game is over.
+    NetChoice choice = NetChoice::Alone;
+    std::string address;
+    bool chosen = false;
     for (;;)
     {
         Options flight = options;
         std::string file = options.mission.empty() ? options.play : options.mission;
         if (!named)
         {
-            file.clear();
-            const platform::DialogAnswer answer =
-                dialogs.askFile("A mission to fly or a track to play", folder, kFilters, file);
-            if (answer != platform::DialogAnswer::Chosen)
+            if (!chosen)
             {
-                return answer == platform::DialogAnswer::Cancelled ? 0 : 1;
-            }
-            folder = folderOf(file);
-            const FlightKind kind = flightKindOf(file);
-            if (kind == FlightKind::None)
-            {
-                log(file + ": neither a mission (*.mis) nor a track (*.trk)");
-                dialogs.showMessage(platform::MessageKind::Error, platform::lastLogLine());
-                continue;
+                choice = dialogs.askGame(options, address);
+                if (choice == NetChoice::Quit)
+                {
+                    return 0;
+                }
+                chosen = true;
             }
             flight.mission.clear();
             flight.play.clear();
-            (kind == FlightKind::Mission ? flight.mission : flight.play) = file;
+            flight.hosts = choice == NetChoice::Host;
+            flight.join.clear();
+            if (choice == NetChoice::Join)
+            {
+                flight.join = address;
+                file = "the game of " + address;
+                chosen = false;
+            }
+            else
+            {
+                const Asked asked = askFlight(dialogs, folder, choice, flight, file);
+                if (asked == Asked::Failed)
+                {
+                    return 1;
+                }
+                if (asked == Asked::Quit)
+                {
+                    chosen = false;
+                    continue;
+                }
+            }
         }
         named = false;
         const int ended = runWindowFlight(flight);

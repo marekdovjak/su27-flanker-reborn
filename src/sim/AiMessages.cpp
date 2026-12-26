@@ -33,14 +33,14 @@ int32_t distanceBetween(const SimObject& a, const SimObject& b)
     const Vector3i offset = core::fixed::sub(a.pose.position, b.pose.position);
     return approxLength3(offset.x, offset.y, offset.z);
 }
+} // namespace
 
-// The computer's aircraft of an object, null for any other.
-AiAircraft* aiAircraft(World& world, SimObject* object)
+AiAircraft* aiAircraft(const World& world, SimObject* object)
 {
     Aircraft* const aircraft = asAircraft(object);
-    return aircraft != nullptr && aircraft != &world.player ? static_cast<AiAircraft*>(aircraft) : nullptr;
+    const bool other = aircraft == nullptr || aircraft == &world.player || aircraft->remoteAircraft() != nullptr;
+    return other ? nullptr : static_cast<AiAircraft*>(aircraft);
 }
-} // namespace
 
 bool Aircraft::isEnemyInTheAir(const SimObject& object) const
 {
@@ -518,6 +518,7 @@ void AiAircraft::receive(World& world, const Message& message)
         if ((type.flags & kTypeEjects) != 0)
         {
             flightFlags = static_cast<uint16_t>(flightFlags | kFlightPilotOut);
+            pilotOutToSend = true;
             ejectSeat(world, *this);
         }
         decoyIn = 0;

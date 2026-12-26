@@ -64,9 +64,63 @@
         "lhs": "${hostSystemName}",
         "rhs": "Darwin"
       }
+    },
+    {
+      "name": "android-x64",
+      "displayName": "Android, x86-64 (the emulator)",
+      "description": "The portable libraries and their tests; ANDROID_NDK_HOME names the NDK (tools/android/check.sh)",
+      "generator": "Ninja Multi-Config",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "toolchainFile": "$env{ANDROID_NDK_HOME}/build/cmake/android.toolchain.cmake",
+      "cacheVariables": {
+        "ANDROID_ABI": "x86_64",
+        "ANDROID_PLATFORM": "android-24",
+        "ANDROID_STL": "c++_static",
+        "CMAKE_CXX_SCAN_FOR_MODULES": "OFF",
+        "CMAKE_CONFIGURATION_TYPES": "Debug;Release",
+        "REBORN_BUILD_APP": "OFF",
+        "REBORN_WARNINGS_AS_ERRORS": "ON"
+      }
+    },
+    {
+      "name": "android-arm64",
+      "displayName": "Android, ARM 64 (devices)",
+      "description": "The portable libraries and their tests; ANDROID_NDK_HOME names the NDK (tools/android/check.sh)",
+      "generator": "Ninja Multi-Config",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "toolchainFile": "$env{ANDROID_NDK_HOME}/build/cmake/android.toolchain.cmake",
+      "cacheVariables": {
+        "ANDROID_ABI": "arm64-v8a",
+        "ANDROID_PLATFORM": "android-24",
+        "ANDROID_STL": "c++_static",
+        "CMAKE_CXX_SCAN_FOR_MODULES": "OFF",
+        "CMAKE_CONFIGURATION_TYPES": "Debug;Release",
+        "REBORN_BUILD_APP": "OFF",
+        "REBORN_WARNINGS_AS_ERRORS": "ON"
+      }
     }
   ],
   "buildPresets": [
+    {
+      "name": "android-x64-debug",
+      "configurePreset": "android-x64",
+      "configuration": "Debug"
+    },
+    {
+      "name": "android-x64-release",
+      "configurePreset": "android-x64",
+      "configuration": "Release"
+    },
+    {
+      "name": "android-arm64-debug",
+      "configurePreset": "android-arm64",
+      "configuration": "Debug"
+    },
+    {
+      "name": "android-arm64-release",
+      "configurePreset": "android-arm64",
+      "configuration": "Release"
+    },
     {
       "name": "macos-debug",
       "configurePreset": "macos",
@@ -99,6 +153,22 @@
     }
   ],
   "testPresets": [
+    {
+      "name": "android-arm64-release",
+      "configurePreset": "android-arm64",
+      "configuration": "Release",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "android-x64-release",
+      "configurePreset": "android-x64",
+      "configuration": "Release",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
     {
       "name": "macos-debug",
       "configurePreset": "macos",

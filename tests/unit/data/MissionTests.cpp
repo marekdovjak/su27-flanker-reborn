@@ -513,21 +513,26 @@ TEST_CASE("mission: the extra head")
     CHECK(opened(copy.first(17)) == MissionError::ExtraHeadCutShort);
 }
 
-TEST_CASE("mission: a recorded network game is refused")
+TEST_CASE("mission: a recorded network game is played, not flown")
 {
     file.clear();
     file.text("F=12");
     file.u32(1);
     Mission mission;
-    CHECK(mission.open(file.bytes(), MissionStart::Play) == MissionError::NetworkGame);
+    CHECK(mission.open(file.bytes(), MissionStart::Play) == MissionError::NoVersion);
+    CHECK(mission.open(file.bytes(), MissionStart::Fly) == MissionError::NetworkGame);
+    CHECK_FALSE(mission.isNetworkGame());
     CHECK(missionErrorText(MissionError::NetworkGame).find("network") != std::string_view::npos);
     file.clear();
     file.text(".mit");
     file.string("x");
     file.text("F=12");
     file.u32(1);
-    CHECK(mission.open(file.bytes(), MissionStart::Play) == MissionError::NetworkGame);
+    CHECK(mission.open(file.bytes(), MissionStart::Fly) == MissionError::NetworkGame);
     CHECK(mission.badOffset() == 7);
+    file.text("FM99");
+    CHECK(mission.open(file.bytes(), MissionStart::Play) == MissionError::UnknownVersion);
+    CHECK(mission.badOffset() == 15);
 }
 
 TEST_CASE("mission: the title and the briefing as the original keeps them")

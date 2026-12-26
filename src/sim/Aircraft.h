@@ -10,6 +10,7 @@
 #include "sim/Stations.h"
 
 #include <array>
+#include <string_view>
 
 namespace reborn::sim
 {
@@ -39,6 +40,8 @@ struct Switches
 
     // Every part at once where `bits` puts it (its whole travel or 0), none moving.
     void reset(uint16_t bits, uint32_t now, const std::array<int16_t, 7>& wholeTravel);
+    // Every part on its way where `bits` puts it, nothing to send (another computer's aircraft).
+    void moveAll(uint16_t bits, uint32_t now, const std::array<int16_t, 7>& wholeTravel);
     // The moving parts on their way by the clock's ticks since `clock`; the clock taken.
     void advance(uint32_t now, const std::array<int16_t, 7>& wholeTravel);
     // The parts of `bits` set on, off or the other way (the switches above bit 6 have no travel): advanced first, then
@@ -85,6 +88,9 @@ enum AircraftMessage : int16_t
 class Aircraft : public SimObject
 {
 public:
+    // The characters of a player's name (a callsign), a 0 byte after them.
+    static constexpr size_t kNameLength = 11;
+
     // The aircraft's init: the group's record and route, the type; its leader; its flags from the type's kind
     // (bits 11..15 left out) with kObjectAircraft and the moving parts; its number, waypoint count and side from the
     // record; its speed the route's first; the identity turned to `heading` at `position`, the velocity along its nose.
@@ -142,6 +148,9 @@ public:
         return poseFine;
     }
 
+    void setName(std::string_view text);
+    std::string_view nameText() const;
+
     data::FlightGroupRecord group{};
     std::array<uint32_t, 12> groupExtra{};
     size_t typeIndex = 0;
@@ -149,9 +158,10 @@ public:
     int16_t waypointCount = 0;
     int16_t waypoint = 0;
     uint8_t number = 0;
-    Aircraft* leader = nullptr; // the aircraft it follows; null: the top of its flight
-    uint16_t joinId = 0;        // the aircraft of the run before that it joins after its take-off
-    uint16_t tailId = 0;        // a top leader's: the last aircraft of its flight (0: alone)
+    std::array<char, kNameLength + 1> name{}; // a player's in a network game, up to its first 0 byte; empty: its type's
+    Aircraft* leader = nullptr;               // the aircraft it follows; null: the top of its flight
+    uint16_t joinId = 0;                      // the aircraft of the run before that it joins after its take-off
+    uint16_t tailId = 0;                      // a top leader's: the last aircraft of its flight (0: alone)
     uint16_t targetId = 0;
     uint16_t flightFlags = 0; // FlightFlag
     int16_t alpha = 0;        // the angle of attack: the body turned from the flight path
@@ -161,6 +171,8 @@ public:
     core::fixed::Vector3s rates{}; // the turn rates per move: roll, yaw, pitch
     Switches switches;
     Stations stations;
+    uint32_t created = 0;        // the clock it was made at (the player's: 0, made once before any flight)
+    bool pilotOutToSend = false; // its pilot has left it: the other computers of a network game are still to be told
 
 protected:
     ~Aircraft() = default;

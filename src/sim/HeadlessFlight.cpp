@@ -11,6 +11,8 @@
 #include "sim/FrameClock.h"
 #include "sim/Ground.h"
 #include "sim/Keys.h"
+#include "sim/NetworkGame.h"
+#include "sim/RemoteAircraft.h"
 #include "sim/TraceRecorder.h"
 #include "sim/World.h"
 
@@ -600,6 +602,7 @@ struct FlightRun::Parts
     Made<EffectStore> effectStore; // the same
     Made<WeaponStore> weaponStore; // the same
     Made<HitStore> hitStore;       // the same
+    Made<RemoteStore> remoteStore; // the same, a network game's
     // The same; only with FlightSetup::debriefing.
     Made<DebriefingLog> debriefing;
     // The track written of the flight; only with FlightSetup::track.
@@ -817,6 +820,14 @@ bool FlightRun::open()
         p.failed();
         return false;
     }
+    if (!setup.callsign.empty())
+    {
+        p.game->callsign = {};
+        for (size_t i = 0; i < setup.callsign.size() && i + 1 < p.game->callsign.size(); ++i)
+        {
+            p.game->callsign[i] = static_cast<uint8_t>(setup.callsign[i]);
+        }
+    }
 
     // The flight's file.
     const std::string_view fileName = baseName(setup.path);
@@ -827,12 +838,21 @@ bool FlightRun::open()
         return false;
     }
     const data::MissionError opened =
-        p.mission->open(setup.file, playing ? data::MissionStart::Play : data::MissionStart::Fly);
+        setup.joined != nullptr
+            ? data::MissionError::None
+            : p.mission->open(setup.file, playing ? data::MissionStart::Play : data::MissionStart::Fly);
     if (opened != data::MissionError::None)
     {
         host.log((Line() << setup.path << std::string_view(": ") << data::missionErrorText(opened)
                          << std::string_view(" (at byte ") << static_cast<uint64_t>(p.mission->badOffset())
                          << std::string_view(")"))
+                     .view());
+        p.failed();
+        return false;
+    }
+    if (p.mission->isNetworkGame() && (setup.network == nullptr || !setup.network->plays()))
+    {
+        host.log((Line() << fileName << std::string_view(": a recorded network game, which this program does not play"))
                      .view());
         p.failed();
         return false;
@@ -1126,8 +1146,8 @@ bool FlightRun::open()
     load.start = playing ? data::MissionStart::Play : data::MissionStart::Fly;
     // The ground under the flight and the map's cells, from the map in the map's slot (the load places the mission's
     // ground objects into their cells).
-    if (!p.mapFiles.make(host, usesDemoMap(*p.mission, load.start) ? p.game->demoMapLibrary : p.game->mapLibrary,
-                         host) ||
+    const bool demoMap = setup.joined == nullptr && usesDemoMap(*p.mission, load.start);
+    if (!p.mapFiles.make(host, demoMap ? p.game->demoMapLibrary : p.game->mapLibrary, host) ||
         !p.ground.make(host, *p.mapFiles) || !p.groundStore.make(host) || !p.aiStore.make(host) ||
         !p.trailStore.make(host) || !p.effectStore.make(host) || !p.weaponStore.make(host) || !p.hitStore.make(host))
     {
@@ -1169,7 +1189,24 @@ bool FlightRun::open()
     world.mirrors = setup.mirrors == MirrorsUse::On || (setup.mirrors == MirrorsUse::Game && p.game->mirrorsOption);
     world.sideColours = setup.sideColours;
     world.input.joystick = !p.joystickReadings.empty() ? startReading(p.joystickReadings) : setup.windowJoystickStart;
-    p.result = world.load(*p.mission, load);
+    if (setup.network != nullptr)
+    {
+        if (!p.remoteStore.make(host))
+        {
+            logNoMemory(host);
+            p.failed();
+            return false;
+        }
+        load.network = setup.network;
+        load.remoteStore = &*p.remoteStore;
+        if (!setup.network->plays())
+        {
+            // The players share the time: a step's part is where it stands.
+            load.split = LoadOptions::kSplitFromClock;
+        }
+        setup.network->begin(world);
+    }
+    p.result = setup.joined != nullptr ? world.loadJoined(*setup.joined, load) : world.load(*p.mission, load);
     if (p.result.error != LoadError::None)
     {
         host.log((Line() << fileName << std::string_view(": ") << loadErrorText(p.result.error)).view());
@@ -1187,7 +1224,12 @@ bool FlightRun::open()
             p.failed();
             return false;
         }
-        if (!data::writeTrackHead(*setup.track, *p.mission, world.head, p.game->callsign))
+        const bool marked =
+            setup.network == nullptr || data::writeNetworkGameMark(*setup.track, setup.network->ownPlayer());
+        if (!marked || !(setup.joined != nullptr
+                             ? data::writeJoinedTrackHead(*setup.track, world.head, setup.joined->title,
+                                                          p.game->callsign, setup.joined->weather, setup.joined->group)
+                             : data::writeTrackHead(*setup.track, *p.mission, world.head, p.game->callsign)))
         {
             host.log("The track cannot be written");
             p.failed();
@@ -1195,6 +1237,11 @@ bool FlightRun::open()
         }
         p.trackWriter->begin(*setup.track);
         world.recorder = &*p.trackWriter;
+    }
+    if (setup.network != nullptr)
+    {
+        setup.network->loaded(setup.joined != nullptr ? nullptr : &*p.mission);
+        world.track.readJoining(world);
     }
     if (setup.pictures != nullptr)
     {
@@ -1502,6 +1549,10 @@ bool FlightRun::windowFrame(uint32_t nowMs)
     }
     World& world = *p.world;
     p.run->frameStarts();
+    if (p.setup.network != nullptr)
+    {
+        p.setup.network->frameStarts(nowMs);
+    }
     world.beginFrame();
     const int64_t advance = world.frameClock.pace(nowMs);
     if (p.quitFirst())

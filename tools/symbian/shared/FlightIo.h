@@ -85,6 +85,9 @@ public:
     // A word of the program's own taken out of the line; with `value` also the word after it (false without one).
     bool take(std::string_view word);
     bool take(std::string_view word, std::string_view& value);
+    // Whether the line has that word; a word with its value put at its end (false, logged, with too many words).
+    bool has(std::string_view word) const;
+    bool add(Io& io, std::string_view word, std::string_view value);
     // The arguments read; false (the reason logged) when the line cannot be run.
     bool arguments(Io& io, sim::FlightArguments& arguments);
 

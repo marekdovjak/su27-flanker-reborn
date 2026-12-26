@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="src">
+      <UniqueIdentifier>{2184CCE5-1DC1-525D-95D4-C34BFE62F5B8}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\net">
+      <UniqueIdentifier>{2356DFB6-2500-5323-91B1-D9782D891085}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="..\..\src\net\Bytes.h">
+      <Filter>src\net</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\net\Datagrams.h">
+      <Filter>src\net</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\net\Packet.h">
+      <Filter>src\net</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\net\Packet.cpp">
+      <Filter>src\net</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\net\Transport.h">
+      <Filter>src\net</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\net\Transport.cpp">
+      <Filter>src\net</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\net\ObjectStates.h">
+      <Filter>src\net</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\net\ObjectStates.cpp">
+      <Filter>src\net</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\net\Session.h">
+      <Filter>src\net</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\net\Session.cpp">
+      <Filter>src\net</Filter>
+    </ClCompile>
+    <None Include="..\..\src\net\CMakeLists.txt">
+      <Filter>src\net</Filter>
+    </None>
+  </ItemGroup>
+</Project>

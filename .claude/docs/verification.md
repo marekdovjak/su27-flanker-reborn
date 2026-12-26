@@ -1413,6 +1413,14 @@ The E7 with A and B: the unit tests (545 cases, no failure), and over USB (`arch
 without hands: CODA"; B's run was started over WLAN and fetched over USB) 15 flights (`T_DSHIP` and the long ones left
 out), the joystick's flight and the 28 flights of pictures (by their digests), all the same. Not yet run: the 808.
 
+Android too (`android-plan.md` step 2; `build.md` "The tests in the emulator"): the same `ctest` as the desktop's but
+for what needs the app or a window. **Verified** 2026-12-26 in the emulator (Android 15), NDK r30's Clang, Release: of
+595 tests 499 pass and 96 are skipped, none fails, with the x86-64 build and with the ARM 64 one (run by the image's
+translation, not by an ARM processor), the same numbers as those tests have on Windows x64. The 96 are the survey's
+debriefings, whose recordings were not on that machine. The 1,203 frames of the 28 flights of pictures and the
+joystick's flight are the same byte for byte as Windows x64 Release's with both. Of the unit tests the three that
+compare with the CPU's own instructions in assembly are Windows x64's alone. Not yet run: a real device.
+
 The modern renderer's parts without GL (`render-modern.md` "Tests") are float math of this program's own, not the
 original's: no build is compared with another byte for byte; each build runs their tests within the tests' bounds.
 **Verified** 2026-12-21 (M5 step 12): MSVC x64 Debug and Release, GCC and Clang on Linux, Apple Clang on the Mac

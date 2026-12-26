@@ -284,8 +284,8 @@ void Views::mapLeave(sim::World& world)
 
 void Views::mapNext(sim::World& world)
 {
-    // F10 again with a modifier but the Shifts: the fast time on or off (not in a network game: none here).
-    if ((world.keys.modifiers & kModNotShift) == 0)
+    // F10 again with a modifier but the Shifts: the fast time on or off (not in a network game).
+    if ((world.keys.modifiers & kModNotShift) == 0 || world.networkOn())
     {
         return;
     }
@@ -294,7 +294,7 @@ void Views::mapNext(sim::World& world)
 
 void Views::clockEnter(sim::World& world)
 {
-    world.frameClock.fastTime = true;
+    world.frameClock.fastTime = !world.networkOn();
     world.timeOfDay.state.cameraFlags = static_cast<uint16_t>(world.timeOfDay.state.cameraFlags | sim::kCameraMapView);
     clockEntered = true;
 }

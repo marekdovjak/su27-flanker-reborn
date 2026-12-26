@@ -6,6 +6,8 @@
 //                   the manifest searched for, scene.md "The drawing's random numbers")
 #include "data/Frame.h"
 #include "data/FrameManifest.h"
+#include "data/Mission.h"
+#include "net/Session.h"
 #include "render/classic/FlightPictures.h"
 #include "render/classic/Primitives.h"
 #include "scene/FlightViews.h"
@@ -570,6 +572,15 @@ int main(int argc, char** argv)
     setup.debriefing = debriefingFile != nullptr ? &debriefingSink : nullptr;
     setup.track = trackFile != nullptr ? &trackSink : nullptr;
     setup.time = arguments.time;
+    // A recorded network game: the session takes its packets from the track.
+    std::unique_ptr<net::Session> session;
+    if (data::Mission mission;
+        playing && mission.open(bytes, data::MissionStart::Play) == data::MissionError::None && mission.isNetworkGame())
+    {
+        session = std::make_unique<net::Session>();
+        session->play(mission.networkPlayer());
+        setup.network = session.get();
+    }
 
     // --pictures: the classic renderer's pictures at the manifest's steps, drawn as the reference frames are recorded
     // (the drawn poses without the older files' prediction).

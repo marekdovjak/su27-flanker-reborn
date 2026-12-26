@@ -2,6 +2,8 @@
 // takes its answers from a file, so that a test goes the whole way without a person.
 #pragma once
 
+#include "app/CommandLine.h"
+#include "app/NetMenu.h"
 #include "platform/Platform.h"
 
 #include <span>
@@ -15,7 +17,9 @@ class Dialogs
 {
 public:
     // --dialog-answers' file: a line per dialog in their order ("folder <path>", "file <path>", "yes", "no",
-    // "cancel"); past its end every dialog is cancelled. False with the reason logged.
+    // "cancel"); past its end every dialog is cancelled. The start's screen takes a line of its own ("alone", "host",
+    // "join <address>"), flies alone at any other and ends the program past the file's end. False with the reason
+    // logged.
     bool readAnswers(const std::string& path);
 
     // Each dialog is logged with its answer.
@@ -23,6 +27,9 @@ public:
     platform::DialogAnswer askFile(const std::string& title, const std::string& folder,
                                    std::span<const platform::FileFilter> filters, std::string& chosen);
     bool askQuestion(const std::string& text, const char* yes, const char* no);
+    // The start's screen (NetScreen): flown alone, hosted, joined at `address`, or the end; one that cannot be shown
+    // flies alone.
+    NetChoice askGame(const Options& options, std::string& address);
     // The text is only shown: what it says is logged by its caller.
     void showMessage(platform::MessageKind kind, const std::string& text);
 

@@ -254,15 +254,19 @@ size_t TouchControls::shapes(std::span<TouchShape> out) const
         }
         if (control == TouchControl::Modes)
         {
+            const bool narrow = layout_.area().pocket; // no room for the list's sign beside the word
             for (const Label& label : kLabels)
             {
                 if (label.control >= TouchControl::Navigation && label.control <= TouchControl::Helmet &&
                     lit(label.control))
                 {
-                    s.text(label.text, b.x - 10.0 * unit, b.y, high, most, kText);
+                    s.text(label.text, narrow ? b.x : b.x - 10.0 * unit, b.y, high, most, kText);
                 }
             }
-            s.text("\x03", b.x + b.halfWide - 18.0 * unit, b.y, 9.0, 0.0, kText);
+            if (!narrow)
+            {
+                s.text("\x03", b.x + b.halfWide - 18.0 * unit, b.y, 9.0, 0.0, kText);
+            }
             return;
         }
         for (const Label& label : kLabels)

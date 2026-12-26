@@ -76,6 +76,8 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="..\..\src\platform\Platform.h" />
+    <ClInclude Include="..\..\src\platform\UdpSocket.h" />
+    <ClCompile Include="..\..\src\platform\sdl\UdpSocket.cpp" />
     <ClCompile Include="..\..\src\platform\sdl\Platform.cpp" />
     <ClCompile Include="..\..\src\platform\sdl\Main.cpp" />
     <ClCompile Include="..\..\src\platform\sdl\WindowsClipboard.cpp" />

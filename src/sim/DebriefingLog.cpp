@@ -33,6 +33,8 @@ uint16_t groundClassOf(GroundClass unitClass)
         return data::kDebriefEarlyWarningRadar;
     case GroundClass::SamSite:
         return data::kDebriefSamSite;
+    case GroundClass::Remote:
+        return data::kDebriefRemoteUnit;
     }
     return data::kDebriefGroundObject;
 }
@@ -47,9 +49,9 @@ void DebriefingLog::begin(World& world, const data::MissionHeadRecord& head, std
     lost_ = 0;
 }
 
-uint16_t DebriefingLog::classOf(const SimObject& object) const
+uint16_t DebriefingLog::classOf(const World& world, const SimObject& object)
 {
-    if (&object == &world_->player)
+    if (&object == &world.player)
     {
         return data::kDebriefPlayer;
     }
@@ -79,6 +81,10 @@ uint16_t DebriefingLog::classOf(const SimObject& object) const
     {
         return data::kDebriefEjectionSeat;
     }
+    if (object.remoteAircraft() != nullptr)
+    {
+        return data::kDebriefRemoteAircraft;
+    }
     return (object.flags & kObjectAircraft) != 0 ? data::kDebriefAiAircraft : data::kDebriefObject;
 }
 
@@ -93,20 +99,24 @@ void DebriefingLog::add(uint16_t what, SimObject& object, uint16_t value)
     event.clock = world_->clock;
     event.what = what;
     event.side = object.side;
-    event.objectClass = classOf(object);
+    event.objectClass = classOf(*world_, object);
     event.kind = static_cast<uint16_t>(object.kind);
     event.id = (what & data::kDebriefWithId) != 0 ? object.id : uint16_t{0};
     if ((what & data::kDebriefAdded) != 0)
     {
         // Its flight's leader (itself when it leads or is alone), or who fired it. The clock it was made at: now for
-        // every object but the player's aircraft, which the original makes once, before any flight.
+        // every object but the player's aircraft, which the original makes once, before any flight, and another
+        // computer's, whose state tells its own.
+        const bool remote = (object.flags & kObjectRemote) != 0;
         if (Aircraft* aircraft = asAircraft(&object))
         {
             event.value = aircraft->topLeader()->id;
+            event.clock = remote ? aircraft->created : event.clock;
         }
         else if (const Weapon* weapon = object.weapon())
         {
             event.value = weapon->shooterId;
+            event.clock = remote ? weapon->created : event.clock;
         }
         if (&object == &world_->player)
         {

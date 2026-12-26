@@ -33,7 +33,8 @@ constexpr TouchArea kIpadMini{2266.0, 1488.0, 2.0, 0.0, 0.0, 0.0, 40.0};   // 11
 constexpr TouchArea kIphone{2556.0, 1179.0, 3.0, 177.0, 0.0, 177.0, 63.0}; // 852 x 393
 constexpr TouchArea kIphoneSmall{1334.0, 750.0, 2.0, 0.0, 0.0, 0.0, 0.0};  // 667 x 375
 constexpr TouchArea kWindow{1280.0, 720.0, 1.0, 0.0, 0.0, 0.0, 0.0};
-constexpr TouchArea kAreas[] = {kIpad, kIpadPro, kIpadMini, kIphone, kIphoneSmall, kWindow};
+constexpr TouchArea kPocket{640.0, 360.0, 1.0, 0.0, 0.0, 0.0, 0.0, true}; // the Symbian phones' screen
+constexpr TouchArea kAreas[] = {kIpad, kIpadPro, kIpadMini, kIphone, kIphoneSmall, kWindow, kPocket};
 
 double absolute(double v)
 {
@@ -132,7 +133,7 @@ TEST_CASE("touch layout: tablets and phones, everything inside, nothing over any
                 const auto between = [c](TouchControl a, TouchControl b) { return c >= a && c <= b; };
                 return between(TouchControl::EndFlight, TouchControl::ViewClock) ||
                        (list == 3 && between(TouchControl::Navigation, TouchControl::Helmet)) ||
-                       (f.controls.layout().phone() && between(TouchControl::WheelBrakes, TouchControl::Eos));
+                       (f.controls.layout().phone() && between(f.controls.layout().firstInMenu(), TouchControl::Eos));
             };
             for (size_t i = 1; i < scene::kTouchControls; ++i)
             {
@@ -176,6 +177,10 @@ TEST_CASE("touch layout: the right hand has the stick alone, all a turn needs is
               TouchControl::Lock, TouchControl::Target, TouchControl::Decoys, TouchControl::Gear, TouchControl::Flaps,
               TouchControl::AirBrake})
         {
+            if (area.pocket && control >= f.controls.layout().firstInMenu())
+            {
+                continue; // in its menu
+            }
             CAPTURE(static_cast<int32_t>(control));
             REQUIRE(f.controls.shown(control));
             const TouchBox& box = f.controls.box(control);

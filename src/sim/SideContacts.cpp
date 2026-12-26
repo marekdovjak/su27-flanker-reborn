@@ -46,8 +46,8 @@ void SideContacts::report(World& world, SimObject& object, uint16_t marks)
     {
         return;
     }
-    // A new one: the first free entry (count below the room guarantees one). (A host's table tells the other players:
-    // the network game.)
+    // A new one: the first free entry (count below the room guarantees one). A host's table tells the other
+    // players.
     for (SideContact& entry : entries)
     {
         if (entry.id != 0)
@@ -61,6 +61,10 @@ void SideContacts::report(World& world, SimObject& object, uint16_t marks)
         entry.marks = marks;
         object.reportedTo = static_cast<uint8_t>(object.reportedTo | known);
         entry.heading = (marks & kContactHeading) != 0 ? contactHeading(world, object) : uint16_t{0};
+        if ((side & kRefreshed) == 0 && world.networkRunning())
+        {
+            world.network->knownSidesChanged(object);
+        }
         return;
     }
 }
@@ -120,6 +124,10 @@ uint32_t SideContactsEvent::run(World& world)
             if (object != nullptr)
             {
                 object->reportedTo = static_cast<uint8_t>(object->reportedTo & ~known);
+                if (world.networkRunning())
+                {
+                    world.network->knownSidesChanged(*object);
+                }
             }
             ++dropped;
         }

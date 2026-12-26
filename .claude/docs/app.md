@@ -30,6 +30,10 @@ the 8-bit picture drawn through its palette (`render-classic.md`), the build (`b
   another, the log's file.
 - `src/app/MenuWindow.h`, `src/app/MenuWindow.cpp`, `src/app/LastMission.*`, `src/app/MenuScript.*`,
   `src/app/MissionFolders.*` — the menu (`menu.md`).
+- `src/app/NetMenu.h`, `src/app/NetMenu.cpp` — the start's screen (fly alone, host, join): its state and its picture;
+  `tests/unit/app/NetMenuTests.cpp` its tests. `src/app/NetScreen.h`, `src/app/NetScreen.cpp` — its window.
+- `src/app/NetGame.h`, `src/app/NetGame.cpp` — a network game's session for a flight, over the computer's network or
+  played from a track (`network.md`).
 - `src/app/Dialogs.h`, `src/app/Dialogs.cpp` — the dialogs through the platform, or answered from a file.
 - `tests/tools/StartFlights.cmake` — the whole start with its dialogs answered from a file (`app-window-start`).
 - `src/app/GameCheck.h`, `src/app/GameCheck.cpp` — reads the expected files of the game folder and compares their
@@ -97,6 +101,8 @@ reborn --game <folder> (--play <track> | --mission <file>) [--trace <file>] [--s
        [--sound-latency <ms>] [--sound-interpolation nearest|linear|cubic] [--audio-driver <name>]
        [--video <file> --video-to <s> [--video-from <s>] [--video-every <n>] [--video-sound <file>]]
        [--touch auto|on|off] [--gamepad on|joystick] [--gamepad-script <script>] [--mouse <script>] [--outside-<setting> <value>]     (a flight in the window)
+reborn --game <folder> (--mission <file> --host | --join <address>[:<port>] [--mission <own file>])
+       [--callsign <name>] [--net-address <own address>] [the window's options above]     (a network game)
 reborn --game <folder> --play <track> --headless [--trace <file>] [--steps <n>] [--clock-from <trace>]
 reborn --game <folder> --mission <file> --headless --steps <n> [--seed <n>] [--split <n>] [--clock-from <trace>]
        [--controls-from <trace> | --keys <script>] [--joystick <script>] [--joystick-calibration <file>]
@@ -129,7 +135,9 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
   missing; for the tests and for a player who keeps both in one folder (`architecture.md` "Data").
 - `--dialog-answers <file>` (for the tests, not in `--help`): "The start" with its dialogs answered from the file, a
   line each in their order: `folder <path>`, `file <path>`, `yes`, `no`, `cancel`; past the end every dialog is
-  cancelled, a message is only logged ("Shown: ..."). With it the flights are chosen by the file dialog, not the menu.
+  cancelled, a message is only logged ("Shown: ..."). With it the flights are chosen by the start's screen and the
+  file dialog, not the menu; the screen takes `alone`, `host` or `join <address>`, flies alone at any other line and
+  quits past the end.
 - `--menu-script <file>` (for the tests, not in `--help`): the menu used by a script (`menu.md` "A script").
 - `--packed-depth` (for the tests, not in `--help`; the modern pictures only, else exit 2): their target's depth packed
   with the stencil, 24 bits (`render-gl.md` "Drawing with the layer"), as on the drivers that take the two only
@@ -180,6 +188,11 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
   `record` is on ("The settings"). A file that cannot be made: exit 1 before the flight. Played by `--play` (in this
   program or the original's): the flight's own trace up to its last record's step (`verification.md` "Record and
   replay").
+- `--host`, `--join <address>[:<port>]`, `--callsign <name>`, `--net-address <address>`: a network game in the window
+  (`network.md` "The start"); not headless, not with a track played, the pictures' or the video's options, else
+  exit 2. A host that cannot open its port, a joiner whose host is not there or sends nothing for 30 s: exit 1.
+  `--record` and the settings' `record` write its track (`network.md` "A recorded network game"), a joiner's under the
+  name `joined`.
 - `--steps <n>`: at most n steps. A track runs to its end without it (`mission.md` "Where a track ends"); a mission
   flown with `--controls-from` as many steps as that trace has; any other mission headless needs it (a flight without
   a pilot has no end of its own); in the window a mission has no limit without it. At the limit the next step's keys
@@ -303,7 +316,7 @@ debugger; without a console into a file ("The start").
 `reborn` alone (a double click), or with options that name no work, is a start by a person, who is asked for what is
 missing. A run is **nobody's** when an option names its work: `--play`, `--mission`, `--headless`, `--frames`,
 `--view`, `--capture`, `--hidden-window`, `--pictures`, `--help`, `--version`; also with the environment's
-`REBORN_NO_DIALOGS=1`, which `ctest` sets for every test. Such a run never opens a dialog or a message box, but for one on the iPad and the iPhone (3 below). What runs and where the game comes from is
+`REBORN_NO_DIALOGS=1`, which `ctest` sets for every test. Such a run never opens a dialog or a message box, but for one on the iPad and the iPhone (4 below). What runs and where the game comes from is
 decided by `planStart` (`StartPlan`), without files or dialogs.
 
 1. **The game's folder**: `--game`; else the setting `game` ("The settings"); else the program's own folder or its
@@ -315,13 +328,18 @@ decided by `planStart` (`StartPlan`), without files or dialogs.
    what is needed, "Choose another folder" or "Quit". A folder chosen that passes is kept in `reborn.ini`: its line
    `game = <folder>` written in place of the one in force, else of the default's comment `# game =`, else at the end;
    every other line stays byte for byte (`data::setGameFolderLine`). One given by `--game` is not kept.
-3. **The flights**: the menu (`menu.md`), to which every flight returns; a flight named by `--play` or `--mission` in
-   a person's start is flown before it. A flight that ended with an error says its reason in the menu.
+3. **The flights**: the menu (`menu.md`), to which every flight returns; a flight named by `--play`, `--mission` or
+   `--join` in a person's start is flown before it. A flight that ended with an error says its reason in the menu.
+   **A network game** is a flight by its options alone: `Options::hosts` with `mission` (the file), or `Options::join`
+   ("address" or "address:port") without one; `callsign` and `netAddress` as from the command line. The flight opens
+   `NetGame`, waits for the host (up to 30 s) and returns `kExitFailed` with the reason logged last. The own address
+   to show: `platform::ownAddresses`.
 
-   With `--dialog-answers` instead of the menu: a file dialog for a mission or a track (`*.mis`, `*.trk`, any case), shown first in the game's
+   With `--dialog-answers` instead of the menu: the start's screen (`NetScreen`, its state and picture `NetMenu`), then a
+   file dialog for a mission or a track (`*.mis`, `*.trk`, any case; a hosted game: a mission), shown first in the game's
    `MISSION` folder, later where the last one was chosen (within this run). The extension says flown or played; then
-   "A flight in the window" with the command line's options. After it the dialog comes again. A flight that ended with
-   an error: its reason in a box, then the dialog.
+   "A flight in the window" with the command line's options. After it the dialog comes again; cancelled, the screen. A
+   flight that ended with an error: its reason in a box, then the same.
 
    On the iPad and the iPhone a program does not end itself and an ended one would leave a black screen: a flight named by
    `--play` or `--mission` is flown first, without asking, and the list comes after it. Not when an option makes the run
@@ -433,7 +451,8 @@ at the start, the display's refresh rate, the display clock (and its irregular r
 window's pixels had. The loop parts the simulation's
 frames (paced as the original, at most 32 a second) from the display's refreshes; at every refresh:
 
-1. The events: the window closed ends the flight; the window left (it lost the keyboard) pauses it, back it goes on
+1. The events: the window closed ends the flight; the window left (it lost the keyboard) pauses it (not a network
+   game: the players share the time), back it goes on
    (`FrameClock::pause`, `resumeAfterPause`: no frame runs meanwhile, then the lateness, at most a second, catches up;
    not with `--frames`); F12 pressed (not its repeats) is counted for this refresh and is never the game's, so is the
    report key (PrtScn, Shift+F12: "The report key"; Shift itself still goes to the game as a key held); any other

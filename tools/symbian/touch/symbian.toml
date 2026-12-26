@@ -1,0 +1,16 @@
+# symbian-platform's description of the fingers' and keys' test built with compiler B (build-clang.sh packs it with this).
+[project]
+name = "reborn_touch_clang"
+kind = "e32-import"
+uid3 = 0xE5270010
+
+[package]
+uid = 0xE5270010
+name = "Reborn touch clang"
+vendor = "Su-27 Flanker Reborn"
+executable_name = "reborn_touch_clang.exe"
+version = [1, 0, 0]
+
+[application]
+caption = "Reborn touch clang"
+short_caption = "Touch clang"

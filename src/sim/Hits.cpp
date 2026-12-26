@@ -254,7 +254,8 @@ void beginDestruction(World& world, GroundObject& object, uint8_t stage)
     }
     holdGroundObject(object);
     event->object = &object;
-    event->stage = stage;
+    // A player joining a network game is told of what was hit before: the wreck alone.
+    event->stage = world.networkOn() && !world.networkRunning() ? uint8_t{DestructionEvent::kWreck} : stage;
     world.events.schedule(*event, kDestructionDelay, world.clock);
 }
 } // namespace
@@ -303,12 +304,24 @@ void explode(World& world, SimObject& source, Vector3i& at, const data::Warhead&
     {
         return;
     }
-    // (The explosion told to the other computers: the network game's.)
+    NetworkGame* const network = world.networkRunning() ? world.network : nullptr;
+    if (network != nullptr)
+    {
+        network->wentOff(source);
+    }
     world.debrief(data::kDebriefExploded | data::kDebriefWithId, source);
     if (hit != nullptr && (hit->flags & kObjectOnGround) == 0)
     {
         damageObject(world, *hit, warhead.damage, source.id);
+        if (network != nullptr)
+        {
+            network->damaged(*hit, warhead.damage, source.id);
+        }
         return;
+    }
+    if (network != nullptr)
+    {
+        network->damagedAround(at, warhead, source.id);
     }
     damageAround(world, at, warhead, source.id);
     world.keepMapHit({at, warhead.damage, warhead.radius, world.clock});
@@ -324,7 +337,12 @@ void explode(World& world, SimObject& source, Vector3i& at, const data::Warhead&
             continue;
         }
         const bool own = &source == &world.player && object == &source;
-        damageObject(world, *object, own ? kOwnCrashDamage : warhead.damage, source.id);
+        const int16_t damage = own ? int16_t{kOwnCrashDamage} : warhead.damage;
+        damageObject(world, *object, damage, source.id);
+        if (network != nullptr)
+        {
+            network->damaged(*object, damage, source.id);
+        }
     }
 }
 
@@ -346,7 +364,15 @@ void damageObject(World& world, SimObject& object, int32_t damage, uint16_t from
     {
         aircraftDestroyed(world, object);
     }
-    world.messages.send({0, object.id, kMessageDestroyed, 0});
+    if (world.objects.isOwn(object.id))
+    {
+        world.messages.send({0, object.id, kMessageDestroyed, 0});
+    }
+    else
+    {
+        // Another computer's (a network game): its own computer lets it fall.
+        object.flags &= ~kDestroyedClears;
+    }
     world.debrief(data::kDebriefHit | data::kDebriefWithId | data::kDebriefDestroyed, object, fromId);
 }
 
@@ -357,6 +383,7 @@ void damageAround(World& world, const Vector3i& at, const data::Warhead& warhead
         return;
     }
     const int32_t reach = warhead.radius;
+    bool anyHit = false;
     GroundQuery query(world.groundStore->cells, world.game.kinds, at, x86::mul(reach + 200, 0x20), 0);
     while (query.next())
     {
@@ -373,6 +400,7 @@ void damageAround(World& world, const Vector3i& at, const data::Warhead& warhead
             releaseGroundObject(*object);
             continue;
         }
+        anyHit = true;
         object->health = x86::sub(object->health, int32_t{warhead.damage});
         if (object->kind == kRunwayKind)
         {
@@ -413,6 +441,10 @@ void damageAround(World& world, const Vector3i& at, const data::Warhead& warhead
         }
         world.debrief(what, *object, fromId);
         releaseGroundObject(*object);
+    }
+    if (anyHit && world.networkOn() && world.network->isHost())
+    {
+        world.network->groundHit(at, warhead, fromId);
     }
 }
 

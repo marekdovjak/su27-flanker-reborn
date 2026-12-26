@@ -15,6 +15,12 @@
     <ClInclude Include="..\..\src\platform\Platform.h">
       <Filter>src\platform</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\src\platform\UdpSocket.h">
+      <Filter>src\platform</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\platform\sdl\UdpSocket.cpp">
+      <Filter>src\platform\sdl</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\src\platform\sdl\Platform.cpp">
       <Filter>src\platform\sdl</Filter>
     </ClCompile>

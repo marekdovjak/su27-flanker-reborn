@@ -261,9 +261,21 @@ TEST_CASE("debriefing: what comes into the world and what leaves it")
     world.objects.remove(other);
     CHECK(lastIs(log, 5, {1001, 0x44, 0, 0x3000, 0x30, 5, 0}));
 
+    // Another computer's: the clock its state tells.
+    Shell theirs;
+    theirs.kind = 0xE8;
+    theirs.side = 2;
+    theirs.flags = kObjectMoving | kObjectSteps | kObjectWeapon | kObjectRemote;
+    theirs.shooterId = 0x1001;
+    theirs.health = 5;
+    theirs.created = 990;
+    world.objects.add(theirs);
+    CHECK(lastIs(log, 6, {990, 0x44, 2, 0x300F, 0xE8, theirs.id, 0x1001}));
+    world.objects.remove(theirs);
+
     MemorySink sink;
     CHECK(log.write(sink));
-    CHECK(sink.bytes.size() == 4 + 2 + 0x27 + 2 + 1 + 2 + 4 + 5 * 16);
+    CHECK(sink.bytes.size() == 4 + 2 + 0x27 + 2 + 1 + 2 + 4 + 6 * 16);
 }
 
 TEST_CASE("debriefing: the hits")
