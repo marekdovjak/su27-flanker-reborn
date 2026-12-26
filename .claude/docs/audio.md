@@ -139,7 +139,11 @@ sound is kept as it was.
 
 The same sounds as loaded (their loudness included), the same engine's tables, warnings, queue rules and sound key,
 mixed in floating point at the device's own rate and made a little ahead of the device (its latency, 40 ms by
-default) at every refresh of the display, not a buffer of 372 ms at a time:
+default) at every refresh of the display, not a buffer of 372 ms at a time. Refreshes further apart than that leave the
+device without samples (a slow device, a loading): after each such gap 20 ms more are made ahead for the rest of the
+flight, up to 250 ms, so the sound soon goes on whole and lags only where it must (`SoundOutput::gaps`; in Android's
+emulator drawing by the processor, about 5 pictures a second, 2026-12-26: 205 gaps in 74 s without it, 12 in 29 s with
+it, as many as the first seconds have):
 
 - each sound read between its samples by cubic interpolation (Catmull-Rom; linear or the nearest as settings);
 - the engine's pitch and volume follow the tables' values for the latest frame's rpm at every sample, smoothly (about

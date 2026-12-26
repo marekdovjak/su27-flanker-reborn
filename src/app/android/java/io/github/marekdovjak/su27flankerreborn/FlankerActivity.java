@@ -23,7 +23,13 @@ public class FlankerActivity extends SDLActivity {
     protected String[] getArguments() {
         boolean forTests = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
         String[] arguments = forTests ? getIntent().getStringArrayExtra("arguments") : null;
-        return arguments == null ? new String[0] : arguments;
+        if (arguments == null) {
+            return new String[0];
+        }
+        for (int i = 0; i < arguments.length; ++i) {
+            arguments[i] = arguments[i].replace("\\,", ","); // am parts at commas and leaves the escapes in
+        }
+        return arguments;
     }
 
     /** Called by the program (src/platform/sdl/AndroidFolder.cpp), from its own thread, as the two below. */

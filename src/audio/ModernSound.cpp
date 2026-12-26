@@ -16,6 +16,9 @@ constexpr float kFade = 0.008f;
 constexpr float kLimitKnee = 0.8f;
 // The longest a refresh makes at once (s): a late refresh does not make a long burst.
 constexpr uint32_t kMostAheadDivisor = 4;
+// Each gap heard has this much more made ahead (ms), up to what a refresh makes at once.
+constexpr uint32_t kMoreAhead = 20;
+constexpr uint32_t kMostAhead = 1000 / kMostAheadDivisor;
 // The original's buffer (the queued sounds' waits are counted in them).
 constexpr uint32_t kOriginalBuffer = 0x1000;
 constexpr int64_t kGearWaitBuffers = 2;
@@ -60,6 +63,8 @@ void ModernSound::startWithoutOutput(const SoundBank& bank, const data::SoundTab
     bank_ = &bank;
     tables_ = &tables;
     settings_ = settings;
+    aheadMs_ = settings.latencyMs;
+    gaps_ = 0;
     rate_ = rate != 0 ? rate : kDefaultRate;
     step_ = static_cast<double>(data::kSoundRate) / static_cast<double>(rate_);
     smoothing_ = 1.0f / (kEngineSmoothing * static_cast<float>(rate_));
@@ -209,7 +214,14 @@ void ModernSound::top()
     {
         return;
     }
-    const uint32_t wanted = settings_.latencyMs * rate_ / 1000;
+    // The refreshes come too far apart for what is made ahead (a slow device): more from now on.
+    const uint32_t gaps = output_->gaps();
+    if (gaps != gaps_ && aheadMs_ < kMostAhead)
+    {
+        aheadMs_ = aheadMs_ + kMoreAhead < kMostAhead ? aheadMs_ + kMoreAhead : kMostAhead;
+    }
+    gaps_ = gaps;
+    const uint32_t wanted = aheadMs_ * rate_ / 1000;
     const uint32_t queued = output_->queuedBytes() / sizeof(float);
     if (queued >= wanted)
     {

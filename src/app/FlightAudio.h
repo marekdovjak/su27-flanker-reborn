@@ -55,6 +55,7 @@ private:
         void put(std::span<const uint8_t> bytes) override;
         uint32_t queuedBytes() const override;
         void clear() override;
+        uint32_t gaps() const override;
 
         platform::AudioStream stream;
     };

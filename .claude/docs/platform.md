@@ -42,6 +42,7 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
 - `tests/gl/EventTests.cpp` (in `reborn_gl_tests`, which has a window) — events handed to SDL and read as the backend
   gives them: the quit and a window closed told apart, the Mac's Command, Android's "back", a context taken; `tests/gl/TouchBarTests.mm` (the Mac) — the
   Touch Bar's keys touched.
+- `tests/gl/AudioTests.cpp` (in `reborn_gl_tests`) — the sound's stream and its gaps on SDL's silent device.
 - `src/platform/UdpSocket.h`, `src/platform/sdl/UdpSocket.cpp` — the network ("The network");
   `tests/net/SocketTests.cpp` — its tests.
 - `src/platform/CMakeLists.txt` — the target (`build.md`).
@@ -139,7 +140,9 @@ would (the tests and the agents: a flight with a hidden window never plays to th
 one stream of samples on the default output device (SDL's `SDL_OpenAudioDeviceStream`): one channel, 8 bits unsigned
 or 32-bit float at the rate given, which the system converts to its device and plays at once in the order put;
 `queuedBytes` the bytes put and not yet taken by the device, `clear` drops them, `setGain` its volume (SDL's stream
-gain, so the samples made stay as they are). **Planned**: Symbian's output (M8).
+gain, so the samples made stay as they are), `gaps` how often the device wanted samples that were not there, each a
+silence heard, however long it lasts (SDL asks before it takes, on the device's thread; samples dropped by `clear` are
+no gap). **Planned**: Symbian's output (M8).
 
 On the iPad and the iPhone the sound's session is SDL's own (`SDL_HINT_AUDIO_CATEGORY` not set, SDL 3.4.22): playback, so
 it is heard with the silent switch on too, beside the player's music, which the system turns down meanwhile; a call or

@@ -22,6 +22,9 @@ _Last updated: 2026-12-26_
 - **Step 4 done** (2026-12-26): the game's folder chosen in the system's window and copied into the app's own, a folder
   without the game, another version, a full device and a copy given up told (`platform.md` "The dialogs", `build.md` "The
   application on Android").
+- **Step 5 done** (2026-12-26): the three pictures by the menu's PICTURE, the same as Windows' OpenGL ES 2.0 ones
+  (`verification.md` "The pictures on Android"); the log tells what the driver lacks and the sound's gaps, and each gap
+  has more sound made ahead (`audio.md` "The modern style"). A device's driver and speed: step 8.
 
 ## What is there already
 

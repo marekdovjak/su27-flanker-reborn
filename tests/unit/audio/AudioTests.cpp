@@ -77,6 +77,10 @@ public:
         played = length;
         ++clears;
     }
+    uint32_t gaps() const override
+    {
+        return ranOut;
+    }
     // Everything put is played.
     void playAll()
     {
@@ -92,6 +96,7 @@ public:
     size_t played = 0;
     uint32_t puts = 0;
     uint32_t clears = 0;
+    uint32_t ranOut = 0;
 };
 
 // A sound of `count` samples: unsigned, value(i) + 0x80, with its peak 56 (the band the original leaves as it is), so
@@ -732,6 +737,24 @@ TEST_CASE("flight sound: the world's state and its requests in order, the style'
     modern.pause();
     modern.refresh();
     CHECK(modernOutput.queuedBytes() == 0);
+
+    // Each gap of the device has 20 ms more made ahead, up to a quarter of a second.
+    const auto ahead = [&]
+    {
+        modern.refresh();
+        return modernOutput.queuedBytes() / 4 * 1000 / 22050;
+    };
+    modern.resume();
+    CHECK(ahead() == 40);
+    ++modernOutput.ranOut;
+    CHECK(ahead() == 60);
+    CHECK(ahead() == 60);
+    for (int i = 0; i < 20; ++i)
+    {
+        ++modernOutput.ranOut;
+        ahead();
+    }
+    CHECK(ahead() == 249); // 250 ms, 5512 whole samples
 
     Recorder none;
     FlightSound off;

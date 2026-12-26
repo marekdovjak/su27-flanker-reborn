@@ -565,12 +565,16 @@ and SDL's source, which it takes from the desktop's build folder.
   (the player's copy of the game would go into it), and at its removal the system asks whether that folder stays.
 - **A package for tests and one for a player**: without `REBORN_ANDROID_KEY` it is signed by a key made in the build
   folder and is open to a debugger (`--debuggable`); only such a one takes a command line, as any application may start
-  this one: `am start ... --esa arguments "--mission,<file>"`, which `app.sh start --mission <file>` writes. The version is
+  this one: `am start ... --esa arguments "--mission,<file>"`, which `app.sh start --mission <file>` writes (`am` parts the
+  arguments at commas, one inside an argument is written `\,`). The version is
   the project's.
 - **The check**: `app.sh check <the game folder>` puts the game's files beside the application, flies a mission, sends
   "back" (the flight goes on), puts the program aside and calls it back ten times (paused each time, the same process
-  after, the picture moving at the end) and lets a run end by itself (no process stays). The pictures come into
-  `build/android/app/check`; about half a minute.
+  after, the picture moving at the end), goes through the three pictures by the menu's PICTURE and ends the flight there
+  (on the virtual tablet alone, whose buttons' places it knows; the sound's gaps and the refreshes are written), and lets
+  a run end by itself (no process stays). The pictures come into `build/android/app/check`; about a minute.
+- **The pictures' check**: `tools/android/pictures.sh <traces>` draws the reference flights' pictures there and compares
+  them with Windows' (`verification.md` "The pictures on Android").
 - **The copy's check**: `app.sh check-copy <the game folder>` puts folders of its own into the emulator's Download and
   chooses them by taps in the system's window, found by their texts (English): one without the game, another version, the
   whole game with the device nearly full, a copy given up, then the whole copy, its files compared by their MD5. It

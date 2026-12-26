@@ -44,8 +44,19 @@ bool Display::open(const platform::WindowSettings& settings, bool withPresenter)
          (features.multisample ? " multisampling x" + std::to_string(features.maxSamples) : "") +
          (features.anisotropy ? " anisotropy x" + std::to_string(static_cast<int>(features.maxAnisotropy)) : "") +
          (features.timerQueries ? " timer-queries" : "") + (features.uint32Indices ? " 32-bit-indices" : "") +
-         (features.npotTextures ? " any-size-textures" : ""))
+         (features.npotTextures ? " any-size-textures" : "") +
+         (features.packedDepthStencil ? " packed-depth-stencil" : ""))
             .c_str());
+    const std::string without = std::string(features.multisample ? "" : " multisampling") +
+                                (features.anisotropy ? "" : " anisotropy") +
+                                (features.timerQueries ? "" : " timer-queries") +
+                                (features.uint32Indices ? "" : " 32-bit-indices") +
+                                (features.npotTextures ? "" : " any-size-textures") +
+                                (features.packedDepthStencil ? "" : " packed-depth-stencil");
+    if (!without.empty())
+    {
+        platform::log(("OpenGL's optional features this driver lacks:" + without).c_str());
+    }
     if (withPresenter)
     {
         char log[1024];

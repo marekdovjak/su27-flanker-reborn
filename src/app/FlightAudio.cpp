@@ -42,6 +42,11 @@ void FlightAudio::Output::clear()
     stream.clear();
 }
 
+uint32_t FlightAudio::Output::gaps() const
+{
+    return stream.gaps();
+}
+
 FlightAudio::~FlightAudio()
 {
     stop();
@@ -207,6 +212,10 @@ uint32_t FlightAudio::recordingRate() const
 
 void FlightAudio::stop()
 {
+    if (playing_ && output_.stream.isOpen())
+    {
+        platform::log(("The sound's gaps: " + std::to_string(output_.stream.gaps())).c_str());
+    }
     playing_ = false;
     output_.stream.close();
     if (started_)

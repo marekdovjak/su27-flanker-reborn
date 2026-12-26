@@ -92,7 +92,7 @@ gone() { [ -z "$(running)" ]; }
 
 check() {
     local game=${1:?the game\'s folder} out=${2:-$work/check} files=/sdcard/Android/data/$name/files times=${REBORN_APP_TIMES:-10}
-    local process number left="The window was left: the flight paused" back="Back in the window: the flight goes on"
+    local process number pictures=0 left="The window was left: the flight paused" back="Back in the window: the flight goes on"
     mkdir -p "$out"
     # The folder is the application's: made by its first start.
     start > /dev/null
@@ -123,6 +123,20 @@ check() {
     device exec-out screencap -p > "$out/later.png"
     ! cmp -s "$out/back.png" "$out/later.png" || fail "nothing moves after $times returns"
     echo "context made anew: $(lines "OpenGL context: a new one") of $times"
+    # The three pictures by the menu's PICTURE and the flight's end by END FLIGHT, at their places on this tablet.
+    if device shell wm size | grep -q 'size: 1600x2560\|size: 2560x1600'; then
+        device shell input tap 157 138
+        sleep 1
+        for number in classic-flat classic-smooth modern; do
+            device shell input tap 265 374
+            until_ 10 said "F12: " "$((++pictures))" || fail "PICTURE gives no $number picture"
+            sleep 2
+            device exec-out screencap -p > "$out/$number.png"
+        done
+        device shell input tap 265 273
+        until_ 10 said "The sound's gaps: " 1 || fail "END FLIGHT does not end it"
+        device logcat -d -s SDL/APP | tr -d '\r' | sed -n "s/.*: \(The sound's gaps\|Refreshes\)/\1/p"
+    fi
     # A run that ends leaves no process, whose state the next start would find.
     start --mission "$files/Game/MISSION/${REBORN_APP_MISSION:-AIR1.MIS}" --frames 10
     until_ 60 gone || fail "a run that ended left its process"
