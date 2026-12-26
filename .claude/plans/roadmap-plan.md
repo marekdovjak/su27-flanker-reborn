@@ -6,7 +6,8 @@ of its own) when it comes. What was learned goes into `.claude/docs`, never here
 
 ## Now
 
-- **Next** (2026-12-26), each in a session and on a branch of its own: the modern picture's extras (E4, E6, E5 first), M9's steps 18 and 19, Android from its step 8 (Marek's tablet). The order and what each is: "Later" below.
+- **Next** (2026-12-26), each in a session and on a branch of its own: the debriefing's screen (M9's step 18, Marek 2026-12-26), then the modern
+  picture's extras (E4, E6, E5 first), the rest of M9's steps 18 and 19, Android from its step 8 (Marek's tablet). The order and what each is: "Later" below.
 - **Left from what is done**:
   - The Nokia 808: the flights and pictures of M6b to M6f there, with `T_DSHIP`'s worst step (`verification.md`
     "Performance"); every other platform has them.
@@ -88,7 +89,7 @@ then the last line's.
 - **M7: the Mac, then the iPad and the iPhone**: its own plan `m7-apple-plan.md`; built, flown and checked on the
   Mac, an iPad Pro and an iPhone 15 Plus (2026-12-25). Left: a real gamepad, and what only Marek's hands can try on the Mac.
 - **M10: the network game**: its own plan `m10-network-plan.md`; built and checked on one computer, with the original
-  too (2026-12-26); two devices at home left. The original's (**read**; a game of two on one computer
+  too, and by hand at home (2026-12-26). The original's (**read**; a game of two on one computer
   **verified** 2026-12-15): up to 16 players, one of them the host, over UDP (port 10325) or IPX; every computer
   simulates its own objects, the host the AI aircraft and the ground units too, and sends their states; the others'
   copies are run on by the packets' lag. Here the same protocol over UDP, IPX left out, so that the original itself can

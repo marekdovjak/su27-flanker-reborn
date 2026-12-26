@@ -13,7 +13,7 @@ _Last updated: 2026-12-26_
   network too. Every class's states the same as the original's routines write and read.
 - **Step 7 done** (2026-12-26): `--host`, `--join`, the start's screen (looked at in a real window); two programs fly
   together, hidden, behind each other and minimised; Windows with the Mac over the Wi-Fi, each as the host, and with the
-  iPad's simulator. By hands at home, with a real iPad or iPhone: Marek's.
+  iPad's simulator. By hands at home: Marek, 2026-12-26, it works.
 - **Step 6 done** (2026-12-26): the other's aircraft looked at in the modern picture, classic flat and on the map.
 - **Step 9 done** (2026-12-26): both players' flights recorded and played, the same after every step in the test;
   two tracks the original recorded give its debriefings, event by event.
@@ -59,7 +59,7 @@ _Last updated: 2026-12-26_
 8. **With the original**: it as the host and as the joiner, on one computer, the missions made for two. *Check*: both
    see each other at the same places over a minute; a hit both ways.
 9. **The recorded network game** played (`F=12`). *Check*: a game of step 5 recorded and played: the same states.
-10. **Marek**, by hand (nobody has flown it with a stick or fingers yet): "The flights by hand" below.
+10. **Marek**, by hand: flown 2026-12-26, it works; "The flights by hand" below for what else can be tried.
 11. **Who is there** (Marek, 2026-12-26). In the flight the host sees that a player is waited for, and a short message
     when one joins or leaves; the picture alone, no step of the simulation and no recording changes. In the missions'
     list for hosting each mission says whether the players fly together or against each other, by the sides of their

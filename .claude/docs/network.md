@@ -14,7 +14,7 @@ flight the host is told who is there ("Who is there").
 State: the transport, the socket, the session, the simulation's side and the start are built, tested by two flights in
 one program over a network the test makes and by two programs on one computer; with the original as the host and as the
 one who joins **verified** 2026-12-26 ("With the original"). A network game is recorded and played. What is still to do
-and to check (two devices at home) is in `.claude/plans/m10-network-plan.md`.
+is in `.claude/plans/m10-network-plan.md`.
 
 ## Scope
 
@@ -347,7 +347,7 @@ aircraft's path is the recorded one only nearly; with the frames at the same tim
   before the clocks are set again. Tracks of both sides of the first, played: the flights' debriefings.
 - **A game found**: a Mac hosts, Windows' menu lists it by its callsign and a press joins it.
 - **The iPad's simulator joins Windows** and flies until the host leaves.
-- By hands, and a real iPad or iPhone: not yet.
+- **By hands**: Marek, 2026-12-26, with the games found on the network: it works (on which devices was not written down).
 
 What the systems do:
 
