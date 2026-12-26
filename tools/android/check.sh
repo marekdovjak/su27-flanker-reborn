@@ -46,17 +46,17 @@ data() {
     local there=/data/local/tmp/reborn/pc here game traces
     here=$(cygpath -m "$PWD")
     device shell mkdir -p "'$there/$here/tests/tracks'"
-    device push --sync tests/tracks/. "$there/$here/tests/tracks/" | tail -1
+    device push -z zstd --sync tests/tracks/. "$there/$here/tests/tracks/" | tail -1
     game=$(known android-x64 REBORN_GAME_DIR)
     traces=$(known android-x64 REBORN_TRACES_DIR)
     if [ -n "$game" ]; then
         device shell mkdir -p "'$there/$game'"
-        device push --sync "$game/." "$there/$game/" | tail -1
+        device push -z zstd --sync "$game/." "$there/$game/" | tail -1
     fi
     if [ -n "$traces" ]; then
         device shell mkdir -p "'$there/$traces/frames'"
-        device push --sync "$traces/frames/." "$there/$traces/frames/" | tail -1
-        device push --sync "$traces"/*.* "$there/$traces/" | tail -1
+        device push -z zstd --sync "$traces/frames/." "$there/$traces/frames/" | tail -1
+        device push -z zstd --sync "$traces"/*.* "$there/$traces/" | tail -1
     fi
 }
 

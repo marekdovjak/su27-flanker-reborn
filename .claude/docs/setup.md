@@ -177,5 +177,5 @@ in its usual place or by the variable named.
    must have been built once (SDL's source comes from there).
 
 Gradle and Android Studio are not needed. The virtual devices (`reborn_tablet`, `reborn_phone`) are made in
-`build/android/avd`, 32 GB at most each and about 15 GB with the game and the references; those in the user's
+`build/android/avd`, 32 GB at most each and about 20 GB with the game and the references; those in the user's
 `~/.android/avd` are not touched, and `adb` runs on a port of its own (5047), so that an IDE's keeps running.

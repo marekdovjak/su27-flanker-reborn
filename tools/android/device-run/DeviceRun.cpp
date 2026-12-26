@@ -37,6 +37,7 @@ constexpr const char* kRoot = "/data/local/tmp/reborn/pc";
 constexpr const char* kAndroid = ".android"; // the Android program's name beside this one: under its own name there
 constexpr const char* kTemporary = "/data/local/tmp/reborn/tmp";
 constexpr std::uintmax_t kLargest = 64u << 20;
+constexpr const char* kCompression = "zstd"; // a trace comes at 150 MB/s, by adb's own choice at 20
 constexpr int kFailed = 125;
 constexpr int kSeconds = 1200; // the longest run there, so that nothing is left running when this side is ended
 
@@ -201,7 +202,7 @@ void send(std::vector<std::string> files, const std::vector<std::string>& folder
         const std::string line = std::to_string(fs::file_size(here)) + " " + std::to_string(unixTime(here)) + " " +
                                  there(file);
         if (answer.output.find(line + "\n") == std::string::npos && answer.output.find(line + "\r") == std::string::npos) {
-            must({"push", here, there(file)});
+            must({"push", "-z", kCompression, here, there(file)});
             if (file == program) {
                 must({"shell", "-n", "chmod 755 " + quotedThere(there(file))});
             }
@@ -340,9 +341,9 @@ int main(int count, char** words) {
         if (state.starts_with("directory")) {
             const fs::path parent = fs::path(output).parent_path();
             fs::create_directories(parent);
-            must({"pull", "-a", there(output), slashed(parent)});
+            must({"pull", "-z", kCompression, "-a", there(output), slashed(parent)});
         } else {
-            must({"pull", "-a", there(output), output});
+            must({"pull", "-z", kCompression, "-a", there(output), output});
             if (fs::file_size(output) > kLargest) {
                 must({"shell", "-n", "rm -f " + quotedThere(there(output))});
             }

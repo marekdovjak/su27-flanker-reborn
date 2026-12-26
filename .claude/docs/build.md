@@ -328,6 +328,9 @@ the files its arguments name over `adb`, runs it there, brings back what it wrot
 - **`trace-diff` on a trace over 64 MB runs on the PC** (the program of `build/windows-msvc-x64`, Release, when it is
   built): the references of M6g are up to a gigabyte each. The trace compared is still the one the device's program
   wrote. Its own tests and the smaller references run on the device.
+- **Files go over `adb` compressed with zstd** (`-z zstd`): a trace comes at 150 MB/s, by `adb`'s own choice at 20.
+- **The device needs about 18 GB** with the game and every reference the flights' clocks ask for; two runs of `ctest` at once
+  are fine, one per processor too.
 
 The emulator's image with Android 15 translates ARM 64 code too, programs of `adb shell` among them, so
 `REBORN_ANDROID_PRESET=android-arm64 bash tools/android/check.sh test` runs the devices' build there, more slowly.

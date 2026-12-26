@@ -13,7 +13,9 @@ _Last updated: 2026-12-26_
 
 - **Step 1 done** (2026-12-26): SDL's `testgles2` draws on a virtual tablet with Android 15, from a package the SDK's
   own tools put together (`build.md` "Building for Android"); SDL 3.4.22 builds with the NDK r30 without a warning.
-- Step 2 in work; step 3 waits until M10 is in `main` (both change `platform` and the app).
+- **Step 2 done** (2026-12-26): the portable libraries and their tests build for x86-64 and ARM 64 without a warning,
+  and `ctest` gives in the emulator what it gives on Windows (`verification.md` "Determinism across builds").
+- Step 3 waits until M10 is in `main` (both change `platform` and the app).
 - **Known from SDL 3.4.22's source**: its dialogs on Android open files but no folder.
 
 ## What is there already
