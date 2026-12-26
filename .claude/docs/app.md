@@ -54,6 +54,8 @@ the 8-bit picture drawn through its palette (`render-classic.md`), the build (`b
   Alt"); `tests/unit/app/NumpadByAltTests.cpp` its tests.
 - `src/app/Seconds.h`, `src/app/Seconds.cpp` — the seconds of the command line and `--press`, read;
   `tests/unit/app/SecondsTests.cpp` its tests.
+- `src/app/PicturePace.h`, `src/app/PicturePace.cpp` — when the next picture starts by the limit of pictures a second
+  ("The pictures' pace"); `tests/unit/app/PicturePaceTests.cpp` its tests.
 - `src/app/FlightPictures.h`, `src/app/FlightPictures.cpp` — the flight's pictures (`render/classic`'s with the
   program's files): written as frames (`--pictures`), or drawn for the window while classic flat is shown.
 - `src/app/Settings.h`, `src/app/Settings.cpp` — the settings file read (made when missing), alone
@@ -516,9 +518,30 @@ frames (paced as the original, at most 32 a second) from the display's refreshes
    latest frame was due (`render/modern`, "The modern picture"), the outside view's look shown (eased by the loop's
    clock since the refresh before) turning the snapshot's outside camera. Then
    the swap (vsync, adaptive or none as the settings say; none with the display clock); without the display clock,
-   when the swap did not wait, the loop sleeps a millisecond. With `--frame-times` the refresh's line. The report
+   when the swap did not wait, the loop sleeps a millisecond (with a limit it has waited already, "The pictures'
+   pace"). With `--frame-times` the refresh's line. The report
    key's picture is read back before the swap, its classic picture and frame made after it ("The report key"); the
    reports finished since are logged and copied to the clipboard.
+
+### The pictures' pace
+
+The setting `frame-limit` (off by default) gives the flight's window at most so many pictures a second, in every mode;
+the menu and the editor draw only when something changes and have no need of it. It holds back the pictures alone: the
+simulation follows the clock, and the smooth motion draws each picture for its own moment.
+
+- **The wait** is at the start of a refresh, before the keys and the clock are read, so the picture shows the latest of
+  both; `platform::sleepExactly`, on an even grid (`PicturePace`): a picture late by less than a period does not move
+  the ones after it, after a longer stop the grid begins again. None with the display clock or `--video`.
+- **A display of a fixed rate** with a swap that waits: a limit at its rate or above does nothing; a whole share of it
+  (72, 48 or 36 of 144, within 1 %) takes exactly that share, so each picture stays as many refreshes; any other limit
+  shows some pictures a refresh longer than others, so a share looks the smoother.
+- **A display of a variable rate** (G-Sync, FreeSync, ProMotion) shows a picture when it comes, if the driver lets a
+  window's OpenGL do so (the program cannot ask). There a limit a few under the highest rate (141 of 144) keeps the
+  swap from waiting: the pace is then the limit's, even, and the keys' way to the picture the shortest.
+- **`missed`** in the frame times counts the refreshes past those the limit gives a picture.
+- **Measured** (2026-12-26, a notebook's 60 Hz display, a hidden window, 12 s each): 30 gives each of 357 pictures two
+  refreshes, their starts 33.33 ms apart (standard deviation 0.06 ms); 40 one and two refreshes by turns; off the same
+  as before the setting. Not measured: a display of a variable rate, 144 Hz.
 
 ### Without a numpad
 
@@ -629,6 +652,7 @@ they are.
 | `fullscreen` | `on`, `off` | `off` | borderless fullscreen at the start |
 | `antialiasing` | 0, 2, 4, 8, 16 | 4 | the window's samples (fewer where the driver has not so many) |
 | `swap` | `vsync`, `adaptive`, `off` | `adaptive` | how the swap waits for the display |
+| `frame-limit` | `off`, 20 to 1000 | `off` | the most pictures a second in a flight ("The pictures' pace") |
 | `ground-distance`, `object-distance`, `detail` | 1 to 64 | 64, 8, 8 | the modern picture's reach and detail, times the original's (1: the original's); `ground-distance` the ground's (`render-modern.md` "The ground"), `object-distance` and `detail` the objects' (`render-modern.md` "The objects"); their defaults the highest the desktop PC holds at 144 Hz fullscreen with room, by M5 step 11's measurement (`decisions.md` 2026-12-20, the modern mode's look; the numbers in `verification.md` "Performance"); a file of version 1 whose values were the defaults then (4, 4, 2) takes today's |
 | `object-detail` | 0 to 3, `game` | 3 | the modern picture's cells' objects kept as the original's object detail keeps them (3 all); `game` the game's `su27.ini` |
 | `look` | `smooth`, `flat` | `smooth` | the modern picture's sky and ground: smooth gradients between the bands, or the original's flat bands in their patterns (`render-modern.md`; `decisions.md` 2026-12-20) |
@@ -712,7 +736,7 @@ of whitespace-separated fields (read too: version 1, which ends at `switch`, and
 | `frame_us` | the simulation frame's time run in this refresh (its steps and its picture), -1 when none ran |
 | `step` | the step the picture drew (the trace's number of the last step run) |
 | `since_us` | the loop's clock since the latest frame ran |
-| `missed` | refreshes missed before this swap: with a swap that waits and a known rate, an interval over one and a half periods gives its whole periods less one; 0 with the display clock. A late swap followed by an early one (the pair within two periods) counts too: the vblanks really lost are the elapsed time over the period less the refreshes |
+| `missed` | refreshes missed before this swap: with a swap that waits and a known rate, an interval over one and a half periods gives its whole periods less one (with `frame-limit` less those the limit gives each picture); 0 with the display clock. A late swap followed by an early one (the pair within two periods) counts too: the vblanks really lost are the elapsed time over the period less the refreshes |
 | `mode` | `modern`, `classic` or `classic-smooth` |
 | `switch` | 1 when F12 switched the mode at this refresh |
 | `smooth` | the smooth motion's way the refresh drew by: `off`, `interpolate`, `predict` (`off` for classic flat) |

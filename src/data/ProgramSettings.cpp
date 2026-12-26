@@ -568,6 +568,22 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
                 problem(lineNumber, "swap takes vsync, adaptive or off");
             }
         }
+        else if (sameWord(name, "frame-limit"))
+        {
+            if (sameWord(value, "off"))
+            {
+                settings.frameLimit = 0;
+            }
+            else if (parseNumber(value, number) && number >= ProgramSettings::kMinFrameLimit &&
+                     number <= ProgramSettings::kMaxFrameLimit)
+            {
+                settings.frameLimit = number;
+            }
+            else
+            {
+                problem(lineNumber, "frame-limit takes off or 20 to 1000 pictures a second");
+            }
+        }
         else if (sameWord(name, "ground-distance") || sameWord(name, "object-distance") || sameWord(name, "detail"))
         {
             ok = parseNumber(value, number) && number >= 1 && number <= ProgramSettings::kMaxMultiplier;
@@ -917,13 +933,15 @@ struct SettingLine
     std::string_view comment;
 };
 
-constexpr std::array<SettingLine, 36> kSettingLines = {{
+constexpr std::array<SettingLine, 37> kSettingLines = {{
     {"renderer", "# The picture at the start: modern, classic (classic flat, the original's software picture) or\n"
                  "# classic-smooth (the original's OpenGL picture). F12 cycles them.\n"},
     {"fullscreen", "\n# Borderless fullscreen at the start: on or off (Alt+Enter switches it).\n"},
     {"antialiasing", "\n# Antialiasing: the window's samples, 0 (none), 2, 4, 8 or 16 (fewer where the driver has not "
                      "so many).\n"},
     {"swap", "\n# How a picture waits for the display: vsync, adaptive (a late picture shown at once) or off.\n"},
+    {"frame-limit", "\n# The most pictures a second: off, or 20 to 1000 (less heat and noise; a display of a variable "
+                    "rate: a few\n# under its highest).\n"},
     {"ground-distance", "\n# The modern picture's reach and detail, times the original's (1: the original's), 1 to "
                         "64.\n"},
     {"object-distance", ""},
@@ -1014,6 +1032,17 @@ void addValue(Text& text, const ProgramSettings& settings, std::string_view name
     else if (name == "swap")
     {
         text.add(swapSettingName(settings.swap));
+    }
+    else if (name == "frame-limit")
+    {
+        if (settings.frameLimit == 0)
+        {
+            text.add("off");
+        }
+        else
+        {
+            text.add(settings.frameLimit);
+        }
     }
     else if (name == "ground-distance")
     {

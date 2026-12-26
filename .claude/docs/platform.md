@@ -21,7 +21,7 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
   `audioDriver`, `audioDeviceRate`, `AudioFormat`, `AudioStream`, `GlContext`,
   `SwapInterval`, `WindowSettings`, `Window`, `AltEnter`,
   `glProcAddress`, `Key`, `Event`, `MouseButton`, `kScanCodeExtended`, `pollEvent`, `quitAsked`, `startJoysticks`, `JoystickState`,
-  `stopJoysticks`, `joystickState`, `GamepadState`, `gamepadState`, `milliseconds`, `microseconds`, `sleep`, `userFolder`, `programFolder`,
+  `stopJoysticks`, `joystickState`, `GamepadState`, `gamepadState`, `milliseconds`, `microseconds`, `sleep`, `sleepExactly`, `userFolder`, `programFolder`,
   `sharedFolder`, `listFolder`, `makeFolder`, `renameFile`, `removeFile`, `environment`, `hasConsole`, `openLogFile`, `lastLogLine`, the dialogs (`askFolder`,
   `askFile`, `copiesFolders`, `copyFolder`, `showMessage`, `askQuestion`), `InputFile`, `OutputFile`; `Window::copyPicture` ("The clipboard"); `Window::startText`, `clipboardText`, `copyText` ("Typed text").
 - `src/platform/sdl/Main.cpp` — the entry point: SDL's `main`, which calls `programMain`; on the iPad and the iPhone it
@@ -132,7 +132,8 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
   phones' backends give the same events (**planned**, M7, M8). The program's use: the outside view turned and zoomed
   (`scene.md` "The outside view by the mouse and touch", `app.md`).
 - **The time**: `milliseconds` a monotonic clock (SDL's ticks), `microseconds` the same clock finer (SDL's
-  nanoseconds' ticks, for the frame times), `sleep` waits at least so many milliseconds.
+  nanoseconds' ticks, for the frame times), `sleep` waits at least so many milliseconds, `sleepExactly` so many
+  microseconds as exactly as the system can (`SDL_DelayPrecise`: its last part spins).
 - **Files**: `InputFile` reads a file from its start to its end, `OutputFile` writes one from its start (made, or
   emptied when it is there; `close` says whether the last bytes were written), the path in UTF-8. A failed open
   leaves the system's reason in `lastError()` without the path (SDL's "Couldn't open <path>:" is cut off), so the

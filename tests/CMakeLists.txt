@@ -133,7 +133,8 @@ add_executable(reborn_unit_tests
   ${PROJECT_SOURCE_DIR}/src/app/StartPlan.h ${PROJECT_SOURCE_DIR}/src/app/StartPlan.cpp
   ${PROJECT_SOURCE_DIR}/src/app/NumpadByAlt.h ${PROJECT_SOURCE_DIR}/src/app/NumpadByAlt.cpp
   ${PROJECT_SOURCE_DIR}/src/app/Seconds.h ${PROJECT_SOURCE_DIR}/src/app/Seconds.cpp
-  unit/app/StartPlanTests.cpp unit/app/NumpadByAltTests.cpp unit/app/SecondsTests.cpp
+  ${PROJECT_SOURCE_DIR}/src/app/PicturePace.h ${PROJECT_SOURCE_DIR}/src/app/PicturePace.cpp
+  unit/app/StartPlanTests.cpp unit/app/NumpadByAltTests.cpp unit/app/SecondsTests.cpp unit/app/PicturePaceTests.cpp
 )
 target_include_directories(reborn_unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/src)
 # On Windows x64 with MSVC the x86 layer is also checked against the CPU's own instructions.

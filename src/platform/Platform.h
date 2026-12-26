@@ -130,7 +130,8 @@ enum class GlContext : uint8_t
     Es2     // OpenGL ES 2.0 (a driver may give a later ES): the desktop driver's ES profile, Mesa's, Symbian's
 };
 
-// The kind this platform's system has of its own: Es2 on the iPad, the iPhone and Android, which have no desktop OpenGL.
+// The kind this platform's system has of its own: Es2 on the iPad, the iPhone and Android, which have no desktop
+// OpenGL.
 GlContext nativeContext();
 
 // Whether this platform's own device is flown by fingers: the iPad and the iPhone (and Android's).
@@ -466,6 +467,8 @@ uint64_t milliseconds();
 uint64_t microseconds();
 // The program waits at least so many milliseconds.
 void sleep(uint32_t ms);
+// The program waits so many microseconds as exactly as the system can (its last part without giving the core away).
+void sleepExactly(uint64_t us);
 
 // The user's folder of the platform, where the program writes its files (Windows: the user's application data),
 // made when it is missing; the path in UTF-8 ends with the platform's separator. Null with lastError() when it cannot

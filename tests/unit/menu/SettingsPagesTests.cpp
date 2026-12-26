@@ -233,6 +233,37 @@ TEST_CASE("settings pages: back to the defaults, this page's alone")
     CHECK(p.pages.settings().outsideTurn == 90);
 }
 
+TEST_CASE("settings pages: the drawing: the limit of pictures a second")
+{
+    Pages p;
+    p.tap("tab-drawing");
+    CHECK(p.says("NO LIMIT"));
+    CHECK(p.tap("frame-limit", 0.0f) == "frame-limit,");
+    CHECK(p.pages.settings().frameLimit == 30);
+    CHECK(p.says("30"));
+    // One picture a second by a key; the right end is no limit.
+    ui::Input key;
+    key.kind = Kind::Go;
+    key.direction = ui::Direction::Right;
+    p.ui.focus("frame-limit");
+    p.send(key);
+    CHECK(p.pages.settings().frameLimit == 31);
+    CHECK(p.tap("frame-limit", 0.999f) == "frame-limit,");
+    CHECK(p.pages.settings().frameLimit == 0);
+    p.ui.focus("frame-limit");
+    key.direction = ui::Direction::Left;
+    p.send(key);
+    CHECK(p.pages.settings().frameLimit == 240);
+    // A higher one of the player's own is shown as it is, and left alone.
+    data::ProgramSettings own;
+    own.frameLimit = 480;
+    p.pages.setSettings(own);
+    CHECK(p.says("480"));
+    CHECK(p.pages.settings().frameLimit == 480);
+    CHECK(p.tap("defaults") == "frame-limit,");
+    CHECK(p.pages.settings().frameLimit == 0);
+}
+
 TEST_CASE("settings pages: every control inside its window")
 {
     for (const ui::Area& area :
@@ -240,14 +271,15 @@ TEST_CASE("settings pages: every control inside its window")
     {
         CAPTURE(area.width);
         Pages p(area);
-        for (const std::string_view tab : {"tab-picture", "tab-sound", "tab-controls", "tab-game"})
+        for (const std::string_view tab : {"tab-picture", "tab-drawing", "tab-sound", "tab-controls", "tab-game"})
         {
             p.tap(tab);
             ui::Box defaults;
             REQUIRE(p.ui.find("defaults", defaults));
             for (const std::string_view name :
-                 {"renderer", "fullscreen", "detail", "antialiasing", "field-of-view", "sound", "sound-volume",
-                  "gamepad", "joystick", "invert-x", "invert-rudder", "outside-mouse", "game", "callsign", "record"})
+                 {"renderer", "fullscreen", "detail", "antialiasing", "field-of-view", "frame-limit", "sound",
+                  "sound-volume", "gamepad", "joystick", "invert-x", "invert-rudder", "outside-mouse", "game",
+                  "callsign", "record"})
             {
                 ui::Box box;
                 if (p.ui.find(name, box))

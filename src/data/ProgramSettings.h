@@ -137,6 +137,10 @@ struct ProgramSettings
     bool fullscreen = false;
     uint32_t antialiasing = 4; // the window's samples: 0 (none), 2, 4, 8 or 16
     SwapSetting swap = SwapSetting::Adaptive;
+    // The most pictures a second (app.md "The pictures' pace"); 0: no limit.
+    static constexpr uint32_t kMinFrameLimit = 20;
+    static constexpr uint32_t kMaxFrameLimit = 1000;
+    uint32_t frameLimit = 0;
     // The modern picture's; the defaults the highest that hold 144 Hz with room (M5 step 11's measurement,
     // .claude/docs/verification.md "Performance").
     uint32_t groundDistance = 64; // the ground's reach, times the original's

@@ -605,6 +605,20 @@ TEST_CASE("program settings: record, off by default")
     CHECK(back.record);
 }
 
+TEST_CASE("program settings: the limit of pictures a second, off or a number in its range")
+{
+    CHECK(ProgramSettings{}.frameLimit == 0);
+    std::array<ProgramSettingsProblem, 2> problems{};
+    ProgramSettings settings;
+    CHECK(readProgramSettings("frame-limit = 141\n", settings, problems) == 0);
+    CHECK(settings.frameLimit == 141);
+    CHECK(readProgramSettings("frame-limit = 19\nframe-limit = 1001\n", settings, problems) == 2);
+    CHECK(problems[0].reason == std::string_view("frame-limit takes off or 20 to 1000 pictures a second"));
+    CHECK(settings.frameLimit == 141);
+    CHECK(readProgramSettings("frame-limit = off\n", settings, problems) == 0);
+    CHECK(settings.frameLimit == 0);
+}
+
 TEST_CASE("program settings: a file of version 1 upgraded once, its old defaults made comments")
 {
     // Written by version 1 with every value: the then-defaults (smooth off among them) pinned, and the player's own.
@@ -955,6 +969,7 @@ TEST_CASE("program settings: every setting written into the defaults' file and r
         "fullscreen = on",
         "antialiasing = 16",
         "swap = vsync",
+        "frame-limit = 72",
         "ground-distance = 3",
         "object-distance = 5",
         "detail = 7",
