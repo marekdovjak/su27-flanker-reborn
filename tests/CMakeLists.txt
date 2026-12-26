@@ -1037,7 +1037,7 @@ if(REBORN_BUILD_APP)
     add_test(NAME app-window-network COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:reborn>
       "-DGAME=${REBORN_GAME_DIR}" -DOUT=${CMAKE_CURRENT_BINARY_DIR}/network
       -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/NetworkFlights.cmake)
-    set_tests_properties(app-window-network PROPERTIES TIMEOUT 300)
+    set_tests_properties(app-window-network PROPERTIES TIMEOUT 400)
     add_test(NAME app-view-unknown COMMAND reborn --game ${REBORN_GAME_DIR} --view nosuch.img --frames 0)
     set_tests_properties(app-view-unknown PROPERTIES
       PASS_REGULAR_EXPRESSION "nosuch\\.img: not a page of the viewer")

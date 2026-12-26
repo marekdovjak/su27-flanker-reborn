@@ -210,23 +210,29 @@ bool NetGame::waitForFlight(GoOn goOn)
     return waitFor(net::Session::Stage::Flying, "its objects", goOn);
 }
 
-void NetGame::close()
+std::string NetGame::close()
 {
     if (session_ == nullptr || session_->stage() == net::Session::Stage::Closed)
     {
-        return;
+        return {};
     }
+    std::string over;
     if (session_->end() == net::Session::End::HostLeft)
     {
-        log("The other player has quit the mission.");
+        over = "The other player has quit the mission.";
     }
     else if (session_->end() == net::Session::End::HostLost)
     {
-        log("The host is not heard any more: the network game is over");
+        over = "The host is not heard any more: the network game is over";
+    }
+    if (!over.empty())
+    {
+        log(over);
     }
     // The session stays: the flight's end still reads the mission it keeps.
     session_->leave();
     socket_.socket.close();
+    return over;
 }
 
 } // namespace reborn::app

@@ -72,6 +72,7 @@ wait
 tap host-it
 wait
 expect JOIN A GAME
+lacks The game is over
 ")
 file(WRITE "${OUT}/guest.txt" "wait
 tap network
@@ -81,6 +82,7 @@ tap join
 wait
 expect JOIN A GAME
 expect 127.0.0.1
+lacks The game is over
 ")
 execute_process(
   COMMAND "${PROGRAM}" --game "${GAME}" --user "${OUT}/host" --menu-script "${OUT}/host.txt" --callsign ALPHA
@@ -97,6 +99,47 @@ expect("this computer is the host" "joining the host at 127.0.0.1" "Flew NO_A2A1
 file(READ "${OUT}/guest/last-host.txt" kept)
 if(NOT kept MATCHES "^127\\.0\\.0\\.1")
   message(FATAL_ERROR "The host's address is not kept: ${kept}")
+endif()
+
+# The host leaves first: the other's menu says why its flight ended.
+file(READ "${OUT}/guest.txt" script)
+string(REPLACE "wait
+expect JOIN A GAME" "wait
+expect The game is over
+expect The other player has quit the mission.
+tap ok
+expect JOIN A GAME" script "${script}")
+string(REPLACE "tap address
+type 127.0.0.1
+" "" script "${script}") # it is kept from before
+file(WRITE "${OUT}/guest.txt" "${script}")
+execute_process(
+  COMMAND "${PROGRAM}" --game "${GAME}" --user "${OUT}/host" --menu-script "${OUT}/host.txt" --callsign ALPHA
+    --net-address 127.0.0.1 --hidden-window --sound off --frames 500
+  COMMAND "${PROGRAM}" --game "${GAME}" --user "${OUT}/guest" --menu-script "${OUT}/guest.txt" --callsign BRAVO
+    --net-address ${guestAddress} --hidden-window --sound off --frames 6000
+  RESULTS_VARIABLE results OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 120)
+message("${output}${errors}")
+if(NOT results STREQUAL "0;0")
+  message(FATAL_ERROR "The exit codes of the two menus, the host leaving first: ${results}")
+endif()
+
+# A host whose address is none of this computer's: no flight began, and the message says so.
+file(READ "${OUT}/host.txt" script)
+string(REPLACE "wait
+expect JOIN A GAME" "wait
+expect The game was not hosted
+lacks The flight ended with an error
+tap ok
+expect JOIN A GAME" script "${script}")
+file(WRITE "${OUT}/host.txt" "${script}")
+execute_process(
+  COMMAND "${PROGRAM}" --game "${GAME}" --user "${OUT}/host" --menu-script "${OUT}/host.txt"
+    --net-address 203.0.113.1 --hidden-window --sound off --frames 100
+  OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 120)
+message("${output}${errors}")
+if(NOT "${output}${errors}" MATCHES "cannot be (used|opened|had)" OR "${output}${errors}" MATCHES "script[^\n]*line [0-9]+:|host.txt: line")
+  message(FATAL_ERROR "The host without a network is not told so")
 endif()
 
 # Each track played: whose it is, to its last record.

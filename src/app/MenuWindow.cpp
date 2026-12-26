@@ -257,7 +257,9 @@ private:
 
     // ---- the flights
 
-    int fly(const Options& flight, const std::string& file, std::string_view title = "The flight ended with an error")
+    // `notBegun`: the message's title when the flight did not begin.
+    int fly(const Options& flight, const std::string& file,
+            std::string_view notBegun = "The flight ended with an error")
     {
         // Nothing of the menu's scene is there while a flight runs.
         live_.stop();
@@ -269,11 +271,17 @@ private:
         {
             return 1;
         }
-        const int ended = runWindowFlight(flight, &display_);
+        FlightNews news;
+        const int ended = runWindowFlight(flight, &display_, &news);
         if (ended != 0)
         {
             const std::string reason = platform::lastLogLine();
-            menu_->tell(title, file + "\n\n" + reason + (logFile_.empty() ? "" : "\n\nThe log: " + logFile_));
+            menu_->tell(news.began ? "The flight ended with an error" : notBegun,
+                        file + "\n\n" + reason + (logFile_.empty() ? "" : "\n\nThe log: " + logFile_));
+        }
+        else if (!news.gameOver.empty())
+        {
+            menu_->tell("The game is over", news.gameOver);
         }
         return ended;
     }
@@ -328,7 +336,7 @@ private:
         Options flight = nextFlight();
         flight.mission = file;
         flight.hosts = true;
-        const int ended = fly(flight, file);
+        const int ended = fly(flight, file, "The game was not hosted");
         menu_->open(menu::MenuPage::Network);
         return ended;
     }
