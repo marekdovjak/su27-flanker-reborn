@@ -332,6 +332,7 @@ MissionError Mission::open(std::span<const uint8_t> file, MissionStart start)
         if (length == 0)
         {
             recordsEnd_ = MissionRecordsEnd::Zero;
+            afterRecords_ = file.subspan(at + 2);
             if (file.size() - at >= 4 && read16(file, at + 2) == kTrackMark)
             {
                 isTrack_ = true;

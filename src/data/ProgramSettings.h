@@ -8,6 +8,7 @@
 #pragma once
 
 #include "core/Types.h"
+#include "data/Settings.h"
 
 #include <array>
 #include <cstddef>
@@ -186,11 +187,18 @@ struct ProgramSettings
     std::array<int8_t, 4> joystickAxes{0, 1, 2, 3};
     std::array<bool, 4> joystickInvert{};
     GamepadSetting gamepad = GamepadSetting::On;
+    bool menuLive = true; // the menu's background: the scene drawn by the engine, else the calm sky and ground
     TouchSetting touch = TouchSetting::Auto; // the controls for fingers
 
     // Each mission flown in the window written as a track into the user's folder's tracks (app.md "The settings";
     // the original records a track only when its editor starts the flight so).
     bool record = false;
+
+    // The player's callsign (app.md "The callsign"), its bytes after it 0; empty: the game's su27.ini's.
+    std::array<char, kCallsignSize> callsign{};
+    std::string_view callsignName() const;
+    // False (and nothing set) for a name that is none (isCallsign).
+    bool setCallsign(std::string_view name);
 
     // The player's game folder (app.md "The start"): a path in UTF-8 that ends with a 0, the bytes after it 0; empty:
     // none set.
@@ -230,9 +238,17 @@ uint32_t programSettingsVersion(std::string_view text);
 // comments.
 size_t upgradeProgramSettings(std::string_view text, std::span<char> out, size_t& changed);
 
-// A file's text with the game folder set (`game = <folder>`), every other line byte for byte: in place of the `game`
-// line in force (the last), else of the first comment of its default (`# game =`), else as a line at the end; the
-// line's end as the file's. Its length, 0 when it does not fit (the text, the folder and 16 bytes always do).
+// A file's text with one setting as `settings` has it, every line of another setting and every comment byte for byte:
+// `name = value` in place of the line in force (the last that sets it), else of the first comment of its default
+// (`# name = default`), else as a line at the end; the line's end as the file's, a comment after the value kept. A
+// value that is the default: every line that sets it made the comment of the default, so that a later default reaches
+// the player; no such line, the text as it is. Its length; 0 for a name that is no setting, an empty text left empty
+// and what does not fit (four times the text and kMaxSettingLine bytes always do).
+inline constexpr size_t kMaxSettingLine = ProgramSettings::kMaxGameFolder + 64;
+size_t setProgramSettingLine(std::string_view text, const ProgramSettings& settings, std::string_view name,
+                             std::span<char> out);
+
+// The same for the game folder (`game = <folder>`, or the comment without a value for an empty one).
 size_t setGameFolderLine(std::string_view text, std::string_view folder, std::span<char> out);
 
 std::string_view rendererSettingName(RendererSetting renderer);

@@ -36,6 +36,7 @@ TEST_CASE("start: who is asked")
         // The tests' answers: whatever else is said.
         {{"reborn", "--dialog-answers", "a.txt", "--frames", "2", "--hidden-window"}, true, true},
         {{"reborn", "--hidden-window", "--dialog-answers", "a.txt"}, false, true},
+        {{"reborn", "--hidden-window", "--menu-script", "a.txt"}, true, true},
     };
     for (const Case& c : cases)
     {

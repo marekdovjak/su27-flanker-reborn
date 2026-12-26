@@ -61,6 +61,44 @@ if(log MATCHES "Ended after 6000 pictures")
   message(FATAL_ERROR "The one who joined flew on without the host")
 endif()
 
+# The same from the two menus: the mission found among those for two, the host's address typed; each back on its page.
+file(WRITE "${OUT}/host.txt" "wait
+tap network
+expect NETWORK GAME
+tap host
+tap search
+type NO_A2A1
+wait
+tap host-it
+wait
+expect JOIN A GAME
+")
+file(WRITE "${OUT}/guest.txt" "wait
+tap network
+tap address
+type 127.0.0.1
+tap join
+wait
+expect JOIN A GAME
+expect 127.0.0.1
+")
+execute_process(
+  COMMAND "${PROGRAM}" --game "${GAME}" --user "${OUT}/host" --menu-script "${OUT}/host.txt" --callsign ALPHA
+    --net-address 127.0.0.1 --hidden-window --sound off --frames 900
+  COMMAND "${PROGRAM}" --game "${GAME}" --user "${OUT}/guest" --menu-script "${OUT}/guest.txt" --callsign BRAVO
+    --net-address ${guestAddress} --hidden-window --sound off --frames 200
+  RESULTS_VARIABLE results OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 120)
+message("${output}${errors}")
+if(NOT results STREQUAL "0;0")
+  message(FATAL_ERROR "The exit codes of the two menus: ${results}")
+endif()
+set(log "${output}${errors}")
+expect("this computer is the host" "joining the host at 127.0.0.1" "Flew NO_A2A1.MIS" "Flew the host's mission")
+file(READ "${OUT}/guest/last-host.txt" kept)
+if(NOT kept MATCHES "^127\\.0\\.0\\.1")
+  message(FATAL_ERROR "The host's address is not kept: ${kept}")
+endif()
+
 # Each track played: whose it is, to its last record.
 foreach(player IN ITEMS host guest)
   execute_process(COMMAND "${PROGRAM}" --game "${GAME}" --play "${OUT}/${player}.trk" --headless

@@ -41,8 +41,14 @@ public:
     }
 
     // A joiner: the host's mission waited for, and, its world loaded, the host's objects. False with the reason logged.
-    bool waitForMission();
-    bool waitForFlight();
+    // `goOn` is asked meanwhile, false when the person gave up; null: nobody can.
+    using GoOn = bool (*)();
+    bool waitForMission(GoOn goOn = nullptr);
+    bool waitForFlight(GoOn goOn = nullptr);
+    bool givenUp() const
+    {
+        return givenUp_;
+    }
     // The flight is over: why, when the host or the network ended it, logged. The others are told. The host's mission
     // stays with the session as long as this lives: longer than the flight.
     void close();
@@ -61,13 +67,14 @@ private:
     };
 
     bool isOwnAddress(const std::array<uint8_t, 4>& ip) const;
-    bool waitFor(net::Session::Stage stage, const char* what);
+    bool waitFor(net::Session::Stage stage, const char* what, GoOn goOn);
 
     Socket socket_;
     std::unique_ptr<net::Session> session_;
     std::vector<uint8_t> ownFile_;
     data::Mission ownMission_;
     bool joins_ = false;
+    bool givenUp_ = false;
 };
 
 } // namespace reborn::app

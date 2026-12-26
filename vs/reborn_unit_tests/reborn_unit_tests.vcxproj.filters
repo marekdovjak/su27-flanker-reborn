@@ -28,8 +28,14 @@
     <Filter Include="tests\unit\data">
       <UniqueIdentifier>{8086324D-0363-52C9-B28B-5551E81A2963}</UniqueIdentifier>
     </Filter>
+    <Filter Include="tests\unit\editor">
+      <UniqueIdentifier>{96D75BEF-65CB-56DF-AF0C-529C20876E7B}</UniqueIdentifier>
+    </Filter>
     <Filter Include="tests\unit\fsimcode">
       <UniqueIdentifier>{83276ED6-49FD-54E3-A26A-19FB31D48989}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="tests\unit\menu">
+      <UniqueIdentifier>{D517FE2E-3BC5-5AE0-B438-9DD4C3EDF24E}</UniqueIdentifier>
     </Filter>
     <Filter Include="tests\unit\net">
       <UniqueIdentifier>{94C0EE22-3CD6-5E85-AB88-7F868A832EA1}</UniqueIdentifier>
@@ -45,6 +51,9 @@
     </Filter>
     <Filter Include="tests\unit\sim">
       <UniqueIdentifier>{E893A284-0812-50EF-9451-0E52F8B752A1}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="tests\unit\ui">
+      <UniqueIdentifier>{B152D8E8-0C38-5250-8F15-A843AD288072}</UniqueIdentifier>
     </Filter>
     <Filter Include="tools">
       <UniqueIdentifier>{5BA6D11F-37DA-54B5-9FF4-45A19A9E3926}</UniqueIdentifier>
@@ -111,11 +120,35 @@
     <ClCompile Include="..\..\tests\unit\data\MissionTests.cpp">
       <Filter>tests\unit\data</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\data\MissionWriterTests.cpp">
+      <Filter>tests\unit\data</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\data\TrackWriterTests.cpp">
+      <Filter>tests\unit\data</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\data\MissionSummaryTests.cpp">
       <Filter>tests\unit\data</Filter>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\data\MissionGameTests.cpp">
       <Filter>tests\unit\data</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\menu\MissionListTests.cpp">
+      <Filter>tests\unit\menu</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\menu\MenuTests.cpp">
+      <Filter>tests\unit\menu</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\menu\SettingsPagesTests.cpp">
+      <Filter>tests\unit\menu</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\editor\MissionDocumentTests.cpp">
+      <Filter>tests\unit\editor</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\ui\FontTests.cpp">
+      <Filter>tests\unit\ui</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\ui\UiTests.cpp">
+      <Filter>tests\unit\ui</Filter>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\data\MapTests.cpp">
       <Filter>tests\unit\data</Filter>
@@ -339,6 +372,9 @@
     <ClCompile Include="..\..\tests\unit\net\SessionGameTests.cpp">
       <Filter>tests\unit\net</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\net\NonsenseGameTests.cpp">
+      <Filter>tests\unit\net</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\audio\AudioTests.cpp">
       <Filter>tests\unit\audio</Filter>
     </ClCompile>
@@ -363,12 +399,6 @@
     <ClCompile Include="..\..\src\app\Seconds.cpp">
       <Filter>src\app</Filter>
     </ClCompile>
-    <ClInclude Include="..\..\src\app\NetMenu.h">
-      <Filter>src\app</Filter>
-    </ClInclude>
-    <ClCompile Include="..\..\src\app\NetMenu.cpp">
-      <Filter>src\app</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\tests\unit\app\StartPlanTests.cpp">
       <Filter>tests\unit\app</Filter>
     </ClCompile>
@@ -376,9 +406,6 @@
       <Filter>tests\unit\app</Filter>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\app\SecondsTests.cpp">
-      <Filter>tests\unit\app</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\tests\unit\app\NetMenuTests.cpp">
       <Filter>tests\unit\app</Filter>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\core\X86CpuTests.cpp">

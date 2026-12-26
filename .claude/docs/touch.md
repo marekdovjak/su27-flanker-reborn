@@ -97,7 +97,7 @@ BRAKE, WHEELS; AUTOPILOT, RADAR, EOS) and neither PICTURE nor SOUND, which that 
 | In the upper half of the cockpit's view, on no button | dragged, the head turns by the numpad's steps, the picture going with the finger; two quick taps bring it forward (numpad 5); with the pilot looking ahead already, a tap on the HUD opens the master modes over it |
 | In an outside view or on the map, on nothing of the controls | the view's own, one finger's drag and two fingers' pinch, close beside the stick too and wherever they slide after (`scene.md` "The outside view by the mouse and touch", "The map and the clock"). Over the map and the clock only the top row is shown |
 
-The menu: END FLIGHT, PICTURE (F12's next), SOUND, TIME (faster up to 8 times, then the usual speed), JAMMER, EJECT
+Android's "back" opens the menu and closes whichever list is open; it never ends the flight. The menu: END FLIGHT, PICTURE (F12's next), SOUND, TIME (faster up to 8 times, then the usual speed), JAMMER, EJECT
 (held two seconds; its bar fills). An open list lies on a panel, over whatever controls are under it: a touch between
 its buttons does nothing, one beside it closes it. A button whose switch is on is green. From a faster time the pause gives its key
 twice, since the key first brings the usual speed back.

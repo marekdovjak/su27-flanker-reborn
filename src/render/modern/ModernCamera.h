@@ -47,6 +47,8 @@ struct CameraTarget
     int32_t width = 640; // the target's pixels
     int32_t height = 480;
     uint32_t fieldOfView = kFieldOfViewOriginal;
+    // How far right of its own place the view's axis lies, in pixels: the picture slides, unstretched.
+    float axis = 0.0f;
 };
 
 class ModernCamera

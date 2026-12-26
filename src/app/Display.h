@@ -21,12 +21,18 @@ public:
     // The window (hidden: drawing only off it), GL's functions and, with `withPresenter`, the frame presenter; false
     // when any cannot be had (logged; what was made is closed).
     bool open(const platform::WindowSettings& settings, bool withPresenter);
+    // The window open already taken over, by a flight from the menu or by the menu after it: its title, swap interval
+    // and function keys as in `settings`, its size and fullscreen as the player has them. With `withPresenter` the
+    // frame presenter made. False logged.
+    bool takeOver(const platform::WindowSettings& settings, bool withPresenter);
     // Classic smooth's renderer (its target of the original's window) made, once; false logged when it cannot be.
     bool makeSmooth();
     bool smoothMade() const
     {
         return smoothMade_;
     }
+    // The renderers given back, the window kept (its context current).
+    void dropRenderers();
     // The renderers, the window, the video.
     void close();
 
@@ -39,6 +45,8 @@ public:
     render::classic::SmoothRenderer smooth;
 
 private:
+    bool makePresenter();
+
     bool video_ = false;
     bool presenterMade_ = false;
     bool smoothMade_ = false;

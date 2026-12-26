@@ -26,6 +26,12 @@ target_sources(reborn PRIVATE
   NumpadByAlt.h NumpadByAlt.cpp
   Seconds.h Seconds.cpp
   Settings.h Settings.cpp
+  Callsign.h Callsign.cpp
+  MissionFolders.h MissionFolders.cpp
+  LastMission.h LastMission.cpp
+  MenuScript.h MenuScript.cpp
+  LiveBackground.h LiveBackground.cpp
+  MenuWindow.h MenuWindow.cpp
   FrameTimesFile.h FrameTimesFile.cpp
   Reports.h Reports.cpp
   FlightAudio.h FlightAudio.cpp
@@ -34,15 +40,15 @@ target_sources(reborn PRIVATE
   VirtualJoystick.h VirtualJoystick.cpp
   FlightVideo.h FlightVideo.cpp
   NetGame.h NetGame.cpp
-  NetMenu.h NetMenu.cpp
-  NetScreen.h NetScreen.cpp
+  LastHost.h LastHost.cpp
   StartPlan.h StartPlan.cpp
   Dialogs.h Dialogs.cpp
   Start.h Start.cpp
 )
 target_link_libraries(reborn PRIVATE
-  reborn::core reborn::data reborn::sim reborn::net reborn::scene reborn::audio
+  reborn::core reborn::data reborn::sim reborn::net reborn::scene reborn::audio reborn::menu reborn::ui
   reborn::render_gl reborn::render_classic reborn::render_modern reborn::render_touch
+  reborn::render_ui
   reborn::platform
 )
 target_compile_definitions(reborn PRIVATE REBORN_VERSION="${PROJECT_VERSION}")

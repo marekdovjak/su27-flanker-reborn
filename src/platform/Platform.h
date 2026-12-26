@@ -143,6 +143,25 @@ struct WindowEdges
     float bottom = 0.0f;
 };
 
+// A field for typed text in the window (platform.md "Typed text"): what is typed into it and its place in the drawing
+// area's pixels, `caret` the text cursor's distance from its left edge. The system puts its own keyboard and its lists
+// of words beside it, never over it.
+enum class TextKind : uint8_t
+{
+    Line,  // one line
+    Lines, // many: Enter breaks one
+    Number // digits: the system's keyboard shows only those
+};
+struct TextField
+{
+    TextKind kind = TextKind::Line;
+    float x = 0.0f;
+    float y = 0.0f;
+    float width = 0.0f;
+    float height = 0.0f;
+    float caret = 0.0f;
+};
+
 // How a swap waits for the display.
 enum class SwapInterval : uint8_t
 {
@@ -192,6 +211,10 @@ public:
     bool contextRenewed();
     // The title in UTF-8.
     void setTitle(const char* title);
+    // What F1 to F12 do from now on (WindowSettings::functionKeys); none: nothing shown there.
+    void setFunctionKeys(const std::array<const char*, 12>& names);
+    // Whether any of it can be seen: not hidden, not put away, not covered whole (where the system tells).
+    bool seen() const;
     // The size of the drawing area in pixels.
     void pixelSize(int32_t& width, int32_t& height) const;
     // The pixels of a point, in which a finger's reach is measured: 2 on an iPad, the display's scaling on Windows.
@@ -211,6 +234,14 @@ public:
     // cannot be had.
     bool copyPicture(std::span<const uint8_t> rgbaBottomUp, int32_t width, int32_t height,
                      std::span<const uint8_t> png);
+    // Typed text for a field: from now on it comes as Text and Edit events, beside the keys; the field moved, or
+    // another one, by calling it again. The system's keyboard comes up where there is no other. false when the system
+    // refuses.
+    bool startText(const TextField& field);
+    void stopText();
+    bool textStarted() const;
+    // Whether the system's keyboard is over the window now.
+    bool screenKeyboard() const;
     // Borderless fullscreen on the window's display, or the window as it was; false when it cannot be had. A hidden
     // window stays as it is.
     bool setFullscreen(bool fullscreen);
@@ -304,6 +335,20 @@ enum class EventType : uint8_t
     FingerDown,   // a finger on the touch screen: finger, x, y
     FingerUp,     // a finger lifted (or its touch cancelled): finger, x, y
     FingerMotion, // a finger moved: finger, x, y, dx, dy
+    Text,         // text typed into the field (startText): text
+    Edit,         // a key for the field's text with Ctrl (the Mac: Command), given instead of the key: edit
+};
+
+// What an Edit event asks for, by the letter on the key, not by its place (Z and Y change places between keyboards).
+enum class EditCommand : uint8_t
+{
+    None,
+    Copy,
+    Cut,
+    Paste,
+    SelectAll,
+    Undo,
+    Redo
 };
 
 // The mouse's buttons (MouseDown, MouseUp) and their bits in Event::buttons (1 << button).
@@ -338,6 +383,9 @@ struct Event
     float dy = 0.0f;
     float wheel = 0.0f;
     uint64_t finger = 0;
+    // The text typed, in UTF-8 with a 0 after it: whole letters; a longer one comes as several events in a row.
+    std::array<char, 32> text{};
+    EditCommand edit = EditCommand::None;
 };
 
 // The next event, false when none waits.
@@ -345,6 +393,11 @@ bool pollEvent(Event& event);
 // Whether a Quit so far was the whole program's (the Mac's Command+Q, the system going down), not one window closed: a
 // program of several windows, one after another, then opens no other.
 bool quitAsked();
+
+// The clipboard's text in UTF-8, its lines ended with "\n"; empty when it holds none. Valid until the next call.
+const char* clipboardText();
+// A text onto the clipboard; false with lastError().
+bool copyText(const char* text);
 
 // The joystick (platform.md "The joystick"): the first one connected, opened when it comes and closed when it goes;
 // its axes (each -32768..32767 as the device's own range is scaled) and buttons as they are now. startJoysticks
@@ -431,6 +484,8 @@ bool listFolder(const char* folder, void (*entry)(void* user, const char* name, 
 
 // A file moved or renamed, over one of that name; false with lastError().
 bool renameFile(const char* from, const char* to);
+// A file deleted for good; false with lastError().
+bool removeFile(const char* path);
 
 // A folder and any missing folders above it; true when it is there afterwards.
 bool makeFolder(const char* path);

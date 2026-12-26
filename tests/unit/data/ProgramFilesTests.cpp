@@ -798,6 +798,44 @@ TEST_CASE("program files: a picture written as a PNG and read back")
     delete pictures;
 }
 
+TEST_CASE("program settings: the callsign, none by default")
+{
+    CHECK(isCallsign("Viper"));
+    CHECK(isCallsign("0123456789"));
+    CHECK(isCallsign("A 1.x~!"));
+    for (const std::string_view none : {std::string_view(""), std::string_view("01234567890"), std::string_view(" a"),
+                                        std::string_view("a "), std::string_view("a#1"), std::string_view("a\tb"),
+                                        std::string_view("\xC5\xBD"
+                                                         "aba"),
+                                        std::string_view("a\x7F")})
+    {
+        CAPTURE(none);
+        CHECK_FALSE(isCallsign(none));
+    }
+
+    ProgramSettings settings;
+    CHECK(settings.callsignName().empty());
+    std::array<char, kMaxProgramSettingsText> written{};
+    size_t length = writeProgramSettings(settings, written);
+    CHECK(countOf(std::string_view(written.data(), length), "\n# callsign =\n") == 1);
+    std::array<ProgramSettingsProblem, 2> problems{};
+    CHECK(readProgramSettings("Callsign =  Night Owl1 # mine\r\n", settings, problems) == 0);
+    CHECK(settings.callsignName() == "Night Owl1");
+    length = writeProgramSettings(settings, written);
+    CHECK(countOf(std::string_view(written.data(), length), "\ncallsign = Night Owl1\n") == 1);
+    ProgramSettings back;
+    CHECK(readProgramSettings(std::string_view(written.data(), length), back, problems) == 0);
+    CHECK(back == settings);
+    // A shorter one leaves nothing of the longer; one that is none keeps what was.
+    CHECK(settings.setCallsign("Owl"));
+    ProgramSettings owl;
+    CHECK(owl.setCallsign("Owl"));
+    CHECK(settings == owl);
+    CHECK(readProgramSettings("callsign = far too long a name\ncallsign =\n", settings, problems) == 2);
+    CHECK(problems[0].reason == std::string_view("callsign takes 1 to 10 plain letters, digits or signs"));
+    CHECK(settings.callsignName() == "Owl");
+}
+
 TEST_CASE("program settings: the game folder taken whole, without a default")
 {
     std::array<ProgramSettingsProblem, 4> problems{};
@@ -869,4 +907,139 @@ TEST_CASE("program settings: the game folder's line written in place, the others
     ProgramSettings expected;
     CHECK(expected.setGameFolder("D:\\Hra"));
     CHECK(read == expected);
+}
+
+TEST_CASE("program settings: one setting's line written in place, the others kept")
+{
+    std::array<char, 512> out{};
+    ProgramSettings own;
+    own.smooth = SmoothSetting::Off;
+    own.soundVolume = 55;
+    const auto set = [&](std::string_view text, const ProgramSettings& settings, std::string_view name)
+    { return std::string_view(out.data(), setProgramSettingLine(text, settings, name, out)); };
+    // The default's comment (its spaces any), the line in force (the last), the end; the lines' ends as the file's.
+    CHECK(set("# a\r\n#smooth=predict\r\nlook  =flat\r\n", own, "smooth") == "# a\r\nsmooth = off\r\nlook  =flat\r\n");
+    CHECK(set("smooth = predict\nSMOOTH=interpolate\nx", own, "smooth") == "smooth = predict\nsmooth = off\nx");
+    CHECK(set("look = flat\r\n\r\nx", own, "smooth") == "look = flat\r\n\r\nx\r\nsmooth = off\r\n");
+    CHECK(set("# smooth = predict", own, "smooth") == "smooth = off");
+    CHECK(set("", own, "smooth") == "smooth = off\n");
+    // A setting whose name begins as another's, words about a setting and another value in a comment are left alone.
+    CHECK(set("# sound = modern\n# sound-volume = 100\n", own, "sound-volume") ==
+          "# sound = modern\nsound-volume = 55\n");
+    CHECK(set("# smooth = interpolate\n# smooth: off, interpolate or predict.\n", own, "smooth") ==
+          "# smooth = interpolate\n# smooth: off, interpolate or predict.\nsmooth = off\n");
+    // The player's comment after the value stays, there and back.
+    CHECK(set("smooth = interpolate  # mine\r\n", own, "smooth") == "smooth = off  # mine\r\n");
+    CHECK(set("smooth = off  # mine\r\n", {}, "smooth") == "# smooth = predict  # mine\r\n");
+    CHECK(set("# smooth = predict  # mine\r\n", own, "smooth") == "smooth = off  # mine\r\n");
+    // A line that does not read is the setting's too: it is put right.
+    CHECK(set("smooth = maybe\n", own, "smooth") == "smooth = off\n");
+    // Back at the default: no line sets it any more, also where it was named twice; nothing set, nothing changed.
+    CHECK(set("smooth = off\nlook = flat\nsmooth = interpolate\n", {}, "smooth") ==
+          "# smooth = predict\nlook = flat\n# smooth = predict\n");
+    CHECK(set("look = flat\r\nx", {}, "smooth") == "look = flat\r\nx");
+    CHECK(set("game = D:\\S #2\n", {}, "game") == "# game =\n");
+    CHECK(set("", {}, "smooth").empty());
+    // No such setting; the file's version is none; no room.
+    CHECK(set("look = flat\n", own, "smoth").empty());
+    CHECK(set("settings-version = 2\n", own, "settings-version").empty());
+    std::array<char, 12> small{};
+    CHECK(setProgramSettingLine("look = flat\n", own, "smooth", small) == 0);
+}
+
+TEST_CASE("program settings: every setting written into the defaults' file and read back, then put back")
+{
+    // Each of the player's own, no two of them alike in the file.
+    constexpr std::string_view kOwn[] = {
+        "renderer = classic-smooth",
+        "fullscreen = on",
+        "antialiasing = 16",
+        "swap = vsync",
+        "ground-distance = 3",
+        "object-distance = 5",
+        "detail = 7",
+        "object-detail = game",
+        "smooth = interpolate",
+        "look = flat",
+        "field-of-view = 65",
+        "classic-size = whole",
+        "mirrors = on",
+        "side-marks = colours",
+        "sound = original",
+        "sound-volume = 0",
+        "sound-latency = 80",
+        "sound-interpolation = nearest",
+        "outside-mouse = off",
+        "outside-mouse-classic = on",
+        "outside-turn = 90",
+        "outside-invert = both",
+        "outside-wheel = 30",
+        "outside-nearest = 20",
+        "outside-farthest = 500",
+        "outside-ease = 0",
+        "joystick = game",
+        "joystick-axes = 3 2 none 0",
+        "joystick-invert = x throttle",
+        "gamepad = joystick",
+        "menu-background = calm",
+        "touch = off",
+        "record = on",
+        "callsign = Viper 1",
+        "game = C:\\Hry #1\\Su-27",
+    };
+    std::array<char, kMaxProgramSettingsText> written{};
+    const std::string_view defaults(written.data(), writeProgramSettings(ProgramSettings{}, written));
+    REQUIRE(!defaults.empty());
+    std::array<ProgramSettingsProblem, 1> problems{};
+    size_t settings = 0;
+    for (const std::string_view line : kOwn)
+    {
+        CAPTURE(line);
+        const std::string_view name = line.substr(0, line.find(' '));
+        ProgramSettings own;
+        REQUIRE(readProgramSettings(line, own, problems) == 0);
+        CHECK_FALSE(own == ProgramSettings{});
+        std::array<char, kMaxProgramSettingsText + kMaxSettingLine> kept{};
+        const std::string_view text(kept.data(), setProgramSettingLine(defaults, own, name, kept));
+        // The one line in place of its comment: as long as the file with it exchanged.
+        CHECK(countOf(text, line) == 1);
+        ProgramSettings read;
+        CHECK(readProgramSettings(text, read, problems) == 0);
+        CHECK(read == own);
+        std::array<char, kMaxProgramSettingsText + kMaxSettingLine> back{};
+        CHECK(std::string_view(back.data(), setProgramSettingLine(text, {}, name, back)) == defaults);
+        ++settings;
+    }
+    // Every setting of the file is above: a new one gets its line here.
+    size_t known = 0;
+    for (std::string_view rest = defaults; !rest.empty();)
+    {
+        const std::string_view line = rest.substr(0, rest.find('\n'));
+        rest = rest.substr(line.size() + 1);
+        const size_t equals = line.find(" =");
+        known += line.starts_with("# ") && equals != std::string_view::npos && equals > 2 &&
+                 isProgramSetting(line.substr(2, equals - 2));
+    }
+    CHECK(known == settings);
+}
+
+TEST_CASE("program settings: a line written into a file of version 1 once it is upgraded")
+{
+    // The value that was version 1's default follows today's; the player's own stays and is then changed alone.
+    std::array<char, 2048> upgraded{};
+    size_t changed = 0;
+    const std::string_view text(upgraded.data(),
+                                upgradeProgramSettings("smooth = off\r\nlook = flat\r\n", upgraded, changed));
+    CHECK(changed == 1);
+    ProgramSettings settings;
+    std::array<ProgramSettingsProblem, 1> problems{};
+    CHECK(readProgramSettings(text, settings, problems) == 0);
+    settings.smooth = SmoothSetting::Off;
+    std::array<char, 4096> out{};
+    const std::string_view kept(out.data(), setProgramSettingLine(text, settings, "smooth", out));
+    CHECK(programSettingsVersion(kept) == kProgramSettingsVersion);
+    CHECK(kept.ends_with("\nsmooth = off\r\nlook = flat\r\n"));
+    ProgramSettings read;
+    CHECK(readProgramSettings(kept, read, problems) == 0);
+    CHECK(read == settings);
 }

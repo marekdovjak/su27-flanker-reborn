@@ -3,9 +3,9 @@
 #pragma once
 
 #include "app/CommandLine.h"
-#include "app/NetMenu.h"
 #include "platform/Platform.h"
 
+#include <cstdint>
 #include <span>
 #include <string>
 #include <vector>
@@ -13,11 +13,20 @@
 namespace reborn::app
 {
 
+// How the answers' file wants the next flight.
+enum class NetChoice : uint8_t
+{
+    Alone, // a mission or a track, without the network
+    Host,  // a mission hosted
+    Join,  // the game at an address
+    Quit,
+};
+
 class Dialogs
 {
 public:
     // --dialog-answers' file: a line per dialog in their order ("folder <path>", "file <path>", "yes", "no",
-    // "cancel"); past its end every dialog is cancelled. The start's screen takes a line of its own ("alone", "host",
+    // "cancel"); past its end every dialog is cancelled. The menu's choice takes a line of its own ("alone", "host",
     // "join <address>"), flies alone at any other and ends the program past the file's end. False with the reason
     // logged.
     bool readAnswers(const std::string& path);
@@ -27,9 +36,8 @@ public:
     platform::DialogAnswer askFile(const std::string& title, const std::string& folder,
                                    std::span<const platform::FileFilter> filters, std::string& chosen);
     bool askQuestion(const std::string& text, const char* yes, const char* no);
-    // The start's screen (NetScreen): flown alone, hosted, joined at `address`, or the end; one that cannot be shown
-    // flies alone.
-    NetChoice askGame(const Options& options, std::string& address);
+    // The answers' line for the menu's choice: flown alone, hosted, joined at `address`, or the end.
+    NetChoice askGame(std::string& address);
     // The text is only shown: what it says is logged by its caller.
     void showMessage(platform::MessageKind kind, const std::string& text);
 

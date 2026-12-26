@@ -1,11 +1,14 @@
 // The window's events as the backend gives them (platform.md "The interface"), from events handed to SDL here:
-// the end of the program told from a window closed, the Mac's Command.
+// the end of the program told from a window closed, the Mac's Command, typed text.
+#include "gl/GlTestContext.h"
 #include "platform/Platform.h"
 #include "platform/sdl/CommandKeys.h"
+#include "platform/sdl/TypedText.h"
 
 #include <SDL3/SDL.h>
 #include <doctest/doctest.h>
 
+#include <string>
 #include <vector>
 
 namespace platform = reborn::platform;
@@ -137,4 +140,178 @@ TEST_CASE("events: a window closed ends no program, a quit without it does")
     REQUIRE(events.size() == 1);
     CHECK(events[0].type == platform::EventType::Quit);
     CHECK(platform::quitAsked());
+}
+
+namespace
+{
+#if defined(__APPLE__)
+constexpr SDL_Keymod kEditKey = SDL_KMOD_LGUI;
+#else
+constexpr SDL_Keymod kEditKey = SDL_KMOD_LCTRL;
+#endif
+
+SDL_WindowID windowId()
+{
+    int count = 0;
+    SDL_Window** windows = SDL_GetWindows(&count);
+    const SDL_WindowID id = count > 0 ? SDL_GetWindowID(windows[0]) : 0;
+    SDL_free(windows);
+    return id;
+}
+
+// As the system hands on typed text; `text` must live until the event is read.
+void pushText(const char* text)
+{
+    SDL_Event event{};
+    event.type = SDL_EVENT_TEXT_INPUT;
+    event.text.windowID = windowId();
+    event.text.text = text;
+    REQUIRE(SDL_PushEvent(&event));
+}
+
+void pushLetter(bool pressed, SDL_Scancode place, SDL_Keycode letter, SDL_Keymod held)
+{
+    SDL_Event event{};
+    event.type = pressed ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+    event.key.windowID = windowId();
+    event.key.scancode = place;
+    event.key.key = letter;
+    event.key.mod = held;
+    event.key.down = pressed;
+    REQUIRE(SDL_PushEvent(&event));
+}
+
+// Every key, text and edit waiting.
+std::vector<platform::Event> typed()
+{
+    std::vector<platform::Event> events;
+    platform::Event event;
+    while (platform::pollEvent(event))
+    {
+        if (event.type == platform::EventType::KeyDown || event.type == platform::EventType::KeyUp ||
+            event.type == platform::EventType::Text || event.type == platform::EventType::Edit)
+        {
+            events.push_back(event);
+        }
+    }
+    return events;
+}
+
+std::string textOf(const std::vector<platform::Event>& events)
+{
+    std::string text;
+    for (const platform::Event& event : events)
+    {
+        CHECK(event.type == platform::EventType::Text);
+        text += event.text.data();
+    }
+    return text;
+}
+} // namespace
+
+TEST_CASE("typed text: given while a field is open, nothing without one")
+{
+    platform::Window* window = glTestWindow();
+    REQUIRE(window != nullptr);
+    typed();
+    CHECK_FALSE(window->textStarted());
+    pushText("a");
+    CHECK(typed().empty());
+
+    REQUIRE(window->startText({platform::TextKind::Line, 10.0f, 20.0f, 200.0f, 30.0f, 5.0f}));
+    CHECK(window->textStarted());
+    // Letters of one, two, three and four bytes.
+    pushText("Bridge");
+    pushText("\xC4\xBE\xE2\x82\xAC\xF0\x9F\x9B\xA9");
+    std::vector<platform::Event> events = typed();
+    REQUIRE(events.size() == 2);
+    CHECK(textOf(events) == "Bridge\xC4\xBE\xE2\x82\xAC\xF0\x9F\x9B\xA9");
+    // A long text in parts of whole letters, before what came after it.
+    std::string longer = "x";
+    for (int i = 0; i < 60; ++i)
+    {
+        longer += "\xC5\xBE";
+    }
+    pushText(longer.c_str());
+    pushText("end");
+    events = typed();
+    CHECK(events.size() == 5); // 31, 30, 30 and 30 bytes, then the other
+    CHECK(textOf(events) == longer + "end");
+    for (const platform::Event& event : events)
+    {
+        CHECK((static_cast<unsigned char>(event.text[0]) & 0xC0) != 0x80);
+    }
+    // The field moved and another of its kind; many lines.
+    CHECK(window->startText({platform::TextKind::Line, 10.0f, 80.0f, 200.0f, 30.0f, 0.0f}));
+    CHECK(window->startText({platform::TextKind::Lines, 10.0f, 80.0f, 200.0f, 90.0f, 0.0f}));
+    CHECK(window->textStarted());
+
+    // What of a long text was not read yet goes with the field.
+    pushText(longer.c_str());
+    platform::Event first;
+    while (platform::pollEvent(first) && first.type != platform::EventType::Text)
+    {
+    }
+    window->stopText();
+    CHECK_FALSE(window->textStarted());
+    CHECK(typed().empty());
+    pushText("b");
+    CHECK(typed().empty());
+}
+
+TEST_CASE("typed text: the keys that edit it, only while a field is open")
+{
+    platform::Window* window = glTestWindow();
+    REQUIRE(window != nullptr);
+    typed();
+#if !defined(__APPLE__)
+    // Without a field the key as ever, a flight's.
+    pushLetter(true, SDL_SCANCODE_C, SDLK_C, kEditKey);
+    std::vector<platform::Event> without = typed();
+    REQUIRE(without.size() == 1);
+    CHECK(without[0].type == platform::EventType::KeyDown);
+    CHECK(without[0].scanCode == 0x2E);
+#endif
+    REQUIRE(window->startText({}));
+    // By the letter: a Slovak keyboard's Z lies where the English one has Y.
+    pushLetter(true, SDL_SCANCODE_Y, SDLK_Z, kEditKey);
+    pushLetter(false, SDL_SCANCODE_Y, SDLK_Z, kEditKey);
+    pushLetter(true, SDL_SCANCODE_BACKSPACE, SDLK_BACKSPACE, SDL_KMOD_NONE);
+    const std::vector<platform::Event> events = typed();
+    window->stopText();
+    REQUIRE(events.size() == 3);
+    CHECK(events[0].type == platform::EventType::Edit);
+    CHECK(events[0].edit == platform::EditCommand::Undo);
+    CHECK(events[1].type == platform::EventType::KeyUp);
+    CHECK(events[2].type == platform::EventType::KeyDown);
+    CHECK(events[2].scanCode == 0x0E);
+}
+
+TEST_CASE("typed text: which keys edit it, whole letters, a clipboard's line ends")
+{
+    using platform::EditCommand;
+    using platform::editCommandOf;
+    constexpr SDL_Keymod kCtrl = SDL_KMOD_CTRL;
+    CHECK(editCommandOf(SDLK_C, SDL_KMOD_LCTRL, kCtrl) == EditCommand::Copy);
+    CHECK(editCommandOf(SDLK_X, SDL_KMOD_RCTRL, kCtrl) == EditCommand::Cut);
+    CHECK(editCommandOf(SDLK_V, SDL_KMOD_LCTRL | SDL_KMOD_CAPS, kCtrl) == EditCommand::Paste);
+    CHECK(editCommandOf(SDLK_A, SDL_KMOD_LCTRL, kCtrl) == EditCommand::SelectAll);
+    CHECK(editCommandOf(SDLK_Z, SDL_KMOD_LCTRL | SDL_KMOD_LSHIFT, kCtrl) == EditCommand::Redo);
+    CHECK(editCommandOf(SDLK_Y, SDL_KMOD_LCTRL, kCtrl) == EditCommand::Redo);
+    CHECK(editCommandOf(SDLK_Z, SDL_KMOD_LGUI, SDL_KMOD_GUI) == EditCommand::Undo);
+    // AltGr writes letters (Slovak: AltGr+V an @); no Ctrl; Ctrl on a Mac; another key.
+    CHECK(editCommandOf(SDLK_V, SDL_KMOD_LCTRL | SDL_KMOD_RALT, kCtrl) == EditCommand::None);
+    CHECK(editCommandOf(SDLK_C, SDL_KMOD_NONE, kCtrl) == EditCommand::None);
+    CHECK(editCommandOf(SDLK_C, SDL_KMOD_LCTRL, SDL_KMOD_GUI) == EditCommand::None);
+    CHECK(editCommandOf(SDLK_B, SDL_KMOD_LCTRL, kCtrl) == EditCommand::None);
+
+    using platform::wholeLetters;
+    CHECK(wholeLetters("abc", 3) == 3);
+    CHECK(wholeLetters("abc", 2) == 2);
+    CHECK(wholeLetters("a\xC5\xBE", 2) == 1);
+    CHECK(wholeLetters("\xE2\x82\xAC\xE2\x82\xAC", 5) == 3);
+    CHECK(wholeLetters("\x80\x80\x80", 2) == 2);
+
+    CHECK(platform::withPlainLineEnds("a\r\nb\nc\rd\r") == "a\nb\nc\nd\n");
+    CHECK(platform::withPlainLineEnds("").empty());
 }

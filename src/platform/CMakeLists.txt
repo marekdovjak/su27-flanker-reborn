@@ -3,7 +3,7 @@ set(apple_sources "")
 if(APPLE)
   set(apple_sources sdl/TouchBar.mm)
   if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
-    set(apple_sources sdl/FileList.mm)
+    set(apple_sources "")
   endif()
   set(objective -fobjc-arc -Wall -Wextra)
   if(REBORN_WARNINGS_AS_ERRORS)
@@ -17,8 +17,8 @@ if(WIN32)
 endif()
 reborn_add_library(platform
   SOURCES Platform.h UdpSocket.h sdl/UdpSocket.cpp sdl/Platform.cpp sdl/Main.cpp sdl/WindowsClipboard.cpp sdl/WindowsConsole.cpp
-    sdl/PosixConsole.cpp sdl/Dialogs.cpp sdl/AndroidFolder.cpp sdl/CommandKeys.h sdl/TouchBar.h
-    sdl/PathCase.cpp sdl/PathCase.h sdl/FileList.h
+    sdl/PosixConsole.cpp sdl/Dialogs.cpp sdl/AndroidFolder.cpp sdl/CommandKeys.h sdl/TypedText.h sdl/TouchBar.h
+    sdl/PathCase.cpp sdl/PathCase.h
     ${apple_sources}
   LIBRARIES SDL3::SDL3-static ${network_libraries}
 )

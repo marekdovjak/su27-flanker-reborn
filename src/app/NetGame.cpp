@@ -170,7 +170,7 @@ void NetGame::play(int32_t player)
         (player == 0 ? "the host" : "player " + std::to_string(player) + ", who joined it"));
 }
 
-bool NetGame::waitFor(net::Session::Stage stage, const char* what)
+bool NetGame::waitFor(net::Session::Stage stage, const char* what, GoOn goOn)
 {
     const uint32_t from = now();
     while (session_->stage() != stage)
@@ -181,6 +181,12 @@ bool NetGame::waitFor(net::Session::Stage stage, const char* what)
                     ? "The host's mission has no flight for another player (or, with the original as the host, give "
                       "your own file of its mission too)"
                     : "The host has ended the game");
+            return false;
+        }
+        if (goOn != nullptr && !goOn())
+        {
+            log("The network game was given up while the host was waited for");
+            givenUp_ = true;
             return false;
         }
         if (now() - from > kWaitMs)
@@ -194,14 +200,14 @@ bool NetGame::waitFor(net::Session::Stage stage, const char* what)
     return true;
 }
 
-bool NetGame::waitForMission()
+bool NetGame::waitForMission(GoOn goOn)
 {
-    return waitFor(net::Session::Stage::MissionReady, "its mission");
+    return waitFor(net::Session::Stage::MissionReady, "its mission", goOn);
 }
 
-bool NetGame::waitForFlight()
+bool NetGame::waitForFlight(GoOn goOn)
 {
-    return waitFor(net::Session::Stage::Flying, "its objects");
+    return waitFor(net::Session::Stage::Flying, "its objects", goOn);
 }
 
 void NetGame::close()

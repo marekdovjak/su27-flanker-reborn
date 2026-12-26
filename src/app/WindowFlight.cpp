@@ -1,5 +1,6 @@
 #include "app/WindowFlight.h"
 
+#include "app/Callsign.h"
 #include "app/Capture.h"
 #include "app/Display.h"
 #include "app/Files.h"
@@ -439,7 +440,48 @@ std::vector<uint8_t> readWindowPicture(const render::gl::Functions& f, int32_t w
 }
 } // namespace
 
-int runWindowFlight(const Options& options)
+namespace
+{
+// While the host is waited for in the menu's window: false once the person closed it, pressed Escape or
+// clicked or touched it.
+bool stillWaits()
+{
+    platform::Event event;
+    while (platform::pollEvent(event))
+    {
+        if (event.type == platform::EventType::Quit || event.type == platform::EventType::MouseDown ||
+            event.type == platform::EventType::FingerDown ||
+            (event.type == platform::EventType::KeyDown &&
+             (event.key == platform::Key::Escape || event.key == platform::Key::Back)))
+        {
+            return false;
+        }
+    }
+    return true;
+}
+} // namespace
+
+platform::WindowSettings flightWindow(const Options& options, const data::ProgramSettings& settings)
+{
+    platform::WindowSettings window;
+    window.context = options.glEs2 ? platform::GlContext::Es2 : platform::GlContext::Core33;
+    window.samples = static_cast<int32_t>(settings.antialiasing);
+    window.fullscreen = settings.fullscreen;
+    window.hidden = options.hiddenWindow;
+    if (options.windowWidth != 0 && options.video.empty()) // the video's pictures are drawn off the window
+    {
+        window.width = options.windowWidth;
+        window.height = options.windowHeight;
+    }
+    // The display clock waits for nothing.
+    window.swapInterval = options.displayClock != 0                   ? platform::SwapInterval::Off
+                          : settings.swap == data::SwapSetting::Off   ? platform::SwapInterval::Off
+                          : settings.swap == data::SwapSetting::Vsync ? platform::SwapInterval::Vsync
+                                                                      : platform::SwapInterval::Adaptive;
+    return window;
+}
+
+int runWindowFlight(const Options& options, Display* shared)
 {
     // The next flight of the same start opens the joystick of its own (app.md "The start").
     struct Joysticks
@@ -552,6 +594,7 @@ int runWindowFlight(const Options& options)
     }
     // A network game: a player who joins waits for the host's mission here (for its objects once the world is loaded).
     NetGame netGame;
+    const NetGame::GoOn goOn = shared != nullptr ? &stillWaits : nullptr;
     if (network)
     {
         std::vector<uint8_t> own;
@@ -560,13 +603,13 @@ int runWindowFlight(const Options& options)
             own.swap(files.bytes);
             setup.file = {};
         }
-        if (!netGame.open(options, std::move(own)) || (netGame.joins() && !netGame.waitForMission()))
+        if (!netGame.open(options, std::move(own)) || (netGame.joins() && !netGame.waitForMission(goOn)))
         {
-            return kExitFailed;
+            return netGame.givenUp() ? 0 : kExitFailed;
         }
         setup.network = &netGame.session();
         setup.joined = netGame.joins() ? &netGame.session().mission() : nullptr;
-        setup.callsign = options.callsign;
+        setup.callsign = playerCallsign(options.callsign, settings);
     }
     else if (int32_t player = 0; !options.play.empty() && isNetworkTrack(files, player))
     {
@@ -638,10 +681,10 @@ int runWindowFlight(const Options& options)
         run.finish();
         return kExitFailed;
     }
-    if (netGame.joins() && !netGame.waitForFlight())
+    if (netGame.joins() && !netGame.waitForFlight(goOn))
     {
         run.finish();
-        return kExitFailed;
+        return netGame.givenUp() ? 0 : kExitFailed;
     }
     if (touch.on())
     {
@@ -664,7 +707,8 @@ int runWindowFlight(const Options& options)
     }
 
     // --frames 0: the flight loaded, no window, no frame.
-    Display display;
+    Display own;
+    Display& display = shared != nullptr ? *shared : own;
     // The modern renderer keeps its backdrop's corners (about 100 KB): on the heap.
     const std::unique_ptr<render::modern::ModernRenderer> modernMade_ =
         std::make_unique<render::modern::ModernRenderer>();
@@ -672,29 +716,49 @@ int runWindowFlight(const Options& options)
     GpuTimer gpuTimer;
     FrameTimesFile frameTimes;
     bool modernMade = false;
+    // What the flight makes in GL, given back however it ends: the menu's window goes on after it.
+    struct Made
+    {
+        Display& display;
+        bool keepsWindow;
+        render::modern::ModernRenderer& modern;
+        GpuTimer& gpuTimer;
+        FlightTouch& touch;
+        bool there = true;
+
+        void giveBack()
+        {
+            if (!there)
+            {
+                return;
+            }
+            there = false;
+            gpuTimer.destroy();
+            touch.destroyPainter();
+            modern.destroy();
+            if (keepsWindow)
+            {
+                display.dropRenderers();
+            }
+            else
+            {
+                display.close();
+            }
+        }
+        ~Made()
+        {
+            giveBack();
+        }
+    } made{display, shared != nullptr, modern, gpuTimer, touch};
     const uint32_t displayClock = options.displayClock;
     if (options.frames != 0)
     {
-        platform::WindowSettings window;
-        window.context = options.glEs2 ? platform::GlContext::Es2 : platform::GlContext::Core33;
+        platform::WindowSettings window = flightWindow(options, settings);
         const std::string title = "Su-27 Flanker Reborn " REBORN_VERSION ": " + flightName;
         window.title = title.c_str();
         window.functionKeys = {"Cockpit", "Outside", "Tower",  "Ground", "Weapon", "Chase",
                                "Chase W", "Ships",   "Target", "Map",    "Clock",  "Picture"};
-        window.samples = static_cast<int32_t>(settings.antialiasing);
-        window.fullscreen = settings.fullscreen;
-        window.hidden = options.hiddenWindow;
-        if (options.windowWidth != 0 && options.video.empty()) // the video's pictures are drawn off the window
-        {
-            window.width = options.windowWidth;
-            window.height = options.windowHeight;
-        }
-        // The display clock waits for nothing.
-        window.swapInterval = displayClock != 0                           ? platform::SwapInterval::Off
-                              : settings.swap == data::SwapSetting::Off   ? platform::SwapInterval::Off
-                              : settings.swap == data::SwapSetting::Vsync ? platform::SwapInterval::Vsync
-                                                                          : platform::SwapInterval::Adaptive;
-        if (!display.open(window, true))
+        if (!(shared != nullptr ? display.takeOver(window, true) : display.open(window, true)))
         {
             return kExitFailed;
         }
@@ -827,6 +891,7 @@ int runWindowFlight(const Options& options)
     bool running = options.frames != 0;
     bool first = true;
     bool failed = false;
+    bool windowLeft = false;
     std::array<uint8_t, 2> codes{};
     const uint64_t startUs = displayClock != 0 ? kDisplayClockStartUs : platform::microseconds();
     uint64_t latestFrameUs = startUs; // the loop's clock when the latest frame ran
@@ -1057,6 +1122,9 @@ int runWindowFlight(const Options& options)
         {
             switch (event.type)
             {
+            case platform::EventType::Text: // typed text is the menu's
+            case platform::EventType::Edit:
+                break;
             case platform::EventType::Quit:
                 running = false;
                 break;
@@ -1077,14 +1145,10 @@ int runWindowFlight(const Options& options)
                 cameraKeys.clear();
                 numpad.clear();
                 ctrlHeld = {};
-                if (pauseWhenLeft && !clock.paused)
-                {
-                    clock.pause();
-                    sound.pause();
-                    platform::log("The window was left: the flight paused");
-                }
+                windowLeft = true;
                 break;
             case platform::EventType::FocusGained:
+                windowLeft = false;
                 if (clock.paused)
                 {
                     clock.resumeAfterPause();
@@ -1098,7 +1162,15 @@ int runWindowFlight(const Options& options)
                 {
                     shiftHeld[event.scanCode == kScanRightShift ? 1 : 0] = event.type == platform::EventType::KeyDown;
                 }
-                if (event.key == platform::Key::F12 || event.scanCode == kScanF12 || event.scanCode == kScanPrintScreen)
+                if (event.key == platform::Key::Back)
+                {
+                    if (event.type == platform::EventType::KeyDown && !event.repeat)
+                    {
+                        touch.back();
+                    }
+                }
+                else if (event.key == platform::Key::F12 || event.scanCode == kScanF12 ||
+                         event.scanCode == kScanPrintScreen)
                 {
                     // F12 is the program's: the picture's mode at this refresh, never the game's; PrtScn and
                     // Shift+F12 the report key.
@@ -1124,6 +1196,13 @@ int runWindowFlight(const Options& options)
         if (!running)
         {
             break;
+        }
+        // Left before its first picture, the flight pauses once that is shown: else the window stays black.
+        if (windowLeft && pauseWhenLeft && !clock.paused && refreshes != 0)
+        {
+            clock.pause();
+            sound.pause();
+            platform::log("The window was left: the flight paused");
         }
 
         if (video.isOpen())
@@ -1735,13 +1814,7 @@ int runWindowFlight(const Options& options)
         platform::log(("Wrote " + options.frameTimes + ": " + std::to_string(refreshes) + " refreshes").c_str());
     }
     sound.stop();
-    gpuTimer.destroy();
-    touch.destroyPainter();
-    if (modernMade)
-    {
-        modern.destroy();
-    }
-    display.close();
+    made.giveBack();
 
     netGame.close();
     const sim::FlightOutcome outcome = run.finish();

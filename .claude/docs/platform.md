@@ -22,8 +22,8 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
   `SwapInterval`, `WindowSettings`, `Window`, `AltEnter`,
   `glProcAddress`, `Key`, `Event`, `MouseButton`, `kScanCodeExtended`, `pollEvent`, `quitAsked`, `startJoysticks`, `JoystickState`,
   `stopJoysticks`, `joystickState`, `GamepadState`, `gamepadState`, `milliseconds`, `microseconds`, `sleep`, `userFolder`, `programFolder`,
-  `sharedFolder`, `listFolder`, `makeFolder`, `renameFile`, `environment`, `hasConsole`, `openLogFile`, `lastLogLine`, the dialogs (`askFolder`,
-  `askFile`, `copiesFolders`, `copyFolder`, `showMessage`, `askQuestion`), `InputFile`, `OutputFile`; `Window::copyPicture` ("The clipboard").
+  `sharedFolder`, `listFolder`, `makeFolder`, `renameFile`, `removeFile`, `environment`, `hasConsole`, `openLogFile`, `lastLogLine`, the dialogs (`askFolder`,
+  `askFile`, `copiesFolders`, `copyFolder`, `showMessage`, `askQuestion`), `InputFile`, `OutputFile`; `Window::copyPicture` ("The clipboard"); `Window::startText`, `clipboardText`, `copyText` ("Typed text").
 - `src/platform/sdl/Main.cpp` — the entry point: SDL's `main`, which calls `programMain`; on the iPad and the iPhone it
   ends the process after it (SDL's application would run on there, its screen black).
 - `src/platform/sdl/Platform.cpp` — the SDL3 backend.
@@ -31,14 +31,14 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
   backend's other file).
 - `src/platform/sdl/WindowsConsole.cpp` — the console and the error stream on Windows ("The console and the log").
 - `src/platform/sdl/PosixConsole.cpp` — the error stream elsewhere ("The console and the log").
-- `src/platform/sdl/Dialogs.cpp` — the dialogs ("The dialogs"); `src/platform/sdl/FileList.h`,
-  `src/platform/sdl/FileList.mm` (Objective-C++, the iPad and the iPhone only) — their list of files.
+- `src/platform/sdl/Dialogs.cpp` — the dialogs ("The dialogs").
 - `src/platform/sdl/AndroidFolder.cpp` — a folder copied on Android ("The dialogs"), over the application's Java part:
   `src/app/android/java/io/github/marekdovjak/su27flankerreborn/FolderCopy.java`, which `FlankerActivity.java` starts.
 - `src/platform/sdl/PathCase.h`, `src/platform/sdl/PathCase.cpp` — a path's names found in any case ("The files' names
   in any case"); `tests/gl/FileTests.cpp` (in `reborn_gl_tests`) — its tests.
 - `src/platform/sdl/CommandKeys.h` — the keys by the Mac's Command; `src/platform/sdl/TouchBar.h`,
   `src/platform/sdl/TouchBar.mm` (Objective-C++, the Mac only) — F1 to F12 on the Touch Bar ("The interface").
+- `src/platform/sdl/TypedText.h` — typed text's parts without a window: the keys that edit, whole letters, line ends.
 - `tests/gl/EventTests.cpp` (in `reborn_gl_tests`, which has a window) — events handed to SDL and read as the backend
   gives them: the quit and a window closed told apart, the Mac's Command, Android's "back", a context taken; `tests/gl/TouchBarTests.mm` (the Mac) — the
   Touch Bar's keys touched.
@@ -94,6 +94,8 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
   go at once (a Shift may be held: Shift+F12; not with Ctrl or Option). Any other key pressed with it is the system's
   and is not given (Command+H, Command+Q). The key's own letting go is given, as it may have been pressed before. Option
   is the Alt.
+- **A window's changes while it is open**: `Window::setFunctionKeys` puts other words on the Touch Bar, none takes it
+  away (the menu has none, a flight its own); `Window::seen` is false while it is hidden, minimized or covered whole.
 - **The Touch Bar** of a MacBook that has one instead of the F keys: `WindowSettings::functionKeys` (a word for each of
   F1 to F12) shows them there while the window is the one in front (`showFunctionKeys`, AppKit's `NSTouchBar` on SDL's
   window); a touch comes as the key pressed and let go, with a Shift held if one is. No words, or a Mac without a Touch
@@ -113,6 +115,7 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
   none, and the system itself keeps the window off the cut-out.
 - **Android's "back"** (its button or the swipe from an edge) comes as a key, `Key::Back`, with the scan code 0, so it is
   no key of the game and ends nothing by itself (`SDL_HINT_ANDROID_TRAP_BACK_BUTTON`).
+- **Typed text**: `Text` and `Edit`, only while a field is open ("Typed text").
 - **The mouse and the fingers**: `MouseDown` and `MouseUp` (the button: left, middle, right, other), `MouseMotion`
   (the place, the move since the event before and the buttons held, bit `1 << button`), `MouseWheel` (notches,
   positive away from the player whatever the system's natural scrolling: SDL's flipped direction turned back; a fine
@@ -178,6 +181,25 @@ device that says it is a flight stick, a throttle or a wheel is a joystick even 
 back the buttons pressed while the program is behind another. **Verified** with SDL's virtual devices on Windows
 (`tests/gl/GamepadTests.cpp`), with no real pad yet. The program's use: `gamepad.md`.
 
+## Typed text
+
+For a field of the menu or the editor (nothing opens one yet: `m9-editor-plan.md`). `Window::startText(TextField)`:
+from now on what is typed comes as `Text` events, UTF-8 as the system makes it of the keyboard's layout, its dead keys
+and its own keyboard on the screen; each at most 31 bytes of whole letters, a longer text several in a row. The keys
+come beside it as ever (Backspace, the arrows, Enter by their places). The field's place (pixels of the drawing area)
+and its kind (a line, many lines, a number) say where the system's keyboard and its lists of words go and what they
+show; called again it moves the field. No word is put right by the system. `stopText` ends it, and what of a long text
+was not read yet goes with it; `screenKeyboard` whether the system's keyboard is over the window. On the iPad and the
+iPhone SDL moves the window's view so that the field stays above the keyboard (**read** in SDL 3.4.22, not tried).
+
+**The keys that edit** (`Edit`, `EditCommand`): Ctrl (Apple's: Command) with C, X, V, A, Z, Y, or Shift and Z, given in
+place of the key while a field is open. By the letter on the key, not by its place, since Z and Y change places
+between keyboards; with an Alt held too it is no such key (AltGr comes as Ctrl and Alt on Windows and writes letters).
+Without a field nothing changes: no text comes, Ctrl+C stays the flight's key.
+
+`clipboardText` gives the clipboard's text with its lines ended by `\n` (Windows' are `\r\n`), `copyText` puts one there.
+Not tested automatically: a test would take the clipboard of whoever works at the machine.
+
 ## The network
 
 For the network game (`network.md`): a UDP socket of IPv4 that never waits (`UdpSocket`), this computer's own addresses
@@ -230,10 +252,8 @@ all events that came meanwhile are dropped, so that no key or closed window of a
   name); the shell takes only backslashes.
 - The answer comes from another thread: `SDL_GetError` is read there.
 
-**The iPad and the iPhone**: the messages are SDL's (the system's own), but SDL has no path dialogs there. `askFile` is a
-list of the folder's files over the whole screen (`chooseFromList`): a part for each filter of one extension, the names
-without it, a touch chooses; the part and the file chosen last are shown again. It cannot be cancelled, as a program
-there does not end itself. `askFolder` fails: the game lies in the program's own folder (`sharedFolder`, `app.md` "The
+**The iPad and the iPhone**: the messages are SDL's (the system's own), but SDL has no path dialogs there:
+`askFile` fails (missions are chosen in the menu's own lists, `menu.md`), `askFolder` fails: the game lies in the program's own folder (`sharedFolder`, `app.md` "The
 start").
 
 **Android** gives a program no other program's folder by its path, only one the person shows in the system's own

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="src">
+      <UniqueIdentifier>{CFDE4E5E-A956-53CB-A5AC-7DC0ED7DACF6}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\menu">
+      <UniqueIdentifier>{3C098C7D-6CBD-5476-AB62-DCB4C3B17A45}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="..\..\src\menu\MissionList.h">
+      <Filter>src\menu</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\menu\MissionList.cpp">
+      <Filter>src\menu</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\menu\Words.h">
+      <Filter>src\menu</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\menu\SettingsPages.h">
+      <Filter>src\menu</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\menu\SettingsPages.cpp">
+      <Filter>src\menu</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\menu\Menu.h">
+      <Filter>src\menu</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\menu\Menu.cpp">
+      <Filter>src\menu</Filter>
+    </ClCompile>
+    <None Include="..\..\src\menu\CMakeLists.txt">
+      <Filter>src\menu</Filter>
+    </None>
+  </ItemGroup>
+</Project>

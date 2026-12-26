@@ -5,12 +5,13 @@
 
 #include <array>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace reborn::app
 {
 
-data::ProgramSettings loadSettings(const Options& options)
+data::ProgramSettings loadFileSettings(const Options& options)
 {
     data::ProgramSettings settings;
     std::string folder;
@@ -85,6 +86,12 @@ data::ProgramSettings loadSettings(const Options& options)
             }
         }
     }
+    return settings;
+}
+
+data::ProgramSettings loadSettings(const Options& options)
+{
+    data::ProgramSettings settings = loadFileSettings(options);
     // The command line above them.
     if (!options.renderer.empty())
     {
@@ -136,6 +143,44 @@ data::ProgramSettings loadSettings(const Options& options)
         data::readProgramSettings(options.settingLines, settings, problems); // read by the command line already
     }
     return settings;
+}
+
+bool keepSettings(const Options& options, const data::ProgramSettings& settings,
+                  std::span<const std::string_view> names, std::string& error)
+{
+    std::string folder;
+    if (!userFolder(options, folder))
+    {
+        error = "the user's folder cannot be had";
+        return false;
+    }
+    loadFileSettings(options); // makes a missing file, brings one of an earlier version up to date
+    const std::string path = pathIn(folder, data::kProgramSettingsName);
+    std::vector<uint8_t> bytes;
+    if (!readWholeFile(path, bytes, error))
+    {
+        return false;
+    }
+    std::string text(bytes.begin(), bytes.end());
+    const std::string before = text;
+    for (const std::string_view name : names)
+    {
+        std::string changed(text.size() * 4 + data::kMaxSettingLine, '\0');
+        const size_t length = data::setProgramSettingLine(text, settings, name, changed);
+        if (length == 0 && !text.empty())
+        {
+            error = std::string(name) + ": the setting cannot be written";
+            return false;
+        }
+        changed.resize(length);
+        text = std::move(changed);
+    }
+    if (text == before)
+    {
+        return true;
+    }
+    return writeWholeFile(path, std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(text.data()), text.size()),
+                          error);
 }
 
 } // namespace reborn::app

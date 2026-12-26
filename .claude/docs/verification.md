@@ -1715,3 +1715,15 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
   is the depth's passes (about 6 ms, the driver's draws), so a display of 120 Hz would not be held by an M1.
   The notebook's (an i7-12700H with Intel Iris Xe, 2026-12-20, the earlier code): 60 Hz fullscreen at the then
   defaults 4, 4, 2 held (no refresh missed after the first second, CPU 1.9 / 4.5 / 9.0, GPU 3.3 / 3.9 / 4.3 ms).
+- **M9 step 8, the settings' three levels of detail** (2026-12-26, the notebook: Intel Iris Xe, GL 3.3 core; Release,
+  `--hidden-window --size 1920x1080 --display-clock 60`, MSAA 4x, the flights and controls of M5 step 11, 800 steps in
+  F1). The modern refreshes after the first second, in ms, average / 99th percentile, and the models drawn on average:
+
+  | Level (`ground-distance`, `object-distance`, `detail`) | `T_FREEF` CPU | GPU | models | `T_FTOFF` CPU | GPU | models |
+  |---|---|---|---|---|---|---|
+  | high (64, 8, 8) | 3.1 / 9.3 | 1.7 / 2.4 | 1,039 | 4.5 / 16.1 | 2.0 / 4.5 | 1,795 |
+  | medium (16, 4, 4) | 1.6 / 4.6 | 1.5 / 2.2 | 105 | 3.3 / 6.6 | 1.6 / 2.6 | 1,127 |
+  | low (4, 2, 2) | 1.1 / 4.5 | 1.6 / 3.1 | 11 | 1.9 / 3.5 | 1.3 / 2.1 | 350 |
+
+  The slowest refresh was 28 to 44 ms at every level (other programs were running). A hidden window shades no pixel,
+  so the GPU's whole cost is **not measured** here: a fullscreen run on the notebook and the iPad are left.

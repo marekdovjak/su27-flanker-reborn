@@ -100,6 +100,14 @@ TEST_CASE("modern camera: the original's projection at 640 x 480, the vertical f
     // No projection: a corners' distance of 0, a side of 0.
     scene::ViewCamera flat = view;
     flat.corners.distance = 0;
+    // The axis slid (the menu's scene): each point of the picture so many pixels to the right, nothing else.
+    modern::ModernCamera slid;
+    REQUIRE(slid.place(view, modern::CameraTarget{1280, 720, modern::kFieldOfViewOriginal, 200.0f}));
+    CHECK(slid.centreX == wide.centreX + 200.0f);
+    CHECK(slid.centreY == wide.centreY);
+    CHECK(closeTo(slid.tangentX(700.0f), wide.tangentX(500.0f), 1e-6f));
+    CHECK(closeTo(slid.tangentY(100.0f), wide.tangentY(100.0f), 1e-6f));
+
     CHECK_FALSE(camera.place(flat, modern::CameraTarget{}));
     CHECK_FALSE(camera.place(view, modern::CameraTarget{0, 480, 0}));
 }

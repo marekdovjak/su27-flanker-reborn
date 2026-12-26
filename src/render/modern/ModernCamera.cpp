@@ -106,6 +106,7 @@ bool ModernCamera::place(const scene::ViewCamera& view, const CameraTarget& targ
         centreX = static_cast<float>(target.width) * 0.5f;
         centreY = static_cast<float>(target.height) * 0.5f;
     }
+    centreX += target.axis;
 
     position = view.pose.position;
     fraction = Vec3{};

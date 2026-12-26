@@ -51,8 +51,8 @@ struct StartPlan
 };
 
 // Whether a person sits at this start, to be asked and told: no option says what runs (a script's or a test's start),
-// or the answers come from a file (--dialog-answers); never with the dialogs off (REBORN_NO_DIALOGS). Read from the
-// raw arguments, so that it is known for a wrong command line too.
+// or the answers come from a file (--dialog-answers, --menu-script); never with the dialogs off (REBORN_NO_DIALOGS).
+// Read from the raw arguments, so that it is known for a wrong command line too.
 bool attendedStart(std::span<const char* const> arguments, bool dialogsOff);
 
 StartPlan planStart(const StartFacts& facts);

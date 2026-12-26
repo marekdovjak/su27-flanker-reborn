@@ -14,7 +14,7 @@ bool attendedStart(std::span<const char* const> arguments, bool dialogsOff)
     bool named = false;
     for (const std::string_view argument : arguments)
     {
-        if (argument == "--dialog-answers")
+        if (argument == "--dialog-answers" || argument == "--menu-script")
         {
             return true;
         }

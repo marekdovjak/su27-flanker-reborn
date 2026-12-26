@@ -7,10 +7,10 @@
 #define DOCTEST_CONFIG_IMPLEMENT
 #include <doctest/doctest.h>
 
+#include "gl/GlTestContext.h"
 #include "platform/Platform.h"
 #include "render/gl/Gl.h"
 #include "render/gl/MeshParts.h"
-#include "gl/GlTestContext.h"
 
 #include <array>
 #include <cstdio>
@@ -29,6 +29,7 @@ using gl::GLuint64;
 namespace
 {
 gl::Functions* context = nullptr; // the hidden window's functions; null in the cases that need none
+platform::Window* testWindow = nullptr;
 } // namespace
 
 // The hidden window's functions for the other files' cases (tests/gl/GlTestContext.h); null without.
@@ -37,10 +38,15 @@ gl::Functions* glTestContext()
     return context;
 }
 
+platform::Window* glTestWindow()
+{
+    return testWindow;
+}
+
 namespace
 {
-bool optionalFeatures = true;     // --no-optional: loaded without the optional features
-constexpr int kSize = 64;         // the target's width and height
+bool optionalFeatures = true; // --no-optional: loaded without the optional features
+constexpr int kSize = 64;     // the target's width and height
 
 struct Rgba
 {
@@ -1002,9 +1008,11 @@ int reborn::platform::programMain(int argc, char** argv)
             return 1;
         }
         context = &functions;
+        testWindow = &window;
         optionalFeatures = optional;
         result = tests.run();
         context = nullptr;
+        testWindow = nullptr;
         window.close();
     }
     platform::stopVideo();

@@ -1,0 +1,143 @@
+# The original's mission editor
+
+## Overview
+
+What `SU27.EXE`, the original's shell and mission editor, does with a mission: what it reads, checks, fills in and
+saves, and where its tables lie in the player's own file. It is what the mission editor of this program
+(`mission-editor.md`) has to agree with. State: read from the program (2026-12-26) and
+compared with the 221 missions of the game folder; the editor itself was not run. **Read** unless marked; "compared"
+means that every mission of the folder agrees.
+
+## Scope
+
+Owns: the original editor's behaviour and its tables. Does not own: the file's format (`mission.md`), what the
+simulation does with a record (`sim.md`), the menu (`menu.md`), this program's own editor (`mission-editor.md`).
+
+## Key Files
+
+None yet.
+
+## What it opens and saves
+
+- **Opened**: `FM10`, `FM11`, `FM12` and `FM15`, with the extra head or without one, and a recorded network game.
+  Record types it knows: 1, 2, 8, 10, `0xC`, `0x15`, `0x16`; any other is walked past and so **lost at the next save**.
+- **Saved**: always `FM15`, whatever was opened, with a head of `0x27` bytes; so every flight group gets its starting
+  waypoint, 1 for a group of an older file. A track opened keeps its version and its step records behind the mission.
+- 218 of the 221 missions are `FM10` and three `FM15` (compared): most were made by an earlier version of the editor.
+- **The seed** (`+0x06`) is saved as 0 for a mission; only a track keeps its own.
+- **The head's unread bytes** are the editor's: where its map stood, the mission's class and the password
+  (`mission.md` "The head").
+- **Not saved**: a group without waypoints, and one with a single waypoint unless its task is the ground alert, whose
+  group then has just the one.
+- A record's flag 2 marks what is selected on the map; it is taken off before saving.
+
+## The class and the password
+
+The mission's class (the head's `+0x0B`) is 0 not classified, 1 training, 2 a pilot's, 3 a squadron leader's, 4 a
+general's. A class above 0 is given with a password of up to 8 characters, and decides what whoever opens the mission
+may see and change: a set of permissions for each class (32-bit masks at `0x458530`). Classifying marks records with
+the flag `0x10`: everything of the other sides; of the player's own side everything but, for class 3, the group with
+the player, and for class 4, the groups and units. What the flag then hides or locks on the screen was not followed.
+The password lies in the head scrambled, its length before it; the right one makes the mission unclassified again and
+clears both. **It protects nothing**: the records are plain. An editor that keeps the head's bytes keeps the class and
+the password.
+
+## The map
+
+- Drawn by the same kind of 3D drawing as the simulator's: a perspective camera looking straight down. Its place is
+  three numbers, north, height and east (saved in the head, `mission.md`); the height, from 100 m to 500 km, is what
+  the zoom changes.
+- **The field of view**: half the width is 0x4000 at a distance of 0x7AE9, so about 55° across the width (the map F10
+  in the flight has 90°).
+- **The ground** is drawn with its shading; the map's objects only while the camera is below 10 km. Above that the
+  ground's picture is kept and drawn again only when the view changes.
+- **The point under the pointer** is where the ray from the camera meets the height 0; the ground's height is not
+  asked for, so over hills it is beside what is seen there.
+
+## The aircraft types
+
+40 pointers at `0x45C670`: the 14 types in the order of the simulation's table (`data.md`), then the Su-27 again for
+the numbers `0xE` to `0x27`. Addresses are the program's (its image starts at `0x400000`). A type:
+
+| Offset | Size | What |
+|---|---|---|
+| `+0x00` | up to 12 | the name |
+| `+0x0C`, `+0x0E`, `+0x10` | 2 each | the lowest, the usual and the highest speed, in m/s |
+| `+0x12` | 2 | the highest speed for its height, against the speed of sound (1024 = 1; the scale a **guess**) |
+| `+0x14`, `+0x16`, `+0x18` | 2 each | the lowest, the usual and the highest height, in m |
+| `+0x1A` | 4 | the empty weight in kg (a **guess** by its use in the sum of the weights) |
+| `+0x1E` | 4 | the full fuel in kg |
+| `+0x22` | 4 | the range in km |
+| `+0x26` | 2 | the tasks it can be given, a bit each |
+| `+0x28` | 4 | the address of its loads |
+
+## The tasks
+
+A flight group's task (`+0x05` of its record), by its number: 0 none, 1 escort, 2 combat air patrol, 3 intercept,
+4 ground alert, 5 close air support, 6 fighter sweep, 7 ground attack, 8 against radars, 9 a point target, 10 against
+ships, 11 AWACS, 12 against a runway, 13 reconnaissance. Every group has a task its type allows (compared).
+
+## The loads and the fuel
+
+- **By whole loads only.** A type has a list of loads (`0x48` bytes each, an empty name ends it): the name (`+0x00`,
+  up to 20), the tasks it is for (`+0x14`, 16 bits, a bit each), 12 values (`+0x18`, 32 bits each). They are the
+  group's **extra values**: the low 16 bits how many, the high 16 which weapon; a value for each station, 0 an empty
+  one, the zeros at the end not written. The player chooses among the loads of the group's task.
+- 2,304 of the 2,320 groups have a load of their task to the last value (compared). Of the other 16, 14 have no extra
+  values at all and 2 a load that is in no list: the original keeps such a group's own values as they were
+  read. So does an editor that must not lose a load: **the values stay the file's until the player picks a load**.
+- **The weapons' names** are at `0x451CA0`, `0x14` bytes each by the weapon's number: the name (16 characters), the
+  weight in kg (`+0x10`), the kind's flags (`+0x12`).
+- **The fuel** is chosen in tenths of the full fuel, 2 to 10 (a new group 5), and written in kg into the group's
+  `+0x0C` (32 bits): every group of the folder holds such a tenth (compared).
+
+## The skills
+
+Four bytes from the group's `+0x08`, one for each aircraft: 0 to 3 from the lowest to the highest, 4 the player (only
+the first aircraft of a Su-27's group, one in a mission), 5 a player of the network game. A new group's are 1.
+
+## The route
+
+The kinds of a waypoint (`WaypointRecord::kind`): 0 a turn, 1 take-off, 2 landing, 3 bombs, 4 a missile at a ground
+target, 5 a missile at a ship, 6 rockets, 7 a loop's beginning, 8 its end, 9 the wingmen on, 10 the wingmen off, 11 the
+height locked, 12 unlocked. What it puts right at each change and before saving:
+
+- Take-off only as the first point, landing only as the last; elsewhere they become turns. Any other kind at the first
+  point becomes a turn.
+- **Take-off and landing** go to the nearest of six airfields, height and speed 0.
+- **Another point**: a height up to 10 m with a speed below 10 m/s gets the type's usual height and speed; else the
+  height is held between the type's lowest and highest and the speed between its lowest and the highest for the height.
+  Heights are written in 1/32 m.
+- **The starting waypoint** is held between 1 and the last.
+- **The time of arrival** is not in the file, only shown: the mission's clock and the group's start, each leg's length
+  over its speed (300 m/s for a speed below 190), 960 s for a take-off and 3,840 for a landing in the clock's steps of
+  1/16 s (60 and 240 s; the units of the legs' share were not followed).
+
+## The target marks
+
+Record `0xC`: a place on the ground (its height 0) and a mode chosen as it is placed: a target to attack or one to
+defend. 0 is to attack, 1 to defend: the order of the editor's names, and what the simulation does with it
+(`mission.md`), agree.
+
+## The weather
+
+The player sets the temperature, the pressure, the wind high and low with its speed and direction, the turbulence and
+the clouds; the editor keeps those in the record's bytes that the simulation does not read (`mission.md` "The
+weather's own numbers") and works out what it reads. The formulas give the same numbers in all 74 weather records
+(compared). A mission has one weather record at most: setting it takes the old one away (compared: 74 missions have one, 147
+none).
+
+## Limits and messages
+
+- A route has at most 32 waypoints: a further one is not added, with no message.
+- The messages found in its data speak only of files it cannot open, read or write, of the password, and of the
+  joystick and the display. None speaks of a faulty mission: it puts such a one right without a word (above) or leaves
+  it so. Texts in its resources were not looked through.
+
+## Not known yet
+
+- Whether it limits the number of groups and objects.
+- Whether a mission saved by this program opens in it the same: needs a run of the original (the plan's step 12).
+- The ground units' list (the folder's missions have 29 unit types and 59 kinds of other objects) and what the flags 4
+  and 8 mean, set in every unit of the folder.
+- How the failures' dialog fills its record.

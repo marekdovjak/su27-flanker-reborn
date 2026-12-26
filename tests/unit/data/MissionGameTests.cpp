@@ -4,11 +4,14 @@
 // (.claude/docs/mission.md "Tests").
 #define _CRT_SECURE_NO_WARNINGS // std::fopen, as the other platforms have it
 #include "data/Mission.h"
+#include "data/MissionSummary.h"
+#include "data/MissionWriter.h"
 #include "data/Trace.h"
 #include "data/TrackSteps.h"
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <filesystem>
 #include <optional>
@@ -312,4 +315,124 @@ TEST_CASE("mission (game): the live flights' missions flown")
         }
         CHECK(groups >= 1);
     }
+}
+
+namespace
+{
+class VectorSink final : public TraceSink
+{
+public:
+    bool write(std::span<const uint8_t> more) override
+    {
+        bytes.insert(bytes.end(), more.begin(), more.end());
+        return true;
+    }
+    std::vector<uint8_t> bytes;
+};
+
+bool sameBytes(std::span<const uint8_t> a, std::span<const uint8_t> b)
+{
+    return std::equal(a.begin(), a.end(), b.begin(), b.end());
+}
+} // namespace
+
+TEST_CASE("mission (game): every mission written from its structures is its file, byte for byte")
+{
+    if (kGameDir == nullptr)
+    {
+        MESSAGE("REBORN_GAME_DIR not given: the game's missions are not written");
+        return;
+    }
+    size_t same = 0;
+    size_t damaged = 0;
+    size_t tails = 0;
+    for (const std::filesystem::path& path : gameFiles(".MIS"))
+    {
+        INFO(path.string());
+        const std::optional<std::vector<uint8_t>> bytes = readFile(path);
+        REQUIRE(bytes.has_value());
+        Mission mission;
+        REQUIRE(mission.open(*bytes, MissionStart::Play) == MissionError::None);
+        if (mission.recordsEnd() == MissionRecordsEnd::PastEnd)
+        {
+            ++damaged;
+            continue;
+        }
+        VectorSink sink;
+        MissionWriter writer(sink);
+        writeMission(writer, mission, mission.version());
+        CHECK(writer.ok());
+        sink.bytes.insert(sink.bytes.end(), mission.afterRecords().begin(), mission.afterRecords().end());
+        CHECK(sink.bytes == *bytes);
+        same += sink.bytes == *bytes ? 1 : 0;
+        tails += mission.afterRecords().empty() ? 0 : 1;
+
+        // Opened to be flown and written as FM15: the flight reads the same of the copy as of the file.
+        Mission flown;
+        REQUIRE(flown.open(*bytes, MissionStart::Fly) == MissionError::None);
+        VectorSink copySink;
+        MissionWriter copyWriter(copySink);
+        writeMission(copyWriter, flown, MissionVersion::FM15);
+        CHECK(copyWriter.ok());
+        Mission copy;
+        REQUIRE(copy.open(copySink.bytes, MissionStart::Fly) == MissionError::None);
+        CHECK(copy.recordCount() == flown.recordCount());
+        MissionRecordCursor a = flown.records();
+        MissionRecordCursor b = copy.records();
+        MissionRecord one;
+        MissionRecord other;
+        while (a.next(one) && b.next(other))
+        {
+            CHECK(one.type == other.type);
+            CHECK(sameBytes(one.body, other.body));
+        }
+    }
+    CHECK(same >= 52);
+    MESSAGE(same, " missions the same byte for byte, ", tails, " of them with something behind their records; ",
+            damaged, " damaged, not written");
+}
+
+TEST_CASE("mission (game): the summary of every mission and track, the four damaged ones named")
+{
+    if (kGameDir == nullptr)
+    {
+        MESSAGE("REBORN_GAME_DIR not given: the game's missions are not read");
+        return;
+    }
+    size_t damaged = 0;
+    size_t untitled = 0;
+    size_t nobody = 0;
+    size_t missions = 0;
+    for (const std::filesystem::path& path : gameFiles(".MIS"))
+    {
+        INFO(path.string());
+        const std::optional<std::vector<uint8_t>> bytes = readFile(path);
+        REQUIRE(bytes.has_value());
+        const MissionSummary summary = summariseMission(*bytes, MissionFileKind::Mission);
+        const std::string name = upper(path.stem().string());
+        const bool known = upper(path.parent_path().filename().string()) == "HMASP" &&
+                           (name == "MISSION4" || name == "MISSION5" || name == "POWERUP" || name == "WARMUP");
+        CHECK(summary.sound() == !known);
+        CHECK((summary.state == MissionSummary::State::RecordsLost) == known);
+        damaged += known ? 1 : 0;
+        untitled += summary.title().empty() ? 1 : 0;
+        nobody += summary.sound() && summary.playerAircraft == 0 ? 1 : 0;
+        ++missions;
+    }
+    CHECK((damaged == 0 || damaged == 4)); // a folder without the added missions has none
+    size_t tracks = 0;
+    uint32_t longest = 0;
+    for (const std::filesystem::path& path : gameFiles(".TRK"))
+    {
+        INFO(path.string());
+        const std::optional<std::vector<uint8_t>> bytes = readFile(path);
+        REQUIRE(bytes.has_value());
+        const MissionSummary summary = summariseMission(*bytes, MissionFileKind::Track);
+        CHECK(summary.sound());
+        CHECK(summary.trackSteps > 0);
+        longest = summary.trackSteps > longest ? summary.trackSteps : longest;
+        ++tracks;
+    }
+    MESSAGE(missions, " missions: ", damaged, " damaged, ", untitled, " without a title, ", nobody,
+            " in which nobody is the player; ", tracks, " tracks, the longest ", longest / 16, " s");
 }

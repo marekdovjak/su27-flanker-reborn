@@ -330,7 +330,8 @@ What the systems do:
   a failure again) for longer runs.
 - `tests/tools/NetworkFlights.cmake` (`app-window-network`, with the game): two programs, the host at 127.0.0.1 and one
   who joins at 127.0.0.2 (on a Mac, which has 127.0.0.1 alone, at the same address), both hidden: the one leaves and the host flies on; the host leaves and the other is told and
-  ends; both flights recorded, each track played without a window to its end.
+  ends; both flights recorded, each track played without a window to its end. Then once more
+  from two menus: the mission chosen, the address typed, both back on the menu's page.
 - `tests/unit/fsimcode/NetworkOriginalTests.cpp` (Windows x86, with the game): the states of every class (an aircraft, the
   ground units, a shell, a falling and a guided weapon, an effect, the ejection seat) written and read, whole and in
   parts, by the original's routines and by this code: the same bytes, the same fields, the same types refused; an
