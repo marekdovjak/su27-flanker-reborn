@@ -286,6 +286,12 @@ flies them and comes back to the editor; the original opens and flies what was s
     frame times of the menu and the editor; `README.md` and the page with pictures of the editor (Marek, for the next
     release), the packages' texts and `CLAUDE.md`; the docs read against
     the code.
+20. **The map's own objects on the editor's map** (Marek, 2026-12-26): the houses, trees, masts, hangars and bridges the
+    flight shows, seen from above when the map is near; the original's editor draws them below a height of 10 km
+    (`editor.md` "The map"). Under the mission's marks, never in the way of a tap. *Files*: `src/render/map/`,
+    `src/app/EditorWindow.*`, the modern renderer's models used, not changed. *Check*: an object of the map at the same
+    place in the editor and in the flight; pictures of an airfield and a town at three heights, on a PC and at the
+    iPad's size; the frame's time with a town in view, on the iPad too.
 
 ## The rules of every step
 

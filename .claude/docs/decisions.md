@@ -112,6 +112,7 @@ None.
 | 2026-12-26 | **0.4.0 with the whole mission editor** (Marek, after trying it), its two pictures in the readme and on the page. The picture in the menu before its live scene has only the outline of the scene's land: no aircraft, no runway, its own colours. |
 | 2026-12-26 | **The readme, the page and the release say that everything is compatible with the original both ways** (Marek). Checked with the original first: the missions of the editor (`editor.md`), the recordings (`verification.md` "Our own flights as tracks"), the network game (`network.md` "With the original"). A change of a file or of the protocol keeps that true. |
 | 2026-12-26 | **Games on the home network are found, not typed** (Marek's idea): the page NETWORK GAME lists the hosts, a press joins; the address stays for an original and another network (`network.md` "Finding a game"). Two players who start from one runway stand beside each other. |
+| 2026-12-26 | **The editor's map shows the map's own objects when it is near** (Marek: houses, trees, masts, as in the flight): `m9-editor-plan.md` step 20, before the rest of M9. |
 
 ## Waiting for Marek
 
