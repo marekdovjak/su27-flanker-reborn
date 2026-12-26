@@ -49,7 +49,7 @@ _LIT(KPlayerFile, "E:\\Data\\Su27FlankerReborn\\player.txt");
 _LIT(KTracks, "E:\\Data\\Su27FlankerReborn\\Game\\MISSION\\*.TRK");
 _LIT(KLogFile, "E:\\Data\\Su27FlankerReborn\\User\\reborn-player-" REBORN_PLAYER_TAG ".txt");
 _LIT(KThreadName, "reborn-player-flight");
-_LIT(KCaption, "Reborn player " REBORN_PLAYER_TAG);
+_LIT(KCaption, "Su-27 Flanker Reborn");
 const TInt kStack = 256 * 1024;
 const TInt kHeapMax = 64 * 1024 * 1024;
 const TInt kLogSize = 64 * 1024;

@@ -45,7 +45,7 @@ finger release 40 50
 finger press 40 300
 finger release 40 60
 step capture throttle
-step wait 20
+step wait 14 # (at 20 a slow emulator ran past the runway's end)
 finger press 556 304
 step wait 9
 step capture climb
@@ -93,11 +93,12 @@ if [ -s "$out/live.trace.head" ] && [ -s "$out/live.trace" ]; then
     cat "$out/live.trace.head" "$out/live.trace" > "$out/phone.trace"
     timeout 120 "$headless" --game "$game" --mission T_FTOFF.MIS --seed 1234 --split 0 --controls-from "$out/phone.trace" \
         --trace "$out/pc.trace" > "$out/pc.log" 2>&1 || { echo "$tag flight: the PC's flight failed (pc.log)" >&2; status=1; }
-    # What the fingers did, by the flight's last step: the gun's 150 rounds begun.
+    # What the fingers did, by the flight's last step: the gun's 150 rounds begun (0: destroyed).
     last="$(sed -n 's/^player\.trace=\([0-9]*\) steps$/\1/p' "$report")"
     rounds="$(timeout 60 "$diff" --dump "$out/phone.trace" --steps "$((${last:-1} - 1))" | sed -n 's/.* fc\.rounds=\([0-9]*\).*/\1/p' | head -1)"
     echo "$tag flight: rounds left: ${rounds:-?}"
-    [ -n "$rounds" ] && [ "$rounds" -lt 150 ] || { echo "$tag flight: the gun did not fire" >&2; status=1; }
+    [ -n "$rounds" ] && [ "$rounds" -gt 0 ] && [ "$rounds" -lt 150 ] ||
+        { echo "$tag flight: the gun did not fire, or the aircraft was lost" >&2; status=1; }
     timeout 120 "$diff" "$out/phone.trace" "$out/pc.trace" | sed "s/^/$tag flight: the phone and the PC: /" || status=1
 else
     echo "$tag flight: no trace" >&2

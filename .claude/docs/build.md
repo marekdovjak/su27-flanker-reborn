@@ -435,6 +435,12 @@ the single PNGs). The files are committed, a build only takes them:
 | macOS | `src/app/macos/reborn.icns`, on Apple's grid with its shadow | copied into the bundle's `Resources`, `CFBundleIconFile` |
 | iPadOS, iOS | `src/app/ios/Assets.xcassets`, a full square without transparency, a second one for the dark look | Xcode's `actool` after the link, `CFBundleIcons` |
 
+| Symbian | `tools/symbian/player/icon.svg`, rounded corners | `symbian package` puts it into a MIF beside the program (`symbian.toml` `icon`); compiler B's package only |
+
+Symbian takes a vector drawing, so the generator traces the model's picture: 22 shades, each region a path of one
+colour with a thin line of its own round it, over the whole outline, the sky in 32 bands; no gradients and no pictures,
+which not every SVG Tiny player draws.
+
 The system cuts the corners of the iPad's: the aircraft keeps so far from them that its nose stays whole.
 
 ## The application on the Mac

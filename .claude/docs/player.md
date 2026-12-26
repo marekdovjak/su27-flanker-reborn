@@ -35,7 +35,7 @@ the window server's ways and the budgets (`architecture.md` "A window with EGL a
 - `tools/symbian/touch/` — a program of its own that shows and logs the fingers and keys a phone tells ("The fingers'
   test").
 - `tools/symbian/player/CMakeLists.txt`, `tools/symbian/player/symbian.toml` — compiler B's target and package (UID
-  0xE527000F); compiler A's build is in `tests/symbian/build-gcc14.cmd` (UID 0xE527000E).
+  0xE527000F), on the phone "Su-27 Flanker Reborn" with the icon `icon.svg` (`build.md` "The icon"); compiler A's build is in `tests/symbian/build-gcc14.cmd` (UID 0xE527000E).
 - `tools/symbian/player/run-player.sh` — the check in EKA2L1: the pictures against the PC's, the pace, the back key.
 - `tools/symbian/player/compare-screen.py` — a captured screen against the PC's frame of the same step, scaled the
   same way.
@@ -172,10 +172,13 @@ a picture that could not be scaled into the window.
 (`REBORN_EMU_GESTURES` of `run-in-emulator.sh`): the throttle to the afterburner, the stick pulled, the gear, the outside
 view and back, the gun, the menu's END FLIGHT, the screen captured on the way; then `reborn-headless` replays the phone's
 trace from its controls and `trace-diff` must find every step the same. It fails when the emulator took a gesture not at
-all or the gun's rounds are whole at the end. Checked on 2026-12-26 (B's build): 1167 steps, 1048779 values the same; the
-phones wait for their first flight. EKA2L1 0.1.0's control socket gives one finger, no
+all, the gun's rounds are whole at the end or the aircraft was lost. EKA2L1 0.1.0's control socket gives one finger, no
 moves (a finger let go at another place went there) and no keys: two fingers and the keyboard are checked by the unit
 tests and on the phones.
+
+**Verified** 2026-12-26 with B's build: in EKA2L1 1060 steps, 851360 values the same as the PC's; on the E7 a take-off
+flown by a person's fingers, 31 touches, two at once, 1531 steps at 15.9 a second and about 7 pictures a second, 613931
+values the same as the PC's replay of its trace. Not tried yet: the E7's keyboard, the gun on the phone, the 808.
 
 ### The tests
 
@@ -191,4 +194,4 @@ headless byte for byte.
 bar for each one down at once, and logs what the phone tells to `User\reborn-touch-clang.txt`: the fingers the device
 promises (`touch.device=`), each finger's number, place and event, each key's scan code, character and modifiers,
 `touch.most_at_once=`. It ends by the red or the menu key, else after three minutes. In EKA2L1 with the E7's firmware the
-device promises 8 fingers; whether the E7 and the 808 tell two at once is for the phones to say (**planned**).
+device promises 8 fingers. The E7 tells two at once (**verified** in the player, 2026-12-26); the 808 is not tried yet.
