@@ -51,8 +51,9 @@ public:
     // An event the page's elements do not take: the right button, a second finger, the keys with Ctrl. True: it is
     // done with. `cancel`: what one finger began is off.
     bool event(const platform::Event& event, const ui::Ui& ui, bool& cancel);
-    // The ground into the bound framebuffer, which has a depth.
-    void draw(const render::gl::Functions& gl, const ui::Ui& ui, int32_t width, int32_t height);
+    // The ground and the map's objects into the bound framebuffer, which has a depth. `whole`: every object at once,
+    // else a part of those that are new in the view, the rest with the next pictures.
+    void draw(const render::gl::Functions& gl, const ui::Ui& ui, int32_t width, int32_t height, bool whole = false);
     // Whether there is something new to draw; the work is written when it rests.
     bool refresh(uint64_t now);
     // It is put aside (the system may end the program): the work is written now.

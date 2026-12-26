@@ -735,7 +735,7 @@ private:
     {
         if (editing_)
         {
-            editor_->draw(display_.gl, *ui_, width, height);
+            editor_->draw(display_.gl, *ui_, width, height, whole);
         }
         else
         {
