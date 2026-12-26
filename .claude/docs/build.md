@@ -581,6 +581,10 @@ and SDL's source, which it takes from the desktop's build folder.
   whole game with the device nearly full, a copy given up, the application ended in the middle of a copy (what it left
   gone at the next start, with the game brought by the cable meanwhile too), then the whole copy, its files compared by
   their MD5. It removes the game from the application's folder first, so it is for the emulator. About two and a half minutes.
+- **The menu's check**: `app.sh check-menu` flies a mission from the list by a finger, opens the flight's menu by "back"
+  and ends the flight there, goes "back" to the missions, opens the keyboard over the search and closes it by "back", goes to the first page, puts the program aside and switches the display off (it
+  must rest: under a tenth of a processor), then flies by CONTINUE. On the virtual tablet alone, as the pictures' part
+  of `check`, and after it. About a minute with the processor drawing.
 - **The fingers' check**: `app.sh check-touch <the game folder>` takes off by scripted fingers on the device's own
   layout and replays the trace headless on Windows: the same (`touch.md` "The tests"). After `check`, which puts the
   game there. About two minutes with the processor drawing.

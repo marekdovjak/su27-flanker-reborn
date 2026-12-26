@@ -15,6 +15,8 @@
 #                                                     taps in the emulator: a folder without the game, another version,
 #                                                     a full device, a copy given up, the application ended in the
 #                                                     middle of one, then the whole one
+#   tools/android/app.sh check-menu [FOLDER]          the menu by a finger on the virtual tablet: a mission flown from the
+#                                                     list, "back" on every page, put aside, the display off (after check)
 #   tools/android/app.sh check-touch GAME_FOLDER [FOLDER]   a take-off by scripted fingers on the device's own layout, its
 #                                                     trace replayed headless on Windows the same (after check, which
 #                                                     puts the game there)
@@ -147,6 +149,74 @@ check() {
     echo "the application flies, takes \"back\" and came back $times times: $out"
 }
 
+# The processor's hundredths of a second the application takes in three seconds.
+work_of() {
+    local at='sed "s/.*) //" /proc/'$1/stat
+    device shell "a=\$($at | awk '{ print \$12 + \$13 }'); sleep 3; b=\$($at | awk '{ print \$12 + \$13 }'); echo \$((b - a))" | tr -d '\r'
+}
+
+keyboard() { device shell dumpsys input_method | grep -q "mInputShown=$1"; }
+
+check_menu() {
+    local out=${1:-$work/check} process away
+    device shell wm size | grep -q 'size: 1600x2560\|size: 2560x1600' || fail "the buttons' places are the virtual tablet's"
+    device shell "[ -e /sdcard/Android/data/$name/files/Game ]" || fail "no game there: check puts it there"
+    mkdir -p "$out"
+    start
+    until_ 60 said "live background: seen" 1 || fail "no menu"
+    process=$(running)
+    device exec-out screencap -p > "$out/menu.png"
+    device shell input tap 640 640 # MISSIONS
+    sleep 2
+    device shell input tap 700 815 # the fifth line
+    sleep 2
+    device exec-out screencap -p > "$out/missions.png"
+    device shell input tap 2017 1386 # FLY
+    until_ 60 said "The sound: " 1 || fail "FLY does not fly"
+    sleep 4
+    device shell input keyevent BACK
+    sleep 2
+    device shell input tap 265 225 # END FLIGHT, on the menu "back" has opened
+    until_ 20 said "Flew " 1 || fail "\"back\" does not open the flight's menu"
+    sleep 2
+    device shell input keyevent BACK # to the missions
+    sleep 1.5
+    device shell input tap 2080 90 # the search
+    until_ 10 keyboard true || fail "no keyboard for the search"
+    device shell input keyevent BACK
+    until_ 10 keyboard false || fail "\"back\" does not close the keyboard"
+    sleep 1
+    keyboard false || fail "the keyboard closed comes again"
+    device exec-out screencap -p > "$out/missions-back.png"
+    for _ in 1 2; do # the first page, nothing
+        device shell input keyevent BACK
+        sleep 2
+    done
+    for away in HOME SLEEP; do
+        device shell input keyevent "$away"
+        sleep 1.5
+        [ "$(work_of "$process")" -lt 30 ] || fail "the menu works while nobody sees it ($away)"
+        device shell input keyevent WAKEUP
+        device shell wm dismiss-keyguard
+        device shell am start -W -n "$name/.FlankerActivity" > /dev/null
+        sleep 1.5
+        [ "$(running)" = "$process" ] || fail "called back after $away: another process"
+    done
+    device exec-out screencap -p > "$out/menu-back.png"
+    device shell input tap 640 450 # CONTINUE
+    until_ 60 said "The sound: " 2 || fail "CONTINUE does not fly after the return"
+    sleep 4
+    device shell input keyevent BACK
+    sleep 2
+    device shell input tap 265 225
+    until_ 20 said "Flew " 2 || fail "the second flight does not end"
+    device logcat -d -s SDL/APP | tr -d '\r' | sed -n 's/.*: \(Flew .*\)/\1/p'
+    [ "$(device logcat -d -s SDL/APP | tr -d '\r' | sed -n 's/.*: Flew \([^:]*\):.*/\1/p' | sort -u | wc -l)" = 1 ] \
+        || fail "CONTINUE flies another mission"
+    device shell am force-stop "$name"
+    echo "the menu flies a mission, takes \"back\", rests while nobody sees it and goes on after: $out"
+}
+
 check_touch() {
     local game=${1:?the game\'s folder} out=${2:-$work/check} files=/sdcard/Android/data/$name/files build=build/windows-msvc-x64
     local reborn=$build/src/app/Release/reborn.exe diff mission=T_FTOFF.MIS
@@ -252,11 +322,12 @@ check_copy() {
 case "${1:-}" in
 check) shift; check "$@" ;;
 check-copy) shift; check_copy "$@" ;;
+check-menu) shift; check_menu "$@" ;;
 check-touch) shift; check_touch "$@" ;;
 build) shift; build "$@" ;;
 install) device install -r "$package" ;;
 start) shift; start "$@" ;;
 stop) device shell am force-stop "$name" ;;
 log) device logcat -d -v time SDL:V SDL/APP:V AndroidRuntime:E DEBUG:E libc:E ActivityManager:W libEGL:W '*:S' | tr -d '\r' ;;
-*) echo "build, install, start, log, stop, check, check-copy or check-touch" >&2; exit 2 ;;
+*) echo "build, install, start, log, stop, check, check-copy, check-menu or check-touch" >&2; exit 2 ;;
 esac

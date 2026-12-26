@@ -671,19 +671,33 @@ private:
     {
         ui::Box place;
         float caret = 0.0f;
-        if (ui_->typing(place, caret))
+        const bool typing = ui_->typing(place, caret);
+        if (typing && fieldOpen_ && !window.textStarted())
+        {
+            // The person closed the system's keyboard (Android's "back", the iPad's key for it): with the field
+            // still typed into it would come again at once.
+            ui_->leaveField();
+            fieldOpen_ = false;
+            dirty_ = true;
+        }
+        else if (typing)
         {
             if (!window.textStarted() || !(place == fieldPlace_) || caret != fieldCaret_)
             {
-                window.startText({ui_->typingLines() ? platform::TextKind::Lines : platform::TextKind::Line, place.x,
-                                  place.y, place.w, place.h, caret});
+                fieldOpen_ =
+                    window.startText({ui_->typingLines() ? platform::TextKind::Lines : platform::TextKind::Line,
+                                      place.x, place.y, place.w, place.h, caret});
                 fieldPlace_ = place;
                 fieldCaret_ = caret;
             }
         }
-        else if (window.textStarted())
+        else
         {
-            window.stopText();
+            fieldOpen_ = false;
+            if (window.textStarted())
+            {
+                window.stopText();
+            }
         }
         const std::string_view copied = ui_->takeCopied();
         if (!copied.empty())
@@ -1155,6 +1169,7 @@ private:
     PadRepeat padRepeat_;
     ui::Box fieldPlace_;
     float fieldCaret_ = 0.0f;
+    bool fieldOpen_ = false; // the system was asked for its keyboard and gave it
 
     std::vector<char> tried_;
     size_t triedLength_ = 0;

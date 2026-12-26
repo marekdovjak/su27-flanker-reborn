@@ -116,6 +116,8 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
   none, and the system itself keeps the window off the cut-out. At the top only a cut-out and a bar shown count
   (`FlankerActivity`'s own surface): SDL adds the zone a hidden bar is pulled down from, where a tap works as anywhere,
   and the top row would lie over the HUD's speed, heading and altitude on a phone.
+- **A keyboard connected to an Android device**: after its first key the system draws the view with its focus as chosen,
+  a grey plate over the whole picture; `FlankerActivity` switches that off for SDL's views (Android 8 on).
 - **Android's "back"** (its button or the swipe from an edge) comes as a key, `Key::Back`, with the scan code 0, so it is
   no key of the game and ends nothing by itself (`SDL_HINT_ANDROID_TRAP_BACK_BUTTON`).
 - **Typed text**: `Text` and `Edit`, only while a field is open ("Typed text").
@@ -276,7 +278,10 @@ native side starts it and asks for its state while it pumps the events:
 - What fails is told in `lastError()` in words for the person. A program put aside while it copies goes on copying, as
   long as the system lets it live; killed, it starts anew at the next choice. What a killed copy left is not looked at
   as a game (it lies a folder deeper than one is looked for) and is removed as the application starts, also when the
-  player brings the game by the cable instead.
+  player brings the game by the cable instead. No copy can run then: the process ends with its window ("Behind another
+  program"), so a new window is always a new process (tried: the task removed in the middle of a copy).
+- With the developer's option "Don't keep activities" the system ends the program as its own window for the folder
+  opens, so nothing can be chosen there: the game comes by the cable, or the option goes off.
 - No lambda in the Java part: the build tools have no stubs of them for `javac` (`build.md` "The application on
   Android").
 
@@ -298,7 +303,9 @@ at `FocusGained` (`app.md`).
 
 On Android the system takes the window's surface from a program put aside. SDL then takes the context from the thread,
 stops the sound and stands inside its event pump until the program is back; `pollEvent` gives what came before it first
-(`FocusLost`) and returns only then, so nothing is drawn without a surface. When the program is back the context is
+(`FocusLost`) and returns only then, so nothing is drawn without a surface. The same when the display is switched off.
+Measured in the menu with its live background: a whole processor while it is seen, nothing while it is not
+(`Window::seen()` is false then), and the picture goes on after the return. When the program is back the context is
 current again with everything in it. Should the system have taken the context too, SDL makes a new one, empty:
 `Window::contextRenewed()` tells it once, and the program gives back all it had made by GL, then makes it again from
 what it holds (`WindowFlight.cpp`, `MenuWindow.cpp`; the old names are nobody's in the new context as long as nothing

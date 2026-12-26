@@ -8,6 +8,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Process;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowInsets;
 
 import org.libsdl.app.SDLActivity;
@@ -22,6 +23,19 @@ public class FlankerActivity extends SDLActivity {
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         FolderCopy.removeHalf(getExternalFilesDir(null));
+        if (Build.VERSION.SDK_INT >= 26 && mLayout != null) {
+            // SDL lays an empty field of the system's over the one typed into ("Surface" says why no highlight).
+            mLayout.setOnHierarchyChangeListener(new ViewGroup.OnHierarchyChangeListener() {
+                @Override
+                public void onChildViewAdded(View parent, View child) {
+                    child.setDefaultFocusHighlightEnabled(false);
+                }
+
+                @Override
+                public void onChildViewRemoved(View parent, View child) {
+                }
+            });
+        }
     }
 
     @Override
@@ -42,6 +56,11 @@ public class FlankerActivity extends SDLActivity {
     private static final class Surface extends SDLSurface {
         Surface(Context context) {
             super(context);
+            // Once a key of a keyboard is pressed, the system draws what has its focus as chosen: a grey plate over
+            // the whole picture.
+            if (Build.VERSION.SDK_INT >= 26) {
+                setDefaultFocusHighlightEnabled(false);
+            }
         }
 
         @Override

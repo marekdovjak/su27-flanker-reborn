@@ -69,6 +69,8 @@ beside it. Typed text and the clipboard's come as `Text`, the keys as they are.
   in it at its ends; Tab and Escape leave it.
 - The system's keyboard is told the cursor's line, not the whole field, so it moves the picture only as far as needed;
   typed into by a finger, the text is scrolled so that the cursor stays in the window's upper half, and nothing moves.
+- The system's keyboard closed by the person (Android's "back", the iPad's key for it) lets the field go
+  (`Ui::leaveField`), as Escape does: a field still typed into would have the keyboard opened again.
 - PASTE asks the program for the clipboard (`takePaste`), which only it can read.
 - What is copied has room for 16,383 bytes; more is not copied, and not cut.
 - There is no undo.
