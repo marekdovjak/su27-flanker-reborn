@@ -58,10 +58,25 @@ constexpr const char* kVertex =
     "varying vec4 indices;\n" // the colour, the second, the pattern's share, 1: cut at the horizon
     "varying vec4 rows;\n"
     "varying vec4 shaded;\n"
-    "varying vec3 lamp;\n" // a glowing point's place from its middle, its light's share (0: no such point)
+    "uniform vec4 before;\n"      // the eye's way since the fade's beginning (world units); 1: a fade, 0: none
+    "uniform vec4 reachBefore;\n" // the reach then
+    "uniform float made;\n"       // how much of the region shows
+    "varying vec3 lamp;\n"        // a glowing point's place from its middle, its light's share (0: no such point)
+    "varying float part;\n"       // how much of the face shows while it comes or goes
+    "float shown(float reachNow, float reachThen, vec3 place)\n" // PictureFade.h's fadeShare
+    "{\n"
+    "    float now = reachNow - length(place) / 32.0;\n"
+    "    float then = reachThen - length(place + before.xyz) / 32.0;\n"
+    "    if ((now >= 0.0) == (then >= 0.0))\n"
+    "    {\n"
+    "        return now >= 0.0 ? 1.0 : 0.0;\n"
+    "    }\n"
+    "    return clamp(max(now, then) / abs(now - then), 0.0, 1.0);\n"
+    "}\n"
     "void main()\n"
     "{\n"
     "    lamp = vec3(0.0);\n"
+    "    part = made;\n"
     "    float kind = place.w;\n"
     "    vec3 rel = offset + place.xyz * 32.0;\n"
     "    relative = rel / 32000.0;\n"
@@ -73,6 +88,12 @@ constexpr const char* kVertex =
     "        float d = length(offset + vec3(centre.x, 0.0, centre.z) * 32.0) / 32.0;\n"
     "        float most = centre.w < 1.0 ? reach.x : (centre.w < 3.0 ? reach.y : reach.z);\n"
     "        keep = d <= most;\n"
+    "        if (before.w > 0.5)\n"
+    "        {\n"
+    "            float mostThen = centre.w < 1.0 ? reachBefore.x : (centre.w < 3.0 ? reachBefore.y : reachBefore.z);\n"
+    "            part = min(part, shown(most, mostThen, offset + vec3(centre.x, 0.0, centre.z) * 32.0));\n"
+    "            keep = part > 0.0;\n"
+    "        }\n"
     "        if (kind < 0.5)\n"
     "        {\n"
     "            keep = keep && styleDrawn[int(normalStyle.w + 0.5)] > 0.5;\n"
@@ -88,13 +109,19 @@ constexpr const char* kVertex =
     "        if (kind > 0.5 && lamps.x > 0.0)\n"
     "        {\n"
     "            float away = dot(relative, relative) * lamps.w;\n"
-    "            lamp = vec3(corner.xy, clamp((1.0 - d / most) * 5.0, 0.0, 1.0) / (1.0 + away));\n"
+    "            lamp = vec3(corner.xy, part * clamp((1.0 - d / most) * 5.0, 0.0, 1.0) / (1.0 + away));\n"
     "        }\n"
     "    }\n"
     "    else if (kind < 5.5 || kind > 6.5)\n"
     "    {\n"
     "        float d = length(offset + centre.xyz * 32.0) / 32.0;\n"
-    "        keep = d <= reach.w && (kind < 6.5 || flags.x > 0.5);\n"
+    "        keep = d <= reach.w;\n"
+    "        if (before.w > 0.5)\n"
+    "        {\n"
+    "            part = min(part, shown(reach.w, reachBefore.w, offset + centre.xyz * 32.0));\n"
+    "            keep = part > 0.0;\n"
+    "        }\n"
+    "        keep = keep && (kind < 6.5 || flags.x > 0.5);\n"
     "        bool near = flags.x > 0.5 || (d - centre.w - meshes.x < 0.0 && d <= meshes.y);\n"
     "        if (near)\n"
     "        {\n"
@@ -153,7 +180,8 @@ constexpr const char* kFragment = REBORN_FRAGMENT_PRECISION
     "varying vec4 indices;\n"
     "varying vec4 rows;\n"
     "varying vec4 shaded;\n"
-    "varying vec3 lamp;\n" REBORN_LAMP_GLOW "void main()\n"
+    "varying float part;\n"
+    "varying vec3 lamp;\n" REBORN_LAMP_GLOW REBORN_FADE_NOISE "void main()\n"
     "{\n"
     "    if (lamp.z > 0.0)\n"
     "    {\n"
@@ -170,6 +198,22 @@ constexpr const char* kFragment = REBORN_FRAGMENT_PRECISION
     "horizon.w)\n"
     "    {\n"
     "        discard;\n"
+    "    }\n"
+    "    float alpha = 1.0;\n"
+    "    if (part < 0.996)\n"
+    "    {\n"
+    // Coming or going: a mesh's face in its share of the pixels (it has depth), the ground at sea level see-through.
+    "        if (shaded.w > 0.5)\n"
+    "        {\n"
+    "            if (fadeNoise() >= part)\n"
+    "            {\n"
+    "                discard;\n"
+    "            }\n"
+    "        }\n"
+    "        else\n"
+    "        {\n"
+    "            alpha = part;\n"
+    "        }\n"
     "    }\n"
     "    vec3 c;\n"
     "    if (shaded.w > 0.5)\n"
@@ -197,7 +241,7 @@ constexpr const char* kFragment = REBORN_FRAGMENT_PRECISION
     "        float t = clamp((length(relative) - target.z) / (target.w - target.z), 0.0, 1.0);\n"
     "        c = mix(c, hazeColour, t * t * (3.0 - 2.0 * t));\n"
     "    }\n"
-    "    fragmentColour = vec4(c, 1.0);\n"
+    "    fragmentColour = vec4(c, alpha);\n"
     "}\n";
 
 #undef REBORN_FRAGMENT_PRECISION
@@ -333,6 +377,9 @@ bool ModernGround::create(const Functions& functions, char* log, size_t logSize)
     u_.sun = at("sun");
     u_.light = at("light");
     u_.lamps = at("lamps");
+    u_.before = at("before");
+    u_.reachBefore = at("reachBefore");
+    u_.made = at("made");
     u_.pixel = at("pixel");
     u_.under = at("under");
     u_.horizon = at("horizon");
@@ -568,6 +615,7 @@ void ModernGround::upload(Chunk& chunk)
     const Functions& f = *gl_;
     scene::GroundChunkBuilder& builder = scratch_->builder;
     chunk.built = true;
+    chunk.madeUs = madeUs_;
     chunk.highest = builder.highest();
     ++chunksMade_;
     const scene::GroundCounts& counts = builder.counts();
@@ -813,6 +861,7 @@ void ModernGround::prepare(const ModernCamera& camera, const scene::ViewCamera& 
 
     // A little of the building at each picture (kHeavySteps steps that read a block or upload a chunk, and with a
     // clock no more steps begun past kBuildBudgetUs); all of it before a complete one.
+    madeUs_ = fades() && !complete ? fadeNowUs_ : 0;
     uint32_t heavy = 0;
     const uint64_t buildStart = timer_ != nullptr ? timer_() : 0;
     for (uint32_t steps = 0; complete || steps < 256; ++steps)
@@ -1181,8 +1230,33 @@ void ModernGround::setUniforms(const ModernCamera& camera, const scene::FrameSna
     const float halfKm = kLampHalfLight / 32000.0f;
     f.uniform4f(u_.lamps, glowing(snapshot) ? kLampGlow * camera.pixelsY : 0.0f, radii.least, radii.most,
                 1.0f / (halfKm * halfKm));
+    const bool fading = fades();
+    const Vec3 way = fading ? fade_.moved : Vec3{};
+    f.uniform4f(u_.before, way.x, way.y, way.z, fading ? 1.0f : 0.0f);
+    if (fading)
+    {
+        // The levels' reaches go with the eye's height.
+        const scene::GroundReach then = scene::groundReach(camera.position.y - static_cast<int32_t>(fade_.moved.y));
+        const auto cappedThen = [&](size_t level)
+        {
+            const float r = m * then.metres[level];
+            return r < kMostReach ? r : kMostReach;
+        };
+        f.uniform4f(u_.reachBefore, cappedThen(0), cappedThen(2), cappedThen(4), cappedThen(2));
+    }
+    f.uniform1f(u_.made, 1.0f);
     f.uniform1i(u_.palette, 0);
     f.uniform1f(u_.under, 0.0f);
+}
+
+float ModernGround::shareOf(const Chunk& chunk) const
+{
+    if (!fades() || chunk.madeUs == 0 || fadeNowUs_ < chunk.madeUs)
+    {
+        return 1.0f;
+    }
+    const uint64_t age = fadeNowUs_ - chunk.madeUs;
+    return age >= kFadeUs ? 1.0f : static_cast<float>(age) / static_cast<float>(kFadeUs);
 }
 
 void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& snapshot, const DepthPass& pass)
@@ -1246,6 +1320,10 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
             const Chunk& chunk = *drawn_[i];
             const Vec3 offset = camera.relative(chunkCentre(chunk));
             f.uniform3f(u_.offset, offset.x, offset.y, offset.z);
+            if (fades())
+            {
+                f.uniform1f(u_.made, shareOf(chunk));
+            }
             for (size_t p = 0; p < chunk.partCount; ++p)
             {
                 if (chunk.parts[p].mesh != meshes)
@@ -1273,7 +1351,7 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
         f.drawElements(kTriangles, static_cast<GLsizei>(seaVertices_ / 4 * 6), kUnsignedShort, nullptr);
     }
     // The glowing lamps, the topmost of their region's layers, blend with what they lie on (the rest is opaque).
-    const bool blends = glowing(snapshot);
+    const bool blends = glowing(snapshot) || fades();
     if (blends)
     {
         f.enable(kBlend);
@@ -1283,6 +1361,10 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
     if (blends)
     {
         f.disable(kBlend);
+    }
+    if (fades())
+    {
+        f.uniform1f(u_.made, 1.0f); // the dots
     }
     for (size_t i = 0; i < drawnCount_; ++i)
     {
@@ -1323,6 +1405,10 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
             }
             const Vec3 offset = camera.relative(chunkCentre(*drawn_[i]));
             f.uniform3f(u_.offset, offset.x, offset.y, offset.z);
+            if (fades())
+            {
+                f.uniform1f(u_.made, shareOf(*drawn_[i]));
+            }
             attributes(contested->vertices);
             f.bindBuffer(kElementArrayBuffer, contested->indices);
             int32_t first = 0;

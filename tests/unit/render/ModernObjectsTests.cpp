@@ -626,6 +626,87 @@ TEST_CASE("modern objects: an object's model at its level, its part posed, farth
     CHECK_FALSE(objects.draws().empty());
 }
 
+TEST_CASE("modern objects: a level of detail, a mark and the reach change over a fade, their parts filling the whole")
+{
+    const SharedCase sharedCase;
+    Shared& g = shared();
+    modern::ModernObjects& objects = g.objects;
+    objects.setModels(&g.models, &g.meshes, &g.tables);
+    objects.setMap(nullptr);
+    objects.setSettings(modern::ObjectSettings{1, 1, 3});
+    // The eye `metres` before the object now, `metresThen` at the fade's beginning, 10 steps before.
+    const auto build = [&](int32_t metres, int32_t metresThen, bool farMark = false, int16_t velocity = 0)
+    {
+        place(g.snapshot, metres * 32, 0);
+        g.snapshot.objects[0].velocity.z = velocity;
+        g.snapshot.objects[0].farMark = farMark;
+        modern::Fade fade;
+        fade.on = true;
+        fade.moved = {0.0f, 0.0f, static_cast<float>(metresThen - metres) * 32.0f};
+        fade.steps = 10.0f;
+        objects.setFade(fade);
+        objects.build(g.snapshot, camera640(g.snapshot));
+    };
+    // From 720 m to 640: the level's distance from 540 to 480, the nearer level (within 500) shown a third, with its
+    // part; the far one in the rest of the pixels, without.
+    build(640, 720);
+    REQUIRE(objects.draws().size() == 3);
+    CHECK(objects.draws()[0].level == 1);
+    CHECK(objects.draws()[0].from == 0);
+    CHECK(objects.draws()[0].to == 85);
+    CHECK(objects.draws()[1].mesh != objects.draws()[0].mesh);
+    CHECK(objects.draws()[1].from == 0);
+    CHECK(objects.draws()[1].to == 85);
+    CHECK(objects.draws()[2].mesh == objects.draws()[0].mesh);
+    CHECK(objects.draws()[2].level == 0);
+    CHECK(objects.draws()[2].from == 85);
+    CHECK(objects.draws()[2].to == 255);
+    // Back from 640 to 720: the far level two thirds.
+    build(720, 640);
+    REQUIRE(objects.draws().size() == 3);
+    CHECK(objects.draws()[0].level == 0);
+    CHECK(objects.draws()[0].to == 170);
+    CHECK(objects.draws()[1].level == 1);
+    CHECK(objects.draws()[1].from == 170);
+    CHECK(objects.draws()[1].to == 255);
+    // No level between: whole.
+    build(300, 380);
+    REQUIRE(objects.draws().size() == 2);
+    CHECK(objects.draws()[0].from == 0);
+    CHECK(objects.draws()[0].to == 255);
+    // An object that flies with the eye (80 m in the 10 steps) was as near then: whole.
+    build(640, 720, false, 256);
+    REQUIRE(objects.draws().size() == 2);
+    CHECK(objects.draws()[0].level == 1);
+    CHECK(objects.draws()[0].to == 255);
+
+    // Half its draw distance, 1500 m: the model half shown, its mark the rest.
+    build(1480, 1520, true);
+    REQUIRE(objects.draws().size() == 1);
+    CHECK(objects.draws()[0].to == 128);
+    REQUIRE(objects.marks().size() == 1);
+    CHECK(objects.marks()[0].share == 128);
+    // Its draw distance: the mark going out, and gone.
+    build(3010, 2990, true);
+    CHECK(objects.draws().empty());
+    REQUIRE(objects.marks().size() == 1);
+    CHECK(objects.marks()[0].share == 128);
+    build(3010, 3010, true);
+    CHECK(objects.marks().empty());
+
+    // The flat look, and no fade: at once.
+    objects.setLook(modern::Look::Flat);
+    build(640, 720);
+    CHECK(objects.draws().size() == 2);
+    CHECK(objects.draws()[0].to == 255);
+    objects.setLook(modern::Look::Smooth);
+    place(g.snapshot, 640 * 32, 0);
+    objects.setFade(modern::Fade{});
+    objects.build(g.snapshot, camera640(g.snapshot));
+    CHECK(objects.draws().size() == 2);
+    CHECK(objects.draws()[0].to == 255);
+}
+
 TEST_CASE("modern objects: the light points at night as glowing lamps, in the smooth look and with the setting only")
 {
     const SharedCase sharedCase;

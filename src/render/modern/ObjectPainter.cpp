@@ -1,6 +1,7 @@
 #include "render/modern/ObjectPainter.h"
 
 #include "render/modern/LampGlow.h"
+#include "render/modern/PictureFade.h"
 
 #include "scene/ObjectModels.h"
 
@@ -130,11 +131,12 @@ constexpr const char* kModelVertex =
 constexpr const char* kModelFragment = REBORN_FRAGMENT_PRECISION
     "uniform sampler2D palette;\n"
     "uniform vec4 look;\n" // smooth (1) or flat (0), the target's height
+    "uniform vec2 part;\n" // while it fades: the pixels it is drawn in, by their numbers from the first up to the
+                           // second
     "varying float shade;\n"
     "varying float shade2;\n"
     "varying vec4 rows;\n"
-    "varying float share;\n"
-    "vec3 paletteAt(float i)\n"
+    "varying float share;\n" REBORN_FADE_NOISE "vec3 paletteAt(float i)\n"
     "{\n"
     "    return texture2D(palette, vec2((i + 0.5) / 256.0, 0.5)).rgb;\n"
     "}\n"
@@ -149,6 +151,14 @@ constexpr const char* kModelFragment = REBORN_FRAGMENT_PRECISION
     "}\n"
     "void main()\n"
     "{\n"
+    "    if (part.y - part.x < 0.999)\n"
+    "    {\n"
+    "        float number = fadeNoise();\n"
+    "        if (number < part.x || number >= part.y)\n"
+    "        {\n"
+    "            discard;\n"
+    "        }\n"
+    "    }\n"
     "    vec3 c = colourOf(shade);\n"
     "    float alpha = 1.0;\n"
     "    if (shade2 > -1.5)\n"
@@ -179,25 +189,28 @@ constexpr const char* kModelFragment = REBORN_FRAGMENT_PRECISION
     "    fragmentColour = vec4(c, alpha);\n"
     "}\n";
 
-// A mark: a square point of its side in the target's pixels, its frame index's colour.
+// A mark: a square point of its side in the target's pixels, its frame index's colour, its share (1 but in a fade).
 constexpr const char* kMarkAttributes[] = {"position", "info"};
 constexpr const char* kMarkVertex = "attribute vec3 position;\n"
-                                    "attribute vec2 info;\n"
+                                    "attribute vec3 info;\n"
                                     "uniform mat4 projection;\n"
                                     "varying float index;\n"
+                                    "varying float share;\n"
                                     "void main()\n"
                                     "{\n"
                                     "    gl_Position = projection * vec4(position, 1.0);\n"
                                     "    gl_PointSize = info.x;\n"
                                     "    index = info.y;\n"
+                                    "    share = info.z;\n"
                                     "}\n";
-constexpr const char* kMarkFragment = REBORN_FRAGMENT_PRECISION "uniform sampler2D palette;\n"
-                                                                "varying float index;\n"
-                                                                "void main()\n"
-                                                                "{\n"
-                                                                "    fragmentColour = texture2D(palette, "
-                                                                "vec2((floor(index + 0.5) + 0.5) / 256.0, 0.5));\n"
-                                                                "}\n";
+constexpr const char* kMarkFragment = REBORN_FRAGMENT_PRECISION
+    "uniform sampler2D palette;\n"
+    "varying float index;\n"
+    "varying float share;\n"
+    "void main()\n"
+    "{\n"
+    "    fragmentColour = vec4(texture2D(palette, vec2((floor(index + 0.5) + 0.5) / 256.0, 0.5)).rgb, share);\n"
+    "}\n";
 
 // A lamp's glow: a round point, its middle bright and a little whiter, soft to its edge; a lamp that is out (a blinking
 // one's dark colour) shows nothing.
@@ -280,7 +293,7 @@ constexpr const char* kTrailFragment =
 constexpr GLenum kProgramPointSize = 0x8642;
 // A shadow is drawn so many layers (kLayerShare) over the ground.
 constexpr float kShadowLayers = 3.0f;
-constexpr size_t kMarkFloats = 5;
+constexpr size_t kMarkFloats = 6;
 constexpr size_t kLampFloats = 6;
 constexpr size_t kTrailFloats = 8;
 
@@ -317,6 +330,7 @@ bool ObjectPainter::create(const Functions& functions, char* log, size_t logSize
     shadowMode_ = f.getUniformLocation(program_, "shadowMode");
     side_ = f.getUniformLocation(program_, "side");
     bias_ = f.getUniformLocation(program_, "bias");
+    part_ = f.getUniformLocation(program_, "part");
     lookUniform_ = f.getUniformLocation(program_, "look");
     f.useProgram(program_);
     f.uniform1i(f.getUniformLocation(program_, "palette"), 1);
@@ -476,6 +490,7 @@ void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camer
     boundBuffers_ = 0xFFFFFFFFu;
     shadowValue_ = biasValue_ = pointValue_ = -1.0f;
     sideValue_ = -2.0f;
+    partValue_ = 0xFFFFFFFFu;
     entriesFirst_ = 0xFFFFFFFFu;
     entriesCount_ = 0;
     stencilMark_ = 0;
@@ -539,7 +554,7 @@ void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camer
         }
         streamData(f, kArrayBuffer, static_cast<GLsizeiptr>(count * kMarkFloats * sizeof(float)), markVertices_.data());
         f.vertexAttribPointer(0, 3, kFloat, kFalse, kMarkFloats * sizeof(float), nullptr);
-        f.vertexAttribPointer(1, 2, kFloat, kFalse, kMarkFloats * sizeof(float), offsetPointer(3 * sizeof(float)));
+        f.vertexAttribPointer(1, 3, kFloat, kFalse, kMarkFloats * sizeof(float), offsetPointer(3 * sizeof(float)));
         f.drawArrays(kPoints, 0, static_cast<GLsizei>(count));
         count = 0;
     };
@@ -556,6 +571,7 @@ void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camer
         v[2] = m.at.z;
         v[3] = m.size;
         v[4] = static_cast<float>(m.colour);
+        v[5] = static_cast<float>(m.share) / 255.0f;
         if (++count * kMarkFloats + kMarkFloats > markVertices_.size())
         {
             flush();
@@ -744,6 +760,12 @@ void ObjectPainter::useModel(const ModernObjects& objects, const ModelDraw& d)
     {
         f.uniform1f(side_, sideValue);
         sideValue_ = sideValue;
+    }
+    const uint32_t partValue = static_cast<uint32_t>(d.from) << 8 | d.to;
+    if (partValue != partValue_)
+    {
+        f.uniform2f(part_, static_cast<float>(d.from) / 255.0f, static_cast<float>(d.to) / 255.0f);
+        partValue_ = partValue;
     }
     if (d.pointSize != pointValue_)
     {

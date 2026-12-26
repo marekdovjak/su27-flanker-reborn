@@ -11,6 +11,7 @@
 #include "data/PictureTables.h"
 #include "render/gl/Gl.h"
 #include "render/modern/ModernCamera.h"
+#include "render/modern/PictureFade.h"
 #include "render/modern/SkyBackdrop.h"
 #include "scene/GroundMeshes.h"
 #include "scene/TerrainBlocks.h"
@@ -77,6 +78,13 @@ public:
     void destroy();
 
     void setTables(const data::PictureTables& tables);
+    // The eye's way since the fade's beginning and the picture's time (render-modern.md "The fade"): in the smooth look
+    // the tiles and the meshes come and go by it, a region made while one flies comes in; a Fade not on: at once.
+    void setFade(const Fade& fade, uint64_t nowUs = 0)
+    {
+        fade_ = fade;
+        fadeNowUs_ = nowUs;
+    }
     // The night's points as glowing lamps in the smooth look (render-modern.md "The night's lights").
     void setLamps(bool on)
     {
@@ -163,6 +171,7 @@ private:
         uint32_t lastUse = 0;
         bool wanted = false;
         float highest = 0.0f;
+        uint64_t madeUs = 0; // when it was made while fading (0: made before a picture)
         std::array<Part, kMaxParts> parts{};
         size_t partCount = 0;
         Contested* contested = nullptr; // none: null
@@ -186,6 +195,12 @@ private:
     // The picture's points are glowing lamps (at night, in the smooth look; never on the radar screen).
     bool glowing(const scene::FrameSnapshot& snapshot) const;
     void attributes(gl::GLuint buffer);
+    bool fades() const
+    {
+        return fade_.on && look_ == Look::Smooth;
+    }
+    // How much of a chunk shows: less than 1 for a moment after it was made while one flies.
+    float shareOf(const Chunk& chunk) const;
 
     const gl::Functions* gl_ = nullptr;
     bool haveTables_ = false;
@@ -196,6 +211,9 @@ private:
     uint32_t multiplier_ = 4;
     Look look_ = Look::Smooth;
     bool lampsOn_ = false;
+    Fade fade_{};
+    uint64_t fadeNowUs_ = 0;
+    uint64_t madeUs_ = 0; // what a chunk finished now is given (Chunk::madeUs)
     GroundReport report_{};
     scene::GroundCounts made_{};
     uint32_t clock_ = 0; // the pictures prepared (a chunk's last use)
@@ -234,7 +252,8 @@ private:
     {
         gl::GLint matrix = -1, offset = -1, reach = -1, meshes = -1, flags = -1, styleDrawn = -1, farStyles = -1,
                   patternRows = -1, patternShare = -1, shades = -1, shadeBase = -1, sun = -1, light = -1, pixel = -1,
-                  horizon = -1, target = -1, hazeColour = -1, palette = -1, under = -1, lamps = -1;
+                  horizon = -1, target = -1, hazeColour = -1, palette = -1, under = -1, lamps = -1, before = -1,
+                  reachBefore = -1, made = -1;
     } u_;
 };
 

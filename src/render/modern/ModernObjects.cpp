@@ -68,6 +68,17 @@ int32_t roundedUnits(double value)
     return static_cast<int32_t>(held < 0.0 ? held - 0.5 : held + 0.5);
 }
 
+float lesser(float a, float b)
+{
+    return a < b ? a : b;
+}
+
+// A share (0 to 1) as the draws hold it.
+uint8_t partOf255(float share)
+{
+    return static_cast<uint8_t>(share * 255.0f + 0.5f);
+}
+
 Vec3 cross(const Vec3& a, const Vec3& b)
 {
     return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
@@ -474,7 +485,7 @@ float ModernObjects::reachOf(const data::ObjectKind& type, int32_t mesh) const
     return 1.5f * (kind > model ? kind : model);
 }
 
-void ModernObjects::mark(const Vec3& at, float pixels, const ModernCamera& camera)
+void ModernObjects::mark(const Vec3& at, float pixels, const ModernCamera& camera, float share)
 {
     (void)camera;
     if (markCount_ >= marks_.size())
@@ -482,7 +493,23 @@ void ModernObjects::mark(const Vec3& at, float pixels, const ModernCamera& camer
         ++report_.leftOut;
         return;
     }
-    marks_[markCount_++] = MarkDraw{at, pixels < 1.0f ? 1.0f : pixels, static_cast<uint8_t>(kColourBase + kFarColour)};
+    marks_[markCount_++] =
+        MarkDraw{at, pixels < 1.0f ? 1.0f : pixels, static_cast<uint8_t>(kColourBase + kFarColour), partOf255(share)};
+}
+
+int32_t ModernObjects::distanceBefore(int32_t distance, const core::fixed::Vector3i& at,
+                                      const core::fixed::Vector3s& velocity) const
+{
+    if (!fades())
+    {
+        return distance;
+    }
+    const auto across = [&](int32_t eye, int32_t place, float moved, int16_t speed)
+    { return x86::sub(x86::sub(eye, place), roundedUnits(moved - static_cast<float>(speed) * fade_.steps)); };
+    return x86::sar(fixed::approxLength3(across(cameraAt_.x, at.x, fade_.moved.x, velocity.x),
+                                         across(cameraAt_.y, at.y, fade_.moved.y, velocity.y),
+                                         across(cameraAt_.z, at.z, fade_.moved.z, velocity.z)),
+                    distanceShift_);
 }
 
 void ModernObjects::listObject(const scene::DrawnObject& object, const scene::smooth::SmoothPose* pose,
@@ -517,7 +544,11 @@ void ModernObjects::listObject(const scene::DrawnObject& object, const scene::sm
     const int32_t distance = x86::sar(
         fixed::approxLength3(x86::sub(cameraAt_.x, p.x), x86::sub(cameraAt_.y, p.y), x86::sub(cameraAt_.z, p.z)), 5);
     const float reach = static_cast<float>(type.drawDistance) * static_cast<float>(settings_.distance);
-    if (static_cast<float>(distance) > reach)
+    const float away = static_cast<float>(distance);
+    const int32_t distanceThen = distanceBefore(distance, p, object.velocity);
+    const float awayThen = static_cast<float>(distanceThen);
+    const float shown = fadeShare(!(away > reach), reach - away, reach - awayThen);
+    if (shown <= 0.0f)
     {
         return;
     }
@@ -529,28 +560,43 @@ void ModernObjects::listObject(const scene::DrawnObject& object, const scene::sm
     {
         return;
     }
-    if (type.drawDistance<kNearKinds&& static_cast<float>(distance)> static_cast<float>(type.drawDistance >> 1) *
-        sizeFactor_)
+    float asModel = shown;
+    if (type.drawDistance < kNearKinds)
     {
-        if (!object.farMark)
+        const float near = static_cast<float>(type.drawDistance >> 1) * sizeFactor_;
+        const float within = fadeShare(!(away > near), near - away, near - awayThen);
+        if (within < 1.0f && object.farMark)
         {
-            return;
+            const bool pixel =
+                away >
+                static_cast<float>(x86::mul(static_cast<int32_t>(type.drawDistance >> 2), int32_t{3})) * sizeFactor_;
+            mark(at, pixel ? cameraScale_ : markSize_, camera, lesser(shown, 1.0f - within));
         }
-        const bool pixel =
-            static_cast<float>(distance) >
-            static_cast<float>(x86::mul(static_cast<int32_t>(type.drawDistance >> 2), int32_t{3})) * sizeFactor_;
-        mark(at, pixel ? cameraScale_ : markSize_, camera);
+        asModel = lesser(shown, within);
+    }
+    if (asModel <= 0.0f)
+    {
         return;
     }
     // The level of detail's distance: the original's (16 bits) at the original's size, else over the size factor.
-    const int32_t held = distance > 0x7FFF ? 0x7FFF : distance;
-    const int16_t nearer = x86::sub(static_cast<int16_t>(held), static_cast<int16_t>(held >> 2));
-    const int32_t lodInt = static_cast<int16_t>(x86::shl(int32_t{nearer}, tables_->modelLodShift & 0x1F));
+    const auto lodOf = [this](int32_t metres)
+    {
+        const int32_t held = metres > 0x7FFF ? 0x7FFF : metres;
+        const int16_t nearer = x86::sub(static_cast<int16_t>(held), static_cast<int16_t>(held >> 2));
+        return static_cast<int32_t>(static_cast<int16_t>(x86::shl(int32_t{nearer}, tables_->modelLodShift & 0x1F)));
+    };
+    const auto lodDistanceOf = [&](int32_t metres)
+    {
+        return sizeFactor_ == 1.0f ? static_cast<float>(static_cast<uint16_t>(lodOf(metres)))
+                                   : static_cast<float>(metres - (metres >> 2)) *
+                                         static_cast<float>(1u << (tables_->modelLodShift & 0x1F)) / sizeFactor_;
+    };
+    const int32_t lodInt = lodOf(distance);
     Item item;
-    item.lodDistance = sizeFactor_ == 1.0f
-                           ? static_cast<float>(static_cast<uint16_t>(lodInt))
-                           : static_cast<float>(distance - (distance >> 2)) *
-                                 static_cast<float>(1u << (tables_->modelLodShift & 0x1F)) / sizeFactor_;
+    item.lodDistance = lodDistanceOf(distance);
+    item.lodBefore = distanceThen == distance ? item.lodDistance : lodDistanceOf(distanceThen);
+    item.lamps = asModel;
+    item.to = asModel;
     item.halfSize = static_cast<float>(models_->shape(kind)->head().size >> 1);
     item.object = static_cast<uint32_t>(report_.listObjects + report_.cellObjects);
     item.shadows = day_;
@@ -1200,28 +1246,34 @@ void ModernObjects::cellObjects(const ModernCamera& camera)
     const core::fixed::Vector3i& c = screen_ != nullptr ? snapshot_->screenCentre : cameraAt_;
     // The cells' reach as the original's tiles' tree gives it at level 4 (render-classic.md "The tiles' tree"), in
     // units of 256, by the altitude; times the objects' multiplier.
-    const int32_t altitude = c.y;
-    int32_t share = 0x4000;
-    if (altitude < 0x2580)
+    const auto reachAt = [](int32_t altitude)
     {
-        share = 0x154F;
-        if (altitude > 0xC80)
+        int32_t share = 0x4000;
+        if (altitude < 0x2580)
         {
-            share = static_cast<int16_t>(
-                x86::idiv(int64_t{x86::shl(int32_t{static_cast<int16_t>(altitude)}, 14)}, int32_t{0x2580}).quotient);
+            share = 0x154F;
+            if (altitude > 0xC80)
+            {
+                share = static_cast<int16_t>(
+                    x86::idiv(int64_t{x86::shl(int32_t{static_cast<int16_t>(altitude)}, 14)}, int32_t{0x2580})
+                        .quotient);
+            }
         }
-    }
+        return static_cast<int32_t>(static_cast<uint16_t>(x86::sar(x86::mul(share, int32_t{1500}), 14) + 0x16B));
+    };
     // The radar screen's camera: its own branch of the tree, every level's reach 0x5DC (scene.md "The radar screen"),
     // here every cell within it of the centre (more than the original's, which keeps to the way there from the eye).
-    const int32_t reach4 =
-        screen_ != nullptr ? 0x5DC : static_cast<uint16_t>(x86::sar(x86::mul(share, int32_t{1500}), 14) + 0x16B);
+    const int32_t reach4 = screen_ != nullptr ? 0x5DC : reachAt(c.y);
     const int64_t multiplier = settings_.distance == 0 ? 1 : settings_.distance;
-    int64_t reach = int64_t{reach4} * 256 * multiplier;
-    if (reach > kMaxCellReach)
-    {
-        reach = kMaxCellReach;
-    }
+    const auto held = [](int64_t units) { return units > kMaxCellReach ? int64_t{kMaxCellReach} : units; };
+    int64_t reach = held(int64_t{reach4} * 256 * multiplier);
     const int64_t reach256 = reach >> 8;
+    // The same at the fade's beginning: a cell fades by its own distances, seen from there along the axes then.
+    const bool fading = fades();
+    const core::fixed::Vector3i then{x86::sub(c.x, roundedUnits(fade_.moved.x)),
+                                     x86::sub(c.y, roundedUnits(fade_.moved.y)),
+                                     x86::sub(c.z, roundedUnits(fade_.moved.z))};
+    const int64_t reachThen256 = fading ? held(int64_t{reachAt(then.y)} * 256 * multiplier) >> 8 : reach256;
     // The glowing lamps reach farther where the objects' multiplier is small.
     if (glowing() && multiplier < int64_t{kLampDistance})
     {
@@ -1230,10 +1282,11 @@ void ModernObjects::cellObjects(const ModernCamera& camera)
     }
     const int64_t lamps256 = reach >> 8;
     const auto block = [](int64_t at) { return static_cast<int32_t>(at >> 17); };
-    const int32_t zFrom = block(int64_t{c.z} - reach);
-    const int32_t zTo = block(int64_t{c.z} + reach);
-    const int32_t xFrom = block(int64_t{c.x} - reach);
-    const int32_t xTo = block(int64_t{c.x} + reach);
+    const int32_t more = fading ? 1 : 0; // those going out
+    const int32_t zFrom = block(int64_t{c.z} - reach) - more;
+    const int32_t zTo = block(int64_t{c.z} + reach) + more;
+    const int32_t xFrom = block(int64_t{c.x} - reach) - more;
+    const int32_t xTo = block(int64_t{c.x} + reach) + more;
     const float fullMultiplier = static_cast<float>(multiplier);
     for (int32_t bz = zFrom; bz <= zTo; ++bz)
     {
@@ -1243,29 +1296,37 @@ void ModernObjects::cellObjects(const ModernCamera& camera)
             const int64_t centreX = (int64_t{bx} << 17) + 0x10000;
             // The original measures the cell's tile from the eye in the camera's axes (approxLength3 is not the same
             // turned), its centre lowered by the tree's levels 0 and 2 (render-classic.md "The tiles' tree").
-            const double wx = static_cast<double>(centreX - c.x);
-            const double wy = static_cast<double>(int64_t{-kTileLowered} - c.y);
-            const double wz = static_cast<double>(centreZ - c.z);
-            const auto along = [&](const Vec3& axis)
+            const auto tileFrom = [&](const core::fixed::Vector3i& eye, const std::array<Vec3, 3>& axes)
             {
-                const double v = (wx * axis.x + wy * axis.y + wz * axis.z) / 256.0;
-                const auto whole = static_cast<int64_t>(v);
-                return static_cast<int32_t>(static_cast<double>(whole) > v ? whole - 1 : whole);
+                const double wx = static_cast<double>(centreX - eye.x);
+                const double wy = static_cast<double>(int64_t{-kTileLowered} - eye.y);
+                const double wz = static_cast<double>(centreZ - eye.z);
+                const auto along = [&](const Vec3& axis)
+                {
+                    const double v = (wx * axis.x + wy * axis.y + wz * axis.z) / 256.0;
+                    const auto whole = static_cast<int64_t>(v);
+                    return static_cast<int32_t>(static_cast<double>(whole) > v ? whole - 1 : whole);
+                };
+                return fixed::approxLength3(along(axes[0]), along(axes[1]), along(axes[2]));
             };
-            const int32_t tile =
-                fixed::approxLength3(along(camera.axes[0]), along(camera.axes[1]), along(camera.axes[2]));
-            if (tile > lamps256)
+            const int32_t tile = tileFrom(c, camera.axes);
+            float shown = tile > reach256 ? 0.0f : 1.0f;
+            if (fading && 4 * int64_t{tile} > 3 * reach256) // no cell comes from past the reach nearer than this
+            {
+                shown = fadeShare(shown > 0.0f, static_cast<float>(reach256 - tile),
+                                  static_cast<float>(reachThen256 - tileFrom(then, fade_.axes)));
+            }
+            if (tile > lamps256 && shown <= 0.0f)
             {
                 continue;
             }
-            const bool lampsOnly = tile > reach256;
             // A cell the flight changed (the mission's ground objects, hits, craters): its objects as the flight has
             // them, a unit's with its state words.
             if (const scene::DrawnCell* changed =
                     snapshot_->changedCell(static_cast<uint16_t>(bz), static_cast<uint16_t>(bx)))
             {
                 ++report_.cells;
-                changedCellObjects(camera, *changed, centreZ, centreX, fullMultiplier, lampsOnly);
+                changedCellObjects(camera, *changed, centreZ, centreX, fullMultiplier, shown);
                 continue;
             }
             const CellSlot& slot = cellSlot(bz, bx);
@@ -1280,11 +1341,11 @@ void ModernObjects::cellObjects(const ModernCamera& camera)
                 if (sub != nullptr)
                 {
                     readCell(bz, bx, *sub,
-                             [&](const CellObject& object) { cellObject(camera, object, fullMultiplier, lampsOnly); });
+                             [&](const CellObject& object) { cellObject(camera, object, fullMultiplier, shown); });
                 }
                 continue;
             }
-            if (slot.count == 0 || (lampsOnly && !slot.lamps))
+            if (slot.count == 0 || (shown <= 0.0f && !slot.lamps))
             {
                 continue;
             }
@@ -1297,14 +1358,14 @@ void ModernObjects::cellObjects(const ModernCamera& camera)
             }
             for (uint32_t i = 0; i < slot.count; ++i)
             {
-                cellObject(camera, cells_->pool[slot.first + i], fullMultiplier, lampsOnly);
+                cellObject(camera, cells_->pool[slot.first + i], fullMultiplier, shown);
             }
         }
     }
 }
 
 void ModernObjects::changedCellObjects(const ModernCamera& camera, const scene::DrawnCell& cell, int64_t centreZ,
-                                       int64_t centreX, float fullMultiplier, bool lampsOnly)
+                                       int64_t centreX, float fullMultiplier, float shown)
 {
     for (uint32_t i = 0; i < cell.count; ++i)
     {
@@ -1333,7 +1394,7 @@ void ModernObjects::changedCellObjects(const ModernCamera& camera, const scene::
         {
             states = std::span<const int16_t>(snapshot_->unitWords.data() + entry.firstState, entry.stateCount);
         }
-        cellObject(camera, object, fullMultiplier, lampsOnly, states);
+        cellObject(camera, object, fullMultiplier, shown, states);
     }
 }
 
@@ -1393,8 +1454,8 @@ void ModernObjects::addLamps(const ModelMesh& mesh, uint32_t count, const Frame&
     }
 }
 
-void ModernObjects::cellObject(const ModernCamera& camera, const CellObject& object, float fullMultiplier,
-                               bool lampsOnly, std::span<const int16_t> stateWords)
+void ModernObjects::cellObject(const ModernCamera& camera, const CellObject& object, float fullMultiplier, float shown,
+                               std::span<const int16_t> stateWords)
 {
     const core::fixed::Vector3i& c = cameraAt_;
     const uint32_t kind = object.kind;
@@ -1411,8 +1472,11 @@ void ModernObjects::cellObject(const ModernCamera& camera, const CellObject& obj
     // The original measures it from the eye's place in the cell's frame, which its 16-bit transforms round by a unit or
     // two of 8: an object at the draw distance may come out 1 farther here (render-modern.md "The objects", which
     // objects).
-    const bool tooFar = lampsOnly || static_cast<float>(distance) >
-                                         static_cast<float>(type.drawDistance) * fullMultiplier + kCellDistanceSlack;
+    const float reach = static_cast<float>(type.drawDistance) * fullMultiplier + kCellDistanceSlack;
+    const float away = static_cast<float>(distance);
+    const int32_t distanceThen = distanceBefore(distance, p, {});
+    const float awayThen = static_cast<float>(distanceThen);
+    shown = lesser(shown, fadeShare(!(away > reach), reach - away, reach - awayThen));
     const bool lampsHere = object.lamps && glowing();
     // Its lamps to their own reach, weaker over its last part so that none goes out at once.
     float lampsLeft = 1.0f;
@@ -1420,10 +1484,10 @@ void ModernObjects::cellObject(const ModernCamera& camera, const CellObject& obj
     {
         const float most = static_cast<float>(kLampDistance);
         const float end = static_cast<float>(type.drawDistance) * (fullMultiplier > most ? fullMultiplier : most);
-        lampsLeft = end > 0.0f ? (1.0f - static_cast<float>(distance) / end) / kLampFades : 0.0f;
+        lampsLeft = end > 0.0f ? (1.0f - away / end) / kLampFades : 0.0f;
         lampsLeft = lampsLeft > 1.0f ? 1.0f : lampsLeft;
     }
-    if (tooFar && (!lampsHere || lampsLeft <= 0.0f))
+    if (shown <= 0.0f && (!lampsHere || lampsLeft <= 0.0f))
     {
         return;
     }
@@ -1433,13 +1497,17 @@ void ModernObjects::cellObject(const ModernCamera& camera, const CellObject& obj
     {
         return;
     }
-    const float over = sizeFactor_ == 1.0f ? static_cast<float>(distance) : static_cast<float>(distance) / sizeFactor_;
-    const bool small = static_cast<int32_t>(type.radius) < (static_cast<int32_t>(over) >> 7);
-    if (small && !tooFar)
+    // Too small for its model (its radius under the whole of the distance's 128th): a mark.
+    const float over = sizeFactor_ == 1.0f ? away : away / sizeFactor_;
+    const float overThen = sizeFactor_ == 1.0f ? awayThen : awayThen / sizeFactor_;
+    const float large = (static_cast<float>(type.radius) + 1.0f) * 128.0f;
+    const float within = fadeShare(over < large, large - over, large - overThen);
+    const float asModel = lesser(shown, within);
+    if (within < 1.0f && shown > 0.0f)
     {
-        mark(at, markSize_, camera);
+        mark(at, markSize_, camera, lesser(shown, 1.0f - within));
     }
-    if ((small || tooFar) && !lampsHere)
+    if (asModel <= 0.0f && !lampsHere)
     {
         return;
     }
@@ -1450,7 +1518,7 @@ void ModernObjects::cellObject(const ModernCamera& camera, const CellObject& obj
     const float k = cosine(angle);
     frame.axes = {Vec3{k, 0.0f, -s}, Vec3{0.0f, 1.0f, 0.0f}, Vec3{s, 0.0f, k}};
     frame.origin = at;
-    if (small || tooFar)
+    if (asModel < 1.0f && lampsHere)
     {
         // Its lamps alone, of its farthest level.
         const ModelMesh& mesh = meshes_->mesh(meshIndex);
@@ -1458,18 +1526,31 @@ void ModernObjects::cellObject(const ModernCamera& camera, const CellObject& obj
         if (faceSide != -1)
         {
             addLamps(mesh, meshes_->level(mesh, 0).ends[kListLights], frame,
-                     faceSide >= 0 && mesh.sideCount > 0 ? faceSide : -1, ownColours(mesh.shape), lampsLeft);
+                     faceSide >= 0 && mesh.sideCount > 0 ? faceSide : -1, ownColours(mesh.shape),
+                     lampsLeft * (1.0f - asModel));
         }
+    }
+    if (asModel <= 0.0f)
+    {
         return;
     }
+    const auto lodOf = [this](int32_t metres)
+    {
+        const int32_t held = metres > 0x7FFF ? 0x7FFF : metres;
+        return static_cast<int32_t>(static_cast<int16_t>(x86::shl(held, tables_->modelLodShift & 0x1F)));
+    };
+    const auto lodDistanceOf = [&](int32_t metres)
+    {
+        return sizeFactor_ == 1.0f ? static_cast<float>(static_cast<uint16_t>(lodOf(metres)))
+                                   : static_cast<float>(metres) *
+                                         static_cast<float>(1u << (tables_->modelLodShift & 0x1F)) / sizeFactor_;
+    };
+    const int32_t lodInt = lodOf(distance);
     Item item;
-    item.lamps = lampsLeft;
-    const int32_t held = distance > 0x7FFF ? 0x7FFF : distance;
-    const int32_t lodInt = static_cast<int16_t>(x86::shl(held, tables_->modelLodShift & 0x1F));
-    item.lodDistance =
-        sizeFactor_ == 1.0f
-            ? static_cast<float>(static_cast<uint16_t>(lodInt))
-            : static_cast<float>(distance) * static_cast<float>(1u << (tables_->modelLodShift & 0x1F)) / sizeFactor_;
+    item.lamps = lampsLeft * asModel;
+    item.to = asModel;
+    item.lodDistance = lodDistanceOf(distance);
+    item.lodBefore = distanceThen == distance ? item.lodDistance : lodDistanceOf(distanceThen);
     item.halfSize = static_cast<float>(models_->shape(kind)->head().size >> 1);
     item.object = static_cast<uint32_t>(report_.listObjects + report_.cellObjects);
     item.shadows = day_;
@@ -1509,6 +1590,8 @@ ModelDraw* ModernObjects::addDraw(int32_t mesh, const Frame& frame, const Item& 
     draw.under = item.under;
     draw.firstCover = item.firstCover;
     draw.coverCount = item.coverCount;
+    draw.from = partOf255(item.from);
+    draw.to = partOf255(item.to);
     const ModelMesh& m = meshes_->mesh(mesh);
     float scale = 0.0f;
     for (const Vec3& axis : frame.axes)
@@ -1677,7 +1760,7 @@ void ModernObjects::model(int32_t meshIndex, const Frame& frame, const scene::Co
     const ModelMesh& mesh = meshes_->mesh(meshIndex);
     const scene::ColourWords own = colours == nullptr ? ownColours(mesh.shape) : *colours;
     // The shadow of the object's own model by day, within the shadow's distance.
-    if (depth == 0 && item.shadows && mesh.hasShadow && static_cast<float>(mesh.shadowDistance) >= item.lodDistance)
+    if (depth == 0 && item.shadows && mesh.hasShadow)
     {
         shadow(meshIndex, frame, own, item, 0);
     }
@@ -1686,10 +1769,46 @@ void ModernObjects::model(int32_t meshIndex, const Frame& frame, const scene::Co
     {
         levels_[levelCount_++] = LevelChoice{rootKind_, level, rootLod_, rootCell_};
     }
+    const int32_t before =
+        item.lodBefore == item.lodDistance ? level : chooseLevel(*meshes_, mesh, item.lodBefore, nested);
+    if (before == level)
+    {
+        modelAtLevel(meshIndex, level, frame, own, item, depth);
+        return;
+    }
+    // The level changed since the fade's beginning: the new one in its share of the pixels, the old one in the rest,
+    // each with its own parts.
+    const float end =
+        static_cast<float>(meshes_->level(mesh, static_cast<size_t>(level > before ? level : before)).distance);
+    const float nearer = fadeShare(level > before, end - item.lodDistance, end - item.lodBefore);
+    const float share = level > before ? nearer : 1.0f - nearer;
+    const float middle = item.from + (item.to - item.from) * share;
+    Item now = item;
+    now.lodBefore = item.lodDistance;
+    now.to = middle;
+    now.lamps = item.lamps * share;
+    if (share > 0.0f)
+    {
+        modelAtLevel(meshIndex, level, frame, own, now, depth);
+    }
+    Item then = item;
+    then.lodDistance = item.lodBefore;
+    then.from = middle;
+    then.lamps = item.lamps * (1.0f - share);
+    if (share < 1.0f)
+    {
+        modelAtLevel(meshIndex, before, frame, own, then, depth);
+    }
+}
+
+void ModernObjects::modelAtLevel(int32_t meshIndex, int32_t level, const Frame& frame, const scene::ColourWords& own,
+                                 const Item& item, int depth)
+{
     if (level < 0)
     {
         return;
     }
+    const ModelMesh& mesh = meshes_->mesh(meshIndex);
     // A model with sides: the faces and parts of the side the eye is most in front of, as the original draws them
     // (the faces of the level within it, the depth hiding the far ones); with none toward the eye, nothing of it.
     const int32_t faceSide = sideFacing(mesh.shape, inverseAlong(frame.axes, negated(frame.origin)));
@@ -2097,13 +2216,17 @@ void ModernObjects::shadow(int32_t meshIndex, const Frame& frame, const scene::C
         model(meshIndex, frame, &colours, false, flat, depth);
         return;
     }
-    if (static_cast<float>(mesh.shadowDistance) < item.lodDistance)
+    const float end = static_cast<float>(mesh.shadowDistance);
+    const float shown = fadeShare(!(end < item.lodDistance), end - item.lodDistance, end - item.lodBefore);
+    if (shown <= 0.0f)
     {
         return;
     }
+    Item within = item;
+    within.to = lesser(item.to, item.from + shown);
     if (mesh.indexCount[kListShadow] > 0)
     {
-        if (ModelDraw* draw = addDraw(meshIndex, frame, item))
+        if (ModelDraw* draw = addDraw(meshIndex, frame, within))
         {
             draw->shadow = ShadowMode::List;
             flatten(*draw, item);
@@ -2123,7 +2246,7 @@ void ModernObjects::shadow(int32_t meshIndex, const Frame& frame, const scene::C
         {
             continue;
         }
-        childModel(part, posed, moved, item, depth, true, nullptr);
+        childModel(part, posed, moved, within, depth, true, nullptr);
     }
 }
 

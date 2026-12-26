@@ -221,6 +221,7 @@ void ModernRenderer::destroy()
         deleteTarget(f, target);
         target = Target{};
     }
+    deleteTarget(f, scaled_);
     if (starProgram_ != 0)
     {
         f.deleteProgram(starProgram_);
@@ -327,7 +328,29 @@ void ModernRenderer::setPalette(const data::FramePalette& palette)
     paletteSet_ = true;
 }
 
+void ModernRenderer::takeFade(const scene::FrameSnapshot& snapshot, const ModernCamera& camera)
+{
+    fade_ = Fade{};
+    if (fades_ && pictureTimed_ && look_ == Look::Smooth)
+    {
+        const double steps = motion_.report().smoothed ? static_cast<double>(motion_.momentSteps()) +
+                                                             static_cast<double>(motion_.momentFraction()) / 65536.0
+                                                       : static_cast<double>(snapshot.timeSteps);
+        const uint32_t view = static_cast<uint32_t>(snapshot.view) << 16 | snapshot.camera.subject.id;
+        fade_ = eyes_.take(pictureUs_, camera, steps, view);
+    }
+    objects_.setFade(fade_);
+    ground_.setFade(fade_, pictureUs_);
+}
+
 void ModernRenderer::draw(const scene::FrameSnapshot& snapshot, int64_t sinceStepUs, int32_t width, int32_t height)
+{
+    drawPicture(snapshot, sinceStepUs, width, height);
+    pictureTimed_ = false;
+}
+
+void ModernRenderer::drawPicture(const scene::FrameSnapshot& snapshot, int64_t sinceStepUs, int32_t width,
+                                 int32_t height)
 {
     report_ = DrawReport{};
     // The objects' poses and the camera for the picture's moment (the snapshot's own with the smooth motion off).
@@ -370,7 +393,106 @@ void ModernRenderer::draw(const scene::FrameSnapshot& snapshot, int64_t sinceSte
         camera.refine(motion_.cameraPose());
     }
     report_.placed = true;
+    takeFade(snapshot, camera);
 
+    if (renderScale_ < 100)
+    {
+        GLint framebuffer = 0;
+        f.getIntegerv(kFramebufferBinding, &framebuffer);
+        ModernCamera smaller;
+        if (startScaled(width, height) &&
+            smaller.place(motion_.camera(),
+                          CameraTarget{scaled_.width, scaled_.height, fieldOfView_,
+                                       axis_ * static_cast<float>(scaled_.width) / static_cast<float>(width)}))
+        {
+            if (motion_.cameraMade())
+            {
+                smaller.refine(motion_.cameraPose());
+            }
+            f.clear(kColorBufferBit | kDepthBufferBit);
+            drawWorld(smaller, snapshot, scaled_.depthBits, scaled_.stencilBits);
+            showScaled(static_cast<GLuint>(framebuffer), width, height);
+        }
+        else
+        {
+            f.bindFramebuffer(kFramebuffer, static_cast<GLuint>(framebuffer));
+            f.viewport(0, 0, width, height);
+            renderScale_ = 100;
+        }
+    }
+    if (renderScale_ >= 100)
+    {
+        drawWorld(camera, snapshot, depthBits_, stencilBits_);
+    }
+
+    // The 2D overlay over the world (the mirrors drawn and shown where their items stand).
+    const uint64_t start = clock_ != nullptr ? clock_() : 0;
+    drawOverlay(&camera, snapshot, width, height);
+    if (clock_ != nullptr)
+    {
+        report_.overlayUs = static_cast<int64_t>(clock_() - start);
+    }
+}
+
+bool ModernRenderer::startScaled(int32_t width, int32_t height)
+{
+    // As many samples as the picture it is shown in.
+    const Functions& f = *gl_;
+    GLint samples = 0;
+    f.getIntegerv(kSamples, &samples);
+    const int32_t w = scaledSide(width);
+    const int32_t h = scaledSide(height);
+    if (scaled_.width != w || scaled_.height != h || scaled_.texture == 0 || scaledSamples_ != samples)
+    {
+        scaledSamples_ = samples;
+        if (!makeTarget(f, scaled_, w, h, samples, true))
+        {
+            scaled_ = Target{};
+            return false;
+        }
+        f.activeTexture(kTexture0);
+        f.bindTexture(kTexture2d, scaled_.texture);
+        setSampling(f, Filter::Linear, Wrap::ClampToEdge);
+        f.bindTexture(kTexture2d, 0);
+    }
+    f.bindFramebuffer(kFramebuffer, scaled_.framebuffer);
+    f.viewport(0, 0, w, h);
+    return true;
+}
+
+void ModernRenderer::showScaled(GLuint framebuffer, int32_t width, int32_t height)
+{
+    const Functions& f = *gl_;
+    resolveTarget(f, scaled_);
+    f.bindFramebuffer(kFramebuffer, framebuffer);
+    f.viewport(0, 0, width, height);
+    f.disable(kDepthTest);
+    f.disable(kStencilTest);
+    f.disable(kBlend);
+    const auto w = static_cast<GLfloat>(width);
+    const auto h = static_cast<GLfloat>(height);
+    const std::array<GLfloat, 4 * 6> corners = {0.0f, h,    0.0f, 0.0f, w, h, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f,
+                                                0.0f, 0.0f, 0.0f, 1.0f, w, h, 1.0f, 0.0f, w,    0.0f, 1.0f, 1.0f};
+    f.useProgram(mirrorProgram_);
+    f.uniform2f(mirrorSize_, w, h);
+    f.activeTexture(kTexture0);
+    f.bindTexture(kTexture2d, scaled_.texture);
+    f.bindBuffer(kArrayBuffer, mirrorBuffer_);
+    streamData(f, kArrayBuffer, static_cast<GLsizeiptr>(sizeof(corners)), corners.data());
+    f.enableVertexAttribArray(0);
+    f.enableVertexAttribArray(1);
+    f.vertexAttribPointer(0, 2, kFloat, kFalse, 4 * sizeof(GLfloat), nullptr);
+    f.vertexAttribPointer(1, 2, kFloat, kFalse, 4 * sizeof(GLfloat), offsetPointer(2 * sizeof(GLfloat)));
+    f.drawArrays(kTriangles, 0, 6);
+    f.disableVertexAttribArray(0);
+    f.disableVertexAttribArray(1);
+    f.bindBuffer(kArrayBuffer, 0);
+}
+
+void ModernRenderer::drawWorld(const ModernCamera& camera, const scene::FrameSnapshot& snapshot, int32_t depthBits,
+                               int32_t stencilBits)
+{
+    const Functions& f = *gl_;
     // The backdrop, the stars and the sun, behind everything: no depth.
     drawBackdrop(camera, motion_.camera(), snapshot);
     drawStars(camera, snapshot);
@@ -405,24 +527,20 @@ void ModernRenderer::draw(const scene::FrameSnapshot& snapshot, int64_t sinceSte
     // objects.
     ground_.prepare(camera, motion_.camera(), snapshot, completeGround_);
     lap(report_.groundUs);
-    report_.depthPasses = depthPasses(kNear, kFar, depthBits_, report_.passes);
+    report_.depthPasses = depthPasses(kNear, kFar, depthBits, report_.passes);
     for (size_t i = 0; i < report_.depthPasses; ++i)
     {
         f.clear(kDepthBufferBit);
         ground_.draw(camera, snapshot, report_.passes[i]);
         if (objects)
         {
-            painter_.draw(objects_, camera, report_.passes[i], look_, light, paletteTexture_, stencilBits_ > 0);
+            painter_.draw(objects_, camera, report_.passes[i], look_, light, paletteTexture_, stencilBits > 0);
         }
     }
     f.disable(kDepthTest);
     f.disable(kBlend);
     report_.ground = ground_.report();
     lap(report_.passesUs);
-
-    // The 2D overlay over the world (the mirrors drawn and shown where their items stand).
-    drawOverlay(&camera, snapshot, width, height);
-    lap(report_.overlayUs);
 }
 
 void ModernRenderer::startMirrors()
@@ -441,10 +559,10 @@ bool ModernRenderer::drawMirror(const scene::FrameSnapshot& snapshot, size_t ind
     {
         return false;
     }
-    // Its picture at the target's scale.
+    // Its picture at the target's scale (and the render scale's share of it).
     const OverlayMapping mapping = overlayMapping(width, height);
-    const int32_t w = static_cast<int32_t>(static_cast<float>(m.file->head.width) * mapping.scale + 0.5f);
-    const int32_t h = static_cast<int32_t>(static_cast<float>(m.file->head.height) * mapping.scale + 0.5f);
+    const int32_t w = scaledSide(static_cast<int32_t>(static_cast<float>(m.file->head.width) * mapping.scale + 0.5f));
+    const int32_t h = scaledSide(static_cast<int32_t>(static_cast<float>(m.file->head.height) * mapping.scale + 0.5f));
     if (w <= 0 || h <= 0)
     {
         return false;
@@ -462,6 +580,13 @@ bool ModernRenderer::drawMirror(const scene::FrameSnapshot& snapshot, size_t ind
             target = Target{};
             f.bindFramebuffer(kFramebuffer, static_cast<GLuint>(framebuffer));
             return false;
+        }
+        if (renderScale_ < 100)
+        {
+            f.activeTexture(kTexture0);
+            f.bindTexture(kTexture2d, target.texture);
+            setSampling(f, Filter::Linear, Wrap::ClampToEdge);
+            f.bindTexture(kTexture2d, 0);
         }
     }
     f.bindFramebuffer(kFramebuffer, target.framebuffer);
@@ -513,7 +638,12 @@ void ModernRenderer::drawMirrorWorld(const scene::FrameSnapshot& snapshot, size_
     drawSun(camera, snapshot);
     // Its objects: the player's own aircraft where its file shows it.
     objects_.setHidden(true, m.showsPlayer ? uint16_t{0} : m.playerId);
+    // They fade by the view's eye's way (the mirror is on the same aircraft), along the mirror's own axes.
+    Fade fade = fade_;
+    fade.axes = camera.axes;
+    objects_.setFade(fade);
     objects_.build(snapshot, camera, &motion_);
+    objects_.setFade(fade_);
     objects_.setHidden(false, 0);
     const bool objects = !objects_.empty();
     if (objects)
@@ -684,6 +814,7 @@ void ModernRenderer::ScreenScene::drawScene()
     f.scissor(left, height_ - bottom, boxWidth, boxHeight);
     f.enable(kDepthTest);
     f.depthFunc(kLequal);
+    r.ground_.setFade(Fade{});
     r.ground_.setScreenLook(snapshot_.screenScope ? &r.tables_.scopeGroundStyles : &r.tables_.tvGroundStyles);
     r.ground_.prepare(camera, snapshot_.screenCamera, snapshot_, true);
     // The cells' objects, which the original's terrain draws in its tree: through the screen's tables and light.
@@ -711,6 +842,7 @@ void ModernRenderer::ScreenScene::drawScene()
         }
     }
     r.ground_.setScreenLook(nullptr);
+    r.ground_.setFade(r.fade_, r.pictureUs_); // the mirrors' again
     // Back to the overlay's own state.
     f.disable(kDepthTest);
     f.disable(kScissorTest);

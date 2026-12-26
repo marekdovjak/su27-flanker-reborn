@@ -22,7 +22,7 @@ constexpr uint32_t kMostLimit = 240;
 // What each page's button puts back; the game's folder never.
 constexpr std::array<std::string_view, 7> kPictureNames{
     "renderer", "fullscreen", "ground-distance", "object-distance", "detail", "antialiasing", "field-of-view"};
-constexpr std::array<std::string_view, 2> kDrawingNames{"night-lights", "frame-limit"};
+constexpr std::array<std::string_view, 4> kDrawingNames{"night-lights", "detail-fade", "render-scale", "frame-limit"};
 constexpr std::array<std::string_view, 2> kSoundNames{"sound", "sound-volume"};
 constexpr std::array<std::string_view, 5> kControlsNames{"touch", "gamepad", "joystick", "joystick-invert",
                                                          "outside-mouse"};
@@ -186,6 +186,8 @@ void SettingsPages::defaults()
         break;
     case Tab::Drawing:
         settings_.nightLights = usual.nightLights;
+        settings_.detailFade = usual.detailFade;
+        settings_.renderScale = usual.renderScale;
         settings_.frameLimit = usual.frameLimit;
         names = kDrawingNames;
         break;
@@ -287,6 +289,22 @@ void SettingsPages::drawing(ui::Ui& ui)
     {
         changed("night-lights");
     }
+    if (ui.toggle("detail-fade", row(ui, "Soft detail", "what comes nearer appears softly, not at once", 160.0f),
+                  settings_.detailFade))
+    {
+        changed("detail-fade");
+    }
+    constexpr float kLeastScale = static_cast<float>(data::ProgramSettings::kLeastRenderScale);
+    const Box scale = row(ui, "World's sharpness", "less: faster on a weak graphics card");
+    float share = (static_cast<float>(settings_.renderScale) - kLeastScale) / (100.0f - kLeastScale);
+    if (ui.slider("render-scale", {scale.x + 14.0f, scale.y, scale.w - 130.0f, scale.h}, share, 5.0f / 75.0f))
+    {
+        settings_.renderScale = static_cast<uint32_t>(kLeastScale + share * (100.0f - kLeastScale) + 0.5f);
+        changed("render-scale");
+    }
+    Words<8> percent;
+    percent.number(settings_.renderScale).add(" %");
+    ui.label(scale.right(), scale.y + 32.0f, percent.text(), 15.0f, Weight::Strong, 1.0f, Align::Right);
     // The right end is one step past the highest limit: none.
     constexpr float kRange = static_cast<float>(kMostLimit + 1 - kLeastLimit);
     const Box limit = row(ui, "Pictures a second", "fewer: less heat, a longer battery");

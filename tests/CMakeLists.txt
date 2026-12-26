@@ -201,7 +201,7 @@ target_link_libraries(reborn_unit_tests PRIVATE reborn::core reborn::data reborn
 # reference frames), on every platform.
 target_sources(reborn_unit_tests PRIVATE unit/render/ModernCameraTests.cpp unit/render/SmoothMotionTests.cpp
   unit/render/OverlayLayoutTests.cpp unit/render/ModernObjectsTests.cpp unit/render/ModernObjectsGameTests.cpp
-  unit/render/StarsTests.cpp)
+  unit/render/StarsTests.cpp unit/render/PictureFadeTests.cpp)
 target_link_libraries(reborn_unit_tests PRIVATE reborn::render_modern)
 if(REBORN_GAME_DIR)
   set_property(SOURCE unit/render/ModernObjectsGameTests.cpp APPEND PROPERTY

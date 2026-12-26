@@ -1544,6 +1544,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
             follow.forget();
         }
         modern.setOutsideLook(look.shown(), lag);
+        modern.setPictureTime(refreshUs);
 
         // --video: no picture in the window; the refresh's own, off it, when it is one of those written.
         if (video.isOpen())
