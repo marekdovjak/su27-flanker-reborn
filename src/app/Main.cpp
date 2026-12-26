@@ -7,6 +7,7 @@
 #include "app/Files.h"
 #include "app/GameCopy.h"
 #include "app/Flight.h"
+#include "app/MenuWindow.h"
 #include "app/Settings.h"
 #include "app/Start.h"
 #include "app/StartPlan.h"
@@ -327,7 +328,9 @@ int runProgram(int argc, char** argv, reborn::app::Options& options, reborn::app
         {
             return asked == app::Asked::Quit ? kExitOk : kExitFailed;
         }
-        return app::runAskedFlights(options, dialogs, logFile);
+        // The dialogs' answers from a file: the missions chosen in the file's dialog, without the menu.
+        return options.dialogAnswers.empty() ? app::runMenu(options, logFile)
+                                             : app::runAskedFlights(options, dialogs, logFile);
     }
     std::string problems;
     if (plan.game == app::StartGame::None)

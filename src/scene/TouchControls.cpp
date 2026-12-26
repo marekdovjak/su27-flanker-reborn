@@ -634,8 +634,7 @@ void TouchControls::moveStick(double x, double y)
 {
     const TouchBox& ring = box(TouchControl::Stick);
     const double way = ring.halfWide * kStickWay;
-    const auto part = [way](double by)
-    { return way > 0.0 ? past(clampTo(by / way, -1.0, 1.0), kStickQuiet) : 0.0; };
+    const auto part = [way](double by) { return way > 0.0 ? past(clampTo(by / way, -1.0, 1.0), kStickQuiet) : 0.0; };
     stick_.setFinger(part(x - ring.x), part(y - ring.y));
 }
 
@@ -830,6 +829,11 @@ bool TouchControls::middle(TouchControl control, double& x, double& y) const
     x = of.x;
     y = of.y;
     return true;
+}
+
+void TouchControls::back()
+{
+    popup_ = popup_ == Popup::None ? Popup::Menu : Popup::None;
 }
 
 void TouchControls::hide()

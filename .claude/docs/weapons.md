@@ -201,7 +201,8 @@ at the launcher, along its aim at speed 10 or straight up at `0x3C` (guidance 4)
    warnings").
 3. **Lost** (state 2; its age set to the flight time less 48: it goes off 3 s later; it ends this step where it is):
    no target, a dead target (guidance `0x10`), the target outside the seeker's cosine, or after 8 s closing by less
-   than `0x14` a step.
+   than `0x14` a step. Another computer's missile whose target is not known here yet flies straight on, not lost
+   (`network.md` "Objects' states").
 4. **The aim point**: the target's position; `0x10` leads by its velocity × (distance / closing) / 4, less against a
    jamming target (`>>` its ECM's low 5 bits) unless `0x80`, and higher when far (a loft: (distance / 256 − 250) × 32);
    passing it within this step it goes off there at an aircraft (flag 8), the damage scaled by the hit's angle

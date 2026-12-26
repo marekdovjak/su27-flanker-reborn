@@ -521,6 +521,15 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
             }
             options.dialogAnswers = file;
         }
+        else if (argument == "--menu-script")
+        {
+            std::string_view file;
+            if (!value(file))
+            {
+                return false;
+            }
+            options.menuScript = file;
+        }
         else if (argument == "--capture" || argument == "--user")
         {
             std::string_view text;
@@ -655,7 +664,8 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
                 "--controls-from or --display-clock";
         return false;
     }
-    if ((!options.callsign.empty() || !options.netAddress.empty()) && !options.hosts && options.join.empty())
+    if ((!options.callsign.empty() || !options.netAddress.empty()) && !options.hosts && options.join.empty() &&
+        options.menuScript.empty())
     {
         error = "--callsign and --net-address need a network game: --host or --join <address>";
         return false;

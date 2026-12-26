@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <string_view>
 
 namespace reborn::data
 {
@@ -24,10 +25,14 @@ inline constexpr size_t kSettingsMirrors = 0x39;      // in the block: the rear-
 inline constexpr size_t kSettingsCallsign = 0x3;      // in the network settings: the player's callsign
 inline constexpr size_t kCallsignSize = 11;
 
+// Whether a name can be the player's callsign, wherever he gives it (app.md "The callsign"): 1 to 10 of the letters,
+// digits and signs of plain ASCII, no '#' (a comment in reborn.ini), no space at an end.
+bool isCallsign(std::string_view name);
+
 struct Settings
 {
-    bool read = false;         // the block counts (the head right, the network settings whole)
-    int32_t objectDetail = 0;  // 0..3, when read
+    bool read = false;            // the block counts (the head right, the network settings whole)
+    int32_t objectDetail = 0;     // 0..3, when read
     bool flyWithJoystick = false; // the editor's option (sim.md "The joystick"), when read
     bool mirrors = false;         // the editor's option of the rear-view mirrors (scene.md "The mirrors"), when read
     // The player's callsign as the original keeps it (a track recorded writes it, mission.md "Writing a track"): the

@@ -1,0 +1,36 @@
+// What is wrong with a mission before it is flown (.claude/docs/mission-editor.md "The checks"): faults to be said,
+// each with the thing it is about. Nothing is put right here.
+#pragma once
+
+#include "editor/MissionDocument.h"
+
+namespace reborn::editor
+{
+
+enum class MissionFault : uint8_t
+{
+    // It cannot be flown, or not as meant.
+    NobodyPlayer,    // no group is the player's
+    PlayerCannotFly, // the player's group is of a type the player does not fly
+    SeveralPlayers,  // more than one group has the player: the first is flown
+    NoRoute,         // a group without a point
+    RouteTooLong,    // more than 32 points
+    TooManyAircraft, // more than the record has pilots for
+    TooManyWeapons,  // more than 12 extra values
+    StartPastRoute,  // the starting waypoint is not one of the route's
+                     // Worth a word.
+    OnePoint,        // a group with one point that is not on the ground alert: the original's editor drops it at a save
+};
+
+struct FoundFault
+{
+    MissionFault fault = MissionFault::NobodyPlayer;
+    ItemId item = 0; // 0: the mission's own
+
+    bool operator==(const FoundFault&) const = default;
+};
+
+bool isGrave(MissionFault fault); // the mission is better not flown so
+std::vector<FoundFault> checkMission(const MissionDocument& document);
+
+} // namespace reborn::editor

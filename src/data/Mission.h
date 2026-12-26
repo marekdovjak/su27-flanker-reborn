@@ -301,6 +301,9 @@ enum class MissionError : uint8_t
 // The error in words, for a message.
 std::string_view missionErrorText(MissionError error);
 
+// What the game refuses of a flight group: its side, type, waypoints, extra values and aircraft past their limits.
+MissionError checkFlightGroup(const FlightGroupRecord& group);
+
 // A flight group: its record, the extra values, the route and the starting waypoint.
 struct MissionFlightGroup
 {
@@ -426,6 +429,13 @@ public:
         return recordsEnd_;
     }
 
+    // What lies in the file behind the length of 0 that ends the records: nothing, a track's mark and steps, or what a
+    // longer file it was saved over left there. Empty when the records end otherwise.
+    std::span<const uint8_t> afterRecords() const
+    {
+        return afterRecords_;
+    }
+
     // A track: the mark followed the records' 0 length; its step records start at stepsOffset().
     bool isTrack() const
     {
@@ -457,6 +467,7 @@ private:
     size_t recordsOffset_ = 0;
     uint32_t recordCount_ = 0;
     MissionRecordsEnd recordsEnd_ = MissionRecordsEnd::Zero;
+    std::span<const uint8_t> afterRecords_;
     bool isTrack_ = false;
     size_t stepsOffset_ = 0;
     size_t badOffset_ = 0;

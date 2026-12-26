@@ -124,6 +124,14 @@ sim::JoystickReading FlightTouch::reading(const sim::JoystickReading* real, cons
     return virtualReading(controls_.stick(), real, realHas);
 }
 
+void FlightTouch::back()
+{
+    if (on_)
+    {
+        controls_.back();
+    }
+}
+
 void FlightTouch::hide()
 {
     if (on_)

@@ -10,13 +10,15 @@ _Last updated: 2026-12-26_
 - The protocol **read** whole and written down (`network.md`).
 - **Steps 1 and 2 done** (2026-12-25): the transport and the socket (Windows, the Mac, Linux).
 - **Steps 3 to 5 done** (2026-12-26): the states, the simulation's side, the session; two flights in one test, a lossy
-  network too. The other classes' states than an aircraft's not compared with the original's routines yet.
+  network too. Every class's states the same as the original's routines write and read.
 - **Step 7 done** (2026-12-26): `--host`, `--join`, the start's screen (looked at in a real window); two programs fly
   together, hidden, behind each other and minimised; Windows with the Mac over the Wi-Fi, each as the host, and with the
   iPad's simulator. By hands at home, with a real iPad or iPhone: Marek's.
 - **Step 6 done** (2026-12-26): the other's aircraft looked at in the modern picture, classic flat and on the map.
 - **Step 9 done** (2026-12-26): both players' flights recorded and played, the same after every step in the test;
   two tracks the original recorded give its debriefings, event by event.
+- **Packets without sense** (2026-12-26): a test of the session with spoiled and made-up content, also under GCC's
+  sanitizers and in a Debug build; what it found is refused now (`network.md` "What is not believed").
 - **Step 8 done** (2026-12-26): the original hosts and joins, hits count both ways, the debriefings agree step by step.
 
 ## Decided
@@ -52,15 +54,63 @@ _Last updated: 2026-12-26_
 8. **With the original**: it as the host and as the joiner, on one computer, the missions made for two. *Check*: both
    see each other at the same places over a minute; a hit both ways.
 9. **The recorded network game** played (`F=12`). *Check*: a game of step 5 recorded and played: the same states.
-10. **Marek**, by hand (nobody has flown it with a stick or fingers yet):
-    1. Windows hosts: `reborn.exe`, "Host a game", `NC_A2A1.MIS` (together). The first window shows the address for
-       the others; Windows asks about the network once for each new program: allow it.
-    2. The Mac joins: "Join", that address. Both see each other's aircraft, its gear and its shots; F2 looks at it.
-    3. Against each other: `NO_A2A6.MIS`; a hit and a fall must be the same on both screens.
-    4. The window put behind another for a while: that aircraft flies on at the other player.
-    5. Then the iPad or the iPhone joins (signed again with this program; iOS asks about the local network: allow
-       it), and once it hosts.
-    6. The host leaves: the flight ends at the other with a message.
+10. **Marek**, by hand (nobody has flown it with a stick or fingers yet): "The flights by hand" below.
+
+## The flights by hand
+
+All from the menu. A mission's name is the one the list of HOST A GAME shows; its file's name is in small letters under
+the title at the right, and typed into Search it finds the mission too.
+
+**Before**: the same build of `main` on every device (the iPad and the iPhone signed again), each with its own game
+folder, all on one Wi-Fi. On each: SETTINGS, GAME, Callsign: another name on each device, else both may have the
+game's.
+
+**1. Together, Windows hosts** ("Wingmen Gun Fight", `NC_A2A1.MIS`)
+
+| Where | Press | See |
+|---|---|---|
+| Windows | NETWORK GAME; write down the address under "Your address, for the other player"; CHOOSE A MISSION, "Wingmen Gun Fight", HOST | the flight begins at once, in the air; nothing says that the host waits. Windows asks about the network the first time: allow it for the kind yours is, a home Wi-Fi is often "public" |
+| Mac | NETWORK GAME, the address into the field under JOIN A GAME, JOIN | "Looking for the host" (30 s at most), then the flight, about 1.5 km from the host's aircraft. macOS may ask about the local network: allow it |
+| both | F2, again F2 for the next aircraft (Mac: Command+2) | the other player's Su-27 with its callsign in the line below; it flies smoothly |
+| one | G (the gear), B (the air brake), C and Space (the gun) | the same on the other's screen |
+| Windows | another window in front for half a minute | on the Mac that aircraft flies on |
+| Mac | Escape | the Mac is on the page NETWORK GAME again; Windows flies on without that aircraft |
+| Mac | JOIN again (the address is still there) | back in the same flight |
+| Windows | Escape | the Mac's flight ends too and its page NETWORK GAME comes, without a message |
+
+**2. Against each other, the Mac hosts**
+
+| Where | Press | See |
+|---|---|---|
+| Mac | NETWORK GAME, its address, CHOOSE A MISSION, "Gun fight" (`NO_A2A1.MIS`), HOST | the flight, 2,000 m high |
+| Windows | the Mac's address, JOIN | the flight, 10 km from the other, head to head |
+| both | fight with the gun until one falls | the hits, the fire and the fall on both screens, on the same aircraft |
+| both | the same with "2+2V2+2 Furball" (`NO_A2A6.MIS`, the list's first): missiles, 3 km apart, three more aircraft on each side | a missile, its trail and its hit on both screens; the computer's aircraft too |
+
+**3. The iPad or the iPhone joins** (Windows hosts "Gun fight" as in 1)
+
+| Where | Press | See |
+|---|---|---|
+| iPad | NETWORK GAME, the address, JOIN | iOS asks about the local network: allow it. If the 30 s pass meanwhile: JOIN again. Then the flight with the controls for fingers |
+| iPad | the view's button (a tap: outside; held: the list, the outside view again for the next aircraft) | the other aircraft with its callsign |
+| both | one shoots the other down | the same on both |
+| iPad | the menu's button, END FLIGHT | the page NETWORK GAME; Windows flies on |
+
+**4. The iPad or the iPhone hosts**
+
+| Where | Press | See |
+|---|---|---|
+| iPad | NETWORK GAME, its address, CHOOSE A MISSION, "Wingmen Gun Fight", HOST (on the iPhone a tap on the mission opens its page, HOST is at its top) | the flight |
+| Windows or the Mac | that address, JOIN | the flight beside the iPad's aircraft |
+| iPad | the menu's button, END FLIGHT | the other's flight ends, its page NETWORK GAME comes |
+
+**To know**: there is no pause and no faster time. A Mac whose screen goes off stops flying and the others lose it; an
+iPad or an iPhone put away or locked in the flight was not tried. "The game was not joined": the host is not in its flight,
+another Wi-Fi, a wrong address, or the network not allowed to the program (Windows: the firewall; Mac, iPad and iPhone:
+the settings' Privacy & Security, Local Network).
+
+**What to write down when something is wrong**: the step, both devices, the time, and the log of both (`reborn.log` in the program's
+folder of the user, `app.md` "The start").
 
 ## Done when
 

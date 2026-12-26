@@ -99,6 +99,11 @@ void showFunctionKeys(SDL_Window* window, const std::array<const char*, 12>& nam
     {
         return;
     }
+    if (names[0] == nullptr)
+    {
+        shown.touchBar = nil;
+        return;
+    }
     static RebornFunctionKeys* keys = nil; // the bar keeps its delegate weakly
     keys = [[RebornFunctionKeys alloc] init];
     NSMutableArray<NSString*>* words = [NSMutableArray array];

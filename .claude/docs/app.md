@@ -28,8 +28,8 @@ the 8-bit picture drawn through its palette (`render-classic.md`), the build (`b
   `tests/unit/app/StartPlanTests.cpp` its table of cases.
 - `src/app/Start.h`, `src/app/Start.cpp` — the game's folder found, asked for and kept, the flights chosen one after
   another, the log's file.
-- `src/app/NetMenu.h`, `src/app/NetMenu.cpp` — the start's screen (fly alone, host, join): its state and its picture;
-  `tests/unit/app/NetMenuTests.cpp` its tests. `src/app/NetScreen.h`, `src/app/NetScreen.cpp` — its window.
+- `src/app/MenuWindow.h`, `src/app/MenuWindow.cpp`, `src/app/LastMission.*`, `src/app/LastHost.*`,
+  `src/app/LiveBackground.*`, `src/app/MenuScript.*`, `src/app/MissionFolders.*` — the menu (`menu.md`).
 - `src/app/NetGame.h`, `src/app/NetGame.cpp` — a network game's session for a flight, over the computer's network or
   played from a track (`network.md`).
 - `src/app/Dialogs.h`, `src/app/Dialogs.cpp` — the dialogs through the platform, or answered from a file.
@@ -41,7 +41,8 @@ the 8-bit picture drawn through its palette (`render-classic.md`), the build (`b
   the platform, the user's folder, a track's free name in its `tracks`.
 - `src/app/ViewerPages.h`, `src/app/ViewerPages.cpp` — the data viewer's pages from the game folder.
 - `src/app/Capture.h`, `src/app/Capture.cpp` — the capture's BMP, where it goes.
-- `src/app/Display.h`, `src/app/Display.cpp` — the window with its GL functions and the frame presenter.
+- `src/app/Display.h`, `src/app/Display.cpp` — the window with its GL functions and the frame presenter; the menu
+  and its flights share one.
 - `src/app/Flight.h`, `src/app/Flight.cpp` — a flight's files read through the platform and its setup, the track's
   file written as it goes (`--record`); the flight without a window, `sim`'s headless run (`sim.md` "A flight run
   headless").
@@ -52,7 +53,8 @@ the 8-bit picture drawn through its palette (`render-classic.md`), the build (`b
   `tests/unit/app/SecondsTests.cpp` its tests.
 - `src/app/FlightPictures.h`, `src/app/FlightPictures.cpp` — the flight's pictures (`render/classic`'s with the
   program's files): written as frames (`--pictures`), or drawn for the window while classic flat is shown.
-- `src/app/Settings.h`, `src/app/Settings.cpp` — the settings file read (made when missing), the command line above it.
+- `src/app/Settings.h`, `src/app/Settings.cpp` — the settings file read (made when missing), alone
+  (`loadFileSettings`) or with the command line above it (`loadSettings`), and settings written into it (`keepSettings`).
 - `src/app/FrameTimesFile.h`, `src/app/FrameTimesFile.cpp` — `--frame-times` written, the GPU's time by timer queries.
 - `src/app/FlightAudio.h`, `src/app/FlightAudio.cpp` — the flight's sound: the platform's stream, the game's sounds
   and tables read, the style started from the settings ("The sound"; the sound itself: `audio.md`).
@@ -69,6 +71,9 @@ the 8-bit picture drawn through its palette (`render-classic.md`), the build (`b
   (`--pictures` with `--renderer classic-smooth`).
 - `src/render/modern/` — the modern renderer (`render-modern.md`).
 - `tests/app/FrameTimesCheck.cpp` — `reborn_frame_times_check`: a `--frame-times` file read back and checked.
+- `src/app/Callsign.h`, `src/app/Callsign.cpp` — the player's callsign ("The callsign").
+- `tests/gl/SettingsTests.cpp` — the settings' file made, read and one setting written in the user's folder (in
+  `reborn_gl_tests`).
 - `tests/unit/data/ProgramFilesTests.cpp` — the frame times and the settings written and read back, the settings'
   defaults written as comments and the player's own as values, a file of version 1 upgraded, a PNG written and read
   back (every platform).
@@ -130,8 +135,10 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
   missing; for the tests and for a player who keeps both in one folder (`architecture.md` "Data").
 - `--dialog-answers <file>` (for the tests, not in `--help`): "The start" with its dialogs answered from the file, a
   line each in their order: `folder <path>`, `file <path>`, `yes`, `no`, `cancel`; past the end every dialog is
-  cancelled, a message is only logged ("Shown: ..."). The start's screen takes `alone`, `host` or `join <address>`,
-  flies alone at any other line and quits past the end.
+  cancelled, a message is only logged ("Shown: ..."). With it the flights are chosen by the file
+  dialog, not the menu; before it a line `alone`, `host` or `join <address>`, any other line flies alone, past the end
+  the program quits.
+- `--menu-script <file>` (for the tests, not in `--help`): the menu used by a script (`menu.md` "A script").
 - `--packed-depth` (for the tests, not in `--help`; the modern pictures only, else exit 2): their target's depth packed
   with the stencil, 24 bits (`render-gl.md` "Drawing with the layer"), as on the drivers that take the two only
   together; a context without that form: the pictures cannot be made.
@@ -321,20 +328,18 @@ decided by `planStart` (`StartPlan`), without files or dialogs.
    what is needed, "Choose another folder" or "Quit". A folder chosen that passes is kept in `reborn.ini`: its line
    `game = <folder>` written in place of the one in force, else of the default's comment `# game =`, else at the end;
    every other line stays byte for byte (`data::setGameFolderLine`). One given by `--game` is not kept.
-3. **The start's screen** (`NetScreen`, its state and picture `NetMenu`; 640 x 480, the game's font, by keys, the mouse
-   or a finger): "Fly alone" (Enter), "Host a game" (H), "Join" at an address typed there (the digits, the point, a
-   colon and a port by the keyboard; Enter with an address), "Quit" (Escape; none on the iPad and the iPhone). It shows
-   this computer's address for the others and offers the one joined last (`last-host.txt` in the user's folder). Simple
-   on purpose: M9's start menu replaces it. **What a menu calls instead**: nothing of the screen. A flight in the
-   window is a network game by its options alone: `Options::hosts` with `mission` (the file), or `Options::join`
+3. **The flights**: the menu (`menu.md`), to which every flight returns; a flight named by `--play`, `--mission` or
+   `--join` in a person's start is flown before it. A flight that ended with an error says its reason in the menu.
+   **A network game** is a flight by its options alone: `Options::hosts` with `mission` (the file), or `Options::join`
    ("address" or "address:port") without one; `callsign` and `netAddress` as from the command line. The flight opens
-   `NetGame`, waits for the host (up to 30 s, no window yet) and returns `kExitFailed` with the reason logged last. The
-   own address to show: `platform::ownAddresses`.
-4. **The flights**: a file dialog for a mission or a track (`*.mis`, `*.trk`, any case; a hosted game: a mission), shown
-   first in the game's `MISSION` folder, later where the last one was chosen (within this run). The extension says flown
-   or played; then "A flight in the window" with the command line's options. After it the dialog comes again; cancelled,
-   the screen. A game joined asks for no file, and after it the screen comes. A flight that ended with an error: its
-   reason in a box, then the same.
+   `NetGame`, waits for the host (up to 30 s; in the menu's window the person can give up, which is no error) and returns `kExitFailed` with the reason logged last. The own address
+   to show: `platform::ownAddresses`.
+
+   With `--dialog-answers` instead of the menu: the file's line for alone, host or join, then a
+   file dialog for a mission or a track (`*.mis`, `*.trk`, any case; a hosted game: a mission), shown first in the game's
+   `MISSION` folder, later where the last one was chosen (within this run). The extension says flown or played; then
+   "A flight in the window" with the command line's options. After it the dialog comes again; cancelled, the screen. A
+   flight that ended with an error: its reason in a box, then the same.
 
    On the iPad and the iPhone a program does not end itself and an ended one would leave a black screen: a flight named by
    `--play` or `--mission` is flown first, without asking, and the list comes after it. Not when an option makes the run
@@ -346,13 +351,14 @@ decided by `planStart` (`StartPlan`), without files or dialogs.
    app's own folder and checked as everywhere. A folder without the game, another version, no room and a copy given up
    are told and the question comes again; "Quit" ends the program. A wrong version's copy stays until the next one
    replaces it. A copy put there by a computer over the cable, in any folder of the app's own, is found without asking.
-   There is no list of missions yet: the start menu (M9) brings one.
+   Then the menu comes, as everywhere.
    A command line, in a package for tests alone, is `build.md` "The application on Android".
 
-The game's folder's dialog cancelled, or "Quit", ends the program with 0. A flight's window closed ends that flight and the dialog comes
-again; the program's own end asked for during a flight (the Mac's Command+Q; `platform::quitAsked`) ends the program
-after it. The process flies any number of flights: each opens and
-closes its own window, GL, sound and joystick; only the video stays on. The options of a flight in the window may be
+A dialog cancelled, "Quit", or the menu's window closed ends the program with 0. A flight's window closed ends that
+flight and the menu (or the dialog) comes again; the program's own end asked for during a flight (the Mac's Command+Q; `platform::quitAsked`) ends the program
+after it. The process flies any number of flights: each makes and
+takes away its own GL objects, sound and joystick; the window is the menu's (`menu.md` "The window"), without the menu
+the flight's own. The options of a flight in the window may be
 given to such a start (`reborn --renderer classic`); those that need `--mission` may not.
 
 **Without a console** (started from Explorer; `platform.md` "The console and the log") the log goes into `reborn.log`
@@ -454,7 +460,8 @@ at the start, the display's refresh rate, the display clock (and its irregular r
 window's pixels had. The loop parts the simulation's
 frames (paced as the original, at most 32 a second) from the display's refreshes; at every refresh:
 
-1. The events: the window closed ends the flight; the window left (it lost the keyboard) pauses it (not a network
+1. The events: the window closed ends the flight; the window left (it lost the keyboard) pauses it, after
+   its first picture (not a network
    game: the players share the time), back it goes on
    (`FrameClock::pause`, `resumeAfterPause`: no frame runs meanwhile, then the lateness, at most a second, catches up;
    not with `--frames`); F12 pressed (not its repeats) is counted for this refresh and is never the game's, so is the
@@ -593,7 +600,13 @@ case; read at the start of any window (the flight's, the viewer's, the main loop
 its default **as a comment** (`# smooth = predict`): a setting the file does not set as a value takes the program's
 default, so a default changed later reaches every player who has not chosen otherwise; a value the player writes
 (removing the `#`) is theirs and stays. The program writes the file only when it is missing or of an earlier version,
-and the one line `game` when a person chooses the game's folder ("The start").
+and single lines: `game` when a person chooses the game's folder ("The start"), and any setting by its name
+(`keepSettings`, for the menu's pages: `menu.md` "The settings").
+**A setting written** (`data::setProgramSettingLine`): `name = value` in place of the last line that sets it, else of
+the default's comment (`# smooth = predict`), else at the end; a value that is the default turns every line that sets
+it into that comment, so a later default reaches the player (all of them: else an earlier line would come into force).
+A comment after the value stays; every line of another setting and every other comment stay byte for byte. Read for this by
+`loadFileSettings`, without the command line, so an option of one start is never written.
 **A file of version 1** (no version line: written with every value, so the defaults of then were pinned, as `smooth =
 off` before `predict`) is upgraded once when read: the version's line and a note of the comments' meaning put first, each value that was a default of
 version 1 (today's defaults, and `smooth = off`) made the comment of today's default, every other line (the player's
@@ -632,11 +645,21 @@ they are.
 | `joystick` | `off`, `game`, `on` | `on` | whether a joystick connected flies the aircraft: never, when the game's `su27.ini` says so (the original's option, the original's style), or whenever one is (the default: a player who plugs one in flies with it; `decisions.md` "Waiting for Marek") ("The joystick") |
 | `joystick-axes` | four of 0 to 7 or `none` | `0 1 2 3` | the device's axes that are the stick across (x) and along (y), the throttle and the rudder; without the stick's two the joystick is not used |
 | `joystick-invert` | `none`, or any of `x`, `y`, `throttle`, `rudder` | `none` | which of those four are turned round on this device (a throttle whose lever back reads high, a stick the wrong way): the device's lowest the original's highest reading; the window's trace holds the readings turned, so its replay is the same |
+| `menu-background` | `live`, `calm` | `live` | the menu's background: the aircraft on its runway, or a plain sky and ground (`menu.md` "The live background") |
 | `gamepad` | `on`, `joystick` | `on` | a gamepad connected flies the aircraft with the layout of `gamepad.md`, or is read as a joystick like any other (`joystick-axes`); never with `joystick` = `off` |
 | `touch` | `auto`, `on`, `off` | `auto` | the controls for fingers over the picture (`touch.md`): on an iPad and an iPhone alone, everywhere or never; not in a scripted flight or a hidden window |
 | `record` | `on`, `off` | `off` | each mission flown in the window written as a track into the user's folder's `tracks` (made when missing) as `<mission>-<n>.TRK`, n the first number free from 1 (`--record`, "The command line"); the original has no key for it: its editor's start records |
+| `callsign` | 1 to 10 letters, digits and signs of plain ASCII, no `#` | none | the player's name ("The callsign") |
 | `game` | a folder | none | the folder of the player's Su-27 Flanker SCE 1.5 ("The start"), in UTF-8, taken whole to the line's end (spaces, diacritics and `#` too), under 1024 bytes |
 | `smooth` | `off`, `interpolate`, `predict` | `predict` | the modern picture's motion between the simulation's steps: the latest frame as it is, between the steps a step behind (with the frames on the steps), or ahead of the latest step and corrected (`render-modern.md` "Smooth motion"); prediction by default, Marek's choice after M5 step 8's measurement (`decisions.md` 2026-12-20, `verification.md` "Performance") |
+
+### The callsign
+
+`playerCallsign` (`src/app/Callsign.h`) gives it from one place: an option of this start (`--callsign`, the
+network game's), else the setting `callsign`, else empty: then the game's `su27.ini` says it, as the simulation reads
+it (`data.md` "The settings"). `data::isCallsign` says for all of them what a name can be: the original keeps 10
+characters and a 0, and a `#` begins a comment in `reborn.ini`. No flight reads the setting yet: it is for the menu
+(`menu.md`) and the network game; a track recorded has `su27.ini`'s.
 
 ### The joystick
 

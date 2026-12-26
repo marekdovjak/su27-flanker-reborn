@@ -65,6 +65,8 @@ public:
     sim::JoystickReading reading(const sim::JoystickReading* real, const sim::JoystickDevice& realHas) const;
     // Another device in use (a joystick, a gamepad): it hides the controls.
     void hide();
+    // Android's "back": the menu opens and closes; nothing without the controls.
+    void back();
 
     bool makePainter(const render::gl::Functions& gl);
     void destroyPainter();

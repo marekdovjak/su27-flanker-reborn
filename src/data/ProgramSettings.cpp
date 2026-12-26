@@ -139,6 +139,26 @@ std::string_view ProgramSettings::gameFolder() const
     return whole.substr(0, whole.find('\0'));
 }
 
+std::string_view ProgramSettings::callsignName() const
+{
+    const std::string_view whole(callsign.data(), callsign.size());
+    return whole.substr(0, whole.find('\0'));
+}
+
+bool ProgramSettings::setCallsign(std::string_view name)
+{
+    if (!isCallsign(name))
+    {
+        return false;
+    }
+    callsign = {};
+    for (size_t i = 0; i < name.size(); ++i)
+    {
+        callsign[i] = name[i];
+    }
+    return true;
+}
+
 bool ProgramSettings::setGameFolder(std::string_view folder)
 {
     if (folder.size() >= game.size())
@@ -743,6 +763,13 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
                 problem(lineNumber, "record takes on or off");
             }
         }
+        else if (sameWord(name, "callsign"))
+        {
+            if (!settings.setCallsign(value))
+            {
+                problem(lineNumber, "callsign takes 1 to 10 plain letters, digits or signs");
+            }
+        }
         else if (sameWord(name, "joystick-invert"))
         {
             // none, or any of the four axes' words, each once.
@@ -785,6 +812,18 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
             else
             {
                 problem(lineNumber, "joystick-invert takes none or any of x, y, throttle, rudder");
+            }
+        }
+        else if (sameWord(name, "menu-background"))
+        {
+            ok = sameWord(value, "live") || sameWord(value, "calm");
+            if (ok)
+            {
+                settings.menuLive = sameWord(value, "live");
+            }
+            else
+            {
+                problem(lineNumber, "menu-background takes live or calm");
             }
         }
         else if (sameWord(name, "outside-mouse") || sameWord(name, "outside-mouse-classic"))
@@ -866,7 +905,7 @@ struct SettingLine
     std::string_view comment;
 };
 
-constexpr std::array<SettingLine, 33> kSettingLines = {{
+constexpr std::array<SettingLine, 35> kSettingLines = {{
     {"renderer", "# The picture at the start: modern, classic (classic flat, the original's software picture) or\n"
                  "# classic-smooth (the original's OpenGL picture). F12 cycles them.\n"},
     {"fullscreen", "\n# Borderless fullscreen at the start: on or off (Alt+Enter switches it).\n"},
@@ -925,8 +964,12 @@ constexpr std::array<SettingLine, 33> kSettingLines = {{
     {"gamepad", "\n# A gamepad (Xbox, PlayStation and the like): on (its sticks, triggers and buttons each have their "
                 "work in\n# the flight) or joystick (read as the plain joystick it is too).\n"},
     {"touch", "\n# The controls for fingers over the picture: auto (on an iPad or an iPhone), on or off.\n"},
+    {"menu-background",
+     "\n# The menu's background: live (your aircraft on its runway at this hour, drawn by the engine) or "
+     "calm (the sky\n# and the ground, for a slow computer).\n"},
     {"record", "\n# Each mission flown written as a track (*.TRK, as the original records one) into this folder's "
                "tracks:\n# on or off.\n"},
+    {"callsign", "\n# Your callsign, up to 10 letters (no diacritics); none: the one of the game's su27.ini.\n"},
     {"game", "\n# The folder of your own Su-27 Flanker SCE 1.5 (with FSIM.LBB and SU27.EXE), whole to the line's end; "
              "asked at\n# the start and kept here.\n"},
 }};
@@ -941,6 +984,10 @@ void addValue(Text& text, const ProgramSettings& settings, std::string_view name
     else if (name == "record")
     {
         text.add(settings.record ? std::string_view("on") : std::string_view("off"));
+    }
+    else if (name == "callsign")
+    {
+        text.add(settings.callsignName());
     }
     else if (name == "fullscreen")
     {
@@ -1000,6 +1047,10 @@ void addValue(Text& text, const ProgramSettings& settings, std::string_view name
     else if (name == "sound-interpolation")
     {
         text.add(soundInterpolationName(settings.soundInterpolation));
+    }
+    else if (name == "menu-background")
+    {
+        text.add(settings.menuLive ? std::string_view("live") : std::string_view("calm"));
     }
     else if (name == "outside-mouse" || name == "outside-mouse-classic")
     {
@@ -1099,17 +1150,16 @@ void addValue(Text& text, const ProgramSettings& settings, std::string_view name
     }
 }
 
-// The setting's line, `# name = default` or `name = value`.
-void addSetting(Text& text, const ProgramSettings& settings, std::string_view name)
+// The setting's line without its end, `# name = default` or `name = value`; whether it is the default's. The game's
+// folder and the callsign have no default: the comment without a value.
+bool addSetting(Text& text, const ProgramSettings& settings, std::string_view name)
 {
     if (name == "game")
     {
-        // It has no default: the comment without a value.
         const std::string_view folder = settings.gameFolder();
         text.add(folder.empty() ? "# game =" : "game = ");
         text.add(folder);
-        text.add("\n");
-        return;
+        return folder.empty();
     }
     const ProgramSettings defaults;
     std::array<char, 32> own{};
@@ -1118,13 +1168,13 @@ void addSetting(Text& text, const ProgramSettings& settings, std::string_view na
     Text theirs{fallback};
     addValue(mine, settings, name);
     addValue(theirs, defaults, name);
-    const bool isDefault =
-        std::string_view(own.data(), mine.length) == std::string_view(fallback.data(), theirs.length);
+    const std::string_view value(own.data(), mine.length);
+    const bool isDefault = value == std::string_view(fallback.data(), theirs.length);
     text.add(isDefault ? "# " : "");
     text.add(name);
-    text.add(" = ");
-    text.add(isDefault ? std::string_view(fallback.data(), theirs.length) : std::string_view(own.data(), mine.length));
-    text.add("\n");
+    text.add(value.empty() ? " =" : " = ");
+    text.add(value);
+    return isDefault;
 }
 
 // A line of the text and the rest after it (its line break: '\n', a '\r' before it kept in the line).
@@ -1182,12 +1232,67 @@ size_t writeProgramSettings(const ProgramSettings& settings, std::span<char> out
     {
         text.add(line.comment);
         addSetting(text, settings, line.name);
+        text.add("\n");
     }
     return text.ok ? text.length : 0;
 }
 
-size_t setGameFolderLine(std::string_view text, std::string_view folder, std::span<char> out)
+size_t setProgramSettingLine(std::string_view text, const ProgramSettings& settings, std::string_view name,
+                             std::span<char> out)
 {
+    if (!isProgramSetting(name))
+    {
+        return 0;
+    }
+    std::array<char, ProgramSettings::kMaxGameFolder + 16> own{};
+    std::array<char, 64> fallback{};
+    Text mine{own};
+    Text theirs{fallback};
+    const bool isDefault = addSetting(mine, settings, name);
+    addSetting(theirs, ProgramSettings{}, name);
+    const std::string_view written(own.data(), mine.length);
+    const std::string_view defaultLine(fallback.data(), theirs.length);
+
+    // Whether a line sets the setting, and where a comment after its value begins (the game's folder has none: its
+    // value goes to the line's end).
+    const auto sets = [&](std::string_view line)
+    {
+        std::string_view its;
+        std::string_view value;
+        return sameWord(name, "game") ? gameLineOf(line, value) : settingOf(line, its, value) && sameWord(its, name);
+    };
+    const auto noteOf = [&](std::string_view line, size_t from)
+    {
+        size_t at = sameWord(name, "game") ? std::string_view::npos : line.find('#', from);
+        if (at == std::string_view::npos)
+        {
+            return std::string_view();
+        }
+        while (at > 0 && isSpace(line[at - 1]))
+        {
+            --at;
+        }
+        line = line.substr(at);
+        return !line.empty() && line.back() == '\r' ? line.substr(0, line.size() - 1) : line;
+    };
+    // The comment of the default: `# name = default`, its spaces any, a comment after it allowed.
+    const auto commentsDefault = [&](std::string_view line)
+    {
+        line = trimmed(line);
+        if (line.empty() || line.front() != '#' || !sets(line.substr(1)))
+        {
+            return false;
+        }
+        const auto valueOf = [&](std::string_view of)
+        {
+            std::string_view its;
+            std::string_view value;
+            sameWord(name, "game") ? gameLineOf(of, value) : settingOf(of, its, value);
+            return value;
+        };
+        return sameWord(valueOf(line.substr(1)), valueOf(defaultLine.substr(1)));
+    };
+
     constexpr size_t kNone = static_cast<size_t>(-1);
     size_t value = kNone;   // the last line that sets it
     size_t comment = kNone; // the first comment of its default
@@ -1195,35 +1300,30 @@ size_t setGameFolderLine(std::string_view text, std::string_view folder, std::sp
     bool returns = false; // the file's lines end with "\r\n"
     for (std::string_view rest = text; !rest.empty(); ++count)
     {
-        std::string_view line = nextLine(rest);
+        const std::string_view line = nextLine(rest);
         returns = returns || (!line.empty() && line.back() == '\r');
-        std::string_view old;
-        if (gameLineOf(line, old))
+        if (sets(line))
         {
             value = count;
         }
-        line = trimmed(line);
-        if (comment == kNone && !line.empty() && line.front() == '#' && gameLineOf(line.substr(1), old) && old.empty())
+        else if (comment == kNone && commentsDefault(line))
         {
             comment = count;
         }
     }
-    const size_t place = value != kNone ? value : comment;
+    const size_t place = value != kNone ? value : isDefault ? kNone : comment;
     Text result{out};
-    const auto add = [&]()
-    {
-        result.add("game = ");
-        result.add(folder);
-    };
     size_t number = 0;
     bool broken = true;
     for (std::string_view rest = text; !rest.empty(); ++number)
     {
         broken = rest.find('\n') != std::string_view::npos;
         const std::string_view line = nextLine(rest);
-        if (number == place)
+        // Back at the default no line may set it, or an earlier one would come into force.
+        if (number == place || (isDefault && sets(line)))
         {
-            add();
+            result.add(written);
+            result.add(noteOf(line, sets(line) ? 0 : line.find('#') + 1));
             result.add(!line.empty() && line.back() == '\r' ? "\r" : "");
         }
         else
@@ -1232,14 +1332,20 @@ size_t setGameFolderLine(std::string_view text, std::string_view folder, std::sp
         }
         result.add(broken ? "\n" : "");
     }
-    if (place == kNone)
+    if (place == kNone && !isDefault)
     {
         const std::string_view end = returns ? "\r\n" : "\n";
         result.add(broken ? "" : end);
-        add();
+        result.add(written);
         result.add(end);
     }
     return result.ok ? result.length : 0;
+}
+
+size_t setGameFolderLine(std::string_view text, std::string_view folder, std::span<char> out)
+{
+    ProgramSettings settings;
+    return settings.setGameFolder(folder) ? setProgramSettingLine(text, settings, "game", out) : 0;
 }
 
 uint32_t programSettingsVersion(std::string_view text)

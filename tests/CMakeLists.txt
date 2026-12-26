@@ -35,8 +35,16 @@ add_executable(reborn_unit_tests
   unit/data/TraceTests.cpp
   unit/data/TraceCompareTests.cpp
   unit/data/MissionTests.cpp
+  unit/data/MissionWriterTests.cpp
   unit/data/TrackWriterTests.cpp
+  unit/data/MissionSummaryTests.cpp
   unit/data/MissionGameTests.cpp
+  unit/menu/MissionListTests.cpp
+  unit/menu/MenuTests.cpp
+  unit/menu/SettingsPagesTests.cpp
+  unit/editor/MissionDocumentTests.cpp
+  unit/ui/FontTests.cpp
+  unit/ui/UiTests.cpp
   unit/data/MapTests.cpp
   unit/data/MapGameTests.cpp
   unit/sim/GroundTests.cpp
@@ -110,15 +118,14 @@ add_executable(reborn_unit_tests
   unit/scene/GroundMeshesGameTests.cpp
   unit/net/TransportTests.cpp
   unit/net/SessionGameTests.cpp
+  unit/net/NonsenseGameTests.cpp
   unit/audio/AudioTests.cpp
   unit/audio/SoundGameTests.cpp
   # The program's start and its keys: their decisions alone, without the platform.
   ${PROJECT_SOURCE_DIR}/src/app/StartPlan.h ${PROJECT_SOURCE_DIR}/src/app/StartPlan.cpp
   ${PROJECT_SOURCE_DIR}/src/app/NumpadByAlt.h ${PROJECT_SOURCE_DIR}/src/app/NumpadByAlt.cpp
   ${PROJECT_SOURCE_DIR}/src/app/Seconds.h ${PROJECT_SOURCE_DIR}/src/app/Seconds.cpp
-  ${PROJECT_SOURCE_DIR}/src/app/NetMenu.h ${PROJECT_SOURCE_DIR}/src/app/NetMenu.cpp
   unit/app/StartPlanTests.cpp unit/app/NumpadByAltTests.cpp unit/app/SecondsTests.cpp
-  unit/app/NetMenuTests.cpp
 )
 target_include_directories(reborn_unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/src)
 # On Windows x64 with MSVC the x86 layer is also checked against the CPU's own instructions.
@@ -159,12 +166,13 @@ endif()
 if(REBORN_GAME_DIR)
   set_source_files_properties(unit/data/LibraryGameTests.cpp unit/data/PictureGameTests.cpp unit/data/FontGameTests.cpp
     unit/data/MissionGameTests.cpp unit/data/MapGameTests.cpp unit/sim/GroundGameTests.cpp unit/sim/WorldGameTests.cpp
+    unit/editor/MissionDocumentTests.cpp
     unit/sim/HitsGameTests.cpp unit/sim/JoystickGameTests.cpp
     unit/data/PictureDataGameTests.cpp unit/data/GroundUnitTypesGameTests.cpp unit/data/WeaponTablesGameTests.cpp
     unit/scene/ReferenceFramesGameTests.cpp
     unit/scene/OverlayFramesGameTests.cpp unit/render/WorldDrawGameTests.cpp unit/scene/GlyphTraceGameTests.cpp
     unit/scene/GroundMeshesGameTests.cpp unit/scene/OutsideLookGameTests.cpp unit/audio/SoundGameTests.cpp
-    unit/net/SessionGameTests.cpp
+    unit/net/SessionGameTests.cpp unit/net/NonsenseGameTests.cpp
     PROPERTIES
     COMPILE_DEFINITIONS "REBORN_GAME_DIR_STRING=\"${REBORN_GAME_DIR}\"")
 endif()
@@ -175,7 +183,7 @@ if(REBORN_TRACES_DIR)
     APPEND PROPERTY
     COMPILE_DEFINITIONS "REBORN_TRACES_DIR_STRING=\"${REBORN_TRACES_DIR}\"")
 endif()
-target_link_libraries(reborn_unit_tests PRIVATE reborn::core reborn::data reborn::sim reborn::net reborn::scene reborn::audio reborn::render_classic reborn::doctest)
+target_link_libraries(reborn_unit_tests PRIVATE reborn::core reborn::data reborn::sim reborn::net reborn::scene reborn::audio reborn::menu reborn::ui reborn::editor reborn::render_classic reborn::doctest)
 # The modern renderer's parts without GL (its camera, the bands' slices, the smooth motion, the overlay's layout, its
 # meshes, its objects' poses; with the game every model built and the levels of detail against classic flat's at the
 # reference frames), on every platform.
@@ -848,15 +856,28 @@ if(REBORN_BUILD_APP)
   # gl/SmoothTests.cpp: classic smooth's picture drawn and read back; gl/PictureScaleTests.cpp: the classic pictures
   # scaled into a window (render-classic.md "Tests").
   add_executable(reborn_gl_tests gl/GlTests.cpp gl/GlTestContext.h gl/ModernTests.cpp gl/ModernOverlayTests.cpp
-    gl/SmoothTests.cpp gl/PictureScaleTests.cpp gl/EventTests.cpp gl/AudioTests.cpp gl/FileTests.cpp gl/TouchPainterTests.cpp
-    gl/GamepadTests.cpp)
+    gl/SmoothTests.cpp gl/PictureScaleTests.cpp gl/EventTests.cpp gl/AudioTests.cpp gl/FileTests.cpp
+    gl/TouchPainterTests.cpp gl/UiPainterTests.cpp
+    gl/GamepadTests.cpp
+    # The settings written into the user's folder, by the application's own sources (app.md "The settings").
+    gl/SettingsTests.cpp ${PROJECT_SOURCE_DIR}/src/app/Settings.cpp ${PROJECT_SOURCE_DIR}/src/app/Files.cpp
+    ${PROJECT_SOURCE_DIR}/src/app/Callsign.cpp
+    # The missions' folders found and read for the menu's list (menu.md).
+    gl/MissionFoldersTests.cpp ${PROJECT_SOURCE_DIR}/src/app/MissionFolders.cpp)
+  if(REBORN_GAME_DIR)
+    set_source_files_properties(gl/MissionFoldersTests.cpp PROPERTIES
+      COMPILE_DEFINITIONS "REBORN_GAME_DIR_STRING=\"${REBORN_GAME_DIR}\"")
+  endif()
   if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     target_sources(reborn_gl_tests PRIVATE gl/TouchBarTests.mm)
     set_source_files_properties(gl/TouchBarTests.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc;-Wall;-Wextra")
   endif()
-  target_include_directories(reborn_gl_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+  target_include_directories(reborn_gl_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/src)
   target_link_libraries(reborn_gl_tests PRIVATE reborn::render_modern reborn::render_classic reborn::render_touch
+    reborn::render_ui
     reborn::render_gl
+    reborn::menu
+    reborn::ui
     reborn::platform
     SDL3::SDL3-static # EventTests hands SDL events, GamepadTests a virtual gamepad
     reborn::doctest)
@@ -994,6 +1015,11 @@ if(REBORN_BUILD_APP)
       "-DGAME=${REBORN_GAME_DIR}" -DOUT=${CMAKE_CURRENT_BINARY_DIR}/start -DMISSION=T_FREEF.MIS
       -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/StartFlights.cmake)
     set_tests_properties(app-window-start PROPERTIES TIMEOUT 600)
+    # The program in its menu, used by a script: flights and back, the mission flown last, one that is gone.
+    add_test(NAME app-window-menu COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:reborn>
+      "-DGAME=${REBORN_GAME_DIR}" -DOUT=${CMAKE_CURRENT_BINARY_DIR}/menu -DMISSION=T_FREEF.MIS
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/MenuFlights.cmake)
+    set_tests_properties(app-window-menu PROPERTIES TIMEOUT 600)
     # A network game of two programs on this computer: the one who joined leaves first, then the host.
     add_test(NAME app-window-network COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:reborn>
       "-DGAME=${REBORN_GAME_DIR}" -DOUT=${CMAKE_CURRENT_BINARY_DIR}/network

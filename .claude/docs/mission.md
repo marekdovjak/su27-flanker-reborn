@@ -8,7 +8,7 @@ weather, target marks, map hits, craters, the recorder's callsign). A track is a
 records: what the player pressed and moved at each 1/16 s step. State (M3 step 1): `data` reads both, every version
 and record kind with the original's limits, as the original reads them for a track played or a mission flown; a
 damaged file is refused with its reason. Since M6g step 10 it also writes a track of a mission flown as the
-original's recorder does ("Writing a track"). Every mission and track of the game folder reads (**verified** 2026-12-19).
+original's recorder does ("Writing a track"), and a mission from its structures ("Writing a mission"). Every mission and track of the game folder reads (**verified** 2026-12-19).
 A mission is loaded into the simulation by `sim` (`sim.md` "A mission loaded"); playing a track's records is
 **planned** (M3 step 5).
 
@@ -25,11 +25,17 @@ packets (`network.md` "A recorded network game"), the trace (`trace.md`), the re
 
 - `src/data/Mission.h`, `src/data/Mission.cpp` — the version, the extra head, the head, the title and briefing, the
   records and their file structs, `Mission` (open, the records' cursor) and its errors.
+- `src/data/MissionSummary.h`, `src/data/MissionSummary.cpp` — what a list shows of a file ("A mission's line in a
+  list"); `src/data/GameText.h`, `src/data/GameText.cpp` — the game's texts made UTF-8.
 - `src/data/TrackSteps.h`, `src/data/TrackSteps.cpp` — a track's step records, `TrackSteps` (open, the cursor) and
   where the track ends.
 - `src/data/TrackWriter.h`, `src/data/TrackWriter.cpp` — a track written as the original records one: the head of a
   mission flown, the step records ("Writing a track").
+- `src/data/MissionWriter.h`, `src/data/MissionWriter.cpp` — a mission written ("Writing a mission").
+- `tests/unit/data/MissionWriterTests.cpp` — every record written and read back, the limits, the texts; every platform.
 - `tests/unit/data/TrackWriterTests.cpp` — the writer's head and every kind of step record read back; every platform.
+- `tests/unit/data/MissionSummaryTests.cpp` — a file's line and the texts, on files written by the test; every
+  platform.
 - `tests/unit/data/MissionTests.cpp` — files written by the test, whole and damaged; every platform.
 - `tests/unit/data/MissionGameTests.cpp` — the game's own files and the reference tracks (the desktop, with the game).
 
@@ -72,12 +78,15 @@ All numbers little-endian. A **string** is a 16-bit length and that many charact
 |---|---|---|
 | `+0x00` | 2 | read by nothing |
 | `+0x02` | 4 | `clock`: the clock at the start, in 1/16 s steps (the time of day): the first step's clock after it is this + 1 (**verified** 2026-12-19, `AIR1` and its reference) |
-| `+0x06` | 4 | `stamp`: the random generators' seed (**verified** 2026-12-19, the reference's `seed`); a mission flown live takes the system's time instead |
+| `+0x06` | 4 | `stamp`: the random generators' seed (**verified** 2026-12-19, the reference's `seed`); a mission flown live takes the system's time instead; the original's editor saves 0 for a mission |
 | `+0x0A` | 1 | the player's side (a flight group with the player sets it again) |
-| `+0x0B` | 1 | `1`: an aircraft without the stores' drag gets kind `0xFF` |
+| `+0x0B` | 1 | the mission's class in the original's editor, 0..4 (`editor.md` "The class and the password"); in the simulator `1`: an aircraft without the stores' drag gets kind `0xFF` |
 | `+0x0C`, `+0x0D` | 1, 1 | the lowest and the highest skill |
 | `+0x0E` | 1 | the options: 1 a lenient touchdown, 2 no view keys, 4 fly on, 8 the map shows every object |
-| `+0x0F` | 23 | read by nothing (copied whole into a saved mission) |
+| `+0x0F` | 1 | 0 |
+| `+0x10` | 12 | where the camera of the editor's map stood: x, its height (16,000,000 at first, 500 km), z (32 bits each, 1/32 m; `editor.md` "The map") |
+| `+0x1C` | 2 | the length of the class's password |
+| `+0x1E` | 8 | the password, scrambled |
 | `+0x26` | 1 | the damage level 0..3 (more is 3): the player's strengths and health shifted left by it |
 
 ## The records
@@ -99,9 +108,25 @@ error 6).
 
 A flight group's record (20 bytes): flags (`0x40` by chance), a number (set while it spawns), the side, the type (below
 14 an aircraft type, up to `0x27` a Su-27's flight model with the kind `type + 0x141`), the aircraft minus 1, the task
-(a bit number), the waypoints, the extra values, 8 pilot bytes (4 the player, else a skill), the steps before it comes
-(32 bits). A waypoint (18 bytes): x, y, z (32 bits), the speed, the kind (0 a turning point, 1 take-off, 2 landing, ...),
+(a bit number), the waypoints, the extra values, 4 pilot bytes (4 the player, else a skill), the fuel in kg (32 bits; the
+code's `pilots[4..7]`), the steps before it comes (32 bits). What the tasks, the waypoints' kinds and the extra values
+mean: `editor.md`. A waypoint (18 bytes): x, y, z (32 bits), the speed, the kind (0 a turning point, 1 take-off, 2 landing, ...),
 on the first point the aircraft (16 bits each).
+
+### The weather's own numbers
+
+The 12 bytes from `+0x1C`, the 4 at `+0x2C` and the last 2 of the weather's record are read by nothing in the
+simulator. The original's editor keeps in them what the player set, 16 bits each: the temperature in °C (-15 to 35),
+the pressure in hPa, the wind high up (its speed, then the direction it blows from in degrees), the wind near the
+ground the same way. A wind's speed is in 1/2 m/s (1/32 m per 1/16 s step, as the flight model takes it); the player
+sets it in km/h. At `+0x2C` is the cloud layer's top (32 bits, 1/32 m); the last 2 bytes were not settled. The rest
+follows (all 74 weather records of the folder agree, 2026-12-26; divisions cut towards 0 unless said):
+
+- `t` = (temperature - 15) × 16,384 / 288, `p` = pressure × 16,384 / 1,013.
+- The density and the thrust scale: `p - t`. The speed of sound: `t / 2 + 0x4000`. The fuel scale: speed of sound ×
+  `p` / density (within 1).
+- A wind's x and z: its speed times the cosine and the sine of the direction + 180°; y 0.
+- The low band's turbulence is 0; the limit, the middle and the high one are twice what the player sets.
 
 ### How the records end
 
@@ -207,6 +232,46 @@ part in `sim.md` "A flight in a window". The original records a track only when 
   pitch step: `sim.md` "A track played"), a look turned up or down alone (replayed sideways), the pause and the time's
   speed. The original's replay is the same.
 
+## Writing a mission
+
+`MissionWriter` writes a mission from its structures: the version, the head with its length `0x27`, the title and the
+briefing (to the first 0 byte, at most 128 and 16,000 letters), the records in the order given, the length of 0. A type
+the reader walks past is given as bytes. A record the reader would refuse is refused with the reader's own error and
+nothing is written from there on, so what is written opens.
+
+- **Written in its own version, a mission gives its file's bytes** up to the records' end: all 217 sound missions of the
+  game folder (**verified** by the game test). What lies behind the records (`Mission::afterRecords`: three of them have
+  a track's tail) is the caller's to keep. An extra head is not written, and a head of another length becomes `0x27`; no
+  file of the game has either.
+- **An older mission written as FM15** gets starting waypoints. Opened to be played its groups have 1, as the original's
+  editor writes them; opened to be flown they have what the flight reads after them ("Played or flown"). Either copy
+  flew its first 1,500 steps the same as its file at every step (2026-12-26, `reborn-headless` with one seed: `T_FREEF`,
+  `T_FTOFF`, `T_CAS_2`, `S_LEAD_8`, `battle1`, `TIMED1`).
+- **Texts** come from UTF-8 by `gameTextFromUtf8`: the code page's letter or a `?` (how many is told), a briefing's
+  lines ended by CR LF as nearly all the game's are.
+
+## A mission's line in a list
+
+`summariseMission` makes it of a file's bytes, which need not stay; the menu's list shows it (`menu.md`).
+
+- **The title and the briefing** are one byte a letter; read as Windows' Western code page and given in UTF-8. The
+  game's files are plain ASCII but for one byte of one briefing (`0x85`, the three dots there), so the code page is a
+  **guess** that fits it. A title is one line: control bytes are spaces, none at its ends.
+- **The time of day** is the head's clock within a day (`0x151800` steps of 1/16 s).
+- **The player** is the first flight group whose first pilot is 4 in a type he can fly (0, or one past the types'
+  table: `sim.md`): its side, type and number of aircraft. No such group: the head's side, nobody the player; the file
+  still counts as sound.
+- **A mission for two** (`joinable`): a flight group whose first pilot is 5, the player who joins (`network.md` "Who flies
+  which group").
+- **The sides' names**: 0 unknown, 1 Russia, 2 Ukraine, 3 the USA, 4 Turkey (**read**: the order of the original
+  editor's names, as many as the sides its reader allows).
+- **The weather** in a few words: clouds or none, and the wind near the ground by its parts in the record; a mission
+  without a weather record has neither.
+- **A track's length** is its last record's step; a key in it may end the flight before.
+- **Damaged** is what `Mission::open` refuses, a track without step records, and a file whose records run past its end
+  before any player's group: the simulation would fly such a one as an empty world. Four missions of the game folder's
+  added ones are so (`HMASP`: `MISSION4`, `MISSION5`, `POWERUP`, `WARMUP`).
+
 ## The game's files
 
 **Verified** 2026-12-19 on the developer's game folder (`MISSION` and `New missions`, the game test):
@@ -232,8 +297,11 @@ part in `sim.md` "A flight in a window". The original records a track only when 
   lengths other than a record's size; the file cut at every length and every byte changed (refused or read, never past
   its end); a track's records with every part, steps of 255 and more, a record that ends the track, no records, a last
   record cut at every length, every byte changed.
+- `tests/unit/data/MissionWriterTests.cpp` (every platform): every record in every version written, read and written
+  the same; the texts cut; each limit refused with nothing written; a full sink; the code page there and back.
 - `tests/unit/data/MissionGameTests.cpp` (the desktop, with `REBORN_GAME_DIR`; the references with
   `REBORN_TRACES_DIR`; without them the cases pass with a message): every `*.MIS` of the game folder and its subfolders
   read played and flown, every `*.TRK` read to its last record; `AIR1.TRK` and `SWEEP1.TRK` against their references:
   the seed, the first clock, the records up to the reference's last step and its end (the file's end or the track's
-  Escape); `T_FREEF.MIS` and `T_FTOFF.MIS` flown.
+  Escape); `T_FREEF.MIS` and `T_FTOFF.MIS` flown; every sound mission written the
+  same byte for byte, and its FM15 copy read by the flight as the file is.

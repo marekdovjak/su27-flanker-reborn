@@ -29,7 +29,9 @@ library's folder gets its own doc when it gets code.
 
 ```
 app          command line, modes, main loop, F12, settings
- ├ editor    (later) the mission editor, debug UI                 Windows, the Mac, the iPad
+ ├ editor    the mission editor (its core)                         Windows, the Mac, the iPad
+ ├ menu      the start menu, the missions, the settings' pages
+ ├ ui        the program's own buttons, lists and fields
  ├ render    classic (flat, smooth) │ modern │ gl (a thin layer)
  ├ scene     views and cameras, the frame snapshot, the 2D overlay list
  ├ audio     the original's mixer, the modern one
@@ -55,9 +57,12 @@ A library depends only on those below it. `platform` knows nothing of the game; 
 | `render/classic` | the original's 3D pipeline and its two drivers: the software rasteriser (8-bit) and the smooth one | `scene`, `render/gl` (smooth only) |
 | `render/modern` | 3D at full resolution, z-buffer, antialiasing, interpolation | `scene`, `render/gl` |
 | `render/touch` | the touch controls' shapes drawn over any renderer's picture (`touch.md`) | `scene`, `render/gl` |
+| `render/ui` | the shapes and letters of `ui` drawn (`ui.md`) | `ui`, `render/gl` |
 | `render/gl` | a thin OpenGL / OpenGL ES layer: loader, shaders, textures, the platforms' differences | `platform` |
 | `platform` | window, GL context, input events, time, files and paths, sound output, the app's life cycle on phones. Backends: `sdl` (SDL3: Windows, macOS, iOS, Android), `symbian` (native) | - |
-| `editor` | later: the mission editor, the debug tools (Dear ImGui) | all but the `platform` backends |
+| `ui` | the menu's and the editor's own elements (`ui.md`): buttons, lists, fields for the mouse, fingers, keys and a gamepad, their letters; they give shapes and know no GL | `core` |
+| `menu` | the start menu (`menu.md`): its pages, the settings' among them, the list of missions and recordings; portable, without a window, knows no editor | `core`, `data`, `ui` |
+| `editor` | the mission editor (`mission-editor.md`): the document, its history and commands, the checks, without a window; **planned** (M9): its map and panels | `core`, `data` (the panels later `ui`, `scene`) |
 | `app` | the executable | all |
 
 ## The simulation and the picture
@@ -613,15 +618,15 @@ breakpoints, from the console; Carbide is not needed.
 CMakeLists.txt, CMakePresets.json, .clang-format
 cmake/              the libraries' rules, the check of the includes (build.md)
 src/core  src/data  src/sim  src/scene  src/audio
-src/render/gl  src/render/classic  src/render/modern  src/render/touch
+src/render/gl  src/render/classic  src/render/modern  src/render/touch  src/render/ui
 src/platform/sdl  src/platform/symbian
-src/editor  src/app
+src/ui  src/menu  src/editor  src/app
 tests/unit  tests/data  tests/tracks
 tools/symbian/      the M0 programs, the Symbian VM's build, setup and runner, CODA, the emulator
 tools/msvc.cmd      a command in the Visual Studio tools' environment
 tools/trace-diff/   the comparison of two state traces, a desktop program (trace.md)
 tools/frame-diff/   the comparison of two recorded frames, a desktop program (frames.md)
-third_party/        SDL3, doctest; later Dear ImGui, ANGLE: each pinned by version and hash, its licence listed
+third_party/        SDL3, doctest; later ANGLE: each pinned by version and hash, its licence listed
 .claude/            the knowledge base, rules, plans, hooks
 ```
 

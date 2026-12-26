@@ -98,9 +98,19 @@
     <ClCompile Include="..\..\tests\gl\SmoothTests.cpp" />
     <ClCompile Include="..\..\tests\gl\PictureScaleTests.cpp" />
     <ClCompile Include="..\..\tests\gl\EventTests.cpp" />
+    <ClCompile Include="..\..\tests\gl\AudioTests.cpp" />
     <ClCompile Include="..\..\tests\gl\FileTests.cpp" />
     <ClCompile Include="..\..\tests\gl\TouchPainterTests.cpp" />
+    <ClCompile Include="..\..\tests\gl\UiPainterTests.cpp" />
     <ClCompile Include="..\..\tests\gl\GamepadTests.cpp" />
+    <ClCompile Include="..\..\tests\gl\SettingsTests.cpp" />
+    <ClCompile Include="..\..\src\app\Settings.cpp" />
+    <ClCompile Include="..\..\src\app\Files.cpp" />
+    <ClCompile Include="..\..\src\app\Callsign.cpp" />
+    <ClCompile Include="..\..\tests\gl\MissionFoldersTests.cpp">
+      <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\..\src\app\MissionFolders.cpp" />
     <ClCompile Include="..\..\cmake\DebugReports.cpp" />
     <None Include="..\..\tests\CMakeLists.txt" />
   </ItemGroup>
@@ -112,6 +122,9 @@
     </ProjectReference>
     <ProjectReference Include="..\reborn_data\reborn_data.vcxproj">
       <Project>{3BC272BF-6FCF-5FAD-9FC0-EE8AF8B1B614}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\reborn_menu\reborn_menu.vcxproj">
+      <Project>{D0AA7E2B-9BF6-5E5B-957F-B9515D9A6741}</Project>
     </ProjectReference>
     <ProjectReference Include="..\reborn_platform\reborn_platform.vcxproj">
       <Project>{0BB5F24E-33E2-5563-BEFC-67A8E06F566B}</Project>
@@ -128,11 +141,17 @@
     <ProjectReference Include="..\reborn_render_touch\reborn_render_touch.vcxproj">
       <Project>{65E2C683-BB33-5914-AD87-58E356BCDE92}</Project>
     </ProjectReference>
+    <ProjectReference Include="..\reborn_render_ui\reborn_render_ui.vcxproj">
+      <Project>{A6D14F38-D325-50D6-A3E5-D271C3B255CB}</Project>
+    </ProjectReference>
     <ProjectReference Include="..\reborn_scene\reborn_scene.vcxproj">
       <Project>{34AB2970-AA5F-5329-99F3-DF75E18EEB37}</Project>
     </ProjectReference>
     <ProjectReference Include="..\reborn_sim\reborn_sim.vcxproj">
       <Project>{58E0A414-BC08-5C83-ACA7-57C1EAB8ED68}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\reborn_ui\reborn_ui.vcxproj">
+      <Project>{5E502113-2457-52B9-A93D-C646337CA97C}</Project>
     </ProjectReference>
     <ProjectReference Include="..\SDL3\SDL3.vcxproj">
       <Project>{36C3F9BD-B130-59EE-AA9D-4DF0C1362F2E}</Project>

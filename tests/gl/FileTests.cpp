@@ -56,6 +56,16 @@ std::string textOf(const std::string& path)
 }
 } // namespace
 
+TEST_CASE("files: one deleted")
+{
+    const Folder folder;
+    const std::string path = folder.path + "/Mission/\u010Dlen.TRK";
+    folder.write("/Mission/\u010Dlen.TRK", "x");
+    CHECK(textOf(path) == "x");
+    CHECK(platform::removeFile(path.c_str()));
+    CHECK(textOf(path) == "not opened");
+}
+
 TEST_CASE("files: opened by their names in any case")
 {
     const Folder folder;
@@ -80,7 +90,8 @@ TEST_CASE("files: the path in any case is the one that is there")
         {
             for (std::string* text : {&is, &there})
             {
-                std::transform(text->begin(), text->end(), text->begin(), [](char c) { return static_cast<char>(SDL_tolower(c)); });
+                std::transform(text->begin(), text->end(), text->begin(),
+                               [](char c) { return static_cast<char>(SDL_tolower(c)); });
             }
         }
         CHECK(is == there);

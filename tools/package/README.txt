@@ -13,8 +13,8 @@ does; no code and no file of the original is in it. It is free, under the MIT
 License (LICENSE.txt), and not affiliated with the original game's makers or
 rights holders.
 
-A window asks for a mission or a track, and you fly it, alone or with others on
-your home network. There is no menu yet (see "What is not there yet").
+It opens in a menu: the game's missions to fly, its recorded flights to watch, a
+flight with others on your home network, and the settings.
 
 
 What you need
@@ -57,29 +57,52 @@ How to start
 @if mac
    macOS may ask whether the program may read that folder: allow it.
 @end
-4. Choose "Fly alone" (or see "With others"), then what to fly: a mission
-   (.MIS), which you fly yourself, or a track (.TRK), a recorded flight that
-   you watch. The game's own are in its folder MISSION.
-@if windows
-5. After the flight you choose again. Cancel ends the program.
-@end
+4. The menu comes. Its green button puts you straight into an aircraft: FIRST
+   FLIGHT, later CONTINUE with the mission you flew last.
+5. Escape ends a flight and the menu is back. QUIT ends the program.
 @if mac
-5. After the flight you choose again. Cancel ends the program, and so does
-   Command+Q during a flight.
+   Command+Q ends it too, also during a flight.
 @end
+
+
+The menu
+--------
+
+It is used with the mouse, or with the arrows, Enter and Escape (back), or with
+a gamepad: its directions, A (cross) and B (circle, back).
+
+  MISSIONS      Every mission in the folder of your game. Choose one, read its
+                briefing at the right and press FLY; a double click flies it at
+                once. The buttons above show all of them, the training, the
+                game's others or your own. Search finds a word of the name or
+                of the file's name. NAME and TIME put the list in order.
+  RECORDINGS    The game's recorded flights and your own: PLAY shows one again.
+                DELETE is there for your own only, and asks first.
+  NETWORK GAME  See "With others".
+  SETTINGS      The picture, the sound, the controls and the game: see
+                "Settings and files".
+
+After a mission: FLY AGAIN, BACK TO THE MISSIONS and, when the flight was
+recorded, WATCH IT. To record your flights turn on "Record each flight" in
+SETTINGS, GAME.
+
+Missions of your own (.MIS) go into a folder named missions, which you make in
+the program's folder (see "Settings and files"). The list has them under MINE.
 
 
 With others
 -----------
 
 Several players fly one mission over their home network, on Windows and Macs
-alike. Each has this program and a game folder of its own.
+alike. Each has this program and a game folder of its own. Give each player
+another name: SETTINGS, GAME, Callsign.
 
-1. One player, the host, chooses "Host a game" and a mission made for more
-   players: the game's NC_ missions are flown together, the NO_ ones against
-   each other.
-2. The others type the address that the host's first window shows ("The others
-   join this one at") and choose "Join". They may come at any time.
+1. One player, the host, opens NETWORK GAME and tells the others the address
+   shown under HOST A GAME; it is not shown during the flight. Then CHOOSE A
+   MISSION and HOST: the flight begins at once.
+2. Each of the others opens NETWORK GAME, types that address under JOIN A GAME
+   and presses JOIN. The host has to be in its flight already; they may come at
+   any time of it. The address is kept for the next time.
 @if windows
 3. The first time, Windows asks whether the program may use the network. Allow
    it for the kind of network yours is: Windows often calls a home Wi-Fi
@@ -89,6 +112,11 @@ alike. Each has this program and a game folder of its own.
 3. The first time, macOS may ask whether the program may find devices on your
    network: allow it.
 @end
+
+The host's list has only the missions made for more players. Type NC_ into its
+Search for those of the game's that are flown together ("Wingmen Gun Fight",
+"Defend the Fleet"), NO_ for those against each other ("Gun fight", "Missile
+fight").
 
 There is no pause and no faster time then, also with the window behind another.
 When the host leaves, the flight ends for everybody. A player of the original
@@ -176,8 +204,9 @@ Joystick
 --------
 
 A joystick that is connected flies the aircraft. Ctrl+C centres it where it is.
-If an axis does another thing than it should, set joystick-axes in reborn.ini;
-if it goes the wrong way, joystick-invert.
+If an axis goes the wrong way, press its name at "Turned round" in SETTINGS,
+CONTROLS; if it does another thing than it should, set joystick-axes in
+reborn.ini (below).
 
 
 Gamepad
@@ -205,40 +234,53 @@ simulated one: please say what is wrong with yours.
 Settings and files
 ------------------
 
+SETTINGS in the menu has four pages. A change is kept at once and holds from the
+next flight on.
+
+  PICTURE   the picture at the start (modern, classic, classic smooth), full
+            screen, the detail (choose a lower one when the motion is not
+            smooth), smooth edges, the field of view
+  SOUND     modern, the original's or off; the volume
+  CONTROLS  the gamepad, the joystick, the outside view by the mouse
+  GAME      the folder of your game, your callsign, the recording of flights
+
+The rest is in the program's folder.
 @if windows
-Paste this into Explorer's address bar to open the program's folder:
+Paste this into Explorer's address bar to open it:
 
   %APPDATA%\Su27 Flanker Reborn\Reborn
 @end
 @if mac
-In the Finder choose Go, Go to Folder and paste this to open the program's
-folder:
+In the Finder choose Go, Go to Folder and paste this to open it:
 
   ~/Library/Application Support/Su27 Flanker Reborn/Reborn
 @end
 
-- reborn.ini: the settings, made at the first flight, each with its
-  explanation. Remove the # before a setting to change it. The most wanted:
-    fullscreen     on or off at the start
-    renderer       the picture at the start: modern, classic, classic-smooth
-    classic-size   the classic pictures: height (fills the screen's height) or
-                   whole (every pixel the same whole size)
-    joystick-axes  the axes of the stick (across, along), the throttle and the
-                   rudder: 0 1 2 3, or none for one that is missing
-    gamepad        on, or joystick (read as a joystick, by its axes)
-    mirrors        the cockpit's mirrors: on, off, or game (as the game is set)
-    side-marks     the markings on the aircraft: flags, or colours (your side
-                   blue, the others red)
-    sound          modern, original or off
-- reborn.log: what the last run did. Please send it with a report of a problem.
+- reborn.ini: all the settings, made at the first start, each with its
+  explanation. Remove the # before a setting to change it. The most wanted of
+  those the menu has not:
+    classic-size     the classic pictures: height (fills the screen's height)
+                     or whole (every pixel the same whole size)
+    joystick-axes    the axes of the stick (across, along), the throttle and
+                     the rudder: 0 1 2 3, or none for one that is missing
+    mirrors          the cockpit's mirrors: on, off, or game (as the game is
+                     set)
+    side-marks       the markings on the aircraft: flags, or colours (your side
+                     blue, the others red)
+    menu-background  behind the menu: live (an aircraft on its runway) or calm
+- missions: your own missions; you make this folder.
+- tracks: your recorded flights.
 - Screenshots: the reports (Shift+F12).
+- reborn.log: what the last run did, reborn.old.log the run before it. Please
+  send them with a report of a problem.
 - debrf.tmp: the last flight's debriefing, in the original's format.
 
 
 What is not there yet
 ---------------------
 
-- The original's menu, its mission editor and its debriefing screen.
+- The mission editor.
+- The debriefing's screen: its button after a flight is grey.
 - The network game over the internet; only a home network is tried.
 - The original's videos and its help.
 

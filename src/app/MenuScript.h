@@ -1,0 +1,42 @@
+// The menu used by a script instead of a person, for the tests (--menu-script, .claude/docs/menu.md "A script").
+#pragma once
+
+#include <string>
+#include <vector>
+
+namespace reborn::app
+{
+
+struct MenuScriptLine
+{
+    enum class What
+    {
+        Wait,   // until every file's line is read
+        Tap,    // the element `text` pressed by the mouse
+        Finger, // by a finger
+        Key,    // the key `text`
+        Type,   // `text` typed
+        Expect, // the page's words have `text`
+        Lacks,  // they have it not
+        Shot,   // the page drawn into the BMP `text`, `width` x `height` pixels at `scale`, for fingers or not
+        Trace,  // the next flight's state trace into `text`
+        Pause,  // `width` ms
+        Remove, // the file `text` is deleted, as another program would
+        Live,   // the live background at the time of day `width` (its minute), whole from the next picture on
+        Folder, // the next folder asked for is `text`, without the system's dialog
+        Write,  // a text of 8,000 letters in a field over the whole window, to be tried by hand
+        Quit,
+    };
+    What what = What::Quit;
+    std::string text;
+    int number = 0; // of the line in the file
+    int width = 1280;
+    int height = 720;
+    float scale = 1.0f;
+    bool touch = false;
+};
+
+// The file's lines; false with the reason logged.
+bool readMenuScript(const std::string& path, std::vector<MenuScriptLine>& lines);
+
+} // namespace reborn::app
