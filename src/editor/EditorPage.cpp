@@ -1836,7 +1836,7 @@ void EditorPage::banner(ui::Ui& ui)
     const bool flight = mode_ == Mode::NewFlight;
     const bool unit = mode_ == Mode::NewUnit;
     const bool mark = mode_ == Mode::NewMark;
-    std::string more = flight ? "On an airfield it takes off" : "On an airfield it lands";
+    std::string more = flight ? "On an airfield it takes off" : "On an airfield it lands. Drag a point to move it.";
     if (unit)
     {
         data::UnitRecord record{};
@@ -1937,6 +1937,25 @@ void EditorPage::addPointAt(double x, double y)
     {
         return; // pressed twice in one place
     }
+    // On a point of the route: that one is meant, not another in its place. But the end on the airfield it began from
+    // is a landing there.
+    const bool lands = before + 1 == group.route.size() && airfieldAt(x, y) != nullptr;
+    size_t meant = group.route.size();
+    double nearest = facts_.touch ? 30.0 : 16.0;
+    for (size_t i = 0; i < group.route.size(); ++i)
+    {
+        if (i != before && !(i == 0 && lands) && placeOf({id, static_cast<int32_t>(i)}, atX, atY) &&
+            std::hypot(atX - x, atY - y) <= nearest)
+        {
+            nearest = std::hypot(atX - x, atY - y);
+            meant = i;
+        }
+    }
+    if (meant != group.route.size())
+    {
+        document_.select({{id, static_cast<int32_t>(meant)}});
+        return;
+    }
     if (group.route.size() >= data::Mission::kMaxWaypoints)
     {
         tell("The route is full", "A route has at most 32 points.");
@@ -1953,7 +1972,7 @@ void EditorPage::addPointAt(double x, double y)
         point.speed = group.route[before].speed;
         rules.holdPoint(group.record.type, point);
     }
-    if (before + 1 == group.route.size() && airfieldAt(x, y) != nullptr)
+    if (lands)
     {
         point.kind = kPointLand;
         rules.putOnAirfield(point);
@@ -2294,6 +2313,10 @@ void EditorPage::mapInput(ui::Ui& ui)
     const Input& input = ui.input();
     const double x = input.x;
     const double y = input.y;
+    if (gesture_ == Gesture::Grab)
+    {
+        return; // the program's until endGrab: the press of the first finger is cancelled after the grab began
+    }
     if (gesture_ == Gesture::None)
     {
         if (!ui.free() || !overMap(x, y))
@@ -2312,7 +2335,7 @@ void EditorPage::mapInput(ui::Ui& ui)
             grabbed_ = camera_.toGround(x, y, ground_);
             gesture_ = Gesture::PressMap;
             // Only what is selected can be dragged: the nearest of it under the pointer.
-            if (mode_ != Mode::Select)
+            if (mode_ != Mode::Select && mode_ != Mode::AddPoints)
             {
                 return; // a tap puts something down, a drag moves the map
             }

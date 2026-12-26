@@ -1,6 +1,7 @@
 #include "app/EditorWindow.h"
 
 #include "app/Files.h"
+#include "app/Flight.h"
 #include "app/Settings.h"
 #include "data/EditorTables.h"
 #include "data/FileLookup.h"
@@ -10,9 +11,13 @@
 #include "data/ObjectKinds.h"
 #include "data/Palette.h"
 #include "data/PictureTables.h"
+#include "data/Settings.h"
 #include "data/SimTables.h"
 #include "data/TimeOfDay.h"
 #include "render/map/MapGround.h"
+#include "render/map/MapObjects.h"
+#include "scene/ObjectModels.h"
+#include "sim/GameData.h"
 #include "sim/Ground.h"
 #include "sim/TimeOfDay.h"
 
@@ -22,9 +27,11 @@
 #include <cmath>
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <sstream>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace reborn::app
@@ -34,8 +41,9 @@ namespace
 {
 constexpr double kUnits = 32.0; // of the world in a metre
 constexpr double kPi = 3.14159265358979323846;
-constexpr double kReachStep = 1024.0; // metres: a mount's reach is compared with the distance >> 15
-constexpr uint64_t kRestMs = 700;     // the work is written when nothing changed for so long
+constexpr double kReachStep = 1024.0;           // metres: a mount's reach is compared with the distance >> 15
+constexpr size_t kModelBytes = 4 * 1024 * 1024; // the objects' models' files (SCE 1.5's are about 1 MB)
+constexpr uint64_t kRestMs = 700;               // the work is written when nothing changed for so long
 
 constexpr uint16_t kScanCtrl = 0x1D;
 constexpr uint16_t kScanRightCtrl = platform::kScanCodeExtended | 0x1D;
@@ -98,23 +106,27 @@ struct GameMap
     MapLibrary files;
     std::unique_ptr<sim::Ground> ground;
     render::map::MapMesh mesh;
+    render::map::MapObjectSet objects; // the map's own: houses, trees, bridges
     editor::EditorFacts facts;
     std::string problem; // why there is no ground; the editor goes on without it
 };
 
-// The day's colours at noon.
-data::GamePalette noonPalette(const std::string& folder, const std::vector<uint8_t>& fsim,
-                              const data::GamePalette& palette)
+// The day's colours and light at noon; the game's own colours without the day's keys.
+struct Noon
 {
-    std::vector<uint8_t> bytes;
-    std::string error;
-    data::Library library;
+    data::GamePalette palette{};
+    sim::TimeOfDayState light{};
+};
+
+Noon readNoon(const data::Library& library, const std::vector<uint8_t>& fsim, const data::GamePalette& palette)
+{
+    Noon noon;
+    noon.palette = palette;
     const std::optional<data::TimeOfDayTables> tables = data::readTimeOfDayTables(fsim);
     const std::optional<data::TrigTableData> trig = data::readTrigTables(fsim);
-    if (!tables || !trig || !readWholeFile(pathIn(folder, data::kFsLibraryName), bytes, error) ||
-        library.open(bytes) != data::LibraryError::None)
+    if (!tables || !trig)
     {
-        return palette;
+        return noon;
     }
     std::array<data::TimeKeyRecord, data::kTimeKeys> keys{};
     for (size_t i = 0; i < keys.size(); ++i)
@@ -123,16 +135,52 @@ data::GamePalette noonPalette(const std::string& folder, const std::vector<uint8
         std::vector<uint8_t> file(entry ? entry->size : 0);
         if (!entry || library.read(*entry, file) != data::LibraryRead::Ok)
         {
-            return palette;
+            return noon;
         }
         const std::optional<data::TimeKeyRecord> key = data::readTimeKey(file);
         if (!key)
         {
-            return palette;
+            return noon;
         }
         keys[i] = *key;
     }
-    return sim::paletteAt(palette, *tables, keys.data(), *trig, sim::kNoonSteps);
+    noon.palette = sim::paletteAt(palette, *tables, keys.data(), *trig, sim::kNoonSteps);
+    sim::TimeOfDay time;
+    time.setData(&*tables, keys.data(), &*trig, {});
+    time.start();
+    time.refresh(sim::kNoonSteps);
+    noon.light = time.state;
+    return noon;
+}
+
+// The map's own objects with the flight's models of them; none, and a line in the log, where the models cannot be read.
+void readMapObjects(const std::string& folder, const std::vector<uint8_t>& fsim, const data::PictureTables& tables,
+                    const data::Library& fsLibrary, const Noon& noon, int32_t detail, GameMap& map)
+{
+    FolderFiles files(folder);
+    const auto game = std::make_unique<sim::GameData>();
+    const std::optional<data::TrigTableData> trig = data::readTrigTables(fsim);
+    if (!trig || game->shapeLibrary.open(files.file(data::kShapeLibraryName)) != data::LibraryError::None)
+    {
+        log("The editor's map has no objects: their models cannot be read");
+        return;
+    }
+    game->trig = *trig;
+    game->fsLibrary = fsLibrary;
+    std::vector<uint8_t> arena(kModelBytes);
+    const auto models = std::make_unique<scene::ObjectModels>();
+    if (scene::loadObjectModels(files, *game, arena, *models).error != scene::ObjectModelsError::None)
+    {
+        log("The editor's map has no objects: their models cannot be read");
+        return;
+    }
+    if (detail == data::ProgramSettings::kObjectDetailGame)
+    {
+        const data::Settings settings = data::readSettings(files.file(data::kSettingsName));
+        detail = settings.read ? settings.objectDetail : tables.objectDetail;
+    }
+    map.objects =
+        render::map::makeMapObjects(map.files, *models, tables, noon.palette.framePalette(), noon.light, detail);
 }
 
 std::string plainName(std::string_view name)
@@ -243,7 +291,7 @@ editor::EditorFacts readFacts(const std::string& folder, const std::vector<uint8
     return facts;
 }
 
-void readGameMap(const std::string& folder, GameMap& map)
+void readGameMap(const std::string& folder, int32_t objectDetail, GameMap& map)
 {
     std::vector<uint8_t> fsim;
     if (!readWholeFile(pathIn(folder, "FSIM.LBB"), fsim, map.problem))
@@ -267,7 +315,16 @@ void readGameMap(const std::string& folder, GameMap& map)
         map.problem = std::string(data::libraryErrorText(opened));
         return;
     }
-    map.mesh = render::map::makeMapMesh(map.files, *tables, noonPalette(folder, fsim, *palette).framePalette());
+    std::vector<uint8_t> fsBytes;
+    data::Library fsLibrary;
+    std::string error;
+    if (readWholeFile(pathIn(folder, data::kFsLibraryName), fsBytes, error))
+    {
+        (void)fsLibrary.open(fsBytes); // a damaged one finds nothing
+    }
+    const Noon noon = readNoon(fsLibrary, fsim, *palette);
+    map.mesh = render::map::makeMapMesh(map.files, *tables, noon.palette.framePalette());
+    readMapObjects(folder, fsim, *tables, fsLibrary, noon, objectDetail, map);
     map.ground = std::make_unique<sim::Ground>(map.files);
 }
 } // namespace
@@ -282,8 +339,10 @@ struct EditorWindow::Parts
     std::atomic<bool> loaded{false};
 
     render::map::MapGround ground;
+    render::map::MapObjects objects;
     const render::gl::Functions* gl = nullptr; // whose the ground is
     bool groundFailed = false;
+    bool objectsDue = false; // more of them come with the next picture
 
     editor::MissionDocument document;
     editor::EditorPage page{document};
@@ -322,11 +381,12 @@ EditorWindow::EditorWindow(const Options& options, const MissionFolders& folders
     p.options = options;
     p.folders = folders;
     p.loading = std::make_unique<GameMap>();
-    p.page.camera().setPerspective(loadFileSettings(options).mapPerspective, p.page.ground());
+    const data::ProgramSettings settings = loadFileSettings(options);
+    p.page.camera().setPerspective(settings.mapPerspective, p.page.ground());
     p.thread = std::thread(
-        [&p]
+        [&p, detail = settings.objectDetail]
         {
-            readGameMap(p.folders.game, *p.loading);
+            readGameMap(p.folders.game, detail, *p.loading);
             p.loaded = true;
         });
 }
@@ -579,7 +639,7 @@ void EditorWindow::build(ui::Ui& ui, bool touch)
 bool EditorWindow::refresh(uint64_t now)
 {
     Parts& p = *parts_;
-    bool fresh = false;
+    bool fresh = std::exchange(p.objectsDue, false);
     if (p.map == nullptr && p.loaded)
     {
         p.thread.join();
@@ -631,7 +691,7 @@ bool EditorWindow::refresh(uint64_t now)
     return fresh;
 }
 
-void EditorWindow::draw(const render::gl::Functions& gl, const ui::Ui& ui, int32_t width, int32_t height)
+void EditorWindow::draw(const render::gl::Functions& gl, const ui::Ui& ui, int32_t width, int32_t height, bool whole)
 {
     Parts& p = *parts_;
     if (p.gl == nullptr && !p.groundFailed)
@@ -642,11 +702,16 @@ void EditorWindow::draw(const render::gl::Functions& gl, const ui::Ui& ui, int32
         {
             log(std::string("The editor's ground cannot be drawn: ") + words.data());
         }
+        else if (!p.objects.create(gl, words.data(), words.size()))
+        {
+            log(std::string("The editor's map is without its objects: ") + words.data());
+        }
         p.gl = &gl;
     }
     if (p.map != nullptr && !p.groundFailed && !p.ground.hasMesh())
     {
         p.ground.setMesh(p.map->mesh);
+        p.objects.setObjects(&p.map->objects);
     }
     if (p.groundFailed || !p.ground.hasMesh())
     {
@@ -666,11 +731,13 @@ void EditorWindow::draw(const render::gl::Functions& gl, const ui::Ui& ui, int32
     view.right = x - width / 2.0;
     view.above = height / 2.0 - y;
     p.ground.draw(view, width, height);
+    p.objectsDue = p.objects.draw(view, width, height, p.ground.highest(), whole);
 }
 
 void EditorWindow::dropGl()
 {
     parts_->ground.destroy();
+    parts_->objects.destroy();
     parts_->gl = nullptr;
     parts_->groundFailed = false;
 }

@@ -356,6 +356,10 @@ public:
             }
         }
         ++done;
+        if (world.debriefing != nullptr)
+        {
+            world.debriefing->stepDone();
+        }
         if (world.flightEnd == kFlightQuit)
         {
             quit = true; // the end dialog: the next key read ends the flight
@@ -1171,6 +1175,7 @@ bool FlightRun::open()
             p.failed();
             return false;
         }
+        p.debriefing->keepNotes(setup.notes);
         load.debriefing = &*p.debriefing;
     }
     load.seed = setup.seed;
@@ -1800,6 +1805,7 @@ FlightOutcome FlightRun::finish()
     }
     if (world.debriefing != nullptr)
     {
+        world.debriefing->flightOver();
         if (world.debriefing->lost() != 0)
         {
             host.log((Line() << std::string_view("The debriefing could not keep ") << world.debriefing->lost()

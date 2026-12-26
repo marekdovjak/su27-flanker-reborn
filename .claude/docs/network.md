@@ -401,7 +401,8 @@ What the systems do:
 - `tests/tools/NetworkFlights.cmake` (`app-window-network`, with the game): two programs, the host at 127.0.0.1 and one
   who joins at 127.0.0.2 (on a Mac, which has 127.0.0.1 alone, at the same address), both hidden: the one leaves and the host flies on, both told in its log; the host leaves and the other is told and
   ends; both flights recorded, each track played without a window to its end. Then once more
-  from two menus: the mission chosen, the address typed, both back on the menu's page;
+  from two menus: the mission chosen, the address typed, both back on the menu's page, the debriefing opened there and
+  closed in both;
   once more with the game found and pressed and the host leaving first, and with an address the host cannot have: each
   menu's message.
 - Both from one runway (`NC_A2A4.MIS`, `SessionGameTests.cpp`): beside each other and whole, both recordings the same.

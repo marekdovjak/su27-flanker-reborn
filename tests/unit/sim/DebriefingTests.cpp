@@ -331,6 +331,99 @@ TEST_CASE("debriefing: the hits")
     CHECK(log.events().size() == count);
 }
 
+TEST_CASE("debriefing: the notes beside the file")
+{
+    using Notes = data::FlightNotes;
+    FreshFlight fresh;
+    Flight& flight = *fresh.flight;
+    World& world = flight.world;
+    DebriefingLog& log = flight.log;
+    struct Kept
+    {
+        Notes* const notes = new Notes();
+        Kept() = default;
+        Kept(const Kept&) = delete;
+        Kept& operator=(const Kept&) = delete;
+        ~Kept()
+        {
+            delete notes;
+        }
+    };
+    const Kept kept;
+    Notes& notes = *kept.notes;
+    notes.momentCount = 7; // another flight's
+    data::MissionHeadRecord head{};
+    head.clock = 1000;
+    log.keepNotes(&notes);
+    log.begin(world, head, "T");
+    CHECK(notes.momentCount == 0);
+    CHECK(notes.start == 1000);
+
+    // A hit on the ground: the object's id though the event has none, and its place.
+    GroundObject& house = build(flight, kTargetHouse, 0x4000);
+    const data::Warhead warhead{kWarheadShell, 30, 5};
+    const size_t before = log.events().size();
+    damageAround(world, house.pose.position, warhead, 5);
+    REQUIRE(log.events().size() == before + 1);
+    CHECK(log.events()[before].id == 0);
+    REQUIRE(notes.groundHitCount == 1);
+    CHECK(notes.groundHits[0].id == house.id);
+    CHECK(notes.groundHits[0].x == house.pose.position.x);
+    house.side = 2;
+    log.marked(house);
+    log.marked(house); // once
+    REQUIRE(notes.markCount == 1);
+    CHECK(notes.marks[0].id == house.id);
+    CHECK(notes.marks[0].side == 2);
+
+    // The player: off the runway, a bounce, down for good, and out of the aircraft.
+    PlayerAircraft& player = world.player;
+    player.health = 640;
+    const auto steps = [&](int32_t regime, uint32_t count)
+    {
+        player.regime = static_cast<decltype(player.regime)>(regime);
+        for (uint32_t i = 0; i < count; ++i)
+        {
+            ++world.clock;
+            log.stepDone();
+        }
+    };
+    constexpr int32_t kFlies = PlayerAircraft::kRegimeGround + 1;
+    steps(PlayerAircraft::kRegimeGround, 100);
+    steps(kFlies, 5);
+    steps(PlayerAircraft::kRegimeGround, 100);
+    CHECK(notes.momentCount == 0);
+    const uint32_t off = world.clock + 1;
+    steps(kFlies, 100);
+    steps(PlayerAircraft::kRegimeGround, 5);
+    steps(kFlies, 100);
+    REQUIRE(notes.momentCount == 1);
+    CHECK(notes.moments[0].what == Notes::Happened::TookOff);
+    CHECK(notes.moments[0].clock == off);
+    log.flightOver();
+    CHECK(notes.player == Notes::Player::InTheAir);
+    CHECK(notes.end == world.clock);
+    steps(PlayerAircraft::kRegimeGround, 5);
+    log.flightOver(); // left right after the touchdown
+    CHECK(notes.player == Notes::Player::OnTheGround);
+    REQUIRE(notes.momentCount == 2);
+    CHECK(notes.moments[1].what == Notes::Happened::Landed);
+    ++player.ejections;
+    steps(kFlies, 100);
+    REQUIRE(notes.momentCount == 3);
+    CHECK(notes.moments[2].what == Notes::Happened::Ejected);
+    player.health = 0;
+    log.flightOver();
+    CHECK(notes.player == Notes::Player::Lost);
+
+    // Without room for them the events are the same.
+    log.keepNotes(nullptr);
+    log.begin(world, head, "T");
+    damageAround(world, house.pose.position, warhead, 5);
+    CHECK(log.events().size() == 1);
+    CHECK(notes.groundHitCount == 1);
+}
+
 TEST_CASE("debriefing: the events past its limit are counted, and no log keeps none")
 {
     FreshFlight fresh;

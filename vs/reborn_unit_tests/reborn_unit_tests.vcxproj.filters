@@ -129,6 +129,12 @@
     <ClCompile Include="..\..\tests\unit\data\MissionSummaryTests.cpp">
       <Filter>tests\unit\data</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\data\DebriefingSummaryTests.cpp">
+      <Filter>tests\unit\data</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\data\DebriefingSummaryGameTests.cpp">
+      <Filter>tests\unit\data</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\data\MissionGameTests.cpp">
       <Filter>tests\unit\data</Filter>
     </ClCompile>

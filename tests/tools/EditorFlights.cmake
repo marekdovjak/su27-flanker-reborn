@@ -42,6 +42,22 @@ if(NOT result EQUAL 0)
   message(FATAL_ERROR "${game} alone: exit code ${result}\n${output}${errors}")
 endif()
 
+# Two fingers zoom the map: another picture than after two that only touched it.
+start(0 "wait
+tap editor
+wait
+pinch 1
+pause 200
+wait
+shot 1180 820 1 touch ${OUT}/before.bmp
+pinch 2
+pause 200
+wait
+shot 1180 820 1 touch ${OUT}/zoomed.bmp
+quit
+")
+compare("${OUT}/before.bmp" "${OUT}/zoomed.bmp" different)
+
 # A copy saved as it is, flown, back in the editor; then its second waypoint moved and saved over it.
 start(0 "wait
 tap missions

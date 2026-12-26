@@ -69,6 +69,28 @@ struct MapView
     double above = 0.0;
 };
 
+// A view as the map's programs take it, the ground's and the objects' alike, so that both lie in one depth.
+struct MapLens
+{
+    double halfNorth = 0.0; // metres from the target's middle to its edges at sea level
+    double halfEast = 0.0;
+    double asideNorth = 0.0; // how far the view's middle lies from the target's
+    double asideEast = 0.0;
+    float over = 0.0f; // 1 over the camera's height; 0 without perspective
+    float depthAtSea = 0.0f;
+    float depthUp = 0.0f; // what a metre up adds
+    float middleX = 0.0f; // the view's middle on the target, in clip units
+    float middleY = 0.0f;
+
+    // Whether something so far from the view's middle that reaches so far around it could be seen. What stands high
+    // leans outwards with perspective, never inwards.
+    bool sees(double north, double east, double reach) const;
+    // Into a program in use: `scale` clip units a metre (north, east) and `over`; `depth`; `middle`.
+    void set(const gl::Functions& functions, gl::GLint scale, gl::GLint depth, gl::GLint middle) const;
+};
+// `highest`: the ground's highest place in metres.
+MapLens lensOf(const MapView& view, int32_t width, int32_t height, float highest);
+
 class MapGround
 {
 public:
@@ -90,6 +112,10 @@ public:
     size_t partsDrawn() const
     {
         return drawn_;
+    }
+    float highest() const
+    {
+        return highest_;
     }
 
 private:

@@ -38,6 +38,8 @@ add_executable(reborn_unit_tests
   unit/data/MissionWriterTests.cpp
   unit/data/TrackWriterTests.cpp
   unit/data/MissionSummaryTests.cpp
+  unit/data/DebriefingSummaryTests.cpp
+  unit/data/DebriefingSummaryGameTests.cpp
   unit/data/MissionGameTests.cpp
   unit/menu/MissionListTests.cpp
   unit/menu/MenuTests.cpp
@@ -185,7 +187,7 @@ if(REBORN_GAME_DIR)
 endif()
 # The game's tracks are also compared with the reference traces when REBORN_TRACES_DIR names their folder.
 if(REBORN_TRACES_DIR)
-  set_property(SOURCE unit/data/MissionGameTests.cpp unit/sim/GroundGameTests.cpp unit/sim/HitsGameTests.cpp
+  set_property(SOURCE unit/data/MissionGameTests.cpp unit/data/DebriefingSummaryGameTests.cpp unit/sim/GroundGameTests.cpp unit/sim/HitsGameTests.cpp
     unit/scene/ReferenceFramesGameTests.cpp unit/scene/OverlayFramesGameTests.cpp unit/render/WorldDrawGameTests.cpp unit/scene/GroundMeshesGameTests.cpp
     APPEND PROPERTY
     COMPILE_DEFINITIONS "REBORN_TRACES_DIR_STRING=\"${REBORN_TRACES_DIR}\"")
@@ -865,6 +867,8 @@ if(REBORN_BUILD_APP)
   add_executable(reborn_gl_tests gl/GlTests.cpp gl/GlTestContext.h gl/ModernTests.cpp gl/ModernOverlayTests.cpp
     gl/SmoothTests.cpp gl/PictureScaleTests.cpp gl/EventTests.cpp gl/AudioTests.cpp gl/FileTests.cpp
     gl/TouchPainterTests.cpp gl/UiPainterTests.cpp gl/MapGroundTests.cpp
+    # The map's own objects, against the flight's with the game's files (render-map.md "The objects").
+    gl/MapObjectsTests.cpp
     gl/GamepadTests.cpp
     # The settings written into the user's folder, by the application's own sources (app.md "The settings").
     gl/SettingsTests.cpp ${PROJECT_SOURCE_DIR}/src/app/Settings.cpp ${PROJECT_SOURCE_DIR}/src/app/Files.cpp
@@ -872,7 +876,7 @@ if(REBORN_BUILD_APP)
     # The missions' folders found and read for the menu's list (menu.md).
     gl/MissionFoldersTests.cpp ${PROJECT_SOURCE_DIR}/src/app/MissionFolders.cpp)
   if(REBORN_GAME_DIR)
-    set_source_files_properties(gl/MissionFoldersTests.cpp PROPERTIES
+    set_source_files_properties(gl/MissionFoldersTests.cpp gl/MapObjectsTests.cpp PROPERTIES
       COMPILE_DEFINITIONS "REBORN_GAME_DIR_STRING=\"${REBORN_GAME_DIR}\"")
   endif()
   if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")

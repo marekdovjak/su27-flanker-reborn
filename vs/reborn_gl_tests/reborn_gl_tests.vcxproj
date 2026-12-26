@@ -103,6 +103,9 @@
     <ClCompile Include="..\..\tests\gl\TouchPainterTests.cpp" />
     <ClCompile Include="..\..\tests\gl\UiPainterTests.cpp" />
     <ClCompile Include="..\..\tests\gl\MapGroundTests.cpp" />
+    <ClCompile Include="..\..\tests\gl\MapObjectsTests.cpp">
+      <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
     <ClCompile Include="..\..\tests\gl\GamepadTests.cpp" />
     <ClCompile Include="..\..\tests\gl\SettingsTests.cpp" />
     <ClCompile Include="..\..\src\app\Settings.cpp" />

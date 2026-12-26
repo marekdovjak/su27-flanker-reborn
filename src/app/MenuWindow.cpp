@@ -14,13 +14,18 @@
 #include "app/Settings.h"
 #include "app/Start.h"
 #include "app/WindowFlight.h"
+#include "data/Debriefing.h"
+#include "data/GameText.h"
+#include "menu/DebriefingPage.h"
 #include "menu/Menu.h"
 #include "platform/Platform.h"
 #include "render/ui/UiPainter.h"
 
 #include <array>
+#include <deque>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string_view>
 #include <vector>
 
@@ -274,6 +279,12 @@ private:
             return 1;
         }
         FlightNews news;
+        menu_->setFlown(nullptr);
+        if (flown_ == nullptr)
+        {
+            flown_ = std::make_unique<menu::FlownFlight>();
+        }
+        news.notes = &flown_->notes;
         const int ended = runWindowFlight(flight, &display_, &news);
         if (ended != 0)
         {
@@ -285,7 +296,49 @@ private:
         {
             menu_->tell("The game is over", news.gameOver);
         }
+        if (ended == 0 && debrief(news.debriefing))
+        {
+            flown_->watched = !flight.play.empty();
+            flown_->network = flight.hosts || !flight.join.empty();
+            menu_->setFlown(flown_.get());
+        }
         return ended;
+    }
+
+    // The flight's debriefing put together for its page; false when there is none.
+    bool debrief(std::span<const uint8_t> file)
+    {
+        data::DebriefingReader reader;
+        if (!reader.open(file))
+        {
+            return false;
+        }
+        std::vector<data::DebriefingEvent> events(reader.eventCount());
+        for (size_t i = 0; i < events.size(); ++i)
+        {
+            events[i] = reader.event(i);
+        }
+        if (!namesRead_)
+        {
+            // The names are in the original's editor; without it the page says kinds by their numbers.
+            namesRead_ = true;
+            std::vector<uint8_t> exe;
+            std::string error;
+            if (!readWholeFile(pathIn(folders_.game, "SU27.EXE"), exe, error) ||
+                !data::readEditorObjects(exe, flown_->names))
+            {
+                log("The debriefing has no names of objects: " + (error.empty() ? "another SU27.EXE" : error));
+            }
+        }
+        flown_->summary.make(events, &flown_->notes, &flown_->names);
+        std::array<char, data::MissionSummary::kMaxTitle> title{};
+        const size_t length = data::gameTextToUtf8(reader.title(), data::GameTextLines::One, title);
+        flown_->title.clear();
+        flown_->title.add({title.data(), length});
+        log("Debriefing: " + std::to_string(events.size()) + " events, " +
+            std::to_string(flown_->summary.lines().size()) + " lines" +
+            (flown_->summary.leftOut() != 0 ? ", no room for " + std::to_string(flown_->summary.leftOut()) : ""));
+        return true;
     }
 
     // What the network's page says of this computer; the address typed there stays.
@@ -364,7 +417,13 @@ private:
         menu_->choose(index);
         if (track)
         {
-            return fly(flight, file);
+            const int ended = fly(flight, file);
+            // One watched from the page after its flight comes back there.
+            if (ended == 0 && menu_->page() != menu::MenuPage::After)
+            {
+                menu_->openAfterPlayed();
+            }
+            return ended;
         }
         keepLastMission(options_, {entry.place, std::string(entry.path())});
         // With the setting on the flight is recorded; its file is named here, so that the menu knows it.
@@ -676,7 +735,7 @@ private:
     {
         if (editing_)
         {
-            editor_->draw(display_.gl, *ui_, width, height);
+            editor_->draw(display_.gl, *ui_, width, height, whole);
         }
         else
         {
@@ -890,6 +949,42 @@ private:
         }
     }
 
+    bool nextEvent(platform::Event& event)
+    {
+        if (made_.empty())
+        {
+            return platform::pollEvent(event);
+        }
+        event = made_.front();
+        made_.pop_front();
+        return true;
+    }
+
+    // Two fingers put on the editor's map, moved apart (or together) and lifted, by the way the system's own come.
+    void pinch(float times)
+    {
+        using Type = platform::EventType;
+        const auto add = [this](Type type, uint64_t finger, float away)
+        {
+            platform::Event event;
+            event.type = type;
+            event.finger = finger;
+            ui_->toPixels(ui_->width() * 0.4f + (finger == 1 ? -away : away), ui_->height() * 0.5f, event.x, event.y);
+            made_.push_back(event);
+        };
+        constexpr float kAway = 60.0f; // from the middle, in points
+        add(Type::FingerDown, 1, kAway);
+        add(Type::FingerDown, 2, kAway);
+        for (int step = 1; step <= 4; ++step)
+        {
+            const float away = kAway * (1.0f + (times - 1.0f) * static_cast<float>(step) / 4.0f);
+            add(Type::FingerMotion, 1, away);
+            add(Type::FingerMotion, 2, away);
+        }
+        add(Type::FingerUp, 2, kAway * times);
+        add(Type::FingerUp, 1, kAway * times);
+    }
+
     // False: the window was closed.
     bool readEvents(platform::Window& window)
     {
@@ -914,7 +1009,7 @@ private:
             return input;
         };
         platform::Event event;
-        while (platform::pollEvent(event))
+        while (nextEvent(event))
         {
             if (editing_)
             {
@@ -1196,6 +1291,9 @@ private:
             }
             break;
         }
+        case What::Pinch:
+            pinch(line.scale);
+            break;
         case What::Tap:
         case What::Finger:
         {
@@ -1379,6 +1477,8 @@ private:
     GameFinder finder_;                    // on the network game's page
     std::unique_ptr<EditorWindow> editor_; // kept while its mission is flown
     menu::MenuPage editorFrom_ = menu::MenuPage::Start;
+    std::unique_ptr<menu::FlownFlight> flown_; // the last one, for its debriefing
+    bool namesRead_ = false;
     bool editing_ = false; // its page is shown, not the menu's
     bool touchPage_ = platform::touchDevice();
     bool reading_ = false;
@@ -1399,6 +1499,7 @@ private:
     std::vector<MenuScriptLine> script_;
     size_t scriptAt_ = 0;
     std::string nextTrace_;
+    std::deque<platform::Event> made_; // the script's fingers, taken as the system's own
     static constexpr uint64_t kUntilMost = 30000;
     uint64_t untilFrom_ = 0; // the script's `until` waits since
     uint64_t pausedTo_ = 0;  // the script's pause: drawn and moving as for a person meanwhile

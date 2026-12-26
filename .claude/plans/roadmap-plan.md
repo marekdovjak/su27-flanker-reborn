@@ -6,8 +6,8 @@ of its own) when it comes. What was learned goes into `.claude/docs`, never here
 
 ## Now
 
-- **Next** (2026-12-26), each in a session and on a branch of its own: the debriefing's screen (M9's step 18, Marek 2026-12-26), then the modern
-  picture's extras (E4, E6, E5 first), the rest of M9's steps 18 and 19, Android from its step 8 (Marek's tablet). The order and what each is: "Later" below.
+- **Next** (2026-12-26), each in a session and on a branch of its own: the models with the encyclopedia (the rest of M9's step 18), M9's step 19,
+  sharing missions, Android from its step 8 (Marek's tablet). The order and what each is: "Later" below.
 - **Left from what is done**:
   - The Nokia 808: the flights and pictures of M6b to M6f there, with `T_DSHIP`'s worst step (`verification.md`
     "Performance"); every other platform has them.
@@ -47,6 +47,8 @@ written and closed: `git show f26c2b3:.claude/plans/roadmap-plan.md`.
 | R4: 0.4.0, the mission editor | 2026-12-26 | `mission-editor.md` |
 
 ## The modern picture's extras: optional
+
+**On hold, low priority** (Marek, 2026-12-26). What was begun of E4 lies unfinished on the local branch `modern/extras`.
 
 Common remaster features and other ideas, each picture-only (no trace moves; the ground's drawn shape stays the
 simulation's, so finer ground only in its look, never its height), from the original's data only (anything new made by
@@ -120,4 +122,15 @@ then the last line's.
 - **A Visual Studio solution for Symbian** (Marek's idea, 2026-12-26; low priority as all of Symbian), its own as
   Android's (`android-plan.md` step 11). `../symbian-vs-devkit` builds with GCC 14.2 on Windows and debugs by F5 on the
   E7 and the 808 through CODA (its readme; in EKA2L1 without single step). To find out: whether the player builds with it.
+- **Sharing missions and recordings** (Marek's idea, 2026-12-26: more important than the modern picture's extras; when
+  its turn comes, not now). Proposed to Marek the same day, to be confirmed by them when it begins: one button SHARE at a
+  mission and at a recording (small files: a mission a few kB, the game's largest recording 1 MB), the same everywhere.
+  1. **At home, to a device found on the network** with the game's menu open, as the network games are found
+     (`network.md` "Finding a game"); the other one is asked "Keep it?" first. The first step: AirDrop does not reach
+     from Windows to an iPad.
+  2. **To anybody**: the system's own sharing. Windows' share window (a desktop program opens it through
+     `IDataTransferManagerInterop`), the share sheet on the iPad, the iPhone and the Mac, Android's.
+  3. **Received as a file**: dropped onto the window (Windows, the Mac), opened with the game (the iPad, the iPhone).
+  A file received is only data: read by the checks every mission goes through, never written over one of the same name.
+  Not to be shared: the game's own files.
 - The fixes of the original's simulation bugs as options; videos; help.

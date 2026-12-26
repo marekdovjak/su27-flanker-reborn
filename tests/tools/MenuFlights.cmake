@@ -70,8 +70,16 @@ expect FLY AGAIN
 expect DEBRIEFING
 lacks WATCH IT
 lacks Recorded as
+tap debriefing
+expect In the air
+expect Free flight
+expect YOUR WEAPONS
+expect None used
+expect LOSSES
+key escape
+expect The flight has ended
 trace ${OUT}/second.trace
-key enter
+tap again
 wait
 expect FLY AGAIN
 tap to-missions
@@ -102,6 +110,14 @@ wait
 trace ${OUT}/played.trace
 finger play
 wait
+expect The recording has ended
+expect PLAY AGAIN
+finger debriefing
+expect THE PILOT
+expect On the ground
+finger back
+expect The recording has ended
+key escape
 expect RECORDINGS
 expect AIR1.TRK
 key escape

@@ -38,7 +38,7 @@ set(REBORN_ALLOWED_render_classic core data sim scene render_gl)
 set(REBORN_ALLOWED_render_modern core data sim scene render_gl)
 set(REBORN_ALLOWED_render_touch core scene render_gl)
 set(REBORN_ALLOWED_render_ui core ui render_gl)
-set(REBORN_ALLOWED_render_map core data sim scene render_gl)
+set(REBORN_ALLOWED_render_map core data sim scene render_gl render_modern)
 set(REBORN_ALLOWED_platform "")
 
 # The portable libraries build for every platform, Symbian included: no exceptions, no RTTI, and of the standard

@@ -121,6 +121,7 @@ Menu::Menu(MissionList& list, const MenuFacts& facts) : list_(list), facts_(fact
 void Menu::open(MenuPage page)
 {
     fromEditor_ = false;
+    played_ = false;
     editorLeft_ = false;
     page_ = page;
     entered_ = true;
@@ -411,6 +412,9 @@ MenuAction Menu::build(ui::Ui& ui)
         break;
     case MenuPage::After:
         action = afterPage(ui);
+        break;
+    case MenuPage::Debriefing:
+        action = debriefingPage(ui);
         break;
     }
     ui.enable(true);
@@ -986,6 +990,16 @@ MenuAction Menu::networkPage(ui::Ui& ui)
     }
     const bool leave = ui.button("back", {edge(), headTop(), 110.0f, kHeadHigh}, "\u2039  MENU");
     ui.label(edge() + 136.0f, headTop() + 33.0f, "NETWORK GAME", 26.0f, Weight::Bold);
+    if (flown_ != nullptr && flown_->network)
+    {
+        // The game flown last came back here.
+        const float debriefing = 180.0f;
+        if (ui.button("debriefing", {ui.width() - edge() - debriefing, headTop(), debriefing, kHeadHigh}, "DEBRIEFING"))
+        {
+            openDebriefing();
+            return action;
+        }
+    }
 
     const float wide = (ui.width() - 2.0f * edge() - kGap) / 2.0f;
     const float inside = wide - 2.0f * kEdge;
@@ -1081,11 +1095,13 @@ MenuAction Menu::networkPage(ui::Ui& ui)
 MenuAction Menu::afterPage(ui::Ui& ui)
 {
     MenuAction action;
-    const size_t flown = missions_.entry;
     const bool edited = fromEditor_;
+    const bool played = played_;
+    const MenuPage list = played ? MenuPage::Recordings : MenuPage::Missions;
+    const size_t flown = listOf(list).entry;
     if (!edited && flown >= list_.size())
     {
-        open(MenuPage::Missions); // gone since
+        open(list); // gone since
         return action;
     }
     if (entered_)
@@ -1095,7 +1111,7 @@ MenuAction Menu::afterPage(ui::Ui& ui)
     }
     const std::string_view title = edited ? edited_.text() : list_.entry(flown).title();
     const bool sound = edited || !list_.entry(flown).read || list_.entry(flown).summary.sound();
-    const bool recorded = recording_ < list_.size();
+    const bool recorded = !played && recording_ < list_.size();
     // The rows from the box's top: on a phone they stand closer.
     struct Rows
     {
@@ -1107,20 +1123,27 @@ MenuAction Menu::afterPage(ui::Ui& ui)
     const float middle = box.x + box.w / 2.0f;
     ui.panel(box, 0.9f, 18.0f);
     ui.label(middle, box.y + at.title, title, phone_ ? 26.0f : 32.0f, Weight::Bold, 1.0f, Align::Middle, box.w - 80.0f);
-    ui.label(middle, box.y + at.ended, "The flight has ended", 18.0f, Weight::Regular, 0.85f, Align::Middle);
+    ui.label(middle, box.y + at.ended, played ? "The recording has ended" : "The flight has ended", 18.0f,
+             Weight::Regular, 0.85f, Align::Middle);
 
     ButtonLook look;
     look.kind = sound ? ButtonKind::Go : ButtonKind::Dim;
     look.size = 28.0f;
-    if (ui.button("again", {box.x + 40.0f, box.y + at.again, 520.0f, at.againHigh}, "FLY AGAIN", look))
+    if (ui.button("again", {box.x + 40.0f, box.y + at.again, 520.0f, at.againHigh}, played ? "PLAY AGAIN" : "FLY AGAIN",
+                  look))
     {
         action = edited ? MenuAction{MenuAction::What::FlyEdited, kNone} : MenuAction{MenuAction::What::Fly, flown};
     }
     look = {};
     look.size = 20.0f;
-    const bool leave =
-        ui.button(edited ? "to-editor" : "to-missions", {box.x + 40.0f, box.y + at.leave, 520.0f, at.leaveHigh},
-                  edited ? "BACK TO THE EDITOR" : "BACK TO THE MISSIONS", look);
+    const bool leave = ui.button(edited   ? "to-editor"
+                                 : played ? "to-recordings"
+                                          : "to-missions",
+                                 {box.x + 40.0f, box.y + at.leave, 520.0f, at.leaveHigh},
+                                 edited   ? "BACK TO THE EDITOR"
+                                 : played ? "BACK TO THE RECORDINGS"
+                                          : "BACK TO THE MISSIONS",
+                                 look);
     look.size = 17.0f;
     Box less{box.x + 40.0f, box.y + at.less, 520.0f, at.lessHigh};
     if (recorded)
@@ -1141,8 +1164,12 @@ MenuAction Menu::afterPage(ui::Ui& ui)
         }
         ui.label(middle, box.y + at.kept, kept.text(), 15.0f, Weight::Regular, 0.75f, Align::Middle, box.w - 80.0f);
     }
-    look.kind = ButtonKind::Dim; // its screen is still to come
-    ui.button("debriefing", less, "DEBRIEFING", look);
+    look.kind = flown_ != nullptr ? ButtonKind::Plain : ButtonKind::Dim;
+    if (ui.button("debriefing", less, "DEBRIEFING", look))
+    {
+        openDebriefing();
+        return action;
+    }
     if (ui.back() || leave)
     {
         if (edited)
@@ -1151,10 +1178,53 @@ MenuAction Menu::afterPage(ui::Ui& ui)
         }
         else
         {
-            open(MenuPage::Missions);
+            open(list);
         }
     }
     return action;
+}
+
+void Menu::setFlown(const FlownFlight* flown)
+{
+    flown_ = flown;
+    debriefing_.reset();
+}
+
+// The page it was opened from comes back as it was.
+void Menu::openDebriefing()
+{
+    const MenuPage from = page_;
+    const bool edited = fromEditor_;
+    const bool played = played_;
+    open(MenuPage::Debriefing);
+    debriefingFrom_ = from;
+    fromEditor_ = edited;
+    played_ = played;
+}
+
+MenuAction Menu::debriefingPage(ui::Ui& ui)
+{
+    const bool leave = ui.button("back", {edge(), headTop(), 110.0f, kHeadHigh}, "\u2039  BACK");
+    ui.label(edge() + 136.0f, headTop() + 33.0f, "DEBRIEFING", 26.0f, Weight::Bold);
+    if (flown_ != nullptr)
+    {
+        const float wide = ui.width() - 2.0f * edge();
+        const Box area{edge(), panelTop(), wide, ui.height() - panelTop() - edge()};
+        const Box parts{ui.width() - edge() - 390.0f, headTop(), 390.0f, kHeadHigh};
+        debriefing_.build(ui, *flown_, area, parts, phone_, entered_);
+    }
+    entered_ = false;
+    if (ui.back() || leave || flown_ == nullptr)
+    {
+        const bool edited = fromEditor_;
+        const bool played = played_;
+        open(debriefingFrom_);
+        fromEditor_ = edited;
+        played_ = played;
+        ui.focus("debriefing");
+        entered_ = false;
+    }
+    return {};
 }
 
 MenuAction Menu::message(ui::Ui& ui)

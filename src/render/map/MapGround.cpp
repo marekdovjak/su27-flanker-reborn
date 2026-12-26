@@ -1,6 +1,7 @@
 #include "render/map/MapGround.h"
 
 #include "data/Map.h"
+#include "render/map/MapLight.h"
 #include "scene/GroundMeshes.h"
 #include "scene/PictureLooks.h"
 #include "scene/TerrainBlocks.h"
@@ -43,12 +44,12 @@ constexpr const char* kFragment = "#ifdef GL_ES\n"
 constexpr const char* kAttributes[] = {"place", "colour"};
 
 constexpr float kRegionMetres = 65536.0f;
-// The light: from the north-west, as maps are drawn, so that a hill is not seen as a hollow.
-constexpr float kLight[3] = {0.53f, 0.72f, -0.45f}; // north, up, east
 constexpr float kAmbient = 0.45f;
 // A face under another in almost one plane (scene.md "The ground's meshes") is drawn this much lower a layer (metres).
 constexpr float kLayerDown = 0.6f;
 constexpr size_t kPartVertices = 65536;
+// The highest an object of the map stands over the ground (metres), with room: the depth holds it.
+constexpr float kOverHills = 400.0f;
 
 struct Making
 {
@@ -102,8 +103,8 @@ MapVertex shaded(const scene::GroundVertex& v, const data::PictureTables& tables
     float light = 1.0f;
     if (v.kind > 2.5f)
     {
-        const float facing = v.nx * kLight[0] + v.ny * kLight[1] + v.nz * kLight[2];
-        light = (kAmbient + (1.0f - kAmbient) * std::max(facing, 0.0f)) / (kAmbient + (1.0f - kAmbient) * kLight[1]);
+        const float facing = v.nx * kMapLight[0] + v.ny * kMapLight[1] + v.nz * kMapLight[2];
+        light = (kAmbient + (1.0f - kAmbient) * std::max(facing, 0.0f)) / (kAmbient + (1.0f - kAmbient) * kMapLight[1]);
         light = std::clamp(light, 0.45f, 1.4f);
     }
     out.rgba[0] = channel(static_cast<float>(c.r) * light);
@@ -305,6 +306,41 @@ MapMesh makeMapMesh(sim::MapFiles& files, const data::PictureTables& tables, con
     return mesh;
 }
 
+MapLens lensOf(const MapView& view, int32_t width, int32_t height, float highest)
+{
+    MapLens lens;
+    lens.halfNorth = view.metresPerPixel * height / 2.0;
+    lens.halfEast = view.metresPerPixel * width / 2.0;
+    lens.asideNorth = std::abs(view.above) * view.metresPerPixel;
+    lens.asideEast = std::abs(view.right) * view.metresPerPixel;
+    lens.over = view.height > 0.0 ? static_cast<float>(1.0 / view.height) : 0.0f;
+    // From a little below the sea to over what stands on the highest hill, whatever the camera's height.
+    float top = highest + kOverHills;
+    if (view.height > 0.0)
+    {
+        top = std::min(top, static_cast<float>(view.height * 0.9)); // a hill's top above the camera is not drawn
+    }
+    const float topShare = 1.0f - top * lens.over;
+    constexpr float kSeaDepth = 0.9f;
+    lens.depthAtSea = kSeaDepth;
+    lens.depthUp = (-0.98f * topShare - kSeaDepth) / top;
+    lens.middleX = static_cast<float>(2.0 * view.right / width);
+    lens.middleY = static_cast<float>(2.0 * view.above / height);
+    return lens;
+}
+
+bool MapLens::sees(double north, double east, double reach) const
+{
+    return std::abs(north) - reach <= halfNorth + asideNorth && std::abs(east) - reach <= halfEast + asideEast;
+}
+
+void MapLens::set(const Functions& f, GLint scale, GLint depth, GLint middle) const
+{
+    f.uniform3f(scale, static_cast<float>(1.0 / halfNorth), static_cast<float>(1.0 / halfEast), over);
+    f.uniform2f(depth, depthAtSea, depthUp);
+    f.uniform2f(middle, middleX, middleY);
+}
+
 MapGround::~MapGround()
 {
     destroy();
@@ -415,32 +451,18 @@ void MapGround::draw(const MapView& view, int32_t width, int32_t height)
     {
         return;
     }
-    const double halfNorth = view.metresPerPixel * height / 2.0;
-    const double halfEast = view.metresPerPixel * width / 2.0;
-    const float over = view.height > 0.0 ? static_cast<float>(1.0 / view.height) : 0.0f;
-    // From a little below the sea to a little over the highest hill, whatever the camera's height.
-    float top = highest_ + 50.0f;
-    if (view.height > 0.0)
-    {
-        top = std::min(top, static_cast<float>(view.height * 0.9)); // a hill's top above the camera is not drawn
-    }
-    const float topShare = 1.0f - top * over;
-    constexpr float kSeaDepth = 0.9f;
+    const MapLens lens = lensOf(view, width, height, highest_);
     f.useProgram(program_);
-    f.uniform3f(scale_, static_cast<float>(1.0 / halfNorth), static_cast<float>(1.0 / halfEast), over);
-    f.uniform2f(depth_, kSeaDepth, (-0.98f * topShare - kSeaDepth) / top);
-    f.uniform2f(middle_, static_cast<float>(2.0 * view.right / width), static_cast<float>(2.0 * view.above / height));
+    lens.set(f, scale_, depth_, middle_);
     f.enableVertexAttribArray(0);
     f.enableVertexAttribArray(1);
     f.disable(kDepthTest);
     bool relief = false;
     for (const Part& part : parts_)
     {
-        // The relief leans outwards with perspective: a part is looked for as far as it could be seen from.
         const double north = part.north - view.north;
         const double east = part.east - view.east;
-        if (std::abs(north) - part.reach > halfNorth + std::abs(view.above) * view.metresPerPixel ||
-            std::abs(east) - part.reach > halfEast + std::abs(view.right) * view.metresPerPixel)
+        if (!lens.sees(north, east, part.reach))
         {
             continue;
         }

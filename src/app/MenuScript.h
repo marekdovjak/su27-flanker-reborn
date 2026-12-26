@@ -14,6 +14,7 @@ struct MenuScriptLine
         Wait,   // until every file's line is read
         Tap,    // the element `text` pressed by the mouse
         Finger, // by a finger
+        Pinch,  // two fingers in the editor's map, `scale` times farther from each other at the end
         Key,    // the key `text`
         Type,   // `text` typed
         Expect, // the page's words have `text`
