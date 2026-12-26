@@ -1,6 +1,7 @@
 // The start menu's pages (.claude/docs/menu.md "The pages"): the first one, the missions and the recordings with what
-// is known of the one chosen, a question or a message over them. Built of ui's elements; what has to be done outside
-// (a flight, a file read) is given to the application. Knows no window and no files. Portable.
+// is known of the one chosen, what comes after a flight, a question or a message over them. Built of ui's elements;
+// what has to be done outside (a flight, a file read) is given to the application. Knows no window and no files.
+// Portable.
 #pragma once
 
 #include "core/Types.h"
@@ -32,6 +33,7 @@ enum class MenuPage : uint8_t
     Start,
     Missions,
     Recordings,
+    After, // a mission was flown: once more, or back
 };
 
 // What the page asks the application to do.
@@ -40,7 +42,8 @@ struct MenuAction
     enum class What : uint8_t
     {
         Nothing,
-        Fly, // the entry flown (a mission) or played (a recording)
+        Fly,    // the entry flown (a mission) or played (a recording)
+        Delete, // the player's own recording deleted; he was asked
         Quit,
     };
     What what = What::Nothing;
@@ -88,6 +91,13 @@ public:
     // name of one that was kept and is not there or is damaged, said on the start page.
     void setLast(size_t entry, std::string_view gone = {});
 
+    // The page after the mission chosen was flown. Its recording is given each time the list was made anew; kNone:
+    // it was not recorded.
+    void setRecording(size_t entry)
+    {
+        recording_ = entry;
+    }
+
     // The entry whose text is shown and not given yet; the application reads the file and gives its briefing.
     std::optional<size_t> wantedBriefing() const;
     void setBriefing(size_t entry, std::string_view text);
@@ -123,7 +133,12 @@ private:
     MenuAction listPage(ui::Ui& ui, ListPage& page);
     // What is known of the entry chosen, and its buttons.
     MenuAction about(ui::Ui& ui, const ui::Box& box, const ListPage& page);
-    void message(ui::Ui& ui);
+    MenuAction afterPage(ui::Ui& ui);
+    // The message or the question; the action when it is answered so.
+    MenuAction message(ui::Ui& ui);
+    void askToDelete(size_t entry);
+    // Another line than the entry's, which is going.
+    void chooseBeside(ListPage& page, size_t entry) const;
     ListPage& listOf(MenuPage page)
     {
         return page == MenuPage::Recordings ? recordings_ : missions_;
@@ -137,6 +152,7 @@ private:
     bool stale_ = true;
     bool entered_ = true; // the page is built the first time since it was opened
     size_t last_ = kNone;
+    size_t recording_ = kNone;
     Words<MissionEntry::kMaxPath + 100> gone_;
 
     size_t briefingEntry_ = kNone;
@@ -144,7 +160,8 @@ private:
     std::array<char, data::kMaxBriefingText> briefing_{};
 
     bool telling_ = false;
-    bool asked_ = false; // the message is built the first time
+    bool asked_ = false;      // the message is built the first time
+    size_t deleting_ = kNone; // the message asks whether this one is to be deleted
     Words<128> tellTitle_;
     Words<1024> tellText_;
 };

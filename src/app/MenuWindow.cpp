@@ -160,10 +160,14 @@ private:
         menu_->setLast(entry.value_or(menu::Menu::kNone),
                        entry || last_.path.empty() ? std::string()
                                                    : "The mission flown last is no longer there: " + last_.path);
-        if (entry)
+        if (entry && !found_)
         {
-            menu_->choose(*entry);
+            menu_->choose(*entry); // at the start; later the line he left stays chosen
         }
+        found_ = true;
+        const std::optional<size_t> recording =
+            recorded_.empty() ? std::nullopt : list_.find(menu::MissionPlace::Player, recorded_);
+        menu_->setRecording(recording.value_or(menu::Menu::kNone));
         reading_ = true;
     }
 
@@ -233,12 +237,48 @@ private:
         (track ? flight.play : flight.mission) = file;
         flight.trace = nextTrace_;
         nextTrace_.clear();
+        flight.record.clear();
         menu_->choose(index);
-        if (!track)
+        if (track)
         {
-            keepLastMission(options_, {entry.place, std::string(entry.path())});
+            return fly(flight, file);
         }
-        return fly(flight, file);
+        keepLastMission(options_, {entry.place, std::string(entry.path())});
+        // With the setting on the flight is recorded; its file is named here, so that the menu knows it.
+        recorded_.clear();
+        std::string path;
+        if (loadSettings(options_).record && trackPathFor(options_, file, path))
+        {
+            flight.record = path;
+            recorded_ = "tracks/" + path.substr(path.find_last_of("/\\") + 1);
+        }
+        const int ended = fly(flight, file);
+        if (ended == 0)
+        {
+            menu_->open(menu::MenuPage::After);
+        }
+        return ended;
+    }
+
+    void deleteEntry(size_t index)
+    {
+        const menu::MissionEntry& entry = list_.entry(index);
+        const std::string file = missionPath(folders_, entry);
+        if (entry.place != menu::MissionPlace::Player || entry.summary.kind != data::MissionFileKind::Track)
+        {
+            return; // nothing else is ever deleted
+        }
+        if (platform::removeFile(file.c_str()))
+        {
+            log("Deleted " + file);
+        }
+        else
+        {
+            const std::string reason = platform::lastError();
+            log(file + ": cannot be deleted (" + reason + ")");
+            menu_->tell("The recording was not deleted", file + "\n\n" + reason);
+        }
+        findFiles();
     }
 
     // ---- the window
@@ -370,6 +410,12 @@ private:
             else
             {
                 platform::sleep(5);
+            }
+            if (action_.what == menu::MenuAction::What::Delete)
+            {
+                deleteEntry(action_.entry);
+                action_ = {};
+                dirty_ = true;
             }
             if (action_.what != menu::MenuAction::What::Nothing)
             {
@@ -810,6 +856,8 @@ private:
     MissionFolders folders_;
     LastMission last_;
     bool reading_ = false;
+    bool found_ = false;   // the files were found once already
+    std::string recorded_; // the last flight's recording within the user's folder; empty: none
 
     menu::MenuAction action_;
     bool dirty_ = true;

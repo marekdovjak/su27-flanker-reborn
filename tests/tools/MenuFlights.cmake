@@ -50,6 +50,20 @@ expect Free flight
 trace ${OUT}/first.trace
 key enter
 wait
+expect The flight has ended
+expect FLY AGAIN
+expect DEBRIEFING
+lacks WATCH IT
+lacks Recorded as
+trace ${OUT}/second.trace
+key enter
+wait
+expect FLY AGAIN
+tap to-missions
+wait
+expect MISSIONS
+expect T_FREEF.MIS
+key escape
 expect CONTINUE
 tap missions
 wait
@@ -59,6 +73,8 @@ wait
 trace ${OUT}/again.trace
 tap fly
 wait
+expect FLY AGAIN
+key escape
 expect MISSIONS
 expect t_freef
 expect T_FREEF.MIS
@@ -79,6 +95,7 @@ expect Free flight
 tap quit
 ")
 same(first.trace mission.trace)
+same(second.trace mission.trace)
 same(again.trace mission.trace)
 same(played.trace track.trace)
 
@@ -94,7 +111,10 @@ wait
 expect missions/OWN.MIS
 tap fly
 wait
+expect FLY AGAIN
 key escape
+key escape
+expect CONTINUE
 expect Free takeoff
 ")
 file(REMOVE "${user}/missions/OWN.MIS")
@@ -131,4 +151,53 @@ expect This file cannot be flown
 start(1 "wait\ntap nosuch\n")
 if(NOT log MATCHES "nothing to press named nosuch")
   message(FATAL_ERROR "The script's error is not said")
+endif()
+
+# With the setting on each mission flown is recorded: watched from the page after the flight, then deleted, once kept.
+# The game's own recordings have no DELETE.
+file(READ "${user}/reborn.ini" settings)
+string(REPLACE "# record = off" "record = on" settings "${settings}")
+file(WRITE "${user}/reborn.ini" "${settings}")
+start(0 "wait
+expect FIRST FLIGHT
+trace ${OUT}/recorded.trace
+tap continue
+wait
+expect The flight has ended
+expect Recorded as T_FREEF-1.TRK
+tap again
+wait
+expect Recorded as T_FREEF-2.TRK
+trace ${OUT}/watched.trace
+tap watch
+wait
+expect Recorded as T_FREEF-2.TRK
+key escape
+key escape
+tap recordings
+wait
+expect tracks/T_FREEF-2.TRK
+tap search
+type AIR1.TRK
+wait
+lacks DELETE
+tap clear-search
+tap search
+type T_FREEF-1
+wait
+expect tracks/T_FREEF-1.TRK
+tap delete
+expect Delete this recording?
+key enter
+lacks Delete this recording?
+expect T_FREEF-1.TRK
+tap delete
+tap delete-it
+wait
+lacks T_FREEF-1.TRK
+expect Nothing found
+")
+same(recorded.trace mission.trace)
+if(EXISTS "${user}/tracks/T_FREEF-1.TRK" OR NOT EXISTS "${user}/tracks/T_FREEF-2.TRK")
+  message(FATAL_ERROR "The wrong recording was deleted")
 endif()

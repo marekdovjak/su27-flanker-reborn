@@ -4,8 +4,8 @@
 
 What a player sees before and after a flight: the missions and the recordings to choose from, the settings
 (`.claude/plans/m9-editor-plan.md`). A person's start (`app.md` "The start") comes into it once the game's folder is
-found, and every flight returns to it. Built: the first page, the missions, the recordings, a flight and back.
-**Planned**: what comes after a flight, a recording deleted, the settings' pages, one column on a phone.
+found, and every flight returns to it. Built: the first page, the missions, the recordings, a flight and what
+comes after it. **Planned**: the settings' pages, the debriefing's screen, one column on a phone.
 
 ## Scope
 
@@ -62,6 +62,13 @@ opens no file and no window; a briefing it wants to show it asks for (`wantedBri
   since many are made of one mission. A damaged one says why and has no FLY.
 - **The same line stays chosen** by the place and the path when the files are found again after a flight, or the
   order and the filter change.
+- **After a mission** (`MenuPage::After`; a recording played comes back to where it was started): FLY AGAIN, which has
+  the keys, BACK TO THE MISSIONS (also Escape) on the mission flown, WATCH IT and the file's name with its length when
+  the flight was recorded; DEBRIEFING is grey until its screen is built. The length is the recording's, to its last
+  record (`mission.md` "Where a track ends"): what is flown after the last touch of the controls is not in it.
+- **A recording deleted**: DELETE stands beside PLAY for the player's own only, never for the game's. It asks first;
+  the keys are on KEEP IT. The line beside it is chosen then. A file that cannot be deleted says why.
+- **The search** has a button that clears it, for fingers.
 - **A message** (`tell`) lies over the page until it is read: a flight that ended with an error, with the log's last
   line as its reason.
 
@@ -69,12 +76,16 @@ opens no file and no window; a briefing it wants to show it asks for (`wantedBri
 
 `runMenu` (`MenuWindow.cpp`): the menu has a window of its own, closed before a flight and opened after it; the flight
 opens its own as from the command line, so it flies the same. The files are found again before each opening (a flight
-may have made a recording), their lines read about 6 ms at a time between two pictures. A picture is drawn after an
+may have made a recording), and after a recording is deleted, their lines read about 6 ms at a time between two pictures. A picture is drawn after an
 input, a change, while something moves (`Ui::moving`), and every half a second; else the loop sleeps.
 
 One finger is the pointer, the others are not looked at. The gamepad: the directions and the left stick with a
 repeat, South presses, East goes back, the shoulders turn a list's page; a button still held from the flight presses
 nothing. The desktop's fullscreen follows the settings.
+
+**Recorded** (the setting `record`): the menu names the file (`trackPathFor`) and gives it to the flight as `--record`,
+so that it knows the recording afterwards; the file is the one the flight would have made by itself. The start's own
+`--record` and `--trace` are not a later flight's.
 
 ## The mission flown last
 
@@ -99,10 +110,10 @@ Past its last line the program ends with 0. A line that cannot be done is logged
 
 ## Tests
 
-`menu: ...` in `reborn_unit_tests`: every page's actions, the line kept, messages, each page inside its window at six
+`menu: ...` in `reborn_unit_tests`: every page's actions, a recording deleted only after the question, the line kept, messages, each page inside its window at six
 sizes. `app-window-menu`: the first flight, the same mission from the list and a track played, their traces the same
 byte for byte as from the command line; CONTINUE at the next start; a mission gone before the start, gone while the
-menu is open, damaged.
+menu is open, damaged; with `record = on` a flight recorded, watched, one of two recordings deleted.
 
 `mission list: ...` in `reborn_unit_tests`, `missions' folders: ...` in `reborn_gl_tests`. With `REBORN_GAME_DIR` the
 second also reads the game's own folder and prints how long the finding, the reading and one showing take.

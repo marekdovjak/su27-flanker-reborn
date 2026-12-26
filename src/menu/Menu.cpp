@@ -80,7 +80,7 @@ void Menu::open(MenuPage page)
     page_ = page;
     entered_ = true;
     stale_ = true;
-    if (page != MenuPage::Start)
+    if (page == MenuPage::Missions || page == MenuPage::Recordings)
     {
         listOf(page).show = true;
     }
@@ -100,6 +100,7 @@ void Menu::keepChosen()
         page->entry = kNone;
     }
     last_ = kNone;
+    recording_ = kNone;
     briefingEntry_ = kNone;
 }
 
@@ -142,7 +143,7 @@ void Menu::setLast(size_t entry, std::string_view gone)
 
 std::optional<size_t> Menu::wantedBriefing() const
 {
-    const size_t entry = page_ == MenuPage::Start ? kNone : chosen();
+    const size_t entry = page_ == MenuPage::Missions || page_ == MenuPage::Recordings ? chosen() : kNone;
     if (entry >= list_.size() || entry == briefingEntry_ || !list_.entry(entry).read)
     {
         return std::nullopt;
@@ -168,6 +169,28 @@ void Menu::tell(std::string_view title, std::string_view text)
     tellText_.add(text.substr(0, 1024));
     telling_ = true;
     asked_ = true;
+    deleting_ = kNone;
+}
+
+void Menu::askToDelete(size_t entry)
+{
+    Words<1024> text;
+    text.add(list_.entry(entry).title()).add("\n").add(list_.entry(entry).path()).add("\n\nIt cannot be undone.");
+    tell("Delete this recording?", text.text());
+    deleting_ = entry;
+}
+
+void Menu::chooseBeside(ListPage& page, size_t entry) const
+{
+    const std::span<const uint16_t> shown = list_.shown();
+    for (size_t i = 0; i < shown.size(); ++i)
+    {
+        if (shown[i] == entry)
+        {
+            page.entry = i + 1 < shown.size() ? shown[i + 1] : i > 0 ? shown[i - 1] : kNone;
+            return;
+        }
+    }
 }
 
 // A calm sky, far hills and the ground over the whole window; nothing is loaded for it.
@@ -206,7 +229,7 @@ void Menu::background(ui::Ui& ui, float dimmed) const
 MenuAction Menu::build(ui::Ui& ui)
 {
     MenuAction action;
-    background(ui, page_ == MenuPage::Start ? 0.0f : 0.45f);
+    background(ui, page_ == MenuPage::Start ? 0.0f : page_ == MenuPage::After ? 0.35f : 0.45f);
     ui.enable(!telling_);
     switch (page_)
     {
@@ -217,11 +240,14 @@ MenuAction Menu::build(ui::Ui& ui)
     case MenuPage::Recordings:
         action = listPage(ui, listOf(page_));
         break;
+    case MenuPage::After:
+        action = afterPage(ui);
+        break;
     }
     ui.enable(true);
     if (telling_)
     {
-        message(ui);
+        action = message(ui);
     }
     return action;
 }
@@ -323,9 +349,19 @@ MenuAction Menu::listPage(ui::Ui& ui, ListPage& page)
     bool changed = ui.choice("whose", {whoseAt, 20.0f, whoseWide, kHeadHigh},
                              tracks ? std::span<const std::string_view>(kWhoseTracks) : kWhose, whose);
     page.whose = static_cast<Whose>(tracks && whose > 0 ? whose + 1 : whose);
-    changed = ui.field("search", {whoseAt + whoseWide + 20.0f, 20.0f, room - whoseWide, kHeadHigh}, page.search,
-                       page.searchLength, "Search") ||
-              changed;
+    Box search{whoseAt + whoseWide + 20.0f, 20.0f, room - whoseWide, kHeadHigh};
+    if (page.searchLength != 0)
+    {
+        // All of it away by one press: a finger has no Delete key.
+        search.w -= kHeadHigh + 8.0f;
+        if (ui.button("clear-search", {search.right() + 8.0f, search.y, kHeadHigh, kHeadHigh}, "\u00D7"))
+        {
+            page.searchLength = 0;
+            changed = true;
+            ui.focus(listName);
+        }
+    }
+    changed = ui.field("search", search, page.search, page.searchLength, "Search") || changed;
     if (ui.entered("search"))
     {
         ui.focus(listName);
@@ -509,7 +545,18 @@ MenuAction Menu::about(ui::Ui& ui, const Box& box, const ListPage& page)
     ui.label(x, y, entry.path(), 13.0f, Weight::Regular, 0.6f, Align::Left, wide);
     y += 16.0f;
 
-    const Box fly{x, box.bottom() - 18.0f - 66.0f, wide, 66.0f};
+    Box fly{x, box.bottom() - 18.0f - 66.0f, wide, 66.0f};
+    if (tracks && entry.place == MissionPlace::Player)
+    {
+        // His own can go; the game's stay as they are.
+        ButtonLook less;
+        less.size = 17.0f;
+        fly.w = wide - 130.0f - 12.0f;
+        if (ui.button("delete", {fly.right() + 12.0f, fly.y, 130.0f, fly.h}, "DELETE", less))
+        {
+            askToDelete(page.entry);
+        }
+    }
     ButtonLook look;
     look.kind = sound ? ButtonKind::Go : ButtonKind::Dim;
     look.size = 26.0f;
@@ -533,8 +580,71 @@ MenuAction Menu::about(ui::Ui& ui, const Box& box, const ListPage& page)
     return action;
 }
 
-void Menu::message(ui::Ui& ui)
+MenuAction Menu::afterPage(ui::Ui& ui)
 {
+    MenuAction action;
+    const size_t flown = missions_.entry;
+    if (flown >= list_.size())
+    {
+        open(MenuPage::Missions); // gone since
+        return action;
+    }
+    if (entered_)
+    {
+        ui.focus("again");
+        entered_ = false;
+    }
+    const MissionEntry& entry = list_.entry(flown);
+    const bool recorded = recording_ < list_.size();
+    const Box box{(ui.width() - 600.0f) / 2.0f, (ui.height() - 480.0f) / 2.0f, 600.0f, 480.0f};
+    const float middle = box.x + box.w / 2.0f;
+    ui.panel(box, 0.9f, 18.0f);
+    ui.label(middle, box.y + 62.0f, entry.title(), 32.0f, Weight::Bold, 1.0f, Align::Middle, box.w - 80.0f);
+    ui.label(middle, box.y + 96.0f, "The flight has ended", 18.0f, Weight::Regular, 0.85f, Align::Middle);
+
+    ButtonLook look;
+    look.kind = entry.read && !entry.summary.sound() ? ButtonKind::Dim : ButtonKind::Go;
+    look.size = 28.0f;
+    if (ui.button("again", {box.x + 40.0f, box.y + 134.0f, 520.0f, 84.0f}, "FLY AGAIN", look))
+    {
+        action = {MenuAction::What::Fly, flown};
+    }
+    look = {};
+    look.size = 20.0f;
+    const bool leave =
+        ui.button("to-missions", {box.x + 40.0f, box.y + 234.0f, 520.0f, 68.0f}, "BACK TO THE MISSIONS", look);
+    look.size = 17.0f;
+    Box less{box.x + 40.0f, box.y + 318.0f, 520.0f, 60.0f};
+    if (recorded)
+    {
+        less.w = 252.0f;
+        if (ui.button("watch", less, "WATCH IT", look))
+        {
+            action = {MenuAction::What::Fly, recording_};
+        }
+        less.x += 268.0f;
+        const MissionEntry& track = list_.entry(recording_);
+        Words<MissionEntry::kMaxPath + 48> kept;
+        kept.add("Recorded as ").add(fileName(track));
+        if (track.read && track.summary.trackSteps >= 16)
+        {
+            // To its last record: what is flown after the last touch of the controls is not in it.
+            kept.add(kDot).add(duration(track.summary.trackSteps / 16).text());
+        }
+        ui.label(middle, box.y + 434.0f, kept.text(), 15.0f, Weight::Regular, 0.75f, Align::Middle, box.w - 80.0f);
+    }
+    look.kind = ButtonKind::Dim; // its screen is still to come
+    ui.button("debriefing", less, "DEBRIEFING", look);
+    if (ui.back() || leave)
+    {
+        open(MenuPage::Missions);
+    }
+    return action;
+}
+
+MenuAction Menu::message(ui::Ui& ui)
+{
+    MenuAction action;
     ui.canvas().box(ui.window(), ui::kInk.with(0.45f));
     const float wide = 640.0f;
     float lines = 0.0f;
@@ -549,23 +659,43 @@ void Menu::message(ui::Ui& ui)
     lines = lines < 14.0f ? lines : 14.0f;
     const float high = 190.0f + lines * 26.0f;
     const Box box{(ui.width() - wide) / 2.0f, (ui.height() - high) / 2.0f, wide, high};
-    ui.panel(box, 0.97f, 18.0f);
+    ui.panel(box, 1.0f, 18.0f);
     ui.label(box.x + 40.0f, box.y + 58.0f, tellTitle_.text(), 26.0f, Weight::Bold, 1.0f, Align::Left, wide - 80.0f);
     ui.longText("message", {box.x + 40.0f, box.y + 78.0f, wide - 64.0f, lines * 26.0f + 4.0f}, text, 17.0f, 26.0f);
+    const bool question = deleting_ < list_.size();
     if (asked_)
     {
-        ui.focus("ok");
+        ui.focus(question ? "keep" : "ok"); // Enter pressed in haste deletes nothing
         asked_ = false;
     }
     ButtonLook look;
     look.kind = ButtonKind::On;
     look.size = 20.0f;
-    const bool ok = ui.button("ok", {box.x + 40.0f, box.bottom() - 90.0f, wide - 80.0f, 60.0f}, "OK", look);
-    if (ok || ui.back())
+    const Box button{box.x + 40.0f, box.bottom() - 90.0f, wide - 80.0f, 60.0f};
+    bool done = false;
+    if (question)
+    {
+        const float half = (button.w - 16.0f) / 2.0f;
+        done = ui.button("keep", {button.x, button.y, half, button.h}, "KEEP IT", look);
+        look.kind = ButtonKind::Red;
+        if (ui.button("delete-it", {button.x + half + 16.0f, button.y, half, button.h}, "DELETE", look))
+        {
+            action = {MenuAction::What::Delete, deleting_};
+            chooseBeside(recordings_, deleting_);
+            done = true;
+        }
+    }
+    else
+    {
+        done = ui.button("ok", button, "OK", look);
+    }
+    if (ui.back() || done)
     {
         telling_ = false;
+        deleting_ = kNone;
         entered_ = true;
     }
+    return action;
 }
 
 } // namespace reborn::menu

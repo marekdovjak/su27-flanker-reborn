@@ -255,8 +255,8 @@ TEST_CASE("menu: whose missions, the search, the order")
     p.send(typed);
     CHECK(p.says("Nothing found"));
     CHECK_FALSE(p.has("fly"));
-    p.key(Kind::SelectAll);
-    p.key(Kind::Erase);
+    p.tap("clear-search");
+    CHECK_FALSE(p.has("clear-search"));
     CHECK(p.list.shown().size() == 5);
     // The element "whose" by the keys: training missions.
     p.ui.focus("whose");
@@ -291,6 +291,63 @@ TEST_CASE("menu: the recordings, played")
     p.go(ui::Direction::Right);
     CHECK(p.list.shown().size() == 1);
     CHECK(p.menu->chosen() == 1);
+}
+
+TEST_CASE("menu: after a flight")
+{
+    Program p;
+    p.menu->choose(4);
+    p.menu->open(MenuPage::After);
+    CHECK(p.says("Dawn patrol"));
+    CHECK(p.says("The flight has ended"));
+    CHECK_FALSE(p.has("watch"));
+    MenuAction action = p.key(Kind::Press); // the keys are on Fly again
+    CHECK(action.what == MenuAction::What::Fly);
+    CHECK(action.entry == 4);
+    CHECK(p.says("DEBRIEFING"));
+    CHECK_FALSE(p.has("debriefing")); // grey: nothing behind it yet
+
+    p.menu->setRecording(1);
+    CHECK(p.says("Recorded as DAWN-1.TRK  \u00B7  2 min 05 s"));
+    action = p.tap("watch");
+    CHECK(action.what == MenuAction::What::Fly);
+    CHECK(action.entry == 1);
+    p.key(Kind::Back);
+    CHECK(p.menu->page() == MenuPage::Missions);
+    CHECK(p.menu->chosen() == 4);
+
+    // The mission went meanwhile: the list.
+    p.menu->open(MenuPage::After);
+    p.menu->keepChosen();
+    p.list.clear();
+    p.menu->findChosen();
+    p.send({});
+    CHECK(p.menu->page() == MenuPage::Missions);
+}
+
+TEST_CASE("menu: a recording deleted after a question, never one of the game's")
+{
+    Program p;
+    p.tap("recordings");
+    CHECK_FALSE(p.has("delete"));
+    CHECK(p.menu->chosen() == 2);
+    p.go(ui::Direction::Down);
+    CHECK(p.menu->chosen() == 1);
+    p.tap("delete");
+    CHECK(p.says("Delete this recording?"));
+    CHECK(p.says("tracks/DAWN-1.TRK"));
+    CHECK(p.key(Kind::Press).what == MenuAction::What::Nothing); // Enter keeps it
+    CHECK_FALSE(p.says("Delete this recording?"));
+    p.tap("delete");
+    CHECK(p.says("Delete this recording?"));
+    CHECK(p.key(Kind::Back).what == MenuAction::What::Nothing); // Escape too
+    CHECK_FALSE(p.says("Delete this recording?"));
+    CHECK(p.menu->page() == MenuPage::Recordings);
+    p.tap("delete");
+    const MenuAction action = p.tap("delete-it");
+    CHECK(action.what == MenuAction::What::Delete);
+    CHECK(action.entry == 1);
+    CHECK(p.menu->chosen() == 2); // the line beside it
 }
 
 TEST_CASE("menu: a message lies over the page until it is read")
@@ -347,6 +404,18 @@ TEST_CASE("menu: every page fits its windows")
             {
                 p.tap("back");
             }
+        }
+        p.menu->choose(4);
+        p.menu->setRecording(1);
+        p.menu->open(MenuPage::After);
+        p.send({});
+        for (const std::string_view name : {"again", "to-missions", "watch"})
+        {
+            ui::Box box;
+            REQUIRE(p.ui.find(name, box));
+            CHECK(box.y >= 0.0f);
+            CHECK(box.bottom() <= p.ui.height() + 0.1f);
+            CHECK(box.h >= ui::Ui::kFinger);
         }
     }
 }
