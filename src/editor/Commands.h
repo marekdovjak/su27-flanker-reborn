@@ -1,6 +1,7 @@
 // What an editor does with a mission's things, each one command in the document's history (MissionDocument.h). A
 // command that would break one of the file's limits does nothing and says so (false, 0). No command but setWeapons
-// touches a group's weapons: they are the file's bytes until the player chooses others.
+// and setAircraft touches a group's weapons: they are the file's bytes until the player chooses others. `joins`: a
+// number of the caller's, what belongs together one step of the history (Command).
 #pragma once
 
 #include "editor/MissionDocument.h"
@@ -12,7 +13,7 @@ namespace reborn::editor
 // `joins`: a drag's number, its moves one command.
 bool moveSelected(MissionDocument& document, int32_t dx, int32_t dz, uint32_t joins = 0);
 // The selected things and points deleted; a group whose last point goes goes too.
-bool deleteSelected(MissionDocument& document);
+bool deleteSelected(MissionDocument& document, uint32_t joins = 0);
 
 // The new item, selected. After the last of its kind, so that the records stay in their order.
 ItemId addGroup(MissionDocument& document, const Group& group);
@@ -25,15 +26,23 @@ using Clipboard = std::vector<Item>;
 Clipboard copySelected(const MissionDocument& document);
 // Pasted beside where they were copied, selected. A mission has one player: a group of the player's pasted where there
 // is one already gets a computer's pilot of the highest skill.
-bool paste(MissionDocument& document, const Clipboard& things, int32_t dx, int32_t dz);
+bool paste(MissionDocument& document, const Clipboard& things, int32_t dx, int32_t dz, uint32_t joins = 0);
 
-// A group's own numbers: all of the record but the counts of its weapons and its route.
-bool setGroup(MissionDocument& document, ItemId id, const data::FlightGroupRecord& record);
-// The only one that changes a group's weapons: at most 12 values.
+// A group's own numbers: all of the record but the counts of its weapons and its route. The player's group takes the
+// mission's side with it, as the simulation does when it places it.
+bool setGroup(MissionDocument& document, ItemId id, const data::FlightGroupRecord& record, uint32_t joins = 0);
+// The whole flight, for another aircraft: its numbers, weapons (at most 12 values) and route (1 to 32 points).
+bool setAircraft(MissionDocument& document, ItemId id, const Group& flight);
+// The player flies the group's first aircraft; whoever he was before gets a computer's pilot of the highest skill.
+bool setPlayer(MissionDocument& document, ItemId id);
 bool setWeapons(MissionDocument& document, ItemId id, std::span<const uint32_t> load);
 // The route. A point put in or taken out before the starting waypoint moves that with it.
 bool addPoint(MissionDocument& document, ItemId id, size_t before, const data::WaypointRecord& point);
-bool setPoint(MissionDocument& document, ItemId id, size_t index, const data::WaypointRecord& point);
+bool setPoint(MissionDocument& document, ItemId id, size_t index, const data::WaypointRecord& point,
+              uint32_t joins = 0);
+// The whole route, 1 to 32 points. `kind`: whose command it completes by `joins`.
+bool setRoute(MissionDocument& document, ItemId id, std::span<const data::WaypointRecord> route, uint32_t joins = 0,
+              CommandKind kind = CommandKind::ChangeRoute);
 bool setStart(MissionDocument& document, ItemId id, uint16_t start);
 
 bool setUnit(MissionDocument& document, ItemId id, const data::UnitRecord& unit);

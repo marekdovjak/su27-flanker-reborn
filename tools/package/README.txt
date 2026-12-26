@@ -14,8 +14,7 @@ License (LICENSE.txt), and not affiliated with the original game's makers or
 rights holders.
 
 It opens in a menu: the game's missions to fly, its recorded flights to watch,
-the first part of a mission editor, a flight with others on your home network,
-and the settings.
+a mission editor, a flight with others on your home network, and the settings.
 
 
 What you need
@@ -95,8 +94,15 @@ the program's folder (see "Settings and files"). The list has them under MINE.
 The mission editor
 ------------------
 
-Its first part. Under MISSIONS choose a mission and press EDIT A COPY (one of
-your own also EDIT). Its flights, units and routes lie on the map.
+MISSION EDITOR opens a new mission. To change one, choose it under MISSIONS and
+press EDIT A COPY (one of your own also EDIT). Its flights, units and routes
+lie on the map.
+
+- AIRCRAFT, or ADD YOUR FLIGHT: click where the flight begins (on an airfield
+  it takes off), then its route, then DONE. On an airfield the route ends with
+  a landing.
+- FLIGHT, WEAPONS and ROUTE at the right: the aircraft, their task and pilots,
+  the weapons and the fuel, each point's action, height and speed.
 
 - Drag the map to move it, turn the wheel to zoom (with fingers: one, two).
 - Click a thing to select it. What is selected can be dragged, copied, pasted
@@ -106,8 +112,8 @@ your own also EDIT). Its flights, units and routes lie on the map.
   own missions are never changed.
 - FLY flies it at once, also when it is not saved. BACK TO THE EDITOR follows.
 
-New flights and units cannot be put in yet. The aircraft, their weapons, the
-times and the weather are only shown.
+New units and targets cannot be put in yet. The time, the weather and the
+briefing are only shown.
 
 
 With others
@@ -299,7 +305,7 @@ In the Finder choose Go, Go to Folder and paste this to open it:
 What is not there yet
 ---------------------
 
-- The mission editor.
+- The rest of the mission editor (see above).
 - The debriefing's screen: its button after a flight is grey.
 - The network game over the internet; only a home network is tried.
 - The original's videos and its help.

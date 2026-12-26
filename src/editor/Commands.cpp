@@ -204,14 +204,38 @@ ItemId add(MissionDocument& document, MissionRecordType type, std::vector<uint8_
     return id;
 }
 
-bool change(MissionDocument& document, CommandKind kind, ItemId id, MissionRecordType type, std::vector<uint8_t> body)
+bool change(MissionDocument& document, CommandKind kind, ItemId id, MissionRecordType type, std::vector<uint8_t> body,
+            uint32_t joins = 0)
 {
     const Item* item = document.find(id);
     if (document.readOnly() || item == nullptr || !item->is(type))
     {
         return false;
     }
-    Command(document, kind).replace(id, std::move(body));
+    Command(document, kind, joins).replace(id, std::move(body));
+    return true;
+}
+
+// The mission's side is that of the group with the player.
+void takeSide(const MissionDocument& document, Command& command, const data::FlightGroupRecord& record)
+{
+    if (hasPlayer(record) && record.side != document.head().playerSide)
+    {
+        data::MissionHeadRecord head = document.head();
+        head.playerSide = record.side;
+        command.setHead(head);
+    }
+}
+
+bool changeGroup(MissionDocument& document, ItemId id, const Group& group, uint32_t joins)
+{
+    if (document.readOnly())
+    {
+        return false;
+    }
+    Command command(document, CommandKind::ChangeGroup, joins);
+    command.replace(id, bytesOf(group));
+    takeSide(document, command, group.record);
     return true;
 }
 } // namespace
@@ -245,14 +269,14 @@ bool moveSelected(MissionDocument& document, int32_t dx, int32_t dz, uint32_t jo
     return true;
 }
 
-bool deleteSelected(MissionDocument& document)
+bool deleteSelected(MissionDocument& document, uint32_t joins)
 {
     const std::vector<PickedItem> picked = byItem(document.selection());
     if (document.readOnly() || picked.empty())
     {
         return false;
     }
-    Command command(document, CommandKind::Delete);
+    Command command(document, CommandKind::Delete, joins);
     for (const PickedItem& one : picked)
     {
         if (one.points.empty())
@@ -290,7 +314,15 @@ ItemId addGroup(MissionDocument& document, const Group& group)
     {
         return 0;
     }
-    return add(document, MissionRecordType::FlightGroup, bytesOf(group));
+    Command command(document, CommandKind::Add);
+    constexpr int16_t kType = static_cast<int16_t>(MissionRecordType::FlightGroup);
+    const ItemId id = command.insert(placeFor(document, kType), kType, bytesOf(group));
+    if (id != 0)
+    {
+        takeSide(document, command, group.record);
+        command.select({{id}});
+    }
+    return id;
 }
 
 ItemId addUnit(MissionDocument& document, const data::UnitRecord& unit)
@@ -322,7 +354,7 @@ Clipboard copySelected(const MissionDocument& document)
     return things;
 }
 
-bool paste(MissionDocument& document, const Clipboard& things, int32_t dx, int32_t dz)
+bool paste(MissionDocument& document, const Clipboard& things, int32_t dx, int32_t dz, uint32_t joins)
 {
     if (document.readOnly() || things.empty())
     {
@@ -336,7 +368,7 @@ bool paste(MissionDocument& document, const Clipboard& things, int32_t dx, int32
     cutToNumbers(places, dx, dz);
     bool player = std::any_of(document.items().begin(), document.items().end(), [](const Item& item)
                               { return item.is(MissionRecordType::FlightGroup) && hasPlayer(groupOf(item).record); });
-    Command command(document, CommandKind::Paste);
+    Command command(document, CommandKind::Paste, joins);
     Selection pasted;
     for (const Item& item : things)
     {
@@ -363,7 +395,7 @@ bool paste(MissionDocument& document, const Clipboard& things, int32_t dx, int32
     return true;
 }
 
-bool setGroup(MissionDocument& document, ItemId id, const data::FlightGroupRecord& record)
+bool setGroup(MissionDocument& document, ItemId id, const data::FlightGroupRecord& record, uint32_t joins)
 {
     const Item* item = groupItem(document, id);
     if (item == nullptr || !isWithinLimits(record))
@@ -372,7 +404,47 @@ bool setGroup(MissionDocument& document, ItemId id, const data::FlightGroupRecor
     }
     Group group = groupOf(*item);
     group.record = record;
-    return change(document, CommandKind::ChangeGroup, id, MissionRecordType::FlightGroup, bytesOf(group));
+    return changeGroup(document, id, group, joins);
+}
+
+bool setAircraft(MissionDocument& document, ItemId id, const Group& flight)
+{
+    if (groupItem(document, id) == nullptr || !isWithinLimits(flight.record) ||
+        flight.load.size() > data::Mission::kMaxExtras || flight.route.empty() ||
+        flight.route.size() > data::Mission::kMaxWaypoints)
+    {
+        return false;
+    }
+    Group group = flight;
+    holdStart(group);
+    return changeGroup(document, id, group, 0);
+}
+
+bool setPlayer(MissionDocument& document, ItemId id)
+{
+    const Item* chosen = groupItem(document, id);
+    if (chosen == nullptr || document.readOnly())
+    {
+        return false;
+    }
+    Command command(document, CommandKind::ChangeGroup);
+    for (const Item& item : document.items())
+    {
+        if (!item.is(MissionRecordType::FlightGroup))
+        {
+            continue;
+        }
+        Group group = groupOf(item);
+        std::replace(group.record.pilots.begin(), group.record.pilots.begin() + MissionDocument::kMaxGroupAircraft,
+                     kPlayer, kHighestSkill);
+        if (item.id == id)
+        {
+            group.record.pilots[0] = kPlayer;
+            takeSide(document, command, group.record);
+        }
+        command.replace(item.id, bytesOf(group));
+    }
+    return true;
 }
 
 bool setWeapons(MissionDocument& document, ItemId id, std::span<const uint32_t> load)
@@ -405,7 +477,7 @@ bool addPoint(MissionDocument& document, ItemId id, size_t before, const data::W
     return change(document, CommandKind::ChangeRoute, id, MissionRecordType::FlightGroup, bytesOf(group));
 }
 
-bool setPoint(MissionDocument& document, ItemId id, size_t index, const data::WaypointRecord& point)
+bool setPoint(MissionDocument& document, ItemId id, size_t index, const data::WaypointRecord& point, uint32_t joins)
 {
     const Item* item = groupItem(document, id);
     if (item == nullptr)
@@ -418,7 +490,21 @@ bool setPoint(MissionDocument& document, ItemId id, size_t index, const data::Wa
         return false;
     }
     group.route[index] = point;
-    return change(document, CommandKind::ChangeRoute, id, MissionRecordType::FlightGroup, bytesOf(group));
+    return change(document, CommandKind::ChangeRoute, id, MissionRecordType::FlightGroup, bytesOf(group), joins);
+}
+
+bool setRoute(MissionDocument& document, ItemId id, std::span<const data::WaypointRecord> route, uint32_t joins,
+              CommandKind kind)
+{
+    const Item* item = groupItem(document, id);
+    if (item == nullptr || route.empty() || route.size() > data::Mission::kMaxWaypoints)
+    {
+        return false;
+    }
+    Group group = groupOf(*item);
+    group.route.assign(route.begin(), route.end());
+    holdStart(group);
+    return change(document, kind, id, MissionRecordType::FlightGroup, bytesOf(group), joins);
 }
 
 bool setStart(MissionDocument& document, ItemId id, uint16_t start)

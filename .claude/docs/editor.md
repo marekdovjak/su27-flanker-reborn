@@ -15,8 +15,13 @@ simulation does with a record (`sim.md`), the menu (`menu.md`), this program's o
 
 ## Key Files
 
-- `src/data/EditorTables.h`, `src/data/EditorTables.cpp` — the aircraft types read from the player's `SU27.EXE`.
-- `tests/unit/data/EditorTablesTests.cpp` — the same from a file written there, and the player's own.
+- `src/data/EditorTables.h`, `src/data/EditorTables.cpp` — the aircraft types, their loads and the weapons' names and
+  weights read from the player's `SU27.EXE`.
+- `src/editor/FlightRules.h`, `src/editor/FlightRules.cpp` — these rules for this program's editor: the tasks, the
+  loads, the fuel, the heights and speeds, what is put right in a route.
+- `tests/unit/data/EditorTablesTests.cpp` — the tables from a file written there, and the player's own.
+- `tests/unit/editor/FlightRulesTests.cpp` — the rules on the 650 flights of the game's `MISSION` folder: none of them
+  changes anything there.
 
 ## What it opens and saves
 
@@ -64,7 +69,7 @@ the numbers `0xE` to `0x27`. Addresses are the program's (its image starts at `0
 |---|---|---|
 | `+0x00` | up to 12 | the name |
 | `+0x0C`, `+0x0E`, `+0x10` | 2 each | the lowest, the usual and the highest speed, in 1/2 m/s (444 is 800 km/h), as a waypoint's (compared: the game's missions have the same numbers) |
-| `+0x12` | 2 | the highest speed for its height, against the speed of sound (1024 = 1; the scale a **guess**) |
+| `+0x12` | 2 | the highest speed for its height, against the speed of sound (1024 = 1; the scale a **guess**; see "The route") |
 | `+0x14`, `+0x16`, `+0x18` | 2 each | the lowest, the usual and the highest height, in m |
 | `+0x1A` | 4 | the empty weight in kg (a **guess** by its use in the sum of the weights) |
 | `+0x1E` | 4 | the full fuel in kg |
@@ -81,14 +86,16 @@ ships, 11 AWACS, 12 against a runway, 13 reconnaissance. Every group has a task 
 ## The loads and the fuel
 
 - **By whole loads only.** A type has a list of loads (`0x48` bytes each, an empty name ends it): the name (`+0x00`,
-  up to 20), the tasks it is for (`+0x14`, 16 bits, a bit each), 12 values (`+0x18`, 32 bits each). They are the
+  up to 20), the tasks it is for (`+0x14`, 16 bits, a bit each), of them those it is the usual one for (`+0x16`, 16
+  bits; compared: one load for each task but 0 of a type's list has the bit, and only for a task the load is for; what
+  the editor does with it was not followed), 12 values (`+0x18`, 32 bits each). They are the
   group's **extra values**: the low 16 bits how many, the high 16 which weapon; a value for each station, 0 an empty
   one, the zeros at the end not written. The player chooses among the loads of the group's task.
 - 2,304 of the 2,320 groups have a load of their task to the last value (compared). Of the other 16, 14 have no extra
   values at all and 2 a load that is in no list: the original keeps such a group's own values as they were
   read. So does an editor that must not lose a load: **the values stay the file's until the player picks a load**.
 - **The weapons' names** are at `0x451CA0`, `0x14` bytes each by the weapon's number: the name (16 characters), the
-  weight in kg (`+0x10`), the kind's flags (`+0x12`).
+  weight in kg (`+0x10`), the kind's flags (`+0x12`; `0x10` a gun). 51 of them, from 1.
 - **The fuel** is chosen in tenths of the full fuel, 2 to 10 (a new group 5), and written in kg into the group's
   `+0x0C` (32 bits): every group of the folder holds such a tenth (compared).
 
@@ -108,7 +115,11 @@ height locked, 12 unlocked. What it puts right at each change and before saving:
 - **Take-off and landing** go to the nearest of six airfields, height and speed 0.
 - **Another point**: a height up to 10 m with a speed below 10 (1/2 m/s) gets the type's usual height and speed; else the
   height is held between the type's lowest and highest and the speed between its lowest and the highest for the height.
-  Heights are written in 1/32 m.
+  Heights are written in 1/32 m. How the highest is worked out was not followed; a **guess** that agrees with all
+  points of the game's missions: the highest near the ground grown as the air thins, up to the type's part of the speed
+  of sound there (a Tu-22M3's 583 becomes 778 at 12,000 m).
+- **km/h into the file's 1/2 m/s** is cut down: 800 km/h is 444 (compared).
+- A point's `count` is 0 in every mission; the simulation fills it.
 - **The starting waypoint** is held between 1 and the last.
 - **The time of arrival** is not in the file, only shown: the mission's clock and the group's start, each leg's length
   over its speed (300 for a speed below 190, in 1/2 m/s), 960 s for a take-off and 3,840 for a landing in the clock's steps of

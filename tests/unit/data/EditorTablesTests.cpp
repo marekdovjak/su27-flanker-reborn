@@ -15,12 +15,13 @@ using namespace reborn::data;
 namespace
 {
 constexpr size_t kPe = 0x80;
-constexpr uint32_t kSection = 0x45C000;
+constexpr uint32_t kSection = 0x451000;
+constexpr uint32_t kRecords = 0x45D000;
 constexpr uint32_t kOffset = 0x400;
 
 struct Exe
 {
-    std::vector<uint8_t> bytes = std::vector<uint8_t>(kOffset + 0x2000);
+    std::vector<uint8_t> bytes = std::vector<uint8_t>(kOffset + 0xE000);
 
     void put(size_t at, uint32_t value, int size)
     {
@@ -45,18 +46,35 @@ struct Exe
         put(optional, 0x10B, 2);
         put(optional + 28, 0x400000, 4);
         const size_t section = optional + 0xE0;
-        put(section + 8, 0x2000, 4);
+        put(section + 8, 0xE000, 4);
         put(section + 12, kSection - 0x400000, 4);
-        put(section + 16, 0x2000, 4);
+        put(section + 16, 0xE000, 4);
         put(section + 20, kOffset, 4);
         for (uint32_t i = 0; i < kEditorAircraft; ++i)
         {
-            const uint32_t record = kSection + 0x1000 + 0x40 * i;
+            const uint32_t record = kRecords + 0x40 * i;
             put(at(kEditorAircraftAddress + 4 * i), record, 4);
             const std::string name = "Type " + std::to_string(i);
             std::memcpy(&bytes[at(record)], name.data(), name.size());
             put(at(record) + 12, 200 + i, 2);
             put(at(record) + 26, 11000 + i, 4);
+        }
+        // Two loads of the first type, then an empty name.
+        put(at(kRecords) + 0x28, kRecords + 0x800, 4);
+        for (uint32_t i = 0; i < 2; ++i)
+        {
+            const size_t load = at(kRecords + 0x800) + 0x48 * i;
+            bytes[load] = static_cast<uint8_t>('A' + i);
+            put(load + 0x14, 6 + i, 2);
+            put(load + 0x16, 2 * i, 2);
+            put(load + 0x18 + 4 * 11, 0x00050001 + i, 4);
+        }
+        for (uint32_t i = 1; i < kEditorWeapons; ++i)
+        {
+            const size_t weapon = at(kEditorWeaponsAddress) + 0x14 * i;
+            bytes[weapon] = static_cast<uint8_t>('0' + i);
+            put(weapon + 0x10, 100 + i, 2);
+            put(weapon + 0x12, i, 2);
         }
     }
 };
@@ -71,9 +89,23 @@ TEST_CASE("editor tables: the aircraft types from a file written here; not from 
     CHECK((*table)[13].nameText() == "Type 13");
     CHECK((*table)[13].slowest == 213);
     CHECK((*table)[2].emptyKg == 11002);
+    std::vector<EditorLoad> loads(2);
+    REQUIRE(readEditorLoads(exe.bytes, (*table)[0], loads) == 2);
+    CHECK(loads[1].nameText() == "B");
+    CHECK(loads[1].tasks == 7);
+    CHECK(loads[1].usual == 2);
+    CHECK(loads[1].values[11] == 0x00050002);
+    CHECK(readEditorLoads(exe.bytes, (*table)[0], std::span(loads).first(1)) == 0); // no room
+    CHECK(readEditorLoads(exe.bytes, (*table)[1], loads) == 0);                     // nowhere in the file
+    const auto weapons = readEditorWeapons(exe.bytes);
+    REQUIRE(weapons);
+    CHECK((*weapons)[0].nameText().empty());
+    CHECK((*weapons)[3].nameText() == "3");
+    CHECK((*weapons)[3].kg == 103);
+    CHECK_FALSE(readEditorWeapons({}));
 
     CHECK_FALSE(readEditorAircraft({}));
-    exe.bytes[Exe::at(kSection + 0x1000)] = 0x07; // a name of no letters
+    exe.bytes[Exe::at(kRecords)] = 0x07; // a name of no letters
     CHECK_FALSE(readEditorAircraft(exe.bytes));
     Exe other;
     other.put(Exe::at(kEditorAircraftAddress + 8), 0x12345678, 4); // a record outside the file
@@ -96,7 +128,16 @@ TEST_CASE("editor tables (game): the player's own SU27.EXE")
         CHECK(type.slowest < type.usualSpeed);
         CHECK(type.usualSpeed < type.fastest);
         CHECK(type.lowest < type.highest);
+        CHECK(type.fuelKg % 10 == 0);
+        std::vector<EditorLoad> loads(kEditorMostLoads);
+        const size_t count = readEditorLoads(bytes, type, loads);
+        CHECK(count > 0);
+        for (size_t i = 0; i < count; ++i)
+        {
+            CHECK((loads[i].usual & ~loads[i].tasks) == 0);
+        }
     }
+    REQUIRE(readEditorWeapons(bytes));
 #else
     MESSAGE("no game folder: not read");
 #endif

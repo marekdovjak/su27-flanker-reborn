@@ -2,7 +2,6 @@
 
 #include "app/Files.h"
 #include "app/Settings.h"
-#include "data/EditorTables.h"
 #include "data/FileLookup.h"
 #include "data/GameText.h"
 #include "data/GroundUnitTypes.h"
@@ -193,13 +192,7 @@ editor::EditorFacts readFacts(const std::string& folder, const std::vector<uint8
     std::string error;
     if (readWholeFile(pathIn(folder, "SU27.EXE"), exe, error))
     {
-        if (const std::optional<data::EditorAircraftTable> aircraft = data::readEditorAircraft(exe))
-        {
-            for (const data::EditorAircraft& type : *aircraft)
-            {
-                facts.aircraft.emplace_back(type.nameText());
-            }
-        }
+        facts.rules.read(exe);
     }
     if (const std::optional<data::GroundUnitTables> units = data::readGroundUnitTables(fsim))
     {
@@ -229,7 +222,7 @@ editor::EditorFacts readFacts(const std::string& folder, const std::vector<uint8
             fact.east = field.position.z / kUnits;
             fact.half = field.length / kUnits;
             fact.course = field.heading * kPi / 8192.0; // the other way round than an object's: along (cos, sin)
-            facts.airfields.push_back(fact);
+            facts.rules.airfields.push_back(fact);
         }
     }
     return facts;
@@ -843,9 +836,37 @@ bool EditorWindow::script(std::string_view line, ui::Ui& ui, const std::function
         page.camera().look(north * 1000.0, east * 1000.0, scale, page.ground());
         return true;
     }
+    if (word == "put") // the map pressed at a place
+    {
+        double north = 0.0;
+        double east = 0.0;
+        if (!(words >> north >> east))
+        {
+            why = "put takes <north km> <east km>";
+            return false;
+        }
+        editor::MapPoint to{north * 1000.0, east * 1000.0, 0.0};
+        to.up = page.ground()(to.north, to.east);
+        double x = 0.0;
+        double y = 0.0;
+        page.camera().toPage(to, x, y);
+        if (!page.overMap(x, y))
+        {
+            why = "the place is not on the map's part that is seen";
+            return false;
+        }
+        for (const Kind kind : {Kind::Move, Kind::Down, Kind::Up})
+        {
+            ui::Input input;
+            input.kind = kind;
+            ui.toPixels(static_cast<float>(x), static_cast<float>(y), input.x, input.y);
+            feed(input);
+        }
+        return true;
+    }
     if (word != "press" && word != "drag")
     {
-        why = "the editor knows look, press and drag";
+        why = "the editor knows look, put, press and drag";
         return false;
     }
     std::string kind;

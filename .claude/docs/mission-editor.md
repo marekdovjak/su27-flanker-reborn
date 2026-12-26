@@ -22,6 +22,8 @@ the ground's picture (`render-map.md`).
   group's numbers, weapons and route, units, marks, failures, the weather, the head, the texts.
 - `src/editor/MissionChecks.h`, `src/editor/MissionChecks.cpp` — what is wrong before a flight.
 - `src/editor/MapCamera.h`, `src/editor/MapCamera.cpp` — where a place of the map is seen on the page and back.
+- `src/editor/FlightRules.h`, `src/editor/FlightRules.cpp` — what a flight can be, by the original's rules
+  (`editor.md`): used only on a flight the player changes.
 - `src/editor/EditorPage.h`, `src/editor/EditorPage.cpp` — the page: the bar, the strip, the panels, the map's marks,
   the pointer on the map, the questions.
 - `src/app/EditorWindow.h`, `src/app/EditorWindow.cpp` — the editor in the menu's window: the map read, the files, the
@@ -61,10 +63,14 @@ the ground's picture (`render-map.md`).
 - One that would break a limit of the file (a side above 4, a type above `0x27`, 32 points, 12 values of weapons) does
   nothing and says so. **A group has at most 4 aircraft** here, not the reader's 8: the record's bytes past the fourth
   pilot are the fuel. No mission of the game has more.
-- **The weapons** (a group's extra values) are changed by `setWeapons` alone. A change of the aircraft's type leaves
-  them; that they are no load of the new type is for the panel to show.
+- **The weapons** (a group's extra values) are changed by `setWeapons`, and by `setAircraft`, a whole flight's for
+  another type. No other command touches them.
+- **The player** is one: `setPlayer` gives whoever he was before a computer's pilot of the highest skill. The
+  mission's side goes with his group, as the simulation sets it when it places him.
+- A number (`joins`) makes what belongs together one step of the history: a drag and the airfield its take-off then
+  stands on, several presses of one control.
 - **Moved**: whole things or a route's points, all by the same way, stopped where the first of them reaches the end of
-  32 bits. Heights stay; the map's ground and the airfields a take-off belongs to are the later steps'.
+  32 bits. Heights stay. A take-off or a landing then goes to the airfield nearest to it (`FlightRules::settle`).
 - **Points** put in or taken out before the starting waypoint take it with them; it stays between 1 and the last. A
   group whose last point is deleted goes too.
 - **Pasted** into any document, in the mission's order, each after the last of its kind. A mission has one player: a
@@ -84,15 +90,37 @@ editor drops when it saves (`editor.md`).
 
 - **The bar**: the way back, the mission's title with a dot while it is not saved, undo and redo, copy and paste, MORE
   (the map's view, select all), SAVE, FLY. The time, the weather and the briefing are dim until step 17.
-- **The strip** at the left: SELECT; the kinds of new things are dim until steps 16 and 17.
-- **The panel** at the right: of a flight three tabs (its aircraft, its weapons and fuel, its route a point at a
-  time), of a unit its side, skill, course and reach, of nothing the mission's counts and what the checks found. The
-  values are only read until step 16. The arrival at a point is the original editor's (`editor.md` "The route").
+- **The strip** at the left: SELECT, AIRCRAFT (a new flight); the other kinds are dim until step 17.
+- **The panel** at the right: of a flight three tabs ("A flight"), of a unit its side, skill, course and reach (only
+  read until step 17), of nothing the mission's counts and what the checks found, and ADD YOUR FLIGHT while nobody is
+  the player.
 - **The status line**: the place under the pointer in kilometres north and east of the map's middle, its ground's
   height, the view. The game's data name neither degrees nor the airfields, so there are none here.
 - **The marks**: the player's side blue, the others red, what is selected yellow. A route's points are shown for the
   flight in hand alone. A ring is the farthest reach of an air defence unit's weapons.
 - **FLY** with a grave fault says which and does not fly. Leaving with work not saved asks.
+
+## A flight
+
+- **A new one**: AIRCRAFT, then a tap where it begins, then taps for its points until DONE. A tap on an airfield begins
+  it with a take-off; at the route's end it lands there. While nobody is the player it is his (a Su-27); a later one has
+  the type and the side last chosen. Two aircraft on patrol (or the first task the type can have), the usual load, half
+  the fuel, the skill 1.
+- **FLIGHT**: the type, the side, the task (those the type can have), how many (1 to 4), when it comes (by minutes), by
+  chance, each pilot's skill. The first pilot of a Su-27's flight can be you, or another player of a network game.
+- **Another type** comes with its own usual load of the task, the same tenths of its fuel, and its own heights and
+  speeds where the route's are outside them. The list of types is where the player says so; one step back brings all
+  of it back.
+- **WEAPONS**: whole loads only, those of the task, with what hangs on the aircraft and its weight; the fuel by tenths,
+  2 to 10; the weight at take-off. **What the file has stays until another is chosen**, first in the list and marked
+  when it is no load of the task, also when the task changes. Only a flight made here since the mission was opened
+  follows its task with the usual load, until another is chosen. The type's highest weight is in no table found, so
+  the sketch's bar of it is not there.
+- **ROUTE**: a point at a time: its action, height (steps of 10 m near the ground, up to 500 m high up), speed (10
+  km/h) and arrival (10 s; it changes the speed there). Take-off is offered at the first point, landing at the last.
+  ADD POINTS puts further ones after the point in hand, before a landing. Under it the whole route, its time and the
+  fuel at its end: an estimate from the type's range, the tanks it carries not counted.
+- The arrival is the original editor's (`editor.md` "The route"); it is not in the file.
 
 ## The map
 
@@ -124,7 +152,8 @@ editor drops when it saves (`editor.md`).
 
 `editor camera: ...`, `editor page: ...`: a place pressed and seen the same at every zoom in both views, a waypoint
 dragged over hills landing at the same place in both, one step back for a drag, two fingers, the questions.
-`app-window-editor`: a game's mission saved as it is is the same file, flown from the editor its trace is the mission's
+A mission made of nothing, a flight's every value, a load chosen, another type, each taken back.
+`app-window-editor`: a mission made of nothing and saved flies from the editor as by itself; a game's mission saved as it is is the same file, flown from the editor its trace is the mission's
 own; a waypoint moved, taken back, saved; work left waits in the next start; the game's folder unchanged.
 `tests/unit/editor/MissionDocumentTests.cpp`: random changes of every kind, undone and done again, on a mission of the
 test's and on every mission of the game folder: all taken back give the file's bytes, all done again the last ones,

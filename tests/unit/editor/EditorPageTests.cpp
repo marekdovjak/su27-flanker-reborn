@@ -24,6 +24,61 @@ double hills(double north, double east)
     return std::max(0.0, 700.0 + 600.0 * std::sin(north / 2500.0) * std::cos(east / 1900.0));
 }
 
+template <size_t kSize>
+std::array<char, kSize> letters(std::string_view text)
+{
+    std::array<char, kSize> name{};
+    std::copy(text.begin(), text.end(), name.begin());
+    return name;
+}
+
+data::EditorLoad load(std::string_view name, uint16_t tasks, uint16_t usual, std::vector<uint32_t> values)
+{
+    data::EditorLoad one;
+    one.name = letters<20>(name);
+    one.tasks = tasks;
+    one.usual = usual;
+    std::copy(values.begin(), values.end(), one.values.begin());
+    return one;
+}
+
+constexpr uint32_t kGun = 0x00010064; // weapon 1, a hundred
+
+// Two types of this test's own, three weapons, two airfields.
+FlightRules someRules()
+{
+    AircraftFacts first;
+    first.name = letters<12>("Su-27");
+    first.slowest = 200;
+    first.usualSpeed = 450;
+    first.fastest = 600;
+    first.fastestMach = 922;
+    first.lowest = 50;
+    first.usualHeight = 2000;
+    first.highest = 12000;
+    first.emptyKg = 16000;
+    first.fuelKg = 9000;
+    first.rangeKm = 3000;
+    first.tasks = 0x87; // none, escort, patrol, ground attack
+    first.loads = {load("Empty", 0x3FFF, 0, {kGun}), load("Long", 0x06, 0x06, {kGun, 0x20001, 0x20001, 0, 0x30002}),
+                   load("Short", 0x06, 0, {kGun, 0x20001}), load("Ground", 0x80, 0x80, {kGun, 0x30004, 0x30004})};
+    AircraftFacts second = first;
+    second.name = letters<12>("Another");
+    second.usualHeight = 7000;
+    second.lowest = 1000;
+    second.fuelKg = 40000;
+    second.tasks = 0x81;
+    second.loads = {load("Empty", 0x3FFF, 0, {}), load("Many", 0x80, 0x80, {0x30010})};
+    FlightRules rules;
+    rules.aircraft = {first, second};
+    rules.weapons.resize(4);
+    rules.weapons[1] = {letters<16>("Gun"), 1, data::kEditorWeaponGun};
+    rules.weapons[2] = {letters<16>("Arrow"), 100, 4};
+    rules.weapons[3] = {letters<16>("Stone"), 250, 33};
+    rules.airfields = {{0.0, 0.0, 1500.0, 0.5}, {60000.0, 40000.0, 1500.0, 0.5}};
+    return rules;
+}
+
 Group flight(int32_t north, int32_t east, uint8_t side, uint8_t pilot)
 {
     Group group;
@@ -60,9 +115,8 @@ struct Editor
     {
         EditorFacts facts;
         facts.touch = touch;
-        facts.aircraft = {"Su-27", "Another"};
+        facts.rules = someRules();
         facts.units = {{"Launcher", UnitSign::AirDefence, 20000.0}, {"Boat", UnitSign::Ship, 0.0}};
-        facts.airfields = {{0.0, 0.0, 1500.0, 0.5}};
         page.setFacts(facts);
         page.camera().setPerspective(perspective, hills);
         page.setGround(hills, {-200000.0, 200000.0, -200000.0, 200000.0, 1300.0});
@@ -414,4 +468,219 @@ TEST_CASE("editor: the names a mission can be saved under")
         CAPTURE(std::string(name));
         CHECK_FALSE(isMissionName(name));
     }
+}
+
+namespace
+{
+// Rows of the list `loads`, 64 points high.
+void pickLoad(Editor& e, size_t at)
+{
+    ui::Box box;
+    REQUIRE(e.ui.find("loads", box));
+    e.press(box.x + 60.0f, box.y + 32.0f + 64.0f * static_cast<float>(at));
+}
+
+void pickOf(Editor& e, std::string_view row, int value)
+{
+    e.tap(row);
+    e.tap("pick-" + std::to_string(value));
+}
+
+Group inHand(const Editor& e)
+{
+    REQUIRE_FALSE(e.document.selection().empty());
+    return groupOf(*e.document.find(e.document.selection().front().id));
+}
+} // namespace
+
+TEST_CASE("editor page: a new mission: your flight from an airfield, its points, a landing; then an enemy's")
+{
+    for (const bool touch : {false, true})
+    {
+        CAPTURE(touch);
+        Editor e(true, touch);
+        e.document.startNew();
+        e.page.opened("", false);
+        e.send({});
+        e.page.camera().look(28000.0, 20000.0, 170.0, hills);
+        const auto at = [&e](double north, double east)
+        {
+            double x = 0.0;
+            double y = 0.0;
+            e.page.camera().toPage({north, east, hills(north, east)}, x, y);
+            REQUIRE(e.page.overMap(x, y));
+            e.press(x, y);
+        };
+        CHECK(e.tap("fly") == What::Nothing); // nobody flies
+        e.tap("ok");
+        e.tap("add-flight");
+        CHECK(e.says("where your flight begins"));
+        at(0.0, 0.0); // the airfield
+        CHECK(e.says("Tap the map to add points"));
+        at(20000.0, 5000.0);
+        at(30000.0, 30000.0);
+        at(60000.0, 40000.0); // the other one
+        at(45000.0, 35000.0); // before the landing
+        e.tap("mode-done");
+        Group group = inHand(e);
+        REQUIRE(group.route.size() == 5);
+        CHECK(group.record.pilots[0] == 4);
+        CHECK(group.record.side == 1);
+        CHECK(group.record.task == 2);
+        CHECK(fuelOf(group.record) == 4500);
+        CHECK(group.load == std::vector<uint32_t>{kGun, 0x20001, 0x20001, 0, 0x30002});
+        CHECK(group.route[0].kind == 1);
+        CHECK(group.route[0].x == 0);
+        CHECK(group.route[0].y == 0);
+        CHECK(group.route[1].kind == 0);
+        CHECK(group.route[1].y == 2000 * 32);
+        CHECK(group.route[1].speed == 450);
+        CHECK(std::abs(group.route[3].x - 45000 * 32) < 100 * 32);
+        CHECK(group.route[4].kind == 2);
+        CHECK(group.route[4].x == 60000 * 32);
+        CHECK(group.route[4].z == 40000 * 32);
+        CHECK(group.route[4].speed == 0);
+        CHECK(e.tap("fly") == What::Fly);
+
+        // Its side is the mission's.
+        e.tap("tab");
+        e.document.select({{e.document.selection().front().id, -1}});
+        ui::Box tabs;
+        REQUIRE(e.ui.find("tab", tabs));
+        e.press(tabs.x + 20.0f, tabs.y + 20.0f);
+        pickOf(e, "side", 2);
+        CHECK(e.document.head().playerSide == 2);
+        e.tap("undo");
+        CHECK(e.document.head().playerSide == 1);
+
+        // Another flight: of the computer, in the air.
+        e.tap("aircraft");
+        CHECK(e.says("where the flight begins"));
+        at(20000.0, 20000.0);
+        e.tap("mode-done");
+        group = inHand(e);
+        CHECK(group.record.pilots[0] == 1);
+        CHECK(group.route.size() == 1);
+        CHECK(group.route[0].kind == 0);
+        e.tap("undo");
+        CHECK(e.document.items().size() == 1);
+    }
+}
+
+TEST_CASE("editor page: a flight's aircraft, task, number, pilots; its weapons kept until others are chosen")
+{
+    Editor e;
+    e.press(Picked{e.enemy});
+    const std::vector<uint32_t> own = inHand(e).load;
+    ui::Box tabs;
+    REQUIRE(e.ui.find("tab", tabs));
+    e.press(tabs.x + 20.0f, tabs.y + 20.0f);
+    pickOf(e, "task", 7);
+    CHECK(inHand(e).record.task == 7);
+    CHECK(inHand(e).load == own);
+    e.tap("chance");
+    CHECK((inHand(e).record.flags & 0x40) != 0);
+    pickOf(e, "pilot-2", 3);
+    CHECK(inHand(e).record.pilots[1] == 3);
+
+    // Several presses of one control: one step back.
+    ui::Box count;
+    REQUIRE(e.ui.find("count", count));
+    e.press(count.right() - 10.0f, count.y + 10.0f);
+    e.press(count.right() - 10.0f, count.y + 10.0f);
+    e.press(count.right() - 10.0f, count.y + 10.0f);
+    CHECK(inHand(e).record.countMinus1 == 3);
+    e.tap("undo");
+    CHECK(inHand(e).record.countMinus1 == 1);
+
+    // You fly this one: no more the other.
+    pickOf(e, "pilot-1", 4);
+    CHECK(inHand(e).record.pilots[0] == 4);
+    CHECK(groupOf(*e.document.find(e.player)).record.pilots[0] == 3);
+    CHECK(e.document.head().playerSide == 2);
+    e.tap("undo");
+    CHECK(groupOf(*e.document.find(e.player)).record.pilots[0] == 4);
+    CHECK(e.document.head().playerSide == 1);
+
+    e.press(tabs.x + tabs.w / 2.0f, tabs.y + 20.0f);
+    CHECK(e.says("As in the file"));
+    pickLoad(e, 2); // as in the file, empty, ground
+    CHECK(inHand(e).load == std::vector<uint32_t>{kGun, 0x30004, 0x30004});
+    CHECK(e.says("8 Stone"));
+    CHECK_FALSE(e.says("As in the file"));
+    e.tap("undo");
+    CHECK(inHand(e).load == own);
+
+    ui::Box fuel;
+    REQUIRE(e.ui.find("fuel", fuel));
+    e.press(fuel.right() - 5.0f, fuel.y + fuel.h / 2.0f);
+    CHECK(fuelOf(inHand(e).record) == 9000);
+
+    // Another type: its own weapons, the same part of its fuel, heights it flies; one step back.
+    e.press(tabs.x + 20.0f, tabs.y + 20.0f);
+    pickOf(e, "type", 1);
+    CHECK(inHand(e).record.type == 1);
+    CHECK(inHand(e).load == std::vector<uint32_t>{0x30010});
+    CHECK(fuelOf(inHand(e).record) == 40000);
+    CHECK(inHand(e).route[1].y == 1000 * 32);
+    e.tap("undo");
+    CHECK(inHand(e).record.type == 0);
+    CHECK(inHand(e).load == own);
+
+    // Beside the route the whole flight is deleted, whichever point was in hand.
+    e.document.select({{e.enemy, 2}});
+    CHECK(e.says("DELETE FLIGHT"));
+    e.tap("delete");
+    CHECK(e.document.find(e.enemy) == nullptr);
+}
+
+TEST_CASE("editor page: a point's action, height, speed and arrival; a take-off dragged stands on an airfield")
+{
+    Editor e;
+    e.press(Picked{e.player});
+    e.tap("point-after");
+    e.tap("point-after"); // point 1
+    const auto press = [&e](std::string_view name, bool more)
+    {
+        e.send({});
+        ui::Box box;
+        REQUIRE(e.ui.find(name, box));
+        e.press(more ? box.right() - 10.0f : box.x + 10.0f, box.y + 10.0f);
+    };
+    press("height", true);
+    CHECK(inHand(e).route[1].y == 1050 * 32);
+    press("height", false);
+    press("height", false);
+    CHECK(inHand(e).route[1].y == 950 * 32);
+    press("speed", true); // 500 is 900 km/h
+    CHECK(inHand(e).route[1].speed == 505);
+    press("arrival", false);
+    CHECK(inHand(e).route[1].speed > 505);
+    const int16_t fast = inHand(e).route[1].speed;
+    press("arrival", true);
+    CHECK(inHand(e).route[1].speed < fast);
+    pickOf(e, "action", 3);
+    CHECK(inHand(e).route[1].kind == 3);
+
+    e.tap("point-before");
+    pickOf(e, "action", 1);
+    CHECK(inHand(e).route[0].kind == 1);
+    CHECK(inHand(e).route[0].x == 0); // the nearest airfield
+    CHECK(inHand(e).route[0].speed == 0);
+    e.page.camera().look(20000.0, 10000.0, 150.0, hills);
+    double x = 0.0;
+    double y = 0.0;
+    REQUIRE(e.page.placeOf({e.player, 0}, x, y));
+    double toX = 0.0;
+    double toY = 0.0;
+    e.page.camera().toPage({50000.0, 30000.0, 0.0}, toX, toY);
+    e.point(Kind::Move, x, y);
+    e.point(Kind::Down, x, y);
+    e.point(Kind::Move, toX, toY);
+    e.point(Kind::Up, toX, toY);
+    CHECK(inHand(e).route[0].x == 60000 * 32);
+    e.tap("undo");
+    CHECK(inHand(e).route[0].x == 0);
+    pickOf(e, "action", 0); // in the air again
+    CHECK(inHand(e).route[0].y == 2000 * 32);
 }

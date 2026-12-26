@@ -71,6 +71,17 @@ std::string clockText(int64_t steps, bool seconds)
     return text.data();
 }
 
+// 1/2 m/s and km/h, as the original's editor turns one into the other: 800 km/h is 444.
+int32_t speedOf(int32_t kmh)
+{
+    return kmh * 5 / 9;
+}
+int32_t kmhOf(int32_t speed)
+{
+    const int32_t round = (speed * 9 / 5 + 5) / 10 * 10;
+    return speedOf(round) == speed ? round : static_cast<int32_t>(std::lround(speed * 1.8));
+}
+
 std::string kilometres(double metres)
 {
     std::array<char, 32> text{};
@@ -330,9 +341,8 @@ std::optional<Picked> EditorPage::named(std::string_view name) const
 
 std::string EditorPage::aircraftName(uint8_t type) const
 {
-    // The types past the table are the Su-27 again.
-    const size_t at = type < facts_.aircraft.size() ? type : 0;
-    return at < facts_.aircraft.size() ? facts_.aircraft[at] : "Aircraft " + std::to_string(type);
+    const AircraftFacts* of = facts_.rules.typeOf(type);
+    return of != nullptr ? std::string(of->nameText()) : "Aircraft " + std::to_string(type);
 }
 
 std::string EditorPage::flightName(ItemId id) const
@@ -422,6 +432,9 @@ void EditorPage::opened(std::string_view file, bool own)
     over_ = Over::None;
     gesture_ = Gesture::None;
     tab_ = Tab::Route;
+    mode_ = Mode::Select;
+    made_.clear();
+    stepsOf_ = {};
 }
 
 void EditorPage::savedAs(std::string_view file)
@@ -491,7 +504,9 @@ EditorAction EditorPage::key(EditorKey key)
         if (!clipboard_.empty())
         {
             const auto beside = static_cast<int32_t>(std::lround(camera_.scale() * 40.0 * kUnits));
-            paste(document_, clipboard_, beside, -beside);
+            ++joins_;
+            paste(document_, clipboard_, beside, -beside, joins_);
+            settle(flightsInHand(), CommandKind::Paste, joins_);
         }
         break;
     case EditorKey::Save:
@@ -512,7 +527,18 @@ EditorAction EditorPage::key(EditorKey key)
 
 void EditorPage::deleteThem()
 {
-    deleteSelected(document_);
+    const Selection picked = document_.selection();
+    const std::vector<ItemId> flights = flightsInHand();
+    ++joins_;
+    if (deleteSelected(document_, joins_))
+    {
+        settle(flights, CommandKind::Delete, joins_);
+        if (picked.size() == 1 && picked.front().point >= 0)
+        {
+            // The flight stays in hand, at the point before.
+            document_.select({{picked.front().id, std::max(picked.front().point - 1, 0)}});
+        }
+    }
 }
 
 // ---- the page
@@ -537,7 +563,8 @@ bool EditorPage::overMap(double x, double y) const
 {
     const float px = static_cast<float>(x);
     const float py = static_cast<float>(y);
-    return over_ == Over::None && map_.contains(px, py) && !strip_.contains(px, py) && !zoom_.contains(px, py);
+    return over_ == Over::None && map_.contains(px, py) && !strip_.contains(px, py) && !zoom_.contains(px, py) &&
+           !banner_.contains(px, py);
 }
 
 void EditorPage::showMission()
@@ -606,8 +633,13 @@ EditorAction EditorPage::build(ui::Ui& ui)
         pointerX_ = -1.0;
         pointerY_ = -1.0;
     }
+    if (mode_ == Mode::AddPoints && flightInHand() == nullptr)
+    {
+        mode_ = Mode::Select; // taken back, or let go
+    }
     drawMap(ui);
     ui.enable(over_ == Over::None);
+    banner(ui);
     statusLine(ui);
     strip(ui);
     zoomBar(ui);
@@ -623,7 +655,11 @@ EditorAction EditorPage::build(ui::Ui& ui)
         mapInput(ui);
         if (ui.back())
         {
-            if (!document_.selection().empty())
+            if (mode_ != Mode::Select)
+            {
+                setMode(Mode::Select);
+            }
+            else if (!document_.selection().empty())
             {
                 document_.select({});
             }
@@ -736,7 +772,7 @@ void EditorPage::drawMap(ui::Ui& ui)
         canvas.line(map_.x, y, map_.right(), y, 1.0f, kLines.with(0.16f));
     }
 
-    for (const AirfieldFacts& field : facts_.airfields)
+    for (const AirfieldFacts& field : facts_.rules.airfields)
     {
         double x = 0.0;
         double y = 0.0;
@@ -784,6 +820,26 @@ void EditorPage::drawMap(ui::Ui& ui)
             if (item.is(MissionRecordType::FlightGroup) && inHand(item.id) == selected)
             {
                 drawRoute(canvas, groupOf(item), item.id, selected);
+            }
+        }
+    }
+    if (mode_ == Mode::AddPoints && overMap(pointerX_, pointerY_))
+    {
+        const Item& flight = *flightInHand();
+        double x = 0.0;
+        double y = 0.0;
+        if (placeOf({flight.id, static_cast<int32_t>(pointBefore(groupOf(flight)))}, x, y))
+        {
+            const double dx = pointerX_ - x;
+            const double dy = pointerY_ - y;
+            const double length = std::hypot(dx, dy);
+            constexpr double kDash = 8.0;
+            for (double at = 0.0; at < length && at < 400.0 * kDash; at += 2.0 * kDash)
+            {
+                const double to = std::min(at + kDash, length);
+                canvas.line(static_cast<float>(x + dx * at / length), static_cast<float>(y + dy * at / length),
+                            static_cast<float>(x + dx * to / length), static_cast<float>(y + dy * to / length), 2.0f,
+                            kSelected.with(0.9f));
             }
         }
     }
@@ -866,12 +922,15 @@ void EditorPage::strip(ui::Ui& ui)
     for (size_t i = 0; i < kKinds.size(); ++i)
     {
         const Box box{strip_.x + 6.0f, strip_.y + 6.0f + static_cast<float>(i) * (high + 4.0f), strip_.w - 12.0f, high};
-        const bool on = i == 0;
-        if (on)
+        const bool on = i == 0 ? mode_ != Mode::NewFlight : i == 1 && mode_ == Mode::NewFlight;
+        const bool usable = i == 0 || (i == 1 && canAdd()); // the others are step 17's
+        ButtonLook look;
+        look.kind = on ? ButtonKind::On : usable ? ButtonKind::Bare : ButtonKind::Dim;
+        if (ui.button(kKinds[i].name, box, "", look))
         {
-            ui.canvas().box(box, ui::kChosen, 8.0f, ui::kLight.with(0.7f), 1.2f);
+            setMode(i == 0 ? Mode::Select : Mode::NewFlight);
         }
-        const Colour colour = ui::kLight.with(on ? 1.0f : 0.4f); // the new things are step 16's and 17's
+        const Colour colour = ui::kLight.with(usable ? 1.0f : 0.4f);
         const float x = box.x + box.w / 2.0f;
         const float y = box.y + box.h * 0.38f;
         const std::span<const Stroke> icon = kKinds[i].icon;
@@ -882,7 +941,7 @@ void EditorPage::strip(ui::Ui& ui)
                 ui.canvas().line(x + icon[k - 1][0], y + icon[k - 1][1], x + icon[k][0], y + icon[k][1], 1.8f, colour);
             }
         }
-        ui.label(x, box.bottom() - 7.0f, kKinds[i].text, 11.0f, Weight::Regular, on ? 0.95f : 0.45f, Align::Middle);
+        ui.label(x, box.bottom() - 7.0f, kKinds[i].text, 11.0f, Weight::Regular, usable ? 0.95f : 0.45f, Align::Middle);
     }
 }
 
@@ -1045,14 +1104,28 @@ void EditorPage::panel(ui::Ui& ui)
         unitPanel(ui, *item);
     }
     // At the bottom: what is selected goes.
-    const bool point = one && picked.front().point >= 0;
     ButtonLook look;
     look.size = 14.0f;
     look.kind = document_.readOnly() ? ButtonKind::Dim : ButtonKind::Plain;
     const float high = facts_.touch ? 50.0f : 44.0f;
-    if (ui.button("delete", {panel_.x + 14.0f, ui.height() - high - 14.0f, panelWide_ - 28.0f, high},
-                  point ? "DELETE POINT" : "DELETE", look))
+    const bool flight = one && item != nullptr && item->is(MissionRecordType::FlightGroup);
+    const bool point = one && picked.front().point >= 0 && tab_ == Tab::Route;
+    Box bottom{panel_.x + 14.0f, ui.height() - high - 14.0f, panelWide_ - 28.0f, high};
+    if (flight && tab_ == Tab::Route)
     {
+        bottom.w = (bottom.w - 6.0f) / 2.0f;
+        if (ui.button("add-points", bottom, mode_ == Mode::AddPoints ? "DONE" : "ADD POINTS", look))
+        {
+            setMode(mode_ == Mode::AddPoints ? Mode::Select : Mode::AddPoints);
+        }
+        bottom.x += bottom.w + 6.0f;
+    }
+    if (ui.button("delete", bottom, point ? "DELETE POINT" : flight ? "DELETE FLIGHT" : "DELETE", look))
+    {
+        if (flight && !point)
+        {
+            document_.select({{first, -1}}); // the whole of it, whichever point was in hand
+        }
         deleteThem();
     }
 }
@@ -1102,7 +1175,20 @@ void EditorPage::missionPanel(ui::Ui& ui)
                    "fingers zoom."
                  : "Click a thing on the map to select it, then drag it. The wheel zooms, the right button "
                    "moves the map.";
-    ui.longText("about", {x, y, panelWide_ - 32.0f, ui.height() - y - 14.0f}, words, 16.0f, 24.0f, 0.9f);
+    float bottom = ui.height() - 14.0f;
+    if (canAdd() && !somebodyPlays())
+    {
+        const float high = facts_.touch ? 60.0f : 54.0f;
+        bottom -= high + 12.0f;
+        ButtonLook look;
+        look.kind = ButtonKind::Go;
+        if (ui.button("add-flight", {panel_.x + 14.0f, bottom + 12.0f, panelWide_ - 28.0f, high}, "ADD YOUR FLIGHT",
+                      look))
+        {
+            setMode(Mode::NewFlight);
+        }
+    }
+    ui.longText("about", {x, y, panelWide_ - 32.0f, bottom - y}, words, 16.0f, 24.0f, 0.9f);
 }
 
 void EditorPage::flightPanel(ui::Ui& ui, const Item& item)
@@ -1123,52 +1209,355 @@ void EditorPage::flightPanel(ui::Ui& ui, const Item& item)
     {
         tab_ = static_cast<Tab>(tab);
     }
+    const float y = barHigh_ + 72.0f + high + 14.0f;
+    loadsOf_ = tab_ == Tab::Weapons ? loadsOf_ : 0;
+    // Of a damaged file it can only be looked at.
+    ui.enable(over_ == Over::None && !document_.readOnly());
     if (tab_ == Tab::Route)
     {
-        routeTab(ui, item, group);
-        return;
+        routeTab(ui, item, group, y);
     }
-    float y = barHigh_ + 72.0f + high + 14.0f;
-    if (tab_ == Tab::Flight)
+    else if (tab_ == Tab::Flight)
     {
-        y = row(ui, y, "Aircraft", aircraftName(group.record.type));
-        y = row(ui, y, "How many", std::to_string(group.record.countMinus1 + 1));
-        y = row(ui, y, "Side", data::missionSideName(group.record.side));
-        y = row(ui, y, "Task", group.record.task < kTasks.size() ? kTasks[group.record.task] : "Unknown");
-        y = row(ui, y, "Comes at", clockText(int64_t{document_.head().clock} + group.record.startTime, true));
-        y = row(ui, y, "By chance", (group.record.flags & 0x40) != 0 ? "yes" : "no");
-        for (size_t i = 0; i <= group.record.countMinus1 && i < 4; ++i)
-        {
-            const uint8_t skill = group.record.pilots[i];
-            y = row(ui, y, "Pilot " + std::to_string(i + 1), skill < kSkills.size() ? kSkills[skill] : "Unknown");
-        }
-        return;
+        flightTab(ui, item, group, y);
     }
-    const Box box{panel_.x + 14.0f, y, panelWide_ - 28.0f, 66.0f};
-    ui.canvas().box(box, ui::kChosen.with(0.95f), 10.0f, ui::kLight.with(0.28f), 1.2f);
-    ui.label(box.x + 16.0f, box.y + 28.0f, "As in the file", 17.0f, Weight::Strong);
-    ui.label(box.x + 16.0f, box.y + 51.0f, "kept as they are", 14.0f, Weight::Regular, 0.8f);
-    y += 80.0f;
-    uint32_t fuel = 0;
-    for (size_t i = 0; i < 4; ++i)
+    else
     {
-        fuel |= static_cast<uint32_t>(group.record.pilots[4 + i]) << (8 * i);
+        weaponsTab(ui, item, group, y);
     }
-    row(ui, y, "Fuel", number(fuel) + " kg");
+    ui.enable(over_ == Over::None);
 }
 
-void EditorPage::routeTab(ui::Ui& ui, const Item& item, const Group& group)
+Box EditorPage::control(ui::Ui& ui, float y, float high, std::string_view name)
 {
-    const float high = facts_.touch ? 50.0f : 44.0f;
+    ui.label(panel_.x + 20.0f, y + high / 2.0f + 3.0f, name, 16.0f, Weight::Regular, 0.9f, Align::Left, 96.0f);
+    return {panel_.x + 116.0f, y, panelWide_ - 130.0f, high - 6.0f};
+}
+
+void EditorPage::pickRow(ui::Ui& ui, float y, float high, std::string_view label, std::string_view name,
+                         std::string_view value, Pick pick, size_t pilot)
+{
+    const Box box = control(ui, y, high, label);
+    ButtonLook look;
+    look.size = 16.0f;
+    look.align = Align::Left;
+    if (ui.button(name, box, value, look))
+    {
+        over_ = Over::Pick;
+        overNew_ = true;
+        pick_ = pick;
+        pickPilot_ = pilot;
+        pickY_ = y;
+        setMode(Mode::Select);
+    }
+    const float x = box.right() - 18.0f;
+    const float middle = box.y + box.h / 2.0f;
+    ui.canvas().triangle(x - 5.0f, middle - 3.0f, x + 5.0f, middle - 3.0f, x, middle + 4.0f, ui::kLight.with(0.8f));
+}
+
+std::vector<EditorPage::Option> EditorPage::options() const
+{
+    std::vector<Option> all;
+    const Item* item = flightInHand();
+    if (item == nullptr)
+    {
+        return all;
+    }
+    const Group group = groupOf(*item);
+    const FlightRules& rules = facts_.rules;
+    const auto add = [&](std::string_view text, int32_t value, int32_t now)
+    { all.push_back({std::string(text), value, value == now}); };
+    switch (pick_)
+    {
+    case Pick::Aircraft:
+        for (size_t i = 0; i < rules.aircraft.size(); ++i)
+        {
+            add(rules.aircraft[i].nameText(), static_cast<int32_t>(i), group.record.type);
+        }
+        break;
+    case Pick::Side:
+        for (uint8_t side = 1; side <= data::Mission::kMaxSide; ++side)
+        {
+            add(data::missionSideName(side), side, group.record.side);
+        }
+        break;
+    case Pick::Task:
+        for (size_t i = 0; i < kTasks.size(); ++i)
+        {
+            if (rules.canTask(group.record.type, static_cast<uint8_t>(i)) || i == group.record.task)
+            {
+                add(kTasks[i], static_cast<int32_t>(i), group.record.task);
+            }
+        }
+        break;
+    case Pick::Pilot:
+        for (size_t i = 0; i < kSkills.size(); ++i)
+        {
+            // The player, here or on another computer, flies the first aircraft of a Su-27's flight.
+            if (i < kPilotYou || (pickPilot_ == 0 && rules.isPlayers(group.record.type)))
+            {
+                add(kSkills[i], static_cast<int32_t>(i), group.record.pilots[pickPilot_]);
+            }
+        }
+        break;
+    case Pick::Action:
+    {
+        const int32_t point = document_.selection().front().point;
+        if (point < 0 || static_cast<size_t>(point) >= group.route.size())
+        {
+            break;
+        }
+        const int16_t now = group.route[static_cast<size_t>(point)].kind;
+        const bool last = static_cast<size_t>(point) + 1 == group.route.size();
+        for (size_t i = 0; i < kActions.size(); ++i)
+        {
+            const auto kind = static_cast<int16_t>(i);
+            if (point == 0 ? kind <= kPointTakeOff : kind != kPointTakeOff && (kind != kPointLand || last))
+            {
+                add(point == 0 && kind == kPointTurn ? "IN THE AIR" : kActions[i], kind, now);
+            }
+        }
+        break;
+    }
+    }
+    return all;
+}
+
+void EditorPage::choose(int32_t value)
+{
+    const Item* item = flightInHand();
+    if (item == nullptr)
+    {
+        return;
+    }
+    const ItemId id = item->id;
+    Group group = groupOf(*item);
+    const FlightRules& rules = facts_.rules;
+    const auto byte = static_cast<uint8_t>(value);
+    switch (pick_)
+    {
+    case Pick::Aircraft:
+        if (byte != group.record.type)
+        {
+            rules.changeType(group, byte);
+            setAircraft(document_, id, group);
+            newType_ = byte;
+        }
+        break;
+    case Pick::Side:
+        group.record.side = byte;
+        setGroup(document_, id, group.record);
+        newSide_ = byte == document_.head().playerSide ? 0 : byte;
+        break;
+    case Pick::Task:
+    {
+        const data::EditorLoad* before = rules.usualLoad(group.record.type, group.record.task);
+        const data::EditorLoad* after = rules.usualLoad(group.record.type, byte);
+        const bool follows = std::find(made_.begin(), made_.end(), id) != made_.end() && before != nullptr &&
+                             after != nullptr && valuesOf(*before) == group.load;
+        group.record.task = byte;
+        if (follows)
+        {
+            group.load = valuesOf(*after);
+            setAircraft(document_, id, group);
+        }
+        else
+        {
+            setGroup(document_, id, group.record);
+        }
+        break;
+    }
+    case Pick::Pilot:
+        if (byte == kPilotYou)
+        {
+            setPlayer(document_, id);
+        }
+        else
+        {
+            group.record.pilots[pickPilot_] = byte;
+            setGroup(document_, id, group.record);
+        }
+        break;
+    case Pick::Action:
+    {
+        const int32_t point = document_.selection().front().point;
+        if (point >= 0 && static_cast<size_t>(point) < group.route.size())
+        {
+            group.route[static_cast<size_t>(point)].kind = static_cast<int16_t>(value);
+            rules.settle(group.record.type, group.route);
+            setRoute(document_, id, group.route);
+        }
+        break;
+    }
+    }
+}
+
+uint32_t EditorPage::steps(ItemId id, int32_t point, int32_t what)
+{
+    const std::array<int64_t, 3> of{id, point, what};
+    if (stepsOf_ != of)
+    {
+        stepsOf_ = of;
+        stepsJoin_ = ++joins_;
+    }
+    return stepsJoin_;
+}
+
+void EditorPage::flightTab(ui::Ui& ui, const Item& item, const Group& group, float y)
+{
+    const size_t pilots = std::min<size_t>(group.record.countMinus1 + size_t{1}, MissionDocument::kMaxGroupAircraft);
+    const float bottom = ui.height() - (facts_.touch ? 50.0f : 44.0f) - 22.0f;
+    const float high = std::min(facts_.touch ? 56.0f : 48.0f,
+                                (bottom - y) / static_cast<float>(6 + MissionDocument::kMaxGroupAircraft));
+    pickRow(ui, y, high, "Aircraft", "type", aircraftName(group.record.type), Pick::Aircraft);
+    y += high;
+    pickRow(ui, y, high, "Side", "side", data::missionSideName(group.record.side), Pick::Side);
+    y += high;
+    pickRow(ui, y, high, "Task", "task", group.record.task < kTasks.size() ? kTasks[group.record.task] : "Unknown",
+            Pick::Task);
+    y += high;
+    data::FlightGroupRecord record = group.record;
+    if (const int32_t by = ui.stepper("count", control(ui, y, high, "How many"), std::to_string(pilots)); by != 0)
+    {
+        const int32_t count = std::clamp<int32_t>(record.countMinus1 + by, 0, MissionDocument::kMaxGroupAircraft - 1);
+        record.countMinus1 = static_cast<uint8_t>(count);
+        setGroup(document_, item.id, record, steps(item.id, -1, 0));
+    }
+    y += high;
+    constexpr int32_t kMinute = 960; // steps
+    if (const int32_t by = ui.stepper("comes", control(ui, y, high, "Comes at"),
+                                      clockText(int64_t{document_.head().clock} + record.startTime, true), 16.0f);
+        by != 0)
+    {
+        record.startTime = std::clamp(record.startTime + by * kMinute, 0, 24 * 60 * kMinute);
+        setGroup(document_, item.id, record, steps(item.id, -1, 1));
+    }
+    y += high;
+    constexpr uint8_t kByChance = 0x40;
+    bool chance = (record.flags & kByChance) != 0;
+    if (ui.toggle("chance", control(ui, y, high, "By chance"), chance))
+    {
+        record.flags = static_cast<uint8_t>(chance ? record.flags | kByChance : record.flags & ~kByChance);
+        setGroup(document_, item.id, record);
+    }
+    y += high;
+    for (size_t i = 0; i < pilots; ++i)
+    {
+        const std::string number = std::to_string(i + 1);
+        const uint8_t skill = group.record.pilots[i];
+        pickRow(ui, y, high, "Pilot " + number, "pilot-" + number, skill < kSkills.size() ? kSkills[skill] : "Unknown",
+                Pick::Pilot, i);
+        y += high;
+    }
+}
+
+void EditorPage::weaponsTab(ui::Ui& ui, const Item& item, const Group& group, float y)
+{
+    const FlightRules& rules = facts_.rules;
+    const AircraftFacts* type = rules.typeOf(group.record.type);
     const float left = panel_.x + 14.0f;
+    const float wide = panelWide_ - 28.0f;
+    const float bottom = ui.height() - (facts_.touch ? 50.0f : 44.0f) - 22.0f;
+    const float under = bottom - 142.0f;
+
+    // The loads of the task; what the flight has first when it is none of them.
+    std::vector<const data::EditorLoad*> loads;
+    const data::EditorLoad* now = rules.loadOf(group.record.type, group.record.task, group.load);
+    const uint32_t task = group.record.task < 16 ? 1U << group.record.task : 0;
+    if (now == nullptr || (now->tasks & task) == 0)
+    {
+        loads.push_back(nullptr);
+    }
+    if (type != nullptr)
+    {
+        for (const data::EditorLoad& load : type->loads)
+        {
+            if ((load.tasks & task) != 0)
+            {
+                loads.push_back(&load);
+            }
+        }
+    }
+    const auto place = std::find(loads.begin(), loads.end(), now);
+    const auto current = static_cast<size_t>((place != loads.end() ? place : loads.begin()) - loads.begin());
+    size_t chosen = current;
+    size_t from = 0;
+    size_t to = 0;
+    constexpr float kRow = 64.0f;
+    if (loadsOf_ != item.id)
+    {
+        loadsOf_ = item.id;
+        ui.show("loads", current);
+    }
+    ui.beginList("loads", {left, y, wide, under - y}, kRow, loads.size(), chosen, from, to);
+    for (size_t i = from; i < to; ++i)
+    {
+        const Box row = ui.row(i);
+        const data::EditorLoad* load = loads[i];
+        const bool on = i == chosen;
+        ui.canvas().box({row.x, row.y + 2.0f, row.w - 4.0f, row.h - 4.0f},
+                        on ? ui::kChosen.with(0.95f) : ui::kWell.with(0.6f), 10.0f, ui::kLight.with(on ? 0.6f : 0.22f),
+                        1.2f);
+        const std::span<const uint32_t> values =
+            load != nullptr ? std::span<const uint32_t>(load->values) : std::span<const uint32_t>(group.load);
+        const std::string kg = number(rules.loadKg(values)) + " kg";
+        const float room = row.w - 44.0f - ui::textWidth(kg, 15.0f);
+        ui.label(row.x + 14.0f, row.y + 27.0f,
+                 load != nullptr  ? load->nameText()
+                 : now != nullptr ? now->nameText()
+                                  : "As in the file",
+                 17.0f, Weight::Strong, 1.0f, Align::Left, room);
+        ui.label(row.x + 14.0f, row.y + 49.0f,
+                 load != nullptr ? rules.loadWords(values) : "kept, not one of this task's", 14.0f, Weight::Regular,
+                 0.8f, Align::Left, row.w - 28.0f);
+        ui.label(row.right() - 14.0f, row.y + 27.0f, kg, 15.0f, Weight::Regular, 0.9f, Align::Right);
+    }
+    ui.endList();
+    if (chosen != current && chosen < loads.size() && loads[chosen] != nullptr)
+    {
+        setWeapons(document_, item.id, valuesOf(*loads[chosen]));
+    }
+
+    y = under + 14.0f;
+    const uint32_t fuel = fuelOf(group.record);
+    const uint32_t full = type != nullptr ? type->fuelKg : 0;
+    ui.label(left + 6.0f, y + 14.0f, "Fuel", 17.0f, Weight::Regular, 0.9f);
+    ui.label(left + wide - 6.0f, y + 14.0f,
+             number(fuel) + " kg" +
+                 (full != 0 ? kDot + number(std::lround(100.0 * fuel / static_cast<double>(full))) + " %" : ""),
+             16.0f, Weight::Strong, 1.0f, Align::Right);
+    if (full != 0)
+    {
+        constexpr float kSteps = static_cast<float>(kMostFuel - kLeastFuel);
+        const float tenths = std::clamp(10.0f * static_cast<float>(fuel) / static_cast<float>(full),
+                                        static_cast<float>(kLeastFuel), static_cast<float>(kMostFuel));
+        float value = (tenths - static_cast<float>(kLeastFuel)) / kSteps;
+        if (ui.slider("fuel", {left + 6.0f, y + 24.0f, wide - 12.0f, 40.0f}, value, 1.0f / kSteps))
+        {
+            data::FlightGroupRecord record = group.record;
+            setFuel(record, full / 10 * static_cast<uint32_t>(std::lround(value * kSteps) + kLeastFuel));
+            setGroup(document_, item.id, record, steps(item.id, -1, 2));
+        }
+        y += 82.0f;
+        const uint32_t kg = type->emptyKg + fuel + rules.loadKg(group.load);
+        std::array<char, 24> tonnes{};
+        std::snprintf(tonnes.data(), tonnes.size(), "%.1f t", kg / 1000.0);
+        ui.label(left + 6.0f, y + 14.0f, "Take-off weight", 17.0f, Weight::Regular, 0.9f);
+        ui.label(left + wide - 6.0f, y + 14.0f, tonnes.data(), 16.0f, Weight::Strong, 1.0f, Align::Right);
+    }
+}
+
+void EditorPage::routeTab(ui::Ui& ui, const Item& item, const Group& group, float y)
+{
+    const FlightRules& rules = facts_.rules;
+    const AircraftFacts* type = rules.typeOf(group.record.type);
     const float right = panel_.x + panelWide_ - 14.0f;
-    float y = barHigh_ + 72.0f + high + 16.0f;
     const int32_t points = static_cast<int32_t>(group.route.size());
     const int32_t point = document_.selection().front().point;
     ButtonLook look;
     look.size = 22.0f;
     look.kind = point >= 0 ? ButtonKind::Plain : ButtonKind::Dim;
-    if (ui.button("point-before", {left, y, 46.0f, 46.0f}, "\u2039", look))
+    if (ui.button("point-before", {panel_.x + 14.0f, y, 46.0f, 46.0f}, "\u2039", look))
     {
         document_.select({{item.id, point - 1}});
     }
@@ -1182,38 +1571,297 @@ void EditorPage::routeTab(ui::Ui& ui, const Item& item, const Group& group)
                                           : "Point " + std::to_string(point) + " of " + std::to_string(points - 1);
     ui.label(panel_.x + panelWide_ / 2.0f, y + 30.0f, name, 19.0f, Weight::Strong, 1.0f, Align::Middle);
     y += 58.0f;
-    double steps = static_cast<double>(document_.head().clock) + group.record.startTime;
+
+    // When the flight is at each point and when it leaves it.
+    std::vector<double> arrivals;
+    double steps16 = static_cast<double>(document_.head().clock) + group.record.startTime;
+    const double begun = steps16;
+    double leaves = steps16; // the point before the one shown
     double metres = 0.0;
-    double arrival = steps;
-    const double begun = steps;
     for (size_t i = 0; i < group.route.size(); ++i)
     {
+        if (static_cast<int32_t>(i) == point)
+        {
+            leaves = steps16;
+        }
         if (i > 0)
         {
             metres += legMetres(group.route[i - 1], group.route[i]);
-            steps += legSteps(group.route[i - 1], group.route[i]);
+            steps16 += legSteps(group.route[i - 1], group.route[i]);
         }
-        if (static_cast<int32_t>(i) == point)
-        {
-            arrival = steps;
-        }
-        steps += group.route[i].kind == 1 ? 960.0 : group.route[i].kind == 2 ? 3840.0 : 0.0;
+        arrivals.push_back(steps16);
+        steps16 += group.route[i].kind == kPointTakeOff ? 960.0 : group.route[i].kind == kPointLand ? 3840.0 : 0.0;
     }
+    const float high = facts_.touch ? 56.0f : 50.0f;
     if (point >= 0 && point < points)
     {
-        const data::WaypointRecord& at = group.route[static_cast<size_t>(point)];
-        y = row(ui, y, "Action",
-                at.kind >= 0 && static_cast<size_t>(at.kind) < kActions.size() ? kActions[static_cast<size_t>(at.kind)]
-                                                                               : "UNKNOWN");
-        y = row(ui, y, "Height", number(std::lround(at.y / kUnits)) + " m");
-        y = row(ui, y, "Speed", number(std::lround(at.speed * 1.8)) + " km/h");
-        y = row(ui, y, "Arrival", clockText(static_cast<int64_t>(arrival), true));
-        y += 10.0f;
+        const auto at = static_cast<size_t>(point);
+        data::WaypointRecord now = group.route[at];
+        const bool known = now.kind >= 0 && static_cast<size_t>(now.kind) < kActions.size();
+        pickRow(ui, y, high, "Action", "action",
+                point == 0 && now.kind == kPointTurn ? "IN THE AIR"
+                : known                              ? kActions[static_cast<size_t>(now.kind)]
+                                                     : "UNKNOWN",
+                Pick::Action);
+        y += high;
+        if (now.kind == kPointTakeOff || now.kind == kPointLand)
+        {
+            row(ui, y, "Height", "on the airfield");
+            y += high;
+        }
+        else
+        {
+            if (const int32_t by =
+                    ui.stepper("height", control(ui, y, high, "Height"), number(std::lround(now.y / kUnits)) + " m");
+                by != 0)
+            {
+                // The step grows with the height; a height between two steps goes to the nearer one that way.
+                const auto from = static_cast<int32_t>(std::lround(now.y / kUnits));
+                const int32_t below = from + (by < 0 ? -1 : 0);
+                const int32_t step = below < 200 ? 10 : below < 2000 ? 50 : below < 6000 ? 100 : 500;
+                const int32_t to = by > 0 ? (from / step + 1) * step : (from + step - 1) / step * step - step;
+                now.y = std::max(to, 0) * 32;
+                rules.holdPoint(group.record.type, now);
+                setPoint(document_, item.id, at, now, steps(item.id, point, 3));
+            }
+            y += high;
+            if (const int32_t by =
+                    ui.stepper("speed", control(ui, y, high, "Speed"), number(kmhOf(now.speed)) + " km/h");
+                by != 0)
+            {
+                const int32_t from = kmhOf(now.speed);
+                const int32_t to = by > 0 ? (from / 10 + 1) * 10 : (from + 9) / 10 * 10 - 10;
+                now.speed = static_cast<int16_t>(speedOf(to));
+                rules.holdPoint(group.record.type, now);
+                setPoint(document_, item.id, at, now, steps(item.id, point, 4));
+            }
+            y += high;
+        }
+        const std::string arrival = clockText(static_cast<int64_t>(arrivals[at]), true);
+        if (point == 0)
+        {
+            row(ui, y, "Comes at", arrival);
+        }
+        else if (now.kind == kPointLand)
+        {
+            row(ui, y, "Arrival", arrival);
+        }
+        else if (const int32_t by = ui.stepper("arrival", control(ui, y, high, "Arrival"), arrival); by != 0)
+        {
+            // Ten seconds sooner or later: the speed there that gives it.
+            constexpr double kTen = 160.0;
+            const double wanted = (std::floor(arrivals[at] / kTen) + by) * kTen - leaves;
+            const double leg = legMetres(group.route[at - 1], now) * kUnits;
+            const auto speed = static_cast<int32_t>(std::lround(std::min(leg / std::max(wanted, 1.0), 30000.0)));
+            const int32_t before = now.speed;
+            now.speed = static_cast<int16_t>(by > 0 ? std::min(speed, before - 1) : std::max(speed, before + 1));
+            rules.holdPoint(group.record.type, now);
+            setPoint(document_, item.id, at, now, steps(item.id, point, 5));
+        }
+        y += high + 4.0f;
         ui.line(panel_.x + 20.0f, y, right - 2.0f);
-        y += 8.0f;
+        y += 4.0f;
     }
     y = row(ui, y, "Whole route",
-            kilometres(metres) + kDot + number(std::lround((steps - begun) / 16.0 / 60.0)) + " min");
+            kilometres(metres) + kDot + number(std::lround((steps16 - begun) / 16.0 / 60.0)) + " min");
+    if (type != nullptr && type->rangeKm != 0)
+    {
+        const double left = fuelOf(group.record) - metres / 1000.0 / type->rangeKm * type->fuelKg;
+        row(ui, y, "Fuel at the end",
+            left > 0.0 ? "about " + number(std::lround(left / 100.0) * 100) + " kg" : "too little");
+    }
+}
+
+// ---- new things
+
+bool EditorPage::canAdd() const
+{
+    return !document_.readOnly() && !facts_.rules.aircraft.empty();
+}
+
+bool EditorPage::somebodyPlays() const
+{
+    return std::any_of(document_.items().begin(), document_.items().end(),
+                       [](const Item& item)
+                       {
+                           if (!item.is(MissionRecordType::FlightGroup))
+                           {
+                               return false;
+                           }
+                           const auto pilots = groupOf(item).record.pilots;
+                           return std::find(pilots.begin(), pilots.begin() + MissionDocument::kMaxGroupAircraft,
+                                            kPilotYou) != pilots.begin() + MissionDocument::kMaxGroupAircraft;
+                       });
+}
+
+const Item* EditorPage::flightInHand() const
+{
+    const Selection& picked = document_.selection();
+    const bool one = !picked.empty() && std::all_of(picked.begin(), picked.end(), [&picked](const Picked& other)
+                                                    { return other.id == picked.front().id; });
+    const Item* item = one ? document_.find(picked.front().id) : nullptr;
+    return item != nullptr && item->is(MissionRecordType::FlightGroup) ? item : nullptr;
+}
+
+std::vector<ItemId> EditorPage::flightsInHand() const
+{
+    std::vector<ItemId> flights;
+    for (const Picked& picked : document_.selection())
+    {
+        const Item* item = document_.find(picked.id);
+        if (item != nullptr && item->is(MissionRecordType::FlightGroup) &&
+            std::find(flights.begin(), flights.end(), picked.id) == flights.end())
+        {
+            flights.push_back(picked.id);
+        }
+    }
+    return flights;
+}
+
+void EditorPage::settle(const std::vector<ItemId>& flights, CommandKind kind, uint32_t joins)
+{
+    for (const ItemId id : flights)
+    {
+        if (const Item* item = document_.find(id))
+        {
+            Group group = groupOf(*item);
+            facts_.rules.settle(group.record.type, group.route);
+            setRoute(document_, id, group.route, joins, kind);
+        }
+    }
+}
+
+void EditorPage::setMode(Mode mode)
+{
+    mode_ = mode;
+    if (mode == Mode::NewFlight)
+    {
+        document_.select({});
+    }
+}
+
+void EditorPage::banner(ui::Ui& ui)
+{
+    banner_ = {};
+    if (mode_ == Mode::Select)
+    {
+        return;
+    }
+    const bool flight = mode_ == Mode::NewFlight;
+    const float left = strip_.right() + 10.0f;
+    const float wide = std::min(500.0f, panel_.x - left - 10.0f);
+    banner_ = {left + (panel_.x - left - wide) / 2.0f, barHigh_ + 12.0f, wide, 64.0f};
+    ui.panel(banner_, 0.95f, 14.0f);
+    ui.label(banner_.x + 22.0f, banner_.y + 28.0f,
+             !flight           ? "Tap the map to add points"
+             : somebodyPlays() ? "Tap the map where the flight begins"
+                               : "Tap the map where your flight begins",
+             18.0f, Weight::Strong, 1.0f, Align::Left, wide - 160.0f);
+    ui.label(banner_.x + 22.0f, banner_.y + 50.0f, flight ? "On an airfield it takes off" : "On an airfield it lands",
+             14.0f, Weight::Regular, 0.85f, Align::Left, wide - 160.0f);
+    ButtonLook look;
+    look.kind = flight ? ButtonKind::Plain : ButtonKind::Go;
+    if (ui.button("mode-done", {banner_.right() - 126.0f, banner_.y + 8.0f, 118.0f, 48.0f}, flight ? "CANCEL" : "DONE",
+                  look))
+    {
+        setMode(Mode::Select);
+    }
+}
+
+size_t EditorPage::pointBefore(const Group& group) const
+{
+    const size_t last = group.route.empty() ? 0 : group.route.size() - 1;
+    const int32_t point = document_.selection().empty() ? -1 : document_.selection().front().point;
+    const size_t at = point < 0 ? last : std::min(static_cast<size_t>(point), last);
+    // Nothing comes after a landing.
+    return at == last && at > 0 && group.route[at].kind == kPointLand ? at - 1 : at;
+}
+
+const AirfieldFacts* EditorPage::airfieldAt(double x, double y) const
+{
+    const double reach = facts_.touch ? 36.0 : 24.0;
+    for (const AirfieldFacts& field : facts_.rules.airfields)
+    {
+        double atX = 0.0;
+        double atY = 0.0;
+        camera_.toPage({field.north, field.east, groundAt(field.north, field.east)}, atX, atY);
+        if (std::hypot(atX - x, atY - y) <= reach)
+        {
+            return &field;
+        }
+    }
+    return nullptr;
+}
+
+void EditorPage::addFlightAt(double x, double y)
+{
+    const MapPoint to = camera_.toGround(x, y, ground_);
+    const bool yours = !somebodyPlays();
+    const uint8_t side = newSide_ != 0 && !yours ? newSide_ : std::max<uint8_t>(document_.head().playerSide, 1);
+    Group group = facts_.rules.newFlight(yours ? uint8_t{0} : newType_, side,
+                                         static_cast<int32_t>(std::lround(to.north * kUnits)),
+                                         static_cast<int32_t>(std::lround(to.east * kUnits)));
+    if (yours)
+    {
+        group.record.pilots[0] = kPilotYou;
+    }
+    if (airfieldAt(x, y) != nullptr)
+    {
+        group.route[0].kind = kPointTakeOff;
+        facts_.rules.settle(group.record.type, group.route);
+    }
+    const ItemId id = addGroup(document_, group);
+    if (id == 0)
+    {
+        return;
+    }
+    made_.push_back(id);
+    document_.select({{id, 0}});
+    tab_ = Tab::Route;
+    mode_ = Mode::AddPoints;
+}
+
+void EditorPage::addPointAt(double x, double y)
+{
+    const Item* item = flightInHand();
+    if (item == nullptr)
+    {
+        return;
+    }
+    const ItemId id = item->id;
+    const Group group = groupOf(*item);
+    const size_t before = pointBefore(group);
+    double atX = 0.0;
+    double atY = 0.0;
+    if (placeOf({id, static_cast<int32_t>(before)}, atX, atY) && std::hypot(atX - x, atY - y) < 12.0)
+    {
+        return; // pressed twice in one place
+    }
+    if (group.route.size() >= data::Mission::kMaxWaypoints)
+    {
+        tell("The route is full", "A route has at most 32 points.");
+        return;
+    }
+    const MapPoint to = camera_.toGround(x, y, ground_);
+    const FlightRules& rules = facts_.rules;
+    data::WaypointRecord point =
+        rules.usualPoint(group.record.type, static_cast<int32_t>(std::lround(to.north * kUnits)),
+                         static_cast<int32_t>(std::lround(to.east * kUnits)));
+    if (group.route[before].kind != kPointTakeOff)
+    {
+        point.y = group.route[before].y;
+        point.speed = group.route[before].speed;
+        rules.holdPoint(group.record.type, point);
+    }
+    if (before + 1 == group.route.size() && airfieldAt(x, y) != nullptr)
+    {
+        point.kind = kPointLand;
+        rules.putOnAirfield(point);
+    }
+    if (addPoint(document_, id, before + 1, point))
+    {
+        document_.select({{id, static_cast<int32_t>(before) + 1}});
+    }
 }
 
 void EditorPage::unitPanel(ui::Ui& ui, const Item& item)
@@ -1318,6 +1966,49 @@ void EditorPage::overPage(ui::Ui& ui, EditorAction& action)
         }
         const Input& input = ui.input();
         if (ui.back() || (input.kind == Input::Kind::Down && !box.contains(input.x, input.y)))
+        {
+            ui.take();
+            close();
+        }
+        return;
+    }
+
+    if (over_ == Over::Pick)
+    {
+        const std::vector<Option> all = options();
+        const float room = ui.height() - barHigh_ - 32.0f;
+        const float each =
+            std::min(facts_.touch ? 54.0f : 46.0f, room / static_cast<float>(std::max<size_t>(all.size(), 1)));
+        const float wide = facts_.touch ? 300.0f : 260.0f;
+        const float tall = each * static_cast<float>(all.size()) + 16.0f;
+        const Box box{panel_.x - wide - 8.0f,
+                      std::clamp(pickY_ - 8.0f, barHigh_ + 8.0f, std::max(ui.height() - tall - 8.0f, barHigh_ + 8.0f)),
+                      wide, tall};
+        ui.panel(box, 0.98f, 14.0f);
+        const bool first = overNew_;
+        overNew_ = false;
+        for (size_t i = 0; i < all.size() && over_ == Over::Pick; ++i)
+        {
+            ButtonLook look;
+            look.size = 16.0f;
+            look.align = Align::Left;
+            look.kind = all[i].on ? ButtonKind::On : ButtonKind::Plain;
+            const std::string name = "pick-" + std::to_string(all[i].value);
+            if (ui.button(name,
+                          {box.x + 8.0f, box.y + 8.0f + static_cast<float>(i) * each + 2.0f, wide - 16.0f, each - 4.0f},
+                          all[i].text, look))
+            {
+                close();
+                choose(all[i].value);
+            }
+            else if (first && all[i].on)
+            {
+                ui.focus(name);
+            }
+        }
+        const Input& input = ui.input();
+        if (over_ == Over::Pick &&
+            (ui.back() || (input.kind == Input::Kind::Down && !box.contains(input.x, input.y) && !first)))
         {
             ui.take();
             close();
@@ -1511,6 +2202,10 @@ void EditorPage::mapInput(ui::Ui& ui)
             grabbed_ = camera_.toGround(x, y, ground_);
             gesture_ = Gesture::PressMap;
             // Only what is selected can be dragged: the nearest of it under the pointer.
+            if (mode_ != Mode::Select)
+            {
+                return; // a tap puts something down, a drag moves the map
+            }
             findMarks();
             double nearest = facts_.touch ? 34.0 : 18.0;
             for (const Mark& mark : marks_)
@@ -1542,7 +2237,7 @@ void EditorPage::mapInput(ui::Ui& ui)
         {
             gesture_ = Gesture::Drag;
             dragMoved_ = false;
-            ++drags_;
+            ++joins_;
         }
         if (gesture_ == Gesture::Pan)
         {
@@ -1558,7 +2253,7 @@ void EditorPage::mapInput(ui::Ui& ui)
             {
                 const auto dx = static_cast<int32_t>(std::lround(to.north * kUnits) - atX);
                 const auto dz = static_cast<int32_t>(std::lround(to.east * kUnits) - atZ);
-                dragMoved_ = ((dx != 0 || dz != 0) && moveSelected(document_, dx, dz, drags_)) || dragMoved_;
+                dragMoved_ = ((dx != 0 || dz != 0) && moveSelected(document_, dx, dz, joins_)) || dragMoved_;
             }
         }
     }
@@ -1566,7 +2261,22 @@ void EditorPage::mapInput(ui::Ui& ui)
     {
         if (gesture_ == Gesture::PressMap || gesture_ == Gesture::PressItem)
         {
-            tap(x, y);
+            if (mode_ == Mode::NewFlight)
+            {
+                addFlightAt(x, y);
+            }
+            else if (mode_ == Mode::AddPoints)
+            {
+                addPointAt(x, y);
+            }
+            else
+            {
+                tap(x, y);
+            }
+        }
+        else if (gesture_ == Gesture::Drag && dragMoved_)
+        {
+            settle(flightsInHand(), CommandKind::Move, joins_); // a take-off stands on an airfield
         }
         gesture_ = Gesture::None;
     }

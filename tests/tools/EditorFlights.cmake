@@ -171,6 +171,46 @@ wait
 expect MISSION EDITOR
 quit
 ")
+
+# A mission made of nothing: your flight from an airfield and its route, an enemy's; saved, flown from the editor and
+# by itself the same.
+start(0 "wait
+tap editor
+wait
+tap add-flight
+editor look 10 20 250
+editor put -1.2 -1.2
+expect Tap the map to add points
+editor put 20 10
+editor put 40 40
+tap mode-done
+expect Point 2 of 2
+expect about
+tap aircraft
+editor put 30 60
+editor put 10 30
+tap mode-done
+tap save
+type made
+tap save-it
+trace ${OUT}/made.trace
+tap fly
+wait
+tap to-editor
+wait
+expect Flight 2
+tap menu
+wait
+quit
+")
+set(made "${user}/missions/made.MIS")
+execute_process(COMMAND "${PROGRAM}" ${common} --mission "${made}" --trace "${OUT}/made-alone.trace"
+  RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 200)
+if(NOT result EQUAL 0)
+  message(FATAL_ERROR "${made} alone: exit code ${result}\n${output}${errors}")
+endif()
+compare("${OUT}/made.trace" "${OUT}/made-alone.trace" same)
+
 file(READ "${user}/reborn.ini" settings)
 if(NOT settings MATCHES "editor-map *= *flat")
   message(FATAL_ERROR "The map's view is not kept in the settings")

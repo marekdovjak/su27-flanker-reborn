@@ -4,6 +4,7 @@
 #pragma once
 
 #include "editor/Commands.h"
+#include "editor/FlightRules.h"
 #include "editor/MapCamera.h"
 #include "editor/MissionDocument.h"
 #include "ui/Ui.h"
@@ -34,21 +35,12 @@ struct UnitKindFacts
     double reach = 0.0; // metres its weapons reach
 };
 
-struct AirfieldFacts
-{
-    double north = 0.0; // metres
-    double east = 0.0;
-    double half = 1500.0; // of its runway's length
-    double course = 0.0;  // the runway's, radians from north to the east
-};
-
 // What the page is told of the game and the device.
 struct EditorFacts
 {
     bool touch = false;
-    std::vector<std::string> aircraft; // the types' names
-    std::vector<UnitKindFacts> units;  // the ground unit types
-    std::vector<AirfieldFacts> airfields;
+    FlightRules rules;                // the aircraft types, the weapons, the airfields
+    std::vector<UnitKindFacts> units; // the ground unit types
 };
 
 struct EditorAction
@@ -155,6 +147,29 @@ private:
         Replace,
         Message,
         Which,
+        Pick,
+    };
+    // What a tap on the map does.
+    enum class Mode : uint8_t
+    {
+        Select,
+        NewFlight,
+        AddPoints, // of the flight in hand
+    };
+    // What the list beside the panel is of.
+    enum class Pick : uint8_t
+    {
+        Aircraft,
+        Side,
+        Task,
+        Pilot,
+        Action,
+    };
+    struct Option
+    {
+        std::string text;
+        int32_t value = 0;
+        bool on = false;
     };
     enum class Tab : uint8_t
     {
@@ -197,7 +212,29 @@ private:
     void panel(ui::Ui& ui);
     void missionPanel(ui::Ui& ui);
     void flightPanel(ui::Ui& ui, const Item& item);
-    void routeTab(ui::Ui& ui, const Item& item, const Group& group);
+    void flightTab(ui::Ui& ui, const Item& item, const Group& group, float y);
+    void weaponsTab(ui::Ui& ui, const Item& item, const Group& group, float y);
+    void routeTab(ui::Ui& ui, const Item& item, const Group& group, float y);
+    // The place of a row's control; its name is written at the left.
+    ui::Box control(ui::Ui& ui, float y, float high, std::string_view name);
+    void pickRow(ui::Ui& ui, float y, float high, std::string_view label, std::string_view name, std::string_view value,
+                 Pick pick, size_t pilot = 0);
+    std::vector<Option> options() const;
+    void choose(int32_t value);
+    void banner(ui::Ui& ui);
+    // The number that joins the presses of one control on one thing.
+    uint32_t steps(ItemId id, int32_t point, int32_t what);
+    void setMode(Mode mode);
+    bool canAdd() const;
+    bool somebodyPlays() const;
+    const Item* flightInHand() const;
+    size_t pointBefore(const Group& group) const; // the one a new point comes after
+    const AirfieldFacts* airfieldAt(double x, double y) const;
+    void addFlightAt(double x, double y);
+    void addPointAt(double x, double y);
+    // What the original's editor puts right in the routes of these flights, as a part of the command `joins`.
+    void settle(const std::vector<ItemId>& flights, CommandKind kind, uint32_t joins);
+    std::vector<ItemId> flightsInHand() const;
     void unitPanel(ui::Ui& ui, const Item& item);
     float row(ui::Ui& ui, float y, std::string_view name, std::string_view value);
     void statusLine(ui::Ui& ui);
@@ -226,6 +263,17 @@ private:
     ui::Box zoom_;
 
     Tab tab_ = Tab::Route;
+    Mode mode_ = Mode::Select;
+    ui::Box banner_; // what the mode asks for, over the map
+    Pick pick_ = Pick::Aircraft;
+    size_t pickPilot_ = 0;
+    float pickY_ = 0.0f;
+    uint8_t newType_ = 0;      // of the next new flight: as last chosen
+    uint8_t newSide_ = 0;      // 0: the player's
+    std::vector<ItemId> made_; // here: until its load is chosen it follows the task
+    std::array<int64_t, 3> stepsOf_{};
+    uint32_t stepsJoin_ = 0;
+    ItemId loadsOf_ = 0; // whose loads are shown: another's begin at the one it has
     Clipboard clipboard_;
 
     std::vector<Mark> marks_;
@@ -237,7 +285,7 @@ private:
     Picked dragged_;
     double dragX_ = 0.0; // from the pointer to the mark
     double dragY_ = 0.0;
-    uint32_t drags_ = 0;
+    uint32_t joins_ = 0; // the last number given to what is one step of the history
     bool dragMoved_ = false;
     double pointerX_ = -1.0;
     double pointerY_ = -1.0;
