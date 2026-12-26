@@ -1641,6 +1641,13 @@ then the last line's.
   and by fingers (`player.md` "Flying"), checked on the desktop, in EKA2L1 and by a flight by fingers on the E7. Put
   aside by Marek the same day: on the E7 it is slow and lags (about 7 pictures a second), and it was a side trip.
   Not tried: the E7's keyboard, the gun on the phone, the 808.
+  **To make it faster, when Symbian is taken up again** (Marek, 2026-12-26; all of Symbian is low priority). Both builds
+  are optimised for speed but compiled for the least processor; none of the three is tried or measured yet, each is
+  measured alone on the E7 (pictures a second of the same flight):
+  1. ARM instructions in place of Thumb (`-mthumb`) for the drawing and the simulation: larger code, faster loops.
+  2. The processor's own set, ARMv6 (the E7's is an ARM11), in place of `-march=armv5t`.
+  3. Its floating-point unit in place of `-mfloat-abi=soft`, where the system lets a program use it; the flights then
+     compared with the PC's again, step by step.
 - **M9: the start menu and the mission editor.** Marek, 2026-12-25: first of all what comes up when the game starts and
   where the flight is started from, on every device (perhaps with the settings; on the iPhone and Symbian probably a
   simpler one), and a flight ends there; then a whole mission editor, on Windows, the Mac and the iPad only, made for
@@ -1651,7 +1658,7 @@ then the last line's.
   settings and the editors of Flanker 2.5 and DCS World; Marek chooses what this one takes over (ideas only, no code
   and no pictures of theirs). Then the menu, the original editor's behaviour mapped, the editor; after it the
   joystick's modern devices (the hat, the buttons past four, a calibration of the program's own; M6f step 4).
-- M8: Symbian: the native platform backend on the toolchain M0 chose; the E7 first, then the 808, N8 and X7 with
+- M8 (low priority, Marek 2026-12-26): Symbian: the native platform backend on the toolchain M0 chose; the E7 first, then the 808, N8 and X7 with
   touch; the budgets checked on the whole flight.
 - **Android, the tablet and the phone**: its own plan `android-plan.md`; the next step after M10, the controls on Symbian
   and M9 (Marek, 2026-12-26). In the emulator first, then on Marek's tablet; no phone at hand. Steps 1 and 2 begun
