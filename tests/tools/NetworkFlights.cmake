@@ -1,16 +1,17 @@
 # Two programs fly one mission over this computer's own network (network.md "Tests"): the host at 127.0.0.1, the other
 # at 127.0.0.2, both hidden. First the one who joined ends its flight, then the host does while the other flies on: that
 # one is told, and ends too. Each program ends with 0.
-#   cmake -DPROGRAM=<reborn> -DGAME=<folder> -DMISSION=<file> -DOUT=<folder> -P NetworkFlights.cmake
+# The first mission is one player against the other, the second both against the computer's.
+#   cmake -DPROGRAM=<reborn> -DGAME=<folder> -DOUT=<folder> -P NetworkFlights.cmake
 cmake_minimum_required(VERSION 3.28)
 
 file(REMOVE_RECURSE "${OUT}")
 file(MAKE_DIRECTORY "${OUT}/host" "${OUT}/guest")
 
-# fly(<host's frames> <guest's frames>): both at once (a pipe of two programs runs so); their logs together in `log`.
-function(fly hostFrames guestFrames)
+# fly(<mission> <host's frames> <guest's frames>): both at once (a pipe of two programs runs so); their logs together in `log`.
+function(fly mission hostFrames guestFrames)
   execute_process(
-    COMMAND "${PROGRAM}" --game "${GAME}" --user "${OUT}/host" --mission "${GAME}/MISSION/${MISSION}" --host
+    COMMAND "${PROGRAM}" --game "${GAME}" --user "${OUT}/host" --mission "${GAME}/MISSION/${mission}" --host
       --callsign ALPHA --net-address 127.0.0.1 --hidden-window --sound off --view outside --frames ${hostFrames}
     COMMAND "${PROGRAM}" --game "${GAME}" --user "${OUT}/guest" --join 127.0.0.1
       --callsign BRAVO --net-address 127.0.0.2 --hidden-window --sound off --view outside --frames ${guestFrames}
@@ -31,14 +32,14 @@ function(expect)
   endforeach()
 endfunction()
 
-fly(900 200)
-expect("this computer is the host" "joining the host at 127.0.0.1" "Flew ${MISSION}" "Flew the host's mission"
+fly(NO_A2A1.MIS 900 200)
+expect("this computer is the host" "joining the host at 127.0.0.1" "Flew NO_A2A1.MIS" "Flew the host's mission"
   "Ended after 900 pictures" "Ended after 200 pictures")
 if(log MATCHES "has quit the mission|not heard any more")
   message(FATAL_ERROR "The one who joined ended by itself, not with the host")
 endif()
 
-fly(500 6000)
+fly(NC_A2A1.MIS 500 6000)
 expect("Flew the host's mission" "Ended after 500 pictures" "The other player has quit the mission.")
 if(log MATCHES "Ended after 6000 pictures")
   message(FATAL_ERROR "The one who joined flew on without the host")

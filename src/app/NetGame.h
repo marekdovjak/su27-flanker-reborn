@@ -41,7 +41,8 @@ public:
     // A joiner: the host's mission waited for, and, its world loaded, the host's objects. False with the reason logged.
     bool waitForMission();
     bool waitForFlight();
-    // The flight is over: why, when the host or the network ended it, logged. The others are told.
+    // The flight is over: why, when the host or the network ended it, logged. The others are told. The host's mission
+    // stays with the session as long as this lives: longer than the flight.
     void close();
 
 private:

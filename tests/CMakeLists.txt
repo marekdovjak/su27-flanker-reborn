@@ -983,7 +983,7 @@ if(REBORN_BUILD_APP)
     set_tests_properties(app-window-start PROPERTIES TIMEOUT 600)
     # A network game of two programs on this computer: the one who joined leaves first, then the host.
     add_test(NAME app-window-network COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:reborn>
-      "-DGAME=${REBORN_GAME_DIR}" -DOUT=${CMAKE_CURRENT_BINARY_DIR}/network -DMISSION=NO_A2A1.MIS
+      "-DGAME=${REBORN_GAME_DIR}" -DOUT=${CMAKE_CURRENT_BINARY_DIR}/network
       -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/NetworkFlights.cmake)
     set_tests_properties(app-window-network PROPERTIES TIMEOUT 300)
     add_test(NAME app-view-unknown COMMAND reborn --game ${REBORN_GAME_DIR} --view nosuch.img --frames 0)

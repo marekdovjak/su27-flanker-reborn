@@ -187,7 +187,7 @@ bool NetGame::waitForFlight()
 
 void NetGame::close()
 {
-    if (session_ == nullptr)
+    if (session_ == nullptr || session_->stage() == net::Session::Stage::Closed)
     {
         return;
     }
@@ -199,8 +199,8 @@ void NetGame::close()
     {
         log("The host is not heard any more: the network game is over");
     }
+    // The session stays: the flight's end still reads the mission it keeps.
     session_->leave();
-    session_.reset();
     socket_.socket.close();
 }
 
