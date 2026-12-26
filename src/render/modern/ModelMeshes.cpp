@@ -234,6 +234,7 @@ void ModelMeshes::clear()
     entryCount_ = 0;
     partCount_ = 0;
     faceCount_ = 0;
+    lampCount_ = 0;
     kindMeshes_.fill(-1);
     errors = {};
     mostVertices = 0;
@@ -347,6 +348,7 @@ MeshError ModelMeshes::buildOne(ModelMesh& mesh, MeshScratch& scratch, std::arra
     };
     mesh.firstEntry = static_cast<uint32_t>(entryCount_);
     mesh.firstPart = static_cast<uint32_t>(partCount_);
+    mesh.firstLamp = static_cast<uint32_t>(lampCount_);
     const auto entryOf = [&](uint16_t word, EntryUse use) -> float
     {
         for (uint16_t i = 0; i < mesh.entryCount; ++i)
@@ -635,6 +637,12 @@ MeshError ModelMeshes::buildOne(ModelMesh& mesh, MeshScratch& scratch, std::arra
                 if (vertex(v))
                 {
                     index(kListLights, at);
+                    if (lampCount_ < lamps_.size() && mesh.lampCount + 1 == counts[kListLights])
+                    {
+                        lamps_[lampCount_++] =
+                            MeshLamp{p, static_cast<uint16_t>(entry), scratch_->faceSides[static_cast<size_t>(f)]};
+                        ++mesh.lampCount;
+                    }
                 }
             }
             break;

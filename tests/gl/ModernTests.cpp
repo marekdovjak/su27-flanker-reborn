@@ -1,12 +1,13 @@
 // The modern renderer drawn on the hidden window's context (render-modern.md "Tests"; its parts without a context are
 // tests/unit/render/ModernCameraTests.cpp): the backdrop (flat: each pixel its slice's colours and pattern; smooth: the
-// gradients and the sharp horizon), the sun's picture, every part from the smooth motion's camera, a shadow, a flat
-// part partly under its model's face and the faces' shades drawn and read back.
+// gradients and the sharp horizon), the sun's picture, the night's stars and a lamp, every part from the smooth
+// motion's camera, a shadow, a flat part partly under its model's face and the faces' shades drawn and read back.
 #include <doctest/doctest.h>
 
 #include "core/Pose.h"
 #include "data/FsimTables.h"
 #include "data/Model.h"
+#include "data/TimeOfDay.h"
 #include "gl/GlTestContext.h"
 #include "render/modern/ModernCamera.h"
 #include "render/modern/ModernRenderer.h"
@@ -280,6 +281,60 @@ TEST_CASE("modern sky: the sun's picture at its place, its gaps, shown by the ca
     drawn.snapshot->timeOfDay.sunDirection = {0, 0, -0x4000};
     REQUIRE(drawn.capture());
     CHECK_FALSE(drawn.renderer->report().sunDrawn);
+}
+
+TEST_CASE("modern sky: the night's stars, over the sky alone, in the smooth look with the setting only")
+{
+    reborn::render::gl::Functions* context = glTestContext();
+    REQUIRE(context != nullptr);
+    Drawn drawn;
+    REQUIRE(drawn.make(*context));
+    // The highest band in a colour of the day's, dark as at night.
+    data::PictureTables tables = bandTables();
+    tables.skyBands[0].colour = static_cast<uint8_t>(data::kDayColoursFirst);
+    drawn.renderer->setTables(tables);
+    drawn.renderer->setLook(modern::Look::Smooth);
+    drawn.snapshot->palette.fill(data::Rgb{10, 20, 30});
+    REQUIRE(drawn.capture());
+    const std::vector<uint8_t> without = drawn.rgba;
+
+    drawn.renderer->setNightLights(true);
+    REQUIRE(drawn.capture());
+    size_t lit = 0;
+    size_t darker = 0;
+    size_t below = 0;
+    for (int y = 0; y < 480; ++y)
+    {
+        for (int x = 0; x < 640; ++x)
+        {
+            const Pixel before = at(without, 640, 480, x, y);
+            const Pixel after = drawn.pixel(x, y);
+            darker += after.r < before.r || after.g < before.g || after.b < before.b ? 1 : 0;
+            if (after.g > before.g + 8)
+            {
+                ++lit;
+                below += y > 245 ? 1 : 0; // the horizon in the view's middle
+            }
+        }
+    }
+    MESSAGE("the stars' pixels: ", lit);
+    CHECK(lit > 50);
+    CHECK(lit < 640 * 240 / 50);
+    CHECK(darker == 0);
+    CHECK(below == 0);
+
+    // By day none; in the flat look none.
+    drawn.snapshot->timeOfDay.dayColours[2] = 160;
+    REQUIRE(drawn.capture());
+    CHECK(drawn.rgba == without);
+    drawn.snapshot->timeOfDay.dayColours[2] = 0;
+    drawn.renderer->setLook(modern::Look::Flat);
+    drawn.renderer->setNightLights(false);
+    REQUIRE(drawn.capture());
+    const std::vector<uint8_t> flat = drawn.rgba;
+    drawn.renderer->setNightLights(true);
+    REQUIRE(drawn.capture());
+    CHECK(drawn.rgba == flat);
 }
 
 TEST_CASE("modern renderer: the depth's passes reported, none without a view")
@@ -583,6 +638,28 @@ struct ShadowModel
         u16(1);
         u16(faces[0]);
     }
+
+    // A light point alone, in the colour given.
+    void writeLamp(uint16_t colour)
+    {
+        size = 0;
+        const size_t root = head();
+        set16(root + 0x11, here());
+        u16(1);
+        s16(0);
+        s16(0);
+        s16(0);
+        const uint16_t corner = here();
+        u16(0);
+        const uint16_t face = here();
+        u8(6);
+        u16(1);
+        u16(corner);
+        u16(colour);
+        set16(root + 0x13, here());
+        u16(1);
+        u16(face);
+    }
 };
 
 struct ShadowScene
@@ -691,6 +768,90 @@ TEST_CASE("modern objects: a shadow darkens each pixel it covers once, where its
     MESSAGE("shadowed pixels: " << once << " once, " << other << " otherwise");
     CHECK(once > 2000);
     CHECK(other == 0);
+    drawn.renderer->setObjectModels(nullptr, nullptr);
+}
+
+TEST_CASE("modern objects: a light point at night glows round, its colour in the middle, a dark one not at all")
+{
+    reborn::render::gl::Functions* context = glTestContext();
+    REQUIRE(context != nullptr);
+    Drawn drawn;
+    REQUIRE(drawn.make(*context));
+    drawn.renderer->setLook(modern::Look::Smooth);
+    const auto made = std::make_unique<ShadowScene>();
+    ShadowScene& s = *made;
+    s.model.writeLamp(0x0003);
+    REQUIRE(s.models.models[ShadowScene::kKind].open(std::span<const uint8_t>(s.model.bytes.data(), s.model.size)) ==
+            data::ModelError::None);
+    s.models.present[ShadowScene::kKind] = true;
+    s.models.trig = &s.trig;
+    data::ObjectKind& kind = s.models.kinds[ShadowScene::kKind];
+    kind.hasShape = true;
+    kind.radius = 20;
+    kind.drawDistance = 3000;
+    drawn.renderer->setObjectModels(&s.models, nullptr);
+
+    scene::FrameSnapshot& snap = *drawn.snapshot;
+    snap.view = scene::ViewKind::Outside;
+    snap.palette.fill(data::Rgb{10, 20, 30});
+    snap.timeOfDay.cameraFlags = 0; // the night
+    snap.objectCount = 1;
+    scene::DrawnObject& o = snap.objects[0];
+    o.id = 1;
+    o.kind = ShadowScene::kKind;
+    o.flags = 0;
+    o.drawn.axes = snap.camera.pose.axes;
+    o.drawn.position = snap.camera.pose.position;
+    o.drawn.position.z += 3000;
+    REQUIRE(drawn.capture());
+    CHECK(drawn.renderer->report().objects.lamps == 0);
+
+    // Its colour: the table of ramps is all 0 here, the game's colour 0.
+    drawn.renderer->setNightLights(true);
+    snap.palette[data::kGameColourBase] = data::Rgb{240, 200, 40};
+    REQUIRE(drawn.capture());
+    CHECK(drawn.renderer->report().objects.lamps == 1);
+    int left = 640;
+    int right = -1;
+    int top = 480;
+    int bottom = -1;
+    Pixel most;
+    for (int y = 0; y < 480; ++y)
+    {
+        for (int x = 0; x < 640; ++x)
+        {
+            const Pixel p = drawn.pixel(x, y);
+            if (p.r > 40)
+            {
+                left = x < left ? x : left;
+                right = x > right ? x : right;
+                top = y < top ? y : top;
+                bottom = y > bottom ? y : bottom;
+                most = p.r > most.r ? p : most;
+            }
+        }
+    }
+    CAPTURE(left);
+    CAPTURE(right);
+    CAPTURE(top);
+    CAPTURE(bottom);
+    // Round: as wide as high (within a pixel, by where its middle falls), its square's corners empty; the middle in its
+    // colour, a little whiter.
+    REQUIRE(right > left);
+    CHECK(right - left <= bottom - top + 1);
+    CHECK(bottom - top <= right - left + 1);
+    CHECK(right - left < 17);
+    CHECK(most.r > 180);
+    CHECK(most.g > most.b);
+    CHECK(most.b > 60);
+    CHECK(drawn.pixel(left, top).r <= 40);
+    CHECK(drawn.pixel(right, bottom).r <= 40);
+
+    // A blinking lamp's dark moment: nothing.
+    snap.palette[data::kGameColourBase] = data::Rgb{12, 12, 12};
+    REQUIRE(drawn.capture());
+    CHECK(drawn.renderer->report().objects.lamps == 1);
+    CHECK(same(drawn.pixel((left + right) / 2, (top + bottom) / 2), data::Rgb{10, 20, 30}, 1));
     drawn.renderer->setObjectModels(nullptr, nullptr);
 }
 

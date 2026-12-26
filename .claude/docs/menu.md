@@ -164,6 +164,7 @@ at once. A setting that cannot be written says why.
 | Page | What |
 |---|---|
 | Picture | `renderer`; `fullscreen`; the detail; `antialiasing`; `field-of-view` (its slider in degrees, at 47 the setting's `original`) |
+| Drawing | `night-lights`; `frame-limit` (its slider from 30 to 240 pictures a second, its right end no limit) |
 | Sound | `sound`; `sound-volume` in steps of 5 % |
 | Controls | `touch`; `gamepad`; `joystick` and `joystick-invert`, an axis each; `outside-mouse` |
 | Game | the game's folder; `callsign`; `record`; `editor-map` |

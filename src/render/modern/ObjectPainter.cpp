@@ -1,5 +1,7 @@
 #include "render/modern/ObjectPainter.h"
 
+#include "render/modern/LampGlow.h"
+
 #include "scene/ObjectModels.h"
 
 namespace reborn::render::modern
@@ -197,6 +199,35 @@ constexpr const char* kMarkFragment = REBORN_FRAGMENT_PRECISION "uniform sampler
                                                                 "vec2((floor(index + 0.5) + 0.5) / 256.0, 0.5));\n"
                                                                 "}\n";
 
+// A lamp's glow: a round point, its middle bright and a little whiter, soft to its edge; a lamp that is out (a blinking
+// one's dark colour) shows nothing.
+constexpr const char* kLampAttributes[] = {"position", "info"};
+constexpr const char* kLampVertex = "attribute vec3 position;\n"
+                                    "attribute vec3 info;\n" // the side in pixels, the light's share, the colour
+                                    "uniform mat4 projection;\n"
+                                    "varying float share;\n"
+                                    "varying float index;\n"
+                                    "void main()\n"
+                                    "{\n"
+                                    "    gl_Position = projection * vec4(position, 1.0);\n"
+                                    "    gl_PointSize = info.x;\n"
+                                    "    share = info.y;\n"
+                                    "    index = info.z;\n"
+                                    "}\n";
+constexpr const char* kLampFragment =
+    REBORN_FRAGMENT_PRECISION "uniform sampler2D palette;\n"
+                              "varying float share;\n"
+                              "varying float index;\n" REBORN_LAMP_GLOW "void main()\n"
+                              "{\n"
+                              "    float away = length(gl_PointCoord * 2.0 - 1.0);\n"
+                              "    if (away >= 1.0)\n"
+                              "    {\n"
+                              "        discard;\n"
+                              "    }\n"
+                              "    vec3 c = texture2D(palette, vec2((floor(index + 0.5) + 0.5) / 256.0, 0.5)).rgb;\n"
+                              "    fragmentColour = lampGlow(c, away, share);\n"
+                              "}\n";
+
 // A trail's ribbon: its colour a frame index; the smooth look translucent by the pattern's share (continuous along
 // the trail), the flat look the piece's pattern by the target's pixels (4 x 4, clear bits transparent).
 constexpr const char* kTrailAttributes[] = {"position", "info", "across"};
@@ -250,6 +281,7 @@ constexpr GLenum kProgramPointSize = 0x8642;
 // A shadow is drawn so many layers (kLayerShare) over the ground.
 constexpr float kShadowLayers = 3.0f;
 constexpr size_t kMarkFloats = 5;
+constexpr size_t kLampFloats = 6;
 constexpr size_t kTrailFloats = 8;
 
 const void* offsetPointer(size_t bytes)
@@ -267,7 +299,9 @@ bool ObjectPainter::create(const Functions& functions, char* log, size_t logSize
     markProgram_ = program_ == 0 ? 0 : makeProgram(f, kMarkVertex, kMarkFragment, kMarkAttributes, 2, log, logSize);
     trailProgram_ =
         markProgram_ == 0 ? 0 : makeProgram(f, kTrailVertex, kTrailFragment, kTrailAttributes, 3, log, logSize);
-    if (program_ == 0 || markProgram_ == 0 || trailProgram_ == 0)
+    lampProgram_ =
+        trailProgram_ == 0 ? 0 : makeProgram(f, kLampVertex, kLampFragment, kLampAttributes, 2, log, logSize);
+    if (program_ == 0 || markProgram_ == 0 || trailProgram_ == 0 || lampProgram_ == 0)
     {
         destroy();
         return false;
@@ -294,6 +328,9 @@ bool ObjectPainter::create(const Functions& functions, char* log, size_t logSize
     trailLook_ = f.getUniformLocation(trailProgram_, "look");
     f.useProgram(trailProgram_);
     f.uniform1i(f.getUniformLocation(trailProgram_, "palette"), 1);
+    lampProjection_ = f.getUniformLocation(lampProgram_, "projection");
+    f.useProgram(lampProgram_);
+    f.uniform1i(f.getUniformLocation(lampProgram_, "palette"), 1);
     f.genBuffers(1, &markBuffer_);
     return true;
 }
@@ -318,11 +355,15 @@ void ObjectPainter::destroy()
     {
         f.deleteProgram(trailProgram_);
     }
+    if (lampProgram_ != 0)
+    {
+        f.deleteProgram(lampProgram_);
+    }
     if (markBuffer_ != 0)
     {
         f.deleteBuffers(1, &markBuffer_);
     }
-    program_ = markProgram_ = trailProgram_ = markBuffer_ = 0;
+    program_ = markProgram_ = trailProgram_ = lampProgram_ = markBuffer_ = 0;
     meshes_.clear();
     gl_ = nullptr;
 }
@@ -403,7 +444,7 @@ void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camer
                          const Light& light, GLuint paletteTexture, bool stencil)
 {
     drawn_ = 0;
-    if (gl_ == nullptr || (objects.draws().empty() && objects.marks().empty() && objects.trailVertices().empty()))
+    if (gl_ == nullptr || objects.empty())
     {
         return;
     }
@@ -521,6 +562,7 @@ void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camer
         }
     }
     flush();
+    drawLamps(objects, camera, pass, projection);
 
     // The trails, translucent: tested against the depth, not written.
     if (!objects.trailVertices().empty())
@@ -571,6 +613,55 @@ void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camer
     f.disableVertexAttribArray(1);
     f.bindBuffer(kArrayBuffer, 0);
     f.disable(kBlend);
+}
+
+void ObjectPainter::drawLamps(const ModernObjects& objects, const ModernCamera& camera, const DepthPass& pass,
+                              const std::array<float, 16>& projection)
+{
+    // Tested against the depth, not written: glows over one another blend and never pass the lamps' own colour.
+    if (objects.lamps().empty())
+    {
+        return;
+    }
+    const Functions& f = *gl_;
+    f.useProgram(lampProgram_);
+    f.uniformMatrix4fv(lampProjection_, 1, kFalse, projection.data());
+    f.depthMask(kFalse);
+    size_t count = 0;
+    const auto flush = [&]()
+    {
+        if (count == 0)
+        {
+            return;
+        }
+        constexpr GLsizei kStride = static_cast<GLsizei>(kLampFloats * sizeof(float));
+        streamData(f, kArrayBuffer, static_cast<GLsizeiptr>(count * kLampFloats * sizeof(float)), markVertices_.data());
+        f.vertexAttribPointer(0, 3, kFloat, kFalse, kStride, nullptr);
+        f.vertexAttribPointer(1, 3, kFloat, kFalse, kStride, offsetPointer(3 * sizeof(float)));
+        f.drawArrays(kPoints, 0, static_cast<GLsizei>(count));
+        count = 0;
+    };
+    for (const LampDraw& lamp : objects.lamps())
+    {
+        const float depth = dot(camera.axes[2], lamp.at);
+        if (depth < pass.nearPlane || depth > pass.farPlane)
+        {
+            continue;
+        }
+        float* v = &markVertices_[count * kLampFloats];
+        v[0] = lamp.at.x;
+        v[1] = lamp.at.y;
+        v[2] = lamp.at.z;
+        v[3] = lamp.size;
+        v[4] = lamp.share;
+        v[5] = static_cast<float>(lamp.colour);
+        if ((++count + 1) * kLampFloats > markVertices_.size())
+        {
+            flush();
+        }
+    }
+    flush();
+    f.depthMask(kTrue);
 }
 
 void ObjectPainter::drawModel(const ModernObjects& objects, const ModelDraw& d)

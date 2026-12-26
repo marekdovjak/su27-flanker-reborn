@@ -15,10 +15,14 @@ namespace
 {
 constexpr uint32_t kUsualFieldOfView = 47; // degrees: about the original's (the setting's 0)
 constexpr std::array<uint32_t, 5> kSamples{0, 2, 4, 8, 16};
+// The limit's scale in pictures a second; its right end is no limit (a higher one of the player's own stands there).
+constexpr uint32_t kLeastLimit = 30;
+constexpr uint32_t kMostLimit = 240;
 
 // What each page's button puts back; the game's folder never.
 constexpr std::array<std::string_view, 7> kPictureNames{
     "renderer", "fullscreen", "ground-distance", "object-distance", "detail", "antialiasing", "field-of-view"};
+constexpr std::array<std::string_view, 2> kDrawingNames{"night-lights", "frame-limit"};
 constexpr std::array<std::string_view, 2> kSoundNames{"sound", "sound-volume"};
 constexpr std::array<std::string_view, 5> kControlsNames{"touch", "gamepad", "joystick", "joystick-invert",
                                                          "outside-mouse"};
@@ -111,8 +115,9 @@ bool SettingsPages::build(ui::Ui& ui, const SettingsFacts& facts, std::string_vi
     const float top = phone_ ? 68.0f : 92.0f;
     const float edge = phone_ ? 12.0f : 24.0f;
     const Box tabs = phone_ ? Box{edge, top, 130.0f, 52.0f} : Box{edge, top, 220.0f, 58.0f};
-    constexpr std::array<std::string_view, 4> kTabs{"PICTURE", "SOUND", "CONTROLS", "GAME"};
-    constexpr std::array<std::string_view, 4> kTabNames{"tab-picture", "tab-sound", "tab-controls", "tab-game"};
+    constexpr std::array<std::string_view, 5> kTabs{"PICTURE", "DRAWING", "SOUND", "CONTROLS", "GAME"};
+    constexpr std::array<std::string_view, 5> kTabNames{"tab-picture", "tab-drawing", "tab-sound", "tab-controls",
+                                                        "tab-game"};
     for (size_t i = 0; i < kTabs.size(); ++i)
     {
         ButtonLook look;
@@ -135,6 +140,9 @@ bool SettingsPages::build(ui::Ui& ui, const SettingsFacts& facts, std::string_vi
     {
     case Tab::Picture:
         picture(ui, facts);
+        break;
+    case Tab::Drawing:
+        drawing(ui);
         break;
     case Tab::Sound:
         sound(ui);
@@ -175,6 +183,11 @@ void SettingsPages::defaults()
         settings_.antialiasing = usual.antialiasing;
         settings_.fieldOfView = usual.fieldOfView;
         names = kPictureNames;
+        break;
+    case Tab::Drawing:
+        settings_.nightLights = usual.nightLights;
+        settings_.frameLimit = usual.frameLimit;
+        names = kDrawingNames;
         break;
     case Tab::Sound:
         settings_.sound = usual.sound;
@@ -265,6 +278,37 @@ void SettingsPages::picture(ui::Ui& ui, const SettingsFacts& facts)
         words.number(settings_.fieldOfView).add("\u00B0");
     }
     ui.label(view.right(), view.y + 32.0f, words.text(), 15.0f, Weight::Strong, 1.0f, Align::Right);
+}
+
+void SettingsPages::drawing(ui::Ui& ui)
+{
+    if (ui.toggle("night-lights", row(ui, "Night lights", "lamps that glow from far, and stars", 160.0f),
+                  settings_.nightLights))
+    {
+        changed("night-lights");
+    }
+    // The right end is one step past the highest limit: none.
+    constexpr float kRange = static_cast<float>(kMostLimit + 1 - kLeastLimit);
+    const Box limit = row(ui, "Pictures a second", "fewer: less heat, a longer battery");
+    const uint32_t set = settings_.frameLimit;
+    const uint32_t shown = set == 0 || set > kMostLimit ? kMostLimit + 1 : set < kLeastLimit ? kLeastLimit : set;
+    float value = static_cast<float>(shown - kLeastLimit) / kRange;
+    if (ui.slider("frame-limit", {limit.x + 14.0f, limit.y, limit.w - 130.0f, limit.h}, value, 1.0f / kRange))
+    {
+        const uint32_t now = kLeastLimit + static_cast<uint32_t>(value * kRange + 0.5f);
+        settings_.frameLimit = now > kMostLimit ? 0 : now;
+        changed("frame-limit");
+    }
+    Words<16> words;
+    if (set == 0)
+    {
+        words.add("NO LIMIT");
+    }
+    else
+    {
+        words.number(settings_.frameLimit);
+    }
+    ui.label(limit.right(), limit.y + 32.0f, words.text(), 15.0f, Weight::Strong, 1.0f, Align::Right);
 }
 
 void SettingsPages::sound(ui::Ui& ui)

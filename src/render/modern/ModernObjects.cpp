@@ -1,5 +1,7 @@
 #include "render/modern/ModernObjects.h"
 
+#include "render/modern/LampGlow.h"
+
 #include "core/FixedMath.h"
 #include "core/X86.h"
 #include "scene/FrameSnapshot.h"
@@ -41,6 +43,8 @@ constexpr float kLowestSun = 9502.0f / kOne; // the shadow's sun at least this h
 constexpr int kMaxDepth = 16;                // the parts' nesting followed
 constexpr float kGroundLayers = 2.0f;        // a flat kind's and a crater's layers over the ground
 constexpr float kTrailJoin = 0.25f; // a trail's first place this part of a step's way behind its start, or farther
+
+int32_t sideFacing(const data::ModelShape& shape, const Vec3& eye);
 
 Vec3 add(const Vec3& a, const Vec3& b)
 {
@@ -163,6 +167,16 @@ struct ModernObjects::CellCache
 ModernObjects::~ModernObjects()
 {
     delete cells_;
+    delete[] lamps_;
+}
+
+void ModernObjects::setLamps(bool on)
+{
+    if (on && lamps_ == nullptr)
+    {
+        lamps_ = new (std::nothrow) LampDraw[kMaxLamps];
+    }
+    lampsOn_ = on && lamps_ != nullptr;
 }
 
 void ModernObjects::setMap(sim::MapFiles* files)
@@ -260,6 +274,7 @@ void ModernObjects::buildScene(const scene::FrameSnapshot& snapshot, const Moder
     drawCount_ = 0;
     coverCount_ = 0;
     markCount_ = 0;
+    lampCount_ = 0;
     entryCount_ = 0;
     lastEntryFirst_ = 0;
     lastEntryCount_ = 0;
@@ -378,6 +393,7 @@ void ModernObjects::buildScene(const scene::FrameSnapshot& snapshot, const Moder
     cellObjects(camera);
     report_.draws = static_cast<uint32_t>(drawCount_);
     report_.marks = static_cast<uint32_t>(markCount_);
+    report_.lamps = static_cast<uint32_t>(lampCount_);
     snapshot_ = nullptr;
     camera_ = nullptr;
 }
@@ -1101,6 +1117,7 @@ void ModernObjects::readCell(int32_t bz, int32_t bx, const data::MapSubBlock& su
         object.kind = static_cast<uint16_t>(kind);
         object.heading = static_cast<int16_t>(entry.heading);
         object.reach = reachOf(models_->kinds[kind], meshIndex);
+        object.lamps = lampsFar(meshIndex);
         visit(object);
     }
 }
@@ -1155,6 +1172,7 @@ const ModernObjects::CellSlot& ModernObjects::cellSlot(int32_t bz, int32_t bx)
                  high = {object.at.x > high.x ? object.at.x : high.x, object.at.y > high.y ? object.at.y : high.y,
                          object.at.z > high.z ? object.at.z : high.z};
                  farthestReach = object.reach > farthestReach ? object.reach : farthestReach;
+                 slot.lamps = slot.lamps || object.lamps;
              });
     slot.count = count;
     if (count > 0)
@@ -1204,6 +1222,13 @@ void ModernObjects::cellObjects(const ModernCamera& camera)
         reach = kMaxCellReach;
     }
     const int64_t reach256 = reach >> 8;
+    // The glowing lamps reach farther where the objects' multiplier is small.
+    if (glowing() && multiplier < int64_t{kLampDistance})
+    {
+        const int64_t lamps = int64_t{reach4} * 256 * int64_t{kLampDistance};
+        reach = lamps > kMaxCellReach ? int64_t{kMaxCellReach} : lamps;
+    }
+    const int64_t lamps256 = reach >> 8;
     const auto block = [](int64_t at) { return static_cast<int32_t>(at >> 17); };
     const int32_t zFrom = block(int64_t{c.z} - reach);
     const int32_t zTo = block(int64_t{c.z} + reach);
@@ -1229,17 +1254,18 @@ void ModernObjects::cellObjects(const ModernCamera& camera)
             };
             const int32_t tile =
                 fixed::approxLength3(along(camera.axes[0]), along(camera.axes[1]), along(camera.axes[2]));
-            if (tile > reach256)
+            if (tile > lamps256)
             {
                 continue;
             }
+            const bool lampsOnly = tile > reach256;
             // A cell the flight changed (the mission's ground objects, hits, craters): its objects as the flight has
             // them, a unit's with its state words.
             if (const scene::DrawnCell* changed =
                     snapshot_->changedCell(static_cast<uint16_t>(bz), static_cast<uint16_t>(bx)))
             {
                 ++report_.cells;
-                changedCellObjects(camera, *changed, centreZ, centreX, fullMultiplier);
+                changedCellObjects(camera, *changed, centreZ, centreX, fullMultiplier, lampsOnly);
                 continue;
             }
             const CellSlot& slot = cellSlot(bz, bx);
@@ -1254,11 +1280,11 @@ void ModernObjects::cellObjects(const ModernCamera& camera)
                 if (sub != nullptr)
                 {
                     readCell(bz, bx, *sub,
-                             [&](const CellObject& object) { cellObject(camera, object, fullMultiplier); });
+                             [&](const CellObject& object) { cellObject(camera, object, fullMultiplier, lampsOnly); });
                 }
                 continue;
             }
-            if (slot.count == 0)
+            if (slot.count == 0 || (lampsOnly && !slot.lamps))
             {
                 continue;
             }
@@ -1271,14 +1297,14 @@ void ModernObjects::cellObjects(const ModernCamera& camera)
             }
             for (uint32_t i = 0; i < slot.count; ++i)
             {
-                cellObject(camera, cells_->pool[slot.first + i], fullMultiplier);
+                cellObject(camera, cells_->pool[slot.first + i], fullMultiplier, lampsOnly);
             }
         }
     }
 }
 
 void ModernObjects::changedCellObjects(const ModernCamera& camera, const scene::DrawnCell& cell, int64_t centreZ,
-                                       int64_t centreX, float fullMultiplier)
+                                       int64_t centreX, float fullMultiplier, bool lampsOnly)
 {
     for (uint32_t i = 0; i < cell.count; ++i)
     {
@@ -1301,17 +1327,74 @@ void ModernObjects::changedCellObjects(const ModernCamera& camera, const scene::
         object.kind = static_cast<uint16_t>(kind);
         object.heading = entry.heading;
         object.reach = reachOf(models_->kinds[kind], meshIndex);
+        object.lamps = lampsFar(meshIndex);
         std::span<const int16_t> states{};
         if (entry.stateCount != 0 && size_t{entry.firstState} + entry.stateCount <= snapshot_->unitWordCount)
         {
             states = std::span<const int16_t>(snapshot_->unitWords.data() + entry.firstState, entry.stateCount);
         }
-        cellObject(camera, object, fullMultiplier, states);
+        cellObject(camera, object, fullMultiplier, lampsOnly, states);
+    }
+}
+
+bool ModernObjects::lampsFar(int32_t mesh) const
+{
+    const ModelMesh& m = meshes_->mesh(mesh);
+    return m.lampCount > 0 && m.levelCount > 0 && meshes_->level(m, 0).ends[kListLights] > 0;
+}
+
+uint8_t ModernObjects::lightColour(uint16_t word, const scene::ColourWords& colours)
+{
+    scene::SlotReads reads;
+    const uint16_t own = (word & data::kModelColourIndexed) == 0
+                             ? static_cast<uint16_t>(word | 0x10)
+                             : scene::resolveColour(word, colours, slots_, seed_, reads);
+    return static_cast<uint8_t>(kColourBase + tables_->colourRamps[own & 0x1F]);
+}
+
+// A lamp's glow: as large as it is near, within the least and the most; its light weaker with the distance, so that a
+// far town is a haze of faint points and not a line. The glow is raised by a part of its size: a lamp stands on the
+// ground, and the ground before it would cut its lower half.
+void ModernObjects::addLamps(const ModelMesh& mesh, uint32_t count, const Frame& frame, int32_t side,
+                             const scene::ColourWords& colours, float share)
+{
+    const ModernCamera& camera = *camera_;
+    const LampRadii radii = lampRadii(cameraScale_);
+    count = count < mesh.lampCount ? count : mesh.lampCount;
+    uint16_t entry = 0xFFFF;
+    uint8_t colour = 0;
+    for (uint32_t i = 0; i < count; ++i)
+    {
+        const MeshLamp& lamp = meshes_->lamp(mesh, i);
+        if (side >= 0 && (lamp.sides & (uint32_t{1} << side)) == 0)
+        {
+            continue;
+        }
+        if (lamp.entry != entry)
+        {
+            entry = lamp.entry;
+            colour = lightColour(meshes_->entry(mesh, entry).word, colours);
+        }
+        Vec3 at = add(frame.origin, along(frame.axes, lamp.at));
+        const float depth = dot(camera.axes[2], at);
+        if (!(depth > kNearest) || share <= 0.0f)
+        {
+            continue;
+        }
+        if (lampCount_ >= kMaxLamps)
+        {
+            ++report_.leftOut;
+            return;
+        }
+        float radius = kLampGlow * camera.pixelsY / depth;
+        radius = radius < radii.least ? radii.least : (radius > radii.most ? radii.most : radius);
+        at.y += kLampRaised * radius * depth / camera.pixelsY;
+        lamps_[lampCount_++] = LampDraw{at, 2.0f * radius, share * lampShare(depth), colour};
     }
 }
 
 void ModernObjects::cellObject(const ModernCamera& camera, const CellObject& object, float fullMultiplier,
-                               std::span<const int16_t> stateWords)
+                               bool lampsOnly, std::span<const int16_t> stateWords)
 {
     const core::fixed::Vector3i& c = cameraAt_;
     const uint32_t kind = object.kind;
@@ -1328,7 +1411,19 @@ void ModernObjects::cellObject(const ModernCamera& camera, const CellObject& obj
     // The original measures it from the eye's place in the cell's frame, which its 16-bit transforms round by a unit or
     // two of 8: an object at the draw distance may come out 1 farther here (render-modern.md "The objects", which
     // objects).
-    if (static_cast<float>(distance) > static_cast<float>(type.drawDistance) * fullMultiplier + kCellDistanceSlack)
+    const bool tooFar = lampsOnly || static_cast<float>(distance) >
+                                         static_cast<float>(type.drawDistance) * fullMultiplier + kCellDistanceSlack;
+    const bool lampsHere = object.lamps && glowing();
+    // Its lamps to their own reach, weaker over its last part so that none goes out at once.
+    float lampsLeft = 1.0f;
+    if (lampsHere)
+    {
+        const float most = static_cast<float>(kLampDistance);
+        const float end = static_cast<float>(type.drawDistance) * (fullMultiplier > most ? fullMultiplier : most);
+        lampsLeft = end > 0.0f ? (1.0f - static_cast<float>(distance) / end) / kLampFades : 0.0f;
+        lampsLeft = lampsLeft > 1.0f ? 1.0f : lampsLeft;
+    }
+    if (tooFar && (!lampsHere || lampsLeft <= 0.0f))
     {
         return;
     }
@@ -1339,12 +1434,36 @@ void ModernObjects::cellObject(const ModernCamera& camera, const CellObject& obj
         return;
     }
     const float over = sizeFactor_ == 1.0f ? static_cast<float>(distance) : static_cast<float>(distance) / sizeFactor_;
-    if (static_cast<int32_t>(type.radius) < (static_cast<int32_t>(over) >> 7))
+    const bool small = static_cast<int32_t>(type.radius) < (static_cast<int32_t>(over) >> 7);
+    if (small && !tooFar)
     {
         mark(at, markSize_, camera);
+    }
+    if ((small || tooFar) && !lampsHere)
+    {
+        return;
+    }
+    // The ground's axes turned by the entry's heading (negated).
+    Frame frame;
+    const int32_t angle = -int32_t{object.heading};
+    const float s = sine(angle);
+    const float k = cosine(angle);
+    frame.axes = {Vec3{k, 0.0f, -s}, Vec3{0.0f, 1.0f, 0.0f}, Vec3{s, 0.0f, k}};
+    frame.origin = at;
+    if (small || tooFar)
+    {
+        // Its lamps alone, of its farthest level.
+        const ModelMesh& mesh = meshes_->mesh(meshIndex);
+        const int32_t faceSide = sideFacing(mesh.shape, inverseAlong(frame.axes, negated(frame.origin)));
+        if (faceSide != -1)
+        {
+            addLamps(mesh, meshes_->level(mesh, 0).ends[kListLights], frame,
+                     faceSide >= 0 && mesh.sideCount > 0 ? faceSide : -1, ownColours(mesh.shape), lampsLeft);
+        }
         return;
     }
     Item item;
+    item.lamps = lampsLeft;
     const int32_t held = distance > 0x7FFF ? 0x7FFF : distance;
     const int32_t lodInt = static_cast<int16_t>(x86::shl(held, tables_->modelLodShift & 0x1F));
     item.lodDistance =
@@ -1356,13 +1475,6 @@ void ModernObjects::cellObject(const ModernCamera& camera, const CellObject& obj
     item.shadows = day_;
     item.ground = static_cast<float>(int64_t{p.y} - c.y);
     item.layers = (type.flags & (kKindFlat | kKindCrater)) != 0 ? kGroundLayers : 0.0f;
-    // The ground's axes turned by the entry's heading (negated).
-    Frame frame;
-    const int32_t angle = -int32_t{object.heading};
-    const float s = sine(angle);
-    const float k = cosine(angle);
-    frame.axes = {Vec3{k, 0.0f, -s}, Vec3{0.0f, 1.0f, 0.0f}, Vec3{s, 0.0f, k}};
-    frame.origin = at;
     ++report_.cellObjects;
     rootKind_ = kind;
     rootCell_ = true;
@@ -1495,11 +1607,8 @@ void ModernObjects::resolveEntries(ModelDraw& draw, const ModelMesh& mesh, const
         scene::SlotReads reads;
         if (e.use == EntryUse::Light)
         {
-            const uint16_t word = (e.word & data::kModelColourIndexed) == 0
-                                      ? static_cast<uint16_t>(e.word | 0x10)
-                                      : scene::resolveColour(e.word, colours, slots_, seed_, reads);
             out.kind = 1.0f;
-            out.base = static_cast<float>(kColourBase + tables_->colourRamps[word & 0x1F]);
+            out.base = static_cast<float>(lightColour(e.word, colours));
         }
         else
         {
@@ -1604,7 +1713,11 @@ void ModernObjects::model(int32_t meshIndex, const Frame& frame, const scene::Co
         else
         {
             resolveEntries(*draw, mesh, own);
-            if (night_ && chosen.ends[kListLights] > 0)
+            if (chosen.ends[kListLights] > 0 && glowing())
+            {
+                addLamps(mesh, chosen.ends[kListLights], frame, bySide ? faceSide : -1, own, item.lamps);
+            }
+            else if (night_ && chosen.ends[kListLights] > 0)
             {
                 // The light points: a pixel beyond the half size, else the dots' symbols by the distance.
                 float side = 1.0f;

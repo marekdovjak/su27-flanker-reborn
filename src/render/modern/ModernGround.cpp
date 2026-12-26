@@ -3,6 +3,7 @@
 #include "core/X86.h"
 #include "data/Symbol.h"
 #include "render/gl/MeshParts.h"
+#include "render/modern/LampGlow.h"
 #include "scene/FrameSnapshot.h"
 #include "scene/PictureLooks.h"
 
@@ -52,12 +53,15 @@ constexpr const char* kVertex =
     "uniform vec3 light;\n"  // the ambient, the sun's light, the light of the ground at sea level
     "uniform float under;\n" // how far under its rivals a contested face is drawn: a share of the distance
     "uniform vec3 pixel;\n"  // clip units per pixel across and up, the target's pixels per the original's
+    "uniform vec4 lamps;\n"  // the points' glow: its radius' pixels times the distance (0: none), least, most; km^-2
     "varying vec3 relative;\n"
     "varying vec4 indices;\n" // the colour, the second, the pattern's share, 1: cut at the horizon
     "varying vec4 rows;\n"
     "varying vec4 shaded;\n"
+    "varying vec3 lamp;\n" // a glowing point's place from its middle, its light's share (0: no such point)
     "void main()\n"
     "{\n"
+    "    lamp = vec3(0.0);\n"
     "    float kind = place.w;\n"
     "    vec3 rel = offset + place.xyz * 32.0;\n"
     "    relative = rel / 32000.0;\n"
@@ -67,7 +71,8 @@ constexpr const char* kVertex =
     "    if (kind < 2.5)\n"
     "    {\n"
     "        float d = length(offset + vec3(centre.x, 0.0, centre.z) * 32.0) / 32.0;\n"
-    "        keep = d <= (centre.w < 1.0 ? reach.x : (centre.w < 3.0 ? reach.y : reach.z));\n"
+    "        float most = centre.w < 1.0 ? reach.x : (centre.w < 3.0 ? reach.y : reach.z);\n"
+    "        keep = d <= most;\n"
     "        if (kind < 0.5)\n"
     "        {\n"
     "            keep = keep && styleDrawn[int(normalStyle.w + 0.5)] > 0.5;\n"
@@ -79,6 +84,11 @@ constexpr const char* kVertex =
     "        else\n"
     "        {\n"
     "            keep = keep && flags.y > 0.5;\n"
+    "        }\n"
+    "        if (kind > 0.5 && lamps.x > 0.0)\n"
+    "        {\n"
+    "            float away = dot(relative, relative) * lamps.w;\n"
+    "            lamp = vec3(corner.xy, clamp((1.0 - d / most) * 5.0, 0.0, 1.0) / (1.0 + away));\n"
     "        }\n"
     "    }\n"
     "    else if (kind < 5.5 || kind > 6.5)\n"
@@ -118,7 +128,12 @@ constexpr const char* kVertex =
     "    if (corner.z > 0.0)\n"
     "    {\n"
     "        keep = keep && gl_Position.w > 0.0;\n"
-    "        gl_Position.xy += corner.xy * corner.z * pixel.z * 0.5 * pixel.xy * gl_Position.w;\n"
+    "        float side = corner.z * pixel.z * 0.5;\n"
+    "        if (lamp.z > 0.0)\n"
+    "        {\n"
+    "            side = clamp(lamps.x / gl_Position.w, lamps.y, lamps.z);\n"
+    "        }\n"
+    "        gl_Position.xy += corner.xy * side * pixel.xy * gl_Position.w;\n"
     "    }\n"
     "    if (!keep)\n"
     "    {\n"
@@ -138,8 +153,19 @@ constexpr const char* kFragment = REBORN_FRAGMENT_PRECISION
     "varying vec4 indices;\n"
     "varying vec4 rows;\n"
     "varying vec4 shaded;\n"
-    "void main()\n"
+    "varying vec3 lamp;\n" REBORN_LAMP_GLOW "void main()\n"
     "{\n"
+    "    if (lamp.z > 0.0)\n"
+    "    {\n"
+    "        float away = length(lamp.xy);\n"
+    "        if (away >= 1.0)\n"
+    "        {\n"
+    "            discard;\n"
+    "        }\n"
+    "        vec3 own = texture2D(palette, vec2((floor(indices.x + 0.5) + 0.5) / 256.0, 0.5)).rgb;\n"
+    "        fragmentColour = lampGlow(own, away, lamp.z);\n"
+    "        return;\n"
+    "    }\n"
     "    if (indices.w > 0.5 && horizon.x + horizon.y * gl_FragCoord.x + horizon.z * (target.x - gl_FragCoord.y) > "
     "horizon.w)\n"
     "    {\n"
@@ -184,7 +210,7 @@ constexpr uint16_t kFlagDots = 0x200;
 constexpr uint16_t kFlagMeshes = 0x1000;
 constexpr uint16_t kFlagMeshesFar = 0x2000;
 
-constexpr float kDotKind = 6.0f;          // the dots near the camera (made each picture)
+constexpr float kDotKind = 6.0f;           // the dots near the camera (made each picture)
 constexpr int32_t kRegionUnits = 0x200000; // a region's side in world units
 constexpr float kHalfDiagonal = 46341.0f;  // a region's half diagonal (metres)
 constexpr float kRegionMetres = 65536.0f;
@@ -228,9 +254,8 @@ bool holds(const data::TerrainPolygon& polygon, float z, float x)
         const data::MapPointRecord b = polygon.point(j);
         if ((a.z > z) != (b.z > z))
         {
-            const float at = static_cast<float>(a.x) + (z - static_cast<float>(a.z)) *
-                                                             static_cast<float>(b.x - a.x) /
-                                                             static_cast<float>(b.z - a.z);
+            const float at = static_cast<float>(a.x) + (z - static_cast<float>(a.z)) * static_cast<float>(b.x - a.x) /
+                                                           static_cast<float>(b.z - a.z);
             if (x < at)
             {
                 inside = !inside;
@@ -307,6 +332,7 @@ bool ModernGround::create(const Functions& functions, char* log, size_t logSize)
     u_.shadeBase = at("shadeBase");
     u_.sun = at("sun");
     u_.light = at("light");
+    u_.lamps = at("lamps");
     u_.pixel = at("pixel");
     u_.under = at("under");
     u_.horizon = at("horizon");
@@ -325,8 +351,8 @@ bool ModernGround::create(const Functions& functions, char* log, size_t logSize)
     for (size_t i = 0; i < kMaxDots; ++i)
     {
         const uint16_t v = static_cast<uint16_t>(4 * i);
-        const std::array<uint16_t, 6> q{v, static_cast<uint16_t>(v + 1), static_cast<uint16_t>(v + 2), v,
-                                        static_cast<uint16_t>(v + 2), static_cast<uint16_t>(v + 3)};
+        const std::array<uint16_t, 6> q{v, static_cast<uint16_t>(v + 1), static_cast<uint16_t>(v + 2),
+                                        v, static_cast<uint16_t>(v + 2), static_cast<uint16_t>(v + 3)};
         for (size_t k = 0; k < 6; ++k)
         {
             quads[6 * i + k] = q[k];
@@ -580,8 +606,9 @@ void ModernGround::upload(Chunk& chunk)
         size_t first = 0;
         while (first * 3 < indices.size() && chunk.partCount < kMaxParts)
         {
-            const MeshPart part = nextMeshPart(indices, first, std::span<uint32_t>(scratch_->vertexMap.data(), vertexCount),
-                                               scratch_->partVertices, scratch_->partIndices);
+            const MeshPart part =
+                nextMeshPart(indices, first, std::span<uint32_t>(scratch_->vertexMap.data(), vertexCount),
+                             scratch_->partVertices, scratch_->partIndices);
             if (part.triangleCount == 0)
             {
                 break;
@@ -797,8 +824,7 @@ void ModernGround::prepare(const ModernCamera& camera, const scene::ViewCamera& 
         }
         ++report_.stepsBuilt;
         heavy += work == 2 ? 1 : 0;
-        if (!complete && (heavy >= kHeavySteps ||
-                          (timer_ != nullptr && timer_() - buildStart >= kBuildBudgetUs)))
+        if (!complete && (heavy >= kHeavySteps || (timer_ != nullptr && timer_() - buildStart >= kBuildBudgetUs)))
         {
             break;
         }
@@ -868,7 +894,7 @@ bool ModernGround::visible(const ModernCamera& camera, const Chunk& chunk, const
 }
 
 uint8_t ModernGround::underFirstDot(const ModernCamera& camera, const scene::FrameSnapshot& snapshot, int32_t z,
-                                     int32_t x)
+                                    int32_t x)
 {
     // The frame index the original's picture has under the first dot when the dots are drawn: the topmost polygon
     // there (the tiles at sea level; the meshes are drawn after the dots), else the ground's band at its elevation.
@@ -1016,9 +1042,9 @@ void ModernGround::makeDots(const ModernCamera& camera, const scene::FrameSnapsh
                 }
                 const int32_t index = 6 - static_cast<int32_t>(squareRoot(dot(rel, rel)) / 4096.0f);
                 const float size =
-                    index < 1 ? 1.0f
-                              : static_cast<float>(
-                                    tables_.dotSymbols[static_cast<size_t>(index & 7)].symbol().head().width);
+                    index < 1
+                        ? 1.0f
+                        : static_cast<float>(tables_.dotSymbols[static_cast<size_t>(index & 7)].symbol().head().width);
                 constexpr std::array<std::array<float, 2>, 4> corners{
                     {{-1.0f, -1.0f}, {1.0f, -1.0f}, {1.0f, 1.0f}, {-1.0f, 1.0f}}};
                 for (const auto& corner : corners)
@@ -1052,8 +1078,12 @@ void ModernGround::attributes(GLuint buffer)
     }
 }
 
-void ModernGround::setUniforms(const ModernCamera& camera, const scene::FrameSnapshot& snapshot,
-                               const DepthPass& pass)
+bool ModernGround::glowing(const scene::FrameSnapshot& snapshot) const
+{
+    return lampsOn_ && look_ == Look::Smooth && (cameraFlags(snapshot) & (kFlagPoints | kFlagStyleOneDots)) != 0;
+}
+
+void ModernGround::setUniforms(const ModernCamera& camera, const scene::FrameSnapshot& snapshot, const DepthPass& pass)
 {
     const Functions& f = *gl_;
     std::array<float, 16> matrix{};
@@ -1098,8 +1128,8 @@ void ModernGround::setUniforms(const ModernCamera& camera, const scene::FrameSna
         int32_t set = 0;
         for (size_t r = 0; r < 4; ++r)
         {
-            const uint8_t bits = p < data::kFillPatterns ? static_cast<uint8_t>(tables_.fillPatterns[p][r] & 0x0F)
-                                                         : uint8_t{0x0F};
+            const uint8_t bits =
+                p < data::kFillPatterns ? static_cast<uint8_t>(tables_.fillPatterns[p][r] & 0x0F) : uint8_t{0x0F};
             rows[4 * p + r] = static_cast<float>(bits);
             for (int b = 0; b < 4; ++b)
             {
@@ -1147,6 +1177,10 @@ void ModernGround::setUniforms(const ModernCamera& camera, const scene::FrameSna
     const float hazeEnd = meshReach_ / 1000.0f;
     f.uniform4f(u_.target, static_cast<float>(camera.height), smooth ? 1.0f : 0.0f, 0.15f * hazeEnd, hazeEnd);
     f.uniform3f(u_.hazeColour, haze_.r / 255.0f, haze_.g / 255.0f, haze_.b / 255.0f);
+    const LampRadii radii = lampRadii(camera.scale);
+    const float halfKm = kLampHalfLight / 32000.0f;
+    f.uniform4f(u_.lamps, glowing(snapshot) ? kLampGlow * camera.pixelsY : 0.0f, radii.least, radii.most,
+                1.0f / (halfKm * halfKm));
     f.uniform1i(u_.palette, 0);
     f.uniform1f(u_.under, 0.0f);
 }
@@ -1238,7 +1272,18 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
         f.bindBuffer(kElementArrayBuffer, dotIndices_);
         f.drawElements(kTriangles, static_cast<GLsizei>(seaVertices_ / 4 * 6), kUnsignedShort, nullptr);
     }
+    // The glowing lamps, the topmost of their region's layers, blend with what they lie on (the rest is opaque).
+    const bool blends = glowing(snapshot);
+    if (blends)
+    {
+        f.enable(kBlend);
+        f.blendFunc(kSrcAlpha, kOneMinusSrcAlpha);
+    }
     drawParts(false);
+    if (blends)
+    {
+        f.disable(kBlend);
+    }
     for (size_t i = 0; i < drawnCount_; ++i)
     {
         if (shown[i] && !shownAny_[i])

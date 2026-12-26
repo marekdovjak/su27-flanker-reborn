@@ -137,6 +137,10 @@ struct ProgramSettings
     bool fullscreen = false;
     uint32_t antialiasing = 4; // the window's samples: 0 (none), 2, 4, 8 or 16
     SwapSetting swap = SwapSetting::Adaptive;
+    // The most pictures a second (app.md "The pictures' pace"); 0: no limit.
+    static constexpr uint32_t kMinFrameLimit = 20;
+    static constexpr uint32_t kMaxFrameLimit = 1000;
+    uint32_t frameLimit = 0;
     // The modern picture's; the defaults the highest that hold 144 Hz with room (M5 step 11's measurement,
     // .claude/docs/verification.md "Performance").
     uint32_t groundDistance = 64; // the ground's reach, times the original's
@@ -148,6 +152,7 @@ struct ProgramSettings
     int32_t objectDetail = 3;
     SmoothSetting smooth = SmoothSetting::Predict;
     LookSetting look = LookSetting::Smooth; // the modern picture's look
+    bool nightLights = true;                // its glowing lamps and its stars at night (the smooth look)
     uint32_t fieldOfView = 0;               // the modern picture's vertical field of view in degrees; 0 the original's
     ClassicSizeSetting classicSize = ClassicSizeSetting::Height; // classic flat's and classic smooth's size
     MirrorsSetting mirrors = MirrorsSetting::Game;               // the cockpit's rear-view mirrors, in every picture

@@ -70,6 +70,8 @@ private:
     void useModel(const ModernObjects& objects, const ModelDraw& draw);
     void drawLists(const ModelDraw& draw);
     void drawOverCovers(const ModernObjects& objects, const ModelDraw& draw);
+    void drawLamps(const ModernObjects& objects, const ModernCamera& camera, const DepthPass& pass,
+                   const std::array<float, 16>& projection);
 
     const gl::Functions* gl_ = nullptr;
     gl::GLuint program_ = 0;
@@ -78,6 +80,8 @@ private:
     gl::GLuint markProgram_ = 0;
     gl::GLint markProjection_ = -1;
     gl::GLuint markBuffer_ = 0;
+    gl::GLuint lampProgram_ = 0;
+    gl::GLint lampProjection_ = -1;
     gl::GLuint trailProgram_ = 0;
     gl::GLint trailProjection_ = -1, trailPatterns_ = -1, trailLook_ = -1;
     std::array<float, 4 * data::kFillPatterns> patternValues_{};

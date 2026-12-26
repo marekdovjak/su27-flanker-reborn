@@ -6,6 +6,7 @@
 // smooth look's, render-modern.md "The objects") stay within classic's ramps at the frame's light, the brightest
 // faces (the Su-27's white) at the ramp's top where classic's are.
 // The mission's ground units (SHIP1.MIS), which live in the flight's cells, drawn by both renderers near a unit.
+// The map's lamps at night around its airfields: they reach farther than their objects, which stay the same.
 #define _CRT_SECURE_NO_WARNINGS // std::fopen, as the other platforms have it
 #include <doctest/doctest.h>
 
@@ -971,6 +972,74 @@ private:
     uint32_t told_ = 0;
 };
 } // namespace
+
+TEST_CASE("modern objects: the map's lamps at night glow from farther than their objects are drawn")
+{
+    Game* g = game();
+    if (g == nullptr)
+    {
+        MESSAGE("skipped: no game folder (REBORN_GAME_DIR)");
+        return;
+    }
+    REQUIRE(g->loaded.error == scene::ObjectModelsError::None);
+    const std::optional<data::PictureTables> tables = data::readPictureTables(g->folder.file("FSIM.LBB"));
+    REQUIRE(tables.has_value());
+    LibraryMapFiles files(g->data.mapLibrary);
+    auto meshes = std::make_unique<modern::ModelMeshes>();
+    meshes->build(g->models, nullptr, nullptr);
+    auto objects = std::make_unique<modern::ModernObjects>();
+    objects->setModels(&g->models, meshes.get(), &*tables);
+    objects->setMap(&files);
+    objects->setSettings(modern::ObjectSettings{1, 1, 3});
+    // From 300 m above the ground, 6 km south of each airfield, looking north at 1:00 (the night's camera flags).
+    auto s = std::make_unique<scene::FrameSnapshot>();
+    s->viewDrawn = true;
+    s->view = scene::ViewKind::Outside;
+    s->camera.pose.axes.axis[0] = {0x4000, 0, 0};
+    s->camera.pose.axes.axis[1] = {0, -0x4000, 0};
+    s->camera.pose.axes.axis[2] = {0, 0, 0x4000};
+    s->camera.rect.set(0, 0, 640, 480);
+    s->camera.corners = scene::cockpitCorners(s->camera.rect, 100, 100);
+    size_t places = 0;
+    size_t lamps = 0;
+    size_t past = 0;
+    for (const data::AirfieldData& airfield : g->data.tables.airfields)
+    {
+        if (airfield.length == 0)
+        {
+            continue;
+        }
+        ++places;
+        s->camera.pose.position = {airfield.position.x, airfield.position.y + 300 * 32,
+                                   airfield.position.z - 6000 * 32};
+        modern::ModernCamera camera;
+        camera.place(s->camera, modern::CameraTarget{640, 480, modern::kFieldOfViewOriginal});
+        objects->setLook(modern::Look::Smooth);
+        objects->setLamps(false);
+        objects->build(*s, camera);
+        const uint32_t models = objects->report().cellObjects;
+        const size_t draws = objects->draws().size();
+        CHECK(objects->lamps().empty());
+        objects->setLamps(true);
+        objects->build(*s, camera);
+        CHECK(objects->report().cellObjects == models);
+        CHECK(objects->draws().size() == draws);
+        CHECK(objects->report().leftOut == 0);
+        lamps += objects->lamps().size();
+        for (const modern::LampDraw& lamp : objects->lamps())
+        {
+            past += lamp.at.z > 5000.0f * 32.0f ? 1 : 0;
+        }
+        objects->setLook(modern::Look::Flat);
+        objects->build(*s, camera);
+        CHECK(objects->lamps().empty());
+        CHECK(objects->draws().size() == draws);
+    }
+    MESSAGE(places, " airfields, ", lamps, " lamps, ", past, " of them past 5 km");
+    CHECK(places > 0);
+    CHECK(lamps > 0);
+    CHECK(past > 0);
+}
 
 TEST_CASE("objects: the mission's ground units drawn from the flight's cells by both renderers")
 {

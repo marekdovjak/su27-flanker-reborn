@@ -1,5 +1,5 @@
-// The settings' pages of the start menu (.claude/docs/menu.md "The settings"): the picture, the sound, the controls,
-// the game. They change a copy of the settings and name what changed; the application writes it. Portable.
+// The settings' pages of the start menu (.claude/docs/menu.md "The settings"): the picture, its drawing, the sound, the
+// controls, the game. They change a copy of the settings and name what changed; the application writes it. Portable.
 #pragma once
 
 #include "data/ProgramSettings.h"
@@ -56,12 +56,14 @@ private:
     enum class Tab : uint8_t
     {
         Picture,
+        Drawing,
         Sound,
         Controls,
         Game,
     };
 
     void picture(ui::Ui& ui, const SettingsFacts& facts);
+    void drawing(ui::Ui& ui);
     void sound(ui::Ui& ui);
     void controls(ui::Ui& ui, const SettingsFacts& facts);
     bool game(ui::Ui& ui, const SettingsFacts& facts, std::string_view folder);

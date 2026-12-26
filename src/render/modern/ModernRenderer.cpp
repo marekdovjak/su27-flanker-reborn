@@ -82,6 +82,31 @@ constexpr const char* kSunFragment =
                               "    fragmentColour = texture2D(palette, vec2((texel.r * 255.0 + 0.5) / 256.0, 0.5));\n"
                               "}\n";
 
+// The stars: round points without a place, only a direction (behind everything: no depth), larger and stronger the
+// brighter, weaker towards the horizon through more air.
+constexpr const char* kStarAttributes[] = {"direction", "kind"};
+constexpr const char* kStarVertex =
+    "attribute vec3 direction;\n"
+    "attribute vec2 kind;\n" // its brightness, its warmth
+    "uniform mat4 projection;\n"
+    "uniform vec4 look;\n" // the stars' strength, the target's pixels per the original's
+    "varying vec4 colour;\n"
+    "void main()\n"
+    "{\n"
+    "    vec4 at = projection * vec4(direction * 1000.0, 1.0);\n"
+    "    gl_Position = vec4(at.xy, 0.0, at.w);\n"
+    "    gl_PointSize = max(3.0, look.y * (1.9 + 1.5 * kind.x));\n"
+    "    vec3 tint = vec3(1.0) - max(kind.y, 0.0) * vec3(0.0, 0.12, 0.35) + min(kind.y, 0.0) * vec3(0.3, 0.12, 0.0);\n"
+    "    colour = vec4(tint, look.x * (0.3 + 0.7 * kind.x) * smoothstep(0.0, 0.2, direction.y));\n"
+    "}\n";
+constexpr const char* kStarFragment =
+    REBORN_FRAGMENT_PRECISION "varying vec4 colour;\n"
+                              "void main()\n"
+                              "{\n"
+                              "    float light = 1.0 - smoothstep(0.1, 1.0, length(gl_PointCoord * 2.0 - 1.0));\n"
+                              "    fragmentColour = vec4(colour.rgb, colour.a * light);\n"
+                              "}\n";
+
 // A mirror's picture shown: rectangles in the target's pixels, each with its place in the mirror's picture.
 constexpr const char* kMirrorAttributes[] = {"position", "texel"};
 constexpr const char* kMirrorFragment = REBORN_FRAGMENT_PRECISION "uniform sampler2D picture;\n"
@@ -93,6 +118,9 @@ constexpr const char* kMirrorFragment = REBORN_FRAGMENT_PRECISION "uniform sampl
                                                                   "}\n";
 
 #undef REBORN_FRAGMENT_PRECISION
+
+// Desktop GL's switch for gl_PointSize (OpenGL ES always has it).
+constexpr GLenum kProgramPointSize = 0x8642;
 
 // The most sides of the sun's picture kept.
 constexpr int32_t kMaxSunSide = 256;
@@ -119,7 +147,10 @@ bool ModernRenderer::create(const Functions& functions, char* log, size_t logSiz
     sunProgram_ = backdropProgram_ == 0 ? 0 : makeProgram(f, kSunVertex, kSunFragment, kSunAttributes, 2, log, logSize);
     mirrorProgram_ =
         sunProgram_ == 0 ? 0 : makeProgram(f, kSunVertex, kMirrorFragment, kMirrorAttributes, 2, log, logSize);
-    if (backdropProgram_ == 0 || sunProgram_ == 0 || mirrorProgram_ == 0 || !overlay_.create(f, log, logSize))
+    starProgram_ =
+        mirrorProgram_ == 0 ? 0 : makeProgram(f, kStarVertex, kStarFragment, kStarAttributes, 2, log, logSize);
+    if (backdropProgram_ == 0 || sunProgram_ == 0 || mirrorProgram_ == 0 || starProgram_ == 0 ||
+        !overlay_.create(f, log, logSize))
     {
         destroy();
         return false;
@@ -137,6 +168,16 @@ bool ModernRenderer::create(const Functions& functions, char* log, size_t logSiz
     mirrorSize_ = f.getUniformLocation(mirrorProgram_, "size");
     f.useProgram(mirrorProgram_);
     f.uniform1i(f.getUniformLocation(mirrorProgram_, "picture"), 0);
+    starProjection_ = f.getUniformLocation(starProgram_, "projection");
+    starLook_ = f.getUniformLocation(starProgram_, "look");
+    {
+        std::array<Star, kStars> stars{};
+        makeStars(stars);
+        f.genBuffers(1, &starBuffer_);
+        f.bindBuffer(kArrayBuffer, starBuffer_);
+        f.bufferData(kArrayBuffer, static_cast<GLsizeiptr>(sizeof stars), stars.data(), kStaticDraw);
+        f.bindBuffer(kArrayBuffer, 0);
+    }
     f.genBuffers(1, &backdropBuffer_);
     f.genBuffers(1, &sunBuffer_);
     f.genBuffers(1, &mirrorBuffer_);
@@ -180,7 +221,12 @@ void ModernRenderer::destroy()
         deleteTarget(f, target);
         target = Target{};
     }
-    for (GLuint* buffer : {&backdropBuffer_, &sunBuffer_, &mirrorBuffer_})
+    if (starProgram_ != 0)
+    {
+        f.deleteProgram(starProgram_);
+        starProgram_ = 0;
+    }
+    for (GLuint* buffer : {&backdropBuffer_, &sunBuffer_, &mirrorBuffer_, &starBuffer_})
     {
         if (*buffer != 0)
         {
@@ -195,7 +241,7 @@ void ModernRenderer::destroy()
         }
     }
     backdropProgram_ = sunProgram_ = backdropBuffer_ = sunBuffer_ = sunTexture_ = paletteTexture_ = 0;
-    mirrorProgram_ = mirrorBuffer_ = 0;
+    mirrorProgram_ = mirrorBuffer_ = starBuffer_ = 0;
     mirrorSamples_ = {};
     sunWidth_ = sunHeight_ = 0;
     gl_ = nullptr;
@@ -325,8 +371,9 @@ void ModernRenderer::draw(const scene::FrameSnapshot& snapshot, int64_t sinceSte
     }
     report_.placed = true;
 
-    // The backdrop and the sun, behind everything: no depth.
+    // The backdrop, the stars and the sun, behind everything: no depth.
     drawBackdrop(camera, motion_.camera(), snapshot);
+    drawStars(camera, snapshot);
     drawSun(camera, snapshot);
 
     // The parts' CPU times (the report's) by the clock given.
@@ -346,7 +393,7 @@ void ModernRenderer::draw(const scene::FrameSnapshot& snapshot, int64_t sinceSte
     objects_.build(snapshot, camera, &motion_);
     lap(report_.objectsUs);
     report_.objects = objects_.report();
-    const bool objects = !objects_.draws().empty() || !objects_.marks().empty() || !objects_.trailVertices().empty();
+    const bool objects = !objects_.empty();
     if (objects)
     {
         setPalette(snapshot.palette);
@@ -462,12 +509,13 @@ void ModernRenderer::drawMirrorWorld(const scene::FrameSnapshot& snapshot, size_
         camera.refine(moment);
     }
     drawBackdrop(camera, view, snapshot);
+    drawStars(camera, snapshot);
     drawSun(camera, snapshot);
     // Its objects: the player's own aircraft where its file shows it.
     objects_.setHidden(true, m.showsPlayer ? uint16_t{0} : m.playerId);
     objects_.build(snapshot, camera, &motion_);
     objects_.setHidden(false, 0);
-    const bool objects = !objects_.draws().empty() || !objects_.marks().empty() || !objects_.trailVertices().empty();
+    const bool objects = !objects_.empty();
     if (objects)
     {
         setPalette(snapshot.palette);
@@ -698,6 +746,41 @@ void ModernRenderer::drawBackdrop(const ModernCamera& camera, const scene::ViewC
     {
         f.disableVertexAttribArray(i);
     }
+}
+
+void ModernRenderer::drawStars(const ModernCamera& camera, const scene::FrameSnapshot& snapshot)
+{
+    if (!nightLights_ || look_ != Look::Smooth)
+    {
+        return;
+    }
+    const float strength = starStrength(snapshot, camera, tables_);
+    if (strength <= 0.0f)
+    {
+        return;
+    }
+    const Functions& f = *gl_;
+    std::array<float, 16> projection{};
+    camera.matrix(kNear, kFar, projection);
+    if (!f.es)
+    {
+        f.enable(kProgramPointSize);
+    }
+    f.useProgram(starProgram_);
+    f.uniformMatrix4fv(starProjection_, 1, kFalse, projection.data());
+    f.uniform4f(starLook_, strength, camera.scale, 0.0f, 0.0f);
+    f.enable(kBlend);
+    f.blendFunc(kSrcAlpha, kOne);
+    f.bindBuffer(kArrayBuffer, starBuffer_);
+    f.enableVertexAttribArray(0);
+    f.enableVertexAttribArray(1);
+    constexpr GLsizei kStride = static_cast<GLsizei>(sizeof(Star));
+    f.vertexAttribPointer(0, 3, kFloat, kFalse, kStride, offsetPointer(offsetof(Star, direction)));
+    f.vertexAttribPointer(1, 2, kFloat, kFalse, kStride, offsetPointer(offsetof(Star, brightness)));
+    f.drawArrays(kPoints, 0, static_cast<GLsizei>(kStars));
+    f.disableVertexAttribArray(0);
+    f.disableVertexAttribArray(1);
+    f.disable(kBlend);
 }
 
 void ModernRenderer::drawSun(const ModernCamera& camera, const scene::FrameSnapshot& snapshot)

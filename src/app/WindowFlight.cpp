@@ -15,6 +15,7 @@
 #include "app/ModernPictures.h"
 #include "app/NetGame.h"
 #include "app/NumpadByAlt.h"
+#include "app/PicturePace.h"
 #include "app/Reports.h"
 #include "app/Seconds.h"
 #include "app/Settings.h"
@@ -858,7 +859,10 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
                   : "") +
              ", " + std::to_string(display.window.samples()) + " samples, " + std::to_string(pixelsWide) + " x " +
              std::to_string(pixelsHigh) + " pixels; smooth motion " +
-             std::string(data::smoothSettingName(settings.smooth)))
+             std::string(data::smoothSettingName(settings.smooth)) +
+             (settings.frameLimit != 0 && displayClock == 0
+                  ? "; at most " + std::to_string(settings.frameLimit) + " pictures a second"
+                  : ""))
                 .c_str());
     }
 
@@ -1168,8 +1172,23 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
             ++lookPinches;
         }
     };
+    // The limit of pictures a second (app.md "The pictures' pace"), by the wall clock alone.
+    PicturePace pace;
+    const bool limited = settings.frameLimit != 0 && displayClock == 0;
     while (running)
     {
+        if (limited)
+        {
+            // Waited before the keys and the clock are read, so that the picture shows the latest of both.
+            const bool waits = display.window.swapInterval() != platform::SwapInterval::Off;
+            pace.set(settings.frameLimit, waits ? display.window.refreshMilliHz() : 0);
+            const uint64_t nowNs = platform::microseconds() * 1000;
+            const uint64_t startNs = pace.next(nowNs);
+            if (startNs > nowNs)
+            {
+                platform::sleepExactly((startNs - nowNs) / 1000);
+            }
+        }
         platform::Event event;
         while (platform::pollEvent(event))
         {
@@ -1697,7 +1716,8 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
             }
         }
 
-        // The refresh's times: missed refreshes by the swap's interval against the display's period (vsync only).
+        // The refresh's times: missed refreshes by the swap's interval against the display's period (vsync only), past
+        // those the limit gives each picture.
         const uint32_t milliHz = display.window.refreshMilliHz();
         const platform::SwapInterval swap = display.window.swapInterval();
         const int64_t intervalUs = refreshes == 0 ? 0 : static_cast<int64_t>(swapEnd - lastSwapUs);
@@ -1705,9 +1725,10 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
         if (displayClock == 0 && milliHz != 0 && swap != platform::SwapInterval::Off && refreshes != 0)
         {
             const int64_t periodUs = static_cast<int64_t>(1000000000ull / milliHz);
-            if (intervalUs * 2 > periodUs * 3)
+            const int64_t each = pace.refreshesEach();
+            if (intervalUs * 2 > periodUs * (2 * each + 1))
             {
-                missed = static_cast<uint32_t>((intervalUs + periodUs / 2) / periodUs - 1);
+                missed = static_cast<uint32_t>((intervalUs + periodUs / 2) / periodUs - each);
             }
         }
         missedAll += missed;
@@ -1761,7 +1782,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
                                                 : refreshes * 1000000u / displayClock;
         }
         reports.poll(options.hiddenWindow ? nullptr : &display.window);
-        if (displayClock == 0 && swapEnd - swapStart < 200)
+        if (displayClock == 0 && swapEnd - swapStart < 200 && pace.periodNs() == 0)
         {
             platform::sleep(1); // no vsync (or a hidden window): no busy loop
         }

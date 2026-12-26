@@ -60,9 +60,9 @@ optional per platform. Value for the player, cost of the work, risk; Marek choos
 | # | What | Value | Cost | Risk |
 |---|---|---|---|---|
 | E1 | **The relief lit by the sun**: the meshes' normals smoothed over the tiles' edges, lit by the time of day's sun and ambient (dawn's long light on the hills), the shape unchanged | high: the hills read at once | low | low |
-| E2 | **Lights at night**: the light points, the runways' and the objects' lamps as glowing points that keep their size far away; stars in a night sky (generated) | high at dusk and night | low | low: too bright, a setting |
+| E2 | **Lights at night**: the light points, the runways' and the objects' lamps as glowing points that keep their size far away; stars in a night sky (generated). Done 2026-12-26 (`render-modern.md` "The night's lights") | high at dusk and night | low | low: too bright, a setting |
 | E3 | **Water**: the sea's styles drawn with the sun's glint and the sky's colour by the angle (Fresnel), small waves from generated normals | high: much of the map is sea | medium | low: which styles are sea is checked in the data |
-| E4 | **Frame pacing for 144+ Hz and VRR** (G-Sync, FreeSync): each picture drawn for the moment it will be shown, a frame cap, the smoothing timed by the presentation | high on such displays | low to medium | low |
+| E4 | **Frame pacing for 144+ Hz and VRR** (G-Sync, FreeSync). Done 2026-12-26: the limit of pictures a second (`app.md` "The pictures' pace"); not tried on a display of a variable rate. Showing through DXGI left out: a large change | high on such displays | low to medium | low |
 | E5 | **A render scale and a fixed resolution**: drawn at a share of the window's pixels (weak GPUs, 4K) or at a fixed size scaled by whole factors with square pixels and bars; screenshots at full or larger resolution (a key, PNG) | medium | low | low |
 | E6 | **No popping**: the models' levels and the ground's tiles faded in over a few refreshes (dithered, ES 2.0) instead of switching | medium | medium | low |
 | E7 | **Smooth outside cameras**: F2's turn and distance eased between the numpad's steps; later the fly-by and the other views (M6e) | medium | low | low: the views' angles the simulation reads stay the original's |

@@ -1393,6 +1393,11 @@ void sleep(uint32_t ms)
     SDL_Delay(ms);
 }
 
+void sleepExactly(uint64_t us)
+{
+    SDL_DelayPrecise(us * 1000);
+}
+
 // ---- files
 
 namespace

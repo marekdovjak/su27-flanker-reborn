@@ -25,6 +25,7 @@ target_sources(reborn PRIVATE
   WindowFlight.h WindowFlight.cpp
   NumpadByAlt.h NumpadByAlt.cpp
   Seconds.h Seconds.cpp
+  PicturePace.h PicturePace.cpp
   Settings.h Settings.cpp
   Callsign.h Callsign.cpp
   MissionFolders.h MissionFolders.cpp
