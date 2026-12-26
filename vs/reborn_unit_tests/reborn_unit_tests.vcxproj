@@ -207,6 +207,12 @@
       <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\editor\EditorPageTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\editor\MissionRulesTests.cpp">
+      <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\editor\FlightRulesTests.cpp">
+      <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\data\EditorTablesTests.cpp">
       <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>

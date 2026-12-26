@@ -187,13 +187,31 @@ editor drops when it saves (`editor.md`).
 - **FLY** flies a copy (`editor/flight/<name>`), so what is not saved can be tried; then `menu.md` "The pages" leads
   back.
 
+## Traps
+
+- **`src/data` is portable**: `EditorTables` includes only what `cmake/RebornLibraries.cmake` allows there (no
+  `<vector>`, `<string>`, `<algorithm>`; the test `includes`), so a list is read into the caller's place and the vectors
+  live in `src/editor`.
+- **The directions**: the world's x is north and z east, `sim::Ground::height` takes z first; an object's heading goes
+  against the clock (`courseOf`, `headingOf`), an airfield's with it.
+- **A control's presses join** into one step of the history by `EditorPage::steps(item, point, what)`: a new control
+  needs a `what` of its own, or it joins another's.
+- **The weather's numbers come back** (`weatherOf`) from bytes the simulation does not read. Only `setWeatherValues`
+  keeps both sides in step; never write one alone.
+- **Clang says more than the Visual C++ build** (an unused capture is an error there): a step is built on the Mac before
+  its commit. **With the Mac's display asleep** the window's tests stand still until their time is out (seen 2026-12-26
+  with `app-window-editor`): `caffeinate -u -t 3` lights it, `caffeinate -d` keeps it on.
+- **A script** (`--menu-script`): `editor look N E S` is the middle in km and the metres of a point, `editor put N E` a tap
+  at a place in km, `editor press flight 1.2` or `unit 3` or `mark 1` a tap on a thing. It must be over the map as it is
+  shown, not under a panel.
+
 ## Tests
 
 `editor camera: ...`, `editor page: ...`: a place pressed and seen the same at every zoom in both views, a waypoint
 dragged over hills landing at the same place in both, one step back for a drag, two fingers, the questions, the first
 view of a mission with nothing in it at three windows' shapes. A mission made of nothing, a flight's every value, a load
 chosen, another type, each taken back. Each kind of unit put and changed, the rules, the failures, the weather, the
-texts, all taken back to the first bytes.
+texts, all taken back to the first bytes. A classified mission changed keeps its class and password.
 `app-window-editor`: a mission made of nothing and saved flies from the editor as by itself, then with everything else
 a mission can have, each kind once; a game's mission saved as
 it is is the same file, flown from the editor its trace is the mission's

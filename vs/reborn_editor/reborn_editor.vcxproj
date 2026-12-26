@@ -135,10 +135,16 @@
     <ClCompile Include="..\..\src\editor\Commands.cpp" />
     <ClInclude Include="..\..\src\editor\MissionChecks.h" />
     <ClCompile Include="..\..\src\editor\MissionChecks.cpp" />
+    <ClInclude Include="..\..\src\editor\FlightRules.h" />
+    <ClCompile Include="..\..\src\editor\FlightRules.cpp" />
+    <ClInclude Include="..\..\src\editor\MissionRules.h" />
+    <ClCompile Include="..\..\src\editor\MissionRules.cpp" />
     <ClInclude Include="..\..\src\editor\MapCamera.h" />
     <ClCompile Include="..\..\src\editor\MapCamera.cpp" />
     <ClInclude Include="..\..\src\editor\EditorPage.h" />
     <ClCompile Include="..\..\src\editor\EditorPage.cpp" />
+    <ClCompile Include="..\..\src\editor\EditorPanels.cpp" />
+    <ClInclude Include="..\..\src\editor\EditorParts.h" />
     <None Include="..\..\src\editor\CMakeLists.txt" />
   </ItemGroup>
   <ItemGroup>

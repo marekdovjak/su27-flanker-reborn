@@ -940,6 +940,34 @@ TEST_CASE("editor page: the time and the rules, the failures, the weather, each 
     }
 }
 
+TEST_CASE("editor page: a classified mission is changed as any other, its class and password kept")
+{
+    Editor e(false, false);
+    data::MissionHeadRecord head = e.document.head();
+    head.bareKindFlag = 3; // the class
+    for (size_t i = 0; i < head.unused15.size(); ++i)
+    {
+        head.unused15[i] = static_cast<uint8_t>(0x41 + i); // the password among them
+    }
+    setHead(e.document, head);
+    const std::vector<uint8_t> classified = e.document.save();
+    REQUIRE(e.document.open(classified) == data::MissionError::None);
+    e.page.opened("SECRET.MIS", true);
+    e.tap("time");
+    pickOf(e, "low-skill", 2);
+    e.tap("easy-landing");
+    e.tap("sheet-done");
+    e.document.select({{e.document.items().front().id, -1}});
+    e.tap("delete");
+    REQUIRE(e.document.changed());
+    MissionDocument saved;
+    REQUIRE(saved.open(e.document.save()) == data::MissionError::None);
+    CHECK(saved.head().minSkill == 2);
+    CHECK(saved.items().size() == 2);
+    CHECK(saved.head().bareKindFlag == 3);
+    CHECK(saved.head().unused15 == head.unused15);
+}
+
 TEST_CASE("editor page: the title and the briefing written; not kept by CANCEL")
 {
     Editor e(false, false);

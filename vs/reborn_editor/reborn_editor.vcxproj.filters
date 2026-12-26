@@ -27,6 +27,18 @@
     <ClCompile Include="..\..\src\editor\MissionChecks.cpp">
       <Filter>src\editor</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\editor\FlightRules.h">
+      <Filter>src\editor</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\editor\FlightRules.cpp">
+      <Filter>src\editor</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\editor\MissionRules.h">
+      <Filter>src\editor</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\editor\MissionRules.cpp">
+      <Filter>src\editor</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\editor\MapCamera.h">
       <Filter>src\editor</Filter>
     </ClInclude>
@@ -39,6 +51,12 @@
     <ClCompile Include="..\..\src\editor\EditorPage.cpp">
       <Filter>src\editor</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\src\editor\EditorPanels.cpp">
+      <Filter>src\editor</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\editor\EditorParts.h">
+      <Filter>src\editor</Filter>
+    </ClInclude>
     <None Include="..\..\src\editor\CMakeLists.txt">
       <Filter>src\editor</Filter>
     </None>
