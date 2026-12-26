@@ -4,8 +4,7 @@
 
 The buttons, choices, switches, sliders, numbers, lists and fields of text of the menu and the editor, their letters
 and their drawing. Written for this project, nothing downloaded (`decisions.md` 2026-12-26). Built: everything the
-menu needs. **Planned**: the phone's layout and the field of many lines (`.claude/plans/m9-editor-plan.md` steps 9
-and 10).
+menu needs.
 
 ## Scope
 
@@ -17,7 +16,7 @@ flight, which have their own shapes and letters (`touch.md`), typed text and the
 
 - `src/ui/` — the library `ui`: portable, no GL, no window, no game. `src/ui/Ui.h`, `src/ui/Ui.cpp`: the elements and
   the page; `src/ui/Canvas.h`, `src/ui/Canvas.cpp`: what a page draws; `src/ui/Font.h`, `src/ui/Font.cpp`: the
-  letters' strokes, widths and lines; `src/ui/GlyphAtlas.h`, `src/ui/GlyphAtlas.cpp`: the letters' picture.
+  letters' strokes, widths and lines; `src/ui/TextArea.h`, `src/ui/TextArea.cpp`: the typing and the field of many lines; `src/ui/GlyphAtlas.h`, `src/ui/GlyphAtlas.cpp`: the letters' picture.
 - `src/render/ui/` — the library `render_ui`: `src/render/ui/UiPainter.h`, `src/render/ui/UiPainter.cpp`.
 - `tests/unit/ui/` — the letters and every element by scripted input; every platform.
 - `tests/gl/UiPainterTests.cpp` — the drawing read back, in GL 3.3 and OpenGL ES 2.0.
@@ -50,8 +49,29 @@ scrolled, where the keys are, the cursor) `Ui` keeps by the element's name; a na
   where they do.
 - The element the keys act on is marked only after a key or a pad was used.
 - A list's row chosen by a press; pressed twice or by Enter it is done what the row is for.
-- A field come to by a key has all its text selected; pressed, the cursor goes under the pointer. A text that does not
+- A field of one line come to by a key has all its text selected; pressed, the cursor goes under the pointer. A text that does not
   fit whole is refused whole, so no letter is ever cut in half.
+
+## Fields of text
+
+`Ui::field` has one line, `Ui::textArea` many (`src/ui/TextArea.*`; the typing itself, `EditedText`, is the same for
+both). The text is the page's own array; the lines are found anew each time, broken at the words, so nothing is kept
+beside it. Typed text and the clipboard's come as `Text`, the keys as they are.
+
+| | Keys | Mouse | Finger |
+|---|---|---|---|
+| The cursor | the arrows (up and down keep the column), Home and End of the line, Page Up and Down | a press | a tap |
+| Select | Shift with them, Ctrl+A | a drag, two presses take a word | held still it takes a word, moved on the selection goes with it; two taps |
+| Scroll | with the cursor | the wheel, the bar | a drag |
+| Copy, cut, paste | Ctrl+C, X, V (Cmd on a Mac) | the keys | the row of buttons above the text: ALL, COPY, CUT, PASTE, DONE |
+
+- A long text come to has nothing selected: one letter would replace all of it. Enter breaks a line; the arrows stay
+  in it at its ends; Tab and Escape leave it.
+- The system's keyboard is told the cursor's line, not the whole field, so it moves the picture only as far as needed;
+  typed into by a finger, the text is scrolled so that the cursor stays in the window's upper half, and nothing moves.
+- PASTE asks the program for the clipboard (`takePaste`), which only it can read.
+- What is copied has room for 16,383 bytes; more is not copied, and not cut.
+- There is no undo.
 
 ## The layout and the display
 

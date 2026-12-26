@@ -27,6 +27,12 @@
     <ClCompile Include="..\..\src\ui\GlyphAtlas.cpp">
       <Filter>src\ui</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\ui\TextArea.h">
+      <Filter>src\ui</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\ui\TextArea.cpp">
+      <Filter>src\ui</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\ui\Ui.h">
       <Filter>src\ui</Filter>
     </ClInclude>

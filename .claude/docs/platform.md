@@ -31,8 +31,7 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
   backend's other file).
 - `src/platform/sdl/WindowsConsole.cpp` — the console and the error stream on Windows ("The console and the log").
 - `src/platform/sdl/PosixConsole.cpp` — the error stream elsewhere ("The console and the log").
-- `src/platform/sdl/Dialogs.cpp` — the dialogs ("The dialogs"); `src/platform/sdl/FileList.h`,
-  `src/platform/sdl/FileList.mm` (Objective-C++, the iPad and the iPhone only) — their list of files.
+- `src/platform/sdl/Dialogs.cpp` — the dialogs ("The dialogs").
 - `src/platform/sdl/PathCase.h`, `src/platform/sdl/PathCase.cpp` — a path's names found in any case ("The files' names
   in any case"); `tests/gl/FileTests.cpp` (in `reborn_gl_tests`) — its tests.
 - `src/platform/sdl/CommandKeys.h` — the keys by the Mac's Command; `src/platform/sdl/TouchBar.h`,
@@ -243,10 +242,8 @@ all events that came meanwhile are dropped, so that no key or closed window of a
   name); the shell takes only backslashes.
 - The answer comes from another thread: `SDL_GetError` is read there.
 
-**The iPad and the iPhone**: the messages are SDL's (the system's own), but SDL has no path dialogs there. `askFile` is a
-list of the folder's files over the whole screen (`chooseFromList`): a part for each filter of one extension, the names
-without it, a touch chooses; the part and the file chosen last are shown again. It cannot be cancelled, as a program
-there does not end itself. `askFolder` fails: the game lies in the program's own folder (`sharedFolder`, `app.md` "The
+**The iPad and the iPhone**: the messages are SDL's (the system's own), but SDL has no path dialogs there:
+`askFile` fails (missions are chosen in the menu's own lists, `menu.md`), `askFolder` fails: the game lies in the program's own folder (`sharedFolder`, `app.md` "The
 start").
 
 ## The files' names in any case

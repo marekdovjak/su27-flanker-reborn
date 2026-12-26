@@ -35,8 +35,12 @@ _Last updated: 2026-12-26_
   there, not 8: the bytes after the fourth pilot are the fuel. Left for the map's steps: the airfield a take-off
   belongs to, the ground's height under a moved unit.
 
-- **11 done** (2026-12-26): one window, the live background, the network game's page (`menu.md`). Left: seen on the Mac,
-  the iPad and the iPhone (steps 9 and 10).
+- **11 done** (2026-12-26): one window, the live background, the network game's page (`menu.md`). Left: a game between two
+  real devices, the local network's permission on the iPad.
+- **9 done** (2026-12-26): the phone's pages (`menu.md` "The phone"), seen in the simulators; `chooseFromList` is gone.
+  Left: the iPad and the iPhone in hand.
+- **10 done but for the trial** (2026-12-26): `Ui::textArea` (`ui.md` "Fields of text"), 8,000 letters in the simulators.
+  Left: Marek types on the iPad (a script's `write`), then the decision about the elements.
 
 ## What it is
 

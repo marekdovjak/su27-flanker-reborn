@@ -24,6 +24,7 @@ struct MenuScriptLine
         Remove, // the file `text` is deleted, as another program would
         Live,   // the live background at the time of day `width` (its minute), whole from the next picture on
         Folder, // the next folder asked for is `text`, without the system's dialog
+        Write,  // a text of 8,000 letters in a field over the whole window, to be tried by hand
         Quit,
     };
     What what = What::Quit;

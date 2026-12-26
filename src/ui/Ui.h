@@ -166,6 +166,12 @@ public:
     bool field(std::string_view name, const Box& box, std::span<char> text, size_t& length, std::string_view empty,
                float size = 17.0f);
 
+    // A text of many lines, broken at its words, with its own scrolling: typed, selected, copied as `field`; Enter
+    // breaks a line, Escape leaves it. A finger's tap puts the cursor, its drag scrolls, held still it takes a word,
+    // and a row of buttons does what the keys do. True when the text changed. Defined in TextArea.cpp.
+    bool textArea(std::string_view name, const Box& box, std::span<char> text, size_t& length, std::string_view empty,
+                  float size = 17.0f, float lineHeight = 26.0f);
+
     // The field in which Enter was pressed.
     bool entered(std::string_view name) const
     {
@@ -177,6 +183,7 @@ public:
     struct ListResult
     {
         bool chosen = false;    // another row is it now (or the same pressed again)
+        bool tapped = false;    // by the pointer or a finger
         bool activated = false; // pressed twice, or by Enter: do what the row is for
     };
     void beginList(std::string_view name, const Box& box, float rowHeight, size_t count, size_t& chosen, size_t& first,
@@ -202,6 +209,13 @@ public:
 
     // The field typed into: its place in pixels and the cursor's from its left edge; false: none.
     bool typing(Box& place, float& caret) const;
+    // It has many lines.
+    bool typingLines() const
+    {
+        return typing_ && typingLines_;
+    }
+    // True once after a text's PASTE: the program answers with the clipboard's words as Input::Kind::Text.
+    bool takePaste();
     // Text a field wants on the clipboard since the last call; empty: none.
     std::string_view takeCopied();
     // The element of that name on the page built last: its place in points; false when it is not there or does
@@ -240,7 +254,7 @@ private:
     static constexpr size_t kNone = static_cast<size_t>(-1);
     static constexpr size_t kMaxItems = 256;
     static constexpr size_t kMaxScrolls = 16;
-    static constexpr size_t kMaxCopied = 256;
+    static constexpr size_t kMaxCopied = 16384;
 
     static Id idOf(std::string_view name);
     // The element put on the page; true when it takes input. `focus`: keys can come to it.
@@ -255,6 +269,8 @@ private:
     void scrollBy(Scroll& scroll, const Box& box, float content);
     void scrollBar(const Scroll& scroll, const Box& box, float content);
     void moveFocus();
+    // The words kept for the clipboard; false: too many, or none.
+    bool keepCopy(std::string_view words);
 
     Canvas& canvas_;
     std::span<char> spoken_;
@@ -316,8 +332,15 @@ private:
     Box typingBox_;
     float typingCaret_ = 0.0f;
     bool typing_ = false;
+    bool typingLines_ = false;
+    bool pasteWanted_ = false;
     Id entered_ = 0;
     Id typedInto_ = 0; // the field of the build before
+    // The text of many lines typed into.
+    float areaColumn_ = -1.0f; // where up and down keep to; less than 0: where the cursor is
+    uint64_t areaPressed_ = 0;
+    size_t areaPlace_ = 0;
+    bool selecting_ = false; // a finger held still, its drag selects
     std::array<char, kMaxCopied> copied_{};
     size_t copiedSize_ = 0;
 };

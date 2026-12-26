@@ -78,6 +78,18 @@ void SettingsPages::changed(std::string_view name)
 
 Box SettingsPages::row(ui::Ui& ui, std::string_view name, std::string_view note, float wide)
 {
+    if (phone_)
+    {
+        const float x = panel_.x + 16.0f;
+        const float usual = panel_.w * 0.56f;
+        const Box control{panel_.right() - 14.0f - (wide > 0.0f ? 120.0f : usual), y_, wide > 0.0f ? 120.0f : usual,
+                          48.0f};
+        ui.label(x, y_ + 21.0f, name, 17.0f, Weight::Strong, 1.0f, Align::Left, control.x - x - 12.0f);
+        ui.label(x, y_ + 40.0f, note, 13.0f, Weight::Regular, 0.75f, Align::Left, control.x - x - 12.0f);
+        ui.line(x, y_ + 54.0f, panel_.right() - 14.0f);
+        y_ += 61.0f;
+        return control;
+    }
     const float x = panel_.x + 28.0f;
     const float usual = panel_.w * 0.48f < 470.0f ? panel_.w * 0.48f : 470.0f;
     const Box control{panel_.right() - 26.0f - (wide > 0.0f ? wide : usual), y_, wide > 0.0f ? wide : usual, 52.0f};
@@ -88,30 +100,36 @@ Box SettingsPages::row(ui::Ui& ui, std::string_view name, std::string_view note,
     return control;
 }
 
-bool SettingsPages::build(ui::Ui& ui, const SettingsFacts& facts, std::string_view folder)
+bool SettingsPages::build(ui::Ui& ui, const SettingsFacts& facts, std::string_view folder, bool phone)
 {
+    phone_ = phone;
     if (takenCount_ != 0)
     {
         changedCount_ = 0;
         takenCount_ = 0;
     }
-    constexpr float kTop = 92.0f;
+    const float top = phone_ ? 68.0f : 92.0f;
+    const float edge = phone_ ? 12.0f : 24.0f;
+    const Box tabs = phone_ ? Box{edge, top, 130.0f, 52.0f} : Box{edge, top, 220.0f, 58.0f};
     constexpr std::array<std::string_view, 4> kTabs{"PICTURE", "SOUND", "CONTROLS", "GAME"};
     constexpr std::array<std::string_view, 4> kTabNames{"tab-picture", "tab-sound", "tab-controls", "tab-game"};
     for (size_t i = 0; i < kTabs.size(); ++i)
     {
         ButtonLook look;
-        look.size = 18.0f;
+        look.size = phone_ ? 16.0f : 18.0f;
         look.align = Align::Left;
         look.kind = static_cast<size_t>(tab_) == i ? ButtonKind::On : ButtonKind::Plain;
-        if (ui.button(kTabNames[i], {24.0f, kTop + 70.0f * static_cast<float>(i), 220.0f, 58.0f}, kTabs[i], look))
+        if (ui.button(kTabNames[i],
+                      {tabs.x, tabs.y + (tabs.h + (phone_ ? 8.0f : 12.0f)) * static_cast<float>(i), tabs.w, tabs.h},
+                      kTabs[i], look))
         {
             tab_ = static_cast<Tab>(i);
         }
     }
-    panel_ = {264.0f, kTop, ui.width() - 264.0f - 24.0f, ui.height() - kTop - 24.0f};
+    const float left = tabs.right() + (phone_ ? 12.0f : 20.0f);
+    panel_ = {left, top, ui.width() - left - edge, ui.height() - top - edge};
     ui.panel(panel_);
-    y_ = panel_.y + 20.0f;
+    y_ = panel_.y + (phone_ ? 10.0f : 20.0f);
     bool choose = false;
     switch (tab_)
     {
@@ -130,12 +148,15 @@ bool SettingsPages::build(ui::Ui& ui, const SettingsFacts& facts, std::string_vi
     }
     ButtonLook look;
     look.size = 15.0f;
-    if (ui.button("defaults", {panel_.x + 28.0f, panel_.bottom() - 74.0f, 260.0f, 52.0f}, "BACK TO THE DEFAULTS", look))
+    if (ui.button("defaults",
+                  phone_ ? Box{panel_.x + 16.0f, panel_.bottom() - 58.0f, 230.0f, 48.0f}
+                         : Box{panel_.x + 28.0f, panel_.bottom() - 74.0f, 260.0f, 52.0f},
+                  "BACK TO THE DEFAULTS", look))
     {
         defaults();
     }
-    ui.label(panel_.right() - 26.0f, panel_.bottom() - 42.0f, "Holds from the next flight on", 15.0f, Weight::Regular,
-             0.75f, Align::Right);
+    ui.label(panel_.right() - (phone_ ? 14.0f : 26.0f), panel_.bottom() - (phone_ ? 28.0f : 42.0f),
+             "Holds from the next flight on", 15.0f, Weight::Regular, 0.75f, Align::Right);
     return choose;
 }
 

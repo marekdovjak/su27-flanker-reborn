@@ -1,8 +1,6 @@
 // The system's dialogs through SDL (.claude/docs/platform.md "The dialogs"): each waits for its answer, the events
 // pumped meanwhile and dropped after it.
 #include "platform/Platform.h"
-#include "platform/sdl/FileList.h"
-#include "platform/sdl/PathCase.h"
 
 #include <SDL3/SDL.h>
 
@@ -123,17 +121,12 @@ DialogPath askFolder(const char* title, const char* accept, const char* folder)
 DialogPath askFile(const char* title, const char* folder, std::span<const FileFilter> filters)
 {
 #if defined(SDL_PLATFORM_IOS)
-    std::string there = pathInAnyCase(folder);
-    std::string error;
-    dropEvents();
-    const bool chosen = chooseFromList(title, there.empty() ? folder : there, filters, dialogPath(), error);
-    dropEvents();
-    if (!chosen)
-    {
-        SDL_SetError("%s", error.c_str());
-        return {DialogAnswer::Failed, ""};
-    }
-    return {DialogAnswer::Chosen, dialogPath().c_str()};
+    // The system's dialog gives no path there; the menu has its own lists.
+    (void)title;
+    (void)folder;
+    (void)filters;
+    SDL_SetError("no file dialog on this system");
+    return {DialogAnswer::Failed, ""};
 #else
     return ask(SDL_FILEDIALOG_OPENFILE, title, nullptr, folder, filters);
 #endif

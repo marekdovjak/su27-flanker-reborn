@@ -5,6 +5,7 @@
 #include "menu/Menu.h"
 
 #include <array>
+#include <initializer_list>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -53,8 +54,8 @@ struct Program
 
     explicit Program(const menu::MenuFacts& facts = {true, false, "1.2.3"}, const ui::Area& area = {})
     {
-        ui.setArea(area, Menu::kLeast, Menu::kUsual);
         menu = std::make_unique<Menu>(list, facts);
+        menu->setArea(ui, area);
         fill();
         send({});
     }
@@ -507,5 +508,92 @@ TEST_CASE("menu: every page fits its windows")
             CHECK(box.bottom() <= p.ui.height() + 0.1f);
             CHECK(box.h >= ui::Ui::kFinger);
         }
+    }
+}
+
+TEST_CASE("menu: on a phone, one column, the chosen one on a page of its own")
+{
+    // The iPhone 15 Plus without its edges, and a phone as low as the pages are laid out for.
+    for (const ui::Area& area : {ui::Area{2796, 1290, 3.0f, 177, 0, 177, 63}, ui::Area{760, 405, 1.0f}})
+    {
+        CAPTURE(area.width);
+        menu::MenuFacts facts{true, true, "1.2.3"};
+        facts.settings = {false, true, false, false}; // as on the iPhone
+        Program p(facts, area);
+        const auto fits = [&](std::initializer_list<std::string_view> names)
+        {
+            for (const std::string_view name : names)
+            {
+                CAPTURE(std::string(name));
+                p.send({});
+                ui::Box box;
+                REQUIRE(p.ui.find(name, box));
+                CHECK(box.x >= 0.0f);
+                CHECK(box.y >= 0.0f);
+                CHECK(box.right() <= p.ui.width() + 0.1f);
+                CHECK(box.bottom() <= p.ui.height() + 0.1f);
+                CHECK(box.h * p.ui.unit() / area.scale >= ui::Ui::kFinger);
+            }
+        };
+        fits({"continue", "missions", "recordings", "network", "settings", "quit"});
+        p.tap("missions");
+        fits({"back", "whose", "search", "missions-list"});
+        CHECK_FALSE(p.has("fly"));
+        // A line pressed opens its page, with FLY; Escape goes back to the line.
+        p.tap("missions-list");
+        fits({"back", "fly"});
+        CHECK_FALSE(p.has("missions-list"));
+        const size_t chosen = p.menu->chosen();
+        CHECK(p.tap("fly").what == MenuAction::What::Fly);
+        p.key(Kind::Back);
+        CHECK(p.has("missions-list"));
+        CHECK(p.menu->chosen() == chosen);
+        // The keys only move there; Enter opens it.
+        p.go(ui::Direction::Down);
+        CHECK(p.has("missions-list"));
+        CHECK(p.key(Kind::Press).what == MenuAction::What::Nothing);
+        CHECK(p.has("fly"));
+        p.tap("back");
+        p.tap("back");
+        CHECK(p.menu->page() == MenuPage::Start);
+
+        p.tap("recordings");
+        p.menu->choose(1);
+        p.key(Kind::Press);
+        fits({"back", "play", "delete"});
+        p.tap("delete");
+        fits({"keep", "delete-it"});
+        p.tap("keep");
+        CHECK(p.has("play"));
+        p.tap("back");
+        p.tap("back");
+
+        p.menu->setNetwork("192.168.100.200", "192.168.100.201", "EAGLE");
+        p.tap("network");
+        fits({"back", "host", "address", "join"});
+        p.tap("back");
+
+        p.tap("settings");
+        for (const std::string_view tab : {"tab-picture", "tab-sound", "tab-controls", "tab-game"})
+        {
+            p.tap(tab);
+            fits({"back", tab, "defaults"});
+            ui::Box defaults;
+            REQUIRE(p.ui.find("defaults", defaults));
+            for (const std::string_view name : {"field-of-view", "sound-volume", "outside-mouse", "record"})
+            {
+                CAPTURE(std::string(name));
+                ui::Box box;
+                CHECK((!p.ui.find(name, box) || box.bottom() <= defaults.y));
+            }
+        }
+        p.tap("back");
+
+        p.menu->choose(4);
+        p.menu->setRecording(1);
+        p.menu->open(MenuPage::After);
+        fits({"again", "to-missions", "watch"});
+        p.menu->tell("A long story", std::string(3000, 'x') + " " + std::string(900, 'y'));
+        fits({"ok"});
     }
 }

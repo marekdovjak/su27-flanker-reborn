@@ -1,5 +1,7 @@
 #include "ui/Ui.h"
 
+#include "ui/TextArea.h"
+
 namespace reborn::ui
 {
 
@@ -467,21 +469,8 @@ bool Ui::field(std::string_view name, const Box& box, std::span<char> text, size
     constexpr float kIn = 20.0f;
     const float seen = box.w - 2.0f * kIn;
     const bool was = typedInto_ == id;
-    bool changed = false;
-    const auto words = [&] { return std::string_view(text.data(), length); };
-    const auto take = [&](size_t from, size_t to)
-    {
-        for (size_t i = to; i < length; ++i)
-        {
-            text[from + i - to] = text[i];
-        }
-        length -= to - from;
-        caret_ = from;
-        anchor_ = from;
-        changed = changed || to != from;
-    };
-    const auto low = [&] { return caret_ < anchor_ ? caret_ : anchor_; };
-    const auto high = [&] { return caret_ < anchor_ ? anchor_ : caret_; };
+    EditedText edited{text, length, caret_, anchor_};
+    const auto words = [&] { return edited.words(); };
     if (usable)
     {
         const bool down = input_.kind == Kind::Down && !used_ && over(box);
@@ -505,45 +494,18 @@ bool Ui::field(std::string_view name, const Box& box, std::span<char> text, size
         if (focus_ == id && !used_)
         {
             used_ = true;
-            const auto moveTo = [&](size_t at)
-            {
-                caret_ = at;
-                anchor_ = input_.shift ? anchor_ : at;
-            };
+            const auto moveTo = [&](size_t at) { edited.moveTo(at, input_.shift); };
             switch (input_.kind)
             {
             case Kind::Text:
-            {
-                std::string_view more = input_.text;
-                if (length - (high() - low()) + more.size() > text.size())
-                {
-                    break; // no room: nothing of it, so that no letter is cut
-                }
-                take(low(), high());
-                for (size_t i = length; i > caret_; --i)
-                {
-                    text[i - 1 + more.size()] = text[i - 1];
-                }
-                size_t at = caret_;
-                for (const char c : more)
-                {
-                    text[at++] = c == '\n' || c == '\t' || c == '\r' ? ' ' : c;
-                }
-                length += more.size();
-                caret_ = at;
-                anchor_ = at;
-                changed = changed || !more.empty();
+                edited.put(input_.text, false);
                 break;
-            }
             case Kind::Erase:
-                take(low() < high() ? low() : letterBefore(words(), caret_), high());
+                edited.erase();
                 break;
             case Kind::Delete:
-            {
-                const size_t from = low();
-                take(from, low() < high() ? high() : letterAfter(words(), caret_));
+                edited.deleteAfter();
                 break;
-            }
             case Kind::Home:
                 moveTo(0);
                 break;
@@ -556,24 +518,19 @@ bool Ui::field(std::string_view name, const Box& box, std::span<char> text, size
                 break;
             case Kind::Copy:
             case Kind::Cut:
-                copiedSize_ = 0;
-                for (size_t i = low(); i < high() && copiedSize_ + 1 < copied_.size(); ++i)
+                if (keepCopy(words().substr(edited.low(), edited.high() - edited.low())) && input_.kind == Kind::Cut)
                 {
-                    copied_[copiedSize_++] = text[i];
-                }
-                if (input_.kind == Kind::Cut)
-                {
-                    take(low(), high());
+                    edited.take(edited.low(), edited.high());
                 }
                 break;
             case Kind::Go:
                 if (input_.direction == Direction::Left)
                 {
-                    moveTo(low() < high() && !input_.shift ? low() : letterBefore(words(), caret_));
+                    moveTo(edited.selected() && !input_.shift ? edited.low() : letterBefore(words(), caret_));
                 }
                 else if (input_.direction == Direction::Right)
                 {
-                    moveTo(low() < high() && !input_.shift ? high() : letterAfter(words(), caret_));
+                    moveTo(edited.selected() && !input_.shift ? edited.high() : letterAfter(words(), caret_));
                 }
                 else
                 {
@@ -602,15 +559,16 @@ bool Ui::field(std::string_view name, const Box& box, std::span<char> text, size
         fieldShift_ = within(fieldShift_, at - seen, at);
         fieldShift_ = most(0.0f, least(fieldShift_, most(0.0f, textWidth(words(), size) - seen)));
         const float x = box.x + kIn - fieldShift_;
-        if (low() < high())
+        if (edited.selected())
         {
-            const float a = textWidth(words().substr(0, low()), size);
-            const float b = textWidth(words().substr(0, high()), size);
+            const float a = textWidth(words().substr(0, edited.low()), size);
+            const float b = textWidth(words().substr(0, edited.high()), size);
             canvas_.box({x + a, line - size, b - a, size * 1.3f}, kGreen.with(0.8f), 2.0f);
         }
         label(x, line, words(), size);
         canvas_.box({x + at - 0.75f, line - size, 1.5f, size * 1.3f}, kLight);
         typing_ = true;
+        typingLines_ = false;
         typedInto_ = id;
         typingBox_ = box;
         typingCaret_ = kIn + at - fieldShift_;
@@ -620,7 +578,7 @@ bool Ui::field(std::string_view name, const Box& box, std::span<char> text, size
         label(box.x + kIn, line, words(), size, Weight::Regular, 1.0f, Align::Left, seen);
     }
     canvas_.unclip(before);
-    return changed;
+    return edited.changed;
 }
 
 bool Ui::typing(Box& place, float& caret) const
@@ -635,6 +593,27 @@ bool Ui::typing(Box& place, float& caret) const
     place.h = typingBox_.h * unit_;
     caret = typingCaret_ * unit_;
     return true;
+}
+
+bool Ui::keepCopy(std::string_view words)
+{
+    if (words.empty() || words.size() >= copied_.size())
+    {
+        return false;
+    }
+    copiedSize_ = 0;
+    for (const char c : words)
+    {
+        copied_[copiedSize_++] = c;
+    }
+    return true;
+}
+
+bool Ui::takePaste()
+{
+    const bool wanted = pasteWanted_;
+    pasteWanted_ = false;
+    return wanted;
 }
 
 std::string_view Ui::takeCopied()
@@ -840,6 +819,7 @@ void Ui::beginList(std::string_view name, const Box& box, float rowHeight, size_
         {
             const bool twice = lastRowList_ == id && lastRow_ == at && now_ - lastRowTime_ < kTwice;
             list_.result.chosen = true;
+            list_.result.tapped = true;
             list_.result.activated = twice;
             chosen = at;
             lastRowList_ = id;

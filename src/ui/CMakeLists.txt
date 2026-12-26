@@ -5,5 +5,6 @@ reborn_add_library(ui
     Font.h Font.cpp
     Canvas.h Canvas.cpp
     GlyphAtlas.h GlyphAtlas.cpp
+    TextArea.h TextArea.cpp
     Ui.h Ui.cpp
 )

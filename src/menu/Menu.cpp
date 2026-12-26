@@ -18,6 +18,8 @@ constexpr float kGap = 16.0f;
 constexpr float kHeadHigh = 48.0f; // the row above the panels
 constexpr float kPanelTop = 84.0f;
 constexpr float kStartLeft = 70.0f; // the first page's buttons
+constexpr float kPhoneLeft = 20.0f;
+constexpr float kPhoneWide = 400.0f;
 constexpr std::string_view kDot = "  \u00B7  ";
 
 // "Su-27 × 2": the aircraft of the player's flight, always this one.
@@ -124,6 +126,7 @@ void Menu::open(MenuPage page)
     if (page == MenuPage::Missions || page == MenuPage::Recordings || page == MenuPage::Host)
     {
         listOf(page).show = true;
+        listOf(page).alone = false;
     }
 }
 
@@ -269,9 +272,31 @@ std::string_view Menu::tellsApart(const MissionEntry& entry) const
     return by;
 }
 
+void Menu::setArea(ui::Ui& ui, const ui::Area& area)
+{
+    const float scale = area.scale > 0.0f ? area.scale : 1.0f;
+    phone_ = facts_.touch && (area.height - area.top - area.bottom) / scale < kPhoneHigh;
+    ui.setArea(area, phone_ ? kPhone : kLeast, kUsual);
+}
+
+float Menu::edge() const
+{
+    return phone_ ? 12.0f : kEdge;
+}
+
+float Menu::headTop() const
+{
+    return phone_ ? 10.0f : 20.0f;
+}
+
+float Menu::panelTop() const
+{
+    return phone_ ? 68.0f : kPanelTop;
+}
+
 ui::Box Menu::room(const ui::Ui& ui) const
 {
-    const float left = kStartLeft + startWide(facts_.touch) + kEdge;
+    const float left = phone_ ? kPhoneLeft + kPhoneWide + kEdge : kStartLeft + startWide(facts_.touch) + kEdge;
     return {left, 0.0f, ui.width() - left, ui.height()};
 }
 
@@ -369,13 +394,21 @@ MenuAction Menu::startPage(ui::Ui& ui)
         ui.focus("continue");
         entered_ = false;
     }
-    const float x = kStartLeft;
-    const float wide = startWide(facts_.touch);
-    const float high = facts_.touch ? 62.0f : 54.0f;
-    const float first = facts_.touch ? 104.0f : 92.0f;
-    float y = facts_.touch ? 170.0f : 150.0f;
-    ui.label(x, y - 62.0f, "SU-27 FLANKER", 40.0f, Weight::Bold);
-    ui.label(x, y - 30.0f, "REBORN", 22.0f, Weight::Strong, 0.85f);
+    const float x = phone_ ? kPhoneLeft : kStartLeft;
+    const float wide = phone_ ? kPhoneWide : startWide(facts_.touch);
+    const float high = phone_ ? 56.0f : facts_.touch ? 62.0f : 54.0f;
+    const float first = phone_ ? 84.0f : facts_.touch ? 104.0f : 92.0f;
+    float y = phone_ ? 84.0f : facts_.touch ? 170.0f : 150.0f;
+    if (phone_)
+    {
+        const float end = x + ui.label(x, 56.0f, "SU-27 FLANKER", 34.0f, Weight::Bold);
+        ui.label(end + 12.0f, 56.0f, "REBORN", 18.0f, Weight::Strong, 0.85f);
+    }
+    else
+    {
+        ui.label(x, y - 62.0f, "SU-27 FLANKER", 40.0f, Weight::Bold);
+        ui.label(x, y - 30.0f, "REBORN", 22.0f, Weight::Strong, 0.85f);
+    }
 
     // Straight into the aircraft: the mission flown last, or the first one.
     const bool again = last_ < list_.size();
@@ -404,11 +437,14 @@ MenuAction Menu::startPage(ui::Ui& ui)
 
     look = {};
     look.align = Align::Left;
-    look.size = 20.0f;
+    look.size = phone_ ? 17.0f : 20.0f;
+    bool second = false; // on a phone two stand beside each other
     const auto entry = [&](std::string_view name, std::string_view text)
     {
-        const bool pressed = ui.button(name, {x, y, wide, high}, text, look);
-        y += high + 10.0f;
+        const float each = phone_ ? (wide - 10.0f) / 2.0f : wide;
+        const bool pressed = ui.button(name, {second ? x + each + 10.0f : x, y, each, high}, text, look);
+        second = phone_ && !second;
+        y += second ? 0.0f : high + 10.0f;
         return pressed;
     };
     if (entry("missions", "MISSIONS"))
@@ -442,8 +478,32 @@ MenuAction Menu::startPage(ui::Ui& ui)
     return action;
 }
 
+MenuAction Menu::alonePage(ui::Ui& ui, ListPage& page)
+{
+    const bool tracks = page.kind == data::MissionFileKind::Track;
+    if (entered_)
+    {
+        ui.focus(tracks ? "play" : page.hosts ? "host-it" : "fly");
+        entered_ = false;
+    }
+    const bool leave = ui.button("back", {edge(), headTop(), 110.0f, kHeadHigh}, "\u2039  BACK");
+    const Box all{edge(), panelTop(), ui.width() - 2.0f * edge(), ui.height() - panelTop() - edge()};
+    const MenuAction action = about(ui, all, page);
+    if (!telling_ && (ui.back() || leave))
+    {
+        page.alone = false;
+        page.show = true;
+        entered_ = true;
+    }
+    return action;
+}
+
 MenuAction Menu::listPage(ui::Ui& ui, ListPage& page)
 {
+    if (phone_ && page.alone && page.entry < list_.size())
+    {
+        return alonePage(ui, page);
+    }
     MenuAction action;
     const bool tracks = page.kind == data::MissionFileKind::Track;
     const std::string_view listName = tracks ? "recordings-list" : page.hosts ? "host-list" : "missions-list";
@@ -454,23 +514,29 @@ MenuAction Menu::listPage(ui::Ui& ui, ListPage& page)
     }
 
     // The row above: back, the page's name, whose files, the search.
-    bool leave = ui.button("back", {kEdge, 20.0f, 110.0f, kHeadHigh}, page.hosts ? "\u2039  BACK" : "\u2039  MENU");
-    const float nameEnd = 160.0f + ui.label(160.0f, 53.0f,
-                                            tracks       ? "RECORDINGS"
-                                            : page.hosts ? "HOST A GAME"
-                                                         : "MISSIONS",
-                                            26.0f, Weight::Bold);
-    const float whoseAt = nameEnd + 24.0f > 360.0f ? nameEnd + 24.0f : 360.0f;
-    const float room = ui.width() - kEdge - whoseAt - 20.0f;
+    const float top = headTop();
+    bool leave = ui.button("back", {edge(), top, 110.0f, kHeadHigh}, page.hosts ? "\u2039  BACK" : "\u2039  MENU");
+    float whoseAt = edge() + 126.0f;
+    if (!phone_)
+    {
+        const float nameEnd = 160.0f + ui.label(160.0f, 53.0f,
+                                                tracks       ? "RECORDINGS"
+                                                : page.hosts ? "HOST A GAME"
+                                                             : "MISSIONS",
+                                                26.0f, Weight::Bold);
+        whoseAt = nameEnd + 24.0f > 360.0f ? nameEnd + 24.0f : 360.0f;
+    }
+    const float between = phone_ ? 12.0f : 20.0f;
+    const float room = ui.width() - edge() - whoseAt - between;
     const float whoseWide = room * 0.548f;
     constexpr std::array<std::string_view, 4> kWhose{"ALL", "TRAINING", "THE GAME\u2019S", "MINE"};
     constexpr std::array<std::string_view, 3> kWhoseTracks{"ALL", "THE GAME\u2019S", "MINE"};
     size_t whose = static_cast<size_t>(page.whose);
     whose = tracks && whose > 0 ? whose - 1 : whose;
-    bool changed = ui.choice("whose", {whoseAt, 20.0f, whoseWide, kHeadHigh},
+    bool changed = ui.choice("whose", {whoseAt, top, whoseWide, kHeadHigh},
                              tracks ? std::span<const std::string_view>(kWhoseTracks) : kWhose, whose);
     page.whose = static_cast<Whose>(tracks && whose > 0 ? whose + 1 : whose);
-    Box search{whoseAt + whoseWide + 20.0f, 20.0f, room - whoseWide, kHeadHigh};
+    Box search{whoseAt + whoseWide + between, top, room - whoseWide, kHeadHigh};
     if (page.searchLength != 0)
     {
         // All of it away by one press: a finger has no Delete key.
@@ -515,8 +581,9 @@ MenuAction Menu::listPage(ui::Ui& ui, ListPage& page)
 
     // The list, its columns from the right.
     const float aboutWide = ui.width() * 0.356f;
-    const Box panel{kEdge, kPanelTop, ui.width() - 2.0f * kEdge - kGap - aboutWide, ui.height() - kPanelTop - kEdge};
-    const Box right{panel.right() + kGap, kPanelTop, aboutWide, panel.h};
+    const float all = ui.width() - 2.0f * edge();
+    const Box panel{edge(), panelTop(), phone_ ? all : all - kGap - aboutWide, ui.height() - panelTop() - edge()};
+    const Box right{panel.right() + kGap, panel.y, aboutWide, panel.h};
     ui.panel(panel);
     const float side = panel.right() - 120.0f;
     const float flight = side - 144.0f;
@@ -612,7 +679,16 @@ MenuAction Menu::listPage(ui::Ui& ui, ListPage& page)
         ui.toStart("briefing");
     }
 
-    action = about(ui, right, page);
+    if (!phone_)
+    {
+        action = about(ui, right, page);
+    }
+    else if ((result.tapped || result.activated) && page.entry != kNone)
+    {
+        page.alone = true;
+        entered_ = true;
+        return action;
+    }
     if (result.activated && page.entry != kNone && list_.entry(page.entry).read &&
         list_.entry(page.entry).summary.sound())
     {
@@ -670,14 +746,17 @@ MenuAction Menu::about(ui::Ui& ui, const Box& box, const ListPage& page)
     ui.label(x, y, entry.path(), 13.0f, Weight::Regular, 0.6f, Align::Left, wide);
     y += 16.0f;
 
-    Box fly{x, box.bottom() - 18.0f - 66.0f, wide, 66.0f};
+    // On a phone they stand in the row above, so that the text has the whole page.
+    Box fly = phone_ ? Box{box.right() - 220.0f, headTop(), 220.0f, kHeadHigh}
+                     : Box{x, box.bottom() - 18.0f - 66.0f, wide, 66.0f};
     if (tracks && entry.place == MissionPlace::Player)
     {
         // His own can go; the game's stay as they are.
         ButtonLook less;
         less.size = 17.0f;
-        fly.w = wide - 130.0f - 12.0f;
-        if (ui.button("delete", {fly.right() + 12.0f, fly.y, 130.0f, fly.h}, "DELETE", less))
+        fly.w = phone_ ? fly.w : wide - 130.0f - 12.0f;
+        const float beside = phone_ ? fly.x - 130.0f - 12.0f : fly.right() + 12.0f;
+        if (ui.button("delete", {beside, fly.y, 130.0f, fly.h}, "DELETE", less))
         {
             askToDelete(page.entry);
         }
@@ -690,7 +769,7 @@ MenuAction Menu::about(ui::Ui& ui, const Box& box, const ListPage& page)
     {
         action = {page.hosts ? MenuAction::What::Host : MenuAction::What::Fly, page.entry};
     }
-    const Box text{x, y, wide + 16.0f, fly.y - 14.0f - y};
+    const Box text{x, y, wide + 16.0f, (phone_ ? box.bottom() : fly.y) - 14.0f - y};
     if (entry.read && !summary.sound())
     {
         Words<256> words;
@@ -714,9 +793,9 @@ MenuAction Menu::settingsPage(ui::Ui& ui)
         ui.focus("tab-picture");
         entered_ = false;
     }
-    const bool leave = ui.button("back", {kEdge, 20.0f, 110.0f, kHeadHigh}, "\u2039  MENU");
-    ui.label(160.0f, 53.0f, "SETTINGS", 26.0f, Weight::Bold);
-    if (settings_.build(ui, facts_.settings, folder_.text()))
+    const bool leave = ui.button("back", {edge(), headTop(), 110.0f, kHeadHigh}, "\u2039  MENU");
+    ui.label(edge() + 136.0f, headTop() + 33.0f, "SETTINGS", 26.0f, Weight::Bold);
+    if (settings_.build(ui, facts_.settings, folder_.text(), phone_))
     {
         action.what = MenuAction::What::ChooseGame;
     }
@@ -750,13 +829,14 @@ MenuAction Menu::networkPage(ui::Ui& ui)
         ui.focus("host");
         entered_ = false;
     }
-    const bool leave = ui.button("back", {kEdge, 20.0f, 110.0f, kHeadHigh}, "\u2039  MENU");
-    ui.label(160.0f, 53.0f, "NETWORK GAME", 26.0f, Weight::Bold);
+    const bool leave = ui.button("back", {edge(), headTop(), 110.0f, kHeadHigh}, "\u2039  MENU");
+    ui.label(edge() + 136.0f, headTop() + 33.0f, "NETWORK GAME", 26.0f, Weight::Bold);
 
-    const float wide = (ui.width() - 2.0f * kEdge - kGap) / 2.0f;
+    const float wide = (ui.width() - 2.0f * edge() - kGap) / 2.0f;
     const float inside = wide - 2.0f * kEdge;
-    const Box hosts{kEdge, kPanelTop, wide, 330.0f};
-    const Box joins{hosts.right() + kGap, kPanelTop, wide, hosts.h};
+    const Box hosts{edge(), panelTop(), wide, phone_ ? 252.0f : 330.0f};
+    const float said = hosts.y + (phone_ ? 106.0f : 146.0f); // the addresses
+    const Box joins{hosts.right() + kGap, hosts.y, wide, hosts.h};
     ButtonLook go;
     go.kind = ButtonKind::Go;
     go.size = 24.0f;
@@ -764,23 +844,30 @@ MenuAction Menu::networkPage(ui::Ui& ui)
     {
         ui.panel(box);
         const float x = box.x + kEdge;
-        ui.label(x, box.y + 46.0f, title, 26.0f, Weight::Bold);
-        ui.label(x, box.y + 78.0f, first, 16.0f, Weight::Regular, 0.85f, Align::Left, inside);
-        ui.label(x, box.y + 100.0f, second, 16.0f, Weight::Regular, 0.85f, Align::Left, inside);
+        const float y = box.y + (phone_ ? 32.0f : 46.0f);
+        const float line = phone_ ? 19.0f : 22.0f;
+        ui.label(x, y, title, phone_ ? 22.0f : 26.0f, Weight::Bold);
+        ui.label(x, y + line + (phone_ ? 4.0f : 10.0f), first, 16.0f, Weight::Regular, 0.85f, Align::Left, inside);
+        ui.label(x, y + 2.0f * line + (phone_ ? 4.0f : 10.0f), second, 16.0f, Weight::Regular, 0.85f, Align::Left,
+                 inside);
     };
-    const auto below = [&](const Box& box) { return Box{box.x + kEdge, box.bottom() - 18.0f - 66.0f, inside, 66.0f}; };
+    const auto below = [&](const Box& box)
+    {
+        const float high = phone_ ? 52.0f : 66.0f;
+        return Box{box.x + kEdge, box.bottom() - (phone_ ? 14.0f : 18.0f) - high, inside, high};
+    };
 
-    panel(hosts, "HOST A GAME", "You choose the mission and fly it with another player.",
+    panel(hosts, "HOST A GAME", "Choose a mission and fly it with another player.",
           "Start first: the other one joins your flight.");
     const float x = hosts.x + kEdge;
-    ui.label(x, hosts.y + 146.0f, "Your address, for the other player", 15.0f, Weight::Regular, 0.7f);
+    ui.label(x, said, "Your address, for the other player", 15.0f, Weight::Regular, 0.7f);
     if (own_.empty())
     {
-        ui.label(x, hosts.y + 182.0f, "No network", 22.0f, Weight::Strong, 0.7f);
+        ui.label(x, said + 36.0f, "No network", 22.0f, Weight::Strong, 0.7f);
     }
     else
     {
-        ui.label(x, hosts.y + 184.0f, own_.text(), 28.0f, Weight::Bold);
+        ui.label(x, said + 38.0f, own_.text(), 28.0f, Weight::Bold);
     }
     if (ui.button("host", below(hosts), "CHOOSE A MISSION", go))
     {
@@ -788,14 +875,13 @@ MenuAction Menu::networkPage(ui::Ui& ui)
     }
 
     panel(joins, "JOIN A GAME", "The mission comes from the host.", "The host has to be in its flight already.");
-    ui.label(joins.x + kEdge, joins.y + 146.0f, "The host\u2019s address", 15.0f, Weight::Regular, 0.7f);
-    ui.field("address", {joins.x + kEdge, joins.y + 160.0f, inside, 52.0f}, host_, hostLength_, "192.168.1.10", 22.0f);
+    ui.field("address", {joins.x + kEdge, said + 14.0f, inside, phone_ ? 48.0f : 52.0f}, host_, hostLength_,
+             "192.168.1.10", 22.0f);
     const bool ready = isNetworkAddress(hostAddress());
-    if (!ready && hostLength_ != 0)
-    {
-        ui.label(joins.x + kEdge, joins.y + 234.0f, "Four numbers with points between them", 14.0f, Weight::Regular,
-                 0.7f);
-    }
+    ui.label(joins.x + kEdge, said,
+             ready || hostLength_ == 0 ? "The host\u2019s address"
+                                       : "The host\u2019s address: four numbers with points between them",
+             15.0f, Weight::Regular, 0.7f, Align::Left, inside);
     go.kind = ready ? ButtonKind::Go : ButtonKind::Dim;
     if (ui.button("join", below(joins), "JOIN", go) || (ui.entered("address") && ready))
     {
@@ -811,7 +897,7 @@ MenuAction Menu::networkPage(ui::Ui& ui)
     {
         name.add("The other player sees you as ").add(callsign_.text()).add(". It is set in Settings, Game.");
     }
-    const Box strip{kEdge, hosts.bottom() + kGap, ui.width() - 2.0f * kEdge, 52.0f};
+    const Box strip{edge(), hosts.bottom() + (phone_ ? 10.0f : kGap), ui.width() - 2.0f * edge(), 52.0f};
     ui.panel(strip);
     ui.label(strip.x + kEdge, strip.y + 32.0f, name.text(), 16.0f, Weight::Regular, 0.85f, Align::Left, inside * 2.0f);
     if (ui.back() || leave)
@@ -839,25 +925,33 @@ MenuAction Menu::afterPage(ui::Ui& ui)
     }
     const MissionEntry& entry = list_.entry(flown);
     const bool recorded = recording_ < list_.size();
-    const Box box{(ui.width() - 600.0f) / 2.0f, (ui.height() - 480.0f) / 2.0f, 600.0f, 480.0f};
+    // The rows from the box's top: on a phone they stand closer.
+    struct Rows
+    {
+        float high, title, ended, again, againHigh, leave, leaveHigh, less, lessHigh, kept;
+    };
+    const Rows at =
+        phone_ ? Rows{356, 42, 68, 84, 76, 170, 56, 236, 56, 326} : Rows{480, 62, 96, 134, 84, 234, 68, 318, 60, 434};
+    const Box box{(ui.width() - 600.0f) / 2.0f, (ui.height() - at.high) / 2.0f, 600.0f, at.high};
     const float middle = box.x + box.w / 2.0f;
     ui.panel(box, 0.9f, 18.0f);
-    ui.label(middle, box.y + 62.0f, entry.title(), 32.0f, Weight::Bold, 1.0f, Align::Middle, box.w - 80.0f);
-    ui.label(middle, box.y + 96.0f, "The flight has ended", 18.0f, Weight::Regular, 0.85f, Align::Middle);
+    ui.label(middle, box.y + at.title, entry.title(), phone_ ? 26.0f : 32.0f, Weight::Bold, 1.0f, Align::Middle,
+             box.w - 80.0f);
+    ui.label(middle, box.y + at.ended, "The flight has ended", 18.0f, Weight::Regular, 0.85f, Align::Middle);
 
     ButtonLook look;
     look.kind = entry.read && !entry.summary.sound() ? ButtonKind::Dim : ButtonKind::Go;
     look.size = 28.0f;
-    if (ui.button("again", {box.x + 40.0f, box.y + 134.0f, 520.0f, 84.0f}, "FLY AGAIN", look))
+    if (ui.button("again", {box.x + 40.0f, box.y + at.again, 520.0f, at.againHigh}, "FLY AGAIN", look))
     {
         action = {MenuAction::What::Fly, flown};
     }
     look = {};
     look.size = 20.0f;
     const bool leave =
-        ui.button("to-missions", {box.x + 40.0f, box.y + 234.0f, 520.0f, 68.0f}, "BACK TO THE MISSIONS", look);
+        ui.button("to-missions", {box.x + 40.0f, box.y + at.leave, 520.0f, at.leaveHigh}, "BACK TO THE MISSIONS", look);
     look.size = 17.0f;
-    Box less{box.x + 40.0f, box.y + 318.0f, 520.0f, 60.0f};
+    Box less{box.x + 40.0f, box.y + at.less, 520.0f, at.lessHigh};
     if (recorded)
     {
         less.w = 252.0f;
@@ -874,7 +968,7 @@ MenuAction Menu::afterPage(ui::Ui& ui)
             // To its last record: what is flown after the last touch of the controls is not in it.
             kept.add(kDot).add(duration(track.summary.trackSteps / 16).text());
         }
-        ui.label(middle, box.y + 434.0f, kept.text(), 15.0f, Weight::Regular, 0.75f, Align::Middle, box.w - 80.0f);
+        ui.label(middle, box.y + at.kept, kept.text(), 15.0f, Weight::Regular, 0.75f, Align::Middle, box.w - 80.0f);
     }
     look.kind = ButtonKind::Dim; // its screen is still to come
     ui.button("debriefing", less, "DEBRIEFING", look);
@@ -899,6 +993,8 @@ MenuAction Menu::message(ui::Ui& ui)
         at += next;
         lines += 1.0f;
     }
+    const float most = (ui.height() - 214.0f) / 26.0f; // the rest is scrolled to
+    lines = lines < most ? lines : static_cast<float>(static_cast<int>(most));
     lines = lines < 14.0f ? lines : 14.0f;
     const float high = (waiting_ ? 110.0f : 190.0f) + lines * 26.0f;
     const Box box{(ui.width() - wide) / 2.0f, (ui.height() - high) / 2.0f, wide, high};

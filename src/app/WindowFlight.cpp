@@ -1120,6 +1120,9 @@ int runWindowFlight(const Options& options, Display* shared)
         {
             switch (event.type)
             {
+            case platform::EventType::Text: // typed text is the menu's
+            case platform::EventType::Edit:
+                break;
             case platform::EventType::Quit:
                 running = false;
                 break;

@@ -5,7 +5,7 @@
 What a player sees before and after a flight: the missions and the recordings to choose from, the settings
 (`.claude/plans/m9-editor-plan.md`). A person's start (`app.md` "The start") comes into it once the game's folder is
 found, and every flight returns to it. Built: the first page, the missions, the recordings, a flight and what
-comes after it, the network game, the settings, the live background. **Planned**: the debriefing's screen, one column on a phone.
+comes after it, the network game, the settings, the live background. **Planned**: the debriefing's screen.
 
 ## Scope
 
@@ -75,6 +75,20 @@ opens no file and no window; a briefing it wants to show it asks for (`wantedBri
 - **The search** has a button that clears it, for fingers.
 - **A message** (`tell`) lies over the page until it is read: a flight that ended with an error, with the log's last
   line as its reason.
+
+## The phone
+
+A touch screen lower than 500 points (`Menu::setArea`: `kPhoneHigh`) has the same pages laid out for it, nothing smaller
+than a finger or than 13 points of text:
+
+- **The first page**: the green button and below it the others two beside each other; the aircraft at the right.
+- **The list is alone on its page.** A line touched opens the mission's own page: BACK, FLY (or PLAY and DELETE, HOST) in
+  the row above, below them the whole briefing. A gamepad's or a keyboard's directions only move in the list, the
+  press opens.
+- The settings, the network game, the page after a flight and the messages have closer rows; a message longer than the
+  screen is scrolled.
+
+Every way back is a button. The iPad has the desktop's pages with larger buttons.
 
 ## The network game
 
@@ -175,6 +189,8 @@ the menu comes even with `--hidden-window` or `--frames` (which each flight then
 - `trace <file>`: the next flight's `--trace`. `remove <file>`: a file deleted, as another program would. `folder
   <path>`: the next folder asked for, without the system's dialog. `live <hh:mm>`: the live background at that time of
   day, whole at once (a script has the calm one otherwise). `quit`.
+- `write`: a text of 8,000 letters in a field over the whole window (`ui.md` "Fields of text"), to be tried by hand with
+  a long `pause` after it.
 
 With it `--callsign` and `--net-address` are taken too: for a network game started from the menu.
 
@@ -183,7 +199,7 @@ Past its last line the program ends with 0. A line that cannot be done is logged
 ## Tests
 
 `menu: ...` in `reborn_unit_tests`: every page's actions, a recording deleted only after the question, the line kept, messages, a network game hosted and joined, each page inside its window at six
-sizes. `app-window-menu`: the first flight, the same mission from the list and a track played, their traces the same
+sizes and on two phones. `app-window-menu`: the first flight, the same mission from the list and a track played, their traces the same
 byte for byte as from the command line, with the live background before and between them; CONTINUE at the next start; a mission gone before the start, gone while the
 menu is open, damaged; with `record = on` a flight recorded, watched, one of two recordings deleted; settings changed on each page,
 the other lines of `reborn.ini` the same byte for byte, the next flight in the picture chosen, the defaults back.

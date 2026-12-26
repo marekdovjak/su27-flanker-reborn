@@ -2,6 +2,8 @@
 // the windows it is made for.
 #include <doctest/doctest.h>
 
+#include "ui/Font.h"
+#include "ui/TextArea.h"
 #include "ui/Ui.h"
 
 #include <array>
@@ -507,4 +509,252 @@ TEST_CASE("ui: the page's scale in the windows it is made for")
     // A finger's size holds on an iPad: a point of the layout is never less than a point of the screen.
     Page pad([](Ui&) {}, {2360, 1640, 2.0f, 0, 48, 0, 40});
     CHECK(pad.ui->unit() >= 2.0f);
+}
+
+TEST_CASE("ui: the lines of a long text")
+{
+    const auto lines = [](std::string_view text, float width)
+    {
+        std::vector<std::string> out;
+        TextLine line = firstLine(text, 17.0f, width);
+        out.emplace_back(text.substr(line.start, line.end - line.start));
+        while (!line.last)
+        {
+            const size_t next = line.next;
+            line = lineAfter(line, text, 17.0f, width);
+            CHECK(line.start == next);
+            out.emplace_back(text.substr(line.start, line.end - line.start));
+        }
+        CHECK(line.index + 1 == out.size());
+        return out;
+    };
+    using Lines = std::vector<std::string>;
+    CHECK(lines("", 500.0f) == Lines{""});
+    CHECK(lines("one", 500.0f) == Lines{"one"});
+    CHECK(lines("one\n", 500.0f) == Lines{"one", ""});
+    CHECK(lines("\n\none", 500.0f) == Lines{"", "", "one"});
+    CHECK(lines("one two", textWidth("one tw", 17.0f)) == Lines{"one", "two"});
+    CHECK(lines("onetwo", textWidth("onet", 17.0f) + 0.1f) == Lines{"onet", "wo"});
+}
+
+namespace
+{
+// A field of many lines in a box of 10 lines (260 points and the edges), a button under it.
+struct Writing
+{
+    std::vector<char> text = std::vector<char>(8400);
+    size_t length = 0;
+    int changes = 0;
+    int back = 0;
+    Page page;
+
+    explicit Writing(std::string_view first)
+        : page(
+              [this](Ui& ui)
+              {
+                  changes += ui.textArea("notes", {100, 100, 600, 280}, text, length, "Write") ? 1 : 0;
+                  ui.button("fly", {100, 420, 300, 48}, "FLY");
+                  back += ui.back() ? 1 : 0;
+              })
+    {
+        length = first.copy(text.data(), text.size());
+        page.send({});
+    }
+    std::string now() const
+    {
+        return {text.data(), length};
+    }
+    std::string copied()
+    {
+        page.send(Kind::Copy);
+        return std::string(page.ui->takeCopied());
+    }
+    void end(Kind kind, bool shift = false)
+    {
+        Input input;
+        input.kind = kind;
+        input.shift = shift;
+        page.send(input);
+    }
+};
+// The place of a line's letter in the field above, not scrolled.
+constexpr float kFirstX = 116.0f;
+float lineY(int line)
+{
+    return 110.0f + 26.0f * static_cast<float>(line) + 13.0f;
+}
+} // namespace
+
+TEST_CASE("ui: a text of many lines by the keys")
+{
+    Writing w("one two\nthree\n\nfour");
+    w.page.type("x");
+    CHECK(w.now() == "one two\nthree\n\nfour"); // not typed into yet
+    w.page.ui->focus("notes");
+    w.page.send({});
+    Box place;
+    float caret = 0.0f;
+    CHECK(w.page.ui->typing(place, caret));
+    CHECK(w.page.ui->typingLines());
+    CHECK(place.h < 40.0f); // the cursor's line
+    w.page.type("X");       // at the start, nothing was selected
+    CHECK(w.now() == "Xone two\nthree\n\nfour");
+    w.page.send(Kind::Erase);
+    // Down and up keep the column over a shorter line.
+    w.page.send(Kind::End);
+    w.page.go(Direction::Down);
+    w.page.go(Direction::Down);
+    w.page.go(Direction::Down);
+    w.page.type("!");
+    CHECK(w.now() == "one two\nthree\n\nfour!");
+    w.page.send(Kind::Home);
+    w.page.go(Direction::Up);
+    w.page.send(Kind::Press); // Enter
+    CHECK(w.now() == "one two\nthree\n\n\nfour!");
+    w.page.send(Kind::Erase);
+    w.page.send(Kind::Erase);
+    w.page.type(" and\r\na half\r");
+    CHECK(w.now() == "one two\nthree and\na half\n\nfour!");
+    // Selected over lines, copied, cut, put back.
+    w.page.send(Kind::SelectAll);
+    CHECK(w.copied() == w.now());
+    w.page.go(Direction::Left);
+    w.page.go(Direction::Down, true);
+    CHECK(w.copied() == "one two\n");
+    w.page.send(Kind::Cut);
+    CHECK(w.page.ui->takeCopied() == "one two\n");
+    CHECK(w.now() == "three and\na half\n\nfour!");
+    CHECK(w.copied().empty()); // nothing selected: the clipboard is left alone
+    // Up in the first line and down in the last stay in the text; Tab and Escape leave it.
+    w.page.go(Direction::Up);
+    w.page.go(Direction::Up);
+    CHECK(w.page.ui->focused("notes"));
+    w.page.send(Kind::Back);
+    CHECK(w.back == 0);
+    CHECK_FALSE(w.page.ui->typing(place, caret));
+    w.page.ui->focus("notes");
+    w.page.send({});
+    w.page.send(Kind::Next);
+    CHECK(w.page.ui->focused("fly"));
+}
+
+TEST_CASE("ui: a text of many lines by the mouse and a finger")
+{
+    Writing w("one two\nthree\n\nfour");
+    w.page.press(kFirstX + textWidth("on", 17.0f), lineY(0));
+    w.page.type("-");
+    CHECK(w.now() == "on-e two\nthree\n\nfour");
+    w.page.send(Kind::Erase);
+    w.page.point(Kind::Down, kFirstX + textWidth("one ", 17.0f), lineY(0));
+    w.page.point(Kind::Move, kFirstX + textWidth("thr", 17.0f), lineY(1));
+    w.page.point(Kind::Up, kFirstX + textWidth("thr", 17.0f), lineY(1));
+    CHECK(w.copied() == "two\nthr");
+    w.page.now += 1000;
+    for (int i = 0; i < 2; ++i) // twice: the word
+    {
+        w.page.press(kFirstX + textWidth("th", 17.0f), lineY(1));
+        w.page.now += 100;
+    }
+    CHECK(w.copied() == "three");
+    w.page.press(600, 370); // under the last line
+    w.page.type("!");
+    CHECK(w.now() == "one two\nthree\n\nfour!");
+
+    w.page.finger = true;
+    w.page.send(Kind::None);
+    w.page.point(Kind::Move, 0, 0); // now the row of buttons is above the text
+    constexpr float kRow = 46.0f;
+    w.page.now += 1000;
+    w.page.press(kFirstX + textWidth("one ", 17.0f), lineY(0) + kRow);
+    w.page.type("+");
+    CHECK(w.now() == "one +two\nthree\n\nfour!");
+    w.page.send(Kind::Erase);
+    // Held still: the word; moved on: the selection goes with it.
+    w.page.now += 1000;
+    w.page.point(Kind::Down, kFirstX + textWidth("t", 17.0f), lineY(1) + kRow);
+    CHECK(w.page.ui->moving());
+    w.page.now += 600;
+    w.page.send({});
+    CHECK(w.copied() == "three");
+    w.page.point(Kind::Move, kFirstX + textWidth("fo", 17.0f), lineY(3) + kRow);
+    w.page.point(Kind::Up, kFirstX + textWidth("fo", 17.0f), lineY(3) + kRow);
+    CHECK(w.copied() == "three\n\nfo");
+    // The buttons: ALL, COPY, CUT, PASTE, DONE in a row above the text.
+    const auto tool = [&](int i) { w.page.press(116.0f + 115.2f * static_cast<float>(i) + 40.0f, 130.0f); };
+    tool(2);
+    CHECK(w.page.ui->takeCopied() == "three\n\nfo");
+    CHECK(w.now() == "one two\nur!");
+    CHECK_FALSE(w.page.ui->takePaste());
+    tool(3);
+    CHECK(w.page.ui->takePaste());
+    CHECK_FALSE(w.page.ui->takePaste());
+    w.page.type("three\n\nfo");
+    CHECK(w.now() == "one two\nthree\n\nfour!");
+    tool(0);
+    tool(1);
+    CHECK(w.page.ui->takeCopied() == w.now());
+    Box place;
+    float caret = 0.0f;
+    CHECK(w.page.ui->typing(place, caret));
+    tool(4);
+    CHECK_FALSE(w.page.ui->typing(place, caret));
+}
+
+TEST_CASE("ui: a text of 8,000 letters")
+{
+    std::string text;
+    for (int i = 0; text.size() < 8000; ++i)
+    {
+        text += "Line " + std::to_string(i) +
+                " of the briefing, long enough to be broken at its words into two or more." + (i % 3 == 0 ? "\n" : " ");
+    }
+    text.resize(8000);
+    Writing w(text);
+    Box place;
+    float caret = 0.0f;
+    w.page.ui->focus("notes");
+    w.page.send({});
+    // Down through every line and back: the cursor always in the field, no letter changed.
+    size_t steps = 0;
+    for (const Direction way : {Direction::Down, Direction::Up})
+    {
+        for (int i = 0; i < 200; ++i, ++steps)
+        {
+            w.page.go(way);
+            REQUIRE(w.page.ui->typing(place, caret));
+            CHECK(place.y >= 100.0f * w.page.ui->unit());
+            CHECK(place.y + place.h <= 380.0f * w.page.ui->unit());
+        }
+    }
+    CHECK(w.now() == text);
+    CHECK(w.changes == 0);
+    w.page.send(Kind::SelectAll);
+    CHECK(w.copied() == text);
+    // A finger's drag scrolls and moves no cursor.
+    w.page.go(Direction::Left);
+    w.page.finger = true;
+    w.page.point(Kind::Down, 300, 300);
+    w.page.point(Kind::Move, 300, 280);
+    w.page.point(Kind::Move, 300, 150);
+    w.page.point(Kind::Up, 300, 150);
+    w.page.now += 5000;
+    w.page.send({});
+    w.page.type("#");
+    CHECK(w.now() == "#" + text);
+    // Typed into by a finger, the cursor stays in the window's upper half, above the system's keyboard, to the last
+    // line.
+    for (int i = 0; i < 200; ++i)
+    {
+        w.page.go(Direction::Down);
+        REQUIRE(w.page.ui->typing(place, caret));
+        CHECK(place.y + place.h <= 361.0f * w.page.ui->unit());
+    }
+    // Full: what does not fit is refused whole.
+    const std::string before = w.now();
+    w.page.type(std::string(500, 'x'));
+    CHECK(w.now() == before);
+    w.page.type(std::string(8400 - before.size(), 'x'));
+    CHECK(w.length == 8400);
+    w.page.type("y");
+    CHECK(w.length == 8400);
 }

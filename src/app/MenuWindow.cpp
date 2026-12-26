@@ -506,9 +506,8 @@ private:
     void setArea(const platform::Window& window, int32_t width, int32_t height)
     {
         const platform::WindowEdges edges = window.safeEdges();
-        ui_->setArea({static_cast<float>(width), static_cast<float>(height), window.displayScale(), edges.left,
-                      edges.top, edges.right, edges.bottom},
-                     menu::Menu::kLeast, menu::Menu::kUsual);
+        menu_->setArea(*ui_, {static_cast<float>(width), static_cast<float>(height), window.displayScale(), edges.left,
+                              edges.top, edges.right, edges.bottom});
     }
 
     LiveBackground::Room room() const
@@ -525,13 +524,20 @@ private:
     void feed(const Input& input)
     {
         ui_->begin(input, platform::milliseconds());
-        const menu::MenuAction action = menu_->build(*ui_);
+        const menu::MenuAction action = tried_.empty() ? menu_->build(*ui_) : tryText();
         ui_->end();
         if (action.what != menu::MenuAction::What::Nothing && action_.what == menu::MenuAction::What::Nothing)
         {
             action_ = action;
         }
         dirty_ = true;
+    }
+    // The long text of a script's `write`: the field alone, as the editor will have it.
+    menu::MenuAction tryText()
+    {
+        const ui::Box all{12.0f, 12.0f, ui_->width() - 24.0f, ui_->height() - 24.0f};
+        ui_->textArea("text", all, tried_, triedLength_, "Write here");
+        return {};
     }
     void feed(Input::Kind kind)
     {
@@ -641,7 +647,8 @@ private:
         {
             if (!window.textStarted() || !(place == fieldPlace_) || caret != fieldCaret_)
             {
-                window.startText({platform::TextKind::Line, place.x, place.y, place.w, place.h, caret});
+                window.startText({ui_->typingLines() ? platform::TextKind::Lines : platform::TextKind::Line, place.x,
+                                  place.y, place.w, place.h, caret});
                 fieldPlace_ = place;
                 fieldCaret_ = caret;
             }
@@ -654,6 +661,13 @@ private:
         if (!copied.empty())
         {
             platform::copyText(copied.data());
+        }
+        if (ui_->takePaste())
+        {
+            Input input;
+            input.kind = Input::Kind::Text;
+            input.text = platform::clipboardText();
+            feed(input);
         }
     }
 
@@ -1015,6 +1029,20 @@ private:
         case What::Pause:
             pausedTo_ = platform::milliseconds() + static_cast<uint64_t>(line.width);
             break;
+        case What::Write:
+        {
+            std::string text;
+            for (int i = 1; text.size() < 8000; ++i)
+            {
+                text += "Paragraph " + std::to_string(i) +
+                        ". The flight takes off at noon, climbs over the coast and turns north; the second pair keeps "
+                        "low until the river, then joins it above the bridge.\n";
+            }
+            triedLength_ = 8000;
+            tried_.assign(text.begin(), text.begin() + 8000);
+            tried_.resize(16000);
+            break;
+        }
         case What::Quit:
             return Shown::Ended;
         }
@@ -1039,9 +1067,8 @@ private:
             facts.settings = {false, true, false, false};
         }
         menu_->setFacts(facts);
-        ui_->setArea(
-            {static_cast<float>(line.width), static_cast<float>(line.height), line.scale, 0.0f, 0.0f, 0.0f, 0.0f},
-            menu::Menu::kLeast, menu::Menu::kUsual);
+        menu_->setArea(*ui_, {static_cast<float>(line.width), static_cast<float>(line.height), line.scale, 0.0f, 0.0f,
+                              0.0f, 0.0f});
         menu_->setLive(live_.shown(platform::milliseconds()));
         feed({});
         f.bindFramebuffer(gl::kFramebuffer, target.framebuffer);
@@ -1094,6 +1121,8 @@ private:
     ui::Box fieldPlace_;
     float fieldCaret_ = 0.0f;
 
+    std::vector<char> tried_;
+    size_t triedLength_ = 0;
     std::vector<MenuScriptLine> script_;
     size_t scriptAt_ = 0;
     std::string nextTrace_;

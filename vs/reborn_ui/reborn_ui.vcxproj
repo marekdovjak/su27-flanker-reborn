@@ -139,6 +139,8 @@
     <ClCompile Include="..\..\src\ui\Canvas.cpp" />
     <ClInclude Include="..\..\src\ui\GlyphAtlas.h" />
     <ClCompile Include="..\..\src\ui\GlyphAtlas.cpp" />
+    <ClInclude Include="..\..\src\ui\TextArea.h" />
+    <ClCompile Include="..\..\src\ui\TextArea.cpp" />
     <ClInclude Include="..\..\src\ui\Ui.h" />
     <ClCompile Include="..\..\src\ui\Ui.cpp" />
     <None Include="..\..\src\ui\CMakeLists.txt" />

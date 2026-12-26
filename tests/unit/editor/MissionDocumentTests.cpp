@@ -414,7 +414,7 @@ TEST_CASE("editor: moved; a drag is one command; the numbers' end")
     document.select({{group}, {unit}});
     CHECK(moveSelected(document, std::numeric_limits<int32_t>::max(), 0));
     CHECK(groupOf(*document.find(group)).route[3].x == std::numeric_limits<int32_t>::max());
-    CHECK(document.find(unit)->as<data::UnitRecord>().x == 100 + std::numeric_limits<int32_t>::max() - 3000);
+    CHECK(document.find(unit)->as<data::UnitRecord>().x == std::numeric_limits<int32_t>::max() - 2900);
 }
 
 TEST_CASE("editor: a route's points and its start")

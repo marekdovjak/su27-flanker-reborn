@@ -68,6 +68,11 @@ public:
     // The layout's least size and the usual one, in points (ui's setArea).
     static constexpr ui::Box kLeast{0.0f, 0.0f, 1000.0f, 680.0f};
     static constexpr ui::Box kUsual{0.0f, 0.0f, 1280.0f, 720.0f};
+    // On a phone, a touch screen lower than kPhoneHigh points: the pages laid out for it, in one column.
+    static constexpr ui::Box kPhone{0.0f, 0.0f, 760.0f, 405.0f};
+    static constexpr float kPhoneHigh = 500.0f;
+    // The area given to the elements, with the least size of the pages there.
+    void setArea(ui::Ui& ui, const ui::Area& area);
 
     // The list must live while the menu does.
     Menu(MissionList& list, const MenuFacts& facts);
@@ -168,7 +173,8 @@ private:
         // The entry's name, while the list is made anew.
         MissionPlace place = MissionPlace::Game;
         Words<MissionEntry::kMaxPath> path;
-        bool show = true; // brought into view at the next build
+        bool alone = false; // on a phone: the chosen entry's own page over the list
+        bool show = true;   // brought into view at the next build
     };
 
     // What tells the entry from another shown with the same title: its file's name, or its path; empty: no other.
@@ -178,6 +184,11 @@ private:
     MenuAction listPage(ui::Ui& ui, ListPage& page);
     // What is known of the entry chosen, and its buttons.
     MenuAction about(ui::Ui& ui, const ui::Box& box, const ListPage& page);
+    // The same on a phone, as a page of its own.
+    MenuAction alonePage(ui::Ui& ui, ListPage& page);
+    float edge() const;
+    float headTop() const;
+    float panelTop() const;
     MenuAction networkPage(ui::Ui& ui);
     MenuAction afterPage(ui::Ui& ui);
     MenuAction settingsPage(ui::Ui& ui);
@@ -214,6 +225,7 @@ private:
     size_t briefingLength_ = 0;
     std::array<char, data::kMaxBriefingText> briefing_{};
 
+    bool phone_ = false;
     bool telling_ = false;
     bool waiting_ = false;
     bool asked_ = false;      // the message is built the first time

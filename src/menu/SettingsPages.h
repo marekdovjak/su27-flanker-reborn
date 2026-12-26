@@ -49,7 +49,7 @@ public:
 
     // The tabs and the page of the one chosen under the row of the page's name; whether the game's folder is to be
     // chosen. `folder`: the one in use.
-    bool build(ui::Ui& ui, const SettingsFacts& facts, std::string_view folder);
+    bool build(ui::Ui& ui, const SettingsFacts& facts, std::string_view folder, bool phone = false);
 
 private:
     enum class Tab : uint8_t
@@ -72,7 +72,8 @@ private:
     data::ProgramSettings settings_;
     Tab tab_ = Tab::Picture;
     ui::Box panel_;
-    float y_ = 0.0f; // the next row's top
+    bool phone_ = false; // the rows closer
+    float y_ = 0.0f;     // the next row's top
     std::array<char, data::kCallsignSize - 1> callsign_{};
     size_t callsignLength_ = 0;
     std::array<std::string_view, kMostNames> changed_{};
