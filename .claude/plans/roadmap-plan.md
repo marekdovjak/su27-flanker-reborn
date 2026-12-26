@@ -1654,5 +1654,6 @@ then the last line's.
 - M8: Symbian: the native platform backend on the toolchain M0 chose; the E7 first, then the 808, N8 and X7 with
   touch; the budgets checked on the whole flight.
 - **Android, the tablet and the phone**: its own plan `android-plan.md`; the next step after M10, the controls on Symbian
-  and M9 (Marek, 2026-12-26). In the emulator first, then on Marek's tablet; no phone at hand. Not started.
+  and M9 (Marek, 2026-12-26). In the emulator first, then on Marek's tablet; no phone at hand. Steps 1 and 2 begun
+  2026-12-26, when the controls on Symbian were put aside; its step 3 waits for M10 in `main`.
 - The fixes of the original's simulation bugs as options; videos; help.
