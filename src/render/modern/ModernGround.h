@@ -36,18 +36,18 @@ namespace reborn::render::modern
 // What the ground did in the last picture.
 struct GroundReport
 {
-    uint32_t chunksKept = 0;     // the cache's chunks (absent ones included)
-    uint32_t chunksWanted = 0;   // around the camera
-    uint32_t chunksPending = 0;  // wanted and not built yet
-    uint32_t chunksDrawn = 0;    // drawn in some depth pass
-    uint32_t stepsBuilt = 0;     // the build's steps in this picture (a region's tile, a sub-block, an upload)
-    int64_t buildUs = -1;        // their CPU time by the clock given (setClock), µs; -1 without a clock
-    uint32_t chunksMade = 0;     // since the start
+    uint32_t chunksKept = 0;       // the cache's chunks (absent ones included)
+    uint32_t chunksWanted = 0;     // around the camera
+    uint32_t chunksPending = 0;    // wanted and not built yet
+    uint32_t chunksDrawn = 0;      // drawn in some depth pass
+    uint32_t stepsBuilt = 0;       // the build's steps in this picture (a region's tile, a sub-block, an upload)
+    int64_t buildUs = -1;          // their CPU time by the clock given (setClock), µs; -1 without a clock
+    uint32_t chunksMade = 0;       // since the start
     uint32_t contestedOrdered = 0; // the chunks whose contested faces' order changed with the eye
-    uint32_t dots = 0;           // the dots near the camera
-    uint32_t seaSquares = 0;      // the smooth look's sea past the map's last regions: the regions' squares
-    float reach = 0.0f;          // the sub-blocks' and the meshes' reach (metres): the haze's end in the smooth look
-    scene::GroundCounts counts{}; // the chunks made so far, added up
+    uint32_t dots = 0;             // the dots near the camera
+    uint32_t seaSquares = 0;       // the smooth look's sea past the map's last regions: the regions' squares
+    float reach = 0.0f;            // the sub-blocks' and the meshes' reach (metres): the haze's end in the smooth look
+    scene::GroundCounts counts{};  // the chunks made so far, added up
     // The horizon the ground's cut and haze were taken from: the view's camera the picture's camera was placed from
     // (the smooth motion's, as the backdrop's).
     SkyElevation horizon{};
@@ -77,6 +77,11 @@ public:
     void destroy();
 
     void setTables(const data::PictureTables& tables);
+    // The night's points as glowing lamps in the smooth look (render-modern.md "The night's lights").
+    void setLamps(bool on)
+    {
+        lampsOn_ = on;
+    }
     // The map's blocks (the flight's map library); null: no ground. Forgets every chunk.
     void setMapFiles(sim::MapFiles* files);
     // The ground's distance: the original's reach times this (1 to 64).
@@ -119,7 +124,8 @@ private:
     uint16_t cameraFlags(const scene::FrameSnapshot& snapshot) const;
 
     const std::array<data::GroundStyleRecord, data::kGroundStyles>* styleColours_ = nullptr;
-    const std::array<data::GroundStyleRecord, data::kGroundStyles>* palettesStyles_ = nullptr; // whose the texture holds
+    const std::array<data::GroundStyleRecord, data::kGroundStyles>* palettesStyles_ =
+        nullptr; // whose the texture holds
 
     struct Part
     {
@@ -177,6 +183,8 @@ private:
     uint8_t underFirstDot(const ModernCamera& camera, const scene::FrameSnapshot& snapshot, int32_t z, int32_t x);
     void takeHorizon(const ModernCamera& camera, const scene::ViewCamera& view, const scene::FrameSnapshot& snapshot);
     void setUniforms(const ModernCamera& camera, const scene::FrameSnapshot& snapshot, const DepthPass& pass);
+    // The picture's points are glowing lamps (at night, in the smooth look; never on the radar screen).
+    bool glowing(const scene::FrameSnapshot& snapshot) const;
     void attributes(gl::GLuint buffer);
 
     const gl::Functions* gl_ = nullptr;
@@ -187,6 +195,7 @@ private:
     std::optional<scene::TerrainBlocks> blocks_;
     uint32_t multiplier_ = 4;
     Look look_ = Look::Smooth;
+    bool lampsOn_ = false;
     GroundReport report_{};
     scene::GroundCounts made_{};
     uint32_t clock_ = 0; // the pictures prepared (a chunk's last use)
@@ -225,7 +234,7 @@ private:
     {
         gl::GLint matrix = -1, offset = -1, reach = -1, meshes = -1, flags = -1, styleDrawn = -1, farStyles = -1,
                   patternRows = -1, patternShare = -1, shades = -1, shadeBase = -1, sun = -1, light = -1, pixel = -1,
-                  horizon = -1, target = -1, hazeColour = -1, palette = -1, under = -1;
+                  horizon = -1, target = -1, hazeColour = -1, palette = -1, under = -1, lamps = -1;
     } u_;
 };
 

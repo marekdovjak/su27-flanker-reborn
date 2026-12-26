@@ -619,6 +619,18 @@ TEST_CASE("program settings: the limit of pictures a second, off or a number in 
     CHECK(settings.frameLimit == 0);
 }
 
+TEST_CASE("program settings: the night's lights on or off")
+{
+    CHECK(ProgramSettings{}.nightLights);
+    std::array<ProgramSettingsProblem, 1> problems{};
+    ProgramSettings settings;
+    CHECK(readProgramSettings("night-lights = off\n", settings, problems) == 0);
+    CHECK_FALSE(settings.nightLights);
+    CHECK(readProgramSettings("night-lights = bright\n", settings, problems) == 1);
+    CHECK(problems[0].reason == std::string_view("night-lights takes on or off"));
+    CHECK_FALSE(settings.nightLights);
+}
+
 TEST_CASE("program settings: a file of version 1 upgraded once, its old defaults made comments")
 {
     // Written by version 1 with every value: the then-defaults (smooth off among them) pinned, and the player's own.
@@ -976,6 +988,7 @@ TEST_CASE("program settings: every setting written into the defaults' file and r
         "object-detail = game",
         "smooth = interpolate",
         "look = flat",
+        "night-lights = off",
         "field-of-view = 65",
         "classic-size = whole",
         "mirrors = on",

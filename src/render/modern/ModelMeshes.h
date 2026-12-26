@@ -94,6 +94,15 @@ struct MeshFace
     uint8_t list = kMeshLists;
 };
 
+// A light point of a mesh, in the light points' list's order: its place (model units), its colour entry and the sides
+// whose face lists name it.
+struct MeshLamp
+{
+    Vec3 at{};
+    uint16_t entry = 0;
+    uint32_t sides = 0;
+};
+
 // A built mesh's description (its vertices and indices are handed to the GPU, not kept).
 struct ModelMesh
 {
@@ -109,6 +118,8 @@ struct ModelMesh
     uint16_t partCount = 0;
     uint32_t firstFace = 0; // its faces' triangles, by their numbers
     uint32_t faceCount = 0; // 0: none kept (the table full)
+    uint32_t firstLamp = 0; // its light points kept (as many as the list's, fewer with the table full)
+    uint32_t lampCount = 0;
     bool hasShadow = false;
     uint16_t shadowDistance = 0;
     float radius = 0.0f; // the farthest vertex from the model's origin (world units)
@@ -165,6 +176,7 @@ public:
     static constexpr size_t kMaxEntryTable = kMaxMeshes * 16;
     static constexpr size_t kMaxParts = 32768;
     static constexpr size_t kMaxFaces = 65536;
+    static constexpr size_t kMaxLamps = 2048; // SCE 1.5's models have 744 in all
     static constexpr size_t kScratchVertices = 32768; // 2 MB (the original's largest model has 1,404)
     static constexpr size_t kScratchIndices = 196608;
 
@@ -211,6 +223,11 @@ public:
         return parts_[mesh.firstPart + index];
     }
 
+    const MeshLamp& lamp(const ModelMesh& mesh, size_t index) const
+    {
+        return lamps_[mesh.firstLamp + index];
+    }
+
     // The triangles of a polygon of the mesh by its face's number.
     MeshFace face(const ModelMesh& mesh, size_t number) const
     {
@@ -239,6 +256,8 @@ private:
     size_t partCount_ = 0;
     std::array<MeshFace, kMaxFaces> faces_{};
     size_t faceCount_ = 0;
+    std::array<MeshLamp, kMaxLamps> lamps_{};
+    size_t lampCount_ = 0;
 
     // The scratch of one mesh (its vertices, its lists' indices) and of its faces while it is built: blocks of their
     // own on the heap, made at the first mesh, so no block is larger than a few MB (build.md "Traps": Symbian B).

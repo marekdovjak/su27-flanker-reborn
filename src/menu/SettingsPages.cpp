@@ -22,7 +22,7 @@ constexpr uint32_t kMostLimit = 240;
 // What each page's button puts back; the game's folder never.
 constexpr std::array<std::string_view, 7> kPictureNames{
     "renderer", "fullscreen", "ground-distance", "object-distance", "detail", "antialiasing", "field-of-view"};
-constexpr std::array<std::string_view, 1> kDrawingNames{"frame-limit"};
+constexpr std::array<std::string_view, 2> kDrawingNames{"night-lights", "frame-limit"};
 constexpr std::array<std::string_view, 2> kSoundNames{"sound", "sound-volume"};
 constexpr std::array<std::string_view, 5> kControlsNames{"touch", "gamepad", "joystick", "joystick-invert",
                                                          "outside-mouse"};
@@ -185,6 +185,7 @@ void SettingsPages::defaults()
         names = kPictureNames;
         break;
     case Tab::Drawing:
+        settings_.nightLights = usual.nightLights;
         settings_.frameLimit = usual.frameLimit;
         names = kDrawingNames;
         break;
@@ -281,6 +282,11 @@ void SettingsPages::picture(ui::Ui& ui, const SettingsFacts& facts)
 
 void SettingsPages::drawing(ui::Ui& ui)
 {
+    if (ui.toggle("night-lights", row(ui, "Night lights", "lamps that glow from far, and stars", 160.0f),
+                  settings_.nightLights))
+    {
+        changed("night-lights");
+    }
     // The right end is one step past the highest limit: none.
     constexpr float kRange = static_cast<float>(kMostLimit + 1 - kLeastLimit);
     const Box limit = row(ui, "Pictures a second", "fewer: less heat, a longer battery");

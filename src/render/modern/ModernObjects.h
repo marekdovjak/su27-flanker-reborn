@@ -124,6 +124,16 @@ struct MarkDraw
     uint8_t colour = 0; // a frame index
 };
 
+// A light point at night as a glowing one (ModernObjects::setLamps): its place, its glow's side in the target's pixels,
+// how much of its light arrives (0..1), its frame index.
+struct LampDraw
+{
+    Vec3 at{};
+    float size = 0.0f;
+    float share = 0.0f;
+    uint8_t colour = 0;
+};
+
 // The level of detail an object's model was given (the tests compare it with classic's).
 struct LevelChoice
 {
@@ -159,6 +169,7 @@ struct ObjectsReport
     uint32_t cellsRead = 0; // of them, read from the map into the cells' cache in this picture
     uint32_t trails = 0;    // trails drawn
     uint32_t puffs = 0;     // the smoke plumes' puffs drawn
+    uint32_t lamps = 0;     // the light points drawn as glowing ones
     uint32_t leftOut = 0;   // past the tables' room
 };
 
@@ -170,6 +181,10 @@ public:
     static constexpr size_t kMaxMarks = 16384;
     static constexpr size_t kMaxEntries = 131072;
     static constexpr size_t kMaxLevelChoices = 4096;
+    static constexpr size_t kMaxLamps = 16384;
+    // The glowing lamps of the cells' objects are drawn at least this far, times their kind's draw distance, whatever
+    // the objects' multiplier.
+    static constexpr uint32_t kLampDistance = 6;
     static constexpr size_t kMaxTrailVertices = 6 * 40 * 64 * 2; // every piece of 64 trails, and as many of smoke
     // A trail is drawn within this of the camera (world units: the original's, about 16 km) times the multiplier.
     static constexpr float kTrailReach = 524288.0f;
@@ -207,6 +222,9 @@ public:
     {
         look_ = look;
     }
+    // The night's light points as glowing ones in the smooth look (render-modern.md "The night's lights"); off: as the
+    // original's square dots. Turned on the first time it takes their list, a block of its own.
+    void setLamps(bool on);
     // The level choices recorded while building (the tests), at most kMaxLevelChoices; null: none.
     void recordLevels(bool on)
     {
@@ -252,6 +270,15 @@ public:
     {
         return {marks_.data(), markCount_};
     }
+    // Nothing of the picture's objects to draw.
+    bool empty() const
+    {
+        return drawCount_ == 0 && markCount_ == 0 && trailVertexCount_ == 0 && lampCount_ == 0;
+    }
+    std::span<const LampDraw> lamps() const
+    {
+        return {lamps_, lampCount_};
+    }
     std::span<const ShadeEntry> entries() const
     {
         return {entries_.data(), entryCount_};
@@ -294,6 +321,7 @@ private:
         uint32_t object = 0;
         bool shadows = false; // by day
         float ground = 0.0f;  // the ground's height under it, relative to the camera
+        float lamps = 1.0f;   // the share of its glowing lamps' light (none at their reach's end)
         float layers = 0.0f;  // the layers it is drawn over what lies under it
         bool flatten = false; // its draws flattened into a shadow
         uint32_t under = 0;   // a flat part's: ModelDraw's
@@ -333,12 +361,14 @@ private:
         uint16_t kind = 0;   // the low 9 bits
         int16_t heading = 0; // the entry's
         float reach = 0.0f;  // reachOf
+        bool lamps = false;  // light points in its farthest level
     };
     struct CellSlot
     {
         bool used = false;
         bool present = false; // the map has its sub-block
         bool cached = false;  // its objects in the pool (else walked from the map: the pool was full)
+        bool lamps = false;   // of them, some with lamps
         int32_t z = 0;
         int32_t x = 0;
         uint32_t first = 0;
@@ -351,10 +381,22 @@ private:
     // A cell's objects read from the map (its kept ones with a model), each given to `visit`.
     template <typename Visit>
     void readCell(int32_t bz, int32_t bx, const data::MapSubBlock& sub, Visit&& visit);
-    void cellObject(const ModernCamera& camera, const CellObject& object, float fullMultiplier,
+    // `lampsOnly`: the cell is past the objects' reach, only their glowing lamps are drawn.
+    void cellObject(const ModernCamera& camera, const CellObject& object, float fullMultiplier, bool lampsOnly,
                     std::span<const int16_t> stateWords = {});
     void changedCellObjects(const ModernCamera& camera, const scene::DrawnCell& cell, int64_t centreZ, int64_t centreX,
-                            float fullMultiplier);
+                            float fullMultiplier, bool lampsOnly);
+    bool lampsFar(int32_t mesh) const; // light points in the mesh's farthest level
+    // The picture's light points are glowing ones (at night, in the smooth look, not on the radar screen).
+    bool glowing() const
+    {
+        return lampsOn_ && night_ && look_ == Look::Smooth && screen_ == nullptr;
+    }
+    // A mesh's first `count` light points as glowing ones; `side` the side drawn (-1: every).
+    void addLamps(const ModelMesh& mesh, uint32_t count, const Frame& frame, int32_t side,
+                  const scene::ColourWords& colours, float share);
+    // The frame index of a light point's colour word.
+    uint8_t lightColour(uint16_t word, const scene::ColourWords& colours);
     void forgetCells();
     float reachOf(const data::ObjectKind& type, int32_t mesh) const;
     bool inView(const ModernCamera& camera, const Vec3& centre, float radius, float& depth) const;
@@ -417,6 +459,7 @@ private:
     uint16_t hiddenId_ = 0;
     const RadarScreenScene* screen_ = nullptr;
     bool recordLevels_ = false;
+    bool lampsOn_ = false;
 
     // The picture's.
     const scene::FrameSnapshot* snapshot_ = nullptr;
@@ -442,6 +485,8 @@ private:
     size_t coverCount_ = 0;
     std::array<MarkDraw, kMaxMarks> marks_{};
     size_t markCount_ = 0;
+    LampDraw* lamps_ = nullptr; // kMaxLamps of them
+    size_t lampCount_ = 0;
     std::array<ShadeEntry, kMaxEntries> entries_{};
     size_t entryCount_ = 0;
     size_t lastEntryFirst_ = 0; // the entries of the draw resolved last (a draw's equal ones share its range)

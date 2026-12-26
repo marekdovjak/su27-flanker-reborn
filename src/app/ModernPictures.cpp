@@ -21,6 +21,7 @@ void setUpModern(render::modern::ModernRenderer& modern, const FlightPictures& p
     modern.setLook(settings.look == data::LookSetting::Flat ? render::modern::Look::Flat
                                                             : render::modern::Look::Smooth);
     modern.setFieldOfView(settings.fieldOfView);
+    modern.setNightLights(settings.nightLights);
     modern.setMapFiles(pictures.mapFiles());
     modern.setGroundDistance(settings.groundDistance);
     modern.setOverlay(pictures.overlay(), pictures.overlayData());

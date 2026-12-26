@@ -17,6 +17,7 @@
 #include "render/modern/ObjectPainter.h"
 #include "render/modern/SkyBackdrop.h"
 #include "render/modern/SmoothMotion.h"
+#include "render/modern/Stars.h"
 #include "scene/InstrumentInputs.h"
 
 #include <array>
@@ -131,6 +132,14 @@ public:
     {
         objects_.setSettings(settings);
     }
+    // The night's lights (render-modern.md "The night's lights"), in the smooth look: the light points as glowing ones
+    // and the stars; off (the default): the original's square dots and no stars.
+    void setNightLights(bool on)
+    {
+        nightLights_ = on;
+        objects_.setLamps(on);
+        ground_.setLamps(on);
+    }
     const ModernObjects& objects() const
     {
         return objects_;
@@ -218,6 +227,7 @@ public:
 
 private:
     void drawBackdrop(const ModernCamera& camera, const scene::ViewCamera& view, const scene::FrameSnapshot& snapshot);
+    void drawStars(const ModernCamera& camera, const scene::FrameSnapshot& snapshot);
     void drawSun(const ModernCamera& camera, const scene::FrameSnapshot& snapshot);
     void drawOverlay(const ModernCamera* camera, const scene::FrameSnapshot& snapshot, int32_t width, int32_t height);
     // The rear-view mirrors (render-modern.md "The overlay"): before the overlay, none drawn yet and the samples of
@@ -273,6 +283,12 @@ private:
     gl::GLint backdropSize_ = -1;
     gl::GLuint backdropBuffer_ = 0;
     std::array<BackdropVertex, kMaxBackdropVertices> backdrop_{};
+
+    bool nightLights_ = false;
+    gl::GLuint starProgram_ = 0;
+    gl::GLint starProjection_ = -1;
+    gl::GLint starLook_ = -1;
+    gl::GLuint starBuffer_ = 0;
 
     // The mirrors' pictures and the program that shows them (a texture's rectangles in the target's pixels).
     std::array<gl::Target, scene::kCockpitMirrors> mirrorTargets_{};

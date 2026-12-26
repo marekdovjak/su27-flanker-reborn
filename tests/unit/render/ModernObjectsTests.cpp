@@ -5,7 +5,8 @@
 // 16-bit transform puts it, within its rounding), farther a mark, past its reach nothing; the colours resolved; the
 // shadow by day; a trail begun at its object as drawn (the smooth motion's pose too), the ring's places ahead left out;
 // the shades of every colour word within classic's ramp, the brightest at its top; a flat part's faces it is drawn
-// over; a part drawn smaller lit by the sun as classic's.
+// over; a part drawn smaller lit by the sun as classic's; the light points at night as glowing lamps.
+#include "render/modern/LampGlow.h"
 #include "render/modern/ModelMeshes.h"
 #include "render/modern/ModernCamera.h"
 #include "render/modern/ModernObjects.h"
@@ -95,14 +96,14 @@ size_t head(Bytes& b, uint16_t size)
 
 // The vertices of the sample (the model's units, x the nose, y up, z the right wing).
 constexpr std::array<std::array<int16_t, 3>, 21> kVertices = {{
-    {-200, -200, 0}, {200, -200, 0}, {200, 200, 0}, {-200, 200, 0}, // 0..3 a square facing -z
-    {-50, -50, 0},   {50, -50, 0},   {0, 50, 0},                     // 4..6 a triangle on it (a marking)
-    {0, 300, 0},     {0, 400, 0},                                    // 7, 8 a line's ends, the light points
-    {0, 500, 0},     {300, 500, 0},  {300, 500, 100},                // 9..14 an L in the plane y = 500
-    {100, 500, 100}, {100, 500, 300}, {0, 500, 300},
-    {0, -600, 0},    {0, kOne, 0},                                   // 15, 16 a smooth face's corner and its normal
-    {300, -600, 0},  {kOne, 0, 0},                                   // 17, 18
-    {0, -600, 300},  {0, 0, kOne},                                   // 19, 20
+    {-200, -200, 0}, {200, -200, 0},  {200, 200, 0},   {-200, 200, 0}, // 0..3 a square facing -z
+    {-50, -50, 0},   {50, -50, 0},    {0, 50, 0},                      // 4..6 a triangle on it (a marking)
+    {0, 300, 0},     {0, 400, 0},                                      // 7, 8 a line's ends, the light points
+    {0, 500, 0},     {300, 500, 0},   {300, 500, 100},                 // 9..14 an L in the plane y = 500
+    {100, 500, 100}, {100, 500, 300}, {0, 500, 300},   {0, -600, 0},
+    {0, kOne, 0},                  // 15, 16 a smooth face's corner and its normal
+    {300, -600, 0},  {kOne, 0, 0}, // 17, 18
+    {0, -600, 300},  {0, 0, kOne}, // 19, 20
 }};
 
 // The sample: faces 0 the square (front 0x0F03, no back), 1 the marking (patterned, its clear bits clear, an
@@ -439,6 +440,12 @@ TEST_CASE("modern objects: a model's mesh: its lists, levels, colour entries, de
     CHECK(meshes.entry(mesh, 1).use == modern::EntryUse::Flat);
     CHECK(meshes.entry(mesh, 7).word == 0x0003);
     CHECK(meshes.entry(mesh, 7).use == modern::EntryUse::Light);
+    // The light points again, for the glowing lamps: their places, the colour entry, every side's.
+    REQUIRE(mesh.lampCount == 2);
+    CHECK(meshes.lamp(mesh, 0).at.y == 300.0f);
+    CHECK(meshes.lamp(mesh, 1).at.y == 400.0f);
+    CHECK(meshes.lamp(mesh, 1).entry == 7);
+    CHECK(meshes.mesh(0).lampCount == 0);
     // The part: the nested model, among the model's faces and the shadow's.
     REQUIRE(mesh.partCount == 1);
     const modern::MeshPart& part = meshes.part(mesh, 0);
@@ -513,8 +520,8 @@ TEST_CASE("modern objects: an object's model at its level, its part posed, farth
     objects.setSettings(modern::ObjectSettings{1, 1, 3});
     objects.recordLevels(true);
 
-    // At 200 m (6400 units) by day (the camera's flags: the shadows 1, the sun's window 2): the model at its nearest level (its distance 200 - 50 = 150 within 500), the
-    // part, the shadow and the part's.
+    // At 200 m (6400 units) by day (the camera's flags: the shadows 1, the sun's window 2): the model at its nearest
+    // level (its distance 200 - 50 = 150 within 500), the part, the shadow and the part's.
     place(g.snapshot, 6400, 3);
     modern::ModernCamera camera = camera640(g.snapshot);
     objects.build(g.snapshot, camera);
@@ -617,6 +624,66 @@ TEST_CASE("modern objects: an object's model at its level, its part posed, farth
     objects.build(g.snapshot, big);
     CHECK(objects.sizeFactor() == 2.0f);
     CHECK_FALSE(objects.draws().empty());
+}
+
+TEST_CASE("modern objects: the light points at night as glowing lamps, in the smooth look and with the setting only")
+{
+    const SharedCase sharedCase;
+    Shared& g = shared();
+    modern::ModernObjects& objects = g.objects;
+    objects.setModels(&g.models, &g.meshes, &g.tables);
+    objects.setMap(nullptr);
+    objects.setSettings(modern::ObjectSettings{1, 1, 3});
+    constexpr int32_t kAway = 15000;
+    place(g.snapshot, kAway, 0); // at night (the camera's flags 0), the model at its nearest level
+    const modern::ModernCamera camera = camera640(g.snapshot);
+
+    // Off, as it begins: the original's dots.
+    objects.build(g.snapshot, camera);
+    CHECK(objects.lamps().empty());
+    REQUIRE(!objects.draws().empty());
+    CHECK(objects.draws()[0].pointSize == 1.0f);
+    const size_t models = objects.draws().size();
+
+    // On: the same models, their dots left out, two lamps where they were, half a radius up; as large as the least.
+    objects.setLamps(true);
+    objects.build(g.snapshot, camera);
+    CHECK(objects.draws().size() == models);
+    CHECK(objects.draws()[0].pointSize == 0.0f);
+    REQUIRE(objects.lamps().size() == 2);
+    CHECK(objects.report().lamps == 2);
+    const modern::LampRadii radii = modern::lampRadii(1.0f);
+    const float radius = radii.least; // 40 units at 15,000 are less
+    const float raised = 0.5f * radius * static_cast<float>(kAway) / camera.pixelsY;
+    for (size_t i = 0; i < 2; ++i)
+    {
+        const modern::LampDraw& lamp = objects.lamps()[i];
+        CHECK(closeTo(lamp.at.x, 0.0f, 0.01f));
+        CHECK(closeTo(lamp.at.y, 300.0f + 100.0f * static_cast<float>(i) + raised, 0.1f));
+        CHECK(closeTo(lamp.at.z, static_cast<float>(kAway), 0.01f));
+        CHECK(closeTo(lamp.size, 2.0f * radius, 0.001f));
+        CHECK(closeTo(lamp.share, modern::lampShare(static_cast<float>(kAway)), 0.0001f));
+        CHECK(lamp.colour == 10 + (3 | 0x10)); // the word 0x0003, as the dots'
+    }
+    // Near them larger, no more than the most.
+    place(g.snapshot, 1000, 0);
+    objects.build(g.snapshot, camera640(g.snapshot));
+    REQUIRE(objects.lamps().size() == 2);
+    CHECK(closeTo(objects.lamps()[0].size, 2.0f * radii.most, 0.001f));
+
+    // The far level has no light points: no lamps. By day none, and none in the flat look, which keeps the dots.
+    place(g.snapshot, 32000, 0);
+    objects.build(g.snapshot, camera640(g.snapshot));
+    CHECK(objects.lamps().empty());
+    place(g.snapshot, kAway, 3);
+    objects.build(g.snapshot, camera640(g.snapshot));
+    CHECK(objects.lamps().empty());
+    place(g.snapshot, kAway, 0);
+    objects.setLook(modern::Look::Flat);
+    objects.build(g.snapshot, camera640(g.snapshot));
+    CHECK(objects.lamps().empty());
+    REQUIRE(!objects.draws().empty());
+    CHECK(objects.draws()[0].pointSize == 1.0f);
 }
 
 namespace
@@ -892,7 +959,8 @@ constexpr int32_t kStepWay = 640; // world units a step
 
 // An object flying along x at kStepWay a step, at `clock` steps of it, and its trail as the simulation's ring has it in
 // the phase `phase` of its 4 steps: at an offset (-184, 0, 464) the places where the offset's point is a step after
-// each was last written (the newest a step ahead), without one where the object was. Each rounded down as the ring's are.
+// each was last written (the newest a step ahead), without one where the object was. Each rounded down as the ring's
+// are.
 void trailSnapshot(scene::FrameSnapshot& s, int32_t clock, int32_t phase, bool offset)
 {
     place(s, 6400, 3);

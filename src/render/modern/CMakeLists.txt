@@ -3,7 +3,7 @@
 # them with the app the parts that draw through GL (the ground's cache, the objects' painter, the overlay, the
 # renderer) (build.md "The libraries and their rules").
 set(sources
-  ModernCamera.h ModernCamera.cpp SkyBackdrop.h SkyBackdrop.cpp
+  ModernCamera.h ModernCamera.cpp SkyBackdrop.h SkyBackdrop.cpp Stars.h Stars.cpp LampGlow.h
   SmoothMotion.h SmoothMotion.cpp OverlayLayout.h OverlayLayout.cpp
   ModelMeshes.h ModelMeshes.cpp ModernObjects.h ModernObjects.cpp
 )

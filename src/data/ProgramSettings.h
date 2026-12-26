@@ -152,6 +152,7 @@ struct ProgramSettings
     int32_t objectDetail = 3;
     SmoothSetting smooth = SmoothSetting::Predict;
     LookSetting look = LookSetting::Smooth; // the modern picture's look
+    bool nightLights = true;                // its glowing lamps and its stars at night (the smooth look)
     uint32_t fieldOfView = 0;               // the modern picture's vertical field of view in degrees; 0 the original's
     ClassicSizeSetting classicSize = ClassicSizeSetting::Height; // classic flat's and classic smooth's size
     MirrorsSetting mirrors = MirrorsSetting::Game;               // the cockpit's rear-view mirrors, in every picture
