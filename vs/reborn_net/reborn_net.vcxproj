@@ -141,6 +141,8 @@
     <ClCompile Include="..\..\src\net\Transport.cpp" />
     <ClInclude Include="..\..\src\net\ObjectStates.h" />
     <ClCompile Include="..\..\src\net\ObjectStates.cpp" />
+    <ClInclude Include="..\..\src\net\GameSearch.h" />
+    <ClCompile Include="..\..\src\net\GameSearch.cpp" />
     <ClInclude Include="..\..\src\net\Session.h" />
     <ClCompile Include="..\..\src\net\Session.cpp" />
     <ClInclude Include="..\..\src\net\PlayersNews.h" />

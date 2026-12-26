@@ -33,6 +33,12 @@
     <ClCompile Include="..\..\src\net\ObjectStates.cpp">
       <Filter>src\net</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\net\GameSearch.h">
+      <Filter>src\net</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\net\GameSearch.cpp">
+      <Filter>src\net</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\net\Session.h">
       <Filter>src\net</Filter>
     </ClInclude>
