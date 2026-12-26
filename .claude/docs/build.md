@@ -40,7 +40,7 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
 - `cmake/DebugReports.cpp` — added to every program on Windows: a Debug build's runtime asserts to stderr, no dialog.
 - `third_party/` — SDL3 and doctest, pinned by version and SHA-256; their licences.
 - `src/core/CMakeLists.txt`, `src/data/CMakeLists.txt`, `src/sim/CMakeLists.txt`, `src/scene/CMakeLists.txt`,
-  `src/audio/CMakeLists.txt`, `src/render/gl/CMakeLists.txt`, `src/render/classic/CMakeLists.txt`, `src/render/touch/CMakeLists.txt`,
+  `src/audio/CMakeLists.txt`, `src/menu/CMakeLists.txt`, `src/render/gl/CMakeLists.txt`, `src/render/classic/CMakeLists.txt`, `src/render/touch/CMakeLists.txt`,
   `src/render/modern/CMakeLists.txt`, `src/platform/CMakeLists.txt`, `src/app/CMakeLists.txt` — each library's target.
 - `tests/` — the tests' targets (`tests/CMakeLists.txt`), the unit tests' main and the test of the compiler's
   settings (`tests/unit/`).

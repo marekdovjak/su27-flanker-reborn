@@ -17,6 +17,7 @@ add_executable(reborn
   Seconds.h Seconds.cpp
   Settings.h Settings.cpp
   Callsign.h Callsign.cpp
+  MissionFolders.h MissionFolders.cpp
   FrameTimesFile.h FrameTimesFile.cpp
   Reports.h Reports.cpp
   FlightAudio.h FlightAudio.cpp
@@ -29,7 +30,7 @@ add_executable(reborn
   Start.h Start.cpp
 )
 target_link_libraries(reborn PRIVATE
-  reborn::core reborn::data reborn::sim reborn::scene reborn::audio
+  reborn::core reborn::data reborn::sim reborn::scene reborn::audio reborn::menu
   reborn::render_gl reborn::render_classic reborn::render_modern reborn::render_touch
   reborn::platform
 )

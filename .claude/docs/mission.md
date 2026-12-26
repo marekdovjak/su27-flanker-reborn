@@ -24,11 +24,15 @@ effects and a track played step by step (`sim.md` "A track played", "The keys"),
 
 - `src/data/Mission.h`, `src/data/Mission.cpp` — the version, the extra head, the head, the title and briefing, the
   records and their file structs, `Mission` (open, the records' cursor) and its errors.
+- `src/data/MissionSummary.h`, `src/data/MissionSummary.cpp` — what a list shows of a file ("A mission's line in a
+  list"); `src/data/GameText.h`, `src/data/GameText.cpp` — the game's texts made UTF-8.
 - `src/data/TrackSteps.h`, `src/data/TrackSteps.cpp` — a track's step records, `TrackSteps` (open, the cursor) and
   where the track ends.
 - `src/data/TrackWriter.h`, `src/data/TrackWriter.cpp` — a track written as the original records one: the head of a
   mission flown, the step records ("Writing a track").
 - `tests/unit/data/TrackWriterTests.cpp` — the writer's head and every kind of step record read back; every platform.
+- `tests/unit/data/MissionSummaryTests.cpp` — a file's line and the texts, on files written by the test; every
+  platform.
 - `tests/unit/data/MissionTests.cpp` — files written by the test, whole and damaged; every platform.
 - `tests/unit/data/MissionGameTests.cpp` — the game's own files and the reference tracks (the desktop, with the game).
 
@@ -203,6 +207,22 @@ part in `sim.md` "A flight in a window". The original records a track only when 
 - **What a replay cannot give back**: the pilot's own state that the controls do not carry (the trims, the keyboard's
   pitch step: `sim.md` "A track played"), a look turned up or down alone (replayed sideways), the pause and the time's
   speed. The original's replay is the same.
+
+## A mission's line in a list
+
+`summariseMission` makes it of a file's bytes, which need not stay; the menu's list shows it (`menu.md`).
+
+- **The title and the briefing** are one byte a letter; read as Windows' Western code page and given in UTF-8. The
+  game's files are plain ASCII but for one byte of one briefing (`0x85`, the three dots there), so the code page is a
+  **guess** that fits it. A title is one line: control bytes are spaces, none at its ends.
+- **The time of day** is the head's clock within a day (`0x151800` steps of 1/16 s).
+- **The player** is the first flight group whose first pilot is 4 in a type he can fly (0, or one past the types'
+  table: `sim.md`): its side, type and number of aircraft. No such group: the head's side, nobody the player; the file
+  still counts as sound.
+- **A track's length** is its last record's step; a key in it may end the flight before.
+- **Damaged** is what `Mission::open` refuses, a track without step records, and a file whose records run past its end
+  before any player's group: the simulation would fly such a one as an empty world. Four missions of the game folder's
+  added ones are so (`HMASP`: `MISSION4`, `MISSION5`, `POWERUP`, `WARMUP`).
 
 ## The game's files
 

@@ -4,6 +4,7 @@
 // (.claude/docs/mission.md "Tests").
 #define _CRT_SECURE_NO_WARNINGS // std::fopen, as the other platforms have it
 #include "data/Mission.h"
+#include "data/MissionSummary.h"
 #include "data/Trace.h"
 #include "data/TrackSteps.h"
 
@@ -312,4 +313,49 @@ TEST_CASE("mission (game): the live flights' missions flown")
         }
         CHECK(groups >= 1);
     }
+}
+
+TEST_CASE("mission (game): the summary of every mission and track, the four damaged ones named")
+{
+    if (kGameDir == nullptr)
+    {
+        MESSAGE("REBORN_GAME_DIR not given: the game's missions are not read");
+        return;
+    }
+    size_t damaged = 0;
+    size_t untitled = 0;
+    size_t nobody = 0;
+    size_t missions = 0;
+    for (const std::filesystem::path& path : gameFiles(".MIS"))
+    {
+        INFO(path.string());
+        const std::optional<std::vector<uint8_t>> bytes = readFile(path);
+        REQUIRE(bytes.has_value());
+        const MissionSummary summary = summariseMission(*bytes, MissionFileKind::Mission);
+        const std::string name = upper(path.stem().string());
+        const bool known = upper(path.parent_path().filename().string()) == "HMASP" &&
+                           (name == "MISSION4" || name == "MISSION5" || name == "POWERUP" || name == "WARMUP");
+        CHECK(summary.sound() == !known);
+        CHECK((summary.state == MissionSummary::State::RecordsLost) == known);
+        damaged += known ? 1 : 0;
+        untitled += summary.title().empty() ? 1 : 0;
+        nobody += summary.sound() && summary.playerAircraft == 0 ? 1 : 0;
+        ++missions;
+    }
+    CHECK((damaged == 0 || damaged == 4)); // a folder without the added missions has none
+    size_t tracks = 0;
+    uint32_t longest = 0;
+    for (const std::filesystem::path& path : gameFiles(".TRK"))
+    {
+        INFO(path.string());
+        const std::optional<std::vector<uint8_t>> bytes = readFile(path);
+        REQUIRE(bytes.has_value());
+        const MissionSummary summary = summariseMission(*bytes, MissionFileKind::Track);
+        CHECK(summary.sound());
+        CHECK(summary.trackSteps > 0);
+        longest = summary.trackSteps > longest ? summary.trackSteps : longest;
+        ++tracks;
+    }
+    MESSAGE(missions, " missions: ", damaged, " damaged, ", untitled, " without a title, ", nobody,
+            " in which nobody is the player; ", tracks, " tracks, the longest ", longest / 16, " s");
 }

@@ -15,6 +15,8 @@ _Last updated: 2026-12-26_
   until M10's line does.
 - **3 done** (2026-12-26): typed text, the keys that edit it and the clipboard in `platform` (`platform.md` "Typed
   text"); the iPad's keyboard is tried in step 10.
+- **4 done** (2026-12-26): the menu's library with the list's data, the missions' and tracks' lines read in parts, the
+  search and the order (`menu.md`); shown from step 5.
 - The sketches are with the developer, not in the repository; nothing with a look is begun.
 
 ## What it is

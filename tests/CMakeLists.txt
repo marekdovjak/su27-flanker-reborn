@@ -36,7 +36,9 @@ add_executable(reborn_unit_tests
   unit/data/TraceCompareTests.cpp
   unit/data/MissionTests.cpp
   unit/data/TrackWriterTests.cpp
+  unit/data/MissionSummaryTests.cpp
   unit/data/MissionGameTests.cpp
+  unit/menu/MissionListTests.cpp
   unit/data/MapTests.cpp
   unit/data/MapGameTests.cpp
   unit/sim/GroundTests.cpp
@@ -170,7 +172,7 @@ if(REBORN_TRACES_DIR)
     APPEND PROPERTY
     COMPILE_DEFINITIONS "REBORN_TRACES_DIR_STRING=\"${REBORN_TRACES_DIR}\"")
 endif()
-target_link_libraries(reborn_unit_tests PRIVATE reborn::core reborn::data reborn::sim reborn::scene reborn::audio reborn::render_classic reborn::doctest)
+target_link_libraries(reborn_unit_tests PRIVATE reborn::core reborn::data reborn::sim reborn::scene reborn::audio reborn::menu reborn::render_classic reborn::doctest)
 # The modern renderer's parts without GL (its camera, the bands' slices, the smooth motion, the overlay's layout, its
 # meshes, its objects' poses; with the game every model built and the levels of detail against classic flat's at the
 # reference frames), on every platform.
@@ -824,7 +826,13 @@ if(REBORN_BUILD_APP)
     gl/GamepadTests.cpp
     # The settings written into the user's folder, by the application's own sources (app.md "The settings").
     gl/SettingsTests.cpp ${PROJECT_SOURCE_DIR}/src/app/Settings.cpp ${PROJECT_SOURCE_DIR}/src/app/Files.cpp
-    ${PROJECT_SOURCE_DIR}/src/app/Callsign.cpp)
+    ${PROJECT_SOURCE_DIR}/src/app/Callsign.cpp
+    # The missions' folders found and read for the menu's list (menu.md).
+    gl/MissionFoldersTests.cpp ${PROJECT_SOURCE_DIR}/src/app/MissionFolders.cpp)
+  if(REBORN_GAME_DIR)
+    set_source_files_properties(gl/MissionFoldersTests.cpp PROPERTIES
+      COMPILE_DEFINITIONS "REBORN_GAME_DIR_STRING=\"${REBORN_GAME_DIR}\"")
+  endif()
   if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     target_sources(reborn_gl_tests PRIVATE gl/TouchBarTests.mm)
     set_source_files_properties(gl/TouchBarTests.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc;-Wall;-Wextra")
@@ -832,6 +840,7 @@ if(REBORN_BUILD_APP)
   target_include_directories(reborn_gl_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/src)
   target_link_libraries(reborn_gl_tests PRIVATE reborn::render_modern reborn::render_classic reborn::render_touch
     reborn::render_gl
+    reborn::menu
     reborn::platform
     SDL3::SDL3-static # EventTests hands SDL events, GamepadTests a virtual gamepad
     reborn::doctest)
