@@ -126,6 +126,12 @@
     <ClCompile Include="..\..\src\app\MenuScript.cpp">
       <Filter>src\app</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\app\LiveBackground.h">
+      <Filter>src\app</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\app\LiveBackground.cpp">
+      <Filter>src\app</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\app\MenuWindow.h">
       <Filter>src\app</Filter>
     </ClInclude>
@@ -180,16 +186,10 @@
     <ClCompile Include="..\..\src\app\NetGame.cpp">
       <Filter>src\app</Filter>
     </ClCompile>
-    <ClInclude Include="..\..\src\app\NetMenu.h">
+    <ClInclude Include="..\..\src\app\LastHost.h">
       <Filter>src\app</Filter>
     </ClInclude>
-    <ClCompile Include="..\..\src\app\NetMenu.cpp">
-      <Filter>src\app</Filter>
-    </ClCompile>
-    <ClInclude Include="..\..\src\app\NetScreen.h">
-      <Filter>src\app</Filter>
-    </ClInclude>
-    <ClCompile Include="..\..\src\app\NetScreen.cpp">
+    <ClCompile Include="..\..\src\app\LastHost.cpp">
       <Filter>src\app</Filter>
     </ClCompile>
     <ClInclude Include="..\..\src\app\StartPlan.h">

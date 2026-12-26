@@ -184,18 +184,32 @@
     <ClCompile Include="..\..\tests\unit\data\PictureGameTests.cpp">
       <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
-    <ClCompile Include="..\..\tests\unit\data\FontTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\data\FontTests.cpp">
+      <ObjectFileName>$(IntDir)tests_unit_data\</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\data\FontGameTests.cpp">
       <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\data\TraceTests.cpp" />
     <ClCompile Include="..\..\tests\unit\data\TraceCompareTests.cpp" />
     <ClCompile Include="..\..\tests\unit\data\MissionTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\data\MissionWriterTests.cpp" />
     <ClCompile Include="..\..\tests\unit\data\TrackWriterTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\data\MissionSummaryTests.cpp" />
     <ClCompile Include="..\..\tests\unit\data\MissionGameTests.cpp">
       <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <PreprocessorDefinitions Condition="'$(RebornTracesDir)'!=''">REBORN_TRACES_DIR_STRING="$(RebornTracesDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\menu\MissionListTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\menu\MenuTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\menu\SettingsPagesTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\editor\MissionDocumentTests.cpp">
+      <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\ui\FontTests.cpp">
+      <ObjectFileName>$(IntDir)tests_unit_ui\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\ui\UiTests.cpp" />
     <ClCompile Include="..\..\tests\unit\data\MapTests.cpp" />
     <ClCompile Include="..\..\tests\unit\data\MapGameTests.cpp">
       <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
@@ -320,12 +334,9 @@
     <ClCompile Include="..\..\src\app\NumpadByAlt.cpp" />
     <ClInclude Include="..\..\src\app\Seconds.h" />
     <ClCompile Include="..\..\src\app\Seconds.cpp" />
-    <ClInclude Include="..\..\src\app\NetMenu.h" />
-    <ClCompile Include="..\..\src\app\NetMenu.cpp" />
     <ClCompile Include="..\..\tests\unit\app\StartPlanTests.cpp" />
     <ClCompile Include="..\..\tests\unit\app\NumpadByAltTests.cpp" />
     <ClCompile Include="..\..\tests\unit\app\SecondsTests.cpp" />
-    <ClCompile Include="..\..\tests\unit\app\NetMenuTests.cpp" />
     <ClCompile Include="..\..\tests\unit\core\X86CpuTests.cpp">
       <ExcludedFromBuild Condition="'$(Platform)'=='Win32'">true</ExcludedFromBuild>
     </ClCompile>
@@ -485,6 +496,12 @@
     <ProjectReference Include="..\reborn_data\reborn_data.vcxproj">
       <Project>{3BC272BF-6FCF-5FAD-9FC0-EE8AF8B1B614}</Project>
     </ProjectReference>
+    <ProjectReference Include="..\reborn_editor\reborn_editor.vcxproj">
+      <Project>{0595ED30-584F-5C08-AB30-1B5F63866FA7}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\reborn_menu\reborn_menu.vcxproj">
+      <Project>{D0AA7E2B-9BF6-5E5B-957F-B9515D9A6741}</Project>
+    </ProjectReference>
     <ProjectReference Include="..\reborn_net\reborn_net.vcxproj">
       <Project>{9FABD042-E16A-5478-A811-895286EFFDF5}</Project>
     </ProjectReference>
@@ -505,6 +522,9 @@
     </ProjectReference>
     <ProjectReference Include="..\reborn_sim\reborn_sim.vcxproj">
       <Project>{58E0A414-BC08-5C83-ACA7-57C1EAB8ED68}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\reborn_ui\reborn_ui.vcxproj">
+      <Project>{5E502113-2457-52B9-A93D-C646337CA97C}</Project>
     </ProjectReference>
     <ProjectReference Include="..\SDL3\SDL3.vcxproj" Condition="'$(Platform)'=='x64'">
       <Project>{36C3F9BD-B130-59EE-AA9D-4DF0C1362F2E}</Project>
