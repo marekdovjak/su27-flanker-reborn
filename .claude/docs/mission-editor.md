@@ -182,8 +182,12 @@ which FLY asks about ("A flight").
   the map moves nothing. A thing goes by the way of the pointer and does not jump under it. A whole drag is one step of
   the history.
 - **A tap** selects; several things in one place are asked about; a tap on nothing lets go.
+- **While points are added** (ADD POINTS) a tap on a point of the route chooses it, and a drag then moves it, as
+  otherwise; the next point comes after the one chosen. A tap on the airfield it began from, at the route's end, is the
+  landing there.
 - **Two fingers or the right button** hold the ground under them and zoom; the wheel zooms at the pointer. A second
-  finger takes back what the first had begun to drag.
+  finger takes back what the first had begun to drag; the program then cancels the first one's press, which the grab
+  outlives (until 2026-12-26 it ended it: two fingers did nothing on the iPad).
 - **The keys**: Ctrl (on a Mac Command) with Z, Y or Shift+Z, C, V, S, A. Everything is on the page too.
 
 ## The files

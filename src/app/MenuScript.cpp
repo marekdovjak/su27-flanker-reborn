@@ -15,9 +15,10 @@ namespace reborn::app
 bool readMenuScript(const std::string& path, std::vector<MenuScriptLine>& lines)
 {
     using What = MenuScriptLine::What;
-    constexpr std::array<std::pair<std::string_view, What>, 18> kWords{{{"wait", What::Wait},
+    constexpr std::array<std::pair<std::string_view, What>, 19> kWords{{{"wait", What::Wait},
                                                                         {"tap", What::Tap},
                                                                         {"finger", What::Finger},
+                                                                        {"pinch", What::Pinch},
                                                                         {"key", What::Key},
                                                                         {"type", What::Type},
                                                                         {"expect", What::Expect},
@@ -75,6 +76,10 @@ bool readMenuScript(const std::string& path, std::vector<MenuScriptLine>& lines)
                     line.width > 0 && line.height > 0 && line.scale > 0.0f && (by == "mouse" || by == "touch");
             line.touch = by == "touch";
             std::getline(rest, line.text);
+        }
+        else if (line.what == What::Pinch)
+        {
+            known = static_cast<bool>(std::istringstream(line.text) >> line.scale) && line.scale > 0.0f;
         }
         else if (line.what == What::Pause)
         {

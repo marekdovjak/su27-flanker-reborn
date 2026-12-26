@@ -19,6 +19,7 @@
 #include "render/ui/UiPainter.h"
 
 #include <array>
+#include <deque>
 #include <memory>
 #include <optional>
 #include <string_view>
@@ -890,6 +891,42 @@ private:
         }
     }
 
+    bool nextEvent(platform::Event& event)
+    {
+        if (made_.empty())
+        {
+            return platform::pollEvent(event);
+        }
+        event = made_.front();
+        made_.pop_front();
+        return true;
+    }
+
+    // Two fingers put on the editor's map, moved apart (or together) and lifted, by the way the system's own come.
+    void pinch(float times)
+    {
+        using Type = platform::EventType;
+        const auto add = [this](Type type, uint64_t finger, float away)
+        {
+            platform::Event event;
+            event.type = type;
+            event.finger = finger;
+            ui_->toPixels(ui_->width() * 0.4f + (finger == 1 ? -away : away), ui_->height() * 0.5f, event.x, event.y);
+            made_.push_back(event);
+        };
+        constexpr float kAway = 60.0f; // from the middle, in points
+        add(Type::FingerDown, 1, kAway);
+        add(Type::FingerDown, 2, kAway);
+        for (int step = 1; step <= 4; ++step)
+        {
+            const float away = kAway * (1.0f + (times - 1.0f) * static_cast<float>(step) / 4.0f);
+            add(Type::FingerMotion, 1, away);
+            add(Type::FingerMotion, 2, away);
+        }
+        add(Type::FingerUp, 2, kAway * times);
+        add(Type::FingerUp, 1, kAway * times);
+    }
+
     // False: the window was closed.
     bool readEvents(platform::Window& window)
     {
@@ -914,7 +951,7 @@ private:
             return input;
         };
         platform::Event event;
-        while (platform::pollEvent(event))
+        while (nextEvent(event))
         {
             if (editing_)
             {
@@ -1196,6 +1233,9 @@ private:
             }
             break;
         }
+        case What::Pinch:
+            pinch(line.scale);
+            break;
         case What::Tap:
         case What::Finger:
         {
@@ -1399,6 +1439,7 @@ private:
     std::vector<MenuScriptLine> script_;
     size_t scriptAt_ = 0;
     std::string nextTrace_;
+    std::deque<platform::Event> made_; // the script's fingers, taken as the system's own
     static constexpr uint64_t kUntilMost = 30000;
     uint64_t untilFrom_ = 0; // the script's `until` waits since
     uint64_t pausedTo_ = 0;  // the script's pause: drawn and moving as for a person meanwhile

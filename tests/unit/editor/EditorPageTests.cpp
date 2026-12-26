@@ -409,6 +409,7 @@ TEST_CASE("editor page: the map is moved by what is not selected; a second finge
     const double scale = e.page.camera().scale();
     e.page.beginGrab(500.0, 350.0);
     CHECK(e.document.save() == before);
+    e.point(Kind::Cancel, 500.0, 350.0, true); // as the program does for the first finger's press
     e.page.grab(560.0, 300.0, 2.0);
     e.page.endGrab();
     CHECK(e.page.camera().scale() == doctest::Approx(scale / 2.0));
@@ -624,6 +625,76 @@ TEST_CASE("editor page: a new mission: your flight from an airfield, its points,
         CHECK(group.route[0].kind == 0);
         e.tap("undo");
         CHECK(e.document.items().size() == 1);
+    }
+}
+
+TEST_CASE("editor page: while points are added one of them is chosen by a tap and moved by a drag")
+{
+    for (const bool touch : {false, true})
+    {
+        CAPTURE(touch);
+        Editor e(true, touch);
+        e.document.startNew();
+        e.page.opened("", false);
+        e.send({});
+        e.page.camera().look(28000.0, 20000.0, 170.0, hills);
+        const auto place = [&e](double north, double east, double& x, double& y)
+        {
+            e.page.camera().toPage({north, east, hills(north, east)}, x, y);
+            REQUIRE(e.page.overMap(x, y));
+        };
+        double x = 0.0;
+        double y = 0.0;
+        const auto at = [&](double north, double east)
+        {
+            place(north, east, x, y);
+            e.press(x, y);
+        };
+        e.tap("add-flight");
+        at(0.0, 0.0); // the airfield
+        at(20000.0, 5000.0);
+        at(30000.0, 30000.0);
+        at(15000.0, 40000.0);
+        REQUIRE(inHand(e).route.size() == 4);
+
+        // A tap on the second point: chosen, no other put on it.
+        at(20000.0, 5000.0);
+        CHECK(inHand(e).route.size() == 4);
+        CHECK(e.document.selection().front().point == 1);
+        // Dragged: the point goes, the map stays.
+        const double north = e.page.camera().north();
+        const double east = e.page.camera().east();
+        place(20000.0, 5000.0, x, y);
+        double toX = 0.0;
+        double toY = 0.0;
+        place(24000.0, 12000.0, toX, toY);
+        e.point(Kind::Down, x, y, touch);
+        e.point(Kind::Move, (x + toX) / 2.0, (y + toY) / 2.0, touch);
+        e.point(Kind::Move, toX, toY, touch);
+        e.point(Kind::Up, toX, toY, touch);
+        CHECK(e.page.camera().north() == north);
+        CHECK(e.page.camera().east() == east);
+        REQUIRE(inHand(e).route.size() == 4);
+        CHECK(std::abs(inHand(e).route[1].x - 24000 * 32) < 200 * 32);
+        CHECK(std::abs(inHand(e).route[1].z - 12000 * 32) < 200 * 32);
+        // Still adding: the next one comes after it.
+        CHECK(e.says("Tap the map to add points"));
+        at(27000.0, 20000.0);
+        REQUIRE(inHand(e).route.size() == 5);
+        CHECK(std::abs(inHand(e).route[2].x - 27000 * 32) < 200 * 32);
+        // A drag beside every point still moves the map.
+        place(45000.0, 10000.0, x, y);
+        e.point(Kind::Down, x, y, touch);
+        e.point(Kind::Move, x + 80.0, y, touch);
+        e.point(Kind::Up, x + 80.0, y, touch);
+        CHECK(e.page.camera().east() != east);
+        CHECK(inHand(e).route.size() == 5);
+        // The last point chosen, then the airfield it began from: the landing.
+        at(15000.0, 40000.0);
+        CHECK(e.document.selection().front().point == 4);
+        at(0.0, 0.0);
+        REQUIRE(inHand(e).route.size() == 6);
+        CHECK(inHand(e).route[5].kind == 2);
     }
 }
 
