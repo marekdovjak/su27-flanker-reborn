@@ -198,6 +198,8 @@
     <ClCompile Include="..\..\src\data\PictureTables.cpp" />
     <ClInclude Include="..\..\src\data\TimeOfDay.h" />
     <ClCompile Include="..\..\src\data\TimeOfDay.cpp" />
+    <ClInclude Include="..\..\src\data\EditorTables.h" />
+    <ClCompile Include="..\..\src\data\EditorTables.cpp" />
     <ClInclude Include="..\..\src\data\HudLayout.h" />
     <ClCompile Include="..\..\src\data\HudLayout.cpp" />
     <ClInclude Include="..\..\src\data\ViewTables.h" />

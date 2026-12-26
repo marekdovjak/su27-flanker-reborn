@@ -108,7 +108,7 @@ the file (the smaller of its virtual and raw sizes), otherwise nothing. No secti
 | the arctangent of 0 to 1 | `0x462658` | 257 unsigned 16-bit | `readTrigTables` |
 | the game's palette, its count for the nearest colour, the cockpit's kept colours | `0x47E380`, `0x462418`, `0x4632A0` | 236 RGB, a 32-bit count, 7 records (`pictures.md`) | `readGamePalette` |
 | the aircraft types | `0x4663E0` | 14 records of `0x63` bytes: kind (32 bits, `+0`), flags (`+4`; `0x100` the group's aircraft made together), name (`+8`), the AI's numbers (`+0x11`..`+0x53`, "The aircraft types' AI numbers"), the height on the ground (`+0x3B`), the AI's largest speeds (`+0x57`, an address), the stations' layout (`+0x5B`; its first 16 bits the count of stations, the model's stores' words: `scene.md` "The frame snapshot"), the pieces' kinds (`+0x5F`, an address) | `readSimTables` |
-| the airfields | `0x463708` | 6 addresses of records of `0x80` bytes: when the runway is free again (`+6`), the reference point (`+0xA`), the length to the touchdown (`+0x16`), the heading (`+0x1E`, 16 bits) | `readSimTables` |
+| the airfields | `0x463708` | 6 addresses of records of `0x80` bytes: when the runway is free again (`+6`), the reference point (`+0xA`), the length to the touchdown (`+0x16`), the heading (`+0x1E`, 16 bits, `0x4000` a turn, from x towards z: from north to the east) | `readSimTables` |
 | the sixth airfield of the files below `FM15` | `0x463608` | one such record | `readSimTables` |
 | the ground unit types | `0x468B90` | 30 records of `0x24` bytes: the kind (16 bits, `+0`), the name (`+2`), the class (`+0x12`, "The ground unit types"), the sensor's radar type (`+0x14`, an address), the weapon mounts (a count `+0x18`, an address `+0x1A`), the fire channels' radar types (a count `+0x1E`, an address `+0x20`) | `readGroundUnitTables` |
 | the radar types, the mount types | `0x467E48`, `0x4681C8` | 14 records of `0x40` bytes, 19 of `0x28` ("The ground unit types") | `readGroundUnitTables` |
@@ -228,7 +228,8 @@ mounts and 45 fire channels together (this program keeps at most 128 and 64).
 Of SCE 1.5's three early-warning radars two have the early-warning flag; the 76N6's sensor is the S-300's search
 radar's type, which has not (**read**: its contacts are not reported to its side).
 
-**A mount type** (`0x28` bytes): its reach (32 bits; bit 0 a gun, the rest the range), the weapon type's address (one of
+**A mount type** (`0x28` bytes): its reach (32 bits; bit 0 a gun, the rest the range in
+steps of 1,024 m: compared with the distance `>> 15`), the weapon type's address (one of
 the weapon types' slots: SCE 1.5's are its SAMs, category 4, and its guns, category 1), the rounds it holds, the steps
 at least between two launches (a gun's pause between bursts), the sines of the highest and the lowest elevation it
 fires at, the steps until a launcher that fired its last round is full again (32 bits each), its muzzle's length along

@@ -41,6 +41,8 @@ _Last updated: 2026-12-26_
   Left: the iPad and the iPhone in hand.
 - **10 done but for the trial** (2026-12-26): `Ui::textArea` (`ui.md` "Fields of text"), 8,000 letters in the simulators.
   Left: Marek types on the iPad (a script's `write`), then the decision about the elements.
+- **15 done but for the trial** (2026-12-26): the map (`render-map.md`), the page and the whole circle
+  (`mission-editor.md`). Left: Marek with the mouse and on the iPad; several things selected by a box.
 
 ## What it is
 

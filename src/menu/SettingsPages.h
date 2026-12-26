@@ -20,6 +20,7 @@ struct SettingsFacts
     bool touch = false;     // flown by fingers
     bool joystick = true;   // one can be connected
     bool gameFolder = true; // the game's folder can be chosen
+    bool editor = true;     // the mission editor is there
 };
 
 // The three levels of the detail; High is the default.

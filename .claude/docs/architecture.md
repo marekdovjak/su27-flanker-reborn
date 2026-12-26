@@ -58,11 +58,12 @@ A library depends only on those below it. `platform` knows nothing of the game; 
 | `render/modern` | 3D at full resolution, z-buffer, antialiasing, interpolation | `scene`, `render/gl` |
 | `render/touch` | the touch controls' shapes drawn over any renderer's picture (`touch.md`) | `scene`, `render/gl` |
 | `render/ui` | the shapes and letters of `ui` drawn (`ui.md`) | `ui`, `render/gl` |
+| `render/map` | the whole map's ground from above, for the editor (`render-map.md`) | `scene`, `render/gl` |
 | `render/gl` | a thin OpenGL / OpenGL ES layer: loader, shaders, textures, the platforms' differences | `platform` |
 | `platform` | window, GL context, input events, time, files and paths, sound output, the app's life cycle on phones. Backends: `sdl` (SDL3: Windows, macOS, iOS, Android), `symbian` (native) | - |
 | `ui` | the menu's and the editor's own elements (`ui.md`): buttons, lists, fields for the mouse, fingers, keys and a gamepad, their letters; they give shapes and know no GL | `core` |
 | `menu` | the start menu (`menu.md`): its pages, the settings' among them, the list of missions and recordings; portable, without a window, knows no editor | `core`, `data`, `ui` |
-| `editor` | the mission editor (`mission-editor.md`): the document, its history and commands, the checks, without a window; **planned** (M9): its map and panels | `core`, `data` (the panels later `ui`, `scene`) |
+| `editor` | the mission editor (`mission-editor.md`): the document, its history and commands, the checks, the map's camera, the page; no window, no GL, no simulation (the ground's heights are given to it) | `core`, `data`, `ui` |
 | `app` | the executable | all |
 
 ## The simulation and the picture
@@ -618,7 +619,7 @@ breakpoints, from the console; Carbide is not needed.
 CMakeLists.txt, CMakePresets.json, .clang-format
 cmake/              the libraries' rules, the check of the includes (build.md)
 src/core  src/data  src/sim  src/scene  src/audio
-src/render/gl  src/render/classic  src/render/modern  src/render/touch  src/render/ui
+src/render/gl  src/render/classic  src/render/modern  src/render/touch  src/render/ui  src/render/map
 src/platform/sdl  src/platform/symbian
 src/ui  src/menu  src/editor  src/app
 tests/unit  tests/data  tests/tracks

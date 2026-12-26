@@ -48,6 +48,9 @@
     <ClCompile Include="..\..\tests\gl\UiPainterTests.cpp">
       <Filter>tests\gl</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\tests\gl\MapGroundTests.cpp">
+      <Filter>tests\gl</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\tests\gl\GamepadTests.cpp">
       <Filter>tests\gl</Filter>
     </ClCompile>

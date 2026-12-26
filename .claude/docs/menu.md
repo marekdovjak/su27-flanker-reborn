@@ -5,7 +5,7 @@
 What a player sees before and after a flight: the missions and the recordings to choose from, the settings
 (`.claude/plans/m9-editor-plan.md`). A person's start (`app.md` "The start") comes into it once the game's folder is
 found, and every flight returns to it. Built: the first page, the missions, the recordings, a flight and what
-comes after it, the network game, the settings, the live background. **Planned**: the debriefing's screen.
+comes after it, the network game, the settings, the live background, the ways into the mission editor. **Planned**: the debriefing's screen.
 
 ## Scope
 
@@ -56,7 +56,7 @@ the elements and their letters (`ui.md`).
 opens no file and no window; a briefing it wants to show it asks for (`wantedBriefing`).
 
 - **The first page**: the green button leads straight into the aircraft and has the keys at once: CONTINUE with the
-  mission flown last, FIRST FLIGHT (`MISSION/T_FREEF.MIS`) when none was. Then MISSIONS, RECORDINGS, NETWORK GAME, SETTINGS, and QUIT where a
+  mission flown last, FIRST FLIGHT (`MISSION/T_FREEF.MIS`) when none was. Then MISSIONS, RECORDINGS, MISSION EDITOR, NETWORK GAME, SETTINGS, and QUIT where a
   program ends itself (not on the iPad and the iPhone). Escape does nothing here, so that nobody leaves the program by
   one Escape too many. What is not built yet has no button.
 - **The missions, the recordings**: the list at the left, the chosen one's briefing with FLY or PLAY at the right,
@@ -64,6 +64,10 @@ opens no file and no window; a briefing it wants to show it asks for (`wantedBri
   a line flies it at once; Enter in the search goes into the list. A recording has its file's name as a second line,
   since many are made of one mission; a mission has it when another shown has the same title (the path when the file's
   name is the same too). A damaged one says why and has no FLY.
+- **The editor** (`mission-editor.md`; not on a phone's page): MISSION EDITOR opens the work left there, else a new
+  mission; under FLY a mission has EDIT A COPY, the player's own EDIT too. After a flight from the editor the page has
+  FLY AGAIN and BACK TO THE EDITOR (also Escape), and the mission is not the one CONTINUE flies. The editor's page is
+  shown in the menu's window in place of the menu's (`MenuFacts::editor`; the library `menu` does not know it).
 - **The same line stays chosen** by the place and the path when the files are found again after a flight, or the
   order and the filter change.
 - **After a mission** (`MenuPage::After`; a recording played comes back to where it was started): FLY AGAIN, which has
@@ -140,7 +144,7 @@ at once. A setting that cannot be written says why.
 | Picture | `renderer`; `fullscreen`; the detail; `antialiasing`; `field-of-view` (its slider in degrees, at 47 the setting's `original`) |
 | Sound | `sound`; `sound-volume` in steps of 5 % |
 | Controls | `touch`; `gamepad`; `joystick` and `joystick-invert`, an axis each; `outside-mouse` |
-| Game | the game's folder; `callsign`; `record` |
+| Game | the game's folder; `callsign`; `record`; `editor-map` |
 
 - **The detail** is three levels of `ground-distance`, `object-distance` and `detail` together: low 4, 2, 2, medium 16,
   4, 4, high 64, 8, 8 (the defaults). Other numbers show as Custom and stay until a level is pressed. What the levels
@@ -191,6 +195,9 @@ the menu comes even with `--hidden-window` or `--frames` (which each flight then
   <path>`: the next folder asked for, without the system's dialog. `live <hh:mm>`: the live background at that time of
   day, whole at once (a script has the calm one otherwise). `renew`: everything
   of GL made anew, as after Android took the context. `quit`.
+- `editor <words>` with the editor open: `look <km north> <km east> <metres a point>`, `press <what> <n>` and `drag
+  <what> <n> <km north> <km east>`, what being `flight`, `unit` or `mark` in the file's order, `flight 1.3` its third
+  point after the start. `wait` waits for its map too.
 - `write`: a text of 8,000 letters in a field over the whole window (`ui.md` "Fields of text"), to be tried by hand with
   a long `pause` after it.
 

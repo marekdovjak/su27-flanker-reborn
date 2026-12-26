@@ -109,6 +109,11 @@ public:
     std::vector<uint8_t> save() const;
     // The file was written with these bytes: the document is unchanged from here.
     void saved(std::vector<uint8_t> bytes);
+    // Work left by a start that ended without asking: changed until it is saved.
+    void neverSaved()
+    {
+        fileAt_ = kNowhere;
+    }
     bool changed() const
     {
         return at_ != fileAt_;

@@ -132,6 +132,8 @@
     <ClCompile Include="..\..\src\app\MenuScript.cpp" />
     <ClInclude Include="..\..\src\app\LiveBackground.h" />
     <ClCompile Include="..\..\src\app\LiveBackground.cpp" />
+    <ClInclude Include="..\..\src\app\EditorWindow.h" />
+    <ClCompile Include="..\..\src\app\EditorWindow.cpp" />
     <ClInclude Include="..\..\src\app\MenuWindow.h" />
     <ClCompile Include="..\..\src\app\MenuWindow.cpp" />
     <ClInclude Include="..\..\src\app\FrameTimesFile.h" />
@@ -178,6 +180,9 @@
     <ProjectReference Include="..\reborn_data\reborn_data.vcxproj">
       <Project>{3BC272BF-6FCF-5FAD-9FC0-EE8AF8B1B614}</Project>
     </ProjectReference>
+    <ProjectReference Include="..\reborn_editor\reborn_editor.vcxproj">
+      <Project>{0595ED30-584F-5C08-AB30-1B5F63866FA7}</Project>
+    </ProjectReference>
     <ProjectReference Include="..\reborn_menu\reborn_menu.vcxproj">
       <Project>{D0AA7E2B-9BF6-5E5B-957F-B9515D9A6741}</Project>
     </ProjectReference>
@@ -192,6 +197,9 @@
     </ProjectReference>
     <ProjectReference Include="..\reborn_render_gl\reborn_render_gl.vcxproj">
       <Project>{5FB61B0E-8624-5A03-AE3E-7AA09BC15795}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\reborn_render_map\reborn_render_map.vcxproj">
+      <Project>{31D2AA62-3BFC-5DE5-8C85-C048B02E9192}</Project>
     </ProjectReference>
     <ProjectReference Include="..\reborn_render_modern\reborn_render_modern.vcxproj">
       <Project>{0CF80A0A-2048-58A5-AE68-21A766F80B52}</Project>

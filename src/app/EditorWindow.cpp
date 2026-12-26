@@ -1,0 +1,903 @@
+#include "app/EditorWindow.h"
+
+#include "app/Files.h"
+#include "app/Settings.h"
+#include "data/EditorTables.h"
+#include "data/FileLookup.h"
+#include "data/GameText.h"
+#include "data/GroundUnitTypes.h"
+#include "data/Library.h"
+#include "data/ObjectKinds.h"
+#include "data/Palette.h"
+#include "data/PictureTables.h"
+#include "data/SimTables.h"
+#include "data/TimeOfDay.h"
+#include "render/map/MapGround.h"
+#include "sim/Ground.h"
+#include "sim/TimeOfDay.h"
+
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <cmath>
+#include <functional>
+#include <map>
+#include <optional>
+#include <sstream>
+#include <thread>
+#include <vector>
+
+namespace reborn::app
+{
+
+namespace
+{
+constexpr double kUnits = 32.0; // of the world in a metre
+constexpr double kPi = 3.14159265358979323846;
+constexpr double kReachStep = 1024.0; // metres: a mount's reach is compared with the distance >> 15
+constexpr uint64_t kRestMs = 700;     // the work is written when nothing changed for so long
+
+constexpr uint16_t kScanCtrl = 0x1D;
+constexpr uint16_t kScanRightCtrl = platform::kScanCodeExtended | 0x1D;
+constexpr uint16_t kScanCommand = platform::kScanCodeExtended | 0x5B;
+constexpr uint16_t kScanRightCommand = platform::kScanCodeExtended | 0x5C;
+constexpr uint16_t kScanShift = 0x2A;
+constexpr uint16_t kScanRightShift = 0x36;
+
+void log(const std::string& text)
+{
+    platform::log(text.c_str());
+}
+
+std::string nameOf(const std::string& path)
+{
+    const size_t slash = path.find_last_of("/\\");
+    return slash == std::string::npos ? path : path.substr(slash + 1);
+}
+
+bool there(const std::string& path)
+{
+    platform::InputFile file;
+    return file.open(path.c_str());
+}
+
+// The map's blocks of MAP.LBB, each read once.
+class MapLibrary final : public sim::MapFiles
+{
+public:
+    std::vector<uint8_t> bytes;
+    data::Library library;
+
+    std::span<const uint8_t> mapFile(std::string_view name) override
+    {
+        const std::string key(name);
+        auto kept = files_.find(key);
+        if (kept == files_.end())
+        {
+            std::vector<uint8_t> file;
+            if (const std::optional<data::LibraryEntry> entry = library.find(name))
+            {
+                file.resize(entry->size);
+                if (library.read(*entry, file) != data::LibraryRead::Ok)
+                {
+                    file.clear();
+                }
+            }
+            kept = files_.emplace(key, std::move(file)).first;
+        }
+        return kept->second;
+    }
+
+private:
+    std::map<std::string, std::vector<uint8_t>> files_;
+};
+
+// All that is read of the game, by the thread.
+struct GameMap
+{
+    MapLibrary files;
+    std::unique_ptr<sim::Ground> ground;
+    render::map::MapMesh mesh;
+    editor::EditorFacts facts;
+    std::string problem; // why there is no ground; the editor goes on without it
+};
+
+// The day's colours at noon.
+data::GamePalette noonPalette(const std::string& folder, const std::vector<uint8_t>& fsim,
+                              const data::GamePalette& palette)
+{
+    std::vector<uint8_t> bytes;
+    std::string error;
+    data::Library library;
+    const std::optional<data::TimeOfDayTables> tables = data::readTimeOfDayTables(fsim);
+    const std::optional<data::TrigTableData> trig = data::readTrigTables(fsim);
+    if (!tables || !trig || !readWholeFile(pathIn(folder, data::kFsLibraryName), bytes, error) ||
+        library.open(bytes) != data::LibraryError::None)
+    {
+        return palette;
+    }
+    std::array<data::TimeKeyRecord, data::kTimeKeys> keys{};
+    for (size_t i = 0; i < keys.size(); ++i)
+    {
+        const std::optional<data::LibraryEntry> entry = library.find(data::timeKeyName(tables->keys[i]));
+        std::vector<uint8_t> file(entry ? entry->size : 0);
+        if (!entry || library.read(*entry, file) != data::LibraryRead::Ok)
+        {
+            return palette;
+        }
+        const std::optional<data::TimeKeyRecord> key = data::readTimeKey(file);
+        if (!key)
+        {
+            return palette;
+        }
+        keys[i] = *key;
+    }
+    return sim::paletteAt(palette, *tables, keys.data(), *trig, sim::kNoonSteps);
+}
+
+std::string plainName(std::string_view name)
+{
+    std::string text(name.size() * 3 + 1, '\0');
+    text.resize(data::gameTextToUtf8(name, data::GameTextLines::One, text));
+    return text;
+}
+
+// Which of the object kinds are ships (the bit the original's view F8 asks an object for).
+struct ShipKinds
+{
+    data::ObjectKindTable kinds{};
+    bool ship(int32_t kind) const
+    {
+        constexpr uint16_t kShip = 0x200;
+        return kind > 0 && static_cast<size_t>(kind) < kinds.size() &&
+               (kinds[static_cast<size_t>(kind)].flags & kShip) != 0;
+    }
+};
+
+std::unique_ptr<ShipKinds> readShipKinds(const std::string& folder)
+{
+    // The models themselves are not asked for.
+    class EveryShape final : public data::ShapeLookup
+    {
+    public:
+        Result find(std::string_view, uint8_t& byte7) override
+        {
+            byte7 = 0;
+            return Result::Found;
+        }
+    };
+    auto ships = std::make_unique<ShipKinds>();
+    std::vector<uint8_t> bytes;
+    std::string error;
+    data::Library library;
+    if (!readWholeFile(pathIn(folder, data::kShapeLibraryName), bytes, error) ||
+        library.open(bytes) != data::LibraryError::None)
+    {
+        return ships;
+    }
+    const std::optional<data::LibraryEntry> entry = library.find(data::kShapeListName);
+    std::vector<uint8_t> list(entry ? entry->size : 0);
+    EveryShape every;
+    if (entry && library.read(*entry, list) == data::LibraryRead::Ok)
+    {
+        data::readObjectKinds(list, every, ships->kinds);
+    }
+    return ships;
+}
+
+editor::EditorFacts readFacts(const std::string& folder, const std::vector<uint8_t>& fsim)
+{
+    editor::EditorFacts facts;
+    const std::unique_ptr<ShipKinds> ships = readShipKinds(folder);
+    std::vector<uint8_t> exe;
+    std::string error;
+    if (readWholeFile(pathIn(folder, "SU27.EXE"), exe, error))
+    {
+        if (const std::optional<data::EditorAircraftTable> aircraft = data::readEditorAircraft(exe))
+        {
+            for (const data::EditorAircraft& type : *aircraft)
+            {
+                facts.aircraft.emplace_back(type.nameText());
+            }
+        }
+    }
+    if (const std::optional<data::GroundUnitTables> units = data::readGroundUnitTables(fsim))
+    {
+        for (const data::GroundUnitTypeData& type : units->types)
+        {
+            editor::UnitKindFacts fact;
+            fact.name = plainName(type.nameText());
+            for (size_t i = 0; i < type.mountCount; ++i)
+            {
+                const data::UnitMountData& mount = units->mounts[type.firstMount + i];
+                const int32_t steps = units->mountTypes[mount.mountType].reach & ~data::kMountGun;
+                fact.reach = std::max(fact.reach, steps * kReachStep);
+            }
+            const uint32_t kind = type.classFlags & 0xFU;
+            fact.sign = ships->ship(type.kind)   ? editor::UnitSign::Ship
+                        : kind >= 4 && kind <= 7 ? editor::UnitSign::Radar
+                                                 : editor::UnitSign::AirDefence;
+            facts.units.push_back(std::move(fact));
+        }
+    }
+    if (const std::optional<data::SimTables> tables = data::readSimTables(fsim))
+    {
+        for (const data::AirfieldData& field : tables->airfields)
+        {
+            editor::AirfieldFacts fact;
+            fact.north = field.position.x / kUnits;
+            fact.east = field.position.z / kUnits;
+            fact.half = field.length / kUnits;
+            fact.course = field.heading * kPi / 8192.0; // the other way round than an object's: along (cos, sin)
+            facts.airfields.push_back(fact);
+        }
+    }
+    return facts;
+}
+
+void readGameMap(const std::string& folder, GameMap& map)
+{
+    std::vector<uint8_t> fsim;
+    if (!readWholeFile(pathIn(folder, "FSIM.LBB"), fsim, map.problem))
+    {
+        return;
+    }
+    map.facts = readFacts(folder, fsim);
+    const std::optional<data::GamePalette> palette = data::readGamePalette(fsim);
+    const std::optional<data::PictureTables> tables = data::readPictureTables(fsim);
+    if (!palette || !tables)
+    {
+        map.problem = "the ground's colours are not where SCE 1.5 has them";
+        return;
+    }
+    if (!readWholeFile(pathIn(folder, data::kMapLibraryName), map.files.bytes, map.problem))
+    {
+        return;
+    }
+    if (const data::LibraryError opened = map.files.library.open(map.files.bytes); opened != data::LibraryError::None)
+    {
+        map.problem = std::string(data::libraryErrorText(opened));
+        return;
+    }
+    map.mesh = render::map::makeMapMesh(map.files, *tables, noonPalette(folder, fsim, *palette).framePalette());
+    map.ground = std::make_unique<sim::Ground>(map.files);
+}
+} // namespace
+
+struct EditorWindow::Parts
+{
+    Options options;
+    MissionFolders folders;
+    std::unique_ptr<GameMap> loading; // the thread's until `loaded`
+    std::unique_ptr<GameMap> map;
+    std::thread thread;
+    std::atomic<bool> loaded{false};
+
+    render::map::MapGround ground;
+    const render::gl::Functions* gl = nullptr; // whose the ground is
+    bool groundFailed = false;
+
+    editor::MissionDocument document;
+    editor::EditorPage page{document};
+    Asks asks = Asks::Nothing;
+    std::string flightFile;
+
+    // The work not saved: written when what save() gives has rested.
+    std::vector<uint8_t> workBytes;
+    uint64_t changedAt = 0;
+    uint64_t lookedAt = 0;
+    bool workDue = false;
+    bool workKept = false;
+
+    bool ctrl = false;
+    bool shift = false;
+    std::map<uint64_t, std::array<double, 2>> fingers; // on the page, by the finger
+    std::array<uint64_t, 2> pinch{};
+    double pinchFrom = 0.0;
+    bool pinching = false;
+    bool pinched = false; // until every finger is up nothing else begins
+    bool rightHeld = false;
+
+    std::string workPath(const char* name) const
+    {
+        return pathIn(pathIn(folders.player, "editor"), name);
+    }
+    bool makeEditorFolder() const
+    {
+        return !folders.player.empty() && platform::makeFolder(pathIn(folders.player, "editor").c_str());
+    }
+};
+
+EditorWindow::EditorWindow(const Options& options, const MissionFolders& folders) : parts_(std::make_unique<Parts>())
+{
+    Parts& p = *parts_;
+    p.options = options;
+    p.folders = folders;
+    p.loading = std::make_unique<GameMap>();
+    p.page.camera().setPerspective(loadFileSettings(options).mapPerspective, p.page.ground());
+    p.thread = std::thread(
+        [&p]
+        {
+            readGameMap(p.folders.game, *p.loading);
+            p.loaded = true;
+        });
+}
+
+EditorWindow::~EditorWindow()
+{
+    if (parts_->thread.joinable())
+    {
+        parts_->thread.join();
+    }
+    dropGl();
+}
+
+bool EditorWindow::ready() const
+{
+    return parts_->map != nullptr;
+}
+
+// ---- the files
+
+bool EditorWindow::hasLeftWork(const MissionFolders& folders)
+{
+    return !folders.player.empty() && there(pathIn(pathIn(folders.player, "editor"), "unsaved.mis"));
+}
+
+void EditorWindow::openNew()
+{
+    parts_->document.startNew();
+    parts_->page.opened("", false);
+    parts_->workBytes = parts_->document.save();
+}
+
+bool EditorWindow::open(const std::string& path, bool own, std::string& error)
+{
+    std::vector<uint8_t> bytes;
+    if (!readWholeFile(path, bytes, error))
+    {
+        return false;
+    }
+    const data::MissionError opened = parts_->document.open(bytes);
+    if (opened != data::MissionError::None)
+    {
+        error = path + ": " + std::string(data::missionErrorText(opened));
+        return false;
+    }
+    parts_->page.opened(nameOf(path), own);
+    parts_->workBytes = parts_->document.save();
+    log("The editor: " + path);
+    return true;
+}
+
+bool EditorWindow::openLeftWork(std::string& error)
+{
+    // Two lines: the mission's file, and whether it is the player's own.
+    std::vector<uint8_t> about;
+    std::string unread;
+    if (!open(parts_->workPath("unsaved.mis"), false, error))
+    {
+        return false;
+    }
+    std::string file;
+    bool own = false;
+    if (readWholeFile(parts_->workPath("unsaved.txt"), about, unread))
+    {
+        std::istringstream lines(std::string(about.begin(), about.end()));
+        std::string kind;
+        std::getline(lines, file);
+        std::getline(lines, kind);
+        own = kind == "own" && !file.empty();
+    }
+    parts_->page.opened(file, own);
+    // It counts as changed until it is saved: what is in the player's folder is not this.
+    parts_->document.neverSaved();
+    parts_->workKept = true;
+    return true;
+}
+
+void EditorWindow::tell(std::string_view title, std::string_view text)
+{
+    parts_->page.tell(title, text);
+}
+
+void EditorWindow::tellLeftWork()
+{
+    tell("There is work you did not save",
+         title() + " was being edited when the program ended. Save it or leave it, then open the other mission.");
+}
+
+void EditorWindow::keepWork()
+{
+    Parts& p = *parts_;
+    p.workBytes = p.document.save();
+    p.workDue = false;
+    if (p.document.readOnly() || !p.document.changed())
+    {
+        if (p.workKept && !p.document.changed())
+        {
+            dropWork();
+        }
+        return;
+    }
+    const std::string about = p.page.file() + "\n" + (p.page.own() ? "own" : "copy") + "\n";
+    std::string error;
+    const std::string part = p.workPath("unsaved.new");
+    if (!p.makeEditorFolder() || !writeWholeFile(part, p.workBytes, error) ||
+        !platform::renameFile(part.c_str(), p.workPath("unsaved.mis").c_str()) ||
+        !writeWholeFile(p.workPath("unsaved.txt"), {reinterpret_cast<const uint8_t*>(about.data()), about.size()},
+                        error))
+    {
+        log("The editor's work is not kept: " + (error.empty() ? std::string(platform::lastError()) : error));
+        return;
+    }
+    p.workKept = true;
+}
+
+void EditorWindow::dropWork()
+{
+    for (const char* name : {"unsaved.mis", "unsaved.txt"})
+    {
+        const std::string path = parts_->workPath(name);
+        if (there(path))
+        {
+            platform::removeFile(path.c_str());
+        }
+    }
+    parts_->workKept = false;
+}
+
+void EditorWindow::save(const editor::EditorAction& action)
+{
+    Parts& p = *parts_;
+    const bool leaves = action.what == editor::EditorAction::What::SaveLeave;
+    const std::string folder = pathIn(p.folders.player, "missions");
+    if (p.folders.player.empty() || !platform::makeFolder(folder.c_str()))
+    {
+        p.page.tell("The mission was not saved", folder + "\n\n" + platform::lastError());
+        return;
+    }
+    const std::string path = pathIn(folder, action.name);
+    if (!action.replace && there(path))
+    {
+        p.page.askReplace(action.name, leaves);
+        return;
+    }
+    // Written beside it first: a full disk leaves the old one whole.
+    std::vector<uint8_t> bytes = p.document.save();
+    std::string error;
+    const std::string part = path + ".new";
+    if (!writeWholeFile(part, bytes, error) || !platform::renameFile(part.c_str(), path.c_str()))
+    {
+        error = error.empty() ? path + "\n\n" + platform::lastError() : error;
+        log("The mission was not saved: " + error);
+        p.page.tell("The mission was not saved", error);
+        return;
+    }
+    log("Saved " + path);
+    p.document.saved(std::move(bytes));
+    p.page.savedAs(action.name);
+    dropWork();
+    if (leaves)
+    {
+        p.asks = Asks::Leave;
+    }
+}
+
+void EditorWindow::writeFlight()
+{
+    Parts& p = *parts_;
+    std::string name = p.page.file().empty() ? "MISSION.MIS" : p.page.file();
+    const std::string folder = p.workPath("flight");
+    p.flightFile = pathIn(folder, name);
+    std::string error;
+    if (!p.makeEditorFolder() || !platform::makeFolder(folder.c_str()) ||
+        !writeWholeFile(p.flightFile, p.document.save(), error))
+    {
+        p.page.tell("The mission cannot be flown", error.empty() ? folder + "\n\n" + platform::lastError() : error);
+        return;
+    }
+    keepWork();
+    p.asks = Asks::Fly;
+}
+
+void EditorWindow::act(const editor::EditorAction& action)
+{
+    using What = editor::EditorAction::What;
+    Parts& p = *parts_;
+    switch (action.what)
+    {
+    case What::Nothing:
+        break;
+    case What::Leave:
+        dropWork();
+        p.asks = Asks::Leave;
+        break;
+    case What::Save:
+    case What::SaveLeave:
+        save(action);
+        break;
+    case What::Fly:
+        writeFlight();
+        break;
+    case What::MapView:
+    {
+        data::ProgramSettings settings = loadFileSettings(p.options);
+        settings.mapPerspective = p.page.camera().perspective();
+        std::string error;
+        if (!keepSettings(p.options, settings, {"editor-map"}, error))
+        {
+            log("The settings are not kept: " + error);
+        }
+        break;
+    }
+    }
+}
+
+EditorWindow::Asks EditorWindow::takeAsks()
+{
+    const Asks asks = parts_->asks;
+    parts_->asks = Asks::Nothing;
+    return asks;
+}
+
+const std::string& EditorWindow::flightFile() const
+{
+    return parts_->flightFile;
+}
+
+std::string EditorWindow::title() const
+{
+    const std::string title = plainName(parts_->document.title());
+    return !title.empty() ? title : parts_->page.file().empty() ? "New mission" : parts_->page.file();
+}
+
+// ---- the page and the picture
+
+void EditorWindow::setArea(ui::Ui& ui, const ui::Area& area) const
+{
+    ui.setArea(area, editor::EditorPage::kLeast, editor::EditorPage::kUsual);
+}
+
+void EditorWindow::build(ui::Ui& ui, bool touch)
+{
+    parts_->page.setTouch(touch);
+    act(parts_->page.build(ui));
+}
+
+bool EditorWindow::refresh(uint64_t now)
+{
+    Parts& p = *parts_;
+    bool fresh = false;
+    if (p.map == nullptr && p.loaded)
+    {
+        p.thread.join();
+        p.map = std::move(p.loading);
+        if (!p.map->problem.empty())
+        {
+            log("The editor's map has no ground: " + p.map->problem);
+        }
+        p.page.setFacts(p.map->facts);
+        editor::MapBounds bounds;
+        if (!p.map->mesh.parts.empty())
+        {
+            bounds = {static_cast<double>(p.map->mesh.south), static_cast<double>(p.map->mesh.north),
+                      static_cast<double>(p.map->mesh.west), static_cast<double>(p.map->mesh.east),
+                      static_cast<double>(p.map->mesh.highest)};
+        }
+        sim::Ground* const ground = p.map->ground.get();
+        p.page.setGround(
+            [ground](double north, double east)
+            {
+                if (ground == nullptr || std::abs(north) > 6.0e7 || std::abs(east) > 6.0e7)
+                {
+                    return 0.0;
+                }
+                return ground
+                           ->height(static_cast<int32_t>(std::lround(east * kUnits)),
+                                    static_cast<int32_t>(std::lround(north * kUnits)))
+                           .height /
+                       kUnits;
+            },
+            bounds);
+        fresh = true;
+    }
+    if (!p.page.busy() && now - p.lookedAt >= 200)
+    {
+        p.lookedAt = now;
+        std::vector<uint8_t> bytes = p.document.save();
+        if (bytes != p.workBytes)
+        {
+            p.workBytes = std::move(bytes);
+            p.changedAt = now;
+            p.workDue = true;
+        }
+        if (p.workDue && now - p.changedAt >= kRestMs)
+        {
+            keepWork();
+        }
+    }
+    return fresh;
+}
+
+void EditorWindow::draw(const render::gl::Functions& gl, const ui::Ui& ui, int32_t width, int32_t height)
+{
+    Parts& p = *parts_;
+    if (p.gl == nullptr && !p.groundFailed)
+    {
+        std::array<char, 1024> words{};
+        p.groundFailed = !p.ground.create(gl, words.data(), words.size());
+        if (p.groundFailed)
+        {
+            log(std::string("The editor's ground cannot be drawn: ") + words.data());
+        }
+        p.gl = &gl;
+    }
+    if (p.map != nullptr && !p.groundFailed && !p.ground.hasMesh())
+    {
+        p.ground.setMesh(p.map->mesh);
+    }
+    if (p.groundFailed || !p.ground.hasMesh())
+    {
+        gl.clearColor(0.25f, 0.36f, 0.42f, 1.0f);
+        gl.clear(render::gl::kColorBufferBit);
+        return;
+    }
+    const editor::MapCamera& camera = p.page.camera();
+    float x = 0.0f;
+    float y = 0.0f;
+    ui.toPixels(static_cast<float>(camera.middleX()), static_cast<float>(camera.middleY()), x, y);
+    render::map::MapView view;
+    view.north = camera.north();
+    view.east = camera.east();
+    view.metresPerPixel = camera.scale() / static_cast<double>(ui.unit());
+    view.height = camera.height();
+    view.right = x - width / 2.0;
+    view.above = height / 2.0 - y;
+    p.ground.draw(view, width, height);
+}
+
+void EditorWindow::dropGl()
+{
+    parts_->ground.destroy();
+    parts_->gl = nullptr;
+    parts_->groundFailed = false;
+}
+
+// ---- the events
+
+bool EditorWindow::event(const platform::Event& event, const ui::Ui& ui, bool& cancel)
+{
+    using Type = platform::EventType;
+    Parts& p = *parts_;
+    editor::EditorPage& page = p.page;
+    float originX = 0.0f;
+    float originY = 0.0f;
+    ui.toPixels(0.0f, 0.0f, originX, originY);
+    const double x = (event.x - originX) / ui.unit();
+    const double y = (event.y - originY) / ui.unit();
+    switch (event.type)
+    {
+    case Type::MouseDown:
+        if (event.button != platform::MouseButton::Right)
+        {
+            return p.rightHeld;
+        }
+        if (page.overMap(x, y) && !page.busy())
+        {
+            p.rightHeld = true;
+            page.beginGrab(x, y);
+        }
+        return true;
+    case Type::MouseUp:
+        if (event.button != platform::MouseButton::Right)
+        {
+            return p.rightHeld;
+        }
+        if (p.rightHeld)
+        {
+            p.rightHeld = false;
+            page.endGrab();
+        }
+        return true;
+    case Type::MouseMotion:
+        if (p.rightHeld)
+        {
+            page.grab(x, y, 1.0);
+        }
+        return p.rightHeld;
+    case Type::FingerDown:
+        p.fingers[event.finger] = {x, y};
+        if (!p.pinching && p.fingers.size() == 2)
+        {
+            const auto& first = p.fingers.begin()->second;
+            const auto& second = p.fingers.rbegin()->second;
+            const double middleX = (first[0] + second[0]) / 2.0;
+            const double middleY = (first[1] + second[1]) / 2.0;
+            if (page.overMap(first[0], first[1]) && page.overMap(second[0], second[1]))
+            {
+                p.pinch = {p.fingers.begin()->first, p.fingers.rbegin()->first};
+                p.pinchFrom = std::max(std::hypot(first[0] - second[0], first[1] - second[1]), 20.0);
+                page.beginGrab(middleX, middleY);
+                p.pinching = true;
+                p.pinched = true;
+                cancel = true;
+            }
+        }
+        return p.pinched;
+    case Type::FingerMotion:
+    {
+        const auto finger = p.fingers.find(event.finger);
+        if (finger != p.fingers.end())
+        {
+            finger->second = {x, y};
+        }
+        if (p.pinching)
+        {
+            const std::array<double, 2> first = p.fingers[p.pinch[0]];
+            const std::array<double, 2> second = p.fingers[p.pinch[1]];
+            const double apart = std::max(std::hypot(first[0] - second[0], first[1] - second[1]), 20.0);
+            page.grab((first[0] + second[0]) / 2.0, (first[1] + second[1]) / 2.0, apart / p.pinchFrom);
+        }
+        return p.pinched;
+    }
+    case Type::FingerUp:
+    {
+        const bool taken = p.pinched;
+        p.fingers.erase(event.finger);
+        if (p.pinching && (event.finger == p.pinch[0] || event.finger == p.pinch[1]))
+        {
+            p.pinching = false;
+            page.endGrab();
+        }
+        p.pinched = p.pinched && !p.fingers.empty();
+        return taken;
+    }
+    case Type::FocusLost:
+        p.ctrl = false;
+        p.shift = false;
+        p.rightHeld = false;
+        p.pinching = false;
+        p.pinched = false;
+        p.fingers.clear();
+        page.endGrab();
+        keepWork();
+        return false;
+    case Type::KeyDown:
+    case Type::KeyUp:
+    {
+        const bool down = event.type == Type::KeyDown;
+        const uint16_t scan = event.scanCode;
+        if (scan == kScanCtrl || scan == kScanRightCtrl || scan == kScanCommand || scan == kScanRightCommand)
+        {
+            p.ctrl = down;
+            return true;
+        }
+        if (scan == kScanShift || scan == kScanRightShift)
+        {
+            p.shift = down;
+            return false;
+        }
+        if (!down || !p.ctrl)
+        {
+            return false;
+        }
+        std::optional<editor::EditorKey> key;
+        switch (scan)
+        {
+        case 0x2C: // Z
+            key = p.shift ? editor::EditorKey::Redo : editor::EditorKey::Undo;
+            break;
+        case 0x15: // Y
+            key = editor::EditorKey::Redo;
+            break;
+        case 0x2E: // C
+            key = editor::EditorKey::Copy;
+            break;
+        case 0x2F: // V
+            key = editor::EditorKey::Paste;
+            break;
+        case 0x1F: // S
+            key = editor::EditorKey::Save;
+            break;
+        case 0x1E: // A
+            key = editor::EditorKey::SelectAll;
+            break;
+        default:
+            break;
+        }
+        if (key)
+        {
+            act(page.key(*key));
+        }
+        return key.has_value();
+    }
+    default:
+        return false;
+    }
+}
+
+// ---- a script
+
+bool EditorWindow::script(std::string_view line, ui::Ui& ui, const std::function<void(const ui::Input&)>& feed,
+                          std::string& why)
+{
+    using Kind = ui::Input::Kind;
+    editor::EditorPage& page = parts_->page;
+    std::istringstream words{std::string(line)};
+    std::string word;
+    words >> word;
+    if (word == "look")
+    {
+        double north = 0.0;
+        double east = 0.0;
+        double scale = 0.0;
+        if (!(words >> north >> east >> scale))
+        {
+            why = "look takes <north km> <east km> <metres a point>";
+            return false;
+        }
+        page.camera().look(north * 1000.0, east * 1000.0, scale, page.ground());
+        return true;
+    }
+    if (word != "press" && word != "drag")
+    {
+        why = "the editor knows look, press and drag";
+        return false;
+    }
+    std::string kind;
+    std::string number;
+    words >> kind >> number;
+    const std::optional<editor::Picked> picked = page.named(kind + " " + number);
+    double x = 0.0;
+    double y = 0.0;
+    if (!picked || !page.placeOf(*picked, x, y))
+    {
+        why = "nothing named " + kind + " " + number;
+        return false;
+    }
+    if (!page.overMap(x, y))
+    {
+        why = kind + " " + number + " is not on the map's part that is seen";
+        return false;
+    }
+    const auto point = [&](Kind what, double atX, double atY)
+    {
+        ui::Input input;
+        input.kind = what;
+        ui.toPixels(static_cast<float>(atX), static_cast<float>(atY), input.x, input.y);
+        feed(input);
+    };
+    point(Kind::Move, x, y);
+    point(Kind::Down, x, y);
+    if (word == "drag")
+    {
+        double north = 0.0;
+        double east = 0.0;
+        if (!(words >> north >> east))
+        {
+            why = "drag takes <what> <number> <north km> <east km>";
+            return false;
+        }
+        editor::MapPoint to{north * 1000.0, east * 1000.0, 0.0};
+        to.up = page.ground()(to.north, to.east);
+        double toX = 0.0;
+        double toY = 0.0;
+        page.camera().toPage(to, toX, toY);
+        if (!page.overMap(toX, toY))
+        {
+            why = "the place to drag it to is not seen";
+            return false;
+        }
+        for (int i = 1; i <= 8; ++i)
+        {
+            point(Kind::Move, x + (toX - x) * i / 8.0, y + (toY - y) * i / 8.0);
+        }
+        point(Kind::Up, toX, toY);
+        return true;
+    }
+    point(Kind::Up, x, y);
+    return true;
+}
+
+} // namespace reborn::app

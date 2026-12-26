@@ -814,6 +814,18 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
                 problem(lineNumber, "joystick-invert takes none or any of x, y, throttle, rudder");
             }
         }
+        else if (sameWord(name, "editor-map"))
+        {
+            ok = sameWord(value, "perspective") || sameWord(value, "flat");
+            if (ok)
+            {
+                settings.mapPerspective = sameWord(value, "perspective");
+            }
+            else
+            {
+                problem(lineNumber, "editor-map takes perspective or flat");
+            }
+        }
         else if (sameWord(name, "menu-background"))
         {
             ok = sameWord(value, "live") || sameWord(value, "calm");
@@ -905,7 +917,7 @@ struct SettingLine
     std::string_view comment;
 };
 
-constexpr std::array<SettingLine, 35> kSettingLines = {{
+constexpr std::array<SettingLine, 36> kSettingLines = {{
     {"renderer", "# The picture at the start: modern, classic (classic flat, the original's software picture) or\n"
                  "# classic-smooth (the original's OpenGL picture). F12 cycles them.\n"},
     {"fullscreen", "\n# Borderless fullscreen at the start: on or off (Alt+Enter switches it).\n"},
@@ -967,6 +979,8 @@ constexpr std::array<SettingLine, 35> kSettingLines = {{
     {"menu-background",
      "\n# The menu's background: live (your aircraft on its runway at this hour, drawn by the engine) or "
      "calm (the sky\n# and the ground, for a slow computer).\n"},
+    {"editor-map", "\n# The mission editor's map: perspective (hills lean outwards, as seen from above) or flat (every "
+                   "place\n# straight from above).\n"},
     {"record", "\n# Each mission flown written as a track (*.TRK, as the original records one) into this folder's "
                "tracks:\n# on or off.\n"},
     {"callsign", "\n# Your callsign, up to 10 letters (no diacritics); none: the one of the game's su27.ini.\n"},
@@ -1047,6 +1061,10 @@ void addValue(Text& text, const ProgramSettings& settings, std::string_view name
     else if (name == "sound-interpolation")
     {
         text.add(soundInterpolationName(settings.soundInterpolation));
+    }
+    else if (name == "editor-map")
+    {
+        text.add(settings.mapPerspective ? std::string_view("perspective") : std::string_view("flat"));
     }
     else if (name == "menu-background")
     {

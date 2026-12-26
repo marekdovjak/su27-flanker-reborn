@@ -100,6 +100,69 @@ void Canvas::slope(float x0, float y0, float x1, float y1, float bottom, const C
     }
 }
 
+void Canvas::line(float x0, float y0, float x1, float y1, float wide, const Colour& colour)
+{
+    // In pixels, its middle cut to the clip: the share of it where each side is come to.
+    const float x = left_ + x0 * unit_;
+    const float y = top_ + y0 * unit_;
+    const float dx = (x1 - x0) * unit_;
+    const float dy = (y1 - y0) * unit_;
+    float from = 0.0f;
+    float to = 1.0f;
+    const auto cut = [&](float way, float room)
+    {
+        // Inside while way * share <= room.
+        if (way == 0.0f)
+        {
+            to = room < 0.0f ? -1.0f : to;
+        }
+        else if (const float share = room / way; way > 0.0f)
+        {
+            to = share < to ? share : to;
+        }
+        else
+        {
+            from = share > from ? share : from;
+        }
+    };
+    cut(-dx, x - clip_.x);
+    cut(dx, clip_.x + clip_.w - x);
+    cut(-dy, y - clip_.y);
+    cut(dy, clip_.y + clip_.h - y);
+    if (from > to)
+    {
+        return;
+    }
+    if (Shape* shape = add(Shape::Kind::Line))
+    {
+        shape->box = {x + dx * from, y + dy * from, 0.0f, 0.0f};
+        shape->x1 = x + dx * to;
+        shape->y1 = y + dy * to;
+        shape->size = wide * unit_;
+        shape->top = colour;
+    }
+}
+
+void Canvas::triangle(float x0, float y0, float x1, float y1, float x2, float y2, const Colour& fill)
+{
+    const auto least = [](float a, float b, float d) { return a < b ? (a < d ? a : d) : (b < d ? b : d); };
+    const auto most = [](float a, float b, float d) { return a > b ? (a > d ? a : d) : (b > d ? b : d); };
+    if (left_ + most(x0, x1, x2) * unit_ < clip_.x || left_ + least(x0, x1, x2) * unit_ > clip_.x + clip_.w ||
+        top_ + most(y0, y1, y2) * unit_ < clip_.y || top_ + least(y0, y1, y2) * unit_ > clip_.y + clip_.h)
+    {
+        return;
+    }
+    if (Shape* shape = add(Shape::Kind::Triangle))
+    {
+        shape->box = {left_ + x0 * unit_, top_ + y0 * unit_, 0.0f, 0.0f};
+        shape->x1 = left_ + x1 * unit_;
+        shape->y1 = top_ + y1 * unit_;
+        shape->x2 = left_ + x2 * unit_;
+        shape->y2 = top_ + y2 * unit_;
+        shape->top = fill;
+    }
+}
+
 float Canvas::text(float x, float y, std::string_view text, float size, const Colour& colour, Weight weight,
                    Align align, float widest)
 {

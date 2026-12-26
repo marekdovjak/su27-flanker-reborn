@@ -139,6 +139,21 @@ public:
     }
     // Escape or the pad's right button, once: the page asks for it after its elements (a field takes it first).
     bool back();
+    // For what lies under all elements (the editor's map), after them: whether no element took this input; and the
+    // input taken by the page itself.
+    bool free() const
+    {
+        return !used_ && enabled_ && held_ == 0;
+    }
+    void take()
+    {
+        used_ = true;
+    }
+    // This build's input, its place in points.
+    const Input& input() const
+    {
+        return input_;
+    }
     Canvas& canvas()
     {
         return canvas_;

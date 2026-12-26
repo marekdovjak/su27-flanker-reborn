@@ -15,7 +15,8 @@ simulation does with a record (`sim.md`), the menu (`menu.md`), this program's o
 
 ## Key Files
 
-None yet.
+- `src/data/EditorTables.h`, `src/data/EditorTables.cpp` — the aircraft types read from the player's `SU27.EXE`.
+- `tests/unit/data/EditorTablesTests.cpp` — the same from a file written there, and the player's own.
 
 ## What it opens and saves
 
@@ -62,7 +63,7 @@ the numbers `0xE` to `0x27`. Addresses are the program's (its image starts at `0
 | Offset | Size | What |
 |---|---|---|
 | `+0x00` | up to 12 | the name |
-| `+0x0C`, `+0x0E`, `+0x10` | 2 each | the lowest, the usual and the highest speed, in m/s |
+| `+0x0C`, `+0x0E`, `+0x10` | 2 each | the lowest, the usual and the highest speed, in 1/2 m/s (444 is 800 km/h), as a waypoint's (compared: the game's missions have the same numbers) |
 | `+0x12` | 2 | the highest speed for its height, against the speed of sound (1024 = 1; the scale a **guess**) |
 | `+0x14`, `+0x16`, `+0x18` | 2 each | the lowest, the usual and the highest height, in m |
 | `+0x1A` | 4 | the empty weight in kg (a **guess** by its use in the sum of the weights) |
@@ -105,12 +106,12 @@ height locked, 12 unlocked. What it puts right at each change and before saving:
 - Take-off only as the first point, landing only as the last; elsewhere they become turns. Any other kind at the first
   point becomes a turn.
 - **Take-off and landing** go to the nearest of six airfields, height and speed 0.
-- **Another point**: a height up to 10 m with a speed below 10 m/s gets the type's usual height and speed; else the
+- **Another point**: a height up to 10 m with a speed below 10 (1/2 m/s) gets the type's usual height and speed; else the
   height is held between the type's lowest and highest and the speed between its lowest and the highest for the height.
   Heights are written in 1/32 m.
 - **The starting waypoint** is held between 1 and the last.
 - **The time of arrival** is not in the file, only shown: the mission's clock and the group's start, each leg's length
-  over its speed (300 m/s for a speed below 190), 960 s for a take-off and 3,840 for a landing in the clock's steps of
+  over its speed (300 for a speed below 190, in 1/2 m/s), 960 s for a take-off and 3,840 for a landing in the clock's steps of
   1/16 s (60 and 240 s; the units of the legs' share were not followed).
 
 ## The target marks

@@ -1,0 +1,150 @@
+# The editor in the program's window used by a script (mission-editor.md, menu.md "A script"): a game's mission saved as
+# the player's own is the game's file; flown from the editor its state trace is the mission's own; a waypoint moved by
+# the pointer changes the file, taken back it is the same again; work left when the program ends waits in the next
+# start; the game's folder stays as it was.
+#   cmake -DPROGRAM=<reborn> -DGAME=<folder> -DMISSION=<name in MISSION> -DOUT=<folder> -P EditorFlights.cmake
+cmake_minimum_required(VERSION 3.28)
+
+file(REMOVE_RECURSE "${OUT}")
+set(user "${OUT}/hráč 1")
+file(MAKE_DIRECTORY "${user}/missions")
+set(common --game "${GAME}" --user "${user}" --hidden-window --display-clock 60 --sound off --frames 200)
+string(TOLOWER "${MISSION}" search)
+
+function(start expected script)
+  file(WRITE "${OUT}/script.txt" "${script}")
+  execute_process(COMMAND "${PROGRAM}" ${common} --menu-script "${OUT}/script.txt" ${ARGN}
+    RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors ENCODING UTF-8 TIMEOUT 200)
+  message("${output}${errors}")
+  if(NOT result STREQUAL "${expected}")
+    message(FATAL_ERROR "The exit code is ${result}, expected ${expected}")
+  endif()
+endfunction()
+
+function(compare a b wanted)
+  file(SHA256 "${a}" first)
+  file(SHA256 "${b}" second)
+  if(first STREQUAL second)
+    set(found same)
+  else()
+    set(found different)
+  endif()
+  if(NOT found STREQUAL wanted)
+    message(FATAL_ERROR "${a} and ${b} are ${found}, not ${wanted}")
+  endif()
+endfunction()
+
+set(game "${GAME}/MISSION/${MISSION}")
+file(SHA256 "${game}" gameBefore)
+execute_process(COMMAND "${PROGRAM}" ${common} --mission "${game}" --trace "${OUT}/alone.trace"
+  RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 200)
+if(NOT result EQUAL 0)
+  message(FATAL_ERROR "${game} alone: exit code ${result}\n${output}${errors}")
+endif()
+
+# A copy saved as it is, flown, back in the editor; then its second waypoint moved and saved over it.
+start(0 "wait
+tap missions
+tap search
+type ${search}
+wait
+tap edit-copy
+wait
+expect The mission
+expect a copy of ${MISSION}
+tap save
+expect Save the mission as
+tap save-it
+expect ${MISSION}
+trace ${OUT}/edited.trace
+tap fly
+wait
+expect FLY AGAIN
+expect BACK TO THE EDITOR
+tap to-editor
+wait
+expect The mission
+editor press flight 1
+tap point-after
+tap point-after
+expect Point 1 of
+tap menu
+wait
+expect ${MISSION}
+quit
+")
+compare("${user}/missions/${MISSION}" "${game}" same)
+compare("${OUT}/edited.trace" "${OUT}/alone.trace" same)
+
+# The player's own edited itself, with perspective and without; the program ends with the work not saved.
+file(COPY_FILE "${user}/missions/${MISSION}" "${user}/missions/OTHER.MIS")
+start(0 "wait
+tap missions
+tap search
+type missions/${search}
+wait
+tap edit
+wait
+editor press flight 1
+tap point-after
+tap point-after
+editor drag flight 1.1 -30 -15
+tap undo
+tap redo
+wait
+quit
+")
+compare("${user}/missions/${MISSION}" "${game}" same)
+if(NOT EXISTS "${user}/editor/unsaved.mis")
+  message(FATAL_ERROR "The work that was not saved is not kept")
+endif()
+compare("${user}/editor/unsaved.mis" "${game}" different)
+file(COPY_FILE "${user}/editor/unsaved.mis" "${OUT}/moved.mis")
+
+# It waits in the next start, also when another mission is opened; saved, it is gone from there.
+start(0 "wait
+tap missions
+tap search
+type other.mis
+wait
+tap edit
+wait
+expect There is work you did not save
+tap ok
+tap save
+tap menu
+wait
+expect OTHER.MIS
+quit
+")
+compare("${user}/missions/${MISSION}" "${OUT}/moved.mis" same)
+compare("${user}/missions/OTHER.MIS" "${game}" same)
+if(EXISTS "${user}/editor/unsaved.mis")
+  message(FATAL_ERROR "The saved work is still kept as not saved")
+endif()
+
+# From the start page: a new mission, nobody flies it; thrown away; the map's view kept as a setting.
+start(0 "wait
+tap editor
+wait
+expect not saved yet
+tap fly
+expect cannot be flown yet
+tap ok
+tap more
+tap map-view
+key right
+key escape
+tap menu
+wait
+expect MISSION EDITOR
+quit
+")
+file(READ "${user}/reborn.ini" settings)
+if(NOT settings MATCHES "editor-map *= *flat")
+  message(FATAL_ERROR "The map's view is not kept in the settings")
+endif()
+file(SHA256 "${game}" gameAfter)
+if(NOT gameBefore STREQUAL gameAfter)
+  message(FATAL_ERROR "The game's own mission has changed")
+endif()

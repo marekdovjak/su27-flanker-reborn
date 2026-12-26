@@ -58,6 +58,7 @@ if(REBORN_BUILD_APP)
   add_subdirectory(src/render/gl)
   add_subdirectory(src/render/touch)
   add_subdirectory(src/render/ui)
+  add_subdirectory(src/render/map)
 endif()
 # The classic renderer's rasteriser and 3D pipeline and the modern renderer's parts without GL are portable (every
 # platform, Symbian included); what draws through GL (the frame presenter, the modern renderer's drawing) only with
