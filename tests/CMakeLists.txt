@@ -39,6 +39,8 @@ add_executable(reborn_unit_tests
   unit/data/MissionSummaryTests.cpp
   unit/data/MissionGameTests.cpp
   unit/menu/MissionListTests.cpp
+  unit/ui/FontTests.cpp
+  unit/ui/UiTests.cpp
   unit/data/MapTests.cpp
   unit/data/MapGameTests.cpp
   unit/sim/GroundTests.cpp
@@ -172,7 +174,7 @@ if(REBORN_TRACES_DIR)
     APPEND PROPERTY
     COMPILE_DEFINITIONS "REBORN_TRACES_DIR_STRING=\"${REBORN_TRACES_DIR}\"")
 endif()
-target_link_libraries(reborn_unit_tests PRIVATE reborn::core reborn::data reborn::sim reborn::scene reborn::audio reborn::menu reborn::render_classic reborn::doctest)
+target_link_libraries(reborn_unit_tests PRIVATE reborn::core reborn::data reborn::sim reborn::scene reborn::audio reborn::menu reborn::ui reborn::render_classic reborn::doctest)
 # The modern renderer's parts without GL (its camera, the bands' slices, the smooth motion, the overlay's layout, its
 # meshes, its objects' poses; with the game every model built and the levels of detail against classic flat's at the
 # reference frames), on every platform.
@@ -823,6 +825,7 @@ if(REBORN_BUILD_APP)
   # scaled into a window (render-classic.md "Tests").
   add_executable(reborn_gl_tests gl/GlTests.cpp gl/GlTestContext.h gl/ModernTests.cpp gl/ModernOverlayTests.cpp
     gl/SmoothTests.cpp gl/PictureScaleTests.cpp gl/EventTests.cpp gl/FileTests.cpp gl/TouchPainterTests.cpp
+    gl/UiPainterTests.cpp
     gl/GamepadTests.cpp
     # The settings written into the user's folder, by the application's own sources (app.md "The settings").
     gl/SettingsTests.cpp ${PROJECT_SOURCE_DIR}/src/app/Settings.cpp ${PROJECT_SOURCE_DIR}/src/app/Files.cpp
@@ -839,8 +842,10 @@ if(REBORN_BUILD_APP)
   endif()
   target_include_directories(reborn_gl_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/src)
   target_link_libraries(reborn_gl_tests PRIVATE reborn::render_modern reborn::render_classic reborn::render_touch
+    reborn::render_ui
     reborn::render_gl
     reborn::menu
+    reborn::ui
     reborn::platform
     SDL3::SDL3-static # EventTests hands SDL events, GamepadTests a virtual gamepad
     reborn::doctest)

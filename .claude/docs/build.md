@@ -40,7 +40,8 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
 - `cmake/DebugReports.cpp` — added to every program on Windows: a Debug build's runtime asserts to stderr, no dialog.
 - `third_party/` — SDL3 and doctest, pinned by version and SHA-256; their licences.
 - `src/core/CMakeLists.txt`, `src/data/CMakeLists.txt`, `src/sim/CMakeLists.txt`, `src/scene/CMakeLists.txt`,
-  `src/audio/CMakeLists.txt`, `src/menu/CMakeLists.txt`, `src/render/gl/CMakeLists.txt`, `src/render/classic/CMakeLists.txt`, `src/render/touch/CMakeLists.txt`,
+  `src/audio/CMakeLists.txt`, `src/menu/CMakeLists.txt`, `src/ui/CMakeLists.txt`, `src/render/gl/CMakeLists.txt`,
+  `src/render/classic/CMakeLists.txt`, `src/render/touch/CMakeLists.txt`, `src/render/ui/CMakeLists.txt`,
   `src/render/modern/CMakeLists.txt`, `src/platform/CMakeLists.txt`, `src/app/CMakeLists.txt` — each library's target.
 - `tests/` — the tests' targets (`tests/CMakeLists.txt`), the unit tests' main and the test of the compiler's
   settings (`tests/unit/`).
@@ -359,7 +360,7 @@ libraries are needed and that no folder of the Mac is named in it. The files' ti
   `platform`; `render_classic` and `render_modern` the core libraries, `scene` and `render_gl` (`render_classic` is
   built everywhere, Symbian included, and uses `render_gl` only for its frame presenter, built with the app;
   `render_modern` likewise: its parts without GL everywhere, Symbian included, the parts that draw through
-  `render_gl` with the app); `render_touch` `core`, `scene` and `render_gl` (built with the app); `platform` nothing of the game. A `DEPENDS` outside the table stops the configure.
+  `render_gl` with the app); `render_touch` `core`, `scene` and `render_gl` (built with the app); `ui` `core`; `render_ui` `core`, `ui` and `render_gl` (built with the app); `platform` nothing of the game. A `DEPENDS` outside the table stops the configure.
 - **Which builds have a window**: only those with the app (`REBORN_BUILD_APP`: the presets, `tools/check-mac.sh`).
   Linux (`tools/check-linux.sh`) builds without it: SDL3's window there needs development packages this WSL lacks
   (Traps), so it builds and tests what is portable of the renderers (the classic renderer's rasteriser and pipeline,

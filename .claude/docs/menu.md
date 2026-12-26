@@ -4,14 +4,15 @@
 
 What a player sees before and after a flight: the missions and the recordings to choose from, the settings
 (`.claude/plans/m9-editor-plan.md`). Built: the list's data, without a window: the files found, each file's line, what
-is shown and in which order. **Planned**: the elements (`ui`), the pages and the program starting in the menu; until
+is shown and in which order. **Planned**: the pages (made of the elements of `ui.md`) and the program starting in the menu; until
 then the program starts as `app.md` "The start" says.
 
 ## Scope
 
 Owns: the library `menu` and the missions' folders read for it. Does not own: a mission's line made from its file's
 bytes (`mission.md` "A mission's line in a list"), the settings file and how one setting is written (`app.md` "The
-settings"), the start without a menu (`app.md` "The start"), typed text and the clipboard (`platform.md` "Typed text").
+settings"), the start without a menu (`app.md` "The start"), typed text and the clipboard (`platform.md` "Typed text"),
+the elements and their letters (`ui.md`).
 
 ## Key Files
 

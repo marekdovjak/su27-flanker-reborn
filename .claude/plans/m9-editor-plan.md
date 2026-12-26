@@ -17,9 +17,11 @@ _Last updated: 2026-12-26_
   text"); the iPad's keyboard is tried in step 10.
 - **4 done** (2026-12-26): the menu's library with the list's data, the missions' and tracks' lines read in parts, the
   search and the order (`menu.md`); shown from step 5.
+- **5 done** (2026-12-26): the libraries `ui` and `render_ui` (`ui.md`), with letters of their own; the touch controls'
+  drawing and letters stay as they are.
 - **12, the reading part, done** (2026-12-26): `editor.md`, and the head and the weather in `mission.md`. Left: a
   mission saved by the original before and after one change (it needs the original run), what is "Not known yet" there.
-- The sketches are with the developer, not in the repository; nothing with a look is begun.
+- The sketches are with the developer, not in the repository; approved by Marek 2026-12-26 (`decisions.md`).
 
 ## What it is
 
@@ -125,11 +127,10 @@ and ends in it, the settings are changed there, and the docs agree with the code
 5. **The elements and the letters**: a button, a switch, a choice, a slider, a number with − and +, a list that a
    finger scrolls and that runs on, a line of text, pages and panels; laid out in points within the safe edges, used
    by the mouse, fingers, the keyboard and a gamepad's cross. They give shapes, as the touch controls do, and know no
-   GL. The letters: the touch controls' strokes get small letters and the Latin accents; many letters at once are
+   GL. The letters: strokes of this project's own, small letters and the Latin accents too; many letters at once are
    drawn from a one-channel texture made of the strokes at the display's scale. A page is drawn again only when
    something of it changes.
-   *Files*: the new library `ui` (`src/ui/`); `src/scene/TouchLettering.*` (more letters, the touch controls' own
-   drawing unchanged); `src/render/touch/` (the letters' texture).
+   *Files*: the new libraries `ui` (`src/ui/`) and `render_ui` (`src/render/ui/`).
    *Check*: unit tests of every element by scripted pointers and keys, of the layout at six window sizes, a finger's
    size kept; the painter's GL tests in GL 3.3 and OpenGL ES 2.0; the touch controls' pictures as before.
 6. **The menu, the missions, a flight and back**: the first page, the missions' list with the briefing and Fly, the

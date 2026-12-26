@@ -31,7 +31,7 @@ library's folder gets its own doc when it gets code.
 app          command line, modes, main loop, F12, settings
  ├ editor    (planned) the mission editor                         Windows, the Mac, the iPad
  ├ menu      (planned) the start menu, the missions, the settings' pages
- ├ ui        (planned) the program's own buttons, lists and fields
+ ├ ui        the program's own buttons, lists and fields
  ├ render    classic (flat, smooth) │ modern │ gl (a thin layer)
  ├ scene     views and cameras, the frame snapshot, the 2D overlay list
  ├ audio     the original's mixer, the modern one
@@ -55,10 +55,11 @@ A library depends only on those below it. `platform` knows nothing of the game; 
 | `render/classic` | the original's 3D pipeline and its two drivers: the software rasteriser (8-bit) and the smooth one | `scene`, `render/gl` (smooth only) |
 | `render/modern` | 3D at full resolution, z-buffer, antialiasing, interpolation | `scene`, `render/gl` |
 | `render/touch` | the touch controls' shapes drawn over any renderer's picture (`touch.md`) | `scene`, `render/gl` |
+| `render/ui` | the shapes and letters of `ui` drawn (`ui.md`) | `ui`, `render/gl` |
 | `render/gl` | a thin OpenGL / OpenGL ES layer: loader, shaders, textures, the platforms' differences | `platform` |
 | `platform` | window, GL context, input events, time, files and paths, sound output, the app's life cycle on phones. Backends: `sdl` (SDL3: Windows, macOS, iOS, Android), `symbian` (native) | - |
-| `ui` | **planned** (M9): buttons, lists, fields and pages for the mouse, fingers, keys and a gamepad; they give shapes, drawn by `render/touch` | `core`, `scene` |
-| `menu` | the list of missions and recordings (`menu.md`); **planned** (M9): the start menu's pages, the settings' among them; portable, without a window, knows no editor | `core`, `data`; planned `scene`, `ui` |
+| `ui` | the menu's and the editor's own elements (`ui.md`): buttons, lists, fields for the mouse, fingers, keys and a gamepad, their letters; they give shapes and know no GL | `core` |
+| `menu` | the list of missions and recordings (`menu.md`); **planned** (M9): the start menu's pages, the settings' among them; portable, without a window, knows no editor | `core`, `data`; planned `ui` |
 | `editor` | **planned** (M9): the mission editor, its document and commands apart from its panels (`.claude/plans/m9-editor-plan.md`) | all but the `platform` backends |
 | `app` | the executable | all |
 
@@ -614,9 +615,9 @@ breakpoints, from the console; Carbide is not needed.
 CMakeLists.txt, CMakePresets.json, .clang-format
 cmake/              the libraries' rules, the check of the includes (build.md)
 src/core  src/data  src/sim  src/scene  src/audio
-src/render/gl  src/render/classic  src/render/modern  src/render/touch
+src/render/gl  src/render/classic  src/render/modern  src/render/touch  src/render/ui
 src/platform/sdl  src/platform/symbian
-src/ui  src/menu  src/editor  src/app      (ui, menu, editor planned)
+src/ui  src/menu  src/editor  src/app      (editor planned)
 tests/unit  tests/data  tests/tracks
 tools/symbian/      the M0 programs, the Symbian VM's build, setup and runner, CODA, the emulator
 tools/msvc.cmd      a command in the Visual Studio tools' environment

@@ -97,8 +97,10 @@ None.
 | 2026-12-26 | **The weapons in the editor** (taken by the orchestrator, not yet confirmed by Marek): whole loads first; station by station in the first version only if the original's editor allows it. The weapons of a mission that is there are never lost or changed unless the player chooses others. |
 | 2026-12-26 | **A page of the project on GitHub Pages** (Marek): from `docs/` of `main`, with the readme's pictures and the video, so that a search for "su27-flanker-reborn" finds the project (`website.md`). |
 | 2026-12-26 | **The editor's map with a switch between a view without perspective and one with it** (Marek: "add an ortho/persp switch somewhere in the settings, a lot of programs have it so"). Both are drawn from the same 3D data, only the camera differs; the perspective looks straight down with about 55° like the original's (`editor.md` "The map"). Added by the orchestrator, Marek may change it: without perspective by default; one setting in `reborn.ini`, on the page Settings where there is an editor (not on the iPhone) and in the editor under More; the point under the pointer or the finger is found on the real ground in both (`m9-editor-plan.md` steps 8 and 15). |
+| 2026-12-26 | **The sketches of the menu and the editor approved** (Marek: "the sketches are ok, build by them"): the layout, the order of the entries and the texts; a calm sky and ground behind the menu; the editor's panel on the right on the iPad too. The steps with a look may be built (`m9-editor-plan.md`). The program's own elements instead of Dear ImGui he did not confirm by name: that stays the orchestrator's decision above. |
 
 ## Waiting for Marek
 
-- M9's four decisions of 2026-12-26 above: confirmed or changed.
+- M9's own elements instead of Dear ImGui (2026-12-26 above): confirmed or changed; he approved the sketches without
+  naming it.
 - The project's page: the push, GitHub's Pages and "About", Google's Search Console (`website.md` "Publishing").
