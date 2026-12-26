@@ -13,7 +13,7 @@ if(APPLE)
 endif()
 reborn_add_library(platform
   SOURCES Platform.h sdl/Platform.cpp sdl/Main.cpp sdl/WindowsClipboard.cpp sdl/WindowsConsole.cpp
-    sdl/PosixConsole.cpp sdl/Dialogs.cpp sdl/CommandKeys.h sdl/TouchBar.h
+    sdl/PosixConsole.cpp sdl/Dialogs.cpp sdl/CommandKeys.h sdl/TypedText.h sdl/TouchBar.h
     sdl/PathCase.cpp sdl/PathCase.h sdl/FileList.h
     ${apple_sources}
   LIBRARIES SDL3::SDL3-static

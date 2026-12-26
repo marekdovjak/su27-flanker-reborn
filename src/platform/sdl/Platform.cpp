@@ -3,6 +3,7 @@
 #include "platform/sdl/CommandKeys.h"
 #include "platform/sdl/PathCase.h"
 #include "platform/sdl/TouchBar.h"
+#include "platform/sdl/TypedText.h"
 
 #include <SDL3/SDL.h>
 
@@ -469,6 +470,10 @@ namespace
 // The window's Alt+Enter (pollEvent); a new window starts without a key held.
 AltEnter altEnter;
 
+// The kind of the field typed into, and what of a long text typed waits for the next events.
+TextKind textKind = TextKind::Line;
+std::string typedRest;
+
 // The attributes of the context asked: the kind, the depth and stencil buffers and the samples.
 void setAttributes(const WindowSettings& settings, int32_t stencilBits, int32_t samples)
 {
@@ -691,8 +696,71 @@ bool Window::fullscreen() const
     return window_ != nullptr && (SDL_GetWindowFlags(static_cast<SDL_Window*>(window_)) & SDL_WINDOW_FULLSCREEN) != 0;
 }
 
+bool Window::startText(const TextField& field)
+{
+    SDL_Window* window = static_cast<SDL_Window*>(window_);
+    if (window == nullptr)
+    {
+        return false;
+    }
+    // The place first: the keyboard comes up beside it. In the window's units, not its pixels.
+    const float density = SDL_GetWindowPixelDensity(window);
+    const float unit = density > 0.0f ? 1.0f / density : 1.0f;
+    const SDL_Rect area{static_cast<int>(field.x * unit), static_cast<int>(field.y * unit),
+                        static_cast<int>(field.width * unit), static_cast<int>(field.height * unit)};
+    SDL_SetTextInputArea(window, &area, static_cast<int>(field.caret * unit));
+    if (SDL_TextInputActive(window) && textKind == field.kind)
+    {
+        return true;
+    }
+    const SDL_PropertiesID properties = SDL_CreateProperties();
+    SDL_SetNumberProperty(properties, SDL_PROP_TEXTINPUT_TYPE_NUMBER,
+                          field.kind == TextKind::Number ? SDL_TEXTINPUT_TYPE_NUMBER : SDL_TEXTINPUT_TYPE_TEXT);
+    // The text as the player types it: names of places and aircraft are no words to put right.
+    SDL_SetBooleanProperty(properties, SDL_PROP_TEXTINPUT_AUTOCORRECT_BOOLEAN, false);
+    SDL_SetBooleanProperty(properties, SDL_PROP_TEXTINPUT_MULTILINE_BOOLEAN, field.kind == TextKind::Lines);
+    const bool started = SDL_StartTextInputWithProperties(window, properties);
+    SDL_DestroyProperties(properties);
+    textKind = field.kind;
+    return started;
+}
+
+void Window::stopText()
+{
+    typedRest.clear();
+    if (window_ != nullptr)
+    {
+        SDL_StopTextInput(static_cast<SDL_Window*>(window_));
+    }
+}
+
+bool Window::textStarted() const
+{
+    return window_ != nullptr && SDL_TextInputActive(static_cast<SDL_Window*>(window_));
+}
+
+bool Window::screenKeyboard() const
+{
+    return window_ != nullptr && SDL_ScreenKeyboardShown(static_cast<SDL_Window*>(window_));
+}
+
+const char* clipboardText()
+{
+    static std::string text;
+    char* held = SDL_GetClipboardText();
+    text = held != nullptr ? withPlainLineEnds(held) : std::string();
+    SDL_free(held);
+    return text.c_str();
+}
+
+bool copyText(const char* text)
+{
+    return SDL_SetClipboardText(text);
+}
+
 void Window::close()
 {
+    typedRest.clear();
     if (context_ != nullptr)
     {
         SDL_GL_DestroyContext(static_cast<SDL_GLContext>(context_));
@@ -1026,6 +1094,22 @@ namespace
 {
 bool windowClosing = false; // its close asked for: the quit SDL makes of the last window's close follows
 bool programEnds = false;
+
+#if defined(SDL_PLATFORM_APPLE)
+constexpr SDL_Keymod kEditModifier = SDL_KMOD_GUI;
+#else
+constexpr SDL_Keymod kEditModifier = SDL_KMOD_CTRL;
+#endif
+
+// The next part of the text typed as an event.
+void takeTyped(Event& event)
+{
+    event = Event{};
+    event.type = EventType::Text;
+    const size_t length = wholeLetters(typedRest, event.text.size() - 1);
+    typedRest.copy(event.text.data(), length);
+    typedRest.erase(0, length);
+}
 } // namespace
 
 bool quitAsked()
@@ -1035,6 +1119,11 @@ bool quitAsked()
 
 bool pollEvent(Event& event)
 {
+    if (!typedRest.empty())
+    {
+        takeTyped(event);
+        return true;
+    }
     waitInBackground();
     SDL_Event sdlEvent;
     while (SDL_PollEvent(&sdlEvent))
@@ -1071,6 +1160,21 @@ bool pollEvent(Event& event)
             {
                 break;
             }
+            // A field open: Ctrl+C and its like edit its text. Their letting go passes, as every key's.
+            if (sdlEvent.type == SDL_EVENT_KEY_DOWN)
+            {
+                SDL_Window* window = SDL_GetWindowFromID(sdlEvent.key.windowID);
+                const EditCommand edit = window != nullptr && SDL_TextInputActive(window)
+                                             ? editCommandOf(sdlEvent.key.key, sdlEvent.key.mod, kEditModifier)
+                                             : EditCommand::None;
+                if (edit != EditCommand::None)
+                {
+                    event = Event{};
+                    event.type = EventType::Edit;
+                    event.edit = edit;
+                    return true;
+                }
+            }
 #if defined(SDL_PLATFORM_APPLE)
             // A key pressed with Command is one a MacBook has not (keyByCommand), pressed and let go at once, or the
             // system's (Command+H, Command+Q), as one with an Alt on Windows; its own letting go passes: it may have
@@ -1095,6 +1199,18 @@ bool pollEvent(Event& event)
             // Keys by their place on the keyboard (scancodes), whatever its layout: as the original reads them.
             event = {sdlEvent.type == SDL_EVENT_KEY_DOWN ? EventType::KeyDown : EventType::KeyUp,
                      keyOf(sdlEvent.key.scancode), pcScanCode(sdlEvent.key.scancode), sdlEvent.key.repeat};
+            return true;
+        }
+        case SDL_EVENT_TEXT_INPUT:
+        {
+            SDL_Window* window = SDL_GetWindowFromID(sdlEvent.text.windowID);
+            if (window == nullptr || !SDL_TextInputActive(window) || sdlEvent.text.text == nullptr ||
+                sdlEvent.text.text[0] == '\0')
+            {
+                break;
+            }
+            typedRest = sdlEvent.text.text;
+            takeTyped(event);
             return true;
         }
         case SDL_EVENT_WINDOW_FOCUS_LOST:

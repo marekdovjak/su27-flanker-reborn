@@ -23,7 +23,7 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
   `glProcAddress`, `Key`, `Event`, `MouseButton`, `kScanCodeExtended`, `pollEvent`, `quitAsked`, `startJoysticks`, `JoystickState`,
   `stopJoysticks`, `joystickState`, `GamepadState`, `gamepadState`, `milliseconds`, `microseconds`, `sleep`, `userFolder`, `programFolder`,
   `sharedFolder`, `listFolder`, `makeFolder`, `renameFile`, `environment`, `hasConsole`, `openLogFile`, `lastLogLine`, the dialogs (`askFolder`,
-  `askFile`, `showMessage`, `askQuestion`), `InputFile`, `OutputFile`; `Window::copyPicture` ("The clipboard").
+  `askFile`, `showMessage`, `askQuestion`), `InputFile`, `OutputFile`; `Window::copyPicture` ("The clipboard"); `Window::startText`, `clipboardText`, `copyText` ("Typed text").
 - `src/platform/sdl/Main.cpp` — the entry point: SDL's `main`, which calls `programMain`; on the iPad and the iPhone it
   ends the process after it (SDL's application would run on there, its screen black).
 - `src/platform/sdl/Platform.cpp` — the SDL3 backend.
@@ -37,6 +37,7 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
   in any case"); `tests/gl/FileTests.cpp` (in `reborn_gl_tests`) — its tests.
 - `src/platform/sdl/CommandKeys.h` — the keys by the Mac's Command; `src/platform/sdl/TouchBar.h`,
   `src/platform/sdl/TouchBar.mm` (Objective-C++, the Mac only) — F1 to F12 on the Touch Bar ("The interface").
+- `src/platform/sdl/TypedText.h` — typed text's parts without a window: the keys that edit, whole letters, line ends.
 - `tests/gl/EventTests.cpp` (in `reborn_gl_tests`, which has a window) — events handed to SDL and read as the backend
   gives them: the quit and a window closed told apart, the Mac's Command; `tests/gl/TouchBarTests.mm` (the Mac) — the
   Touch Bar's keys touched.
@@ -104,6 +105,7 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
   Android); `Window::displayScale()` gives a point's pixels, `Window::safeEdges()` what the system keeps at each edge
   of the window, in pixels. On iOS the video starts with SDL's `SDL_HINT_IOS_HIDE_HOME_INDICATOR` at 2: the home
   indicator is dimmed and the system's gestures from the edges wait for a second swipe.
+- **Typed text**: `Text` and `Edit`, only while a field is open ("Typed text").
 - **The mouse and the fingers**: `MouseDown` and `MouseUp` (the button: left, middle, right, other), `MouseMotion`
   (the place, the move since the event before and the buttons held, bit `1 << button`), `MouseWheel` (notches,
   positive away from the player whatever the system's natural scrolling: SDL's flipped direction turned back; a fine
@@ -166,6 +168,25 @@ lower face button `kSouth`, whatever the pad calls it); opened when it comes, cl
 device that says it is a flight stick, a throttle or a wheel is a joystick even when SDL has a mapping for it. SDL keeps
 back the buttons pressed while the program is behind another. **Verified** with SDL's virtual devices on Windows
 (`tests/gl/GamepadTests.cpp`), with no real pad yet. The program's use: `gamepad.md`.
+
+## Typed text
+
+For a field of the menu or the editor (nothing opens one yet: `m9-editor-plan.md`). `Window::startText(TextField)`:
+from now on what is typed comes as `Text` events, UTF-8 as the system makes it of the keyboard's layout, its dead keys
+and its own keyboard on the screen; each at most 31 bytes of whole letters, a longer text several in a row. The keys
+come beside it as ever (Backspace, the arrows, Enter by their places). The field's place (pixels of the drawing area)
+and its kind (a line, many lines, a number) say where the system's keyboard and its lists of words go and what they
+show; called again it moves the field. No word is put right by the system. `stopText` ends it, and what of a long text
+was not read yet goes with it; `screenKeyboard` whether the system's keyboard is over the window. On the iPad and the
+iPhone SDL moves the window's view so that the field stays above the keyboard (**read** in SDL 3.4.22, not tried).
+
+**The keys that edit** (`Edit`, `EditCommand`): Ctrl (Apple's: Command) with C, X, V, A, Z, Y, or Shift and Z, given in
+place of the key while a field is open. By the letter on the key, not by its place, since Z and Y change places
+between keyboards; with an Alt held too it is no such key (AltGr comes as Ctrl and Alt on Windows and writes letters).
+Without a field nothing changes: no text comes, Ctrl+C stays the flight's key.
+
+`clipboardText` gives the clipboard's text with its lines ended by `\n` (Windows' are `\r\n`), `copyText` puts one there.
+Not tested automatically: a test would take the clipboard of whoever works at the machine.
 
 ## The clipboard
 
