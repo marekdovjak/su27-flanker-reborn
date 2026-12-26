@@ -94,6 +94,7 @@ None.
 | 2026-12-26 | **A page of the project on GitHub Pages** (Marek): from `docs/` of `main`, with the readme's pictures and the video, so that a search for "su27-flanker-reborn" finds the project (`website.md`). |
 | 2026-12-26 | **Android next** (Marek): the tablet and the phone are the step after those that run now (the network game, the controls on Symbian, the menu and the mission editor), before the rest of M8. In the emulator first, on Marek's tablet some days later; no phone at hand (`android-plan.md`). |
 | 2026-12-26 | **The controls on Symbian put aside** (Marek): the player flies a mission by fingers on the E7, but slowly and with a lag; what is built stays, nothing is made faster (`player.md` "Flying"). |
+| 2026-12-26 | **Android's icon and its Visual Studio solution** (Marek): the icon like the one on iOS, the iPad, the Mac and Symbian; a Visual Studio solution of its own for Android, not one for everything (`android-plan.md` steps 3 and 11). One for Symbian perhaps too, low priority. |
 
 ## Waiting for Marek
 

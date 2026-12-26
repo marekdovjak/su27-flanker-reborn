@@ -1656,4 +1656,7 @@ then the last line's.
 - **Android, the tablet and the phone**: its own plan `android-plan.md`; the next step after M10, the controls on Symbian
   and M9 (Marek, 2026-12-26). In the emulator first, then on Marek's tablet; no phone at hand. Steps 1 and 2 begun
   2026-12-26, when the controls on Symbian were put aside; its step 3 waits for M10 in `main`.
+- **A Visual Studio solution for Symbian** (Marek's idea, 2026-12-26; low priority as all of Symbian), its own as
+  Android's (`android-plan.md` step 11). `../symbian-vs-devkit` builds with GCC 14.2 on Windows and debugs by F5 on the
+  E7 and the 808 through CODA (its readme; in EKA2L1 without single step). To find out: whether the player builds with it.
 - The fixes of the original's simulation bugs as options; videos; help.

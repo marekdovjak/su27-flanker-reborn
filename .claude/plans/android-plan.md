@@ -35,7 +35,11 @@ _Last updated: 2026-12-26_
    part, the log into the app's folder and the system's log; put aside and called back (the flight paused, the GL
    context perhaps lost and made again), the back gesture as the menu's key and never the flight's end, the cut-out
    and the system's bars kept free (`Window::safeEdges`).
-   *Check*: started by `adb`, the window's picture captured, put aside and called back ten times.
+   The icon is the other systems' (Marek, 2026-12-26: like that of iOS, the iPad, the Mac and Symbian): the same aircraft
+   drawn by `tools/icon/generate.py`, which gets Android's files to write (an adaptive icon: the aircraft and the sky as
+   two layers, the aircraft inside the part no launcher's mask cuts off; the plain sizes for Android 7).
+   *Check*: started by `adb`, the window's picture captured, put aside and called back ten times; the icon in the
+   launcher beside the iPad's.
 4. **The game's files**: the player shows the game's folder once in the system's own window (a small Java class of this
    project, as SDL's dialog knows no folder), and the files are copied into the app's own folder with the progress
    shown, checked as on the other platforms; a copy over USB found there too. The program's package holds nothing of
@@ -54,6 +58,13 @@ _Last updated: 2026-12-26_
    into the repository, with a readme how to install it and copy the game in. No shop. *Check*: installed as a player
    does, an update over the version before keeps the game and the settings.
 10. **Everywhere**: the whole `ctest` on Windows, Android's part in `tools/check.sh`; the docs, `README.md`, `CLAUDE.md`.
+11. **A Visual Studio solution of its own** (Marek, 2026-12-26: separate, not in `vs/Su27FlankerReborn.slnx`, which must
+    open and build without Android's tools); any time after step 3. Written by `tools/vs/generate.py` over the same
+    sources; its projects start this project's own CMake presets and scripts (build, package, install, start), so
+    there is one build, not two. *To find out*: whether Visual Studio can debug the C++ code on the device. Its own
+    Android part for C++ is not installed on the notebook (a download to ask for), and the NDK brings LLDB, not GDB. If it
+    does not work comfortably, the solution builds and starts, and that is said. *Check*: built and started in the
+    emulator from Visual Studio; a breakpoint, if debugging works.
 
 ## Open for Marek
 
