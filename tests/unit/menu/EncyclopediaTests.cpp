@@ -1,6 +1,9 @@
 // The encyclopedia (src/menu/Encyclopedia.h, EncyclopediaPage.h, .claude/docs/encyclopedia.md): which object is in
 // which group, versions kept together, every text of the player's TECH.DAT found; its pages used by made input, in
 // every window, and the way in from the editor and back.
+#ifndef _CRT_SECURE_NO_WARNINGS
+#define _CRT_SECURE_NO_WARNINGS // std::fopen, as the other platforms have it
+#endif
 #include <doctest/doctest.h>
 
 #include "menu/Encyclopedia.h"
