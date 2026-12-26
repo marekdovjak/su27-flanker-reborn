@@ -207,7 +207,7 @@ bool UdpSocket::send(const NetAddress& to, std::span<const uint8_t> bytes)
     const auto sent =
         ::sendto(static_cast<Handle>(socket_), reinterpret_cast<const char*>(bytes.data()),
                  static_cast<Length>(bytes.size()), 0, reinterpret_cast<const sockaddr*>(&address), sizeof(address));
-    return sent == static_cast<decltype(sent)>(bytes.size());
+    return sent >= 0 && static_cast<size_t>(sent) == bytes.size();
 }
 
 size_t UdpSocket::receive(NetAddress& from, std::span<uint8_t> into)
