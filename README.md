@@ -6,7 +6,7 @@ Commander's Edition* 1.5, 1997), written anew: the simulator, its menu and a mis
 The goal is the original's behaviour: the same flight model, the same missions, the same feel. It is built on what is
 known about how the original works. No code of the original program is in this repository.
 
-**Fully compatible with the original, both ways:**
+**Fully compatible with the original 1.5, both ways:**
 
 - Every mission and every recorded flight of the original's game folder plays here, and so do your own old ones.
 - A mission made or changed in this program's editor opens in the original's editor and flies in the original game. Both
