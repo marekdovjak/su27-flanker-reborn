@@ -28,7 +28,7 @@ void NameForTaskList(RWsSession& ws, RWindowGroup& group, TUid uid, const TDesC&
 } // namespace
 #endif
 
-TInt AppWindow::Open(TUid uid, const TDesC& caption, TBool nameForTaskList, const char*& failed)
+TInt AppWindow::Open(TUid uid, const TDesC& caption, TBool nameForTaskList, const char*& failed, TBool everyFinger)
 {
     TInt error = ws.Connect();
     if (error != KErrNone)
@@ -83,6 +83,10 @@ TInt AppWindow::Open(TUid uid, const TDesC& caption, TBool nameForTaskList, cons
     window.SetExtent(TPoint(0, 0), size);
     window.PointerFilter(EPointerFilterDrag, 0);
     window.EnableVisibilityChangeEvents();
+    if (everyFinger)
+    {
+        window.EnableAdvancedPointers(); // before the window is activated, as the window server asks
+    }
     window.Activate();
     ws.Flush();
     return KErrNone;

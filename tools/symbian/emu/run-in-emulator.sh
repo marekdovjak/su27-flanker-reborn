@@ -18,6 +18,9 @@
 # Data/Su27FlankerReborn/Test) copied into OUT_DIR after it; REBORN_EMU_UNTIL_E="FILE LINE" ends the run early once
 # that file of E: holds that whole line (the program's last line of its report). At that line, before the end, through
 # the emulator's control socket: REBORN_EMU_CAPTURE=NAME saves the guest's screen as OUT_DIR/NAME.png;
+# REBORN_EMU_GESTURES="STEP; STEP; ..." plays a finger's gestures one after another, each STEP one of `press X Y`,
+# `move X Y`, `release X Y`, `wait SECONDS` and `capture NAME` (one finger: the control socket has no second one, and
+# EKA2L1 0.1.0 refuses a move: a finger let go at another place is a move there); then
 # REBORN_EMU_KEY=KEY (a key of symbian emu key: back, menu, select, ...; EKA2L1 0.1.0 does not take keys yet) or
 # REBORN_EMU_TAP="X Y" (a tap at the screen's pixel) presses and lets go, then waits up to 20 s for
 # REBORN_EMU_KEY_UNTIL_E="FILE LINE" (the program's last line after it) and says whether it came (OUT_DIR/key.txt:
@@ -119,21 +122,44 @@ emulate() {
 control() {
     symbian emu "$@" --endpoint "$run/control.sock" --timeout 10
 }
+capture() { # NAME: the guest's screen as OUT_DIR/NAME.png
+    touch "$run/capture.mark"
+    if control screenshot --name "$1" > "$run/capture.log" 2>&1; then
+        local png
+        png="$(find "$run" -maxdepth 3 -name "*.png" -newer "$run/capture.mark" | head -1)"
+        if [ -n "$png" ]; then
+            cp -- "$png" "$out/$1.png" && echo "the screen captured: $out/$1.png"
+        else
+            echo "the capture made no picture (capture.log)" >&2
+        fi
+    else
+        echo "the capture failed: $(tail -3 "$run/capture.log")" >&2
+    fi
+    cp -- "$run/capture.log" "$out/" || true
+}
+gestures() {
+    local step what a b
+    while IFS= read -r step; do
+        read -r what a b <<< "$step" || true
+        case "$what" in
+            '') ;;
+            press|move|release)
+                control pointer "$a" "$b" "$what" >> "$run/gestures.log" 2>&1 ||
+                    echo "the gesture \"$step\" not made: $(tail -2 "$run/gestures.log")" >&2 ;;
+            wait) sleep "$a" ;;
+            capture) capture "$a" ;;
+            *) echo "no such gesture: $step" >&2 ;;
+        esac
+    done < <(printf '%s\n' "$REBORN_EMU_GESTURES" | tr ';' '\n')
+    [ -f "$run/gestures.log" ] && cp -- "$run/gestures.log" "$out/"
+    echo "the gestures played"
+}
 at_until() {
     if [ -n "${REBORN_EMU_CAPTURE:-}" ]; then
-        touch "$run/capture.mark"
-        if control screenshot --name "$REBORN_EMU_CAPTURE" > "$run/capture.log" 2>&1; then
-            local png
-            png="$(find "$run" -maxdepth 3 -name "*.png" -newer "$run/capture.mark" | head -1)"
-            if [ -n "$png" ]; then
-                cp -- "$png" "$out/$REBORN_EMU_CAPTURE.png" && echo "the screen captured: $out/$REBORN_EMU_CAPTURE.png"
-            else
-                echo "the capture made no picture (capture.log)" >&2
-            fi
-        else
-            echo "the capture failed: $(tail -3 "$run/capture.log")" >&2
-        fi
-        cp -- "$run/capture.log" "$out/" || true
+        capture "$REBORN_EMU_CAPTURE"
+    fi
+    if [ -n "${REBORN_EMU_GESTURES:-}" ]; then
+        gestures
     fi
     if [ -n "${REBORN_EMU_KEY:-}${REBORN_EMU_TAP:-}" ]; then
         local key_file="$drive_e/${REBORN_EMU_KEY_UNTIL_E%% *}" key_line="${REBORN_EMU_KEY_UNTIL_E#* }" result="not ended"
@@ -205,7 +231,7 @@ if [ -n "${REBORN_EMU_UNTIL_E:-}" ]; then
     until_line="${REBORN_EMU_UNTIL_E#* }"
 fi
 # The control socket only for the program's run (not the installation's).
-if [ -n "${REBORN_EMU_CAPTURE:-}${REBORN_EMU_KEY:-}${REBORN_EMU_TAP:-}" ]; then
+if [ -n "${REBORN_EMU_CAPTURE:-}${REBORN_EMU_GESTURES:-}${REBORN_EMU_KEY:-}${REBORN_EMU_TAP:-}" ]; then
     rm -f "$run/control.sock"
     export EKA2L1_RESEARCH_CONTROL_SOCKET="$run/control.sock"
 fi
