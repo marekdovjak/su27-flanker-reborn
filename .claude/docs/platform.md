@@ -42,6 +42,7 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
 - `tests/gl/EventTests.cpp` (in `reborn_gl_tests`, which has a window) — events handed to SDL and read as the backend
   gives them: the quit and a window closed told apart, the Mac's Command, Android's "back", a context taken; `tests/gl/TouchBarTests.mm` (the Mac) — the
   Touch Bar's keys touched.
+- `tests/gl/AudioTests.cpp` (in `reborn_gl_tests`) — the sound's stream and its gaps on SDL's silent device.
 - `src/platform/UdpSocket.h`, `src/platform/sdl/UdpSocket.cpp` — the network ("The network");
   `tests/net/SocketTests.cpp` — its tests.
 - `src/platform/CMakeLists.txt` — the target (`build.md`).
@@ -112,7 +113,11 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
   of the window, in pixels. On iOS the video starts with SDL's `SDL_HINT_IOS_HIDE_HOME_INDICATOR` at 2: the home
   indicator is dimmed and the system's gestures from the edges wait for a second swipe. On Android the edges are what
   the system names (its bars, its gestures' zones, the camera's cut-out) from Android 11 on; before it SDL tells
-  none, and the system itself keeps the window off the cut-out.
+  none, and the system itself keeps the window off the cut-out. At the top only a cut-out and a bar shown count
+  (`FlankerActivity`'s own surface): SDL adds the zone a hidden bar is pulled down from, where a tap works as anywhere,
+  and the top row would lie over the HUD's speed, heading and altitude on a phone.
+- **A keyboard connected to an Android device**: after its first key the system draws the view with its focus as chosen,
+  a grey plate over the whole picture; `FlankerActivity` switches that off for SDL's views (Android 8 on).
 - **Android's "back"** (its button or the swipe from an edge) comes as a key, `Key::Back`, with the scan code 0, so it is
   no key of the game and ends nothing by itself (`SDL_HINT_ANDROID_TRAP_BACK_BUTTON`).
 - **Typed text**: `Text` and `Edit`, only while a field is open ("Typed text").
@@ -142,7 +147,9 @@ would (the tests and the agents: a flight with a hidden window never plays to th
 one stream of samples on the default output device (SDL's `SDL_OpenAudioDeviceStream`): one channel, 8 bits unsigned
 or 32-bit float at the rate given, which the system converts to its device and plays at once in the order put;
 `queuedBytes` the bytes put and not yet taken by the device, `clear` drops them, `setGain` its volume (SDL's stream
-gain, so the samples made stay as they are). **Planned**: Symbian's output (M8).
+gain, so the samples made stay as they are), `gaps` how often the device wanted samples that were not there, each a
+silence heard, however long it lasts (SDL asks before it takes, on the device's thread; samples dropped by `clear` are
+no gap). **Planned**: Symbian's output (M8).
 
 On the iPad and the iPhone the sound's session is SDL's own (`SDL_HINT_AUDIO_CATEGORY` not set, SDL 3.4.22): playback, so
 it is heard with the silent switch on too, beside the player's music, which the system turns down meanwhile; a call or
@@ -269,7 +276,12 @@ native side starts it and asks for its state while it pumps the events:
 - The copy grows in `Copying/` beside its place and is moved there when it is whole, so half a copy is never taken for
   the game. Not in the cache: a folder cannot be moved from there (tried on Android 15).
 - What fails is told in `lastError()` in words for the person. A program put aside while it copies goes on copying, as
-  long as the system lets it live; killed, it starts anew at the next choice.
+  long as the system lets it live; killed, it starts anew at the next choice. What a killed copy left is not looked at
+  as a game (it lies a folder deeper than one is looked for) and is removed as the application starts, also when the
+  player brings the game by the cable instead. No copy can run then: the process ends with its window ("Behind another
+  program"), so a new window is always a new process (tried: the task removed in the middle of a copy).
+- With the developer's option "Don't keep activities" the system ends the program as its own window for the folder
+  opens, so nothing can be chosen there: the game comes by the cable, or the option goes off.
 - No lambda in the Java part: the build tools have no stubs of them for `javac` (`build.md` "The application on
   Android").
 
@@ -291,7 +303,9 @@ at `FocusGained` (`app.md`).
 
 On Android the system takes the window's surface from a program put aside. SDL then takes the context from the thread,
 stops the sound and stands inside its event pump until the program is back; `pollEvent` gives what came before it first
-(`FocusLost`) and returns only then, so nothing is drawn without a surface. When the program is back the context is
+(`FocusLost`) and returns only then, so nothing is drawn without a surface. The same when the display is switched off.
+Measured in the menu with its live background: a whole processor while it is seen, nothing while it is not
+(`Window::seen()` is false then), and the picture goes on after the return. When the program is back the context is
 current again with everything in it. Should the system have taken the context too, SDL makes a new one, empty:
 `Window::contextRenewed()` tells it once, and the program gives back all it had made by GL, then makes it again from
 what it holds (`WindowFlight.cpp`, `MenuWindow.cpp`; the old names are nobody's in the new context as long as nothing

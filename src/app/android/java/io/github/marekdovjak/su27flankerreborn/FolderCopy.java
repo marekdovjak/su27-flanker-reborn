@@ -31,6 +31,7 @@ final class FolderCopy {
     static final int REQUEST = 0x5247;
     static final int RUNS = 0, DONE = 1, CANCELLED = 2, FAILED = 3;
 
+    private static final String COPYING = "Copying"; // where the copy grows, in the application's folder
     private static final long SPARE = 32L << 20; // what is left free on the device
     private static final int DEEPEST = 2;        // how far below the folder shown the wanted one may lie
     private static final int MOST_FOLDERS = 400; // looked into for it: a whole storage shown by mistake
@@ -121,7 +122,7 @@ final class FolderCopy {
     }
 
     private void work(Uri tree) {
-        final File copies = new File(to.getParentFile(), "Copying");
+        final File copies = new File(to.getParentFile(), COPYING);
         final File part = new File(copies, to.getName());
         int ended = FAILED;
         String text = "";
@@ -292,6 +293,13 @@ final class FolderCopy {
 
     private static long megabytes(long bytes) {
         return (bytes + (1 << 20) - 1) >> 20;
+    }
+
+    /** What a copy left in the application's folder when its process was ended; no copy may run. */
+    static void removeHalf(File folder) {
+        if (folder != null) {
+            delete(new File(folder, COPYING));
+        }
     }
 
     /** A folder of the application's own with all in it; nothing when it is not there. */

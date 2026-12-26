@@ -206,6 +206,8 @@ byte for byte as from the command line, with the live background before and betw
 menu is open, damaged; with `record = on` a flight recorded, watched, one of two recordings deleted; settings changed on each page,
 the other lines of `reborn.ini` the same byte for byte, the next flight in the picture chosen, the defaults back.
 
+`tools/android/app.sh check-menu`: the menu by a finger in Android's emulator (`build.md` "The application on Android").
+
 `app-window-network`: a network game from two menus (`network.md` "Tests").
 
 `mission list: ...` in `reborn_unit_tests`, `missions' folders: ...` in `reborn_gl_tests`. With `REBORN_GAME_DIR` the

@@ -566,16 +566,31 @@ and SDL's source, which it takes from the desktop's build folder.
   (the player's copy of the game would go into it), and at its removal the system asks whether that folder stays.
 - **A package for tests and one for a player**: without `REBORN_ANDROID_KEY` it is signed by a key made in the build
   folder and is open to a debugger (`--debuggable`); only such a one takes a command line, as any application may start
-  this one: `am start ... --esa arguments "--mission,<file>"`, which `app.sh start --mission <file>` writes. The version is
+  this one: `am start ... --esa arguments "--mission,<file>"`, which `app.sh start --mission <file>` writes (`am` parts the
+  arguments at commas, one inside an argument is written `\,`). The version is
   the project's.
 - **The check**: `app.sh check <the game folder>` puts the game's files beside the application, flies a mission, sends
   "back" (the flight goes on), puts the program aside and calls it back ten times (paused each time, the same process
-  after, the picture moving at the end) and lets a run end by itself (no process stays). The pictures come into
-  `build/android/app/check`; about half a minute.
+  after, the picture moving at the end), goes through the three pictures by the menu's PICTURE and ends the flight there
+  (on the virtual tablet alone, whose buttons' places it knows; the sound's gaps and the refreshes are written), and lets
+  a run end by itself (no process stays). The pictures come into `build/android/app/check`; about a minute.
+- **The pictures' check**: `tools/android/pictures.sh <traces>` draws the reference flights' pictures there and compares
+  them with Windows' (`verification.md` "The pictures on Android").
 - **The copy's check**: `app.sh check-copy <the game folder>` puts folders of its own into the emulator's Download and
   chooses them by taps in the system's window, found by their texts (English): one without the game, another version, the
-  whole game with the device nearly full, a copy given up, then the whole copy, its files compared by their MD5. It
-  removes the game from the application's folder first, so it is for the emulator. About two minutes.
+  whole game with the device nearly full, a copy given up, the application ended in the middle of a copy (what it left
+  gone at the next start, with the game brought by the cable meanwhile too), then the whole copy, its files compared by
+  their MD5. It removes the game from the application's folder first, so it is for the emulator. About two and a half minutes.
+- **The menu's check**: `app.sh check-menu` flies a mission from the list by a finger, opens the flight's menu by "back"
+  and ends the flight there, goes "back" to the missions, opens the keyboard over the search and closes it by "back", goes to the first page, puts the program aside and switches the display off (it
+  must rest: under a tenth of a processor), then flies by CONTINUE. On the virtual tablet alone, as the pictures' part
+  of `check`, and after it. About a minute with the processor drawing.
+- **The fingers' check**: `app.sh check-touch <the game folder>` takes off by scripted fingers on the device's own
+  layout and replays the trace headless on Windows: the same (`touch.md` "The tests"). After `check`, which puts the
+  game there. About two minutes with the processor drawing.
+- **Other displays**: `adb shell wm size 2048x1536` and `wm density 320` give the running emulator another display
+  (`reset` gives its own back), `cmd overlay enable com.android.internal.display.cutout.emulation.hole` a camera's
+  hole at the device's natural top.
 - **An update needs the same key**: a package signed by another machine's test key is refused until the old one is
   removed, with its folder.
 

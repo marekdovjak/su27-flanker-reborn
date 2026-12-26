@@ -6,7 +6,9 @@
 #include "sim/Engines.h"
 #include "sim/FlightGroup.h"
 
+#include <array>
 #include <charconv>
+#include <cstdio>
 #include <utility>
 
 namespace reborn::app
@@ -251,7 +253,22 @@ void FlightTouch::refresh(const platform::Window& window, const sim::World& worl
     area.top = static_cast<double>(edges.top);
     area.right = static_cast<double>(edges.right);
     area.bottom = static_cast<double>(edges.bottom);
+    const scene::TouchArea before = controls_.layout().area();
+    const bool phone = controls_.layout().phone();
     controls_.setArea(area);
+    if (before.scale != area.scale || before.left != area.left || before.top != area.top ||
+        before.right != area.right || before.bottom != area.bottom || phone != controls_.layout().phone() ||
+        before.width <= 0.0)
+    {
+        std::array<char, 200> line{};
+        std::snprintf(
+            line.data(), line.size(),
+            "The touch controls: the %s's layout for %.0f x %.0f points of %.3f pixels, a unit of %.2f points; "
+            "the edges kept: left %.0f, top %.0f, right %.0f, bottom %.0f pixels",
+            controls_.layout().phone() ? "phone" : "tablet", area.width / area.scale, area.height / area.scale,
+            area.scale, controls_.layout().unit() / area.scale, area.left, area.top, area.right, area.bottom);
+        platform::log(line.data());
+    }
 
     const sim::PlayerAircraft& player = world.player;
     scene::TouchFlight flight;

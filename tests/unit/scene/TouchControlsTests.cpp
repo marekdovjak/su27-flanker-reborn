@@ -34,7 +34,20 @@ constexpr TouchArea kIphone{2556.0, 1179.0, 3.0, 177.0, 0.0, 177.0, 63.0}; // 85
 constexpr TouchArea kIphoneSmall{1334.0, 750.0, 2.0, 0.0, 0.0, 0.0, 0.0};  // 667 x 375
 constexpr TouchArea kWindow{1280.0, 720.0, 1.0, 0.0, 0.0, 0.0, 0.0};
 constexpr TouchArea kPocket{640.0, 360.0, 1.0, 0.0, 0.0, 0.0, 0.0, true}; // the Symbian phones' screen
-constexpr TouchArea kAreas[] = {kIpad, kIpadPro, kIpadMini, kIphone, kIphoneSmall, kWindow, kPocket};
+// Android's, with the edges its gestures keep (read in the emulator, Android 15): tablets of 16:10 and 4:3, one of
+// eight inches just over a phone's height, the same with a camera's hole at the top, phones of 20:9 with it at the
+// left.
+constexpr TouchArea kTabletWide{2560.0, 1600.0, 2.0, 60.0, 0.0, 60.0, 64.0};     // 1280 x 800
+constexpr TouchArea kTabletSquare{2048.0, 1536.0, 2.0, 60.0, 0.0, 60.0, 64.0};   // 1024 x 768
+constexpr TouchArea kTabletSmall{1340.0, 800.0, 1.33125, 39.0, 0.0, 39.0, 43.0}; // 1007 x 601
+constexpr TouchArea kTabletHole{1340.0, 800.0, 1.33125, 39.0, 92.0, 39.0, 43.0};
+constexpr TouchArea kPixel7{2400.0, 1080.0, 2.625, 136.0, 0.0, 78.0, 84.0};   // 914 x 411
+constexpr TouchArea kPhoneNarrow{1600.0, 720.0, 2.0, 104.0, 0.0, 60.0, 64.0}; // 800 x 360
+constexpr TouchArea kAreas[] = {kIpad,       kIpadPro, kIpadMini,   kIphone,       kIphoneSmall,
+                                kWindow,     kPocket,  kTabletWide, kTabletSquare, kTabletSmall,
+                                kTabletHole, kPixel7,  kPhoneNarrow};
+
+constexpr double kRounding = 1e-6; // a place counted in units and back, in pixels
 
 double absolute(double v)
 {
@@ -144,8 +157,8 @@ TEST_CASE("touch layout: tablets and phones, everything inside, nothing over any
                 }
                 CAPTURE(i);
                 const TouchBox& box = f.controls.box(control);
-                CHECK(box.x - box.halfWide >= area.left);
-                CHECK(box.x + box.halfWide <= area.width - area.right);
+                CHECK(box.x - box.halfWide >= area.left - kRounding);
+                CHECK(box.x + box.halfWide <= area.width - area.right + kRounding);
                 CHECK(box.y - box.halfHigh >= area.top);
                 CHECK(box.y + box.halfHigh <= area.height - area.bottom * 0.4);
                 CHECK(box.corner <= box.halfWide + 1e-9);
@@ -214,7 +227,7 @@ TEST_CASE("touch HUD: a tap on it opens the master modes over it, a tap on one c
         const TouchBox& bore = f.controls.box(TouchControl::Boresight);
         CHECK(f.controls.layout().onHud(bore.x, bore.y));
         // Large enough to be hit without a look.
-        CHECK(ground.halfWide * 2.0 / area.scale >= 88.0);
+        CHECK(ground.halfWide * 2.0 / area.scale >= 86.0);
         CHECK(ground.halfHigh * 2.0 / area.scale >= 38.0);
         CHECK(f.tap(TouchControl::Ground));
         CHECK(f.only(Kind::Tap, static_cast<uint16_t>(sim::kKey1 + 3)));

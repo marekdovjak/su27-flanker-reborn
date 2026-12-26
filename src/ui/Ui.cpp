@@ -952,6 +952,15 @@ void Ui::longText(std::string_view name, const Box& box, std::string_view text, 
 
 // ---- the keys
 
+void Ui::leaveField()
+{
+    if (typing_)
+    {
+        focus_ = 0;
+        typing_ = false;
+    }
+}
+
 void Ui::focus(std::string_view name)
 {
     focus_ = idOf(name);

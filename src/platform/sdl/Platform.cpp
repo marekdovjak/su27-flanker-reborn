@@ -405,6 +405,32 @@ uint32_t audioDeviceRate()
     return static_cast<uint32_t>(spec.freq);
 }
 
+namespace
+{
+// AudioStream::stream_: SDL's stream and its gaps, counted on the device's thread.
+struct OpenStream
+{
+    SDL_AudioStream* sdl = nullptr;
+    std::atomic<bool> fed{false}; // samples put since the last gap
+    std::atomic<uint32_t> gaps{0};
+};
+
+OpenStream* opened(void* stream)
+{
+    return static_cast<OpenStream*>(stream);
+}
+
+// SDL asks before it takes from the stream; what is missing it plays as silence. One gap until the next samples,
+// however long.
+void SDLCALL countGaps(void* stream, SDL_AudioStream* /*sdl*/, int missing, int /*wanted*/)
+{
+    if (missing > 0 && opened(stream)->fed.exchange(false))
+    {
+        ++opened(stream)->gaps;
+    }
+}
+} // namespace
+
 AudioStream::~AudioStream()
 {
     close();
@@ -417,17 +443,14 @@ bool AudioStream::open(AudioFormat format, uint32_t rate)
     spec.format = format == AudioFormat::Unsigned8 ? SDL_AUDIO_U8 : SDL_AUDIO_F32;
     spec.channels = 1;
     spec.freq = static_cast<int>(rate);
-    SDL_AudioStream* stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
-    if (stream == nullptr)
-    {
-        return false;
-    }
-    if (!SDL_ResumeAudioStreamDevice(stream))
-    {
-        SDL_DestroyAudioStream(stream);
-        return false;
-    }
+    OpenStream* stream = new OpenStream;
     stream_ = stream;
+    stream->sdl = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, countGaps, stream);
+    if (stream->sdl == nullptr || !SDL_ResumeAudioStreamDevice(stream->sdl))
+    {
+        close();
+        return false;
+    }
     return true;
 }
 
@@ -435,15 +458,21 @@ void AudioStream::close()
 {
     if (stream_ != nullptr)
     {
-        SDL_DestroyAudioStream(static_cast<SDL_AudioStream*>(stream_));
+        SDL_DestroyAudioStream(opened(stream_)->sdl); // the device closed with it: no call of countGaps after
+        delete opened(stream_);
         stream_ = nullptr;
     }
 }
 
 bool AudioStream::put(std::span<const uint8_t> bytes)
 {
-    return stream_ != nullptr &&
-           SDL_PutAudioStreamData(static_cast<SDL_AudioStream*>(stream_), bytes.data(), static_cast<int>(bytes.size()));
+    if (stream_ == nullptr ||
+        !SDL_PutAudioStreamData(opened(stream_)->sdl, bytes.data(), static_cast<int>(bytes.size())))
+    {
+        return false;
+    }
+    opened(stream_)->fed = true;
+    return true;
 }
 
 uint32_t AudioStream::queuedBytes() const
@@ -452,7 +481,7 @@ uint32_t AudioStream::queuedBytes() const
     {
         return 0;
     }
-    const int queued = SDL_GetAudioStreamQueued(static_cast<SDL_AudioStream*>(stream_));
+    const int queued = SDL_GetAudioStreamQueued(opened(stream_)->sdl);
     return queued > 0 ? static_cast<uint32_t>(queued) : 0;
 }
 
@@ -460,7 +489,8 @@ void AudioStream::clear()
 {
     if (stream_ != nullptr)
     {
-        SDL_ClearAudioStream(static_cast<SDL_AudioStream*>(stream_));
+        opened(stream_)->fed = false;
+        SDL_ClearAudioStream(opened(stream_)->sdl);
     }
 }
 
@@ -468,8 +498,13 @@ void AudioStream::setGain(float gain)
 {
     if (stream_ != nullptr)
     {
-        SDL_SetAudioStreamGain(static_cast<SDL_AudioStream*>(stream_), gain);
+        SDL_SetAudioStreamGain(opened(stream_)->sdl, gain);
     }
+}
+
+uint32_t AudioStream::gaps() const
+{
+    return stream_ != nullptr ? opened(stream_)->gaps.load() : 0;
 }
 
 // ---- the window

@@ -13,7 +13,13 @@
 #                                                     back ten times (REBORN_APP_TIMES), a run that ends by itself
 #   tools/android/app.sh check-copy GAME_FOLDER [FOLDER]   the game's folder chosen in the system's window and copied, by
 #                                                     taps in the emulator: a folder without the game, another version,
-#                                                     a full device, a copy given up, then the whole one
+#                                                     a full device, a copy given up, the application ended in the
+#                                                     middle of one, then the whole one
+#   tools/android/app.sh check-menu [FOLDER]          the menu by a finger on the virtual tablet: a mission flown from the
+#                                                     list, "back" on every page, put aside, the display off (after check)
+#   tools/android/app.sh check-touch GAME_FOLDER [FOLDER]   a take-off by scripted fingers on the device's own layout, its
+#                                                     trace replayed headless on Windows the same (after check, which
+#                                                     puts the game there)
 # REBORN_APP_CONFIG: Release (default) or Debug. REBORN_ANDROID_KEY: the key of a package for a player, with
 # REBORN_ANDROID_KEY_PASSWORD; without it the package is one for tests: open to a debugger, and the only one that takes
 # a command line.
@@ -92,7 +98,7 @@ gone() { [ -z "$(running)" ]; }
 
 check() {
     local game=${1:?the game\'s folder} out=${2:-$work/check} files=/sdcard/Android/data/$name/files times=${REBORN_APP_TIMES:-10}
-    local process number left="The window was left: the flight paused" back="Back in the window: the flight goes on"
+    local process number pictures=0 left="The window was left: the flight paused" back="Back in the window: the flight goes on"
     mkdir -p "$out"
     # The folder is the application's: made by its first start.
     start > /dev/null
@@ -123,10 +129,112 @@ check() {
     device exec-out screencap -p > "$out/later.png"
     ! cmp -s "$out/back.png" "$out/later.png" || fail "nothing moves after $times returns"
     echo "context made anew: $(lines "OpenGL context: a new one") of $times"
+    # The three pictures by the menu's PICTURE and the flight's end by END FLIGHT, at their places on this tablet.
+    if device shell wm size | grep -q 'size: 1600x2560\|size: 2560x1600'; then
+        device shell input tap 157 90
+        sleep 1
+        for number in classic-flat classic-smooth modern; do
+            device shell input tap 265 326
+            until_ 10 said "F12: " "$((++pictures))" || fail "PICTURE gives no $number picture"
+            sleep 2
+            device exec-out screencap -p > "$out/$number.png"
+        done
+        device shell input tap 265 225
+        until_ 10 said "The sound's gaps: " 1 || fail "END FLIGHT does not end it"
+        device logcat -d -s SDL/APP | tr -d '\r' | sed -n "s/.*: \(The sound's gaps\|Refreshes\)/\1/p"
+    fi
     # A run that ends leaves no process, whose state the next start would find.
     start --mission "$files/Game/MISSION/${REBORN_APP_MISSION:-AIR1.MIS}" --frames 10
     until_ 60 gone || fail "a run that ended left its process"
     echo "the application flies, takes \"back\" and came back $times times: $out"
+}
+
+# The processor's hundredths of a second the application takes in three seconds.
+work_of() {
+    local at='sed "s/.*) //" /proc/'$1/stat
+    device shell "a=\$($at | awk '{ print \$12 + \$13 }'); sleep 3; b=\$($at | awk '{ print \$12 + \$13 }'); echo \$((b - a))" | tr -d '\r'
+}
+
+keyboard() { device shell dumpsys input_method | grep -q "mInputShown=$1"; }
+
+check_menu() {
+    local out=${1:-$work/check} process away
+    device shell wm size | grep -q 'size: 1600x2560\|size: 2560x1600' || fail "the buttons' places are the virtual tablet's"
+    device shell "[ -e /sdcard/Android/data/$name/files/Game ]" || fail "no game there: check puts it there"
+    mkdir -p "$out"
+    start
+    until_ 60 said "live background: seen" 1 || fail "no menu"
+    process=$(running)
+    device exec-out screencap -p > "$out/menu.png"
+    device shell input tap 640 640 # MISSIONS
+    sleep 2
+    device shell input tap 700 815 # the fifth line
+    sleep 2
+    device exec-out screencap -p > "$out/missions.png"
+    device shell input tap 2017 1386 # FLY
+    until_ 60 said "The sound: " 1 || fail "FLY does not fly"
+    sleep 4
+    device shell input keyevent BACK
+    sleep 2
+    device shell input tap 265 225 # END FLIGHT, on the menu "back" has opened
+    until_ 20 said "Flew " 1 || fail "\"back\" does not open the flight's menu"
+    sleep 2
+    device shell input keyevent BACK # to the missions
+    sleep 1.5
+    device shell input tap 2080 90 # the search
+    until_ 10 keyboard true || fail "no keyboard for the search"
+    device shell input keyevent BACK
+    until_ 10 keyboard false || fail "\"back\" does not close the keyboard"
+    sleep 1
+    keyboard false || fail "the keyboard closed comes again"
+    device exec-out screencap -p > "$out/missions-back.png"
+    for _ in 1 2; do # the first page, nothing
+        device shell input keyevent BACK
+        sleep 2
+    done
+    for away in HOME SLEEP; do
+        device shell input keyevent "$away"
+        sleep 1.5
+        [ "$(work_of "$process")" -lt 30 ] || fail "the menu works while nobody sees it ($away)"
+        device shell input keyevent WAKEUP
+        device shell wm dismiss-keyguard
+        device shell am start -W -n "$name/.FlankerActivity" > /dev/null
+        sleep 1.5
+        [ "$(running)" = "$process" ] || fail "called back after $away: another process"
+    done
+    device exec-out screencap -p > "$out/menu-back.png"
+    device shell input tap 640 450 # CONTINUE
+    until_ 60 said "The sound: " 2 || fail "CONTINUE does not fly after the return"
+    sleep 4
+    device shell input keyevent BACK
+    sleep 2
+    device shell input tap 265 225
+    until_ 20 said "Flew " 2 || fail "the second flight does not end"
+    device logcat -d -s SDL/APP | tr -d '\r' | sed -n 's/.*: \(Flew .*\)/\1/p'
+    [ "$(device logcat -d -s SDL/APP | tr -d '\r' | sed -n 's/.*: Flew \([^:]*\):.*/\1/p' | sort -u | wc -l)" = 1 ] \
+        || fail "CONTINUE flies another mission"
+    device shell am force-stop "$name"
+    echo "the menu flies a mission, takes \"back\", rests while nobody sees it and goes on after: $out"
+}
+
+check_touch() {
+    local game=${1:?the game\'s folder} out=${2:-$work/check} files=/sdcard/Android/data/$name/files build=build/windows-msvc-x64
+    local reborn=$build/src/app/Release/reborn.exe diff mission=T_FTOFF.MIS
+    diff=$(find $build/tools -path '*Release*' -name trace-diff.exe | head -1)
+    [ -f "$reborn" ] && [ -n "$diff" ] || { echo "no reborn or trace-diff built for Windows" >&2; exit 2; }
+    mkdir -p "$out"
+    device shell "rm -f $files/touch.trace"
+    # The script of ctest's app-window-touch.
+    start --game "$files/Game" --mission "$files/Game/MISSION/$mission" --seed 1234 --display-clock 60 --touch on \
+        --frames 420 --trace "$files/touch.trace" --mouse "touch@2=throttle/0/-450+6,touch@10=menu,touch@13=time,touch@16=time,touch@19=menu,touch@110=stick/0/60+60,touch@180=gear,touch@200=head/150/0+4,touch@210=view,touch@225=view,touch@240=menu,touch@244=picture,touch@250=picture,touch@256=picture,touch@330=stick/40/20+40,touch@340=fire+3,touch@350=rudder/60/0+10"
+    until_ 240 gone || fail "the flight by fingers does not end"
+    device logcat -d -s SDL/APP | tr -d '\r' | sed -n 's/.*: \(The touch controls: .*\)/\1/p'
+    device pull "$files/touch.trace" "$out/touch.trace" > /dev/null 2>&1 || fail "no trace"
+    device shell "rm -f $files/touch.trace"
+    "$reborn" --game "$(cygpath -m "$game")" --mission "$(cygpath -m "$game")/MISSION/$mission" --seed 1234 --headless \
+        --controls-from "$out/touch.trace" --trace "$out/touch-headless.trace" > "$out/touch-headless.log" 2>&1 \
+        || { tail -5 "$out/touch-headless.log" >&2; fail "no headless replay"; }
+    "$diff" "$out/touch.trace" "$out/touch-headless.trace" || fail "the flight by fingers is another one headless"
 }
 
 # The texts on the screen, a line each: the middle of its place and the text.
@@ -136,6 +244,7 @@ texts() {
         | sed -nE 's/.*text="([^"]+)".* bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\2 \3 \4 \5 \1/p' \
         | awk '{ x = int(($1 + $3) / 2); y = int(($2 + $4) / 2); $1 = $2 = $3 = $4 = ""; sub(/^ +/, ""); print x, y, $0 }'
 }
+shown() { texts | grep -q -E "^[0-9]+ [0-9]+ $1\$"; }
 # A tap on the text; false when it is not there within the seconds.
 tap() {
     local found x y rest
@@ -154,6 +263,16 @@ choose() {
     tap "$1" 10 || fail "no folder $1"
     tap "USE THIS FOLDER" 10 || fail "$1 cannot be chosen"
     tap ALLOW 10 || true
+}
+# The copy of the whole folder begun and the application ended in the middle of it: the device itself waits for the files
+# the game is known by, as the copy takes only seconds.
+end_copying() {
+    device shell "rm -rf $1/Game; cd $1; for i in \$(seq 1200); do ls Copying/Game 2> /dev/null | grep -q -i '^su27.exe' && ls Copying/Game | grep -q -i '^fsim.lbb' && am force-stop $name && break; sleep 0.05; done" &
+    local waiting=$!
+    choose Whole
+    until_ 60 gone || { kill "$waiting" 2> /dev/null; fail "no copy to end"; }
+    wait "$waiting" || true
+    device shell "[ -e $1/Copying ] && [ ! -e $1/Game ]" || fail "the copy ended before the application did"
 }
 sums() { device shell "cd $1 && find . -type f -exec md5sum {} + | sort" | md5sum; }
 
@@ -178,6 +297,17 @@ check_copy() {
     tap Cancel 20 || fail "a copy cannot be cancelled"
     until_ 20 said "given up" 1 || fail "a copy cancelled goes on"
     device shell "[ ! -e $files/Copying ]" || fail "half a copy is left"
+    end_copying "$files"
+    start
+    until_ 20 device shell "[ ! -e $files/Copying ]" || fail "half a copy stays after the next start"
+    until_ 20 shown "Choose the folder" || fail "half a copy is taken for the game"
+    end_copying "$files"
+    device shell "cp -r $test/Whole $files/Game" # the player brings the game by the cable instead
+    start
+    until_ 20 said "Found Su-27" 1 || fail "the game brought by the cable is not found"
+    device shell "[ ! -e $files/Copying ]" || fail "half a copy stays beside the game"
+    device shell "am force-stop $name; rm -rf $files/Game"
+    start
     choose Whole
     sleep 3
     device exec-out screencap -p > "$out/copy.png"
@@ -186,16 +316,18 @@ check_copy() {
     sleep 2
     device exec-out screencap -p > "$out/copied.png"
     device shell "am force-stop $name; rm -rf $test"
-    echo "the game is copied whole; a wrong folder, a full device and a copy given up are told: $out"
+    echo "the game is copied whole; a wrong folder, a full device and a copy given up are told, one ended in the middle leaves nothing: $out"
 }
 
 case "${1:-}" in
 check) shift; check "$@" ;;
 check-copy) shift; check_copy "$@" ;;
+check-menu) shift; check_menu "$@" ;;
+check-touch) shift; check_touch "$@" ;;
 build) shift; build "$@" ;;
 install) device install -r "$package" ;;
 start) shift; start "$@" ;;
 stop) device shell am force-stop "$name" ;;
 log) device logcat -d -v time SDL:V SDL/APP:V AndroidRuntime:E DEBUG:E libc:E ActivityManager:W libEGL:W '*:S' | tr -d '\r' ;;
-*) echo "build, install, start, log, stop, check or check-copy" >&2; exit 2 ;;
+*) echo "build, install, start, log, stop, check, check-copy, check-menu or check-touch" >&2; exit 2 ;;
 esac

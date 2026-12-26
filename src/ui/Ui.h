@@ -214,6 +214,8 @@ public:
     {
         return typing_ && typingLines_;
     }
+    // The field typed into is let go, as by Escape: the person closed the system's keyboard.
+    void leaveField();
     // True once after a text's PASTE: the program answers with the clipboard's words as Input::Kind::Text.
     bool takePaste();
     // Text a field wants on the clipboard since the last call; empty: none.

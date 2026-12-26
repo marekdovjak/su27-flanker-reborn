@@ -116,6 +116,8 @@ public:
     void clear();
     // The volume: 1 as made, 0 silent.
     void setGain(float gain);
+    // How often the device ran out of what was put since open: a gap heard each time. Not after clear().
+    uint32_t gaps() const;
 
 private:
     void* stream_ = nullptr;

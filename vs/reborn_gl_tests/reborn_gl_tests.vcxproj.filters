@@ -39,6 +39,9 @@
     <ClCompile Include="..\..\tests\gl\EventTests.cpp">
       <Filter>tests\gl</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\tests\gl\AudioTests.cpp">
+      <Filter>tests\gl</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\tests\gl\FileTests.cpp">
       <Filter>tests\gl</Filter>
     </ClCompile>

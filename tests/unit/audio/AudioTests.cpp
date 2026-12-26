@@ -77,6 +77,14 @@ public:
         played = length;
         ++clears;
     }
+    uint32_t gaps() const override
+    {
+        return ranOut;
+    }
+    uint32_t now() const override
+    {
+        return clock;
+    }
     // Everything put is played.
     void playAll()
     {
@@ -92,6 +100,8 @@ public:
     size_t played = 0;
     uint32_t puts = 0;
     uint32_t clears = 0;
+    uint32_t ranOut = 0;
+    uint32_t clock = 0;
 };
 
 // A sound of `count` samples: unsigned, value(i) + 0x80, with its peak 56 (the band the original leaves as it is), so
@@ -733,6 +743,54 @@ TEST_CASE("flight sound: the world's state and its requests in order, the style'
     modern.refresh();
     CHECK(modernOutput.queuedBytes() == 0);
 
+    // A refresh so many ms after the last one, the device playing on meanwhile (a gap when it runs out): what is made
+    // ahead then, in ms.
+    const auto refreshAfter = [&](uint32_t ms)
+    {
+        const size_t wanted = size_t{ms} * 22050 / 1000 * 4;
+        if (modernOutput.queuedBytes() < wanted)
+        {
+            ++modernOutput.ranOut;
+            modernOutput.playAll();
+        }
+        else
+        {
+            modernOutput.played += wanted;
+        }
+        modernOutput.clock += ms;
+        modern.refresh();
+        return modernOutput.queuedBytes() / 4 * 1000 / 22050;
+    };
+    modern.resume();
+    CHECK(refreshAfter(16) == 40);
+    // Ten pauses, short and long, and ten stops longer than any amount made ahead: no more than before.
+    for (uint32_t i = 0; i < 10; ++i)
+    {
+        modern.pause();
+        ++modernOutput.ranOut;
+        modernOutput.clock += i % 2 == 0 ? 50 : 5000;
+        modern.resume();
+        CHECK(refreshAfter(16) == 40);
+        CHECK(refreshAfter(300) == 40);
+    }
+    // Refreshes 100 ms apart, a slow device: 20 ms more at each gap, until there is none.
+    CHECK(refreshAfter(100) == 60);
+    CHECK(refreshAfter(100) == 80);
+    CHECK(refreshAfter(100) == 100);
+    const uint32_t gaps = modernOutput.ranOut;
+    for (int i = 0; i < 10; ++i)
+    {
+        CHECK(refreshAfter(100) == 100);
+    }
+    CHECK(modernOutput.ranOut == gaps);
+    // At most a quarter of a second.
+    for (int i = 0; i < 20; ++i)
+    {
+        ++modernOutput.ranOut;
+        refreshAfter(200);
+    }
+    CHECK(refreshAfter(16) == 249); // 250 ms, 5512 whole samples
+
     Recorder none;
     FlightSound off;
     settings.style = SoundStyle::Off;
@@ -789,9 +847,9 @@ TEST_CASE("a WAV file's head")
 {
     const std::array<uint8_t, kWaveHeadSize> head = waveHead(48000, 1000);
     const std::array<uint8_t, kWaveHeadSize> expected = {
-        'R', 'I', 'F', 'F', 0xF4, 0x07, 0, 0, 'W', 'A', 'V', 'E',  //
-        'f', 'm', 't', ' ', 16,   0,    0, 0, 1,   0,   1,   0,    // PCM, one channel
-        0x80, 0xBB, 0, 0, 0x00, 0x77, 0x01, 0, 2, 0, 16, 0,        // 48,000 samples, 96,000 bytes a second
-        'd', 'a', 't', 'a', 0xD0, 0x07, 0, 0};                     //
+        'R',  'I',  'F', 'F', 0xF4, 0x07, 0,    0, 'W', 'A', 'V', 'E', //
+        'f',  'm',  't', ' ', 16,   0,    0,    0, 1,   0,   1,   0,   // PCM, one channel
+        0x80, 0xBB, 0,   0,   0x00, 0x77, 0x01, 0, 2,   0,   16,  0,   // 48,000 samples, 96,000 bytes a second
+        'd',  'a',  't', 'a', 0xD0, 0x07, 0,    0};                    //
     CHECK(head == expected);
 }

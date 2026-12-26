@@ -250,6 +250,37 @@ TEST_CASE("ui: one of several, a switch, a slider, a number")
     CHECK_FALSE(page.ui->moving());
 }
 
+TEST_CASE("ui: a field let go when the system's keyboard was closed")
+{
+    std::array<char, 16> text{};
+    size_t length = 0;
+    int back = 0;
+    Page page(
+        [&](Ui& ui)
+        {
+            ui.field("search", {100, 100, 300, 48}, text, length, "Search");
+            back += ui.back() ? 1 : 0;
+        });
+    Box place;
+    float caret = 0.0f;
+    page.press(200, 120);
+    page.type("tu");
+    REQUIRE(page.ui->typing(place, caret));
+    page.ui->leaveField();
+    CHECK_FALSE(page.ui->typing(place, caret));
+    // It stays let go, with its words; "back" is the page's again.
+    page.type("x");
+    CHECK_FALSE(page.ui->typing(place, caret));
+    CHECK(std::string(text.data(), length) == "tu");
+    CHECK(back == 0);
+    page.send(Kind::Back);
+    CHECK(back == 1);
+    // Nothing typed into: nothing happens.
+    page.ui->focus("search");
+    page.ui->leaveField();
+    CHECK(page.ui->focused("search"));
+}
+
 TEST_CASE("ui: a field of text: typed, moved in, selected, copied, full")
 {
     std::array<char, 16> text{};

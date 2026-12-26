@@ -1048,6 +1048,20 @@ channel by more than 8). ES 2.0's differences are of 1
 views of the 8-bit frame), the others from 93.70 % (`CAS_1`) to 98.99 %. The bounds were measured with the map's
 polygons cut convex (`render-classic.md`).
 
+### The pictures on Android
+
+`tools/android/pictures.sh <traces>` has the application draw what `modern-es2-*` and `smooth-*` draw (every flight they
+have, the same command line and steps) and compares it with the OpenGL ES 2.0 pictures those tests left in Windows' build
+folder. **The rule**: in every picture at least 98 % of the pixels have the colour within 3 in each channel; the classic
+flat frames written beside them are the same byte for byte. A lower share than in one machine's two contexts, as another
+rasteriser decides the edges and which of two of the ground's faces in one plane lies in front.
+
+**Verified** 2026-12-26 in the emulator (Android 15, its software renderer SwiftShader, OpenGL ES 3.0) against Intel's
+OpenGL ES 2.0 on Windows: 44 runs (19 of the modern picture, 25 of classic smooth), every one of the 1,808 classic flat
+frames the same. The modern picture: at least 99.40 % in every picture but `AIR6_ROUTE-outside`'s step 1440, 98.63 % (the
+ground's faces). Classic smooth: at least 99.74 % (without the allowance of 3 `CAS_1`'s step 1440 has 86.48 %: one shade of
+a large face, as on the Mac). Not yet run: a device's own driver.
+
 ## The oracle
 
 Defined in M2 before any simulation code, so that a first difference is never a doubt about the measurement. The

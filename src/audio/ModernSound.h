@@ -37,7 +37,7 @@ public:
 
     struct Settings
     {
-        uint32_t latencyMs = 40; // the samples made ahead of the output
+        uint32_t latencyMs = 40; // the samples made ahead of the output, more after a gap (aheadMs)
         Interpolation interpolation = Interpolation::Cubic;
     };
 
@@ -101,6 +101,10 @@ private:
     double step_ = 1.0; // the sounds' samples an output sample at their own pitch
     SoundSwitches switches_;
     bool paused_ = false;
+    uint32_t aheadMs_ = 0;
+    uint32_t gaps_ = 0; // the output's when last topped up
+    uint32_t toppedAt_ = 0;
+    bool follows_ = false; // topped up since the start or the pause
 
     // What the latest frame asks.
     bool sounding_ = false; // on, the player placed and flying, the clock running

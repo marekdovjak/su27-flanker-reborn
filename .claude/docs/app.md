@@ -633,7 +633,7 @@ they are.
 | `classic-size` | `height`, `whole` | `height` | the size of classic flat's and classic smooth's 640 x 480 in the window: the whole height (the whole width in a window narrower than 4:3), scaled sharply (`render-classic.md` "The frame presenter"), or by a whole factor, bars above and below where the height is no multiple of 480 (Marek, 2026-12-24). A file of version 2 written before the setting has no line for it: the default |
 | `sound` | `off`, `original`, `modern` | `modern` | the flight's sound: none, the original's (11,025 samples, 8 bits, its mixer bit for bit) or the same sounds mixed smoothly at the device's rate (`audio.md`; `decisions.md` 2026-12-20 "Two styles") |
 | `sound-volume` | 0 to 100 | 100 | the sound's volume in %, the output's gain (the samples made stay as they are) |
-| `sound-latency` | 10 to 500 | 40 | the modern sound's samples made ahead of the device, in ms (the original's: a buffer of 372 ms, fixed) |
+| `sound-latency` | 10 to 500 | 40 | the modern sound's samples made ahead of the device, in ms, more after a gap (`audio.md`; the original's: a buffer of 372 ms, fixed) |
 | `sound-interpolation` | `nearest`, `linear`, `cubic` | `cubic` | how the modern sound reads between a sound's samples |
 | `outside-mouse`, `outside-mouse-classic` | `on`, `off` | `on`, `off` | the outside view (F2) turned by a drag of the mouse or a finger and brought nearer or farther by the wheel or a pinch, beside the numpad's steps, in the modern picture and in classic flat (the original's style: off unless the player chooses; `decisions.md` 2026-12-21); the middle button the numpad's view again (`scene.md` "The outside view by the mouse and touch") |
 | `outside-turn` | 10 to 1440 | 180 | degrees a drag across the window's height turns |
@@ -686,7 +686,8 @@ platform's stream and the volume set as its gain. Logged: "The sound: <style> (<
 volume <n> %; <n> of 17 sounds (missing: <names>)". Without a sound device, the tables or the stream the flight goes on
 silent, logged. After each frame the sound is fed the frame's requests and state (`audio.md` "The sound of a flight"),
 at each refresh the modern style makes its samples ahead; the window left pauses it (the original's pause closes its
-output), back it goes on; the flight's end stops it. The sound reads the world only, so the trace is the same with
+output), back it goes on; the flight's end stops it and logs "The sound's gaps: <n>", how often the device ran out of
+samples (`platform.md` "Sound"). The sound reads the world only, so the trace is the same with
 every style (`app-window-independence-sound-*`).
 
 ### The frame times
@@ -789,7 +790,8 @@ tools\trace-diff\Release\trace-diff.exe freef.trace replay.trace
 
 Starts the video, opens a 1280x720 window (in the desktop's units, high pixel density) with an OpenGL 3.3 core
 context (OpenGL ES 2.0 with `--gl es2`), loads the GL functions it uses (`render-gl.md`) and logs the context's
-version, renderer and vendor and its optional features ("OpenGL's optional features: ..."). Alt+Enter switches the
+version, renderer and vendor and its optional features ("OpenGL's optional features: ...", and those it does not have:
+"OpenGL's optional features this driver lacks: ..."). Alt+Enter switches the
 window to borderless fullscreen and back (the platform's, `platform.md`). Each
 picture: the events (the window closed ends the loop; F12 pressed, not held, writes "F12: the picture's mode (a
 flight's)" to the log: the renderers' cycle is a flight's), the viewport to the window's pixel size, the clear colour,

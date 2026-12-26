@@ -77,6 +77,16 @@ public:
     virtual uint32_t queuedBytes() const = 0;
     // What was put and not played dropped (the original's device closed).
     virtual void clear() = 0;
+    // How often the device ran out of samples since the start; 0 where it cannot (a file).
+    virtual uint32_t gaps() const
+    {
+        return 0;
+    }
+    // A clock in ms that only goes on, for the gaps' reason; still where there are none.
+    virtual uint32_t now() const
+    {
+        return 0;
+    }
 };
 
 // The sound's switches (the original's flags): the output had at the start; the sound on; the engine's sound on.
