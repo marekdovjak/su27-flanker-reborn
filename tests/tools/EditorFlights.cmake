@@ -101,6 +101,37 @@ endif()
 compare("${user}/editor/unsaved.mis" "${game}" different)
 file(COPY_FILE "${user}/editor/unsaved.mis" "${OUT}/moved.mis")
 
+# One in a folder of the player's missions is saved there; its namesake beside the folder stays as it is.
+file(COPY_FILE "${user}/editor/unsaved.mis" "${OUT}/kept.mis")
+file(COPY_FILE "${user}/editor/unsaved.txt" "${OUT}/kept.txt")
+file(REMOVE "${user}/editor/unsaved.mis" "${user}/editor/unsaved.txt")
+file(MAKE_DIRECTORY "${user}/missions/Folder")
+file(COPY_FILE "${game}" "${user}/missions/Folder/OTHER.MIS")
+start(0 "wait
+tap missions
+tap search
+type folder/other
+wait
+tap edit
+wait
+expect Folder/OTHER.MIS
+editor press flight 1
+tap point-after
+tap point-after
+editor drag flight 1.1 -30 -15
+tap save
+tap fly
+wait
+tap to-editor
+wait
+quit
+")
+compare("${user}/missions/Folder/OTHER.MIS" "${game}" different)
+compare("${user}/missions/OTHER.MIS" "${game}" same)
+file(REMOVE_RECURSE "${user}/missions/Folder")
+file(COPY_FILE "${OUT}/kept.mis" "${user}/editor/unsaved.mis")
+file(COPY_FILE "${OUT}/kept.txt" "${user}/editor/unsaved.txt")
+
 # It waits in the next start, also when another mission is opened; saved, it is gone from there.
 start(0 "wait
 tap missions

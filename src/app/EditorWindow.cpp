@@ -364,7 +364,10 @@ bool EditorWindow::open(const std::string& path, bool own, std::string& error)
         error = path + ": " + std::string(data::missionErrorText(opened));
         return false;
     }
-    parts_->page.opened(nameOf(path), own);
+    // The player's own is saved where it is, also in a folder of the missions'; one from elsewhere is a copy.
+    const std::string missions = pathIn(pathIn(parts_->folders.player, "missions"), "");
+    const bool inPlace = own && !parts_->folders.player.empty() && path.starts_with(missions);
+    parts_->page.opened(inPlace ? path.substr(missions.size()) : nameOf(path), inPlace);
     parts_->workBytes = parts_->document.save();
     log("The editor: " + path);
     return true;
@@ -487,7 +490,7 @@ void EditorWindow::save(const editor::EditorAction& action)
 void EditorWindow::writeFlight()
 {
     Parts& p = *parts_;
-    std::string name = p.page.file().empty() ? "MISSION.MIS" : p.page.file();
+    std::string name = p.page.file().empty() ? "MISSION.MIS" : nameOf(p.page.file());
     const std::string folder = p.workPath("flight");
     p.flightFile = pathIn(folder, name);
     std::string error;

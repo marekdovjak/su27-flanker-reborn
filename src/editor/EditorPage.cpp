@@ -25,7 +25,6 @@ using ui::Weight;
 namespace
 {
 constexpr double kUnits = 32.0; // of the world in a metre
-constexpr double kPi = 3.14159265358979323846;
 
 constexpr Colour kOwn = ui::colour(0x62B0FF);
 constexpr Colour kEnemy = ui::colour(0xFF7A66);
