@@ -95,7 +95,9 @@ None.
 | 2026-12-26 | **The program's own elements for the menu and the editor** (taken by the orchestrator, not yet confirmed by Marek): buttons, lists and fields over `render/gl`, nothing downloaded. Dear ImGui (MIT) has no scrolling by a finger of its own; it stays the way out if a long text field does not work out on the iPad, which is tried right after the menu, before the editor. |
 | 2026-12-26 | **The debriefing's screen and the objects' models with the encyclopedia stay in M9**, after the editor (taken by the orchestrator, not yet confirmed by Marek). |
 | 2026-12-26 | **The weapons in the editor** (taken by the orchestrator, not yet confirmed by Marek): whole loads first; station by station in the first version only if the original's editor allows it. The weapons of a mission that is there are never lost or changed unless the player chooses others. |
+| 2026-12-26 | **A page of the project on GitHub Pages** (Marek): from `docs/` of `main`, with the readme's pictures and the video, so that a search for "su27-flanker-reborn" finds the project (`website.md`). |
 
 ## Waiting for Marek
 
 - M9's four decisions of 2026-12-26 above: confirmed or changed.
+- The project's page: the push, GitHub's Pages and "About", Google's Search Console (`website.md` "Publishing").

@@ -25,6 +25,7 @@ Marek: `.claude/docs/decisions.md`. Where an area's knowledge lives: `.claude/ru
 | Tests, the reference flights, the gate | `tests/` | `verification.md`, `build.md` |
 | The comparison of two traces | `tools/trace-diff/` | `trace.md` |
 | The recorded frames and their comparison | `src/data/Frame*`, `tools/frame-diff/` | `frames.md` |
+| The project's page (GitHub Pages) | `docs/` | `website.md` |
 | CMake, presets, third-party code, style | `CMakeLists.txt`, `cmake/`, `third_party/` | `build.md` |
 
 ## Working rules
