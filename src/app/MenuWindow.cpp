@@ -436,10 +436,7 @@ private:
     {
         editing_ = false;
         editor_.reset();
-        if (menu_->page() == menu::MenuPage::After)
-        {
-            menu_->open(editorFrom_); // it was flown meanwhile
-        }
+        menu_->leaveEditor(editorFrom_); // it may have been flown meanwhile: the menu is then at another page
         menu_->settings().setSettings(loadFileSettings(options_)); // the map's view may be another
     }
 

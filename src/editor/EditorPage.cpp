@@ -609,7 +609,7 @@ void EditorPage::showMission()
     }
     else
     {
-        camera_.showAll(ground_);
+        camera_.showCrimea(static_cast<double>(strip_.right() - map_.x), ground_);
     }
 }
 

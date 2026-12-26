@@ -73,7 +73,8 @@ public:
     void look(double north, double east, double scale, const GroundHeight& ground);
     // All of the box with a little room around it.
     void show(double south, double north, double west, double east, const GroundHeight& ground);
-    void showAll(const GroundHeight& ground);
+    // Crimea across the page's part, its left side (so many points) covered by something.
+    void showCrimea(double covered, const GroundHeight& ground);
 
     void toPage(const MapPoint& point, double& x, double& y) const;
     // The ground seen at the page's place: the first the look meets, over hills too.
@@ -85,6 +86,8 @@ public:
 
 private:
     void keepWithin(const GroundHeight& ground);
+    // The middle so far south that the map's end north of Crimea is not seen.
+    double belowNorthEnd(double middle, double scale) const;
 
     MapBounds bounds_;
     double x_ = 0.0;

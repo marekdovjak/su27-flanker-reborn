@@ -55,18 +55,34 @@ void MapCamera::look(double north, double east, double scale, const GroundHeight
     keepWithin(ground);
 }
 
+double MapCamera::belowNorthEnd(double middle, double scale) const
+{
+    constexpr double kLandEnds = 160000.0; // the map's blocks end 163.8 km north of its middle, in steps
+    constexpr double kMostHalf = 210000.0; // farther away the south's end would come in below
+    const double half = scale * high_ / 2.0;
+    return half <= kMostHalf ? std::min(middle, kLandEnds - half) : middle;
+}
+
 void MapCamera::show(double south, double north, double west, double east, const GroundHeight& ground)
 {
     constexpr double kLeast = 4000.0; // a single thing is not looked at from too near
+    constexpr double kNorthmost = 155000.0;
     const double high = std::max(north - south, kLeast);
     const double wide = std::max(east - west, kLeast);
-    look((south + north) / 2.0, (west + east) / 2.0, std::max(high / high_, wide / wide_) * 1.25, ground);
+    const double scale = std::max(high / high_, wide / wide_) * 1.25;
+    const double middle = (south + north) / 2.0;
+    look(north < kNorthmost ? belowNorthEnd(middle, scale) : middle, (west + east) / 2.0, scale, ground);
 }
 
-void MapCamera::showAll(const GroundHeight& ground)
+void MapCamera::showCrimea(double covered, const GroundHeight& ground)
 {
-    look((bounds_.south + bounds_.north) / 2.0, (bounds_.west + bounds_.east) / 2.0,
-         std::max((bounds_.north - bounds_.south) / high_, (bounds_.east - bounds_.west) / wide_), ground);
+    // The peninsula with the sea around it, in metres from the map's middle.
+    constexpr double kSouth = -62000.0;
+    constexpr double kNorth = 122000.0;
+    constexpr double kWest = -104000.0;
+    constexpr double kEast = 176000.0;
+    const double scale = std::max((kNorth - kSouth) / high_, (kEast - kWest) / std::max(wide_ - covered, 1.0));
+    look(belowNorthEnd((kSouth + kNorth) / 2.0, scale), (kWest + kEast) / 2.0 - scale * covered / 2.0, scale, ground);
 }
 
 void MapCamera::toPage(const MapPoint& point, double& x, double& y) const

@@ -169,6 +169,11 @@ key escape
 tap menu
 wait
 expect MISSION EDITOR
+key enter
+wait
+expect not saved yet
+tap menu
+wait
 quit
 ")
 

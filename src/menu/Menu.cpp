@@ -121,6 +121,7 @@ Menu::Menu(MissionList& list, const MenuFacts& facts) : list_(list), facts_(fact
 void Menu::open(MenuPage page)
 {
     fromEditor_ = false;
+    editorLeft_ = false;
     page_ = page;
     entered_ = true;
     stale_ = true;
@@ -129,6 +130,12 @@ void Menu::open(MenuPage page)
         listOf(page).show = true;
         listOf(page).alone = false;
     }
+}
+
+void Menu::leaveEditor(MenuPage page)
+{
+    open(page);
+    editorLeft_ = true;
 }
 
 void Menu::keepChosen()
@@ -406,7 +413,8 @@ MenuAction Menu::startPage(ui::Ui& ui)
     MenuAction action;
     if (entered_)
     {
-        ui.focus("continue");
+        ui.focus(editorLeft_ ? "editor" : "continue");
+        editorLeft_ = false;
         entered_ = false;
     }
     const float x = phone_ ? kPhoneLeft : kStartLeft;

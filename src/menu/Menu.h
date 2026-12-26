@@ -103,6 +103,8 @@ public:
         return page_;
     }
     void open(MenuPage page);
+    // Back from the editor to the page it was opened from: on the first one its button is the one in hand.
+    void leaveEditor(MenuPage page);
 
     // The list was made anew: what was chosen is found again by its name. Before findMissions: keepChosen().
     void keepChosen();
@@ -234,6 +236,7 @@ private:
     size_t last_ = kNone;
     size_t recording_ = kNone;
     bool fromEditor_ = false;
+    bool editorLeft_ = false; // the first page is entered from the editor
     Words<data::MissionSummary::kMaxTitle + 8> edited_;
     Words<MissionEntry::kMaxPath + 100> gone_;
 

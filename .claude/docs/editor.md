@@ -52,7 +52,8 @@ the password.
 
 - Drawn by the same kind of 3D drawing as the simulator's: a perspective camera looking straight down. Its place is
   three numbers, north, height and east (saved in the head, `mission.md`); the height, from 100 m to 500 km, is what
-  the zoom changes.
+  the zoom changes. It starts 500 km above the middle of the map (0, 0), about 520 km across: Crimea; the menu's Entire
+  Map is that view too (37 of the 52 missions of the game's `MISSION` folder are saved so).
 - **The field of view**: half the width is 0x4000 at a distance of 0x7AE9, so about 55° across the width (the map F10
   in the flight has 90°).
 - **The ground** is drawn with its shading; the map's objects only while the camera is below 10 km. Above that the
