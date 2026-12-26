@@ -435,7 +435,7 @@ the events:
   track plays (the window's, or a script's), the track's own view keys are dropped from then on (`isTrackViewKey`,
   **read**; **verified** 2026-12-20 by `AIR1`'s outside reference); a record that ends the track (`TrackRecord::ends`) ends it after its keys; of a record cut short
   only the keys in the file are handled (what the original does with the one it failed to read: `mission.md`);
-  then the controls and the look angles it holds are kept; a network packet: with the network game (none in the
+  then the controls and the look angles it holds are kept; a network packet: given to the session of a network game's track (`network.md`; none in the
   game's tracks). After the last record (or one the file ends inside of) the track ends: the end code 11, and the step
   does not run (its events, objects and clock: none), so a track's last step is the one before its last record's
   (`SWEEP1`: 1,488 steps).

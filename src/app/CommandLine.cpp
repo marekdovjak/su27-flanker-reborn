@@ -649,10 +649,10 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
     }
     if ((options.hosts || !options.join.empty()) &&
         (options.headless || options.glPictures || !options.video.empty() || !options.play.empty() ||
-         !options.controlsFrom.empty() || options.displayClock != 0 || !options.record.empty()))
+         !options.controlsFrom.empty() || options.displayClock != 0))
     {
         error = "--host and --join fly in the window by its clock: no --headless, --play, --pictures, --video, "
-                "--controls-from, --display-clock or --record";
+                "--controls-from or --display-clock";
         return false;
     }
     if ((!options.callsign.empty() || !options.netAddress.empty()) && !options.hosts && options.join.empty())
@@ -660,9 +660,9 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         error = "--callsign and --net-address need a network game: --host or --join <address>";
         return false;
     }
-    if (!options.record.empty() && options.mission.empty())
+    if (!options.record.empty() && options.mission.empty() && options.join.empty())
     {
-        error = "--record needs a mission flown: --mission <file> (headless or in the window)";
+        error = "--record needs a mission flown: --mission <file> (headless or in the window) or --join";
         return false;
     }
     if (flight && !options.headless && !options.glPictures &&

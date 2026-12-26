@@ -55,6 +55,9 @@ public:
     // This player joins the host at `address`. `own`: its own file of the host's mission, for a host that does not send
     // the flight group (the original); null without one. Its bytes must live until the world is loaded.
     void join(Datagrams& datagrams, const Address& address, const data::Mission* own, uint32_t nowMs);
+    // A recorded network game played, as the player who recorded it (data::Mission::networkPlayer): no network, its
+    // packets come from the track.
+    void play(int32_t player);
     // A joiner before its flight: takes what has come and asks again. Also while the world waits for its objects.
     void poll(uint32_t nowMs);
     // What the host sent (MissionReady).
@@ -94,6 +97,10 @@ public:
     {
         return on_;
     }
+    bool plays() const override
+    {
+        return plays_;
+    }
     bool running() const override
     {
         return running_;
@@ -118,7 +125,7 @@ public:
     void targetMarked(const sim::SimObject& object) override;
     void knownSidesChanged(const sim::SimObject& object) override;
     void groundHit(const core::fixed::Vector3i& at, const data::Warhead& warhead, uint16_t fromId) override;
-    void packetPlayed(int32_t sender, std::span<const uint8_t> bytes) override;
+    void packetPlayed(int32_t sender, uint32_t timeMs, std::span<const uint8_t> bytes) override;
 
 private:
     // A packet being filled: the sender's time first, then items.
@@ -177,6 +184,7 @@ private:
     void setTime(int64_t ms);
     void ping();
     void takePong(uint32_t hostMs);
+    void record(uint8_t from, std::span<const uint8_t> bytes);
     void playerGone(uint8_t player);
     void hostGone(End end);
     void giveBackEarly();
@@ -203,6 +211,7 @@ private:
     Stage stage_ = Stage::Closed;
     End end_ = End::None;
     bool on_ = false;
+    bool plays_ = false;
     bool running_ = false;
     bool isHost_ = false;
     bool missionHere_ = false;

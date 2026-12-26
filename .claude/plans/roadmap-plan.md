@@ -1629,8 +1629,8 @@ Symbian, M9 the menu and the mission editor, the rest of M8, Android, then the l
 
 - **M7: the Mac, then the iPad and the iPhone**: its own plan `m7-apple-plan.md`; built, flown and checked on the
   Mac, an iPad Pro and an iPhone 15 Plus (2026-12-25). Left: a real gamepad, and what only Marek's hands can try on the Mac.
-- **M10: the network game**. Not built: the reader walks past a track's packets and refuses a recorded network game
-  (`mission.md`), the settings give the callsign (`data.md`). The original's (**read**; a game of two on one computer
+- **M10: the network game**: its own plan `m10-network-plan.md`; built and checked on one computer, with the original
+  too (2026-12-26); two devices at home left. The original's (**read**; a game of two on one computer
   **verified** 2026-12-15): up to 16 players, one of them the host, over UDP (port 10325) or IPX; every computer
   simulates its own objects, the host the AI aircraft and the ground units too, and sends their states; the others'
   copies are run on by the packets' lag. Here the same protocol over UDP, IPX left out, so that the original itself can

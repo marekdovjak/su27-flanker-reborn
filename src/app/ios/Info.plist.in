@@ -83,5 +83,8 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<!-- Asked by the system when a network game is hosted or joined. -->
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>To fly a mission with other players on your home network.</string>
 </dict>
 </plist>

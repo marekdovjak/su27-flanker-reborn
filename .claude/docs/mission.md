@@ -17,7 +17,8 @@ A mission is loaded into the simulation by `sim` (`sim.md` "A mission loaded"); 
 Owns: the format of `*.MIS` and `*.TRK` (read and written), the meaning of the head's and the records' fields as far as the files show
 it, the original's limits and how it walks the records, the step records and where a track ends. Does not own: what
 the simulation does with a mission (spawning, events, the skills' clamps, chance: `sim.md`), the keys'
-effects and a track played step by step (`sim.md` "A track played", "The keys"), the network game (not built), the trace (`trace.md`), the reference flights
+effects and a track played step by step (`sim.md` "A track played", "The keys"), the network game and its track's
+packets (`network.md` "A recorded network game"), the trace (`trace.md`), the reference flights
 (`verification.md`).
 
 ## Key Files
@@ -39,17 +40,19 @@ All numbers little-endian. A **string** is a 16-bit length and that many charact
 | Part | Bytes | What it holds |
 |---|---|---|
 | the extra head (optional) | 4 + string | `.mit`, then a name (a string) |
-| the version | 4 | `FM10`, `FM11`, `FM12` or `FM15`; `F=12` instead: a recorded network game |
+| a network game's mark (optional) | 4 + 4 | `F=12`, then the number of the player who recorded it (32 bits, 0 the host) |
+| the version | 4 | `FM10`, `FM11`, `FM12` or `FM15` |
 | the head's length | 2 | 0x27 in every file of the game |
 | the head | 0x27 | below; read right after its length, whatever the length says |
-| the title, the briefing | 2 strings | found at the head's length + 6 bytes from the file's start (and after the extra head) |
+| the title, the briefing | 2 strings | found at the head's length + 6 bytes from the file's start (and after the extra head and the mark) |
 | the records | | each a 16-bit length (of the type and the body), a 16-bit type, the body; to a length of 0 |
 | the track's mark | 2 | `0x000D` right after the 0 length: the step records follow |
 | the step records | | "The step records" |
 
 - **The versions** are compared as 32-bit numbers, `FM10` < `FM11` < `FM12` < `FM15`. Any other is the original's
-  fatal error 6. `F=12` (also after an extra head) is a network game recorded; this program refuses it with its own
-  message (`NetworkGame`).
+  fatal error 6. `F=12` (also after an extra head) is a network game recorded (`network.md` "A recorded network
+  game"): played as a track only, `isNetworkGame()` and `networkPlayer()` say so; opened to be flown it is refused with
+  its own message (`NetworkGame`).
 - **The extra head**: the original keeps the name as a C string and finds the title its length up to the first 0 byte
   + 6 bytes further than without one. No file of the game has one.
 - **The title and the briefing** are kept up to their first 0 byte and cut to 128 and 16,000 characters. The
@@ -117,7 +120,7 @@ of its bytes.
 
 | Error | When |
 |---|---|
-| `NoVersion`, `UnknownVersion`, `NetworkGame` | fewer than 4 bytes; no known version; `F=12` |
+| `NoVersion`, `UnknownVersion`, `NetworkGame` | fewer than 4 bytes (also after the network game's mark); no known version; `F=12` to be flown |
 | `ExtraHeadCutShort`, `HeadCutShort`, `TextCutShort` | the extra head, the head or a string runs past the end (the original reads on with nothing, so such a mission has no records) |
 | `RecordCutShort` | a record's length or type, or the body of a type the original reads, runs past the end (fatal error 6); for an older file flown, also the 2 bytes after a flight group |
 | `RecordSize` | a record the original reads whose length is not the size it reads (the original reads it misaligned), or a length of 1; read as `FM15`, a flight group of an older file's size is taken (its starting waypoint the 2 bytes after it: an older file flown, or a track recorded from one, "Writing a track"). No file of the game has one |
@@ -144,7 +147,7 @@ format **verified** 2026-12-19 on every track of the game folder.
   |---|---|
   | `& 0x0F` | that many key bytes: the scan code (`trace.md` "CTRL"), `+ 0x80` when let go. A record holds at most 15 |
   | `0x80` | the controls that changed: a mask byte, then a 16-bit value for each of its bits: bits 0..5 the controls (the keyboard's control bits, the buttons, pitch, roll, rudder, throttle), `0x40` the look azimuth, `0x80` the look elevation |
-  | `0x10` | a network packet: its size (16 bits), the sender (32), the sender's time in ms (32), its bytes. No track of the game has one |
+  | `0x10` | a network packet: its size (16 bits), the sender (32), the recording player's time when it was taken in, in ms (32), its bytes (the sender's own time first). No track of the game has one |
   | `0x60` | both set in every record the original writes |
 
 - **The look elevation's bit**: the original's recorder gives it the mask's next free bit, `0x80` when the azimuth

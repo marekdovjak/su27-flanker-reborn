@@ -850,6 +850,13 @@ bool FlightRun::open()
         p.failed();
         return false;
     }
+    if (p.mission->isNetworkGame() && (setup.network == nullptr || !setup.network->plays()))
+    {
+        host.log((Line() << fileName << std::string_view(": a recorded network game, which this program does not play"))
+                     .view());
+        p.failed();
+        return false;
+    }
     if (setup.track != nullptr && (playing || p.mission->recordsEnd() == data::MissionRecordsEnd::PastEnd))
     {
         // The original's recorder copies each record as it is read: past the file's end its read fails, its fatal
@@ -1192,8 +1199,11 @@ bool FlightRun::open()
         }
         load.network = setup.network;
         load.remoteStore = &*p.remoteStore;
-        // The players share the time: a step's part is where it stands.
-        load.split = LoadOptions::kSplitFromClock;
+        if (!setup.network->plays())
+        {
+            // The players share the time: a step's part is where it stands.
+            load.split = LoadOptions::kSplitFromClock;
+        }
         setup.network->begin(world);
     }
     p.result = setup.joined != nullptr ? world.loadJoined(*setup.joined, load) : world.load(*p.mission, load);
@@ -1202,10 +1212,6 @@ bool FlightRun::open()
         host.log((Line() << fileName << std::string_view(": ") << loadErrorText(p.result.error)).view());
         p.failed();
         return false;
-    }
-    if (setup.network != nullptr)
-    {
-        setup.network->loaded(setup.joined != nullptr ? nullptr : &*p.mission);
     }
     world.drawnPrediction = setup.drawnPrediction;
     // The track written: its head as the mission is read (the head as applied, its stamp the flight's seed), then a
@@ -1218,7 +1224,12 @@ bool FlightRun::open()
             p.failed();
             return false;
         }
-        if (!data::writeTrackHead(*setup.track, *p.mission, world.head, p.game->callsign))
+        const bool marked =
+            setup.network == nullptr || data::writeNetworkGameMark(*setup.track, setup.network->ownPlayer());
+        if (!marked || !(setup.joined != nullptr
+                             ? data::writeJoinedTrackHead(*setup.track, world.head, setup.joined->title,
+                                                          p.game->callsign, setup.joined->weather, setup.joined->group)
+                             : data::writeTrackHead(*setup.track, *p.mission, world.head, p.game->callsign)))
         {
             host.log("The track cannot be written");
             p.failed();
@@ -1226,6 +1237,11 @@ bool FlightRun::open()
         }
         p.trackWriter->begin(*setup.track);
         world.recorder = &*p.trackWriter;
+    }
+    if (setup.network != nullptr)
+    {
+        setup.network->loaded(setup.joined != nullptr ? nullptr : &*p.mission);
+        world.track.readJoining(world);
     }
     if (setup.pictures != nullptr)
     {

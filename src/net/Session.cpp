@@ -150,6 +150,7 @@ void Session::reset()
     stage_ = Stage::Closed;
     end_ = End::None;
     on_ = false;
+    plays_ = false;
     running_ = false;
     isHost_ = false;
     missionHere_ = false;
@@ -198,6 +199,16 @@ void Session::join(Datagrams& datagrams, const Address& address, const data::Mis
     ownFile_ = own;
     transport_.join(datagrams, address, nowMs);
     stage_ = Stage::Joining;
+}
+
+void Session::play(int32_t player)
+{
+    reset();
+    plays_ = true;
+    on_ = true;
+    own_ = slotOf(static_cast<uint8_t>(player));
+    isHost_ = own_ == 0;
+    stage_ = isHost_ ? Stage::Hosting : Stage::MissionReady;
 }
 
 void Session::leave()
@@ -257,7 +268,7 @@ bool Session::otherPlayersGroup(const data::Mission& mission, data::MissionFligh
 void Session::poll(uint32_t nowMs)
 {
     nowMs_ = nowMs;
-    if (isHost_ || stage_ == Stage::Closed || stage_ == Stage::Ended || stage_ == Stage::MissionReady)
+    if (isHost_ || plays_ || stage_ == Stage::Closed || stage_ == Stage::Ended || stage_ == Stage::MissionReady)
     {
         return;
     }
@@ -304,7 +315,15 @@ void Session::loaded(const data::Mission* file)
         return;
     }
     stage_ = Stage::Loaded;
-    // What came behind the word that the mission starts.
+    // What came behind the word that the mission starts; a track being written begins with it.
+    if (restSize_ != 0 && world_->recorder != nullptr)
+    {
+        std::array<uint8_t, sizeof(uint32_t) + kPacketBytes> bytes{};
+        ByteWriter whole(bytes);
+        whole.put<uint32_t>(simMs());
+        whole.bytes(std::span<const uint8_t>(rest_).first(restSize_));
+        record(0, std::span<const uint8_t>(bytes).first(whole.size()));
+    }
     takeItems(std::span<const uint8_t>(rest_).first(restSize_), 0);
     restSize_ = 0;
 }
@@ -324,6 +343,10 @@ void Session::stepBegins()
 
 void Session::receiveAll()
 {
+    if (plays_)
+    {
+        return;
+    }
     while (stage_ != Stage::MissionReady && stage_ != Stage::Ended)
     {
         const std::optional<Transport::Received> received = transport_.receive(nowMs_);
@@ -331,17 +354,39 @@ void Session::receiveAll()
         {
             break;
         }
+        record(received->from, received->packet.data());
         takePacket(received->packet.data(), received->from, simMs());
     }
     for (uint16_t gone = transport_.takeGone(); gone != 0; gone = static_cast<uint16_t>(gone & (gone - 1)))
     {
-        playerGone(static_cast<uint8_t>(std::countr_zero(gone)));
+        const uint8_t player = static_cast<uint8_t>(std::countr_zero(gone));
+        if (world_ != nullptr && world_->recorder != nullptr)
+        {
+            // Nobody said it, so the track could not know: as if the player had.
+            std::array<uint8_t, 32> bytes{};
+            ByteWriter quit(bytes);
+            quit.put<uint32_t>(simMs());
+            quit.bytes(kItemStart);
+            quit.put<uint16_t>(kControlId);
+            quit.put<uint8_t>(static_cast<uint8_t>(ControlKind::Quit));
+            quit.put<uint16_t>(kQuitCode);
+            record(player, std::span<const uint8_t>(bytes).first(quit.size()));
+        }
+        playerGone(player);
     }
 }
 
-void Session::packetPlayed(int32_t sender, std::span<const uint8_t> bytes)
+void Session::record(uint8_t from, std::span<const uint8_t> bytes)
 {
-    takePacket(bytes, static_cast<uint8_t>(sender & 0xF), simMs());
+    if (world_ != nullptr && world_->recorder != nullptr && missionHere_)
+    {
+        world_->recorder->packet(from, simMs(), bytes);
+    }
+}
+
+void Session::packetPlayed(int32_t sender, uint32_t timeMs, std::span<const uint8_t> bytes)
+{
+    takePacket(bytes, static_cast<uint8_t>(sender & 0xF), timeMs);
 }
 
 void Session::takePacket(std::span<const uint8_t> data, uint8_t from, uint32_t ownMs)
@@ -879,7 +924,7 @@ void Session::ping()
 
 void Session::takePong(uint32_t hostMs)
 {
-    if (nowMs_ - lastSetMs_ < kPingEvery)
+    if (plays_ || nowMs_ - lastSetMs_ < kPingEvery)
     {
         return;
     }
@@ -972,8 +1017,11 @@ void Session::send(Outgoing& out, uint8_t to, bool reliable)
 {
     if (out.data.size() != 0)
     {
-        out.packet.size = static_cast<uint16_t>(sizeof(PacketHead) + out.data.size());
-        transport_.send(out.packet, to, reliable, nowMs_);
+        if (!plays_)
+        {
+            out.packet.size = static_cast<uint16_t>(sizeof(PacketHead) + out.data.size());
+            transport_.send(out.packet, to, reliable, nowMs_);
+        }
         out.data.backTo(0);
     }
 }
@@ -1029,7 +1077,10 @@ void Session::frameEnds()
         control(false, ControlKind::StatesEnd);
     }
     sendAll();
-    transport_.repeat(nowMs_);
+    if (!plays_)
+    {
+        transport_.repeat(nowMs_);
+    }
     world.sendStatesNow = false;
     if (transport_.state() == Transport::State::Lost)
     {

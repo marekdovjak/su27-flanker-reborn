@@ -3,6 +3,7 @@
 #include "app/Files.h"
 #include "app/FlightPictures.h"
 #include "app/ModernPictures.h"
+#include "app/NetGame.h"
 #include "app/Settings.h"
 #include "app/SmoothPictures.h"
 #include "platform/Platform.h"
@@ -204,6 +205,17 @@ bool TrackFile::close(std::string& error)
     return true;
 }
 
+bool isNetworkTrack(const FlightFiles& files, int32_t& player)
+{
+    data::Mission mission;
+    if (mission.open(files.bytes, data::MissionStart::Play) != data::MissionError::None || !mission.isNetworkGame())
+    {
+        return false;
+    }
+    player = mission.networkPlayer();
+    return true;
+}
+
 bool openFlightTrack(const std::string& path, FlightFiles& files, sim::FlightSetup& setup)
 {
     std::string error;
@@ -240,6 +252,13 @@ int runHeadlessFlight(const Options& options)
         (!options.record.empty() && !openFlightTrack(options.record, files, setup)))
     {
         return kExitFailed;
+    }
+
+    NetGame netGame;
+    if (int32_t player = 0; !options.play.empty() && isNetworkTrack(files, player))
+    {
+        netGame.play(player);
+        setup.network = &netGame.session();
     }
 
     // --pictures: the world's pictures at the manifest's steps, drawn as the reference frames are recorded (the drawn

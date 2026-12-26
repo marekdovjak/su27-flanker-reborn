@@ -104,7 +104,7 @@ bool commandKey(World& world, uint8_t key, bool mayCommand)
         }
         return true;
     case kKeyA: // the time accelerated: the clock's (only its advances change), not the steps'
-        if (!world.networkRunning() && world.frameClock.speed < FrameClock::kAccelerateBelowSpeed)
+        if (!world.timeShared() && world.frameClock.speed < FrameClock::kAccelerateBelowSpeed)
         {
             world.frameClock.accelerate();
         }
@@ -453,7 +453,7 @@ void handleKey(World& world, uint8_t key)
     {
         toggleSmoke(world);
     }
-    if (key == kKeyS && !world.networkRunning())
+    if (key == kKeyS && !world.timeShared())
     {
         world.frameClock.togglePause();
     }

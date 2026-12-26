@@ -2,7 +2,7 @@
 // (World::network null) and flies then as it always did. The session (net/Session.h) is the one that is.
 #pragma once
 
-#include "core/FixedMath.h"
+#include "core/Pose.h"
 #include "core/Types.h"
 
 #include <cstddef>
@@ -24,8 +24,11 @@ struct Message;
 class NetworkGame
 {
 public:
-    // The network is on: the own objects go to the other players. Not while a recorded network game is played.
+    // The network is on: the own objects go to the other players.
     virtual bool on() const = 0;
+    // A recorded network game is played: everything as it was flown, but nothing goes out and what came is the
+    // track's (packetPlayed).
+    virtual bool plays() const = 0;
     // The flight runs for this player: what the steps do to the others' objects goes to them.
     virtual bool running() const = 0;
     virtual bool isHost() const = 0;
@@ -60,8 +63,8 @@ public:
     // The host's: a hit on ground objects, whoever's, kept for the players who join later.
     virtual void groundHit(const core::fixed::Vector3i& at, const data::Warhead& warhead, uint16_t fromId) = 0;
 
-    // A packet of a recorded network game, read at its step.
-    virtual void packetPlayed(int32_t sender, std::span<const uint8_t> bytes) = 0;
+    // A packet of a recorded network game, read at its step; it was taken in at `timeMs` of the flight.
+    virtual void packetPlayed(int32_t sender, uint32_t timeMs, std::span<const uint8_t> bytes) = 0;
 
 protected:
     ~NetworkGame() = default;

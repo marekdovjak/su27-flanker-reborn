@@ -2,6 +2,9 @@
 // pass): two flights in one program over a network made here, each with its own world (.claude/docs/network.md
 // "Tests").
 #define _CRT_SECURE_NO_WARNINGS // std::fopen, as the other platforms have it
+#include "data/Mission.h"
+#include "data/TrackSteps.h"
+#include "data/TrackWriter.h"
 #include "net/Session.h"
 #include "sim/AiAircraft.h"
 #include "sim/Effect.h"
@@ -24,6 +27,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace reborn;
@@ -150,11 +154,26 @@ struct Computer
     }
 
     // A frame of the flight, `ms` after the last.
-    sim::FrameEnd frame(uint32_t nowMs, uint32_t ms)
+    sim::FrameEnd frame(uint32_t nowMs, int64_t ms)
     {
         session->frameStarts(nowMs);
         world->beginFrame();
-        return world->runSteps(ms, nullptr);
+        frameTimes.push_back(world->frameClock.timeMs + ms);
+        return world->runSteps(ms, &states);
+    }
+
+    // The flight written as a track from here on (after the load, before the session is told of it).
+    void record(const data::Mission* mission)
+    {
+        track = std::make_unique<Track>();
+        const std::span<const uint8_t, sizeof(data::CallsignRecord)> callsign = game().data.callsign;
+        REQUIRE(data::writeNetworkGameMark(track->bytes, session->ownPlayer()));
+        const sim::JoinedMission& joined = session->mission();
+        REQUIRE((mission != nullptr ? data::writeTrackHead(track->bytes, *mission, world->head, callsign)
+                                    : data::writeJoinedTrackHead(track->bytes, world->head, joined.title, callsign,
+                                                                 joined.weather, joined.group)));
+        track->steps.begin(track->bytes);
+        world->recorder = &track->steps;
     }
 
     // The aircraft of the other computers here, the first and how many.
@@ -207,6 +226,54 @@ struct Computer
     std::unique_ptr<sim::RemoteStore> remoteStore = std::make_unique<sim::RemoteStore>();
     std::unique_ptr<Session> session = std::make_unique<Session>();
     std::unique_ptr<World> world;
+
+    // The state of the world after each step, by its clock.
+    struct States final : sim::FrameListener
+    {
+        bool afterStep(World& w) override
+        {
+            uint64_t sum = 0xCBF29CE484222325u;
+            const auto add = [&sum](int64_t value)
+            { sum = (sum ^ static_cast<uint64_t>(value)) * 0x100000001B3u + (sum >> 29); };
+            for (const SimObject* object = w.objects.first(); object != nullptr; object = object->next())
+            {
+                add(object->id);
+                add(object->kind);
+                add(object->side);
+                add(object->health);
+                add(object->flags & (sim::kObjectAlive | sim::kObjectRemote | sim::kObjectSteps));
+                add(object->pose.position.x);
+                add(object->pose.position.y);
+                add(object->pose.position.z);
+                for (const core::fixed::Vector3s& axis : object->pose.axes.axis)
+                {
+                    add(axis.x);
+                    add(axis.y);
+                    add(axis.z);
+                }
+            }
+            of.emplace_back(w.clock, sum);
+            return true;
+        }
+        std::vector<std::pair<uint32_t, uint64_t>> of;
+    };
+    struct Bytes final : data::TraceSink
+    {
+        bool write(std::span<const uint8_t> more) override
+        {
+            of.insert(of.end(), more.begin(), more.end());
+            return true;
+        }
+        std::vector<uint8_t> of;
+    };
+    struct Track
+    {
+        Bytes bytes;
+        data::TrackStepWriter steps;
+    };
+    States states;
+    std::vector<int64_t> frameTimes; // the clock each frame ran to
+    std::unique_ptr<Track> track;
 };
 
 // The host and one who joins it.
@@ -222,6 +289,7 @@ struct TwoFlights
     std::vector<uint8_t> file;
     data::Mission mission;
     bool guestLoaded = false;
+    bool recorded = false; // both flights written as tracks
     sim::FrameEnd hostEnd = sim::FrameEnd::Going;
     sim::FrameEnd guestEnd = sim::FrameEnd::Going;
 
@@ -236,6 +304,10 @@ struct TwoFlights
         if (host.world->load(mission, host.options()).error != sim::LoadError::None)
         {
             return false;
+        }
+        if (recorded)
+        {
+            host.record(&mission);
         }
         host.session->loaded(&mission);
         return true;
@@ -266,6 +338,10 @@ struct TwoFlights
                     guest.session->begin(*guest.world);
                     guestLoaded = guest.world->loadJoined(guest.session->mission(), guest.options()).error ==
                                   sim::LoadError::None;
+                    if (recorded)
+                    {
+                        guest.record(nullptr);
+                    }
                     guest.session->loaded(nullptr);
                 }
             }
@@ -546,4 +622,78 @@ TEST_CASE("net (game): a mission without a place for another player, and a host 
     f.join();
     f.run(8000);
     CHECK(f.guest.session->stage() == Session::Stage::Joining);
+}
+
+namespace
+{
+// The track of a flight played, its frames at the flight's times: the same world after every step.
+void checkPlayed(const Computer& flown, int32_t player)
+{
+    const std::vector<uint8_t>& bytes = flown.track->bytes.of;
+    REQUIRE(!flown.track->steps.failed());
+    data::Mission mission;
+    REQUIRE(mission.open(bytes, data::MissionStart::Play) == data::MissionError::None);
+    CHECK(mission.isNetworkGame());
+    CHECK(mission.networkPlayer() == player);
+    REQUIRE(mission.isTrack());
+    data::TrackSteps steps;
+    REQUIRE(steps.open(bytes, mission.stepsOffset()) == data::TrackError::None);
+
+    const auto computer = std::make_unique<Computer>(game());
+    Computer& played = *computer;
+    played.session->play(mission.networkPlayer());
+    played.session->begin(*played.world);
+    sim::LoadOptions options = played.options();
+    options.start = data::MissionStart::Play;
+    options.track = &steps;
+    REQUIRE(played.world->load(mission, options).error == sim::LoadError::None);
+    played.session->loaded(&mission);
+    played.world->track.readJoining(*played.world);
+    CHECK(played.session->stage() == Session::Stage::Flying);
+    CHECK(played.world->playerPlaced);
+
+    sim::FrameEnd end = sim::FrameEnd::Going;
+    for (size_t i = 0; i < flown.frameTimes.size() && end == sim::FrameEnd::Going; ++i)
+    {
+        end = played.frame(static_cast<uint32_t>(i), flown.frameTimes[i] - played.world->frameClock.timeMs);
+    }
+    size_t same = 0;
+    while (same < played.states.of.size() && same < flown.states.of.size() &&
+           played.states.of[same] == flown.states.of[same])
+    {
+        ++same;
+    }
+    MESSAGE("player ", player, ": ", bytes.size(), " bytes, ", steps.recordCount(), " records, ", same, " of ",
+            flown.states.of.size(), " steps the same");
+    CHECK(same == played.states.of.size());
+    CHECK(same + 20 >= flown.states.of.size()); // the track ends at its last record
+}
+} // namespace
+
+TEST_CASE("net (game): the flights of both players recorded, each played is the same after every step")
+{
+    if (noGame())
+    {
+        return;
+    }
+    // The computer's opponents fire at the host after 16 s and hit it after 22 s.
+    const auto flights = std::make_unique<TwoFlights>("MISSION/NO_A2A6.MIS");
+    TwoFlights& f = *flights;
+    f.network.seed(5);
+    f.network.delay = 30;
+    f.network.delaySpread = 30;
+    f.recorded = true;
+    REQUIRE(f.startHost());
+    const int32_t health = f.host.world->player.health;
+    f.run(1000);
+    f.join();
+    f.run(30000);
+    CHECK(f.host.world->player.health < health); // hit
+    REQUIRE(f.guest.session->stage() == Session::Stage::Flying);
+    f.guest.session->leave();
+    f.guestEnd = sim::FrameEnd::FlightEnded;
+    f.run(1000);
+    CHECK(f.host.remote() == nullptr);
+    checkPlayed(f.host, 0);
+    checkPlayed(f.guest, 1);
 }

@@ -151,6 +151,14 @@ bool NetGame::open(const Options& options, std::vector<uint8_t> ownMission)
     return true;
 }
 
+void NetGame::play(int32_t player)
+{
+    session_ = std::make_unique<net::Session>();
+    session_->play(player);
+    log(std::string("A recorded network game, of ") +
+        (player == 0 ? "the host" : "player " + std::to_string(player) + ", who joined it"));
+}
+
 bool NetGame::waitFor(net::Session::Stage stage, const char* what)
 {
     const uint32_t from = now();

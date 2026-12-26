@@ -11,9 +11,11 @@ _Last updated: 2026-12-26_
 - **Steps 1 and 2 done** (2026-12-25): the transport and the socket (Windows; POSIX not compiled yet).
 - **Steps 3 to 5 done** (2026-12-26): the states, the simulation's side, the session; two flights in one test, a lossy
   network too. The other classes' states than an aircraft's not compared with the original's routines yet.
-- **Step 7 built** (2026-12-26): `--host`, `--join`, the start's screen; two hidden programs fly together. By a person not
-  tried yet.
+- **Step 7 done** (2026-12-26): `--host`, `--join`, the start's screen (looked at in a real window); two programs fly
+  together, hidden, behind each other and minimised. Two devices at home: Marek's.
 - **Step 6 done** (2026-12-26): the other's aircraft looked at in the modern picture, classic flat and on the map.
+- **Step 9 done** (2026-12-26): both players' flights recorded and played, the same after every step in the test;
+  no such track of the original was at hand to compare.
 - **Step 8 done** (2026-12-26): the original hosts and joins, hits count both ways, the debriefings agree step by step.
 
 ## Decided

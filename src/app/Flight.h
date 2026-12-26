@@ -116,6 +116,9 @@ bool writeFlightTrace(const Options& options, const FlightFiles& files, uint32_t
 // The debriefing of the flight written into `path`; false when it cannot be (logged).
 bool writeFlightDebriefing(const std::string& path, const FlightFiles& files);
 
+// A track of a network game, and the player who recorded it.
+bool isNetworkTrack(const FlightFiles& files, int32_t& player);
+
 // The track's file opened at `path` for the setup (sim::FlightSetup::track); false when it cannot be (logged).
 bool openFlightTrack(const std::string& path, FlightFiles& files, sim::FlightSetup& setup);
 // The track's file closed after the flight (when one was opened); false when it was not written whole (logged).

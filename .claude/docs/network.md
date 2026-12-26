@@ -11,8 +11,8 @@ states; what the others simulate it shows from the states it receives, run on by
 
 State: the transport, the socket, the session, the simulation's side and the start are built, tested by two flights in
 one program over a network the test makes and by two programs on one computer; with the original as the host and as the
-one who joins **verified** 2026-12-26 ("With the original"). What is still to do and to check (a recorded network game,
-hits with the original, two devices at home) is in `.claude/plans/m10-network-plan.md`.
+one who joins **verified** 2026-12-26 ("With the original"). A network game is recorded and played. What is still to do
+and to check (two devices at home) is in `.claude/plans/m10-network-plan.md`.
 
 ## Scope
 
@@ -176,7 +176,8 @@ that took at most 1,000 ms it moves its clock by half the way there and back and
 once. The host's clock is never moved.
 
 There is no pause and no accelerated time in a network game, also not with the map or the clock on the screen. A
-window that is not in front flies on.
+window that is not in front flies on (**verified** 2026-12-26 on Windows 11: a window under another for 14 s, then
+minimised for 6 s, its steps never more than 0.1 s apart).
 
 ## Objects' states
 
@@ -236,6 +237,22 @@ The version `F=12`, the number of the player who recorded (32 bits), then an `FM
 has its own group only and begins with the packets that fed it, read before the first step up to `0x0D`. Played, the
 packets come from the file, nothing is sent and the ids are the recorded player's.
 
+**Written here** (`--record`, the settings' `record`; `data/TrackWriter.h`): the mark and the number, the host's head as
+any track's, a joiner's from what the host sent (`writeJoinedTrackHead`: head, title, callsign, the weather, the own
+flight group); then each packet taken in once the mission is there, with this player's own time then. Two things the
+original's recorder leaves out are written too, as packets of the player they concern: what stood behind the word that
+the mission starts in the same packet, and the leaving of a player who only went silent.
+
+**Played here** (`--play`, also headless): `Session::play`. The session is on and running as in the flight, so every
+step does what it did then; only `send` drops what it is given and the packets come by `packetPlayed` with their
+recorded time (`TrackPlayer`: a joiner's before the first step by `readJoining`, then each at its step). The clock is not
+set by the recorded answers; the one who watches may pause and accelerate (`World::timeShared`). The original plays
+such a track with its network off (**read**): a hit told before the flight ran then burns anew, the aircraft's running
+numbers and the refreshing of the contacts differ. No track of the game is one, so none was compared.
+
+As any `FM15` track it does not hold the part of the step the frames ran at (`mission.md`): played in a window the own
+aircraft's path is the recorded one only nearly; with the frames at the same times it is the same.
+
 ## With the original
 
 **Verified** 2026-12-26 on one computer (the original at one of `127.0.0.1` and `127.0.0.2`, this program at the other,
@@ -262,9 +279,11 @@ packets come from the file, nothing is sent and the ids are the recorded player'
   program over the made network: each player where the other sees it, the clocks together; the same with a tenth of the
   datagrams lost and up to 100 ms late; a shell that hits counted at both, each way, until the aircraft falls; a player
   who leaves and comes again; the host leaving; a mission without a place for a second player.
+- `tests/unit/net/SessionGameTests.cpp` also records both players' flights over a late network (`NO_A2A6.MIS`, 25 s, with
+  launches and hits, the guest leaves) and plays each at the same frame times: every object the same after every step.
 - `tests/tools/NetworkFlights.cmake` (`app-window-network`, with the game): two programs, the host at 127.0.0.1 and one
   who joins at 127.0.0.2, both hidden: the one leaves and the host flies on; the host leaves and the other is told and
-  ends.
+  ends; both flights recorded, each track played without a window to its end.
 - `tests/unit/fsimcode/NetworkOriginalTests.cpp` (Windows x86, with the game): an aircraft's state written, read and
   flown on by the original's routines and by this code, the same bytes and numbers.
 - `tests/net/SocketTests.cpp` (`net-socket`, with the app): the platform's sockets at 127.0.0.1 and the transport over

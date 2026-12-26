@@ -381,11 +381,95 @@ TEST_CASE("track writer: a write that fails, a record that would not fit")
     writer.stepEnd();
     CHECK(out.size() == 0);
 
-    // The controls twice in a step (the simulation gives them once): the second that would not fit fails.
+    // The controls twice in a record (the simulation gives them once a step): the second fails.
     out.clear();
     writer.begin(out);
     writer.controls(Six{1, 2, 3, 4, 5, 6}, 7, 8);
     CHECK_FALSE(writer.failed());
     writer.controls(Six{9, 9, 9, 9, 9, 9}, 9, 9);
     CHECK(writer.failed());
+}
+
+TEST_CASE("track writer: a network game of a player who joined, read back with its packets")
+{
+    out.clear();
+    MissionHeadRecord head{};
+    head.stamp = 0x12345678;
+    const std::array<uint8_t, sizeof(CallsignRecord)> callsign{'B', 'R', 'A', 'V', 'O'};
+    WeatherRecord weather{};
+    MissionFlightGroup group{};
+    group.group.pilots[0] = 4;
+    group.group.waypoints = 1;
+    group.group.extraCount = 2;
+    group.extra = {7, 8};
+    const std::array<uint8_t, sizeof(WaypointRecord)> route{1, 2, 3};
+    group.route = route;
+    group.startWaypoint = 1;
+    REQUIRE(writeNetworkGameMark(out, 3));
+    REQUIRE(writeJoinedTrackHead(out, head, "Title", callsign, &weather, group));
+    TrackStepWriter writer;
+    writer.packet(0, 1, callsign); // not begun: nothing
+    writer.begin(out);
+    const std::array<uint8_t, 6> first{1, 2, 3, 4, 5, 6};
+    writer.packet(0, 5000, first);
+    writer.packet(2, 5063, {});
+    writer.stepEnd();
+    writer.key(0x30);
+    writer.controls(Six{0, 0, 0x100, 0, 0, 0}, 0, 0);
+    writer.packet(1, 0x80000001u, first);
+    writer.stepEnd();
+    writer.key(0xB0);
+    writer.stepEnd();
+    CHECK(writer.recordsWritten() == 4);
+    CHECK_FALSE(writer.failed());
+
+    Mission mission;
+    REQUIRE(mission.open(out.bytes(), MissionStart::Play) == MissionError::None);
+    CHECK(mission.isNetworkGame());
+    CHECK(mission.networkPlayer() == 3);
+    CHECK(mission.version() == MissionVersion::FM15);
+    CHECK(mission.head().stamp == 0x12345678);
+    CHECK(mission.title() == "Title");
+    CHECK(mission.briefing().empty());
+    CHECK(mission.recordCount() == 3);
+    MissionRecordCursor records = mission.records();
+    MissionRecord record;
+    REQUIRE(records.next(record));
+    CHECK(record.callsign() == "BRAVO");
+    REQUIRE(records.next(record));
+    CHECK(record.is(MissionRecordType::Weather));
+    REQUIRE(records.next(record));
+    const MissionFlightGroup read = record.flightGroup();
+    CHECK(read.group.pilots[0] == 4);
+    CHECK(read.extra[1] == 8);
+    REQUIRE(read.route.size() == route.size());
+    CHECK(read.route[2] == 3);
+    CHECK(read.startWaypoint == 1);
+
+    REQUIRE(mission.isTrack());
+    TrackSteps steps;
+    REQUIRE(steps.open(out.bytes(), mission.stepsOffset()) == TrackError::None);
+    TrackCursor cursor = steps.records();
+    TrackRecord step;
+    REQUIRE(cursor.next(step));
+    CHECK(step.step == 0);
+    CHECK(step.hasPacket);
+    CHECK(step.packetSender == 0);
+    CHECK(step.packetTime == 5000);
+    REQUIRE(step.packet.size() == first.size());
+    CHECK(step.packet[5] == 6);
+    REQUIRE(cursor.next(step));
+    CHECK(step.step == 0);
+    CHECK(step.packetSender == 2);
+    CHECK(step.packet.empty());
+    REQUIRE(cursor.next(step));
+    CHECK(step.step == 1);
+    CHECK(step.keyCount == 1);
+    CHECK(step.hasControl(TrackControl::Pitch));
+    CHECK(step.packetTime == 0x80000001u);
+    CHECK(step.packet.size() == first.size());
+    REQUIRE(cursor.next(step));
+    CHECK(step.step == 2);
+    CHECK_FALSE(step.hasPacket);
+    CHECK_FALSE(cursor.next(step));
 }

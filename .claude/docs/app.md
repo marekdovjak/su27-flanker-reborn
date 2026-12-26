@@ -28,6 +28,10 @@ the 8-bit picture drawn through its palette (`render-classic.md`), the build (`b
   `tests/unit/app/StartPlanTests.cpp` its table of cases.
 - `src/app/Start.h`, `src/app/Start.cpp` — the game's folder found, asked for and kept, the flights chosen one after
   another, the log's file.
+- `src/app/NetMenu.h`, `src/app/NetMenu.cpp` — the start's screen (fly alone, host, join): its state and its picture;
+  `tests/unit/app/NetMenuTests.cpp` its tests. `src/app/NetScreen.h`, `src/app/NetScreen.cpp` — its window.
+- `src/app/NetGame.h`, `src/app/NetGame.cpp` — a network game's session for a flight, over the computer's network or
+  played from a track (`network.md`).
 - `src/app/Dialogs.h`, `src/app/Dialogs.cpp` — the dialogs through the platform, or answered from a file.
 - `tests/tools/StartFlights.cmake` — the whole start with its dialogs answered from a file (`app-window-start`).
 - `src/app/GameCheck.h`, `src/app/GameCheck.cpp` — reads the expected files of the game folder and compares their
@@ -177,9 +181,10 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
   program or the original's): the flight's own trace up to its last record's step (`verification.md` "Record and
   replay").
 - `--host`, `--join <address>[:<port>]`, `--callsign <name>`, `--net-address <address>`: a network game in the window
-  (`network.md` "The start"); not headless, not with a track, the pictures', the video's or the record's options, else
-  exit 2. A host that cannot open its port, a joiner whose host is not there or sends nothing for 30 s: exit 1. The
-  settings' `record` writes no track of a network game.
+  (`network.md` "The start"); not headless, not with a track played, the pictures' or the video's options, else
+  exit 2. A host that cannot open its port, a joiner whose host is not there or sends nothing for 30 s: exit 1.
+  `--record` and the settings' `record` write its track (`network.md` "A recorded network game"), a joiner's under the
+  name `joined`.
 - `--steps <n>`: at most n steps. A track runs to its end without it (`mission.md` "Where a track ends"); a mission
   flown with `--controls-from` as many steps as that trace has; any other mission headless needs it (a flight without
   a pilot has no end of its own); in the window a mission has no limit without it. At the limit the next step's keys
@@ -303,7 +308,7 @@ debugger; without a console into a file ("The start").
 `reborn` alone (a double click), or with options that name no work, is a start by a person, who is asked for what is
 missing. A run is **nobody's** when an option names its work: `--play`, `--mission`, `--headless`, `--frames`,
 `--view`, `--capture`, `--hidden-window`, `--pictures`, `--help`, `--version`; also with the environment's
-`REBORN_NO_DIALOGS=1`, which `ctest` sets for every test. Such a run never opens a dialog or a message box, but for one on the iPad and the iPhone (3 below). What runs and where the game comes from is
+`REBORN_NO_DIALOGS=1`, which `ctest` sets for every test. Such a run never opens a dialog or a message box, but for one on the iPad and the iPhone (4 below). What runs and where the game comes from is
 decided by `planStart` (`StartPlan`), without files or dialogs.
 
 1. **The game's folder**: `--game`; else the setting `game` ("The settings"); else the program's own folder or its

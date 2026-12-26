@@ -466,11 +466,11 @@ int runWindowFlight(const Options& options)
     }
     const data::ProgramSettings settings = loadSettings(options);
     // The flight written as a track (app.md "The settings"): --record's file, else with the settings' record a
-    // mission's into the user's folder's tracks.
+    // mission's into the user's folder's tracks (one the host sent has no file's name).
     std::string trackPath = options.record;
     const bool network = options.hosts || !options.join.empty();
-    if (trackPath.empty() && settings.record && !options.mission.empty() && !network &&
-        !trackPathFor(options, files.path, trackPath))
+    if (trackPath.empty() && settings.record && (!options.mission.empty() || network) &&
+        !trackPathFor(options, options.join.empty() ? std::string_view(files.path) : "joined", trackPath))
     {
         return kExitFailed;
     }
@@ -567,6 +567,11 @@ int runWindowFlight(const Options& options)
         setup.network = &netGame.session();
         setup.joined = netGame.joins() ? &netGame.session().mission() : nullptr;
         setup.callsign = options.callsign;
+    }
+    else if (int32_t player = 0; !options.play.empty() && isNetworkTrack(files, player))
+    {
+        netGame.play(player);
+        setup.network = &netGame.session();
     }
     const bool inAir = setup.joined != nullptr ? startsInAir(setup.joined->group) : playerStartsInAir(files.bytes);
     // The controls for fingers (touch.md): a joystick of their own under a real one's readings.

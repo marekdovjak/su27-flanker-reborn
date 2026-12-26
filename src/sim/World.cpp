@@ -618,7 +618,11 @@ LoadResult World::load(const data::Mission& mission, const LoadOptions& options)
             break;
         }
         case data::MissionRecordType::Callsign:
-            // The callsign (the network game's).
+            // Whoever recorded the track; in a network game's the others called the player so.
+            if (network != nullptr && network->plays())
+            {
+                player.setName(record.callsign());
+            }
             ++result.otherRecords;
             break;
         default:

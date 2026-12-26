@@ -22,20 +22,75 @@ bool writeString(TraceSink& sink, std::string_view text)
     return write16(sink, static_cast<uint16_t>(text.size())) &&
            sink.write({reinterpret_cast<const uint8_t*>(text.data()), text.size()});
 }
+
+bool write32(TraceSink& sink, uint32_t value)
+{
+    return write16(sink, static_cast<uint16_t>(value)) && write16(sink, static_cast<uint16_t>(value >> 16));
+}
+
+template <typename Record>
+bool writeBytes(TraceSink& sink, const Record& record)
+{
+    return sink.write({reinterpret_cast<const uint8_t*>(&record), sizeof(Record)});
+}
+
+bool writeVersionAndHead(TraceSink& sink, const MissionHeadRecord& head, std::string_view title,
+                         std::string_view briefing)
+{
+    return sink.write(kTrackVersion) && write16(sink, sizeof(MissionHeadRecord)) && writeBytes(sink, head) &&
+           writeString(sink, title) && writeString(sink, briefing);
+}
+
+bool writeCallsign(TraceSink& sink, std::span<const uint8_t, sizeof(CallsignRecord)> callsign)
+{
+    return write16(sink, kCallsignLength) && write16(sink, static_cast<uint16_t>(MissionRecordType::Callsign)) &&
+           sink.write(callsign);
+}
 } // namespace
+
+bool writeNetworkGameMark(TraceSink& sink, int32_t player)
+{
+    constexpr std::array<uint8_t, 4> kMark = {'F', '=', '1', '2'};
+    return sink.write(kMark) && write32(sink, static_cast<uint32_t>(player));
+}
+
+bool writeJoinedTrackHead(TraceSink& sink, const MissionHeadRecord& head, std::string_view title,
+                          std::span<const uint8_t, sizeof(CallsignRecord)> callsign, const WeatherRecord* weather,
+                          const MissionFlightGroup& group)
+{
+    if (!writeVersionAndHead(sink, head, title, {}) || !writeCallsign(sink, callsign))
+    {
+        return false;
+    }
+    if (weather != nullptr &&
+        (!write16(sink, 2 + sizeof(WeatherRecord)) ||
+         !write16(sink, static_cast<uint16_t>(MissionRecordType::Weather)) || !writeBytes(sink, *weather)))
+    {
+        return false;
+    }
+    const size_t extras = group.group.extraCount < group.extra.size() ? group.group.extraCount : group.extra.size();
+    const size_t length = 2 + sizeof(FlightGroupRecord) + extras * sizeof(uint32_t) + group.route.size() + 2;
+    if (!write16(sink, static_cast<uint16_t>(length)) ||
+        !write16(sink, static_cast<uint16_t>(MissionRecordType::FlightGroup)) || !writeBytes(sink, group.group))
+    {
+        return false;
+    }
+    for (size_t i = 0; i < extras; ++i)
+    {
+        if (!write32(sink, group.extra[i]))
+        {
+            return false;
+        }
+    }
+    return sink.write(group.route) && write16(sink, group.startWaypoint) && write16(sink, 0) &&
+           write16(sink, Mission::kTrackMark);
+}
 
 bool writeTrackHead(TraceSink& sink, const Mission& mission, const MissionHeadRecord& head,
                     std::span<const uint8_t, sizeof(CallsignRecord)> callsign)
 {
-    if (!sink.write(kTrackVersion) || !write16(sink, sizeof(MissionHeadRecord)) ||
-        !sink.write({reinterpret_cast<const uint8_t*>(&head), sizeof(MissionHeadRecord)}) ||
-        !writeString(sink, mission.title()) || !writeString(sink, mission.briefing()))
-    {
-        return false;
-    }
     // A mission flown: the recording player's callsign first.
-    if (!write16(sink, kCallsignLength) || !write16(sink, static_cast<uint16_t>(MissionRecordType::Callsign)) ||
-        !sink.write(callsign))
+    if (!writeVersionAndHead(sink, head, mission.title(), mission.briefing()) || !writeCallsign(sink, callsign))
     {
         return false;
     }
@@ -97,7 +152,7 @@ void TrackStepWriter::controls(const std::array<int16_t, kTrackControlCount>& si
     {
         return;
     }
-    if (record_.size() - cursor_ < 1 + 2 * (kTrackControlCount + 2))
+    if ((record_[1] & kTrackControls) != 0 || record_.size() - cursor_ < 1 + 2 * (kTrackControlCount + 2))
     {
         failed_ = true;
         return;
@@ -139,6 +194,40 @@ void TrackStepWriter::controls(const std::array<int16_t, kTrackControlCount>& si
         record_[cursor_] = mask;
         cursor_ = out;
     }
+}
+
+void TrackStepWriter::packet(int32_t sender, uint32_t timeMs, std::span<const uint8_t> bytes)
+{
+    if (sink_ == nullptr)
+    {
+        return;
+    }
+    constexpr size_t kPacketHead = 2 + 4 + 4;
+    if (record_.size() - cursor_ < kPacketHead || bytes.size() > UINT16_MAX)
+    {
+        failed_ = true;
+        return;
+    }
+    const auto put = [this](uint32_t value, size_t count)
+    {
+        for (size_t i = 0; i < count; ++i)
+        {
+            record_[cursor_++] = static_cast<uint8_t>(value >> (8 * i));
+        }
+    };
+    put(static_cast<uint32_t>(bytes.size()), 2);
+    put(static_cast<uint32_t>(sender), 4);
+    put(timeMs, 4);
+    record_[1] |= kTrackPacket | kTrackWritten;
+    write(cursor_);
+    if (!failed_ && !sink_->write(bytes))
+    {
+        failed_ = true;
+    }
+    ++records_;
+    cursor_ = 2;
+    record_[0] = 0;
+    record_[1] = 0;
 }
 
 void TrackStepWriter::stepEnd()

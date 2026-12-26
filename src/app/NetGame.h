@@ -25,6 +25,8 @@ public:
     // The options' game hosted, or its host asked. `ownMission`: this player's own file of the host's mission, empty
     // without one. False with the reason logged.
     bool open(const Options& options, std::vector<uint8_t> ownMission);
+    // A recorded network game to be played: its packets come from its track, no network is opened.
+    void play(int32_t player);
     bool isOpen() const
     {
         return session_ != nullptr;

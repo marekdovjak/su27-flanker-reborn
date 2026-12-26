@@ -330,6 +330,11 @@ public:
     {
         return network != nullptr && network->running();
     }
+    // The time is the players' together: no pause and no acceleration (whoever plays a recorded game may).
+    bool timeShared() const
+    {
+        return networkRunning() && !network->plays();
+    }
     bool sendStatesNow = false;    // the steps changed what the others must know at once; the network game clears it
     bool otherPlayerFound = false; // the mission's group of the other player has been read
     MessageQueue messages;
