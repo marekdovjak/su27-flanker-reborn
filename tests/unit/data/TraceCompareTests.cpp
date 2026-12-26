@@ -322,6 +322,13 @@ TEST_CASE("trace compare: noise leaves a difference out")
         const TraceComparison result = compareTraces(a.reader, b.reader, noiseOf(c.noise), differences);
         CHECK(differences.count() == c.differences);
         CHECK(result.leftOut == c.leftOut);
+
+        // The same trace twice, its bytes compared at once: the values are counted as one by one.
+        Differences none;
+        const TraceComparison same = compareTraces(a.reader, a.reader, noiseOf(c.noise), none);
+        CHECK(none.count() == 0);
+        CHECK(same.leftOut == c.leftOut);
+        CHECK(same.values == result.values);
     }
     Differences differences;
     const TraceComparison result = compareTraces(a.reader, b.reader, noiseOf("steps 5-6"), differences);

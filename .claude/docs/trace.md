@@ -466,6 +466,11 @@ differ.
    the last step it reached); with the same records, another end (finished, cut short, unfinished) differs. The
    reasons are printed, not compared.
 
+Where both traces have the same tables, a step's values and an object's are first compared as bytes, and only what
+differs (and the fields the noise names) value by value; the differences and the counts are the same either way.
+**Measured** 2026-12-26: a pair of 920 MB takes about 3 s in place of 18 (nearly all of it the same); this comparison was
+the largest part of the flights' tests.
+
 ## The noise list
 
 What two runs of the original disagree on in a flight is left out (`verification.md` "The oracle"). A text file, a line
