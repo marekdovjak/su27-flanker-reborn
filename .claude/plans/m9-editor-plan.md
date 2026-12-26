@@ -27,7 +27,7 @@ _Last updated: 2026-12-26_
   measured on the notebook in a hidden window (`verification.md`). Left: fullscreen there, and the iPad (step 10); the
   map's perspective comes with the editor.
 - **18, the debriefing, done** (2026-12-26): its page after every kind of flight (`menu.md` "The debriefing",
-  `debriefing.md` "The summary"). Left: the models and the encyclopedia.
+  `debriefing.md` "The summary"); tried by Marek on the iPad. Left: the models and the encyclopedia.
 - **12, the reading part, done** (2026-12-26): `editor.md`, and the head and the weather in `mission.md`. Left: a
   mission saved by the original before and after one change (it needs the original run), what is "Not known yet" there.
 - The sketches are with the developer, not in the repository; approved by Marek 2026-12-26 (`decisions.md`).
@@ -37,23 +37,23 @@ _Last updated: 2026-12-26_
   there, not 8: the bytes after the fourth pilot are the fuel. Left for the map's steps: the airfield a take-off
   belongs to, the ground's height under a moved unit.
 
-- **11 done** (2026-12-26): one window, the live background, the network game's page (`menu.md`). Left: a game between two
-  real devices, the local network's permission on the iPad.
+- **11 done** (2026-12-26): one window, the live background, the network game's page (`menu.md`). A game between two
+  real devices flown by Marek the same day.
 - **9 done** (2026-12-26): the phone's pages (`menu.md` "The phone"), seen in the simulators; `chooseFromList` is gone.
   Left: the iPad and the iPhone in hand.
 - **10 done but for the trial** (2026-12-26): `Ui::textArea` (`ui.md` "Fields of text"), 8,000 letters in the simulators.
   Left: Marek types on the iPad (a script's `write`), then the decision about the elements.
-- **15 done but for the trial** (2026-12-26): the map (`render-map.md`), the page and the whole circle
-  (`mission-editor.md`). Left: Marek with the mouse and on the iPad; several things selected by a box.
+- **15 done** (2026-12-26): the map (`render-map.md`), the page and the whole circle (`mission-editor.md`); used by
+  Marek with the mouse and on the iPad, what they found is mended. Left: several things selected by a box.
 - **16 done** (2026-12-26): a new flight, its values, route, loads and fuel (`mission-editor.md` "A
   flight", `editor.md`). The rules change nothing in the 650 flights of the game's missions.
 - **17 done** (2026-12-26): units, objects, targets, the time and the rules, the failures, the
   weather, the briefing (`mission-editor.md` "Units, objects and targets", "The mission itself").
 - **20 done but for the iPad** (2026-12-26): the map's own objects (`render-map.md` "The objects"). Left: the frame's time
   on the iPad.
-- **18 and 19 not begun** (2026-12-26). The readme and the page have 16 and 17 with 0.4.0, with two pictures (`video.md`).
+- **18's models and encyclopedia, and 19, not begun** (2026-12-26). The readme and the page have 16 and 17 with 0.4.0, with two pictures (`video.md`).
 - **Open**: the same change made in both editors (a mission saved here opens, is saved and flies in the original:
-  `editor.md`, 2026-12-26); the editor on a real iPad and on Android; a question before the old recording behind a mission is
+  `editor.md`, 2026-12-26); the editor on Android; a question before the old recording behind a mission is
   lost (now the mission's panel says it); values that take their time by single presses, such as a start an hour later.
 
 ## What it is

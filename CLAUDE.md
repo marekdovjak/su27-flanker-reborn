@@ -1,7 +1,7 @@
 # Su-27 Flanker Reborn
 
 A new program that does what *Su-27 Flanker SCE 1.5* does, written anew, public under MIT. One application: the
-simulator, its menu and its mission editor (its first part). Windows 11 first, then macOS, iPadOS and iOS, Symbian
+simulator, its menu and its mission editor. Windows 11 first, then macOS, iPadOS and iOS, Symbian
 Anna/Belle, later Android. The simulation faithful to the original step by step; the picture modern, with the
 original's look at F12. The player's own game data are required and never in the repository.
 
