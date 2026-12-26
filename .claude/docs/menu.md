@@ -214,7 +214,7 @@ bottom and the first flight is offered.
 the menu comes even with `--hidden-window` or `--frames` (which each flight then keeps). A line each, `#` a comment:
 
 - `wait` until every file's line and the briefing are read, on the encyclopedia's page its files; `pause <ms>`.
-- `pinch <times>`: two fingers on the editor's map, at the end so many times farther from each other; they come as the
+- `pinch <times>`: two fingers on the editor's map or the encyclopedia's model, at the end so many times farther from each other; they come as the
   system's own events do.
 - `tap <element>`, `finger <element>` in its middle; `key <name>` (`escape enter space tab backspace up down left right
   home end pageup pagedown`); `type <text>`. The elements' names are those `Menu.cpp` gives them.

@@ -294,8 +294,8 @@ endif()
 compare("${OUT}/full.trace" "${OUT}/full-alone.trace" same)
 compare("${OUT}/full.trace" "${OUT}/made.trace" different)
 
-# From a flight and from a unit to their pages in the encyclopedia and back: the same thing in hand, the same picture,
-# the mission's bytes as they were; then the work goes on.
+# From a flight and from a unit to their pages in the encyclopedia and back: the same thing in hand, the same picture
+# (with the pointer where it was), the mission's bytes as they were; then the work goes on.
 file(COPY_FILE "${made}" "${OUT}/made-before.mis")
 start(0 "wait
 tap missions
@@ -305,7 +305,9 @@ wait
 tap edit
 wait
 editor look 10 20 250
+lacks Course
 editor press unit 1
+expect Course
 shot 1180 820 1 touch ${OUT}/before-info.bmp
 tap info
 wait
@@ -315,20 +317,21 @@ expect 100 %
 tap back
 wait
 lacks ENCYCLOPEDIA
+expect Course
 expect DELETE
+editor press unit 1
 shot 1180 820 1 touch ${OUT}/after-info.bmp
-editor press flight 1
+editor press flight 2
 tap info
 wait
-expect Su-27
 expect ENCYCLOPEDIA
+expect 100 %
 key escape
 wait
-expect Flight 1
+expect Flight 2
 tap copy
 tap paste
 tap undo
-tap save
 tap menu
 wait
 expect The bridge

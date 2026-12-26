@@ -59,6 +59,11 @@ shot 1180 820 1 mouse ${OUT}/first-look.bmp
 tap version
 tap nearer
 tap reset-look
+pinch 1.5
+pause 200
+expect 150 %
+tap reset-look
+expect 100 %
 shot 1180 820 1 mouse ${OUT}/reset.bmp
 key pageup
 finger model
@@ -133,6 +138,10 @@ expect MISSIONS
 expect T_FREEF.MIS
 key escape
 expect CONTINUE
+tap encyclopedia
+wait
+expect AIR DEFENCE
+key escape
 tap missions
 wait
 tap search
@@ -168,6 +177,10 @@ expect AIR1.TRK
 key escape
 expect CONTINUE
 expect Free flight
+tap encyclopedia
+wait
+expect AIR DEFENCE
+key escape
 tap quit
 ")
 same(first.trace mission.trace)
