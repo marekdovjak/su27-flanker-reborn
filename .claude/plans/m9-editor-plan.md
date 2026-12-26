@@ -10,7 +10,8 @@ _Last updated: 2026-12-26_
 
 - **The survey done** (2026-12-26): the community's tools, Flanker 2.0 and 2.5, DCS World. What is taken over is in
   "What it is" below.
-- Nothing built yet. The sketches are with the developer, not in the repository.
+- **1 done** (2026-12-26): any setting written into `reborn.ini` in its place (`app.md` "The settings").
+- The sketches are with the developer, not in the repository; nothing with a look is begun.
 
 ## What it is
 

@@ -47,7 +47,8 @@ the 8-bit picture drawn through its palette (`render-classic.md`), the build (`b
   `tests/unit/app/SecondsTests.cpp` its tests.
 - `src/app/FlightPictures.h`, `src/app/FlightPictures.cpp` — the flight's pictures (`render/classic`'s with the
   program's files): written as frames (`--pictures`), or drawn for the window while classic flat is shown.
-- `src/app/Settings.h`, `src/app/Settings.cpp` — the settings file read (made when missing), the command line above it.
+- `src/app/Settings.h`, `src/app/Settings.cpp` — the settings file read (made when missing), alone
+  (`loadFileSettings`) or with the command line above it (`loadSettings`), and settings written into it (`keepSettings`).
 - `src/app/FrameTimesFile.h`, `src/app/FrameTimesFile.cpp` — `--frame-times` written, the GPU's time by timer queries.
 - `src/app/FlightAudio.h`, `src/app/FlightAudio.cpp` — the flight's sound: the platform's stream, the game's sounds
   and tables read, the style started from the settings ("The sound"; the sound itself: `audio.md`).
@@ -64,6 +65,8 @@ the 8-bit picture drawn through its palette (`render-classic.md`), the build (`b
   (`--pictures` with `--renderer classic-smooth`).
 - `src/render/modern/` — the modern renderer (`render-modern.md`).
 - `tests/app/FrameTimesCheck.cpp` — `reborn_frame_times_check`: a `--frame-times` file read back and checked.
+- `tests/gl/SettingsTests.cpp` — the settings' file made, read and one setting written in the user's folder (in
+  `reborn_gl_tests`).
 - `tests/unit/data/ProgramFilesTests.cpp` — the frame times and the settings written and read back, the settings'
   defaults written as comments and the player's own as values, a file of version 1 upgraded, a PNG written and read
   back (every platform).
@@ -561,7 +564,13 @@ case; read at the start of any window (the flight's, the viewer's, the main loop
 its default **as a comment** (`# smooth = predict`): a setting the file does not set as a value takes the program's
 default, so a default changed later reaches every player who has not chosen otherwise; a value the player writes
 (removing the `#`) is theirs and stays. The program writes the file only when it is missing or of an earlier version,
-and the one line `game` when a person chooses the game's folder ("The start").
+and single lines: `game` when a person chooses the game's folder ("The start"), and any setting by its name
+(`keepSettings`, for the menu's pages; nothing calls it yet).
+**A setting written** (`data::setProgramSettingLine`): `name = value` in place of the last line that sets it, else of
+the default's comment (`# smooth = predict`), else at the end; a value that is the default turns every line that sets
+it into that comment, so a later default reaches the player (all of them: else an earlier line would come into force).
+A comment after the value stays; every line of another setting and every other comment stay byte for byte. Read for this by
+`loadFileSettings`, without the command line, so an option of one start is never written.
 **A file of version 1** (no version line: written with every value, so the defaults of then were pinned, as `smooth =
 off` before `predict`) is upgraded once when read: the version's line and a note of the comments' meaning put first, each value that was a default of
 version 1 (today's defaults, and `smooth = off`) made the comment of today's default, every other line (the player's

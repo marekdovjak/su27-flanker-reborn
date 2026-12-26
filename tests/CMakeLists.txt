@@ -821,12 +821,14 @@ if(REBORN_BUILD_APP)
   # scaled into a window (render-classic.md "Tests").
   add_executable(reborn_gl_tests gl/GlTests.cpp gl/GlTestContext.h gl/ModernTests.cpp gl/ModernOverlayTests.cpp
     gl/SmoothTests.cpp gl/PictureScaleTests.cpp gl/EventTests.cpp gl/FileTests.cpp gl/TouchPainterTests.cpp
-    gl/GamepadTests.cpp)
+    gl/GamepadTests.cpp
+    # The settings written into the user's folder, by the application's own sources (app.md "The settings").
+    gl/SettingsTests.cpp ${PROJECT_SOURCE_DIR}/src/app/Settings.cpp ${PROJECT_SOURCE_DIR}/src/app/Files.cpp)
   if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     target_sources(reborn_gl_tests PRIVATE gl/TouchBarTests.mm)
     set_source_files_properties(gl/TouchBarTests.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc;-Wall;-Wextra")
   endif()
-  target_include_directories(reborn_gl_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+  target_include_directories(reborn_gl_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/src)
   target_link_libraries(reborn_gl_tests PRIVATE reborn::render_modern reborn::render_classic reborn::render_touch
     reborn::render_gl
     reborn::platform
