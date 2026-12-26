@@ -95,6 +95,31 @@ TEST_CASE("events: the keys a MacBook has not, by Command")
 #endif
 }
 
+TEST_CASE("events: Android's back is a key of its own and none of the game's")
+{
+    waiting();
+    pushKey(true, SDL_SCANCODE_AC_BACK, SDL_KMOD_NONE);
+    pushKey(false, SDL_SCANCODE_AC_BACK, SDL_KMOD_NONE);
+    const std::vector<platform::Event> events = waiting();
+    REQUIRE(events.size() == 2);
+    CHECK(events[0].type == platform::EventType::KeyDown);
+    CHECK(events[0].key == platform::Key::Back);
+    CHECK(events[0].scanCode == 0);
+    CHECK(events[1].type == platform::EventType::KeyUp);
+    CHECK_FALSE(platform::quitAsked());
+}
+
+TEST_CASE("events: a context the system took is told once")
+{
+    waiting();
+    platform::Window none;
+    CHECK_FALSE(none.contextRenewed());
+    push(SDL_EVENT_RENDER_DEVICE_RESET);
+    CHECK(waiting().empty());
+    CHECK(none.contextRenewed());
+    CHECK_FALSE(none.contextRenewed());
+}
+
 TEST_CASE("events: a window closed ends no program, a quit without it does")
 {
     waiting();

@@ -340,6 +340,10 @@ decided by `planStart` (`StartPlan`), without files or dialogs.
    a script's (`StartFacts::script`: `--steps`, `--frames`, `--headless`, `--hidden-window`, `--pictures`, `--keys`,
    `--controls-from`, `--press`, the video's): that flight ends and the process with it.
 
+   **On Android** the start is the iPad's (the app's own folder, `platform.md` "The user's folder"), so far with the
+   iPad's words in the message about the game's folder, and without a list of missions: the start menu (M9) brings one.
+   A command line, in a package for tests alone, is `build.md` "The application on Android".
+
 The game's folder's dialog cancelled, or "Quit", ends the program with 0. A flight's window closed ends that flight and the dialog comes
 again; the program's own end asked for during a flight (the Mac's Command+Q; `platform::quitAsked`) ends the program
 after it. The process flies any number of flights: each opens and

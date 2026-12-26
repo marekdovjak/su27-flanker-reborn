@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools/icon/generate.py; not to be edited. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_launcher_sky" />
+    <foreground android:drawable="@mipmap/ic_launcher_aircraft" />
+    <monochrome android:drawable="@mipmap/ic_launcher_shape" />
+</adaptive-icon>

@@ -3,7 +3,7 @@
 
     python -I tools/android/package.py --manifest AndroidManifest.xml --java FOLDER [--java FOLDER]... [--res FOLDER]...
         --lib x86_64=libmain.so [--lib arm64-v8a=libmain.so]... --work FOLDER --out NAME.apk
-        [--min 24] [--target 35] [--version-code N] [--version-name TEXT] [--key FILE] [--strip]
+        [--min 24] [--target 35] [--version-code N] [--version-name TEXT] [--key FILE] [--strip] [--debuggable]
 
 The steps: aapt2 compiles the resources and links them with the manifest, javac and d8 make classes.dex of the Java
 sources, the libraries go in uncompressed and aligned to a page of 16 KB (zipalign -P 16), apksigner signs. The key is
@@ -52,6 +52,7 @@ def main():
     parser.add_argument("--version-name", default="1.0")
     parser.add_argument("--key", default=os.environ.get("REBORN_ANDROID_KEY"))
     parser.add_argument("--strip", action="store_true", help="the libraries without their symbols")
+    parser.add_argument("--debuggable", action="store_true", help="for a debugger and for tests, never for a player")
     args = parser.parse_args()
 
     windows = os.name == "nt"
@@ -77,7 +78,8 @@ def main():
     unaligned = work / "unaligned.apk"
     run(tools / ("aapt2" + exe), "link", "-I", android, "--manifest", args.manifest, "--java", work / "gen",
         "--min-sdk-version", args.min, "--target-sdk-version", args.target, "--version-code", args.version_code,
-        "--version-name", args.version_name, "-o", unaligned, *compiled)
+        "--version-name", args.version_name, *(["--debug-mode"] if args.debuggable else []), "-o", unaligned,
+        *compiled)
 
     # The Java sources: SDL's, the program's own, and the resources' numbers (R.java).
     sources = [path for folder in [*args.java, work / "gen"] for path in sorted(folder.rglob("*.java"))]
