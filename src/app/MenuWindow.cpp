@@ -7,6 +7,7 @@
 #include "app/MenuScript.h"
 #include "app/MissionFolders.h"
 #include "app/Settings.h"
+#include "app/Start.h"
 #include "app/WindowFlight.h"
 #include "menu/Menu.h"
 #include "platform/Platform.h"
@@ -54,6 +55,8 @@ menu::MenuFacts menuFacts(bool touch)
     facts.touch = touch;
     facts.quit = *platform::sharedFolder() == 0; // the iPad and the iPhone never end a program themselves
     facts.version = REBORN_VERSION;
+    const bool desktop = facts.quit;
+    facts.settings = {desktop, touch, desktop, desktop};
     return facts;
 }
 
@@ -99,6 +102,8 @@ public:
             return 1;
         }
         folders_.game = options_.gameFolder;
+        menu_->setGameFolder(options_.gameFolder);
+        menu_->settings().setSettings(loadFileSettings(options_));
         if (!userFolder(options_, folders_.player))
         {
             folders_.player.clear(); // said in the log; the game's missions can be flown all the same
@@ -281,6 +286,67 @@ private:
         findFiles();
     }
 
+    // Each setting changed is written at once, a slider's when it is let go.
+    void keepChanged(platform::Window& window)
+    {
+        if (ui_->holding())
+        {
+            return;
+        }
+        const std::span<const std::string_view> names = menu_->settings().takeChanged();
+        if (names.empty())
+        {
+            return;
+        }
+        const data::ProgramSettings& settings = menu_->settings().settings();
+        std::string error;
+        if (!keepSettings(options_, settings, names, error))
+        {
+            log("The settings are not kept: " + error);
+            menu_->tell("The setting was not kept", error);
+        }
+        for (const std::string_view name : names)
+        {
+            if (name == "fullscreen" && !options_.hiddenWindow)
+            {
+                window.setFullscreen(settings.fullscreen);
+            }
+        }
+    }
+
+    void chooseGame()
+    {
+        std::string folder = std::move(nextFolder_);
+        nextFolder_.clear();
+        if (folder.empty())
+        {
+            Dialogs dialogs;
+            if (dialogs.askFolder("The folder of Su-27 Flanker SCE 1.5", options_.gameFolder, folder) !=
+                platform::DialogAnswer::Chosen)
+            {
+                return;
+            }
+        }
+        std::string problems;
+        if (!checkGame(folder, problems))
+        {
+            menu_->tell("This is not the game", folder + "\n\n" + problems);
+            return;
+        }
+        data::ProgramSettings settings = menu_->settings().settings();
+        std::string error;
+        if (!settings.setGameFolder(folder) || !keepSettings(options_, settings, {"game"}, error))
+        {
+            menu_->tell("The folder was not kept", folder + "\n\n" + error);
+            return;
+        }
+        menu_->settings().setSettings(settings);
+        menu_->setGameFolder(folder);
+        options_.gameFolder = folder;
+        folders_.game = folder;
+        findFiles();
+    }
+
     // ---- the window
 
     Shown show(menu::MenuAction& action)
@@ -411,9 +477,17 @@ private:
             {
                 platform::sleep(5);
             }
-            if (action_.what == menu::MenuAction::What::Delete)
+            keepChanged(window);
+            if (action_.what == menu::MenuAction::What::Delete || action_.what == menu::MenuAction::What::ChooseGame)
             {
-                deleteEntry(action_.entry);
+                if (action_.what == menu::MenuAction::What::Delete)
+                {
+                    deleteEntry(action_.entry);
+                }
+                else
+                {
+                    chooseGame();
+                }
                 action_ = {};
                 dirty_ = true;
             }
@@ -787,6 +861,9 @@ private:
                 return Shown::Failed;
             }
             break;
+        case What::Folder:
+            nextFolder_ = line.text;
+            break;
         case What::Trace:
             nextTrace_ = line.text;
             break;
@@ -817,7 +894,11 @@ private:
             return false;
         }
         menu::MenuFacts facts = menuFacts(line.touch);
-        facts.quit = facts.quit && !line.touch; // as on the iPad
+        if (line.touch) // as on the iPad
+        {
+            facts.quit = false;
+            facts.settings = {false, true, false, false};
+        }
         menu_->setFacts(facts);
         ui_->setArea(
             {static_cast<float>(line.width), static_cast<float>(line.height), line.scale, 0.0f, 0.0f, 0.0f, 0.0f},
@@ -842,7 +923,7 @@ private:
         return true;
     }
 
-    const Options& options_;
+    Options options_;
     const std::string& logFile_;
     std::vector<menu::MissionEntry> entries_ = std::vector<menu::MissionEntry>(kMostFiles);
     std::vector<uint16_t> shownEntries_ = std::vector<uint16_t>(kMostFiles);
@@ -870,6 +951,7 @@ private:
     std::vector<MenuScriptLine> script_;
     size_t scriptAt_ = 0;
     std::string nextTrace_;
+    std::string nextFolder_;
 };
 } // namespace
 

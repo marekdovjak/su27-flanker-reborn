@@ -6,6 +6,7 @@
 #include "data/ProgramSettings.h"
 
 #include <initializer_list>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -24,6 +25,11 @@ data::ProgramSettings loadSettings(const Options& options);
 // setProgramSettingLine). `settings` comes from loadFileSettings, never from loadSettings: an option of one start is
 // not the player's choice. False with the reason in error, the file then as it was before the writing.
 bool keepSettings(const Options& options, const data::ProgramSettings& settings,
-                  std::initializer_list<std::string_view> names, std::string& error);
+                  std::span<const std::string_view> names, std::string& error);
+inline bool keepSettings(const Options& options, const data::ProgramSettings& settings,
+                         std::initializer_list<std::string_view> names, std::string& error)
+{
+    return keepSettings(options, settings, std::span<const std::string_view>(names.begin(), names.size()), error);
+}
 
 } // namespace reborn::app

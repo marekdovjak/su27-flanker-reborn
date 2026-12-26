@@ -201,3 +201,73 @@ same(recorded.trace mission.trace)
 if(EXISTS "${user}/tracks/T_FREEF-1.TRK" OR NOT EXISTS "${user}/tracks/T_FREEF-2.TRK")
   message(FATAL_ERROR "The wrong recording was deleted")
 endif()
+
+# The settings: each page changes its own lines of reborn.ini, the player's others stay byte for byte; what is changed
+# holds in the next flight, and the start after reads it back.
+file(READ "${user}/reborn.ini" before)
+string(REPLACE "record = on" "# record = off" before "${before}")
+file(WRITE "${user}/reborn.ini" "# my own words\n${before}no such setting = 5\noutside-turn = 90 # slower\n")
+file(READ "${user}/reborn.ini" before)
+start(0 "wait
+tap settings
+expect F12 changes it in flight too
+expect HIGH
+finger renderer
+tap detail
+tap tab-sound
+expect 100 %
+key tab
+tap tab-controls
+tap invert-throttle
+tap tab-game
+expect ${GAME}
+tap callsign
+type Viper
+tap record
+folder ${OUT}
+tap game
+expect This is not the game
+tap ok
+folder ${GAME}
+tap game
+lacks This is not the game
+expect ${GAME}
+key escape
+expect CONTINUE
+tap continue
+wait
+expect Recorded as T_FREEF-1.TRK
+")
+if(NOT log MATCHES "The picture: classic flat|The picture: the classic|classic flat")
+  message(FATAL_ERROR "The flight after the change is not in the picture chosen")
+endif()
+file(READ "${user}/reborn.ini" after)
+set(expected "${before}")
+foreach(change "# renderer = modern|renderer = classic" "# ground-distance = 64|ground-distance = 16"
+    "# object-distance = 8|object-distance = 4" "# detail = 8|detail = 4" "# joystick-invert = none|joystick-invert = throttle"
+    "# record = off|record = on" "# callsign =|callsign = Viper" "# game =|game = ${GAME}")
+  string(REPLACE "|" ";" change "${change}")
+  list(GET change 0 from)
+  list(GET change 1 to)
+  string(FIND "${expected}" "${from}" at)
+  if(at EQUAL -1)
+    message(FATAL_ERROR "reborn.ini has no line \"${from}\"")
+  endif()
+  string(REPLACE "${from}" "${to}" expected "${expected}")
+endforeach()
+if(NOT after STREQUAL expected)
+  message(FATAL_ERROR "reborn.ini is not as expected:\n${after}\n--- expected:\n${expected}")
+endif()
+start(0 "wait
+tap settings
+tap defaults
+tap tab-game
+tap defaults
+tap tab-controls
+tap defaults
+")
+file(READ "${user}/reborn.ini" after)
+string(REPLACE "# game =" "game = ${GAME}" expected "${before}")
+if(NOT after STREQUAL expected)
+  message(FATAL_ERROR "The defaults are not back:\n${after}\n--- expected:\n${expected}")
+endif()

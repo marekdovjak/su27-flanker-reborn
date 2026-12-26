@@ -132,6 +132,11 @@ public:
     {
         return moving_;
     }
+    // Something is pressed and not let go yet.
+    bool holding() const
+    {
+        return held_ != 0;
+    }
     // Escape or the pad's right button, once: the page asks for it after its elements (a field takes it first).
     bool back();
     Canvas& canvas()

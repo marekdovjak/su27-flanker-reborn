@@ -146,7 +146,7 @@ data::ProgramSettings loadSettings(const Options& options)
 }
 
 bool keepSettings(const Options& options, const data::ProgramSettings& settings,
-                  std::initializer_list<std::string_view> names, std::string& error)
+                  std::span<const std::string_view> names, std::string& error)
 {
     std::string folder;
     if (!userFolder(options, folder))

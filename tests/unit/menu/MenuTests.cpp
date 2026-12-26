@@ -379,7 +379,7 @@ TEST_CASE("menu: every page fits its windows")
     {
         CAPTURE(area.width);
         Program p({true, true, "1.2.3"}, area);
-        for (const std::string_view page : {"", "missions", "recordings"})
+        for (const std::string_view page : {"", "missions", "recordings", "settings"})
         {
             if (!page.empty())
             {

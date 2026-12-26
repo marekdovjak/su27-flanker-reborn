@@ -240,6 +240,9 @@ MenuAction Menu::build(ui::Ui& ui)
     case MenuPage::Recordings:
         action = listPage(ui, listOf(page_));
         break;
+    case MenuPage::Settings:
+        action = settingsPage(ui);
+        break;
     case MenuPage::After:
         action = afterPage(ui);
         break;
@@ -309,6 +312,10 @@ MenuAction Menu::startPage(ui::Ui& ui)
     if (entry("recordings", "RECORDINGS"))
     {
         open(MenuPage::Recordings);
+    }
+    if (entry("settings", "SETTINGS"))
+    {
+        open(MenuPage::Settings);
     }
     if (facts_.quit && entry("quit", "QUIT"))
     {
@@ -576,6 +583,29 @@ MenuAction Menu::about(ui::Ui& ui, const Box& box, const ListPage& page)
     else if (briefingEntry_ == page.entry)
     {
         ui.longText("briefing", text, {briefing_.data(), briefingLength_}, 17.0f, 26.0f);
+    }
+    return action;
+}
+
+MenuAction Menu::settingsPage(ui::Ui& ui)
+{
+    MenuAction action;
+    if (entered_)
+    {
+        ui.focus("tab-picture");
+        entered_ = false;
+    }
+    const bool leave = ui.button("back", {kEdge, 20.0f, 110.0f, kHeadHigh}, "\u2039  MENU");
+    ui.label(160.0f, 53.0f, "SETTINGS", 26.0f, Weight::Bold);
+    if (settings_.build(ui, facts_.settings, folder_.text()))
+    {
+        action.what = MenuAction::What::ChooseGame;
+    }
+    if (ui.back() || leave)
+    {
+        open(MenuPage::Start);
+        ui.focus("settings");
+        entered_ = false;
     }
     return action;
 }

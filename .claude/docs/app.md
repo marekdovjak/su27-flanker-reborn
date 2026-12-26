@@ -572,7 +572,7 @@ its default **as a comment** (`# smooth = predict`): a setting the file does not
 default, so a default changed later reaches every player who has not chosen otherwise; a value the player writes
 (removing the `#`) is theirs and stays. The program writes the file only when it is missing or of an earlier version,
 and single lines: `game` when a person chooses the game's folder ("The start"), and any setting by its name
-(`keepSettings`, for the menu's pages; nothing calls it yet).
+(`keepSettings`, for the menu's pages: `menu.md` "The settings").
 **A setting written** (`data::setProgramSettingLine`): `name = value` in place of the last line that sets it, else of
 the default's comment (`# smooth = predict`), else at the end; a value that is the default turns every line that sets
 it into that comment, so a later default reaches the player (all of them: else an earlier line would come into force).

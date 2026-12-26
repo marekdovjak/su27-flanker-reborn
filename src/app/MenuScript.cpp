@@ -15,7 +15,7 @@ namespace reborn::app
 bool readMenuScript(const std::string& path, std::vector<MenuScriptLine>& lines)
 {
     using What = MenuScriptLine::What;
-    constexpr std::array<std::pair<std::string_view, What>, 12> kWords{{{"wait", What::Wait},
+    constexpr std::array<std::pair<std::string_view, What>, 13> kWords{{{"wait", What::Wait},
                                                                         {"tap", What::Tap},
                                                                         {"finger", What::Finger},
                                                                         {"key", What::Key},
@@ -26,6 +26,7 @@ bool readMenuScript(const std::string& path, std::vector<MenuScriptLine>& lines)
                                                                         {"trace", What::Trace},
                                                                         {"pause", What::Pause},
                                                                         {"remove", What::Remove},
+                                                                        {"folder", What::Folder},
                                                                         {"quit", What::Quit}}};
     std::vector<uint8_t> bytes;
     std::string error;

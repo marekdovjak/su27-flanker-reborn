@@ -40,6 +40,7 @@ add_executable(reborn_unit_tests
   unit/data/MissionGameTests.cpp
   unit/menu/MissionListTests.cpp
   unit/menu/MenuTests.cpp
+  unit/menu/SettingsPagesTests.cpp
   unit/ui/FontTests.cpp
   unit/ui/UiTests.cpp
   unit/data/MapTests.cpp

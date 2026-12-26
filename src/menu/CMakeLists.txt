@@ -4,5 +4,6 @@ reborn_add_library(menu
   SOURCES
     MissionList.h MissionList.cpp
     Words.h
+    SettingsPages.h SettingsPages.cpp
     Menu.h Menu.cpp
 )

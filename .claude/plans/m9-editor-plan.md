@@ -23,6 +23,9 @@ _Last updated: 2026-12-26_
   flight and back; `--menu-script`, `app-window-menu` (`menu.md`).
 - **7 done** (2026-12-26): the page after a flight, a recording watched from it, the player's own deleted after a
   question (`menu.md`). The debriefing's button waits for its screen.
+- **8 done** (2026-12-26): the settings' pages, each change written at once (`menu.md` "The settings"); the levels
+  measured on the notebook in a hidden window (`verification.md`). Left: fullscreen there, and the iPad (step 10); the
+  map's perspective comes with the editor.
 - **12, the reading part, done** (2026-12-26): `editor.md`, and the head and the weather in `mission.md`. Left: a
   mission saved by the original before and after one change (it needs the original run), what is "Not known yet" there.
 - The sketches are with the developer, not in the repository; approved by Marek 2026-12-26 (`decisions.md`).

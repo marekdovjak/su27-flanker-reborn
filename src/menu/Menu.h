@@ -6,6 +6,7 @@
 
 #include "core/Types.h"
 #include "menu/MissionList.h"
+#include "menu/SettingsPages.h"
 #include "menu/Words.h"
 #include "ui/Ui.h"
 
@@ -25,7 +26,8 @@ struct MenuFacts
 {
     bool quit = true;   // the program can be ended (not on the iPad and the iPhone)
     bool touch = false; // flown by fingers: larger buttons
-    std::string_view version;
+    std::string_view version{};
+    SettingsFacts settings{};
 };
 
 enum class MenuPage : uint8_t
@@ -33,6 +35,7 @@ enum class MenuPage : uint8_t
     Start,
     Missions,
     Recordings,
+    Settings,
     After, // a mission was flown: once more, or back
 };
 
@@ -42,8 +45,9 @@ struct MenuAction
     enum class What : uint8_t
     {
         Nothing,
-        Fly,    // the entry flown (a mission) or played (a recording)
-        Delete, // the player's own recording deleted; he was asked
+        Fly,        // the entry flown (a mission) or played (a recording)
+        Delete,     // the player's own recording deleted; he was asked
+        ChooseGame, // another folder of the game
         Quit,
     };
     What what = What::Nothing;
@@ -98,6 +102,18 @@ public:
         recording_ = entry;
     }
 
+    // The settings as the file has them, and what the player changes of them.
+    SettingsPages& settings()
+    {
+        return settings_;
+    }
+    // The game's folder in use, for the settings' page.
+    void setGameFolder(std::string_view folder)
+    {
+        folder_.clear();
+        folder_.add(folder);
+    }
+
     // The entry whose text is shown and not given yet; the application reads the file and gives its briefing.
     std::optional<size_t> wantedBriefing() const;
     void setBriefing(size_t entry, std::string_view text);
@@ -134,6 +150,7 @@ private:
     // What is known of the entry chosen, and its buttons.
     MenuAction about(ui::Ui& ui, const ui::Box& box, const ListPage& page);
     MenuAction afterPage(ui::Ui& ui);
+    MenuAction settingsPage(ui::Ui& ui);
     // The message or the question; the action when it is answered so.
     MenuAction message(ui::Ui& ui);
     void askToDelete(size_t entry);
@@ -149,6 +166,8 @@ private:
     MenuPage page_ = MenuPage::Start;
     ListPage missions_;
     ListPage recordings_;
+    SettingsPages settings_;
+    Words<data::ProgramSettings::kMaxGameFolder> folder_;
     bool stale_ = true;
     bool entered_ = true; // the page is built the first time since it was opened
     size_t last_ = kNone;
