@@ -28,6 +28,7 @@ struct MenuFacts
     bool touch = false; // flown by fingers: larger buttons
     std::string_view version{};
     SettingsFacts settings{};
+    bool editor = true; // missions can be made here (never on a phone's page)
 };
 
 enum class MenuPage : uint8_t
@@ -50,6 +51,10 @@ struct MenuAction
         Fly,        // the entry flown (a mission) or played (a recording)
         Host,       // the entry flown as the host of a network game
         Join,       // the game at hostAddress() joined
+        Editor,     // the mission editor: as it was left, else with a new mission
+        Edit,       // the player's own entry in it
+        EditCopy,   // a copy of the entry in it
+        FlyEdited,  // the editor's mission once more
         Delete,     // the player's own recording deleted; he was asked
         ChooseGame, // another folder of the game
         Quit,
@@ -120,6 +125,15 @@ public:
     void setRecording(size_t entry)
     {
         recording_ = entry;
+    }
+
+    // The page after a flight from the editor: once more, or back to it.
+    void openAfterEdited(std::string_view title)
+    {
+        edited_.clear();
+        edited_.add(title);
+        open(MenuPage::After);
+        fromEditor_ = true;
     }
 
     // The settings as the file has them, and what the player changes of them.
@@ -219,6 +233,8 @@ private:
     bool entered_ = true; // the page is built the first time since it was opened
     size_t last_ = kNone;
     size_t recording_ = kNone;
+    bool fromEditor_ = false;
+    Words<data::MissionSummary::kMaxTitle + 8> edited_;
     Words<MissionEntry::kMaxPath + 100> gone_;
 
     size_t briefingEntry_ = kNone;

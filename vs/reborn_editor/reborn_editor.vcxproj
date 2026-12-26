@@ -135,6 +135,10 @@
     <ClCompile Include="..\..\src\editor\Commands.cpp" />
     <ClInclude Include="..\..\src\editor\MissionChecks.h" />
     <ClCompile Include="..\..\src\editor\MissionChecks.cpp" />
+    <ClInclude Include="..\..\src\editor\MapCamera.h" />
+    <ClCompile Include="..\..\src\editor\MapCamera.cpp" />
+    <ClInclude Include="..\..\src\editor\EditorPage.h" />
+    <ClCompile Include="..\..\src\editor\EditorPage.cpp" />
     <None Include="..\..\src\editor\CMakeLists.txt" />
   </ItemGroup>
   <ItemGroup>

@@ -647,6 +647,7 @@ they are.
 | `joystick-axes` | four of 0 to 7 or `none` | `0 1 2 3` | the device's axes that are the stick across (x) and along (y), the throttle and the rudder; without the stick's two the joystick is not used |
 | `joystick-invert` | `none`, or any of `x`, `y`, `throttle`, `rudder` | `none` | which of those four are turned round on this device (a throttle whose lever back reads high, a stick the wrong way): the device's lowest the original's highest reading; the window's trace holds the readings turned, so its replay is the same |
 | `menu-background` | `live`, `calm` | `live` | the menu's background: the aircraft on its runway, or a plain sky and ground (`menu.md` "The live background") |
+| `editor-map` | `perspective`, `flat` | `perspective` | the mission editor's map seen with perspective or without (`mission-editor.md` "The map") |
 | `gamepad` | `on`, `joystick` | `on` | a gamepad connected flies the aircraft with the layout of `gamepad.md`, or is read as a joystick like any other (`joystick-axes`); never with `joystick` = `off` |
 | `touch` | `auto`, `on`, `off` | `auto` | the controls for fingers over the picture (`touch.md`): on an iPad and an iPhone alone, everywhere or never; not in a scripted flight or a hidden window |
 | `record` | `on`, `off` | `off` | each mission flown in the window written as a track into the user's folder's `tracks` (made when missing) as `<mission>-<n>.TRK`, n the first number free from 1 (`--record`, "The command line"); the original has no key for it: its editor's start records |

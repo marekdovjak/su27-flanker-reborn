@@ -144,6 +144,12 @@
     <ClCompile Include="..\..\tests\unit\editor\MissionDocumentTests.cpp">
       <Filter>tests\unit\editor</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\editor\EditorPageTests.cpp">
+      <Filter>tests\unit\editor</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\data\EditorTablesTests.cpp">
+      <Filter>tests\unit\data</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\ui\FontTests.cpp">
       <Filter>tests\unit\ui</Filter>
     </ClCompile>

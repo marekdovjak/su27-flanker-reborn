@@ -65,9 +65,11 @@ struct Shape
 {
     enum class Kind : uint8_t
     {
-        Box,    // rounded corners, a border inside its edge, its fill from `top` to `bottom`
-        Slope,  // filled below the line from (x, y) to (x + w, `rightY`), down to the box's bottom
-        Letter, // `letter` of `size` with its pen at (x, y) on the line
+        Box,      // rounded corners, a border inside its edge, its fill from `top` to `bottom`
+        Slope,    // filled below the line from (x, y) to (x + w, `rightY`), down to the box's bottom
+        Letter,   // `letter` of `size` with its pen at (x, y) on the line
+        Line,     // from (x, y) to (`x1`, `y1`), `size` wide, its ends round
+        Triangle, // (x, y), (`x1`, `y1`), (`x2`, `y2`), its edges not smoothed: a line goes over them
     };
     Kind kind = Kind::Box;
     Weight weight = Weight::Regular;
@@ -78,6 +80,10 @@ struct Shape
     float border = 0.0f;
     float rightY = 0.0f;
     float size = 0.0f;
+    float x1 = 0.0f; // a line's and a triangle's other corners
+    float y1 = 0.0f;
+    float x2 = 0.0f;
+    float y2 = 0.0f;
     Colour top; // a letter's colour too
     Colour bottom;
     Colour line;
@@ -119,6 +125,8 @@ public:
     void gradient(const Box& box, const Colour& top, const Colour& bottom);
     void gradientAcross(const Box& box, const Colour& left, const Colour& right);
     void slope(float x0, float y0, float x1, float y1, float bottom, const Colour& fill);
+    void line(float x0, float y0, float x1, float y1, float wide, const Colour& colour);
+    void triangle(float x0, float y0, float x1, float y1, float x2, float y2, const Colour& fill);
     // One line, its pen on `y`; cut with "…" when it is wider than `widest` (0: never). Its width.
     float text(float x, float y, std::string_view text, float size, const Colour& colour,
                Weight weight = Weight::Regular, Align align = Align::Left, float widest = 0.0f);

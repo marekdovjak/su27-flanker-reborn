@@ -184,6 +184,8 @@ TEST_CASE("settings pages: the game")
     CHECK(p.choose);
     CHECK(p.tap("record") == "record,");
     CHECK(p.pages.settings().record);
+    CHECK(p.tap("editor-map", 0.75f) == "editor-map,");
+    CHECK_FALSE(p.pages.settings().mapPerspective);
     p.tap("callsign");
     ui::Input typed;
     typed.kind = Kind::Text;
@@ -224,7 +226,7 @@ TEST_CASE("settings pages: back to the defaults, this page's alone")
     CHECK(p.pages.settings().detail == 8);
     CHECK(p.pages.settings().soundVolume == 20);
     p.tap("tab-game");
-    CHECK(p.tap("defaults") == "callsign,record,");
+    CHECK(p.tap("defaults") == "callsign,record,editor-map,");
     CHECK_FALSE(p.pages.settings().record);
     CHECK(p.pages.settings().callsignName().empty());
     CHECK(p.pages.settings().gameFolder() == "D:/Su27");

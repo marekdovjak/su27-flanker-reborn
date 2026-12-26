@@ -120,6 +120,7 @@ Menu::Menu(MissionList& list, const MenuFacts& facts) : list_(list), facts_(fact
 
 void Menu::open(MenuPage page)
 {
+    fromEditor_ = false;
     page_ = page;
     entered_ = true;
     stale_ = true;
@@ -469,6 +470,10 @@ MenuAction Menu::startPage(ui::Ui& ui)
     {
         open(MenuPage::Recordings);
     }
+    if (facts_.editor && !phone_ && entry("editor", "MISSION EDITOR"))
+    {
+        action.what = MenuAction::What::Editor;
+    }
     if (entry("network", "NETWORK GAME"))
     {
         open(MenuPage::Network);
@@ -763,6 +768,26 @@ MenuAction Menu::about(ui::Ui& ui, const Box& box, const ListPage& page)
     // On a phone they stand in the row above, so that the text has the whole page.
     Box fly = phone_ ? Box{box.right() - 220.0f, headTop(), 220.0f, kHeadHigh}
                      : Box{x, box.bottom() - 18.0f - 66.0f, wide, 66.0f};
+    if (!tracks && !page.hosts && facts_.editor && !phone_)
+    {
+        // Under it the editor's: his own mission itself, any other as a copy of his.
+        const float high = facts_.touch ? 58.0f : 52.0f;
+        const bool own = entry.place == MissionPlace::Player;
+        const float half = (wide - 12.0f) / 2.0f;
+        ButtonLook edit;
+        edit.size = 17.0f;
+        edit.kind = sound ? ButtonKind::Plain : ButtonKind::Dim;
+        const float under = box.bottom() - 18.0f - high;
+        if (own && ui.button("edit", {x, under, half, high}, "EDIT", edit))
+        {
+            action = {MenuAction::What::Edit, page.entry};
+        }
+        if (ui.button("edit-copy", {own ? x + half + 12.0f : x, under, own ? half : wide, high}, "EDIT A COPY", edit))
+        {
+            action = {MenuAction::What::EditCopy, page.entry};
+        }
+        fly.y = under - 12.0f - fly.h;
+    }
     if (tracks && entry.place == MissionPlace::Player)
     {
         // His own can go; the game's stay as they are.
@@ -927,7 +952,8 @@ MenuAction Menu::afterPage(ui::Ui& ui)
 {
     MenuAction action;
     const size_t flown = missions_.entry;
-    if (flown >= list_.size())
+    const bool edited = fromEditor_;
+    if (!edited && flown >= list_.size())
     {
         open(MenuPage::Missions); // gone since
         return action;
@@ -937,7 +963,8 @@ MenuAction Menu::afterPage(ui::Ui& ui)
         ui.focus("again");
         entered_ = false;
     }
-    const MissionEntry& entry = list_.entry(flown);
+    const std::string_view title = edited ? edited_.text() : list_.entry(flown).title();
+    const bool sound = edited || !list_.entry(flown).read || list_.entry(flown).summary.sound();
     const bool recorded = recording_ < list_.size();
     // The rows from the box's top: on a phone they stand closer.
     struct Rows
@@ -949,21 +976,21 @@ MenuAction Menu::afterPage(ui::Ui& ui)
     const Box box{(ui.width() - 600.0f) / 2.0f, (ui.height() - at.high) / 2.0f, 600.0f, at.high};
     const float middle = box.x + box.w / 2.0f;
     ui.panel(box, 0.9f, 18.0f);
-    ui.label(middle, box.y + at.title, entry.title(), phone_ ? 26.0f : 32.0f, Weight::Bold, 1.0f, Align::Middle,
-             box.w - 80.0f);
+    ui.label(middle, box.y + at.title, title, phone_ ? 26.0f : 32.0f, Weight::Bold, 1.0f, Align::Middle, box.w - 80.0f);
     ui.label(middle, box.y + at.ended, "The flight has ended", 18.0f, Weight::Regular, 0.85f, Align::Middle);
 
     ButtonLook look;
-    look.kind = entry.read && !entry.summary.sound() ? ButtonKind::Dim : ButtonKind::Go;
+    look.kind = sound ? ButtonKind::Go : ButtonKind::Dim;
     look.size = 28.0f;
     if (ui.button("again", {box.x + 40.0f, box.y + at.again, 520.0f, at.againHigh}, "FLY AGAIN", look))
     {
-        action = {MenuAction::What::Fly, flown};
+        action = edited ? MenuAction{MenuAction::What::FlyEdited, kNone} : MenuAction{MenuAction::What::Fly, flown};
     }
     look = {};
     look.size = 20.0f;
     const bool leave =
-        ui.button("to-missions", {box.x + 40.0f, box.y + at.leave, 520.0f, at.leaveHigh}, "BACK TO THE MISSIONS", look);
+        ui.button(edited ? "to-editor" : "to-missions", {box.x + 40.0f, box.y + at.leave, 520.0f, at.leaveHigh},
+                  edited ? "BACK TO THE EDITOR" : "BACK TO THE MISSIONS", look);
     look.size = 17.0f;
     Box less{box.x + 40.0f, box.y + at.less, 520.0f, at.lessHigh};
     if (recorded)
@@ -988,7 +1015,14 @@ MenuAction Menu::afterPage(ui::Ui& ui)
     ui.button("debriefing", less, "DEBRIEFING", look);
     if (ui.back() || leave)
     {
-        open(MenuPage::Missions);
+        if (edited)
+        {
+            action.what = MenuAction::What::Editor;
+        }
+        else
+        {
+            open(MenuPage::Missions);
+        }
     }
     return action;
 }

@@ -43,6 +43,8 @@ add_executable(reborn_unit_tests
   unit/menu/MenuTests.cpp
   unit/menu/SettingsPagesTests.cpp
   unit/editor/MissionDocumentTests.cpp
+  unit/editor/EditorPageTests.cpp
+  unit/data/EditorTablesTests.cpp
   unit/ui/FontTests.cpp
   unit/ui/UiTests.cpp
   unit/data/MapTests.cpp
@@ -166,7 +168,7 @@ endif()
 if(REBORN_GAME_DIR)
   set_source_files_properties(unit/data/LibraryGameTests.cpp unit/data/PictureGameTests.cpp unit/data/FontGameTests.cpp
     unit/data/MissionGameTests.cpp unit/data/MapGameTests.cpp unit/sim/GroundGameTests.cpp unit/sim/WorldGameTests.cpp
-    unit/editor/MissionDocumentTests.cpp
+    unit/editor/MissionDocumentTests.cpp unit/data/EditorTablesTests.cpp
     unit/sim/HitsGameTests.cpp unit/sim/JoystickGameTests.cpp
     unit/data/PictureDataGameTests.cpp unit/data/GroundUnitTypesGameTests.cpp unit/data/WeaponTablesGameTests.cpp
     unit/scene/ReferenceFramesGameTests.cpp
@@ -857,7 +859,7 @@ if(REBORN_BUILD_APP)
   # scaled into a window (render-classic.md "Tests").
   add_executable(reborn_gl_tests gl/GlTests.cpp gl/GlTestContext.h gl/ModernTests.cpp gl/ModernOverlayTests.cpp
     gl/SmoothTests.cpp gl/PictureScaleTests.cpp gl/EventTests.cpp gl/AudioTests.cpp gl/FileTests.cpp
-    gl/TouchPainterTests.cpp gl/UiPainterTests.cpp
+    gl/TouchPainterTests.cpp gl/UiPainterTests.cpp gl/MapGroundTests.cpp
     gl/GamepadTests.cpp
     # The settings written into the user's folder, by the application's own sources (app.md "The settings").
     gl/SettingsTests.cpp ${PROJECT_SOURCE_DIR}/src/app/Settings.cpp ${PROJECT_SOURCE_DIR}/src/app/Files.cpp
@@ -874,9 +876,9 @@ if(REBORN_BUILD_APP)
   endif()
   target_include_directories(reborn_gl_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/src)
   target_link_libraries(reborn_gl_tests PRIVATE reborn::render_modern reborn::render_classic reborn::render_touch
-    reborn::render_ui
+    reborn::render_ui reborn::render_map
     reborn::render_gl
-    reborn::menu
+    reborn::menu reborn::editor
     reborn::ui
     reborn::platform
     SDL3::SDL3-static # EventTests hands SDL events, GamepadTests a virtual gamepad
@@ -1021,6 +1023,11 @@ if(REBORN_BUILD_APP)
       "-DGAME=${REBORN_GAME_DIR}" -DOUT=${CMAKE_CURRENT_BINARY_DIR}/menu -DMISSION=T_FREEF.MIS
       -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/MenuFlights.cmake)
     set_tests_properties(app-window-menu PROPERTIES TIMEOUT 600)
+    # The editor in that window: a copy saved and flown, a waypoint moved, work that was not saved.
+    add_test(NAME app-window-editor COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:reborn>
+      "-DGAME=${REBORN_GAME_DIR}" -DOUT=${CMAKE_CURRENT_BINARY_DIR}/editor -DMISSION=T_FREEF.MIS
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/EditorFlights.cmake)
+    set_tests_properties(app-window-editor PROPERTIES TIMEOUT 600)
     # Everything of GL made anew in a flight, as after Android took the context: the same pictures and trace as without.
     add_test(NAME app-window-renew COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:reborn>
       -DCHECK=$<TARGET_FILE:reborn_capture_check>

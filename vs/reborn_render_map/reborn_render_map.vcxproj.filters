@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="src">
+      <UniqueIdentifier>{8DFC75F4-9969-5AF3-B64D-2779DA6E72AD}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\render">
+      <UniqueIdentifier>{B1B79DDE-9028-5B3F-9022-F0A248B534BD}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\render\map">
+      <UniqueIdentifier>{83AFF949-7161-56F3-B45B-495D641D4920}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="..\..\src\render\map\MapGround.h">
+      <Filter>src\render\map</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\map\MapGround.cpp">
+      <Filter>src\render\map</Filter>
+    </ClCompile>
+    <None Include="..\..\src\render\map\CMakeLists.txt">
+      <Filter>src\render\map</Filter>
+    </None>
+  </ItemGroup>
+</Project>

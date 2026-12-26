@@ -39,6 +39,8 @@ private:
 
     // A shape's four corners into the batch; false when nothing of it is seen.
     bool put(const reborn::ui::Shape& shape, float* out);
+    void putLine(const reborn::ui::Shape& shape, float* out) const;
+    void putTriangle(const reborn::ui::Shape& shape, float* out) const;
     void flush(size_t count);
     void upload();
 

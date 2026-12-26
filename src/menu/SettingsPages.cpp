@@ -22,7 +22,7 @@ constexpr std::array<std::string_view, 7> kPictureNames{
 constexpr std::array<std::string_view, 2> kSoundNames{"sound", "sound-volume"};
 constexpr std::array<std::string_view, 5> kControlsNames{"touch", "gamepad", "joystick", "joystick-invert",
                                                          "outside-mouse"};
-constexpr std::array<std::string_view, 2> kGameNames{"callsign", "record"};
+constexpr std::array<std::string_view, 3> kGameNames{"callsign", "record", "editor-map"};
 } // namespace
 
 size_t detailLevelOf(const data::ProgramSettings& settings)
@@ -192,6 +192,7 @@ void SettingsPages::defaults()
     case Tab::Game:
         settings_.callsign = usual.callsign;
         settings_.record = usual.record;
+        settings_.mapPerspective = usual.mapPerspective;
         callsignLength_ = 0;
         names = kGameNames;
         break;
@@ -374,6 +375,17 @@ bool SettingsPages::game(ui::Ui& ui, const SettingsFacts& facts, std::string_vie
     if (ui.toggle("record", row(ui, "Record each flight", "to watch it again in RECORDINGS", 160.0f), settings_.record))
     {
         changed("record");
+    }
+    if (facts.editor && !phone_)
+    {
+        constexpr std::array<std::string_view, 2> kViews{"PERSPECTIVE", "FLAT"};
+        size_t view = settings_.mapPerspective ? 0 : 1;
+        if (ui.choice("editor-map", row(ui, "The editor's map", "hills lean as from an aircraft, or do not"), kViews,
+                      view, 14.0f))
+        {
+            settings_.mapPerspective = view == 0;
+            changed("editor-map");
+        }
     }
     return choose;
 }

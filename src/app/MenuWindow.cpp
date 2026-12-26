@@ -3,6 +3,7 @@
 #include "app/Callsign.h"
 #include "app/Capture.h"
 #include "app/Display.h"
+#include "app/EditorWindow.h"
 #include "app/Files.h"
 #include "app/LastHost.h"
 #include "app/LastMission.h"
@@ -32,7 +33,7 @@ using ui::Input;
 
 constexpr const char* kTitle = "Su-27 Flanker Reborn " REBORN_VERSION;
 constexpr size_t kMostFiles = 4096;
-constexpr size_t kMostShapes = 16384;
+constexpr size_t kMostShapes = 49152;  // the editor's map of a full mission takes the most
 constexpr uint64_t kReadAtOnce = 6000; // us of files read between two pictures
 constexpr uint64_t kDrawnAgain = 500;  // ms: a picture the system lost is there again by then
 
@@ -101,6 +102,10 @@ public:
 
     ~MenuProgram()
     {
+        if (editor_ != nullptr)
+        {
+            editor_->keepWork(); // the program ends with it open
+        }
         closeWindow();
     }
     MenuProgram(const MenuProgram&) = delete;
@@ -143,6 +148,21 @@ public:
             if (action.what == menu::MenuAction::What::Quit)
             {
                 return 0;
+            }
+            using What = menu::MenuAction::What;
+            if (action.what == What::Editor || action.what == What::Edit || action.what == What::EditCopy)
+            {
+                edit(action);
+                continue;
+            }
+            if (action.what == What::FlyEdited)
+            {
+                const int ended = flyEdited();
+                if (platform::quitAsked())
+                {
+                    return ended;
+                }
+                continue;
             }
             if (action.what == menu::MenuAction::What::Fly || action.what == menu::MenuAction::What::Host ||
                 action.what == menu::MenuAction::What::Join)
@@ -243,6 +263,10 @@ private:
     {
         // Nothing of the menu's scene is there while a flight runs.
         live_.stop();
+        if (editor_ != nullptr)
+        {
+            editor_->dropGl();
+        }
         if (!haveWindow())
         {
             return 1;
@@ -353,6 +377,93 @@ private:
         if (ended == 0)
         {
             menu_->open(menu::MenuPage::After);
+        }
+        return ended;
+    }
+
+    // ---- the editor
+
+    // Its page shown from the next picture on. One left with work not saved is asked about before another mission.
+    void edit(const menu::MenuAction& action)
+    {
+        using What = menu::MenuAction::What;
+        std::string error;
+        if (action.what == What::Editor && editor_ != nullptr)
+        {
+            editing_ = true; // back from a flight
+            return;
+        }
+        editorFrom_ = menu_->page();
+        const bool left = EditorWindow::hasLeftWork(folders_);
+        editor_ = std::make_unique<EditorWindow>(options_, folders_);
+        editing_ = true;
+        bool opened = true;
+        if (action.what == What::Editor)
+        {
+            opened = left && editor_->openLeftWork(error);
+            if (left && !opened)
+            {
+                log(error);
+            }
+            if (!opened)
+            {
+                editor_->openNew();
+            }
+            return;
+        }
+        if (left)
+        {
+            // Never thrown away unasked: it is shown first.
+            if (editor_->openLeftWork(error))
+            {
+                editor_->tellLeftWork();
+                return;
+            }
+            log(error);
+        }
+        const menu::MissionEntry& entry = list_.entry(action.entry);
+        menu_->choose(action.entry);
+        opened = editor_->open(missionPath(folders_, entry), action.what == What::Edit, error);
+        if (!opened)
+        {
+            log(error);
+            closeEditor();
+            menu_->tell("The mission cannot be opened", error);
+        }
+    }
+
+    void closeEditor()
+    {
+        editing_ = false;
+        editor_.reset();
+        if (menu_->page() == menu::MenuPage::After)
+        {
+            menu_->open(editorFrom_); // it was flown meanwhile
+        }
+        menu_->settings().setSettings(loadFileSettings(options_)); // the map's view may be another
+    }
+
+    int flyEdited()
+    {
+        Options flight = nextFlight();
+        flight.mission = editor_->flightFile();
+        recorded_.clear();
+        std::string path;
+        if (loadSettings(options_).record && trackPathFor(options_, flight.mission, path))
+        {
+            flight.record = path;
+            recorded_ = "tracks/" + path.substr(path.find_last_of("/\\") + 1);
+        }
+        editing_ = false;
+        const int ended = fly(flight, flight.mission);
+        if (ended == 0)
+        {
+            menu_->openAfterEdited(editor_->title());
+        }
+        else
+        {
+            editing_ = true; // the reason is told over the editor
+            editor_->tell("The flight ended with an error", platform::lastLogLine());
         }
         return ended;
     }
@@ -488,6 +599,10 @@ private:
     bool renewGl()
     {
         live_.dropGl();
+        if (editor_ != nullptr)
+        {
+            editor_->dropGl();
+        }
         painter_->destroy();
         if (!display_.renew(false) || !makePainter())
         {
@@ -502,6 +617,10 @@ private:
     void closeWindow()
     {
         live_.stop();
+        if (editor_ != nullptr)
+        {
+            editor_->dropGl();
+        }
         if (painter_ != nullptr)
         {
             painter_->destroy();
@@ -520,7 +639,7 @@ private:
         platform::WindowSettings window;
         window.title = kTitle;
         display_.takeOver(window, false);
-        if (options_.menuScript.empty() && settings.menuLive)
+        if (options_.menuScript.empty() && settings.menuLive && !editing_)
         {
             live_.start(options_, settings);
         }
@@ -538,8 +657,32 @@ private:
     void setArea(const platform::Window& window, int32_t width, int32_t height)
     {
         const platform::WindowEdges edges = window.safeEdges();
-        menu_->setArea(*ui_, {static_cast<float>(width), static_cast<float>(height), window.displayScale(), edges.left,
-                              edges.top, edges.right, edges.bottom});
+        setArea({static_cast<float>(width), static_cast<float>(height), window.displayScale(), edges.left, edges.top,
+                 edges.right, edges.bottom});
+    }
+    void setArea(const ui::Area& area)
+    {
+        if (editing_)
+        {
+            editor_->setArea(*ui_, area);
+        }
+        else
+        {
+            menu_->setArea(*ui_, area);
+        }
+    }
+
+    // What lies under the page: the editor's ground, or the menu's scene.
+    void drawUnder(int32_t width, int32_t height, int32_t depthBits, int32_t stencilBits, bool whole = false)
+    {
+        if (editing_)
+        {
+            editor_->draw(display_.gl, *ui_, width, height);
+        }
+        else
+        {
+            live_.draw(width, height, room(), depthBits, stencilBits, whole);
+        }
     }
 
     LiveBackground::Room room() const
@@ -556,7 +699,15 @@ private:
     void feed(const Input& input)
     {
         ui_->begin(input, platform::milliseconds());
-        const menu::MenuAction action = tried_.empty() ? menu_->build(*ui_) : tryText();
+        menu::MenuAction action;
+        if (editing_)
+        {
+            editor_->build(*ui_, touchPage_);
+        }
+        else
+        {
+            action = tried_.empty() ? menu_->build(*ui_) : tryText();
+        }
         ui_->end();
         if (action.what != menu::MenuAction::What::Nothing && action_.what == menu::MenuAction::What::Nothing)
         {
@@ -619,6 +770,22 @@ private:
                 readGamepad(padBefore);
             }
             dirty_ = readFiles() || dirty_;
+            if (editing_)
+            {
+                dirty_ = editor_->refresh(platform::milliseconds()) || dirty_;
+                const EditorWindow::Asks asks = editor_->takeAsks();
+                if (asks == EditorWindow::Asks::Fly)
+                {
+                    action.what = menu::MenuAction::What::FlyEdited;
+                    return Shown::Action;
+                }
+                if (asks == EditorWindow::Asks::Leave)
+                {
+                    closeEditor();
+                    action = {};
+                    return Shown::Action; // the menu anew, with what was saved in its list
+                }
+            }
             if (!options_.menuScript.empty() && platform::milliseconds() >= pausedTo_ &&
                 action_.what == menu::MenuAction::What::Nothing)
             {
@@ -641,7 +808,7 @@ private:
                 feed({});
                 dirty_ = false;
                 display.gl.bindFramebuffer(render::gl::kFramebuffer, display.gl.windowFramebuffer);
-                live_.draw(width, height, room(), window.depthBits(), window.stencilBits());
+                drawUnder(width, height, window.depthBits(), window.stencilBits());
                 painter.draw(canvas_->shapes(), width, height);
                 window.swap();
                 live_.tookUs(platform::microseconds() - from);
@@ -747,6 +914,26 @@ private:
         platform::Event event;
         while (platform::pollEvent(event))
         {
+            if (editing_)
+            {
+                if (move)
+                {
+                    feed(*move); // what follows is laid upon it
+                    move.reset();
+                }
+                bool cancel = false;
+                const bool taken = editor_->event(event, *ui_, cancel);
+                if (cancel)
+                {
+                    finger_.reset();
+                    feed(Input::Kind::Cancel);
+                }
+                dirty_ = dirty_ || taken;
+                if (taken)
+                {
+                    continue;
+                }
+            }
             switch (event.type)
             {
             case platform::EventType::Quit:
@@ -971,7 +1158,8 @@ private:
                 std::string(ui_->spoken()));
             return Shown::Failed;
         };
-        if (line.what == What::Wait && (reading_ || menu_->wantedBriefing()))
+        if (line.what == What::Wait &&
+            (reading_ || (!editing_ && menu_->wantedBriefing()) || (editing_ && !editor_->ready())))
         {
             return std::nullopt;
         }
@@ -987,6 +1175,15 @@ private:
                 return failed("the graphics cannot be made anew");
             }
             break;
+        case What::Editor:
+        {
+            std::string why = "the editor is not open";
+            if (!editing_ || !editor_->script(line.text, *ui_, [this](const Input& input) { feed(input); }, why))
+            {
+                return failed(why);
+            }
+            break;
+        }
         case What::Tap:
         case What::Finger:
         {
@@ -1124,14 +1321,14 @@ private:
             facts.settings = {false, true, false, false};
         }
         menu_->setFacts(facts);
-        menu_->setArea(*ui_, {static_cast<float>(line.width), static_cast<float>(line.height), line.scale, 0.0f, 0.0f,
-                              0.0f, 0.0f});
+        touchPage_ = line.touch;
+        setArea({static_cast<float>(line.width), static_cast<float>(line.height), line.scale, 0.0f, 0.0f, 0.0f, 0.0f});
         menu_->setLive(live_.shown(platform::milliseconds()));
         feed({});
         f.bindFramebuffer(gl::kFramebuffer, target.framebuffer);
         f.clearColor(0.0f, 0.0f, 0.0f, 1.0f);
         f.clear(gl::kColorBufferBit);
-        live_.draw(line.width, line.height, room(), target.depthBits, target.stencilBits, true);
+        drawUnder(line.width, line.height, target.depthBits, target.stencilBits, true);
         painter.draw(canvas_->shapes(), line.width, line.height);
         gl::resolveTarget(f, target);
         std::vector<uint8_t> rgba(static_cast<size_t>(line.width) * static_cast<size_t>(line.height) * 4);
@@ -1139,6 +1336,7 @@ private:
         f.readPixels(0, 0, line.width, line.height, gl::kRgba, gl::kUnsignedByte, rgba.data());
         gl::deleteTarget(f, target);
         menu_->setFacts(menuFacts(platform::touchDevice()));
+        touchPage_ = platform::touchDevice();
         std::string error;
         if (!writeWholeFile(line.text, bmpFromBottomUpRgba(rgba, line.width, line.height), error))
         {
@@ -1166,6 +1364,10 @@ private:
     int32_t samplesAsked_ = 0;
     std::unique_ptr<render::ui::UiPainter> painter_;
     LiveBackground live_;
+    std::unique_ptr<EditorWindow> editor_; // kept while its mission is flown
+    menu::MenuPage editorFrom_ = menu::MenuPage::Start;
+    bool editing_ = false; // its page is shown, not the menu's
+    bool touchPage_ = platform::touchDevice();
     bool reading_ = false;
     bool found_ = false;   // the files were found once already
     std::string recorded_; // the last flight's recording within the user's folder; empty: none

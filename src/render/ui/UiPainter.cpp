@@ -91,6 +91,26 @@ int32_t wholeOf(float v)
     const int32_t whole = static_cast<int32_t>(v);
     return static_cast<float>(whole) > v ? whole - 1 : whole;
 }
+
+// Of 0 or more, by Newton's steps (no <cmath> in the portable code): near enough for a line's length in pixels.
+float squareRoot(float value)
+{
+    if (!(value > 0.0f))
+    {
+        return 0.0f;
+    }
+    float root = value > 1.0f ? value : 1.0f;
+    for (int i = 0; i < 40; ++i)
+    {
+        const float next = (root + value / root) / 2.0f;
+        if (!(next < root))
+        {
+            break;
+        }
+        root = next;
+    }
+    return root;
+}
 } // namespace
 
 bool UiPainter::create(const Functions& functions, char* log, size_t logSize)
@@ -152,8 +172,74 @@ void UiPainter::destroy()
     gl_ = nullptr;
 }
 
+// A line is a box with round ends, turned: the shader is given each corner's place along and across it. What is outside
+// the clip is not cut: the canvas leaves out only lines wholly outside it.
+void UiPainter::putLine(const Shape& shape, float* out) const
+{
+    const float dx = shape.x1 - shape.box.x;
+    const float dy = shape.y1 - shape.box.y;
+    const float length = squareRoot(dx * dx + dy * dy);
+    const float alongX = length > 0.0f ? dx / length : 1.0f;
+    const float alongY = length > 0.0f ? dy / length : 0.0f;
+    // A thinner line than a pixel is a pixel wide, and fainter.
+    const float wide = shape.size < 1.0f ? 1.0f : shape.size;
+    const float alpha = shape.top.a * (shape.size < 1.0f ? shape.size : 1.0f);
+    const float halfAlong = length / 2.0f + wide / 2.0f;
+    const float halfAcross = wide / 2.0f;
+    for (int corner = 0; corner < 4; ++corner)
+    {
+        const float along = ((corner & 1) != 0 ? 1.0f : -1.0f) * (halfAlong + 1.0f);
+        const float across = ((corner & 2) != 0 ? 1.0f : -1.0f) * (halfAcross + 1.0f);
+        const float x = shape.box.x + dx / 2.0f + alongX * along - alongY * across;
+        const float y = shape.box.y + dy / 2.0f + alongY * along + alongX * across;
+        const float corners[kFloats] = {x * perX_ - 1.0f, 1.0f - y * perY_, along,       across,
+                                        halfAlong,        halfAcross,       halfAcross,  0.0f,
+                                        shape.top.r,      shape.top.g,      shape.top.b, alpha};
+        for (const float value : corners)
+        {
+            *out++ = value;
+        }
+    }
+}
+
+void UiPainter::putTriangle(const Shape& shape, float* out) const
+{
+    const float places[4][2] = {
+        {shape.box.x, shape.box.y}, {shape.x1, shape.y1}, {shape.x2, shape.y2}, {shape.x2, shape.y2}};
+    for (const auto& place : places)
+    {
+        // As a slope whose line is far above.
+        const float corners[kFloats] = {place[0] * perX_ - 1.0f,
+                                        1.0f - place[1] * perY_,
+                                        0.0f,
+                                        16.0f,
+                                        0.0f,
+                                        0.0f,
+                                        -2.0f,
+                                        0.0f,
+                                        shape.top.r,
+                                        shape.top.g,
+                                        shape.top.b,
+                                        shape.top.a};
+        for (const float value : corners)
+        {
+            *out++ = value;
+        }
+    }
+}
+
 bool UiPainter::put(const Shape& shape, float* out)
 {
+    if (shape.kind == Shape::Kind::Line)
+    {
+        putLine(shape, out);
+        return true;
+    }
+    if (shape.kind == Shape::Kind::Triangle)
+    {
+        putTriangle(shape, out);
+        return true;
+    }
     // The corners' places before the clip, and what goes from corner to corner.
     Box box = shape.box;
     float radius = shape.radius;
