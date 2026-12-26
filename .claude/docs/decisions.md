@@ -95,4 +95,4 @@ None.
 
 ## Waiting for Marek
 
-- The project's page: GitHub's "About", Google's Search Console (`website.md` "Publishing").
+- The project's page: in Google's Search Console, the request for indexing and the sitemap (`website.md` "Publishing").
