@@ -960,7 +960,7 @@ constexpr std::array<SettingLine, 38> kSettingLines = {{
                "predict.\n"},
     {"look", "\n# The modern picture's look: smooth (the original's OpenGL driver's: gradients, shading) or flat "
              "(the\n# original's flat colours and patterns).\n"},
-    {"night-lights", "\n# The modern picture's night in the smooth look: on (lamps that glow, seen from far, and "
+    {"night-lights", "\n# The modern picture's night in the smooth look: on (small round lamps, seen from far, and "
                      "stars) or off (the\n# original's square dots).\n"},
     {"field-of-view", "\n# The modern picture's vertical field of view: original (about 47 degrees; a wider window "
                       "shows more at the\n# sides) or 20 to 120 degrees.\n"},
