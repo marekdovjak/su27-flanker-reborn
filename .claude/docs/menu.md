@@ -182,13 +182,14 @@ that cannot be written says why.
 
   | Level | Ground | Objects | Detail | Smooth edges | The default |
   |---|---|---|---|---|---|
-  | low | 16 | 2 | 4 | off | |
+  | low | 64 | 1 | 8 | off | |
   | medium | 64 | 2 | 8 | off | on Android |
   | high | 64 | 8 | 8 | 4x | elsewhere |
 
   They follow what a tablet's measurement showed (`verification.md` "Performance"): the reach of the objects and the
   smooth edges cost the graphics card, the ground's reach and the models' detail (with a short reach) nearly nothing.
-  Each row of the page says in a few words what more of it costs.
+  So low has the original's reach of the objects and gives up nothing that would not make it faster. Each row of the
+  page says in a few words what more of it costs.
 - **On a phone** the six rows of Graphics stand in two columns, each control under its name, so that nothing is
   scrolled; the button of the defaults lies in the row of the page's name on every page.
 - **What a device has not is not shown**: the full screen, the joystick and the game's folder on the iPad and the

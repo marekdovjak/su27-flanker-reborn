@@ -1769,11 +1769,22 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
   | 2 | 8 | 0 (Medium, Android's defaults) | 60 | 7.9 ms |
 
   Over 18 s of the same track, with the densest part of the town, 2, 8, 0 holds 60 with no refresh missed; 3, 8, 0 has
-  56 (12.1 ms). What it says: the antialiasing costs the most (4x more than three times the picture without it), then the
+  56 (12.1 ms). A new player's start there (a user's folder with no `reborn.ini`) takes Medium by itself and holds the
+  same 18 s: 1,050 pictures, 60.0 a second, one refresh missed, the GPU 8.3 ms, 9.4 at the 95th percentile. A file
+  with numbers of its own (3, 4, 2) keeps them, byte for byte.
+  What it says: the antialiasing costs the most (with 4x more than three times the picture without it), then the
   objects' reach; the models' detail costs little while the reach is short, and the ground's reach nothing that can be
   seen (4, 4, 0 is the same at `ground-distance` 16). So Medium spends the time on the detail and has no antialiasing.
-  **The hitches in a hard pull**: farther in the same track (26.5 to 30 s, the steps 426 to 473) 38 pictures cost the
-  GPU 62 to 76 ms (at 2, 2, 2), each where a new step is shown; those between them about 4 ms. The headless frames of
-  the same steps have the palette darker, the blackout by the player's g, and the steps before and after them have not.
-  The cockpit's pictures are made again with each new palette (`render-modern.md` "Traps"); that this is what costs the
-  time is read from the code and the steps, not measured by itself. It does not depend on the four settings.
+  **Low** was to be 16, 2, 4 without antialiasing: 7.6 ms against Medium's 7.8 in the same minutes (the track's first
+  120 steps), so it would have been no faster. The objects' reach alone makes a difference: 16, 1, 4 and 16, 1, 2 and
+  64, 1, 8 are 5.2 to 5.3 ms (about 60 models drawn, at reach 2 about 540; the depth's passes 1 ms of the processor
+  instead of 3). 4, 1, 1 had 6.9 ms, not looked into. Over the 18 s 64, 1, 8 holds 60 with 5.7 ms and 64, 1, 4 with
+  5.6, against Medium's 8.3. So Low is 64, 1, 8: the original's reach of the objects, the rest as Medium's.
+  **The night's lights** (`PILOT_7`, 100 steps, on and off twice each): 7.5 and 7.6 ms with them, 7.5 and 7.8 without:
+  nothing that can be measured.
+  **The hitches in a hard pull**: farther in the same track (26.5 to 30 s, the steps 423 to 477) 38 pictures cost the
+  GPU 62 to 76 ms at 2, 2, 2 and 44 pictures 61 to 70 ms at Medium, nearly all the first of a new step; those between
+  them 3 to 4 ms. It is the blackout by the player's g: the headless frames of those steps have the palette darker,
+  those before and after them have not, and the cockpit's pictures are made again with each new palette
+  (`render-modern.md` "Traps"). The same flight seen from outside (F2 before the pull), where no cockpit is drawn, has
+  no picture over 9 ms in those steps. So no level of the graphics takes it away.

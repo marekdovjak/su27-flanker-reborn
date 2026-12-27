@@ -732,11 +732,11 @@ look shown (off and interpolating), the look none the snapshot's camera, the coc
 
 ## Traps
 
-- **A palette that changes makes the cockpit's pictures again**, each step while it does: the blackout and the redout by
-  the player's g, the sun's glare. They are smoothed over the whole window: a tablet's graphics card (2560 x 1600, Adreno 710)
-  then has about 60 ms of work a step (`verification.md` "Performance"). Not mended: both are a blend of all
-  the game's colours by one factor (`scene.md`), so a kept picture could be drawn with that blend in place of being made
-  again.
+- **A palette that changes makes the cockpit's pictures again**, each step while it does: the blackout and the redout
+  by the player's g, the sun's glare. They are smoothed over the whole window, which takes a tablet's graphics card
+  (2560 x 1600, Adreno 710) 60 to 70 ms each time: in a hard pull the picture stutters there (`verification.md`
+  "Performance"). Not mended: the fade is a blend of all the game's colours by one factor (`scene.md`), so a kept
+  picture could be drawn with that blend in place of being made again.
 - `near` and `far` are macros of the Windows headers: no name of that spelling in a header a Windows file includes
   (nor as a local in a source file that includes them).
 - A model's flat parts in one plane (the fin and its flag) need the ranking of "The objects": a fixed layer for all

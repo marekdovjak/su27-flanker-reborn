@@ -488,7 +488,9 @@ struct GraphicsNumbers
     uint32_t antialiasing;
 };
 
-constexpr std::array<GraphicsNumbers, 3> kGraphicsLevels{{{16, 2, 4, 0}, {64, 2, 8, 0}, {64, 8, 8, 4}}};
+// Low is Medium with the original's reach of the objects: on a weak graphics card the ground's reach and the detail
+// save nothing (.claude/docs/verification.md "Performance").
+constexpr std::array<GraphicsNumbers, 3> kGraphicsLevels{{{64, 1, 8, 0}, {64, 2, 8, 0}, {64, 8, 8, 4}}};
 
 } // namespace
 
