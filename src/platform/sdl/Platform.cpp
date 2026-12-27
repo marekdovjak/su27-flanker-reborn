@@ -1,6 +1,7 @@
 // The SDL3 backend of the platform (.claude/docs/platform.md).
 #include "platform/Platform.h"
 #include "platform/sdl/CommandKeys.h"
+#include "platform/sdl/GivenFiles.h"
 #include "platform/sdl/PathCase.h"
 #include "platform/sdl/TouchBar.h"
 #include "platform/sdl/TypedText.h"
@@ -31,6 +32,9 @@ void writeWindowsLog(std::string_view line);
 #if defined(__APPLE__)
 // AppleShare.mm
 bool shareAppleFile(SDL_Window* window, const char* path, const WindowBox& from, std::string& error);
+// AppleFiles.mm
+void startAppleFiles();
+void setAppleDrops(SDL_Window* window, bool takes);
 #endif
 #if defined(SDL_PLATFORM_ANDROID)
 // AndroidShare.cpp
@@ -197,8 +201,39 @@ void waitInBackground()
 }
 } // namespace
 
+namespace
+{
+#if !defined(SDL_PLATFORM_IOS) && !defined(SDL_PLATFORM_ANDROID) // those have a way of their own
+// The system's drop onto the window, or a file opened with the program (the Mac), which comes without a window: taken
+// as SDL gets it, so that no loop that throws events away (a dialog's) loses one.
+bool SDLCALL watchGivenFiles(void* /*userdata*/, SDL_Event* event)
+{
+    if (event->type == SDL_EVENT_DROP_FILE && event->drop.data != nullptr)
+    {
+        const bool dropped = event->drop.windowID != 0;
+        if (!dropped || dropsWanted())
+        {
+            holdFileAt(event->drop.data, dropped);
+        }
+    }
+    return true;
+}
+#endif
+} // namespace
+
 bool startVideo()
 {
+#if !defined(SDL_PLATFORM_IOS) && !defined(SDL_PLATFORM_ANDROID)
+    SDL_RemoveEventWatch(watchGivenFiles, nullptr); // once, whatever the number of starts
+    SDL_AddEventWatch(watchGivenFiles, nullptr);
+    SDL_SetEventEnabled(SDL_EVENT_DROP_TEXT, false); // a text dropped is nothing here
+#if !defined(__APPLE__)
+    SDL_SetEventEnabled(SDL_EVENT_DROP_FILE, dropsWanted());
+#endif
+#endif
+#if defined(__APPLE__)
+    startAppleFiles();
+#endif
 #if defined(SDL_PLATFORM_IOS) || defined(SDL_PLATFORM_ANDROID)
     SDL_RemoveEventWatch(watchBackground, nullptr); // once, whatever the number of starts
     SDL_AddEventWatch(watchBackground, nullptr);
@@ -641,6 +676,9 @@ bool Window::open(const WindowSettings& settings)
     }
     window_ = window;
     context_ = context;
+#if defined(__APPLE__)
+    setAppleDrops(window, dropsWanted()); // SDL lets every window take them
+#endif
     int value = 0;
     samples_ = SDL_GL_GetAttribute(SDL_GL_MULTISAMPLESAMPLES, &value) && value > 1 ? value : 0;
     value = 0;
@@ -785,6 +823,42 @@ bool Window::shareFile(const char* path, const char* title, const WindowBox& fro
     (void)title;
     return SDL_SetError("this system has no window for it");
 #endif
+}
+
+void Window::takeDrops(bool takes)
+{
+    wantDrops(takes);
+#if defined(__APPLE__)
+    // Not by SDL's event as below: the same one brings a file opened with the program, which waits even in a flight.
+    if (window_ != nullptr)
+    {
+        setAppleDrops(static_cast<SDL_Window*>(window_), takes);
+    }
+#elif !defined(SDL_PLATFORM_ANDROID)
+    SDL_SetEventEnabled(SDL_EVENT_DROP_FILE, takes); // SDL then tells the system for each window
+#endif
+}
+
+void Window::giveFile(const char* path, bool dropped)
+{
+#if !defined(SDL_PLATFORM_IOS) && !defined(SDL_PLATFORM_ANDROID)
+    if (dropped && window_ != nullptr)
+    {
+        if (SDL_EventEnabled(SDL_EVENT_DROP_FILE)) // as SDL asks before it makes one
+        {
+            SDL_Event event{};
+            event.type = SDL_EVENT_DROP_FILE;
+            event.drop.windowID = SDL_GetWindowID(static_cast<SDL_Window*>(window_));
+            event.drop.data = path; // read by the watch before this returns
+            SDL_PushEvent(&event);
+        }
+        return;
+    }
+#endif
+    if (!dropped || dropsWanted())
+    {
+        holdFileAt(path, dropped);
+    }
 }
 
 bool Window::setFullscreen(bool fullscreen)

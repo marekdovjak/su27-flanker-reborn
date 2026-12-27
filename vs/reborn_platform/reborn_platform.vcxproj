@@ -87,6 +87,9 @@
     <ClCompile Include="..\..\src\platform\sdl\Dialogs.cpp" />
     <ClCompile Include="..\..\src\platform\sdl\AndroidFolder.cpp" />
     <ClCompile Include="..\..\src\platform\sdl\AndroidShare.cpp" />
+    <ClCompile Include="..\..\src\platform\sdl\AndroidFiles.cpp" />
+    <ClInclude Include="..\..\src\platform\sdl\GivenFiles.h" />
+    <ClCompile Include="..\..\src\platform\sdl\GivenFiles.cpp" />
     <ClInclude Include="..\..\src\platform\sdl\CommandKeys.h" />
     <ClInclude Include="..\..\src\platform\sdl\TypedText.h" />
     <ClInclude Include="..\..\src\platform\sdl\TouchBar.h" />

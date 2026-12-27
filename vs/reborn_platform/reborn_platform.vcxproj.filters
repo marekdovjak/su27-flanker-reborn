@@ -48,6 +48,15 @@
     <ClCompile Include="..\..\src\platform\sdl\AndroidShare.cpp">
       <Filter>src\platform\sdl</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\src\platform\sdl\AndroidFiles.cpp">
+      <Filter>src\platform\sdl</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\platform\sdl\GivenFiles.h">
+      <Filter>src\platform\sdl</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\platform\sdl\GivenFiles.cpp">
+      <Filter>src\platform\sdl</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\platform\sdl\CommandKeys.h">
       <Filter>src\platform\sdl</Filter>
     </ClInclude>
