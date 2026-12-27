@@ -905,9 +905,16 @@ if(REBORN_BUILD_APP)
     SDL3::SDL3-static # EventTests hands SDL events, GamepadTests a virtual gamepad
     reborn::doctest)
   reborn_compile_options(reborn_gl_tests)
-  add_test(NAME gl COMMAND reborn_gl_tests --gl core)
-  add_test(NAME gl-es2 COMMAND reborn_gl_tests --gl es2)
-  add_test(NAME gl-no-optional COMMAND reborn_gl_tests --gl core --no-optional)
+  # Each in a folder of its own: they write files (the given files' tests) and may run at the same time.
+  foreach(way gl gl-es2 gl-no-optional)
+    file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/gl-files/${way})
+  endforeach()
+  add_test(NAME gl COMMAND reborn_gl_tests --gl core
+    WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/gl-files/gl)
+  add_test(NAME gl-es2 COMMAND reborn_gl_tests --gl es2
+    WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/gl-files/gl-es2)
+  add_test(NAME gl-no-optional COMMAND reborn_gl_tests --gl core --no-optional
+    WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/gl-files/gl-no-optional)
   set_tests_properties(gl gl-es2 gl-no-optional PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60)
   # The command line's --gl.
   add_test(NAME app-gl-wrong COMMAND reborn --gl es3)

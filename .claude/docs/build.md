@@ -738,7 +738,9 @@ spaces, 120 columns. Names: types `PascalCase`, functions and variables `camelCa
 - **A locked session stalls the window's flights in real time**: with the screen locked (at night; `LogonUI.exe`
   runs) Windows presents nothing, so a window flight without `--display-clock` (`app-window-press`, `-keys`,
   `-capture`, `-report`) never reaches its pictures and ends at its minute's timeout; `WindowFlight.cmake` then says the
-  session is locked. Nothing is wrong with the program: run those tests again unlocked (`ctest -C Release -R
+  session is locked. At times Windows still presents some ten pictures a second: the flight then ends well, but a
+  script's gesture given by a later picture never comes (`app-window-map`: "Neither the outside view, the map ..."
+  after some 110 pictures). Nothing is wrong with the program: run those tests again unlocked (`ctest -C Release -R
   app-window` in the build folder).
 - **LNK1235, a corrupt library the linker had just written**, now and then on this machine while other builds run: deleting the library and building again cures it; `tools/check.sh` does that once by itself (`msvc_build`, and the `windows-vs` part).
 - **A Debug build's assert dialog**: MSVC's debug C runtime stops a program on a modal "Debug Assertion Failed!"

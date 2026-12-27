@@ -222,3 +222,24 @@ TEST_CASE("modern sky: the bands sliced as the original's sky slices them")
     CHECK(slices[0].band == 2);
     CHECK(modern::sliceBands(bands, 0x500, 0x500, std::span<modern::BandSlice>()) == 0);
 }
+
+TEST_CASE("modern ground: a far hill at most a third lighter than the ground at the horizon, its hue kept")
+{
+    // The day's and the dusk's colours are under the most by themselves: untouched to the bit.
+    const std::array<float, 3> day = {1 / 255.0f, 122 / 255.0f, 108 / 255.0f};
+    CHECK(modern::farHillColour(day, data::Rgb{40, 98, 47}) == day);
+    const std::array<float, 3> dusk = {33 / 255.0f, 101 / 255.0f, 91 / 255.0f};
+    CHECK(modern::farHillColour(dusk, data::Rgb{30, 79, 36}) == dusk);
+    // At night one nearly four times as light as the ground: held, each channel by the same share.
+    const std::array<float, 3> night = {15 / 255.0f, 42 / 255.0f, 40 / 255.0f};
+    const std::array<float, 3> held = modern::farHillColour(night, data::Rgb{5, 12, 6});
+    const auto light = [](const std::array<float, 3>& c) { return 0.299f * c[0] + 0.587f * c[1] + 0.114f * c[2]; };
+    CHECK(closeTo(light(held), 1.35f * light({5 / 255.0f, 12 / 255.0f, 6 / 255.0f}), 1.0e-4f));
+    CHECK(closeTo(held[0] * night[1], held[1] * night[0], 1.0e-5f));
+    CHECK(closeTo(held[2] * night[1], held[1] * night[2], 1.0e-5f));
+    // From high up the ground at the horizon is lighter: the same hill stays as it is.
+    CHECK(modern::farHillColour(night, data::Rgb{20, 52, 56}) == night);
+    // Over black ground, and a black hill.
+    CHECK(modern::farHillColour(night, data::Rgb{}) == std::array<float, 3>{});
+    CHECK(modern::farHillColour({}, data::Rgb{}) == std::array<float, 3>{});
+}

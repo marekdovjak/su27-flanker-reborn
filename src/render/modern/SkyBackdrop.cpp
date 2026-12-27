@@ -384,6 +384,19 @@ data::Rgb groundHorizonColour(const scene::ViewCamera& view, const data::Picture
     return scene::bandColour(tables, *bands.band(total - 1), palette);
 }
 
+std::array<float, 3> farHillColour(const std::array<float, 3>& colour, const data::Rgb& ground)
+{
+    const auto lightness = [](float r, float g, float b) { return 0.299f * r + 0.587f * g + 0.114f * b; };
+    const float own = lightness(colour[0], colour[1], colour[2]);
+    const float most = kFarHillLighter * lightness(ground.r / 255.0f, ground.g / 255.0f, ground.b / 255.0f);
+    if (own <= most)
+    {
+        return colour;
+    }
+    const float share = most / own;
+    return {colour[0] * share, colour[1] * share, colour[2] * share};
+}
+
 SunPlace sunPlace(const ModernCamera& camera, const scene::FrameSnapshot& snapshot)
 {
     SunPlace place;
