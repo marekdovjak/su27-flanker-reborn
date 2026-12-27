@@ -62,7 +62,7 @@ wide = data.replace(b"\0", b"").replace(b"\\", b"/").lower()
 for what in (b":/users/", sys.argv[2].encode().lower()):
     for text in (narrow, wide):
         for found in re.finditer(re.escape(what), text):
-            print(text[max(0, found.start() - 1):found.start() + 100].split(b"\0")[0].decode("latin-1"))
+            print(text[max(0, found.start() - 1):found.start() + 100].split(b"\0")[0].decode("ascii", "replace").encode("ascii", "replace").decode())
 PY
 )"
 [ -z "$paths" ] || fail "reborn.exe names folders of this machine:"$'\n'"$paths"

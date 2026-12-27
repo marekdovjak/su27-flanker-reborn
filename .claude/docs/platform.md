@@ -241,7 +241,8 @@ goes on under the window and is not told what was chosen; the file has to stay u
 
 - **Windows**: the same window as the Explorer's "Share", through `IDataTransferManagerInterop` for the window's `HWND`, so
   a program without a package has it too. The system asks for the file once its window is open and gets it as a storage
-  item, read-only. Written with C++/WinRT, of the Windows SDK alone.
+  item, read-only. Written with C++/WinRT, of the Windows SDK alone, without its source locations
+  (`WINRT_NO_SOURCE_LOCATION`): they would put this file's whole path into the program, which the package refuses.
 - **The Mac**: `NSSharingServicePicker` under the button. **The iPad and the iPhone**: `UIActivityViewController`, on the
   iPad beside the button (without a place there the system ends the program), on the iPhone over the page. Both name the
   file by themselves, so the title is not used. AirDrop is among the ways only on a real device, not in the simulator.

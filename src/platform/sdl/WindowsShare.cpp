@@ -4,6 +4,7 @@
 
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
+#define WINRT_NO_SOURCE_LOCATION // else this file's whole path is in the program
 #include <windows.h>
 
 #include <roapi.h>
