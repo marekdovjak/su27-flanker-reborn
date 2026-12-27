@@ -1180,7 +1180,7 @@ if(REBORN_BUILD_APP)
       # headless the same from its own controls (the virtual joystick's readings and the keys).
       add_test(NAME app-window-touch
         COMMAND ${window_test} -DMODE=press -DMISSION=T_FTOFF.MIS -DNAME=app-window-touch -DFRAMES=420
-          "-DARGS=--seed 1234 --display-clock 60 --touch on --mouse touch@2=throttle/0/-450+6,touch@10=menu,touch@13=time,touch@16=time,touch@19=menu,touch@110=stick/0/60+60,touch@180=gear,touch@200=head/150/0+4,touch@210=view,touch@225=view,touch@240=menu,touch@244=picture,touch@250=picture,touch@256=picture,touch@330=stick/40/20+40,touch@340=fire+3,touch@350=rudder/60/0+10"
+          "-DARGS=--seed 1234 --display-clock 60 --touch on --mouse touch@2=throttle/0/-450+6,touch@10=menu,touch@13=time,touch@16=time,touch@19=menu,touch@110=stick/0/88+60,touch@180=gear,touch@200=head/150/0+4,touch@210=view,touch@225=view,touch@240=menu,touch@244=picture,touch@250=picture,touch@256=picture,touch@330=stick/59/29+40,touch@340=fire+3,touch@350=rudder/60/0+10"
           -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/WindowFlight.cmake)
       # T_FTOFF.MIS flown by a gamepad's script (gamepad.md), the time made faster by the keyboard (Ctrl+A twice): the
       # throttle held past its stop, the stick pulled for the take-off, the views, the head and the outside camera, the pause, the modes and the weapons' buttons, the rudder;

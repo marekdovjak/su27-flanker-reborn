@@ -151,6 +151,15 @@ public:
     // with the pilot looking ahead.
     static constexpr double kStickReach = 12.0;
     bool onStick(double x, double y) const;
+    // The finger's and the knob's way from the ring's middle to the whole deflection, in pixels: to the ring itself, so
+    // the knob's middle stays in the ring and the knob goes half over it. Less on the small phone, whose ring lies at
+    // the screen's edge.
+    static constexpr double kPocketStickWay = 0.68; // of the ring's radius
+    double stickWay() const
+    {
+        const double radius = box(TouchControl::Stick).halfWide;
+        return area_.pocket ? radius * kPocketStickWay : radius;
+    }
     bool onHud(double x, double y) const;
 
 private:
@@ -229,10 +238,8 @@ public:
     static constexpr size_t kActions = 32;
     static constexpr size_t kMostShapes = 2048;
     static constexpr double kStopAt = VirtualStick::kStopAt;
-    // The throttle's lever's thumb (half its height, layout units), the stick's knob's way to the whole deflection (of
-    // the ring's radius), the time the ejection is held (microseconds).
+    // The throttle's lever's thumb (half its height, layout units), the time the ejection is held (microseconds).
     static constexpr double kThumbHalf = 17.0;
-    static constexpr double kStickWay = 0.68;
     static constexpr double kEjectUs = 2000000.0;
 
     void setArea(const TouchArea& area);
