@@ -47,6 +47,7 @@ written and closed: `git show f26c2b3:.claude/plans/roadmap-plan.md`.
 | R3: 0.3.0, the start menu, the network game and the mission editor's first part | 2026-12-26 | `menu.md`, `network.md`, `mission-editor.md` |
 | R4: 0.4.0, the mission editor | 2026-12-26 | `mission-editor.md` |
 | R5: 0.4.1, the debriefing's page, the encyclopedia, games on the home network found, the night's lights | 2026-12-27 | `menu.md`, `encyclopedia.md`, `network.md`, `render-modern.md` |
+| R6: 0.4.2, missions and recordings shared and received, the page GRAPHICS | 2026-12-27 | `sharing.md`, `menu.md` |
 
 ## The modern picture's extras: optional
 

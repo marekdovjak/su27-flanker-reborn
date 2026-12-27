@@ -82,9 +82,9 @@ a gamepad: its directions, A (cross) and B (circle, back).
                 once. The buttons above show all of them, the training, the
                 game's others or your own. Search finds a word of the name or
                 of the file's name. NAME and TIME put the list in order.
-                DELETE is there for your own only, and asks first.
+                SHARE and DELETE are there for your own only; DELETE asks first.
   RECORDINGS    The game's recorded flights and your own: PLAY shows one again.
-                DELETE is there for your own only, and asks first.
+                SHARE and DELETE as at the missions.
   MISSION EDITOR  See "The mission editor".
   NETWORK GAME  See "With others".
   ENCYCLOPEDIA  The game's aircraft, ships, vehicles, weapons and buildings to
@@ -101,6 +101,26 @@ record your flights turn on "Record each flight" in SETTINGS, GAME.
 Missions of your own (.MIS) lie in the folder missions of the program's folder
 (see "Settings and files"): the editor makes it at the first SAVE, or make it
 yourself and put missions there. The list has them under MINE.
+
+
+Sharing
+-------
+
+SHARE, beside a mission or a recording of your own and in the mission editor,
+opens the system's own window for sharing: mail, messages, a device near by.
+Below it are the devices of your home network: a press sends it straight there.
+The other one needs this program with its menu open and "Take shared missions"
+turned on in SETTINGS, GAME; it is asked before anything is kept.
+
+@if windows
+A mission (.MIS) or a recording (.TRK) you got: drop the file onto the menu's
+window. It is looked at first, then you are asked whether to keep it.
+@end
+@if mac
+A mission (.MIS) or a recording (.TRK) you got: drop the file onto the menu's
+window, or open it with this program. It is looked at first, then you are asked
+whether to keep it.
+@end
 
 
 The mission editor
@@ -128,7 +148,7 @@ lie on the map.
   and deleted, also a single point of a flight's route.
 - Every step can be taken back.
 - SAVE asks for a name and keeps the mission as yours, under MINE. The game's
-  own missions are never changed.
+  own missions are never changed. SHARE sends the saved one to somebody else.
 - FLY flies it at once, also when it is not saved. BACK TO THE EDITOR follows.
 
 
@@ -289,7 +309,8 @@ next flight on.
   SOUND     modern, the original's or off; the volume
   CONTROLS  the gamepad, the joystick, the outside view by the mouse
   GAME      the folder of your game, your callsign, the recording of flights,
-            the mission editor's map seen with perspective or flat
+            missions taken from others on your home network, the mission
+            editor's map seen with perspective or flat
 
 The rest is in the program's folder.
 @if windows

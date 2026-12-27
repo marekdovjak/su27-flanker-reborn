@@ -23,7 +23,7 @@ pictures compared.
 
 ![The aircraft from outside, over the land](docs/pictures/over-the-land.png)
 
-**Status: version 0.4.1, for Windows 11 and macOS.** Choose one of the original's missions in the menu, or make your own
+**Status: version 0.4.2, for Windows 11 and macOS.** Choose one of the original's missions in the menu, or make your own
 on the map, and fly it, alone or with others on your home network, or watch one of the recorded flights: the player's aircraft with its cockpit,
 avionics and weapons, the computer's aircraft, the ground units and ships, the sound, a joystick or a gamepad. It flies
 on an iPad and an iPhone too, by touch; that one you [build yourself](#on-an-ipad-or-an-iphone).
@@ -77,6 +77,11 @@ flights, the game's and your own. Behind it stands an aircraft on its runway, at
 After a flight DEBRIEFING tells how it ended: your weapons and what they hit, the losses of both sides, the course in
 time. ENCYCLOPEDIA shows the game's aircraft, ships, vehicles and weapons from all sides, with what your game's own file
 says of them.
+
+**A mission for a friend**: SHARE beside your own missions and recordings, and in the mission editor, opens your system's
+own window for sharing: mail, messages, AirDrop, a device near by. A mission or a recording you get is dropped onto the
+menu's window, or on a Mac opened with the program; it asks whether to keep it. SHARE also sends it straight to a device
+on your home network, when "Take shared missions" is on there (SETTINGS, GAME).
 
 On Windows and on a Mac the picture is the same, here from outside (F2):
 
@@ -167,8 +172,8 @@ drawn by this program from such a copy.
 
 ## Platforms
 
-Windows and macOS; iPadOS and iOS from the source. Android, tablets and phones, is next: it flies in the emulator
-already, but was not tried on a real device yet. Later, for old times' sake, Symbian (Nokia Belle: E7, N8, 808).
+Windows and macOS; iPadOS and iOS from the source. Android, tablets and phones, is next: it flies on a tablet already,
+but there is no package for a player yet. Later, for old times' sake, Symbian (Nokia Belle: E7, N8, 808).
 
 ## Related
 

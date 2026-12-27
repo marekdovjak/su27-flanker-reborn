@@ -124,6 +124,7 @@ None.
 | 2026-12-27 | **The home network's sharing off by default** (Marek): this device is not found and its menu opens no port until the player turns on "Take shared missions", so Windows asks nobody about the network at the first menu (`sharing.md` "What a device tells of itself"). |
 | 2026-12-27 | **The mission editor on the Android tablet too** (Marek), as on the iPad; never on a phone (`mission-editor.md`). |
 | 2026-12-27 | **DELETE at the player's own missions, SHARE in the mission editor** (Marek): deleted after a question, never the game's; from the editor the mission is shared as saved, and with changes not saved it asks whether to save them (`menu.md` "The pages", `mission-editor.md` "The files"). |
+| 2026-12-27 | **0.4.2, a small version** (Marek), with the sharing and what the tablet brought: the page GRAPHICS, the night's lamps without a glow, the far hills. Zips for Windows and the Mac; Android's package is not ready for a player. |
 
 ## Waiting for Marek
 
