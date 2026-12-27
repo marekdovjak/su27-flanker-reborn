@@ -82,6 +82,7 @@ a gamepad: its directions, A (cross) and B (circle, back).
                 once. The buttons above show all of them, the training, the
                 game's others or your own. Search finds a word of the name or
                 of the file's name. NAME and TIME put the list in order.
+                DELETE is there for your own only, and asks first.
   RECORDINGS    The game's recorded flights and your own: PLAY shows one again.
                 DELETE is there for your own only, and asks first.
   MISSION EDITOR  See "The mission editor".

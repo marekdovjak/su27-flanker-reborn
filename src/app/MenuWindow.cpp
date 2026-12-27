@@ -536,10 +536,11 @@ private:
     {
         const menu::MissionEntry& entry = list_.entry(index);
         const std::string file = missionPath(folders_, entry);
-        if (entry.place != menu::MissionPlace::Player || entry.summary.kind != data::MissionFileKind::Track)
+        if (entry.place != menu::MissionPlace::Player)
         {
-            return; // nothing else is ever deleted
+            return; // the game's own files are never deleted
         }
+        const bool track = entry.summary.kind == data::MissionFileKind::Track;
         if (platform::removeFile(file.c_str()))
         {
             log("Deleted " + file);
@@ -548,7 +549,8 @@ private:
         {
             const std::string reason = platform::lastError();
             log(file + ": cannot be deleted (" + reason + ")");
-            menu_->tell("The recording was not deleted", file + "\n\n" + reason);
+            menu_->tell(track ? "The recording was not deleted" : "The mission was not deleted",
+                        file + "\n\n" + reason);
         }
         findFiles();
     }
@@ -587,43 +589,73 @@ private:
         {
             return; // the game's own files are never given on
         }
-        constexpr std::string_view kNot = "It cannot be shared";
-        std::vector<uint8_t> bytes;
-        std::string error;
-        if (!readWholeFile(missionPath(folders_, entry), bytes, error))
+        const Refusal refused = openShare(missionPath(folders_, entry), entry.summary.kind, false);
+        if (!refused.title.empty())
         {
-            log(error);
-            menu_->tell(kNot, error);
+            menu_->tell(refused.title, refused.text);
+        }
+    }
+
+    // The editor's mission as it was saved last. The editor stays open as it is under the page, which leads back.
+    void shareEdited()
+    {
+        editor_->keepWork();
+        const Refusal refused = openShare(editor_->savedFile(), data::MissionFileKind::Mission, true);
+        if (!refused.title.empty())
+        {
+            editor_->tell(refused.title, refused.text);
             return;
         }
-        const data::MissionSummary summary = data::summariseMission(bytes, entry.summary.kind);
-        if (!summary.sound())
+        editing_ = false;
+    }
+
+    // One of the player's own files on the page SHARE, or why it is not given on.
+    struct Refusal
+    {
+        std::string title;
+        std::string text;
+    };
+    Refusal openShare(const std::string& path, data::MissionFileKind kind, bool fromEditor)
+    {
+        const std::string kNot = "It cannot be shared";
+        std::vector<uint8_t> bytes;
+        std::string error;
+        if (!readWholeFile(path, bytes, error))
         {
-            menu_->tell(kNot, data::missionSummaryProblem(summary));
-            return;
+            log(error);
+            return {kNot, error};
+        }
+        menu::MissionEntry entry; // the list's own may not be read yet, and has no line for one saved just now
+        entry.place = menu::MissionPlace::Player;
+        entry.summary = data::summariseMission(bytes, kind);
+        entry.read = true;
+        if (!entry.summary.sound())
+        {
+            return {kNot, std::string(data::missionSummaryProblem(entry.summary))};
         }
         if (bytes.size() > data::kMostSharedBytes)
         {
-            menu_->tell(kNot, "It is larger than " + std::to_string(data::kMostSharedBytes / 1024 / 1024) + " MB.");
-            return;
+            return {kNot, "It is larger than " + std::to_string(data::kMostSharedBytes / 1024 / 1024) + " MB."};
         }
         const std::string games = sameAsGames(folders_, list_, entry, bytes);
         if (!games.empty())
         {
-            menu_->tell("This one is the game\u2019s",
-                        "It is the same as " + games +
-                            ", which every player of the game has.\n\nChanged in the editor and saved it is yours to "
-                            "share.");
-            return;
+            return {"This one is the game\u2019s",
+                    "It is the same as " + games +
+                        ", which every player of the game has.\n\nChanged in the editor and saved it is yours to "
+                        "share."};
         }
+        const std::string name = path.substr(path.find_last_of("/\\") + 1);
         menu::ShareFile file;
-        file.kind = entry.summary.kind;
-        file.title.add(entry.title());
-        file.name.add(entry.path().substr(entry.path().rfind('/') + 1));
+        file.kind = kind;
+        file.title.add(entry.summary.title().empty() ? std::string_view(name).substr(0, name.rfind('.'))
+                                                     : entry.summary.title());
+        file.name.add(name);
         file.size = static_cast<uint32_t>(bytes.size());
-        sharedPath_ = missionPath(folders_, entry);
-        menu_->openShare(file);
+        sharedPath_ = path;
+        menu_->openShare(file, fromEditor);
         sharing_.hold(std::move(bytes));
+        return {};
     }
 
     // A turn of the sharing; what was kept is in the list before the person is told.
@@ -975,6 +1007,12 @@ private:
                     editor_->keepWork();
                     editing_ = false;
                     menu_->openEncyclopedia(editor_->shownKind());
+                    setArea(window, width, height);
+                    dirty_ = true;
+                }
+                if (asks == EditorWindow::Asks::Share)
+                {
+                    shareEdited();
                     setArea(window, width, height);
                     dirty_ = true;
                 }

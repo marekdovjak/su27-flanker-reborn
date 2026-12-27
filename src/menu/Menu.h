@@ -71,11 +71,11 @@ struct MenuAction
         Fly,        // the entry flown (a mission) or played (a recording)
         Host,       // the entry flown as the host of a network game
         Join,       // the game at hostAddress() joined
-        Editor,     // the mission editor: as it was left, else with a new mission (back from the encyclopedia too)
+        Editor,     // the mission editor: as it was left, else with a new mission (back from its pages too)
         Edit,       // the player's own entry in it
         EditCopy,   // a copy of the entry in it
         FlyEdited,  // the editor's mission once more
-        Delete,     // the player's own recording deleted; he was asked
+        Delete,     // the player's own mission or recording deleted; he was asked
         Share,      // the player's own entry read, for its page (openShare)
         Sharing,    // `ask`, of the page SHARE or of the question about a file that comes
         ChooseGame, // another folder of the game
@@ -192,7 +192,8 @@ public:
     }
 
     // The page SHARE with the entry's file, back from it where it was opened; what the application tells it.
-    void openShare(const ShareFile& file);
+    // `fromEditor`: its button back asks for the editor (What::Editor).
+    void openShare(const ShareFile& file, bool fromEditor = false);
     SharePage& sharePage()
     {
         return share_;
@@ -314,7 +315,7 @@ private:
     const Encyclopedia* book_ = nullptr;
     Words<200> bookProblem_;
     EncyclopediaPage encyclopedia_;
-    bool toEditor_ = false; // the encyclopedia was opened from the editor
+    bool toEditor_ = false; // the encyclopedia or the page SHARE was opened from the editor
     SharePage share_;
     ShareQuestion question_;
     MenuPage shareFrom_ = MenuPage::Missions;

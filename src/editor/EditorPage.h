@@ -37,6 +37,8 @@ struct EditorAction
         Leave,     // to the menu; whatever is not saved is thrown away
         Save,      // into the player's missions as `name`; `replace`: over another of that name
         SaveLeave, // then to the menu
+        SaveShare, // then the same as Share
+        Share,     // the mission's file as it was saved last, given to others
         Fly,       // a copy of the mission as it is now
         MapView,   // the map's view was switched: a setting
         Show,      // the object kind `kind` in the encyclopedia, then back here
@@ -93,7 +95,8 @@ public:
 
     // A message over the page; the question whether the file of that name is replaced.
     void tell(std::string_view title, std::string_view text);
-    void askReplace(std::string_view name, bool leaves);
+    // `saves`: the action that found it there.
+    void askReplace(std::string_view name, EditorAction::What saves);
 
     EditorAction key(EditorKey key);
     // The map moved by the right button or two fingers: begun at a place of the page, on by the places since and how
@@ -131,6 +134,7 @@ private:
         None,
         More,
         Leave,
+        Share, // the work goes into the file before it is given on, or not
         Name,
         Replace,
         Message,
@@ -278,7 +282,8 @@ private:
     void tap(double x, double y);
     void showMission();
     void deleteThem();
-    void save(EditorAction& action, bool leaves);
+    // `how`: Save, SaveLeave or SaveShare.
+    void save(EditorAction& action, EditorAction::What how);
 
     MissionDocument& document_;
     EditorFacts facts_;
@@ -341,8 +346,8 @@ private:
     double pointerY_ = -1.0;
 
     Over over_ = Over::None;
-    bool overNew_ = false; // it is built the first time
-    bool leaves_ = false;  // to the menu once it is saved
+    bool overNew_ = false;                                // it is built the first time
+    EditorAction::What saves_ = EditorAction::What::Save; // what follows once it is saved
     std::vector<Picked> which_;
     double whichX_ = 0.0;
     double whichY_ = 0.0;

@@ -260,6 +260,12 @@ public:
     }
     // The field typed into: its place in pixels and the cursor's from its left edge; false: none.
     bool typing(Box& place, float& caret) const;
+    // The page down to `bottom` belongs to the field typed into: the system's keyboard, which moves the picture so that
+    // the field stays in sight, leaves this above it too. Called after the field.
+    void keepWithField(float bottom)
+    {
+        typingBox_.h = typing_ && bottom > typingBox_.bottom() ? bottom - typingBox_.y : typingBox_.h;
+    }
     // It has many lines.
     bool typingLines() const
     {

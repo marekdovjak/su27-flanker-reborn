@@ -417,20 +417,20 @@ void EditorPage::tell(std::string_view title, std::string_view text)
     overNew_ = true;
 }
 
-void EditorPage::askReplace(std::string_view name, bool leaves)
+void EditorPage::askReplace(std::string_view name, EditorAction::What saves)
 {
     replaceName_ = name;
-    leaves_ = leaves;
+    saves_ = saves;
     over_ = Over::Replace;
     overNew_ = true;
 }
 
-void EditorPage::save(EditorAction& action, bool leaves)
+void EditorPage::save(EditorAction& action, EditorAction::What how)
 {
-    leaves_ = leaves;
+    saves_ = how;
     if (own_)
     {
-        action.what = leaves ? EditorAction::What::SaveLeave : EditorAction::What::Save;
+        action.what = how;
         action.name = file_;
         action.replace = true;
         return;
@@ -478,7 +478,7 @@ EditorAction EditorPage::key(EditorKey key)
     case EditorKey::Save:
         if (!document_.readOnly() && (document_.changed() || !own_))
         {
-            save(action, false);
+            save(action, EditorAction::What::Save);
         }
         break;
     case EditorKey::SelectAll:
@@ -1008,54 +1008,71 @@ void EditorPage::topBar(ui::Ui& ui, EditorAction& action)
         ui.label(110.0f + wide + 6.0f, barHigh_ / 2.0f + 7.0f, "\u2022", 19.0f, Weight::Bold);
     }
     float x = 300.0f;
-    if (button("undo", x, 48.0f, "\u21B6", 22.0f, document_.canUndo()))
+    if (button("undo", x, 46.0f, "\u21B6", 22.0f, document_.canUndo()))
     {
         document_.undo();
     }
-    x += 54.0f;
-    if (button("redo", x, 48.0f, "\u21B7", 22.0f, document_.canRedo()))
+    x += 50.0f;
+    if (button("redo", x, 46.0f, "\u21B7", 22.0f, document_.canRedo()))
     {
         document_.redo();
     }
-    x += 54.0f;
-    if (button("copy", x, 66.0f, "COPY", 14.0f, !document_.selection().empty()))
+    x += 50.0f;
+    if (button("copy", x, 60.0f, "COPY", 14.0f, !document_.selection().empty()))
     {
         key(EditorKey::Copy);
     }
-    x += 72.0f;
-    if (button("paste", x, 70.0f, "PASTE", 14.0f, !clipboard_.empty() && !document_.readOnly()))
+    x += 66.0f;
+    if (button("paste", x, 64.0f, "PASTE", 14.0f, !clipboard_.empty() && !document_.readOnly()))
     {
         key(EditorKey::Paste);
     }
-    x += 90.0f;
+    x += 78.0f;
     const auto kindOf = [](bool on) { return on ? ButtonKind::On : ButtonKind::Plain; };
-    if (button("time", x, 74.0f, clockText(document_.head().clock, false), 14.0f, true,
+    if (button("time", x, 66.0f, clockText(document_.head().clock, false), 14.0f, true,
                kindOf(sheet_ == Sheet::Rules || sheet_ == Sheet::Failures)))
     {
         openSheet(sheet_ == Sheet::Failures ? Sheet::Failures : Sheet::Rules);
     }
-    x += 80.0f;
-    if (button("weather", x, 92.0f, "WEATHER", 14.0f, true, kindOf(sheet_ == Sheet::Weather)))
+    x += 72.0f;
+    if (button("weather", x, 86.0f, "WEATHER", 14.0f, true, kindOf(sheet_ == Sheet::Weather)))
     {
         openSheet(Sheet::Weather);
     }
-    x += 98.0f;
-    if (button("briefing", x, 96.0f, "BRIEFING", 14.0f, true))
+    x += 92.0f;
+    if (button("briefing", x, 90.0f, "BRIEFING", 14.0f, true))
     {
         openBriefing();
     }
-    x += 102.0f;
-    if (button("more", x, 68.0f, "MORE", 14.0f, true))
+    x += 96.0f;
+    if (button("more", x, 62.0f, "MORE", 14.0f, true))
     {
         over_ = Over::More;
         overNew_ = true;
     }
-    if (button("save", ui.width() - 256.0f, 100.0f, "SAVE", 16.0f,
+    if (button("share", ui.width() - 302.0f, 70.0f, "SHARE", 14.0f, !document_.readOnly()))
+    {
+        // What is given on is the file, so the work goes into it first.
+        if (!own_)
+        {
+            save(action, EditorAction::What::SaveShare);
+        }
+        else if (document_.changed())
+        {
+            over_ = Over::Share;
+            overNew_ = true;
+        }
+        else
+        {
+            action.what = EditorAction::What::Share;
+        }
+    }
+    if (button("save", ui.width() - 226.0f, 84.0f, "SAVE", 16.0f,
                !document_.readOnly() && (document_.changed() || !own_)))
     {
-        save(action, false);
+        save(action, EditorAction::What::Save);
     }
-    if (button("fly", ui.width() - 146.0f, 136.0f, "FLY  \u203A", 20.0f, true, ButtonKind::Go))
+    if (button("fly", ui.width() - 132.0f, 122.0f, "FLY  \u203A", 20.0f, true, ButtonKind::Go))
     {
         std::string why;
         for (const FoundFault& found : checkMission(document_))
@@ -2157,7 +2174,7 @@ void EditorPage::overPage(ui::Ui& ui, EditorAction& action)
         if (button("save-leave", 0, 3, "SAVE", ButtonKind::Go))
         {
             close();
-            save(action, true);
+            save(action, EditorAction::What::SaveLeave);
         }
         else if (button("throw-away", 1, 3, "DO NOT SAVE", ButtonKind::Red))
         {
@@ -2169,15 +2186,44 @@ void EditorPage::overPage(ui::Ui& ui, EditorAction& action)
             close();
         }
         break;
+    case Over::Share:
+        if (first)
+        {
+            ui.focus("save-share");
+        }
+        head("The mission is not saved");
+        ui.longText("message", text,
+                    "You changed it since it was saved. Save the changes first? Without them it is shared as it was.",
+                    17.0f, 26.0f);
+        if (button("save-share", 0, 3, "SAVE", ButtonKind::Go))
+        {
+            close();
+            save(action, EditorAction::What::SaveShare);
+        }
+        else if (button("share-saved", 1, 3, "DO NOT SAVE", ButtonKind::Plain))
+        {
+            close();
+            action.what = EditorAction::What::Share;
+        }
+        else if (button("not-shared", 2, 3, "CANCEL", ButtonKind::Plain) || ui.back())
+        {
+            close();
+        }
+        break;
     case Over::Name:
     {
         if (first)
         {
             ui.focus("name");
         }
-        head("Save the mission as");
+        const bool shares = saves_ == EditorAction::What::SaveShare;
+        head(shares ? "Save the mission, then share it" : "Save the mission as");
         const std::string_view name{name_.data(), nameLength_};
         ui.field("name", {box.x + 40.0f, box.y + 92.0f, wide - 80.0f, 54.0f}, name_, nameLength_, "A name", 20.0f);
+        if (facts_.touch)
+        {
+            ui.keepWithField(box.bottom() + 10.0f); // the buttons, not the field alone
+        }
         const bool good = isMissionName({name_.data(), nameLength_});
         ui.label(box.x + 40.0f, box.y + 178.0f,
                  good || name.empty() ? "It goes among your own missions; the game's files are never changed."
@@ -2187,7 +2233,7 @@ void EditorPage::overPage(ui::Ui& ui, EditorAction& action)
         if ((button("save-it", 0, 2, "SAVE", good ? ButtonKind::Go : ButtonKind::Dim) || entered) && good)
         {
             close();
-            action.what = leaves_ ? EditorAction::What::SaveLeave : EditorAction::What::Save;
+            action.what = saves_;
             action.name = std::string(name_.data(), nameLength_) + ".MIS";
         }
         else if (button("cancel", 1, 2, "CANCEL", ButtonKind::Plain) || ui.back())
@@ -2246,7 +2292,7 @@ void EditorPage::overPage(ui::Ui& ui, EditorAction& action)
         if (button("replace", 0, 2, "REPLACE", ButtonKind::Red))
         {
             close();
-            action.what = leaves_ ? EditorAction::What::SaveLeave : EditorAction::What::Save;
+            action.what = saves_;
             action.name = replaceName_;
             action.replace = true;
         }

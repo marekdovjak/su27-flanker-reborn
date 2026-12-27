@@ -706,6 +706,63 @@ std::array<menu::ShareDevice, 2> devices()
 }
 } // namespace
 
+TEST_CASE("menu: a mission of one's own deleted after a question, never one of the game's")
+{
+    // With the editor's buttons beside it, without them, and on a phone, where it goes back to the list.
+    for (const int place : {0, 1, 2})
+    {
+        CAPTURE(place);
+        menu::MenuFacts facts{true, place == 2, "1.2.3"};
+        facts.editor = place != 1;
+        Program p(facts, place == 2 ? ui::Area{2796, 1290, 3.0f, 177, 0, 177, 63} : ui::Area{});
+        const auto look = [&](size_t entry)
+        {
+            p.menu->choose(entry);
+            if (place == 2)
+            {
+                p.key(Kind::Press);
+            }
+        };
+        p.tap("missions");
+        look(4);
+        CHECK(p.has("fly"));
+        CHECK_FALSE(p.has("delete"));
+        if (place == 2)
+        {
+            p.tap("back");
+        }
+        look(0);
+        CHECK(p.has("edit") == (place == 0));
+        CHECK(p.has("share"));
+        p.tap("delete");
+        CHECK(p.says("Delete this mission?"));
+        CHECK(p.says("missions/MY.MIS"));
+        CHECK(p.key(Kind::Press).what == MenuAction::What::Nothing); // Enter keeps it
+        CHECK(p.has("delete"));
+        p.tap("delete");
+        const MenuAction action = p.tap("delete-it");
+        CHECK(action.what == MenuAction::What::Delete);
+        CHECK(action.entry == 0);
+        CHECK(p.menu->page() == MenuPage::Missions);
+        CHECK(p.has("missions-list"));
+        CHECK(p.menu->chosen() != 0);
+        CHECK(p.menu->chosen() != Menu::kNone);
+    }
+}
+
+TEST_CASE("menu: the page SHARE opened from the editor leads back there, and only then")
+{
+    Program p;
+    p.tap("missions");
+    p.menu->openShare(dawn(), true);
+    CHECK(p.menu->page() == MenuPage::Share);
+    CHECK(p.key(Kind::Back).what == MenuAction::What::Editor);
+    CHECK(p.menu->page() == MenuPage::Missions); // under the editor
+    p.menu->openShare(dawn());
+    CHECK(p.key(Kind::Back).what == MenuAction::What::Nothing);
+    CHECK(p.menu->page() == MenuPage::Missions);
+}
+
 TEST_CASE("menu: SHARE stands at the player's own missions and recordings alone")
 {
     Program p;

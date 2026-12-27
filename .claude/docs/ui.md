@@ -90,6 +90,8 @@ beside it. Typed text and the clipboard's come as `Text`, the keys as they are.
   and down leave it; a drag selects in it, a finger's too, two presses take no word, and it has no row of buttons.
 - A long text come to has nothing selected: one letter would replace all of it. Enter breaks a line; the arrows stay
   in it at its ends; Tab and Escape leave it.
+- What belongs to a field and has to stay in sight with it, a box's buttons, is told by `Ui::keepWithField` after the
+  field: the system then moves the picture so that this is above its keyboard too.
 - The system's keyboard is told the cursor's line, not the whole field, so it moves the picture only as far as needed;
   typed into by a finger, the text is scrolled so that the cursor stays in the window's upper half, and nothing moves.
 - The system's keyboard closed by the person (Android's "back", the iPad's key for it) lets the field go

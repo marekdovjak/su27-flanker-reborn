@@ -254,7 +254,8 @@ void Menu::askToDelete(size_t entry)
 {
     Words<1024> text;
     text.add(list_.entry(entry).title()).add("\n").add(list_.entry(entry).path()).add("\n\nIt cannot be undone.");
-    tell("Delete this recording?", text.text());
+    const bool track = list_.entry(entry).summary.kind == data::MissionFileKind::Track;
+    tell(track ? "Delete this recording?" : "Delete this mission?", text.text());
     deleting_ = entry;
 }
 
@@ -854,43 +855,41 @@ MenuAction Menu::about(ui::Ui& ui, const Box& box, const ListPage& page)
     // On a phone they stand in the row above, so that the text has the whole page.
     Box fly = phone_ ? Box{box.right() - 220.0f, headTop(), 220.0f, kHeadHigh}
                      : Box{x, box.bottom() - 18.0f - 66.0f, wide, 66.0f};
-    if (!tracks && !page.hosts && facts_.editor && !phone_)
+    const bool edits = !tracks && !page.hosts && facts_.editor && !phone_;
+    const bool gives = own && !page.hosts;
+    const float high = facts_.touch ? 58.0f : 52.0f;
+    const float under = box.bottom() - 18.0f - high;
+    Box gone = phone_ ? Box{fly.x - 130.0f - 12.0f, fly.y, 130.0f, fly.h} : Box{x, under, wide, high};
+    fly.y = !phone_ && (edits || gives) ? under - 12.0f - fly.h : fly.y;
+    if (edits)
     {
         // Under it the editor's: his own mission itself, any other as a copy of his.
-        const float high = facts_.touch ? 58.0f : 52.0f;
-        const float half = (wide - 12.0f) / 2.0f;
         ButtonLook edit;
         edit.size = 17.0f;
         edit.kind = sound ? ButtonKind::Plain : ButtonKind::Dim;
-        const float under = box.bottom() - 18.0f - high;
-        if (own && ui.button("edit", {x, under, half, high}, "EDIT", edit))
+        const float room = wide - 24.0f;
+        if (own && ui.button("edit", {x, under, room * 0.24f, high}, "EDIT", edit))
         {
             action = {MenuAction::What::Edit, page.entry};
         }
-        if (ui.button("edit-copy", {own ? x + half + 12.0f : x, under, own ? half : wide, high}, "EDIT A COPY", edit))
+        const Box copy = own ? Box{x + room * 0.24f + 12.0f, under, room * 0.43f, high} : gone;
+        if (ui.button("edit-copy", copy, "EDIT A COPY", edit))
         {
             action = {MenuAction::What::EditCopy, page.entry};
         }
-        fly.y = under - 12.0f - fly.h;
+        gone = {copy.right() + 12.0f, under, room * 0.33f, high};
     }
-    if (own && !page.hosts)
+    if (gives)
     {
-        // The player's own can be given to others, and a recording can go; the game's stay as they are.
+        // The player's own can be given to others and can go; the game's stay as they are.
         ButtonLook less;
         less.size = 17.0f;
-        if (tracks)
+        if (ui.button("delete", gone, "DELETE", less))
         {
-            const float high = facts_.touch ? 58.0f : 52.0f;
-            const Box gone = phone_ ? Box{fly.x - 130.0f - 12.0f, fly.y, 130.0f, fly.h}
-                                    : Box{x, box.bottom() - 18.0f - high, wide, high};
-            if (ui.button("delete", gone, "DELETE", less))
-            {
-                askToDelete(page.entry);
-            }
-            fly.y = phone_ ? fly.y : gone.y - 12.0f - fly.h;
+            askToDelete(page.entry);
         }
         fly.w = phone_ ? fly.w : wide - 130.0f - 12.0f;
-        const float beside = !phone_ ? fly.right() + 12.0f : fly.x - (tracks ? 2.0f : 1.0f) * (130.0f + 12.0f);
+        const float beside = !phone_ ? fly.right() + 12.0f : gone.x - (130.0f + 12.0f);
         less.kind = sound ? ButtonKind::Plain : ButtonKind::Dim;
         if (ui.button("share", {beside, fly.y, 130.0f, fly.h}, "SHARE", less))
         {
@@ -921,12 +920,13 @@ MenuAction Menu::about(ui::Ui& ui, const Box& box, const ListPage& page)
     return action;
 }
 
-void Menu::openShare(const ShareFile& file)
+void Menu::openShare(const ShareFile& file, bool fromEditor)
 {
     shareFrom_ = page_;
     shareFromAlone_ = listOf(page_).alone;
     open(MenuPage::Share);
     share_.open(file);
+    toEditor_ = fromEditor;
 }
 
 MenuAction Menu::sharePage(ui::Ui& ui)
@@ -945,9 +945,12 @@ MenuAction Menu::sharePage(ui::Ui& ui)
     if (action.ask == ShareAsk::Leave)
     {
         // The application sees another page and ends what goes on.
+        const bool toEditor = toEditor_;
         open(shareFrom_);
         listOf(shareFrom_).alone = shareFromAlone_;
-        return {};
+        action = {};
+        action.what = toEditor ? MenuAction::What::Editor : MenuAction::What::Nothing;
+        return action;
     }
     action.what = action.ask != ShareAsk::Nothing ? MenuAction::What::Sharing : MenuAction::What::Nothing;
     return action;
@@ -1421,7 +1424,10 @@ MenuAction Menu::message(ui::Ui& ui)
         if (ui.button("delete-it", {button.x + half + 16.0f, button.y, half, button.h}, "DELETE", look))
         {
             action = {MenuAction::What::Delete, deleting_};
-            chooseBeside(recordings_, deleting_);
+            const bool track = list_.entry(deleting_).summary.kind == data::MissionFileKind::Track;
+            ListPage& page = track ? recordings_ : missions_;
+            chooseBeside(page, deleting_);
+            page.alone = false; // on a phone: to the list, not to another one's page
             done = true;
         }
     }

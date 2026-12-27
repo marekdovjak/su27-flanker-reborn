@@ -97,7 +97,7 @@ coming later than the mission begins, or by chance, which FLY asks about ("A fli
 `EditorPage` is built as every page of `ui` and says what the application is to do (`EditorAction`); it opens no file.
 
 - **The bar**: the way back, the mission's title with a dot while it is not saved, undo and redo, copy and paste, the
-  time, WEATHER and BRIEFING ("The mission itself"), MORE (the map's view, select all), SAVE, FLY.
+  time, WEATHER and BRIEFING ("The mission itself"), MORE (the map's view, select all), SHARE ("The files"), SAVE, FLY.
 - **The strip** at the left: SELECT and what can be put on the map: AIRCRAFT ("A flight"), AIR DEF., SHIP, RADAR,
   OBJECT, TARGET ("Units, objects and targets"). AIRCRAFT, the units and OBJECT are dim when the player's `SU27.EXE`
   cannot be read, all but SELECT in a damaged mission.
@@ -213,6 +213,12 @@ coming later than the mission begins, or by chance, which FLY asks about ("A fli
 - **The work not saved** is kept in `editor/unsaved.mis` and `unsaved.txt` (whose it is) of the user's folder, a moment
   after each change and when the program is put aside, since a tablet may end it then. The editor's next start opens it,
   also when another mission was asked for (it then says so). Saved or left without saving it is deleted.
+- **SHARE** gives on the mission's file (`sharing.md` "The pages"; Marek, 2026-12-27), so the work goes into it first: one
+  that is no file of the player's yet asks for its name and is saved, one changed since it was saved asks whether to save
+  the changes (DO NOT SAVE gives on the file as it was). The editor stays open as it is under the page SHARE, which leads
+  back; what cannot be shared is told over the editor.
+- **The name's box on a touch device** stays above the system's keyboard whole, with its buttons (`Ui::keepWithField`,
+  `ui.md` "Fields of text").
 - **FLY** flies a copy (`editor/flight/<name>`), so what is not saved can be tried; then `menu.md` "The pages" leads
   back.
 
@@ -243,6 +249,8 @@ texts, all taken back to the first bytes. A classified mission changed keeps its
 `app-window-editor`: a mission made of nothing and saved flies from the editor as by itself, then with everything else a
 mission can have, each kind once; a game's mission saved as it is is the same file, flown from the editor its trace is
 the mission's own; a waypoint moved, taken back, saved; work left waits in the next start; the game's mission unchanged;
+given on by SHARE at once, after its question and as a copy that has to be saved first, back to the editor each time,
+then deleted in the menu;
 from a unit and from a flight to the encyclopedia and back, the same picture and the same bytes (each picture taken
 twice, a second apart, the second kept: Apple's driver draws one of a program's first pictures a little differently, 142
 pixels by at most 7 of 255). `tests/unit/editor/MissionDocumentTests.cpp`: random changes of most kinds (never the

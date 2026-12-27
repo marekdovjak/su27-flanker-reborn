@@ -80,9 +80,11 @@ briefing it wants to show it asks for (`wantedBriefing`).
   back there. The length is the recording's, to its last
   record (`mission.md` "Where a track ends"): what is flown after the last touch of the controls is not in it.
 - **Sharing** (`MenuPage::Share`, `sharing.md` "The pages"): SHARE stands beside FLY and PLAY for the player's own only,
-  never for the game's. Back leads to the list, on the same line. Another device's question lies over any page.
-- **A recording deleted**: DELETE stands under PLAY for the player's own only, never for the game's. It asks first;
-  the keys are on KEEP IT. The line beside it is chosen then. A file that cannot be deleted says why.
+  never for the game's. Back leads to the list, on the same line, or to the editor when it was opened from there.
+  Another device's question lies over any page.
+- **A mission or a recording deleted**: DELETE stands under PLAY, and beside EDIT and EDIT A COPY, for the player's own only, never for the game's. It asks first;
+  the keys are on KEEP IT. The line beside it is chosen then, on a phone the list is shown. A file that cannot be deleted
+  says why. Work on that mission left in the editor stays (`mission-editor.md` "The files").
 - **The debriefing** (`MenuPage::Debriefing`, "The debriefing"): opened by its button on the page after a flight, and on
   the network game's page when the last flight was a network game. Back leads to the page it was opened from.
 - **The encyclopedia** (`MenuPage::Encyclopedia`, `encyclopedia.md`): back leads to the first page, from the editor's INFO
@@ -98,7 +100,7 @@ than a finger or than 13 points of text (with less than 760 x 405 points free, `
 
 - **The first page**: the green button and below it the others two beside each other; the aircraft at the right.
 - **The encyclopedia**: the list alone, an object touched on a page of its own.
-- **The list is alone on its page.** A line touched opens the mission's own page: BACK, FLY (or PLAY and DELETE, HOST), SHARE in
+- **The list is alone on its page.** A line touched opens the mission's own page: BACK, FLY (or PLAY, HOST), DELETE and SHARE in
   the row above, below them the whole briefing. A gamepad's or a keyboard's directions only move in the list, the
   press opens.
 - The settings, the network game, the page after a flight and the messages have closer rows; a message longer than the

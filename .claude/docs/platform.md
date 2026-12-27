@@ -198,14 +198,17 @@ back the buttons pressed while the program is behind another. **Verified** with 
 
 ## Typed text
 
-For a field of the menu or the editor (nothing opens one yet: `m9-editor-plan.md`). `Window::startText(TextField)`:
+For a field of the menu or the editor (`ui.md` "Fields of text"). `Window::startText(TextField)`:
 from now on what is typed comes as `Text` events, UTF-8 as the system makes it of the keyboard's layout, its dead keys
 and its own keyboard on the screen; each at most 31 bytes of whole letters, a longer text several in a row. The keys
 come beside it as ever (Backspace, the arrows, Enter by their places). The field's place (pixels of the drawing area)
 and its kind (a line, many lines, a number) say where the system's keyboard and its lists of words go and what they
 show; called again it moves the field. No word is put right by the system. `stopText` ends it, and what of a long text
-was not read yet goes with it; `screenKeyboard` whether the system's keyboard is over the window. On the iPad and the
-iPhone SDL moves the window's view so that the field stays above the keyboard (**read** in SDL 3.4.22, not tried).
+was not read yet goes with it; `screenKeyboard` whether the system's keyboard is over the window. The
+picture moves up, together with the keyboard as it comes and goes, just so far that the field's place is above it: on
+the iPad and the iPhone SDL moves the window's view, on Android the system does; a finger then hits what it sees
+(seen in the simulator, iPadOS, 2026-12-27, and in the emulator, Android 15, where a button was pressed too). Android
+moves nothing for a place higher than what the keyboard leaves free.
 
 **The keys that edit** (`Edit`, `EditCommand`): Ctrl (Apple's: Command) with C, X, V, A, Z, Y, or Shift and Z, given in
 place of the key while a field is open. By the letter on the key, not by its place, since Z and Y change places

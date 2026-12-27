@@ -110,7 +110,8 @@ out of its range is as one that never came.
 
 ## The pages
 
-- **SHARE** stands at a mission and at a recording of the player's own (`menu.md` "The pages"). The file is read when it is
+- **SHARE** stands at a mission and at a recording of the player's own (`menu.md` "The pages") and in the mission editor,
+  which saves its work first (`mission-editor.md` "The files"). The file is read when it is
   pressed; what cannot be shared says why and no page opens: damaged, too large, a copy of the game's own.
 - **The system's window** (`platform.md` "Sharing a file") comes by itself when the page opens, since the press on SHARE was
   the wish; its button SHARE… stands first and opens it again. What becomes of the file there is the system's: the page

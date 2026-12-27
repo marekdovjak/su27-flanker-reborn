@@ -485,7 +485,6 @@ void EditorWindow::dropWork()
 void EditorWindow::save(const editor::EditorAction& action)
 {
     Parts& p = *parts_;
-    const bool leaves = action.what == editor::EditorAction::What::SaveLeave;
     const std::string folder = pathIn(p.folders.player, "missions");
     if (p.folders.player.empty() || !platform::makeFolder(folder.c_str()))
     {
@@ -495,7 +494,7 @@ void EditorWindow::save(const editor::EditorAction& action)
     const std::string path = pathIn(folder, action.name);
     if (!action.replace && there(path))
     {
-        p.page.askReplace(action.name, leaves);
+        p.page.askReplace(action.name, action.what);
         return;
     }
     // Written beside it first: a full disk leaves the old one whole.
@@ -513,10 +512,8 @@ void EditorWindow::save(const editor::EditorAction& action)
     p.document.saved(std::move(bytes));
     p.page.savedAs(action.name);
     dropWork();
-    if (leaves)
-    {
-        p.asks = Asks::Leave;
-    }
+    using What = editor::EditorAction::What;
+    p.asks = action.what == What::SaveLeave ? Asks::Leave : action.what == What::SaveShare ? Asks::Share : p.asks;
 }
 
 void EditorWindow::writeFlight()
@@ -550,7 +547,11 @@ void EditorWindow::act(const editor::EditorAction& action)
         break;
     case What::Save:
     case What::SaveLeave:
+    case What::SaveShare:
         save(action);
+        break;
+    case What::Share:
+        p.asks = Asks::Share;
         break;
     case What::Fly:
         writeFlight();
@@ -588,6 +589,11 @@ uint16_t EditorWindow::shownKind() const
 const std::string& EditorWindow::flightFile() const
 {
     return parts_->flightFile;
+}
+
+std::string EditorWindow::savedFile() const
+{
+    return pathIn(pathIn(parts_->folders.player, "missions"), parts_->page.file());
 }
 
 std::string EditorWindow::title() const
