@@ -119,9 +119,9 @@ device of that size without its safe edges:
 | `over-the-base` | `--play CAS_1.TRK` | 760 | `pinch@100=165,drag@130=220/10` | 1600x900 |
 | `on-the-runway` | `--mission T_CAS_1.MIS` | 260 | `pinch@60=175,drag@90=-300/-60` | 1600x900 |
 | `at-dawn` | `--mission S_LEAD_1.MIS` | 150 | `pinch@30=165,drag@50=-300/-60` | 1600x900 |
-| `ipad-turn` | `--mission T_FREEF.MIS` | 240 | `pinch@60=120,drag@90=-300/20,touch@180=stick/30/14+400` | 1376x1032 |
+| `ipad-turn` | `--mission T_FREEF.MIS` | 240 | `pinch@60=120,drag@90=-300/20,touch@180=stick/44/21+400` | 1376x1032 |
 | `ipad-runway` | `--mission AIR1.MIS` | 260 | `pinch@60=120,drag@90=-280/-45` | 1376x1032 |
-| `iphone-turn` | `--mission T_FREEF.MIS` | 240 | `pinch@60=130,drag@90=170/15,touch@190=stick/-24/14+400` | 932x430 |
+| `iphone-turn` | `--mission T_FREEF.MIS` | 240 | `pinch@60=130,drag@90=170/15,touch@190=stick/-35/21+400` | 932x430 |
 
 `menu` is the start menu before any flight: `reborn --game <folder> --user <an empty folder> --hidden-window
 --menu-script <file>`, the script's lines `wait`, `live 14:00`, `shot 1600 900 1 mouse <file.bmp>`, `quit` (`menu.md`).

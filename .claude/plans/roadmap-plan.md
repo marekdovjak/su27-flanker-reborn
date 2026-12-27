@@ -62,8 +62,8 @@ optional per platform. Value for the player, cost of the work, risk; Marek choos
 
 | # | What | Value | Cost | Risk |
 |---|---|---|---|---|
-| E1 | **The relief lit by the sun**: the meshes' normals smoothed over the tiles' edges, lit by the time of day's sun and ambient (dawn's long light on the hills), the shape unchanged | high: the hills read at once | low | low |
-| E2 | **Lights at night**: the light points, the runways' and the objects' lamps as glowing points that keep their size far away; stars in a night sky (generated). Done 2026-12-26 (`render-modern.md` "The night's lights") | high at dusk and night | low | low: too bright, a setting |
+| E1 | **The relief lit by the sun**: the meshes' normals smoothed over the tiles' edges, lit by the time of day's sun and ambient (dawn's long light on the hills), the shape unchanged. Done: the far hills' colours (2026-12-27) | high: the hills read at once | low | low |
+| E2 | **Lights at night**: the light points, the runways' and the objects' lamps as small round points that keep their size far away; stars in a night sky (generated). Done 2026-12-26, the glow around the lamps taken out 2026-12-27 (`render-modern.md` "The night's lights") | high at dusk and night | low | low: too bright, a setting |
 | E3 | **Water**: the sea's styles drawn with the sun's glint and the sky's colour by the angle (Fresnel), small waves from generated normals | high: much of the map is sea | medium | low: which styles are sea is checked in the data |
 | E4 | **Frame pacing for 144+ Hz and VRR** (G-Sync, FreeSync). Done 2026-12-26: the limit of pictures a second (`app.md` "The pictures' pace"); not tried on a display of a variable rate. Showing through DXGI left out: a large change | high on such displays | low to medium | low |
 | E5 | **A render scale and a fixed resolution**: drawn at a share of the window's pixels (weak GPUs, 4K) or at a fixed size scaled by whole factors with square pixels and bars; screenshots at full or larger resolution (a key, PNG) | medium | low | low |
@@ -127,7 +127,7 @@ then the last line's.
   Android's (`android-plan.md` step 11). `../symbian-vs-devkit` builds with GCC 14.2 on Windows and debugs by F5 on the
   E7 and the 808 through CODA (its readme; in EKA2L1 without single step). To find out: whether the player builds with it.
 - **Sharing missions and recordings** (Marek's idea, 2026-12-26: more important than the modern picture's extras; when
-  its turn comes, not now). Proposed to Marek the same day, to be confirmed by them when it begins: one button SHARE at a
+  its turn comes). Proposed to Marek the same day, confirmed and begun 2026-12-27: one button SHARE at a
   mission and at a recording (small files: a mission a few kB, the game's largest recording 1 MB), the same everywhere.
   1. **At home, to a device found on the network** with the game's menu open, as the network games are found
      (`network.md` "Finding a game"); the other one is asked "Keep it?" first. The first step: AirDrop does not reach

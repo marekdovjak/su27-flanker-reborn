@@ -31,7 +31,8 @@ _Last updated: 2026-12-25_
   (`platform.md` "Sound"), the safe area the touch controls' (`touch.md`).
 - **Step 15, how fast: done on both** (2026-12-25, the iPad Pro with the M4, 26 s each of `T_CAS_1`, `T_FTOFF` and
   `T_FREEF` flown by scripted fingers, the modern picture with its defaults, 120 Hz): 30 of 9,461 refreshes missed as
-  the log counts them, the processor's part of a picture 3 ms (at most 4.8) of the 8.3 there are, so the defaults stay.
+  the log counts them, the processor's part of a picture 3 ms (at most 4.8) of the 8.3 there are, so the defaults stayed
+  (since 2026-12-27 Medium for the older ones' sake, `app.md` "The settings").
   An iPhone 15 Plus (60 Hz, 2796 x 1290, `T_CAS_1` and `T_FTOFF` the same way): 10 of 3,150 missed, the processor's
   part 5.6 ms (at most 8.0) of 16.7. Left: an older iPad.
 - **The icon done** (2026-12-25, Marek's choice): `build.md` "The icon".

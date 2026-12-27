@@ -124,6 +124,8 @@ enum class InvertSetting : uint8_t
     Both
 };
 
+// The settings of a computer's new player; a weaker device's defaults differ (settingsAtLevel). What this file's
+// functions call the defaults is given to them: only the application knows its device.
 struct ProgramSettings
 {
     // The multipliers' range (1: the original's reach and choice).
@@ -141,8 +143,8 @@ struct ProgramSettings
     static constexpr uint32_t kMinFrameLimit = 20;
     static constexpr uint32_t kMaxFrameLimit = 1000;
     uint32_t frameLimit = 0;
-    // The modern picture's; the defaults the highest that hold 144 Hz with room (M5 step 11's measurement,
-    // .claude/docs/verification.md "Performance").
+    // The modern picture's; these and the antialiasing are GraphicsLevel::High, the highest that hold 144 Hz with room
+    // on a PC (M5 step 11's measurement, .claude/docs/verification.md "Performance").
     uint32_t groundDistance = 64; // the ground's reach, times the original's
     uint32_t objectDistance = 8;  // the objects' draw distance, times the kind's
     uint32_t detail = 8;          // the models' level of detail by their size on the screen, times
@@ -152,7 +154,7 @@ struct ProgramSettings
     int32_t objectDetail = 3;
     SmoothSetting smooth = SmoothSetting::Predict;
     LookSetting look = LookSetting::Smooth; // the modern picture's look
-    bool nightLights = true;                // its glowing lamps and its stars at night (the smooth look)
+    bool nightLights = true;                // its small round lamps and its stars at night (the smooth look)
     uint32_t fieldOfView = 0;               // the modern picture's vertical field of view in degrees; 0 the original's
     ClassicSizeSetting classicSize = ClassicSizeSetting::Height; // classic flat's and classic smooth's size
     MirrorsSetting mirrors = MirrorsSetting::Game;               // the cockpit's rear-view mirrors, in every picture
@@ -217,6 +219,20 @@ struct ProgramSettings
     bool operator==(const ProgramSettings&) const = default;
 };
 
+// How much the modern picture draws, four settings chosen at once (.claude/docs/menu.md "The settings"). What each of
+// them costs: .claude/docs/verification.md "Performance".
+enum class GraphicsLevel : uint8_t
+{
+    Low,
+    Medium, // the default on a tablet and a phone
+    High,   // the default elsewhere: ProgramSettings{}
+    Own,    // other numbers, the player's
+};
+void setGraphicsLevel(ProgramSettings& settings, GraphicsLevel level); // Own: nothing changed
+GraphicsLevel graphicsLevelOf(const ProgramSettings& settings);
+// The defaults of a device that begins at this level.
+ProgramSettings settingsAtLevel(GraphicsLevel level);
+
 // A line that did not read: its number (from 1) and why.
 struct ProgramSettingsProblem
 {
@@ -229,30 +245,31 @@ struct ProgramSettingsProblem
 size_t readProgramSettings(std::string_view text, ProgramSettings& settings,
                            std::span<ProgramSettingsProblem> problems);
 
-// The file's text with its version and every setting with a comment each: a setting at its default as a comment
-// (`# name = default`), another as its value. Its length, 0 when it does not fit.
+// The file's text with its version and every setting with a comment each: a setting at its default in `defaults` as a
+// comment (`# name = default`), another as its value. Its length, 0 when it does not fit.
 inline constexpr size_t kMaxProgramSettingsText = 8192;
-size_t writeProgramSettings(const ProgramSettings& settings, std::span<char> out);
+size_t writeProgramSettings(const ProgramSettings& settings, const ProgramSettings& defaults, std::span<char> out);
 
 // The version a file's text says (its `settings-version` line), 1 without one.
 uint32_t programSettingsVersion(std::string_view text);
 
 // A text of an earlier version made the current one: the version's line and a note of the comments first, then every
 // line as it is but a setting's value that was a default of version 1 (the defaults then: today's, and smooth's `off`
-// before `predict`), which becomes the comment of today's default (`# smooth = predict`): the player's own values,
-// comments and lines that do not read stay. Its length (0 when it does not fit) and in `changed` the values made
-// comments.
-size_t upgradeProgramSettings(std::string_view text, std::span<char> out, size_t& changed);
+// before `predict`), which becomes the comment of today's in `defaults` (`# smooth = predict`): the player's own
+// values, comments and lines that do not read stay. Its length (0 when it does not fit) and in `changed` the values
+// made comments.
+size_t upgradeProgramSettings(std::string_view text, const ProgramSettings& defaults, std::span<char> out,
+                              size_t& changed);
 
 // A file's text with one setting as `settings` has it, every line of another setting and every comment byte for byte:
 // `name = value` in place of the line in force (the last that sets it), else of the first comment of its default
 // (`# name = default`), else as a line at the end; the line's end as the file's, a comment after the value kept. A
-// value that is the default: every line that sets it made the comment of the default, so that a later default reaches
-// the player; no such line, the text as it is. Its length; 0 for a name that is no setting, an empty text left empty
-// and what does not fit (four times the text and kMaxSettingLine bytes always do).
+// value that is the default in `defaults`: every line that sets it made the comment of the default, so that a later
+// default reaches the player; no such line, the text as it is. Its length; 0 for a name that is no setting, an empty
+// text left empty and what does not fit (four times the text and kMaxSettingLine bytes always do).
 inline constexpr size_t kMaxSettingLine = ProgramSettings::kMaxGameFolder + 64;
-size_t setProgramSettingLine(std::string_view text, const ProgramSettings& settings, std::string_view name,
-                             std::span<char> out);
+size_t setProgramSettingLine(std::string_view text, const ProgramSettings& settings, const ProgramSettings& defaults,
+                             std::string_view name, std::span<char> out);
 
 // The same for the game folder (`game = <folder>`, or the comment without a value for an empty one).
 size_t setGameFolderLine(std::string_view text, std::string_view folder, std::span<char> out);

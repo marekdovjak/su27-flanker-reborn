@@ -302,7 +302,13 @@ tap settings
 expect F12 changes it in flight too
 expect HIGH
 finger renderer
-tap detail
+tap level
+lacks Custom
+tap tab-graphics
+tap night-lights
+tap ground-distance
+tap tab-picture
+expect Custom
 tap tab-sound
 expect 100 %
 key tab
@@ -333,7 +339,8 @@ endif()
 file(READ "${user}/reborn.ini" after)
 set(expected "${before}")
 foreach(change "# renderer = modern|renderer = classic" "# ground-distance = 64|ground-distance = 16"
-    "# object-distance = 8|object-distance = 4" "# detail = 8|detail = 4" "# joystick-invert = none|joystick-invert = throttle"
+    "# object-distance = 8|object-distance = 2" "# antialiasing = 4|antialiasing = 0" "# night-lights = on|night-lights = off"
+    "# joystick-invert = none|joystick-invert = throttle"
     "# record = off|record = on" "# callsign =|callsign = Viper" "# game =|game = ${GAME}")
   string(REPLACE "|" ";" change "${change}")
   list(GET change 0 from)
@@ -349,6 +356,8 @@ if(NOT after STREQUAL expected)
 endif()
 start(0 "wait
 tap settings
+tap defaults
+tap tab-graphics
 tap defaults
 tap tab-game
 tap defaults

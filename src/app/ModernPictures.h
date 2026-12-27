@@ -26,6 +26,9 @@ namespace reborn::app
 // and field of view.
 void setUpModern(render::modern::ModernRenderer& modern, const FlightPictures& pictures,
                  const data::ProgramSettings& settings);
+// Of it what the settings alone change: from the next picture on, nothing made anew.
+void setModernSettings(render::modern::ModernRenderer& modern, const FlightPictures& pictures,
+                       const data::ProgramSettings& settings);
 
 class ModernPictures final : public sim::PictureListener
 {

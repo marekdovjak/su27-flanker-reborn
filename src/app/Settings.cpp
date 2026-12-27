@@ -11,9 +11,14 @@
 namespace reborn::app
 {
 
-data::ProgramSettings loadFileSettings(const Options& options)
+data::ProgramSettings deviceDefaults()
 {
-    data::ProgramSettings settings;
+    return data::settingsAtLevel(platform::touchDevice() ? data::GraphicsLevel::Medium : data::GraphicsLevel::High);
+}
+
+data::ProgramSettings loadFileSettings(const Options& options, const data::ProgramSettings& defaults)
+{
+    data::ProgramSettings settings = defaults;
     std::string folder;
     if (userFolder(options, folder))
     {
@@ -25,7 +30,7 @@ data::ProgramSettings loadFileSettings(const Options& options)
         {
             // Missing: made with the defaults, for the player to change.
             std::array<char, data::kMaxProgramSettingsText> text{};
-            const size_t length = data::writeProgramSettings(settings, text);
+            const size_t length = data::writeProgramSettings(settings, defaults, text);
             if (!writeWholeFile(path, std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(text.data()), length),
                                 error))
             {
@@ -53,7 +58,7 @@ data::ProgramSettings loadFileSettings(const Options& options)
                 {
                     upgraded.resize(bytes.size() * 2 + data::kMaxProgramSettingsText);
                     size_t changed = 0;
-                    const size_t length = data::upgradeProgramSettings(text, upgraded, changed);
+                    const size_t length = data::upgradeProgramSettings(text, defaults, upgraded, changed);
                     if (length != 0 &&
                         writeWholeFile(
                             path, std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(upgraded.data()), length),
@@ -146,7 +151,7 @@ data::ProgramSettings loadSettings(const Options& options)
 }
 
 bool keepSettings(const Options& options, const data::ProgramSettings& settings,
-                  std::span<const std::string_view> names, std::string& error)
+                  std::span<const std::string_view> names, std::string& error, const data::ProgramSettings& defaults)
 {
     std::string folder;
     if (!userFolder(options, folder))
@@ -154,7 +159,7 @@ bool keepSettings(const Options& options, const data::ProgramSettings& settings,
         error = "the user's folder cannot be had";
         return false;
     }
-    loadFileSettings(options); // makes a missing file, brings one of an earlier version up to date
+    loadFileSettings(options, defaults); // makes a missing file, brings one of an earlier version up to date
     const std::string path = pathIn(folder, data::kProgramSettingsName);
     std::vector<uint8_t> bytes;
     if (!readWholeFile(path, bytes, error))
@@ -166,7 +171,7 @@ bool keepSettings(const Options& options, const data::ProgramSettings& settings,
     for (const std::string_view name : names)
     {
         std::string changed(text.size() * 4 + data::kMaxSettingLine, '\0');
-        const size_t length = data::setProgramSettingLine(text, settings, name, changed);
+        const size_t length = data::setProgramSettingLine(text, settings, defaults, name, changed);
         if (length == 0 && !text.empty())
         {
             error = std::string(name) + ": the setting cannot be written";

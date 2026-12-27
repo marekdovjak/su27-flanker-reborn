@@ -1,11 +1,13 @@
 // The modern renderer drawn on the hidden window's context (render-modern.md "Tests"; its parts without a context are
 // tests/unit/render/ModernCameraTests.cpp): the backdrop (flat: each pixel its slice's colours and pattern; smooth: the
 // gradients and the sharp horizon), the sun's picture, the night's stars and a lamp, every part from the smooth
-// motion's camera, a shadow, a flat part partly under its model's face and the faces' shades drawn and read back.
+// motion's camera, a shadow, a flat part partly under its model's face, the faces' shades and a far hill's colours
+// drawn and read back.
 #include <doctest/doctest.h>
 
 #include "core/Pose.h"
 #include "data/FsimTables.h"
+#include "data/Map.h"
 #include "data/Model.h"
 #include "data/TimeOfDay.h"
 #include "gl/GlTestContext.h"
@@ -16,6 +18,8 @@
 #include "scene/ObjectModels.h"
 #include "scene/PictureLooks.h"
 #include "scene/Views.h"
+#include "sim/Ground.h"
+#include "unit/data/MapSample.h"
 
 #include <array>
 #include <memory>
@@ -840,7 +844,7 @@ TEST_CASE("modern objects: a light point at night glows round, its colour in the
     REQUIRE(right > left);
     CHECK(right - left <= bottom - top + 1);
     CHECK(bottom - top <= right - left + 1);
-    CHECK(right - left < 17);
+    CHECK(right - left < 8);
     CHECK(most.r > 180);
     CHECK(most.g > most.b);
     CHECK(most.b > 60);
@@ -1015,4 +1019,177 @@ TEST_CASE("modern objects: a face's shades are classic's ramp's, the brightest a
                       middle.b);
     }
     drawn.renderer->setObjectModels(nullptr, nullptr);
+}
+
+namespace
+{
+
+// A map of one region written here: three walls that face a camera at its near edge, `kWalls` metres from it, a mesh
+// of one near face each.
+struct WallMap final : reborn::sim::MapFiles
+{
+    static constexpr std::array<int32_t, 3> kWalls = {3000, 9000, 22000};
+    static constexpr std::array<int32_t, 3> kLeft = {-1200, -300, 4400}; // each wall's left edge from the camera, its
+    static constexpr std::array<int32_t, 3> kWide = {600, 1200, 3600};   // width
+    static constexpr int32_t kAhead = 1000;                              // the camera from the region's edge
+    static constexpr int32_t kAcross = 8192;                             // the sub-blocks' centre
+    static constexpr int32_t kTop = 1200;
+    static constexpr int32_t kSubBlock = 16384;
+
+    std::unique_ptr<reborn::test::MapBytes> region = std::make_unique<reborn::test::MapBytes>();
+    std::array<std::unique_ptr<reborn::test::MapBytes>, 2> subBlocks;
+
+    WallMap()
+    {
+        region->u16(0);
+        region->endTile(region->beginTile(0));
+        for (int32_t block = 0; block < 2; ++block)
+        {
+            std::vector<reborn::test::SampleMesh> meshes;
+            for (size_t i = 0; i < kWalls.size(); ++i)
+            {
+                const int32_t z = kAhead + kWalls[i] - block * kSubBlock - kSubBlock / 2;
+                if (z < -kSubBlock / 2 || z >= kSubBlock / 2)
+                {
+                    continue;
+                }
+                reborn::test::SampleMesh& mesh = meshes.emplace_back();
+                const auto corner = [&](int32_t x, int32_t y)
+                { mesh.vertex(static_cast<int16_t>(z), static_cast<int16_t>(x), static_cast<int16_t>(y)); };
+                corner(kLeft[i], 0);
+                corner(kLeft[i] + kWide[i], 0);
+                corner(kLeft[i] + kWide[i], kTop);
+                corner(kLeft[i], kTop);
+                mesh.face({-0x4000, 0, 0}, {0, 1, 2, 3});
+            }
+            auto& bytes = *(subBlocks[static_cast<size_t>(block)] = std::make_unique<reborn::test::MapBytes>());
+            bytes.u16(0);
+            const reborn::test::MapBytes::TileMark tile = bytes.beginTile(static_cast<uint16_t>(meshes.size()));
+            for (const reborn::test::SampleMesh& mesh : meshes)
+            {
+                bytes.mesh(mesh);
+            }
+            bytes.endTile(tile);
+            for (int item = 0; item < 32; ++item)
+            {
+                bytes.absent();
+            }
+        }
+    }
+
+    std::span<const uint8_t> mapFile(std::string_view name) override
+    {
+        if (name == data::mapFileName(0, 0, data::MapLevel::Region).view())
+        {
+            return region->bytes();
+        }
+        for (uint16_t block = 0; block < 2; ++block)
+        {
+            if (name == data::mapFileName(static_cast<uint16_t>(4 * block), 0, data::MapLevel::SubBlock).view())
+            {
+                return subBlocks[block]->bytes();
+            }
+        }
+        return {};
+    }
+};
+
+} // namespace
+
+TEST_CASE("modern ground: a far hill's colour goes over the original's far styles by its metres, in the smooth look")
+{
+    reborn::render::gl::Functions* context = glTestContext();
+    REQUIRE(context != nullptr);
+    WallMap map;
+    Drawn drawn;
+    REQUIRE(drawn.make(*context));
+    // The meshes' styles in the colours 0x40 + s, the far style 3 a half of 0x40 + 3 and a half of 0x60.
+    data::PictureTables tables = bandTables();
+    tables.fillPatterns[16] = {0x0F, 0x0F, 0x0F, 0x0F, 0x0F, 0x0F, 0x0F, 0x0F};
+    for (size_t s = 0; s < data::kMeshStyles; ++s)
+    {
+        tables.meshStyles[s] = {static_cast<uint8_t>(0x40 + s), 0x60, 16};
+    }
+    tables.meshStyles[3].pattern = 1;
+    drawn.renderer->setTables(tables);
+    data::FramePalette& palette = drawn.snapshot->palette;
+    for (size_t s = 0; s < data::kMeshStyles; ++s)
+    {
+        palette[data::kGameColourBase + 0x40 + s] =
+            data::Rgb{static_cast<uint8_t>(20 + 12 * s), static_cast<uint8_t>(240 - 11 * s),
+                      static_cast<uint8_t>(s < 9 ? 60 + 20 * s : 10)};
+    }
+    palette[data::kGameColourBase + 0x60] = data::Rgb{250, 10, 130};
+    drawn.renderer->setMapFiles(&map);
+
+    scene::FrameSnapshot& snapshot = *drawn.snapshot;
+    snapshot.camera = levelCamera(200 * 32);
+    snapshot.camera.pose.position.x = WallMap::kAcross * 32;
+    snapshot.camera.pose.position.z = WallMap::kAhead * 32;
+    snapshot.timeOfDay.cameraFlags = 0x3000; // the meshes, their far set
+    snapshot.timeOfDay.sunDirection = {0, 0x4000, 0};
+    snapshot.timeOfDay.sunLight = 0; // no light over the colours
+    snapshot.timeOfDay.ambient = 0x4000;
+    modern::ModernCamera camera;
+    REQUIRE(camera.place(snapshot.camera, modern::CameraTarget{640, 480, 0}));
+
+    // A style's colour as it is seen: its two by the pattern's share.
+    const auto seen = [&](size_t style)
+    {
+        const data::Rgb& a = palette[data::kGameColourBase + 0x40 + style];
+        const data::Rgb& b = palette[data::kGameColourBase + 0x60];
+        const float share = style == 3 ? 0.5f : 1.0f;
+        return std::array<float, 3>{a.r * share + b.r * (1.0f - share), a.g * share + b.g * (1.0f - share),
+                                    a.b * share + b.b * (1.0f - share)};
+    };
+    // The original's metres whatever the ground's distance: 5 km near, then a style each 1,750 m, the last 8.
+    for (const uint32_t distance : {64u, 24u})
+    {
+        CAPTURE(distance);
+        drawn.renderer->setGroundDistance(distance);
+        REQUIRE(drawn.capture());
+        REQUIRE(drawn.renderer->report().ground.reach * 0.15f > (distance == 64 ? 25000.0f : 10000.0f)); // the haze
+        for (size_t i = 0; i < WallMap::kWalls.size(); ++i)
+        {
+            if (distance != 64 && WallMap::kWalls[i] > 10000)
+            {
+                continue;
+            }
+            CAPTURE(WallMap::kWalls[i]);
+            // The wall's middle: its corners' distances are the middle's within a few metres' share of a style.
+            const reborn::core::fixed::Vector3i middle = {
+                (WallMap::kAcross + WallMap::kLeft[i] + WallMap::kWide[i] / 2) * 32, WallMap::kTop / 2 * 32,
+                (WallMap::kAhead + WallMap::kWalls[i]) * 32};
+            const modern::Vec3 away = camera.relative(middle);
+            float x = 0.0f;
+            float y = 0.0f;
+            REQUIRE(camera.project(camera.toCamera(away), x, y));
+            float steps = (modern::squareRoot(modern::dot(away, away)) / 32.0f - 5000.0f) / 1750.0f;
+            steps = steps < 0.0f ? 0.0f : (steps > 8.0f ? 8.0f : steps);
+            const size_t from = static_cast<size_t>(steps);
+            const float part = steps - static_cast<float>(from);
+            const std::array<float, 3> a = seen(from == 0 ? 9 : from);
+            const std::array<float, 3> b = seen(from < 8 ? from + 1 : 8);
+            const auto mixed = [&](size_t k) { return static_cast<uint8_t>(a[k] + (b[k] - a[k]) * part + 0.5f); };
+            const Pixel p = drawn.pixel(static_cast<int>(x), static_cast<int>(y));
+            CHECK_MESSAGE(same(p, data::Rgb{mixed(0), mixed(1), mixed(2)}, 4), p.r, " ", p.g, " ", p.b, ", not ",
+                          int{mixed(0)}, " ", int{mixed(1)}, " ", int{mixed(2)});
+        }
+    }
+    // The flat look: near to 64 times as far, each in its near face's own colour.
+    drawn.renderer->setGroundDistance(64);
+    drawn.renderer->setLook(modern::Look::Flat);
+    REQUIRE(drawn.capture());
+    for (size_t i = 0; i < WallMap::kWalls.size(); ++i)
+    {
+        const reborn::core::fixed::Vector3i middle = {
+            (WallMap::kAcross + WallMap::kLeft[i] + WallMap::kWide[i] / 2) * 32, WallMap::kTop / 2 * 32,
+            (WallMap::kAhead + WallMap::kWalls[i]) * 32};
+        float x = 0.0f;
+        float y = 0.0f;
+        REQUIRE(camera.project(camera.toCamera(camera.relative(middle)), x, y));
+        const Pixel p = drawn.pixel(static_cast<int>(x), static_cast<int>(y));
+        CHECK_MESSAGE(same(p, palette[data::kGameColourBase + 0x40 + 9]), p.r, " ", p.g, " ", p.b);
+    }
+    drawn.renderer->setMapFiles(nullptr);
 }

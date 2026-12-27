@@ -166,23 +166,39 @@ bytes in memory, which gives the common Su-27, and its side is 0 once it is load
 
 `SettingsPages` changes a copy of the settings as the file has them (`loadFileSettings`, never with the command line's
 options) and names what changed; the application writes those lines alone and at once (`keepSettings`, `app.md` "The
-settings"), a slider's when it is let go. They hold from the next flight on; only the full screen is also the menu's own
-at once. A setting that cannot be written says why.
+settings"), a slider's when it is let go. They hold from the next flight on, which each page says; the full screen is
+also the menu's own at once, and what the live background shows of them is seen behind the page at the next picture
+(`LiveBackground::setSettings`). The smooth edges need the window made anew, so they come with the flight. A setting
+that cannot be written says why.
 
 | Page | What |
 |---|---|
-| Picture | `renderer`; `fullscreen`; the detail; `antialiasing`; `field-of-view` (its slider in degrees, at 47 the setting's `original`) |
-| Drawing | `night-lights`; `frame-limit` (its slider from 30 to 240 pictures a second, its right end no limit) |
+| Picture | `renderer`; `fullscreen`; the level of the graphics; `field-of-view` (its slider in degrees, at 47 the setting's `original`) |
+| Graphics | `ground-distance` (1, 4, 16, 64); `object-distance` and `detail` (1, 2, 4, 8, 16); `antialiasing`; `night-lights`; `frame-limit` (its slider from 30 to 240 pictures a second, its right end no limit) |
 | Sound | `sound`; `sound-volume` in steps of 5 % |
 | Controls | `touch`; `gamepad`; `joystick` and `joystick-invert`, an axis each; `outside-mouse` |
 | Game | the game's folder; `callsign`; `record`; `editor-map` |
 
-- **The detail** is three levels of `ground-distance`, `object-distance` and `detail` together: low 4, 2, 2, medium 16,
-  4, 4, high 64, 8, 8 (the defaults). Other numbers show as Custom and stay until a level is pressed. What the levels
-  cost: `verification.md` "Performance".
+- **The level of the graphics** sets four settings together (`data::setGraphicsLevel`): `ground-distance`,
+  `object-distance`, `detail` and `antialiasing`. Other numbers show as Custom and stay until a level is pressed; on
+  the page Graphics a number that no choice has is said in its row and stays until one is pressed.
+
+  | Level | Ground | Objects | Detail | Smooth edges | The default |
+  |---|---|---|---|---|---|
+  | low | 64 | 1 | 8 | off | |
+  | medium | 64 | 2 | 8 | off | on a tablet and a phone (Android, the iPad, the iPhone) |
+  | high | 64 | 8 | 8 | 4x | elsewhere |
+
+  They follow what a tablet's measurement showed (`verification.md` "Performance"): the reach of the objects and the
+  smooth edges cost the graphics card, the ground's reach and the models' detail (with a short reach) nearly nothing.
+  So low has the original's reach of the objects and gives up nothing that would not make it faster. Each row of the
+  page says in a few words what more of it costs.
+- **On a phone** the six rows of Graphics stand in two columns, each control under its name, so that nothing is
+  scrolled; the button of the defaults lies in the row of the page's name on every page.
 - **What a device has not is not shown**: the full screen, the joystick and the game's folder on the iPad, the iPhone
   and Android, the touch controls on a computer, `editor-map` on a phone.
-- **Back to the defaults** is the page's alone; the game's folder stays.
+- **Back to the defaults** is the page's alone; the game's folder stays. They are the device's (`app.md` "The
+  settings").
 - **The game's folder**: a chosen one is checked as at the start (`app.md` "The start") before it is kept; then the
   missions are its own. One that is not the game is named with what is missing, the old one stays.
 - **The callsign** that cannot be one (`data::isCallsign`) is not kept, the last good one stays. A flight takes
@@ -263,13 +279,14 @@ that ended without an error; another flight's start takes it away.
 ## Tests
 
 `menu: ...` in `reborn_unit_tests`: every page's actions, a recording deleted only after the question, the line kept,
-messages, the debriefing from each page that opens it and back, a network game hosted and joined, each page inside its
-window at six sizes and on two phones. `app-window-menu`: the live background's aircraft without a marking; the first
+messages, the debriefing from each page that opens it and back, the graphics' levels and each of their numbers (also by
+the keys alone and with a weaker device's defaults), a network game hosted and joined, each page inside its window at six
+sizes and on two phones. `app-window-menu`: the live background's aircraft without a marking; the first
 flight, the same mission from the list and a track played, their traces the same byte for byte as from the command line,
 with the live background before and between them; CONTINUE at the next start; a mission gone before the start, gone
 while the menu is open, damaged; the encyclopedia opened, its object turned, the same picture after GL is made anew, and
 back; the debriefing after a mission and after a recording; with `record = on` a flight recorded, watched, one of two
-recordings deleted; settings changed on the pages Picture, Controls and Game, a folder that is not the game refused, the
+recordings deleted; settings changed on each page, a folder that is not the game refused, the
 other lines of `reborn.ini` the same byte for byte, the next flight in the picture chosen, the defaults back.
 
 `tools/android/app.sh check-menu`: the menu by a finger in Android's emulator (`build.md` "The application on Android").

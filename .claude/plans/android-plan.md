@@ -9,7 +9,7 @@ checked; what is learned goes into `.claude/docs` (`platform.md`, `build.md`, `a
 what is done gets one or two lines here.
 
 ## Status
-_Last updated: 2026-12-26_
+_Last updated: 2026-12-27_
 
 - **Step 1 done** (2026-12-26): SDL's `testgles2` draws on a virtual tablet with Android 15, from a package the SDK's
   own tools put together (`build.md` "Building for Android"); SDL 3.4.22 builds with the NDK r30 without a warning.
@@ -31,6 +31,10 @@ _Last updated: 2026-12-26_
 - **Step 7 done** (2026-12-26): a gamepad flies and goes through the menu without a change of the program: a script's
   pad, then an Xbox One's and a DualSense made in the emulator's system, taken away and back, each flight the same
   headless (`gamepad.md` "The tests"). A real pad: step 8, if Marek has one by hand.
+- **Step 8, in part** (2026-12-27): installed on Marek's tablet, a HONOR Pad 9 (Adreno 710, 2560 x 1600), flown by Marek
+  and measured; Android begins at the graphics' level Medium, which holds 60 there (`verification.md` "Performance",
+  `app.md` "The settings"), and the menu has each part of it by itself. Left: the blackout's pictures, which cost
+  the tablet 60 ms a step (`render-modern.md` "Traps"); a real pad.
 
 ## What is there already
 
@@ -86,7 +90,6 @@ _Last updated: 2026-12-26_
 
 - **The mission editor on an Android tablet**: decided so far for Windows, the Mac and the iPad only. Recommended: on the
   tablet as well, since it is made for fingers and is the same code; never on the phone.
-- The tablet's type and its Android's version, for step 8.
 
 ## Done when
 

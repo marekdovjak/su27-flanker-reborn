@@ -633,7 +633,7 @@ void TouchControls::moveThrottle(double by)
 void TouchControls::moveStick(double x, double y)
 {
     const TouchBox& ring = box(TouchControl::Stick);
-    const double way = ring.halfWide * kStickWay;
+    const double way = layout_.stickWay();
     const auto part = [way](double by) { return way > 0.0 ? past(clampTo(by / way, -1.0, 1.0), kStickQuiet) : 0.0; };
     stick_.setFinger(part(x - ring.x), part(y - ring.y));
 }

@@ -41,10 +41,11 @@ constexpr const char* kVertex =
     "uniform mat4 matrix;\n"
     "uniform vec3 offset;\n" // the chunk's centre from the camera (world units)
     "uniform vec4 reach;\n"  // the tiles' reach at levels 0, 2 and 4, the meshes' (metres)
-    "uniform vec4 meshes;\n" // near: within the radius plus x and at most y; the far styles' step; 1: the far set
+    "uniform vec4 meshes;\n" // flat: near within the radius plus x and at most y; the far styles' step; 1: the far
+                             // set. Smooth: the far styles' colours begin at x, one more by each z
     "uniform vec4 flags;\n"  // the smooth look, the points, the style 1 dots
     "uniform float styleDrawn[10];\n"
-    "uniform vec3 farStyles[9];\n"
+    "uniform vec3 farStyles[9];\n" // flat: the two colours and the pattern; smooth: the colour seen (RGB)
     "uniform vec4 patternRows[18];\n"
     "uniform float patternShare[18];\n"
     "uniform vec3 shades[32];\n"
@@ -117,7 +118,11 @@ constexpr const char* kVertex =
     "        {\n"
     "            float lit = light.x + light.y * max(dot(normalStyle.xyz, sun), 0.0);\n"
     "            float factor = clamp(lit / max(light.z, 0.001), 0.5, 1.5);\n"
-    "            shaded = vec4(shades[int(clamp(colours.x - shadeBase, 0.0, 31.0) + 0.5)] * factor, 1.0);\n"
+    "            vec3 own = shades[int(clamp(colours.x - shadeBase, 0.0, 31.0) + 0.5)];\n"
+    "            float steps = clamp((length(rel) / 32.0 - meshes.x) / meshes.z, 0.0, 8.0);\n"
+    "            own = mix(steps < 1.0 ? own : farStyles[int(steps)], farStyles[int(min(steps + 1.0, 8.0))], "
+    "fract(steps));\n"
+    "            shaded = vec4(own * factor, 1.0);\n"
     "        }\n"
     "    }\n"
     "    int pattern = int(look.z + 0.5);\n"
@@ -224,7 +229,14 @@ constexpr size_t kFewFaces = 300; // a sub-block's: their rivals found in a step
 // a pass's far end (the passes' far over near, 36, over 65,536), many of a 24-bit one's; the layers are drawn from the
 // topmost, so even two of one depth leave the upper one.
 constexpr float kLayerShare = 1.0f / 2048.0f;
-constexpr uint8_t kDotsLight = 7; // the dots' colours: light grey over two of the day's colours, else black
+// The original's metres of a mesh's far styles: near within its radius plus the first and at most the second, then a
+// style farther by each step (`meshFarStyle`). The flat look's times the ground's distance; the smooth look's not, from
+// the second on, by each vertex's own distance.
+constexpr float kMeshNear = 4000.0f;
+constexpr float kMeshNearMost = 5000.0f;
+constexpr float kMeshFarStep = 1750.0f;
+constexpr size_t kMeshFarStyles = 9; // the low faces' and the far ones'
+constexpr uint8_t kDotsLight = 7;    // the dots' colours: light grey over two of the day's colours, else black
 constexpr uint8_t kDotsDark = 0;
 
 const void* offsetPointer(size_t bytes)
@@ -1098,7 +1110,9 @@ void ModernGround::setUniforms(const ModernCamera& camera, const scene::FrameSna
         return r < kMostReach ? r : kMostReach;
     };
     f.uniform4f(u_.reach, capped(0), capped(2), capped(4), meshReach_);
-    f.uniform4f(u_.meshes, m * 4000.0f, m * 5000.0f, m * 1750.0f, (flags & kFlagMeshesFar) != 0 ? 1.0f : 0.0f);
+    const float farSet = (flags & kFlagMeshesFar) != 0 ? 1.0f : 0.0f;
+    f.uniform4f(u_.meshes, smooth ? kMeshNearMost : m * kMeshNear, m * kMeshNearMost,
+                smooth ? kMeshFarStep : m * kMeshFarStep, farSet);
     f.uniform4f(u_.flags, smooth ? 1.0f : 0.0f, (flags & kFlagPoints) != 0 ? 1.0f : 0.0f,
                 (flags & kFlagStyleOneDots) != 0 ? 1.0f : 0.0f, 1.0f);
     std::array<float, data::kGroundStyles> drawn{};
@@ -1110,17 +1124,6 @@ void ModernGround::setUniforms(const ModernCamera& camera, const scene::FrameSna
                        : 0.0f;
     }
     f.uniform1fv(u_.styleDrawn, static_cast<GLsizei>(drawn.size()), drawn.data());
-    std::array<float, 27> far{};
-    for (size_t s = 0; s < 9; ++s)
-    {
-        const data::MeshStyleRecord& style = tables_.meshStyles[s];
-        far[3 * s] = static_cast<float>((style.colour + data::kGameColourBase) & 0xFF);
-        far[3 * s + 1] = static_cast<float>((style.colour2 + data::kGameColourBase) & 0xFF);
-        far[3 * s + 2] = style.pattern >= 0 && static_cast<size_t>(style.pattern) < data::kFillPatterns
-                             ? static_cast<float>(style.pattern)
-                             : kStyleSolid;
-    }
-    f.uniform3fv(u_.farStyles, 9, far.data());
     std::array<float, 4 * 18> rows{};
     std::array<float, 18> share{};
     for (size_t p = 0; p < 18; ++p)
@@ -1140,6 +1143,32 @@ void ModernGround::setUniforms(const ModernCamera& camera, const scene::FrameSna
     }
     f.uniform4fv(u_.patternRows, 18, rows.data());
     f.uniform1fv(u_.patternShare, 18, share.data());
+
+    // The meshes' far styles: their colours and pattern, or (smooth) the colour these are seen as.
+    std::array<float, 3 * kMeshFarStyles> far{};
+    for (size_t s = 0; s < kMeshFarStyles; ++s)
+    {
+        const data::MeshStyleRecord& style = tables_.meshStyles[s];
+        const int32_t a = (style.colour + data::kGameColourBase) & 0xFF;
+        const int32_t b = (style.colour2 + data::kGameColourBase) & 0xFF;
+        const size_t pattern = style.pattern >= 0 && static_cast<size_t>(style.pattern) < data::kFillPatterns
+                                   ? static_cast<size_t>(style.pattern)
+                                   : size_t{kStyleSolid};
+        if (smooth)
+        {
+            const data::Rgb& set = snapshot.palette[static_cast<size_t>(a)];
+            const data::Rgb& clear = snapshot.palette[static_cast<size_t>(b)];
+            const auto seen = [&](uint8_t x, uint8_t y) { return (y + (x - y) * share[pattern]) / 255.0f; };
+            far[3 * s] = seen(set.r, clear.r);
+            far[3 * s + 1] = seen(set.g, clear.g);
+            far[3 * s + 2] = seen(set.b, clear.b);
+            continue;
+        }
+        far[3 * s] = static_cast<float>(a);
+        far[3 * s + 1] = static_cast<float>(b);
+        far[3 * s + 2] = static_cast<float>(pattern);
+    }
+    f.uniform3fv(u_.farStyles, static_cast<GLsizei>(kMeshFarStyles), far.data());
 
     // The meshes' shades: the palette from the lowest of the near styles' colours.
     int32_t base = 255;

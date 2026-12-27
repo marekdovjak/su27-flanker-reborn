@@ -253,7 +253,7 @@ flown_same() {
 # The script of ctest's app-window-touch.
 check_touch() {
     local game=${1:?the game\'s folder} out=${2:-$work/check}
-    flown_start touch T_FTOFF.MIS --display-clock 60 --frames 420 --touch on --mouse "touch@2=throttle/0/-450+6,touch@10=menu,touch@13=time,touch@16=time,touch@19=menu,touch@110=stick/0/60+60,touch@180=gear,touch@200=head/150/0+4,touch@210=view,touch@225=view,touch@240=menu,touch@244=picture,touch@250=picture,touch@256=picture,touch@330=stick/40/20+40,touch@340=fire+3,touch@350=rudder/60/0+10"
+    flown_start touch T_FTOFF.MIS --display-clock 60 --frames 420 --touch on --mouse "touch@2=throttle/0/-450+6,touch@10=menu,touch@13=time,touch@16=time,touch@19=menu,touch@110=stick/0/88+60,touch@180=gear,touch@200=head/150/0+4,touch@210=view,touch@225=view,touch@240=menu,touch@244=picture,touch@250=picture,touch@256=picture,touch@330=stick/59/29+40,touch@340=fire+3,touch@350=rudder/60/0+10"
     flown_same touch T_FTOFF.MIS "$game" "$out"
 }
 
