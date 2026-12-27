@@ -151,7 +151,8 @@ application for the iPad and the iPhone.
    `~/reborn-check/` on the Mac, the game only when it changed: the Mac is Marek's own machine, and the files never leave it.
 
 For its screen: the tests that open a window need somebody signed in there, the Mac awake and its screen unlocked: behind
-a locked screen no window is drawn, a flight in one stands still and its test ends at its time limit.
+a locked screen no window is drawn, a flight in one stands still and its test ends at its time limit. The check asks
+(`ioreg`, `IOConsoleLocked`), leaves these tests out behind a locked screen and says so under its line of the table.
 
 For the iPad and the iPhone: Xcode with iOS's SDK, the device paired with it and in its developer mode; for a device, a
 development certificate in the keychain and a profile that names the device, made and downloaded by the account's owner

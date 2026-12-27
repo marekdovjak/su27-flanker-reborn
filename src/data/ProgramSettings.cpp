@@ -152,7 +152,7 @@ bool ProgramSettings::setCallsign(std::string_view name)
         return false;
     }
     callsign = {};
-    for (size_t i = 0; i < name.size(); ++i)
+    for (size_t i = 0; i < name.size() && i + 1 < callsign.size(); ++i) // no longer than that: isCallsign
     {
         callsign[i] = name[i];
     }

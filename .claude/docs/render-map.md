@@ -63,8 +63,8 @@ drawn off the window), from the whole theatre to one airfield: 1.2 to 2.7 ms at 
 - **The light** is the ground's (north-west), the colours the game's at noon in the smooth look's shades. A pattern of
   two colours is their mix, one with clear bits is seen through by its share.
 - **A piece** is one mesh of the model in one of three lists (whole faces, faces seen through, lines) with its size from
-  above. One smaller than two pixels is left out, one of up to four comes in by degrees. That is why the trees of a wood
-  are pieces of their own: far away only the wood's ground is left.
+  above, half its height counted too. One smaller than two pixels is left out, one of up to four comes in by degrees.
+  That is why the trees of a wood are pieces of their own: far away only the wood's ground is left.
 - **A cell is one mesh**, made when it comes into view, the pieces from the largest to the smallest, so that a picture
   draws the start of each list and nothing is sorted. A picture makes only a part of the new cells, those next to the
   middle first (`draw` then says that more is to come, and the editor asks for another picture); a script's `shot` makes

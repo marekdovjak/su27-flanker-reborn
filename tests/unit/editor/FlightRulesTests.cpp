@@ -119,8 +119,8 @@ TEST_CASE("editor (game): the flights' rules change nothing in the game's missio
         CHECK(rules.loadOf(type, flight.record.task, flight.load) != nullptr);
         data::WaypointRecord point = flight.route[0];
         rules.holdPoint(type, point);
-        CHECK(point.y == flight.route[0].y);
-        CHECK(point.speed == flight.route[0].speed);
+        CHECK(point.y == int32_t{flight.route[0].y});
+        CHECK(point.speed == int32_t{flight.route[0].speed});
         for (uint8_t task = 1; task < 14; ++task)
         {
             CHECK((!rules.canTask(type, task) || rules.usualLoad(type, task) != nullptr));

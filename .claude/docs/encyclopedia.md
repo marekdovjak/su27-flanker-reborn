@@ -58,8 +58,8 @@ has a face to look at.
   aircraft carries, buildings. By `SU27.EXE`'s part byte; what the original does not show by a table of kinds
   (`kOthers`), the rest are buildings.
 - **One line for one thing**: kinds of the same title or the same name in a group are versions of it ("x 29" of the
-  Su-27, one for each paint of the regiment), gone through by − and +. A version without a text of its own has the
-  thing's.
+  Su-27: itself, the display one twice and the regiment's 26 paints), gone through by − and +. A version without a text
+  of its own has the thing's.
 - **Without `SU27.EXE`** what has a text is in one group, OBJECTS.
 - By the title, A to Z in any case of letters. The search goes through every group, the versions' names too.
 
@@ -71,8 +71,8 @@ and draws none.
 
 - **Turned** by a drag over the middle: what is near goes with the pointer. Nearer and farther: the wheel, two fingers,
   − and +. The keys: Enter takes the model in hand, then the arrows turn it and Page Up and Page Down go nearer and
-  farther, Escape lets it go; so the arrows still go between the elements. A gamepad: the right stick turns it, the
-  triggers go nearer and farther, at once. No numpad and no F key.
+  farther, Enter or Escape lets it go; so the arrows still go between the elements. A gamepad: the right stick turns it,
+  the triggers go nearer and farther, at once. No numpad and no F key.
 - RESET gives the first look, which another object has too; another version keeps the look.
 - **From the editor** (`Menu::openEncyclopedia`): at that object, in its group, and the way back is EDITOR (also Escape):
   the editor stays open under it, so the same thing is selected and the map where it was; the work not saved is
@@ -83,8 +83,8 @@ and draws none.
 
 ## The picture
 
-`ModelPicture` draws one kind with the modern renderer's `ObjectPainter` and `ObjectScene` (`render-modern.md`), used as
-they are: the finest level of detail, the parts as they stand at rest, no shadow, no ground.
+`ModelPicture` draws one kind with the modern renderer's `ModernObjects` and `ObjectPainter` (`render-modern.md`), used
+as they are: the finest level of detail, the parts as they stand at rest, no shadow, no ground.
 
 - **Its place**: turned around the middle of the box its faces lie in. The sphere around that middle fits the room, so
   the whole of it is seen at every angle and its size does not change while it is turned. Nearer is a longer lens, not a

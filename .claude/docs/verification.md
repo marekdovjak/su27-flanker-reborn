@@ -1788,3 +1788,21 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
   those before and after them have not, and the cockpit's pictures are made again with each new palette
   (`render-modern.md` "Traps"). The same flight seen from outside (F2 before the pull), where no cockpit is drawn, has
   no picture over 9 ms in those steps. So no level of the graphics takes it away.
+- **M9 step 19, the menu, the encyclopedia and the editor** (2026-12-27, the notebook: Intel Iris Xe, GL 3.3 core;
+  Release of 0.4.1, nothing else compiling). Each page drawn 240 times in a row off the window, four samples a pixel,
+  1.5 pixels a point at 1920 x 1080 and 2 at 2732 x 2048, every picture to its end (`glFinish`), three runs, by a
+  measuring loop that is not in the program. In ms, the average of the best and the worst run / the highest 99th
+  percentile of the three:
+
+  | Page | CPU | whole, 1920 x 1080 | whole, 2732 x 2048 |
+  |---|---|---|---|
+  | the menu's first page over the living airfield | 1.7 to 2.0 / 3.3 | 7.8 to 9.0 / 14.7 | 10.3 to 10.5 / 18.0 |
+  | MISSIONS over the same | 1.8 to 2.0 / 6.0 | 8.1 to 11.4 / 13.5 | 12.6 to 12.9 / 19.6 |
+  | the encyclopedia, the Su-27 | 0.0 to 0.2 / 0.5 | 1.4 to 1.9 / 2.7 | 1.9 to 2.2 / 3.0 |
+  | the editor, the whole Crimea | 0.1 to 0.2 / 0.6 | 1.4 to 1.7 / 3.1 | 2.6 to 3.8 / 4.7 |
+  | the editor, an airfield near (3 m a point) | 0.1 to 0.2 / 2.1 | 0.8 to 1.2 / 1.9 | 2.0 to 3.0 / 5.0 |
+  | the editor, a town near (3 m a point) | 0.1 to 0.2 / 0.6 | 1.2 to 1.5 / 2.3 | 2.5 to 3.4 / 4.2 |
+  | the editor, the town at 12 m a point | 0.1 to 0.2 / 0.5 | 1.0 to 1.6 / 2.8 | 2.9 to 3.4 / 4.3 |
+
+  So the editor is no slower than `render-map.md` has it (1.2 to 2.7 and 2.4 to 4.7 ms) and the living menu costs the
+  processor what `menu.md` has (2 to 4 ms a picture, about 16 pictures a second). Not measured on the iPad.

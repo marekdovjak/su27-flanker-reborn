@@ -54,13 +54,15 @@ the elements and their letters (`ui.md`), the encyclopedia, whose page and list 
 
 ## The pages
 
-`Menu` builds the page of one input (`ui.md`) and says what the application is to do: nothing, fly an entry, quit. It
-opens no file and no window; a briefing it wants to show it asks for (`wantedBriefing`).
+`Menu` builds the page of one input (`ui.md`) and says what the application is to do (`MenuAction`): fly an entry, host
+or join a game, open the editor, delete a recording, choose the game's folder, quit. It opens no file and no window; a
+briefing it wants to show it asks for (`wantedBriefing`).
 
 - **The first page**: the green button leads straight into the aircraft and has the keys at once: CONTINUE with the
-  mission flown last, FIRST FLIGHT (`MISSION/T_FREEF.MIS`) when none was. Then MISSIONS, RECORDINGS, MISSION EDITOR, NETWORK GAME, ENCYCLOPEDIA, SETTINGS, and QUIT where a
-  program ends itself (not on the iPad and the iPhone). Escape does nothing here, so that nobody leaves the program by
-  one Escape too many. What is not built yet has no button. The buttons are as high as the window has room for.
+  mission flown last, FIRST FLIGHT (`MISSION/T_FREEF.MIS`) when none was. Then MISSIONS, RECORDINGS, MISSION EDITOR,
+  NETWORK GAME, ENCYCLOPEDIA, SETTINGS, and QUIT where a program ends itself (not on the iPad, the iPhone and Android).
+  Escape does nothing here, so that nobody leaves the program by one Escape too many. What is not built yet has no
+  button. The buttons are as high as the window has room for.
 - **The missions, the recordings**: the list at the left, the chosen one's briefing with FLY or PLAY at the right,
   above them whose files are shown and the search. NAME and TIME, pressed, are the order. Enter or a double press on
   a line flies it at once; Enter in the search goes into the list. A recording has its file's name as a second line,
@@ -90,7 +92,7 @@ opens no file and no window; a briefing it wants to show it asks for (`wantedBri
 ## The phone
 
 A touch screen lower than 500 points (`Menu::setArea`: `kPhoneHigh`) has the same pages laid out for it, nothing smaller
-than a finger or than 13 points of text:
+than a finger or than 13 points of text (with less than 760 x 405 points free, `kPhone`, all of it a little smaller):
 
 - **The first page**: the green button and below it the others two beside each other; the aircraft at the right.
 - **The encyclopedia**: the list alone, an object touched on a page of its own.
@@ -144,9 +146,10 @@ bytes in memory, which gives the common Su-27, and its side is 0 once it is load
   when the scene comes: the horizon at 0.539 of the window's height, the hills about as high at the same distance from
   the middle of the aircraft's room (`Menu::room`), both in shares of the height. Whoever moves the scene's camera or
   its place looks at `kHills` too. The
-  scene fades in over it once the ground around the aircraft is made (0.7 s after the loading). Its models are made at the first picture, 110 to 270 ms once.
+  scene fades in over it within 0.7 s, once the ground around the aircraft is made. Its models are made at the first
+  picture, 110 to 270 ms once.
 - **The time** is written into the mission's bytes in memory. When the scene's is more than 90 s off the device's, or
-  the mission nears its end, it is loaded again.
+  the mission has ended, it is loaded again; one that ended within a minute is not, the calm picture then.
 - **The place**: the view's axis slides into the room right of the first page's buttons (`CameraTarget::axis`), farther
   away where the room is narrow. Behind the buttons the picture is darkened from the left, on the other pages all over, so that
   between the panels nothing shines.
@@ -192,8 +195,8 @@ that cannot be written says why.
   page says in a few words what more of it costs.
 - **On a phone** the six rows of Graphics stand in two columns, each control under its name, so that nothing is
   scrolled; the button of the defaults lies in the row of the page's name on every page.
-- **What a device has not is not shown**: the full screen, the joystick and the game's folder on the iPad and the
-  iPhone, the touch controls elsewhere.
+- **What a device has not is not shown**: the full screen, the joystick and the game's folder on the iPad, the iPhone
+  and Android, the touch controls on a computer, `editor-map` on a phone.
 - **Back to the defaults** is the page's alone; the game's folder stays. They are the device's (`app.md` "The
   settings").
 - **The game's folder**: a chosen one is checked as at the start (`app.md` "The start") before it is kept; then the
@@ -205,14 +208,16 @@ that cannot be written says why.
 
 `runMenu` (`MenuWindow.cpp`): **one window** (`Display`) from the start to the end; a flight started from the menu draws
 into it (`runWindowFlight`'s `shared`) and gives it back, so nothing flashes between them and the full screen stays.
-What a flight made in the context it takes away however it ends; the menu's own painter stays. The window is opened
-anew only when `antialiasing` has changed, since a window's samples are its own for good. The files are found again before each opening (a flight
-may have made a recording), and after a recording is deleted, their lines read about 6 ms at a time between two pictures. A picture is drawn after an
-input, a change, while something moves (`Ui::moving`), and every half a second; else the loop sleeps.
+What a flight made in the context it takes away however it ends; the menu's own painter stays. The window is opened anew
+only when `antialiasing` has changed, since a window's samples are its own for good. The files are found again each time
+the menu comes back (a flight may have made a recording, the editor a mission), after a recording is deleted and after
+another folder of the game is chosen, their lines read about 6 ms at a time between two pictures. A picture is drawn
+after an input, a change, while something moves (`Ui::moving`), and every half a second; else the loop sleeps.
 
-One finger is the pointer, the others are not looked at. The gamepad: the directions and the left stick with a
-repeat, South presses, East goes back, the shoulders turn a list's page; a button still held from the flight presses
-nothing. The desktop's fullscreen follows the settings.
+One finger is the pointer; two are looked at only on the editor's map and the encyclopedia's model. The gamepad: the
+directions and the left stick with a repeat, South presses, East goes back, the shoulders turn a list's page; a button
+still held from the flight presses nothing. The desktop's fullscreen is the setting's at the start and when it is
+changed; Alt+Enter switches the window alone.
 
 **Recorded** (the setting `record`): the menu names the file (`trackPathFor`) and gives it to the flight as `--record`,
 so that it knows the recording afterwards; the file is the one the flight would have made by itself. The start's own
@@ -273,15 +278,21 @@ that ended without an error; another flight's start takes it away.
 
 ## Tests
 
-`menu: ...` in `reborn_unit_tests`: every page's actions, a recording deleted only after the question, the line kept, messages, the debriefing from each page that opens it and back, the graphics' levels and each of their numbers (also by the keys alone and with a weaker device's defaults), a network game hosted and joined, each page inside its window at six
-sizes and on two phones. `app-window-menu`: the live background's aircraft without a marking; the first flight, the same mission from the list and a track played, their traces the same
-byte for byte as from the command line, with the live background before and between them; CONTINUE at the next start; a mission gone before the start, gone while the
-menu is open, damaged; the encyclopedia opened, its object turned, the same picture after GL is made anew, and back; the debriefing after a mission and after a recording; with `record = on` a flight recorded, watched, one of two recordings deleted; settings changed on each page,
-the other lines of `reborn.ini` the same byte for byte, the next flight in the picture chosen, the defaults back.
+`menu: ...` in `reborn_unit_tests`: every page's actions, a recording deleted only after the question, the line kept,
+messages, the debriefing from each page that opens it and back, the graphics' levels and each of their numbers (also by
+the keys alone and with a weaker device's defaults), a network game hosted and joined, each page inside its window at six
+sizes and on two phones. `app-window-menu`: the live background's aircraft without a marking; the first
+flight, the same mission from the list and a track played, their traces the same byte for byte as from the command line,
+with the live background before and between them; CONTINUE at the next start; a mission gone before the start, gone
+while the menu is open, damaged; the encyclopedia opened, its object turned, the same picture after GL is made anew, and
+back; the debriefing after a mission and after a recording; with `record = on` a flight recorded, watched, one of two
+recordings deleted; settings changed on each page, a folder that is not the game refused, the
+other lines of `reborn.ini` the same byte for byte, the next flight in the picture chosen, the defaults back.
 
 `tools/android/app.sh check-menu`: the menu by a finger in Android's emulator (`build.md` "The application on Android").
 
 `app-window-network`: a network game from two menus, with its debriefing in both (`network.md` "Tests").
 
-`mission list: ...` in `reborn_unit_tests`, `missions' folders: ...` in `reborn_gl_tests`. With `REBORN_GAME_DIR` the
+`settings pages: ...` in `reborn_unit_tests`: each control of the settings. `mission list: ...` there too, `missions'
+folders: ...` in `reborn_gl_tests`. With `REBORN_GAME_DIR` the
 second also reads the game's own folder and prints how long the finding, the reading and one showing take.

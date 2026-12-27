@@ -1,5 +1,5 @@
 // The program that starts in its menu (.claude/docs/menu.md): the menu's window, the missions and recordings found and
-// read for it, each flight in a window of its own and the menu again after it.
+// read for it, each flight in the same window and the menu again after it.
 #pragma once
 
 #include "app/CommandLine.h"

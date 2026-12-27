@@ -143,7 +143,7 @@ struct LoadResult
     uint32_t targetMarks = 0;
     uint32_t mapHits = 0;
     uint32_t craters = 0;
-    uint32_t otherRecords = 0; // callsigns: read, not applied yet
+    uint32_t otherRecords = 0; // callsigns: the player's name in a network game's recording, else only read
     uint32_t cloudLayers = 0;
 };
 
