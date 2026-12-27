@@ -38,6 +38,7 @@ add_executable(reborn_unit_tests
   unit/data/MissionWriterTests.cpp
   unit/data/TrackWriterTests.cpp
   unit/data/MissionSummaryTests.cpp
+  unit/data/SharedFileTests.cpp
   unit/data/DebriefingSummaryTests.cpp
   unit/data/DebriefingSummaryGameTests.cpp
   unit/data/MissionGameTests.cpp
@@ -127,6 +128,7 @@ add_executable(reborn_unit_tests
   unit/scene/GroundMeshesGameTests.cpp
   unit/net/TransportTests.cpp
   unit/net/GameSearchTests.cpp
+  unit/net/SharingTests.cpp
   unit/net/SessionGameTests.cpp
   unit/net/NonsenseGameTests.cpp
   unit/audio/AudioTests.cpp

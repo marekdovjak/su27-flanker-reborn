@@ -191,6 +191,7 @@ bool Transport::takeFrom(uint8_t player, const PacketHead& head, std::span<const
     case PacketKind::Join:
     case PacketKind::WhoHosts:
     case PacketKind::Hosted:
+    case PacketKind::Share:
         break;
     }
     return false;

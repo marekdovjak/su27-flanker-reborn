@@ -9,7 +9,6 @@ namespace
 {
 // Before what a question and an answer say; the number after it is of their form.
 constexpr std::array<uint8_t, 7> kMark{'R', 'E', 'B', 'O', 'R', 'N', 1};
-constexpr size_t kHostsOfNetwork = 254; // 1 to 254: 0 and 255 are no computer's
 constexpr int kAnswersAtOnce = 64;
 constexpr uint8_t kAgainst = 1; // of the answer's flags
 
@@ -117,26 +116,10 @@ void GameSearch::begin(Datagrams& datagrams, std::span<const std::array<uint8_t,
     datagrams_ = &datagrams;
     token_ = token;
     also_ = also;
-    networkCount_ = 0;
     count_ = 0;
     next_ = 0;
     roundAt_ = nowMs;
-    for (const bool loopback : {false, true})
-    {
-        for (const std::array<uint8_t, 4>& ip : own)
-        {
-            const std::array<uint8_t, 3> network{ip[0], ip[1], ip[2]};
-            bool known = (ip[0] == 127) != loopback || networkCount_ == kNetworks || (loopback && networkCount_ != 0);
-            for (size_t i = 0; i < networkCount_ && !known; ++i)
-            {
-                known = networks_[i] == network;
-            }
-            if (!known)
-            {
-                networks_[networkCount_++] = network;
-            }
-        }
-    }
+    near_.set(own);
 }
 
 void GameSearch::end()
@@ -175,7 +158,7 @@ bool GameSearch::look(uint32_t nowMs)
     }
     changed = forget(nowMs) || changed;
 
-    const size_t questions = 1 + networkCount_ * kHostsOfNetwork;
+    const size_t questions = 1 + near_.size();
     if (next_ == questions && nowMs - roundAt_ >= kRoundEvery)
     {
         next_ = 0;
@@ -191,9 +174,7 @@ bool GameSearch::look(uint32_t nowMs)
             }
             continue;
         }
-        const std::array<uint8_t, 3>& network = networks_[(next_ - 1) / kHostsOfNetwork];
-        const uint8_t computer = static_cast<uint8_t>((next_ - 1) % kHostsOfNetwork + 1);
-        ask({{network[0], network[1], network[2], computer}, kPort});
+        ask({near_.at(next_ - 1), kPort});
     }
     return changed;
 }

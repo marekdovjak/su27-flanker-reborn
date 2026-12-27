@@ -125,15 +125,7 @@ then the last line's.
 - **A Visual Studio solution for Symbian** (Marek's idea, 2026-12-26; low priority as all of Symbian), its own as
   Android's (`android-plan.md` step 11). `../symbian-vs-devkit` builds with GCC 14.2 on Windows and debugs by F5 on the
   E7 and the 808 through CODA (its readme; in EKA2L1 without single step). To find out: whether the player builds with it.
-- **Sharing missions and recordings** (Marek's idea, 2026-12-26: more important than the modern picture's extras; when
-  its turn comes). Proposed to Marek the same day, confirmed and begun 2026-12-27: one button SHARE at a
-  mission and at a recording (small files: a mission a few kB, the game's largest recording 1 MB), the same everywhere.
-  1. **At home, to a device found on the network** with the game's menu open, as the network games are found
-     (`network.md` "Finding a game"); the other one is asked "Keep it?" first. The first step: AirDrop does not reach
-     from Windows to an iPad.
-  2. **To anybody**: the system's own sharing. Windows' share window (a desktop program opens it through
-     `IDataTransferManagerInterop`), the share sheet on the iPad, the iPhone and the Mac, Android's.
-  3. **Received as a file**: dropped onto the window (Windows, the Mac), opened with the game (the iPad, the iPhone).
-  A file received is only data: read by the checks every mission goes through, never written over one of the same name.
-  Not to be shared: the game's own files.
+- **Sharing missions and recordings** (Marek's idea, 2026-12-26: more important than the modern picture's extras;
+  confirmed and begun 2026-12-27): one button SHARE at a mission and at a recording, the same everywhere, in three parts:
+  at home over the network, by the system's own sharing, received as a file. The plan: `sharing-plan.md`.
 - The fixes of the original's simulation bugs as options; videos; help.
