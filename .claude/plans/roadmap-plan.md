@@ -126,7 +126,7 @@ then the last line's.
   Android's (`android-plan.md` step 11). `../symbian-vs-devkit` builds with GCC 14.2 on Windows and debugs by F5 on the
   E7 and the 808 through CODA (its readme; in EKA2L1 without single step). To find out: whether the player builds with it.
 - **Sharing missions and recordings** (Marek's idea, 2026-12-26: more important than the modern picture's extras; when
-  its turn comes, not now). Proposed to Marek the same day, to be confirmed by them when it begins: one button SHARE at a
+  its turn comes). Proposed to Marek the same day, confirmed and begun 2026-12-27: one button SHARE at a
   mission and at a recording (small files: a mission a few kB, the game's largest recording 1 MB), the same everywhere.
   1. **At home, to a device found on the network** with the game's menu open, as the network games are found
      (`network.md` "Finding a game"); the other one is asked "Keep it?" first. The first step: AirDrop does not reach
