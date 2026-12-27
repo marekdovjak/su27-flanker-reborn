@@ -353,7 +353,8 @@ aircraft's path is the recorded one only nearly; with the frames at the same tim
 
 What the systems do:
 
-- **The Windows firewall** asks once for each program file, when it first opens the port. Without a yes for the
+- **The Windows firewall** asks once for each program file, when it first opens a port: with the setting `sharing` on that
+  is the first menu (`sharing.md`), else the first game hosted. Without a yes for the
   network's kind (a home Wi-Fi is often "public" for Windows) nobody should be able to join a host there (**guess**).
 - **A Mac whose screen is off** flies no window, so a host there stops and the others lose it: macOS lets no picture
   through then (**verified**, a flight alone too). While the program runs, SDL's default keeps the screen on.

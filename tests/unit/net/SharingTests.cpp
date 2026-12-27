@@ -518,6 +518,28 @@ TEST_CASE("sharing: one question at a time, and not without an end")
     CHECK(home->got(1) == Getting::Asked);
 }
 
+TEST_CASE("sharing: a device that takes nothing is not found nor asked, and gives as any other")
+{
+    Owned<Home> home;
+    home->devices[0].setTakes(false);
+    home->devices[0].lookFor(77, home->network.now);
+    home->devices[1].lookFor(78, home->network.now);
+    home->run(400);
+    REQUIRE(home->devices[1].devices().size() == 1);
+    CHECK(home->devices[1].devices()[0].name.view() == "Android tablet");
+    CHECK(home->devices[0].devices().size() == 2);
+    REQUIRE(home->offer(1, 0, 5000, 1)); // by one who knows its address all the same
+    home->run(100);
+    CHECK(home->got(0) == Getting::Nothing);
+    CHECK(home->gaveEnd(1) == ShareEnd::No);
+    REQUIRE(home->offer(0, 1, 5000, 2));
+    home->run(100);
+    CHECK(home->got(1) == Getting::Asked);
+    home->devices[0].setTakes(true);
+    home->run(4000);
+    CHECK(home->devices[1].devices().size() == 2);
+}
+
 TEST_CASE("sharing: a yes lets the next ones ask")
 {
     Owned<Home> home;

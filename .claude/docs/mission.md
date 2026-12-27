@@ -34,8 +34,8 @@ packets (`network.md` "A recorded network game"), the trace (`trace.md`), the re
 - `src/data/MissionWriter.h`, `src/data/MissionWriter.cpp` — a mission written ("Writing a mission").
 - `tests/unit/data/MissionWriterTests.cpp` — every record written and read back, the limits, the texts; every platform.
 - `tests/unit/data/TrackWriterTests.cpp` — the writer's head and every kind of step record read back; every platform.
-- `tests/unit/data/MissionSummaryTests.cpp` — a file's line and the texts, on files written by the test; every
-  platform.
+- `tests/unit/data/MissionSummaryTests.cpp`, `tests/unit/data/MissionSample.h` — a file's line and the texts, on files
+  written by the test (the header, which other tests use too); every platform.
 - `tests/unit/data/MissionTests.cpp` — files written by the test, whole and damaged; every platform.
 - `tests/unit/data/MissionGameTests.cpp` — the game's own files and the reference tracks (the desktop, with the game).
 

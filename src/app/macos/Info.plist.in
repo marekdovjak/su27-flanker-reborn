@@ -53,6 +53,6 @@
 	<string>To read your copy of Su-27 Flanker from the folder you chose. Its files are only read.</string>
 	<!-- Asked by the system when a network game is hosted or joined. -->
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>To fly a mission with other players on your home network.</string>
+	<string>To fly a mission with other players on your home network, and to give each other missions and recordings.</string>
 </dict>
 </plist>

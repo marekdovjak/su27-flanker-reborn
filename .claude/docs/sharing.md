@@ -6,9 +6,8 @@ A mission or a recording of the player's own given to somebody else. At home it 
 menu is open: the page SHARE lists the devices found, a press offers the file, the person there says KEEP IT or NO, and
 what is kept is among their own files at once. This program's own: the original has nothing like it.
 
-State: the packets and the course are built and tested over a network the test makes. **Planned**: what is kept
-written into a folder, the pages, two programs on one computer; then the system's own sharing and a file received from
-the system (`.claude/plans/sharing-plan.md`).
+State: the way at home is built and tested with two programs on one computer; on real devices not yet. **Planned**: the
+system's own sharing and a file received from the system (`.claude/plans/sharing-plan.md`).
 
 ## Scope
 
@@ -22,7 +21,12 @@ comes is checked, named and kept. Does not own: the network game and its packets
 - `src/net/SharingPackets.h`, `src/net/SharingPackets.cpp` — the packets written and read.
 - `src/net/NearAddresses.h`, `src/net/NearAddresses.cpp` — the addresses of the same networks (`GameSearch`'s too).
 - `src/data/SharedFile.h`, `src/data/SharedFile.cpp` — the largest size, the safe name, how a sharing can end.
-- `tests/unit/net/SharingTests.cpp`, `tests/unit/data/SharedFileTests.cpp` — the tests ("Tests").
+- `src/app/KeptFiles.h`, `src/app/KeptFiles.cpp` — a file from outside checked and written among the player's own; a
+  copy of the game's own found.
+- `src/app/FileSharing.h`, `src/app/FileSharing.cpp` — the course with a socket, the page and the question fed.
+- `src/menu/SharePage.h`, `src/menu/SharePage.cpp` — the page SHARE and the question over any page.
+- `tests/unit/net/SharingTests.cpp`, `tests/unit/data/SharedFileTests.cpp`, `tests/gl/KeptFilesTests.cpp`,
+  `tests/tools/ShareFlights.cmake` — the tests ("Tests").
 
 ## What is shared
 
@@ -41,8 +45,15 @@ Its name in the others' lists and in the question: the player's callsign when on
 ("Windows PC", "iPad", ...). Never the computer's name, the account's name or a path. A file goes under its own name
 without its folders, with its mission's title.
 
-A device can be found while its menu is open. In a flight, in the mission editor and after the program ended its socket is
-closed, so nobody is asked there.
+A device can be found while its menu is open (`FileSharing::look`). In a flight, in the mission editor and after the
+program ended its socket is closed, so nobody is found or asked there; who was in the middle of a sharing with it is told. The same
+holds with the setting `sharing` off (`app.md` "The settings"), but for the page SHARE: a file can be given from there,
+which needs a socket too. It is a setting because a system's firewall may ask about the program as soon as the menu is
+open, and because not everybody wants to be asked. A script's menu (`--menu-script`) takes part only with
+`--net-address`.
+
+The socket is opened anew when the window was not seen for a while (a phone takes it from a program in the background)
+and when the device's own addresses are others (another Wi-Fi).
 
 ## The packets
 
@@ -86,14 +97,35 @@ out of its range is as one that never came.
 
 - Only addresses of the device's own networks are heard, and only the address that offered a file changes its course.
 - **Nothing is written before the yes**, and until then a packet holds no memory here but the offer's few words.
-- **One question at a time**; another device's offer meanwhile is answered "busy". After three questions in a row
+- **One question at a time**; another device's offer meanwhile is answered "busy". What came of a file is read before
+  the next question is shown: the one who gives the next file waits. After three questions in a row
   without a yes nobody is asked for 5 minutes, and the device is not found meanwhile.
 - The room for the file is taken only after the yes, of the size the person saw. A piece is taken once, only
   when it lies in the file and has its exact length.
 - Nothing is encrypted: who listens on the home network can read a mission sent there.
 
+## The pages
+
+- **SHARE** stands at a mission and at a recording of the player's own (`menu.md` "The pages"). The file is read when it is
+  pressed; what cannot be shared says why and no page opens: damaged, too large, a copy of the game's own.
+- **The page** (`SharePage`): the file, the devices found with their addresses, a press offers it. Below them how it
+  goes: waiting for a yes, how much is there, with CANCEL; then what came of it, and the devices can be pressed again.
+  "No network" when the device has none. Leaving the page gives the file up.
+- **The question** (`ShareQuestion`) lies over whatever page of the menu is shown: who, the address, the title, the
+  name it would get, the size; KEEP IT or NO. The keys are on NO and Escape is a no. Its buttons work only a moment
+  after it came (`kHeldBack`), so a press meant for the page below answers nothing.
+- **After it**: how much is there, with STOP; then "It is yours" with the name it has and SHOW IT, which opens the list on
+  it, or why there is nothing.
+
 ## What is kept
 
+`keepFile` (`src/app/KeptFiles.h`), the one way in for every way a file can come:
+
+- **The content** is read first by the check of every mission and recording (`MissionSummary::sound`); one that is
+  damaged is not written.
+- **The place**: `missions` or `tracks` of the user's folder. A name taken gets a number: `NAME-2.MIS`, then the next
+  one free. Written under another name first, then given its own only when nothing has it: whole or not at all, never
+  over another file. The list has it at once.
 - **The name** (`safeFileName`): of the sent name's last part the plain letters, digits, spaces and `-_()'`, any other
   sign an `_`; no folder, no name Windows keeps for itself (`CON`, `COM1`), at most 48 letters, `SHARED` when nothing is
   left; the extension by the kind, whatever was sent.
@@ -105,3 +137,12 @@ out of its range is as one that never came.
   forged, cut; no, no answer, given up, stopped; either side gone at each point; one question at a time and the quiet
   after three; too large, empty; another network; the network game's transport passes such packets over.
 - `tests/unit/data/SharedFileTests.cpp` (every platform): the names.
+- `menu: ...` in `reborn_unit_tests` (every platform): where SHARE is and is not, the page and the question by the mouse,
+  the keys and fingers, at every window's and phone's size.
+- `tests/gl/KeptFilesTests.cpp` (in `reborn_gl_tests`): the free name, nothing written over, a file that is no mission,
+  a folder that cannot be written, a copy of the game's own.
+- `app-window-share-kept`, `app-window-share-refused` (`tests/tools/ShareFlights.cmake`): two programs in their menus, each
+  at a loopback address of its own. The first: a mission from the editor and a recording there, the recording back, each
+  the same byte for byte, found in the list, flown and played, a name that is taken. The second: a no, cancelled, either
+  side stopping and ending in the middle, a file of 14 MB, a copy of the game's own, a damaged one. Not on the Mac: its
+  loopback has one address.

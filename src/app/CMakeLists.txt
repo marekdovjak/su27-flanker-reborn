@@ -47,6 +47,8 @@ target_sources(reborn PRIVATE
   NetGame.h NetGame.cpp
   NetSocket.h NetSocket.cpp
   GameFinder.h GameFinder.cpp
+  KeptFiles.h KeptFiles.cpp
+  FileSharing.h FileSharing.cpp
   FlightNotice.h FlightNotice.cpp
   LastHost.h LastHost.cpp
   StartPlan.h StartPlan.cpp

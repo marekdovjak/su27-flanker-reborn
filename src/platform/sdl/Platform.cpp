@@ -565,6 +565,21 @@ bool touchDevice()
 #endif
 }
 
+const char* deviceKind()
+{
+#if defined(SDL_PLATFORM_IOS)
+    return SDL_IsTablet() ? "iPad" : "iPhone";
+#elif defined(SDL_PLATFORM_ANDROID)
+    return SDL_IsTablet() ? "Android tablet" : "Android phone";
+#elif defined(SDL_PLATFORM_WINDOWS)
+    return "Windows PC";
+#elif defined(SDL_PLATFORM_MACOS)
+    return "Mac";
+#else
+    return "Linux PC";
+#endif
+}
+
 bool Window::open(const WindowSettings& settings)
 {
     close();

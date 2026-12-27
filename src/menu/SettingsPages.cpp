@@ -26,7 +26,7 @@ constexpr std::array<std::string_view, 6> kGraphicsNames{"ground-distance", "obj
 constexpr std::array<std::string_view, 2> kSoundNames{"sound", "sound-volume"};
 constexpr std::array<std::string_view, 5> kControlsNames{"touch", "gamepad", "joystick", "joystick-invert",
                                                          "outside-mouse"};
-constexpr std::array<std::string_view, 3> kGameNames{"callsign", "record", "editor-map"};
+constexpr std::array<std::string_view, 4> kGameNames{"callsign", "record", "sharing", "editor-map"};
 } // namespace
 
 void SettingsPages::setSettings(const data::ProgramSettings& settings)
@@ -243,6 +243,7 @@ void SettingsPages::defaults()
     case Tab::Game:
         settings_.callsign = usual.callsign;
         settings_.record = usual.record;
+        settings_.sharing = usual.sharing;
         settings_.mapPerspective = usual.mapPerspective;
         callsignLength_ = 0;
         names = kGameNames;
@@ -443,7 +444,7 @@ bool SettingsPages::game(ui::Ui& ui, const SettingsFacts& facts, std::string_vie
     const std::string_view typed{callsign_.data(), callsignLength_};
     const bool good = typed.empty() || data::isCallsign(typed);
     const Box name = row(
-        ui, "Callsign", good ? "your name in a network game" : "Plain letters only: no diacritics, no space at an end");
+        ui, "Callsign", good ? "your name for other players" : "Plain letters only: no diacritics, no space at an end");
     if (ui.field("callsign", name, callsign_, callsignLength_, "the game's"))
     {
         const std::string_view now{callsign_.data(), callsignLength_};
@@ -460,6 +461,11 @@ bool SettingsPages::game(ui::Ui& ui, const SettingsFacts& facts, std::string_vie
     if (ui.toggle("record", row(ui, "Record each flight", "to watch it again in RECORDINGS", 160.0f), settings_.record))
     {
         changed("record");
+    }
+    if (ui.toggle("sharing", row(ui, "Take shared missions", "others at home may send you one; you are asked", 160.0f),
+                  settings_.sharing))
+    {
+        changed("sharing");
     }
     if (facts.editor && !phone_)
     {

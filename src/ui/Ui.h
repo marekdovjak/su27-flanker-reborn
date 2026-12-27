@@ -127,6 +127,11 @@ public:
 
     void begin(const Input& input, uint64_t milliseconds);
     void end();
+    // The time of this pass, in ms, as begin() got it.
+    uint64_t now() const
+    {
+        return now_;
+    }
     // Something moves by itself: build and draw again at the next picture.
     bool moving() const
     {

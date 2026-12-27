@@ -8,7 +8,8 @@ own sharing, received as a file. What is still to do and how each step is checke
 ## Status
 _Last updated: 2026-12-27_
 
-- **Part 1**: step 1 done 2026-12-27, the packets and the course, tested over a made network.
+- **Part 1**: steps 1 to 4 done 2026-12-27: two programs on one computer share missions and recordings both ways. Step 5,
+  by hands on real devices, is Marek's.
 - **Parts 2 and 3**: not begun, each a session of its own.
 
 ## Decided
@@ -29,7 +30,7 @@ _Last updated: 2026-12-27_
 3. **The pages** (`menu`): SHARE at both lists, the devices, how it goes; the question and what came of it, by the
    mouse, fingers, keys and a gamepad. *Check*: the menu's unit tests at each window's and phone's size; pictures.
 4. **Two programs on one computer**: a mission and a recording each way, the same byte for byte, in the list, flown and
-   played; refused, given up, asked twice. *Check*: a test of its own (`app-window-share`).
+   played; refused, given up, asked twice. *Check*: tests of their own (`app-window-share-*`).
 5. **By hands on real devices** (Marek): a computer, the tablet, the iPad and the iPhone, each way; the system's
    questions at the first time.
 

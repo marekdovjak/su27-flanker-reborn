@@ -136,6 +136,9 @@ GlContext nativeContext();
 
 // Whether this platform's own device is flown by fingers: the iPad and the iPhone (and Android's).
 bool touchDevice();
+// What this device is, in words for another person: "Windows PC", "Mac", "iPad", "iPhone", "Android tablet", ...; never
+// its own name.
+const char* deviceKind();
 
 // What the system keeps for itself at the window's edges (the home indicator, the camera's notch), in pixels.
 struct WindowEdges

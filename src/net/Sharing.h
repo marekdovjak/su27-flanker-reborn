@@ -94,6 +94,12 @@ public:
         name_.set(name);
     }
 
+    // Whether others find this device and may ask it (true at the start); it can look for them and give either way.
+    void setTakes(bool takes)
+    {
+        takes_ = takes;
+    }
+
     // Looks for the others from now on (`token`: the questions' number by chance), or no more.
     void lookFor(uint32_t token, uint32_t nowMs);
     void lookNoMore();
@@ -210,6 +216,7 @@ private:
     std::array<Finished, 8> finished_{}; // what is answered to an offer that comes again, or late
     size_t finishedNext_ = 0;
     uint32_t unwanted_ = 0;
+    bool takes_ = true;
     bool quiet_ = false;
     uint32_t quietFrom_ = 0;
 };

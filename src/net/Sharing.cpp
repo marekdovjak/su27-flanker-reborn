@@ -339,7 +339,7 @@ void Sharing::endGiving(ShareEnd end)
 bool Sharing::isQuiet(uint32_t nowMs)
 {
     quiet_ = quiet_ && nowMs - quietFrom_ < kQuiet;
-    return quiet_;
+    return quiet_ || !takes_;
 }
 
 void Sharing::remember(const Address& from, uint64_t share, ShareEnd end)

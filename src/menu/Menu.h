@@ -9,6 +9,7 @@
 #include "menu/EncyclopediaPage.h"
 #include "menu/MissionList.h"
 #include "menu/SettingsPages.h"
+#include "menu/SharePage.h"
 #include "menu/Words.h"
 #include "ui/Ui.h"
 
@@ -57,6 +58,7 @@ enum class MenuPage : uint8_t
     After,      // a mission was flown or a recording played: once more, or back
     Debriefing, // what happened in that flight
     Encyclopedia,
+    Share, // a mission or a recording given to another device
 };
 
 // What the page asks the application to do.
@@ -73,11 +75,14 @@ struct MenuAction
         EditCopy,   // a copy of the entry in it
         FlyEdited,  // the editor's mission once more
         Delete,     // the player's own recording deleted; he was asked
+        Share,      // the player's own entry read, for its page (openShare)
+        Sharing,    // `ask`, of the page SHARE or of the question about a file that comes
         ChooseGame, // another folder of the game
         Quit,
     };
     What what = What::Nothing;
     size_t entry = 0; // of the list
+    ShareAsk ask = ShareAsk::Nothing;
 };
 
 // Whether the text is an address: four numbers up to 255, with or without a port.
@@ -185,6 +190,22 @@ public:
         encyclopedia_.turn(across, down, times);
     }
 
+    // The page SHARE with the entry's file, back from it where it was opened; what the application tells it.
+    void openShare(const ShareFile& file);
+    SharePage& sharePage()
+    {
+        return share_;
+    }
+    const SharePage& sharePage() const
+    {
+        return share_;
+    }
+    // The question about a file that comes, over any page; under a message until that is read.
+    ShareQuestion& shareQuestion()
+    {
+        return question_;
+    }
+
     // The settings as the file has them, and what the player changes of them.
     SettingsPages& settings()
     {
@@ -263,6 +284,10 @@ private:
     MenuAction debriefingPage(ui::Ui& ui);
     MenuAction settingsPage(ui::Ui& ui);
     MenuAction encyclopediaPage(ui::Ui& ui);
+    MenuAction sharePage(ui::Ui& ui);
+    MenuAction shareQuestion(ui::Ui& ui);
+    // The player's own file in its list, whatever that showed.
+    void showOwn(std::string_view path);
     // The message or the question; the action when it is answered so.
     MenuAction message(ui::Ui& ui);
     void askToDelete(size_t entry);
@@ -288,7 +313,11 @@ private:
     const Encyclopedia* book_ = nullptr;
     Words<200> bookProblem_;
     EncyclopediaPage encyclopedia_;
-    bool toEditor_ = false;       // the encyclopedia was opened from the editor
+    bool toEditor_ = false; // the encyclopedia was opened from the editor
+    SharePage share_;
+    ShareQuestion question_;
+    MenuPage shareFrom_ = MenuPage::Missions;
+    bool shareFromAlone_ = false; // on a phone: from the entry's own page
     std::array<char, 21> host_{}; // "255.255.255.255:65535"
     size_t hostLength_ = 0;
     std::array<NetworkGame, kMaxGames> games_{};

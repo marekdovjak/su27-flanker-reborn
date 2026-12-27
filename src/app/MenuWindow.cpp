@@ -5,8 +5,10 @@
 #include "app/Display.h"
 #include "app/EditorWindow.h"
 #include "app/EncyclopediaView.h"
+#include "app/FileSharing.h"
 #include "app/Files.h"
 #include "app/GameFinder.h"
+#include "app/KeptFiles.h"
 #include "app/LastHost.h"
 #include "app/LastMission.h"
 #include "app/LiveBackground.h"
@@ -273,6 +275,7 @@ private:
         live_.stop();
         encyclopedia_.stop(*menu_);
         finder_.stop();
+        sharing_.stop(*menu_);
         if (editor_ != nullptr)
         {
             editor_->dropGl();
@@ -548,6 +551,67 @@ private:
             menu_->tell("The recording was not deleted", file + "\n\n" + reason);
         }
         findFiles();
+    }
+
+    // The page SHARE opened with the player's own file, or the reason why this one is not shared.
+    void share(size_t index)
+    {
+        const menu::MissionEntry& entry = list_.entry(index);
+        if (entry.place != menu::MissionPlace::Player)
+        {
+            return; // the game's own files are never given on
+        }
+        constexpr std::string_view kNot = "It cannot be shared";
+        std::vector<uint8_t> bytes;
+        std::string error;
+        if (!readWholeFile(missionPath(folders_, entry), bytes, error))
+        {
+            log(error);
+            menu_->tell(kNot, error);
+            return;
+        }
+        const data::MissionSummary summary = data::summariseMission(bytes, entry.summary.kind);
+        if (!summary.sound())
+        {
+            menu_->tell(kNot, data::missionSummaryProblem(summary));
+            return;
+        }
+        if (bytes.size() > data::kMostSharedBytes)
+        {
+            menu_->tell(kNot, "It is larger than " + std::to_string(data::kMostSharedBytes / 1024 / 1024) + " MB.");
+            return;
+        }
+        const std::string games = sameAsGames(folders_, list_, entry, bytes);
+        if (!games.empty())
+        {
+            menu_->tell("This one is the game\u2019s",
+                        "It is the same as " + games +
+                            ", which every player of the game has.\n\nChanged in the editor and saved it is yours to "
+                            "share.");
+            return;
+        }
+        menu::ShareFile file;
+        file.kind = entry.summary.kind;
+        file.title.add(entry.title());
+        file.name.add(entry.path().substr(entry.path().rfind('/') + 1));
+        file.size = static_cast<uint32_t>(bytes.size());
+        menu_->openShare(file);
+        sharing_.hold(std::move(bytes));
+    }
+
+    // A turn of the sharing; what was kept is in the list before the person is told.
+    bool shareOn(bool seen)
+    {
+        const std::string_view callsign = playerCallsign(options_.callsign, menu_->settings().settings());
+        // A script's menu is found only when it says where: no test opens a port to the network.
+        const bool listens =
+            menu_->settings().settings().sharing && (options_.menuScript.empty() || !options_.netAddress.empty());
+        const bool changed = sharing_.look({!editing_, listens, seen, callsign, folders_.player}, options_, *menu_);
+        if (sharing_.takeKept())
+        {
+            findFiles();
+        }
+        return changed;
     }
 
     // Each setting changed is written at once, a slider's when it is let go.
@@ -862,6 +926,7 @@ private:
             dirty_ = finder_.look(!editing_ && menu_->page() == menu::MenuPage::Network, options_, menu_->hostAddress(),
                                   *menu_) ||
                      dirty_;
+            dirty_ = shareOn(options_.hiddenWindow || window.seen()) || dirty_;
             if (editing_)
             {
                 dirty_ = editor_->refresh(platform::milliseconds()) || dirty_;
@@ -927,16 +992,8 @@ private:
                 platform::sleep(5);
             }
             keepChanged(window);
-            if (action_.what == menu::MenuAction::What::Delete || action_.what == menu::MenuAction::What::ChooseGame)
+            if (doHere(action_))
             {
-                if (action_.what == menu::MenuAction::What::Delete)
-                {
-                    deleteEntry(action_.entry);
-                }
-                else
-                {
-                    chooseGame();
-                }
                 action_ = {};
                 dirty_ = true;
             }
@@ -945,6 +1002,29 @@ private:
                 action = action_;
                 return Shown::Action;
             }
+        }
+    }
+
+    // What the menu asks for that needs no other page or window of the application's; false for anything else.
+    bool doHere(const menu::MenuAction& action)
+    {
+        using What = menu::MenuAction::What;
+        switch (action.what)
+        {
+        case What::Delete:
+            deleteEntry(action.entry);
+            return true;
+        case What::ChooseGame:
+            chooseGame();
+            return true;
+        case What::Share:
+            share(action.entry);
+            return true;
+        case What::Sharing:
+            sharing_.take(action.ask, *menu_);
+            return true;
+        default:
+            return false;
         }
     }
 
@@ -1570,7 +1650,8 @@ private:
     std::unique_ptr<render::ui::UiPainter> painter_;
     LiveBackground live_;
     EncyclopediaView encyclopedia_;
-    GameFinder finder_;                    // on the network game's page
+    GameFinder finder_; // on the network game's page
+    FileSharing sharing_;
     std::unique_ptr<EditorWindow> editor_; // kept while its mission is flown
     menu::MenuPage editorFrom_ = menu::MenuPage::Start;
     std::unique_ptr<menu::FlownFlight> flown_; // the last one, for its debriefing

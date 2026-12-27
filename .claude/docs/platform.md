@@ -108,6 +108,8 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
 - **The window's keyboard**: `FocusLost` when the window no longer has it (another window in front, minimised),
   `FocusGained` when it has it again. SDL lets go of the keys held when the window loses the keyboard: they come as
   keys let go.
+- **The kind of device** (`deviceKind()`): "Windows PC", "Mac", "iPad", "Android phone" and so on, what others are told
+  when the player has no callsign (`sharing.md`). Nothing of the device's own name is ever asked.
 - **A device flown by touch** (`touch.md`): `touchDevice()` says whether the platform's own device is (iPadOS, iOS,
   Android), whose graphics begin lower too (`app.md` "The settings"); `Window::displayScale()` gives a point's pixels,
   `Window::safeEdges()` what the system keeps at each edge of the window, in pixels. On iOS the video starts with
@@ -212,7 +214,7 @@ Not tested automatically: a test would take the clipboard of whoever works at th
 
 ## The network
 
-For the network game (`network.md`): a UDP socket of IPv4 that never waits (`UdpSocket`), this computer's own addresses
+For the network game (`network.md`) and the sharing (`sharing.md`): a UDP socket of IPv4 that never waits (`UdpSocket`), this computer's own addresses
 (`ownAddresses`: those of a network with a way out first, 127.0.0.1 last), a computer's address by its name
 (`lookUpAddress`, which waits for the answer). Winsock on Windows, POSIX sockets elsewhere; SDL has none of its own.
 
