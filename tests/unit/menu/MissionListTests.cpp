@@ -134,7 +134,7 @@ TEST_CASE("mission list: what is shown and in which order")
 
 TEST_CASE("mission list: a full list and a path too long are counted")
 {
-    menu::MissionList list(std::span(entries).first(2), shown);
+    menu::MissionList list(std::span<menu::MissionEntry>(entries).first(2), shown);
     std::array<char, menu::MissionEntry::kMaxPath + 1> path{};
     for (char& c : path)
     {
