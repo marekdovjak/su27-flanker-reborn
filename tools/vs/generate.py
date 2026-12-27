@@ -76,7 +76,8 @@ def configure(arch):
     query = build / ".cmake" / "api" / "v1" / "query"
     query.mkdir(parents=True, exist_ok=True)
     (query / "codemodel-v2").touch()
-    command = ["cmd", "/c", str(ROOT / "tools" / script), "cmake", "--preset", preset, "-B", str(build),
+    # Fresh: over a cache of another compiler CMake throws the preset's settings away (the configurations among them).
+    command = ["cmd", "/c", str(ROOT / "tools" / script), "cmake", "--fresh", "--preset", preset, "-B", str(build),
                "-DREBORN_WARNINGS_AS_ERRORS=ON"]
     command += [f"-D{name}={value}" for name, (value, _) in PLACEHOLDERS.items()]
     print(f"generate: configuring {preset} into build/vs-cmake/{arch}", flush=True)

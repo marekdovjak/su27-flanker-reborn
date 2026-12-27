@@ -125,8 +125,9 @@ part_windows() {
 # x86: the portable libraries in 32 bits, and core's math against the original's routines when the build folder was
 # configured with REBORN_GAME_DIR (build.md "The local check"). Release only: the comparison runs millions of calls.
 part_windows_x86() {
-    [ -f build/windows-msvc-x86/CMakeCache.txt ] ||
-        msvc_x86 cmake --preset windows-msvc-x86 $traces_win $game_win || return 1
+    # Anew also over a build folder that has the 32-bit compiler still (build.md "x86").
+    grep -qs 'Hostx64/x86/cl.exe' build/windows-msvc-x86/CMakeFiles/*/CMakeCXXCompiler.cmake ||
+        msvc_x86 cmake --fresh --preset windows-msvc-x86 $traces_win $game_win || return 1
     msvc_build msvc_x86 cmake --build --preset windows-msvc-x86-release || return 1
     msvc_x86 ctest --preset windows-msvc-x86-release -j 4
 }
