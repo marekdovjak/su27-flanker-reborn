@@ -1,6 +1,6 @@
-// Sharing a mission or a recording (.claude/docs/sharing.md "The pages"): the page with the devices found, one of them
-// to get it, and how that goes; the question to the one who is sent something, and what came of it. Built of ui's
-// elements; the network and the files are the application's. Portable.
+// Sharing a mission or a recording (.claude/docs/sharing.md "The pages"): the page with the system's own window first
+// and the devices found under it, one of them to get it, and how that goes; the question to the one who is sent
+// something, and what came of it. Built of ui's elements; the network and the files are the application's. Portable.
 #pragma once
 
 #include "core/Types.h"
@@ -20,6 +20,7 @@ namespace reborn::menu
 enum class ShareAsk : uint8_t
 {
     Nothing,
+    System, // the system's own window, at SharePage::systemBox()
     Send,   // to SharePage::device()
     Cancel, // what is being sent
     Leave,  // the page is left
@@ -70,7 +71,8 @@ public:
         float headHigh = 0.0f;
         float panelTop = 0.0f;
         bool phone = false;
-        bool entered = false; // built the first time since it was opened
+        bool entered = false;    // built the first time since it was opened
+        std::string_view ways{}; // what the system's own window offers, in a few words; empty: this system has none
     };
 
     void open(const ShareFile& file);
@@ -83,6 +85,11 @@ public:
     // How it goes with the device of this name.
     void setStep(ShareStep step, std::string_view name, uint32_t percent, data::ShareEnd end);
     ShareAsk build(ui::Ui& ui, const Frame& frame);
+    // Where the system's button is on the page: its window points there.
+    const ui::Box& systemBox() const
+    {
+        return systemBox_;
+    }
     // The device pressed last.
     const ShareDevice& device() const
     {
@@ -99,6 +106,8 @@ private:
     ShareAsk step(ui::Ui& ui, const ui::Box& box);
 
     ShareFile file_;
+    ui::Box systemBox_{};
+    bool opened_ = false; // not built yet since open(): the system's window comes at once
     std::array<ShareDevice, kMaxDevices> devices_{};
     size_t count_ = 0;
     ShareDevice device_;

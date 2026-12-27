@@ -2,12 +2,14 @@
 
 ## Overview
 
-A mission or a recording of the player's own given to somebody else. At home it goes over the network to a device whose
-menu is open: the page SHARE lists the devices found, a press offers the file, the person there says KEEP IT or NO, and
+A mission or a recording of the player's own given to somebody else. The main way is the system's own window (AirDrop,
+mail, messages, a device near by), which SHARE opens at once. The second one is the home network, straight to a device
+whose menu is open: the page SHARE lists the devices found, a press offers the file, the person there says KEEP IT or NO, and
 what is kept is among their own files at once. This program's own: the original has nothing like it.
 
-State: the way at home is built and tested with two programs on one computer; on real devices not yet. **Planned**: the
-system's own sharing and a file received from the system (`.claude/plans/sharing-plan.md`).
+State: the system's window is built on Windows; the way at home is built and tested with two programs on one computer, on
+real devices not yet. **Planned**: the system's window on the Mac, the iPad, the iPhone and Android, and a file received
+from the system (`.claude/plans/sharing-plan.md`).
 
 ## Scope
 
@@ -108,6 +110,10 @@ out of its range is as one that never came.
 
 - **SHARE** stands at a mission and at a recording of the player's own (`menu.md` "The pages"). The file is read when it is
   pressed; what cannot be shared says why and no page opens: damaged, too large, a copy of the game's own.
+- **The system's window** (`platform.md` "Sharing a file") comes by itself when the page opens, since the press on SHARE was
+  the wish; its button SHARE… stands first and opens it again. What becomes of the file there is the system's: the page
+  is told nothing. Where a system has no such window there is no button, and the devices have the first place. A
+  script's menu has it only after the line `system`, so no test opens a window on somebody's screen.
 - **The page** (`SharePage`): the file, the devices found with their addresses, a press offers it. Below them how it
   goes: waiting for a yes, how much is there, with CANCEL; then what came of it, and the devices can be pressed again.
   "No network" when the device has none. Leaving the page gives the file up.

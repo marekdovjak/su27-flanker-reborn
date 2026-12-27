@@ -938,6 +938,7 @@ MenuAction Menu::sharePage(ui::Ui& ui)
     frame.panelTop = panelTop();
     frame.phone = phone_;
     frame.entered = entered_;
+    frame.ways = facts_.shareWays;
     entered_ = false;
     MenuAction action;
     action.ask = share_.build(ui, frame);

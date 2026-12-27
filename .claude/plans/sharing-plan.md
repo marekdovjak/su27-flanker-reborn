@@ -10,7 +10,8 @@ _Last updated: 2026-12-27_
 
 - **Part 1**: steps 1 to 4 done 2026-12-27: two programs on one computer share missions and recordings both ways. Step 5,
   by hands on real devices, is Marek's.
-- **Part 2**: begun 2026-12-27: the main way by Marek's word, so it goes before everything else here.
+- **Part 2**: begun 2026-12-27: the main way by Marek's word, so it goes before everything else here. Step 1 done the
+  same day: Windows' window opens with the file; nothing was sent to anybody.
 - **Part 3**: not begun. It is the other half of part 2: until then a mission that came by AirDrop or a mail lies in the
   system's files and has to be put into the player's folder by hand.
 

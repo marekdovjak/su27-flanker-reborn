@@ -253,6 +253,11 @@ public:
 
     // ---- for the program
 
+    // A box of the page in the window's pixels.
+    Box inPixels(const Box& box) const
+    {
+        return {left_ + box.x * unit_, top_ + box.y * unit_, box.w * unit_, box.h * unit_};
+    }
     // The field typed into: its place in pixels and the cursor's from its left edge; false: none.
     bool typing(Box& place, float& caret) const;
     // It has many lines.

@@ -32,7 +32,8 @@ struct MenuFacts
     bool touch = false; // flown by fingers: larger buttons
     std::string_view version{};
     SettingsFacts settings{};
-    bool editor = true; // missions can be made here (never on a phone's page)
+    bool editor = true;           // missions can be made here (never on a phone's page)
+    std::string_view shareWays{}; // what the system's own window for sharing offers; empty: it has none
 };
 
 // A game another computer hosts on this network, to be joined by a press.

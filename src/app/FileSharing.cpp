@@ -299,6 +299,7 @@ void FileSharing::take(menu::ShareAsk ask, menu::Menu& menu)
     switch (ask)
     {
     case ShareAsk::Nothing:
+    case ShareAsk::System: // the window's own
     case ShareAsk::Leave:
         break;
     case ShareAsk::Send:

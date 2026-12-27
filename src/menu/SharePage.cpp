@@ -86,6 +86,7 @@ void SharePage::open(const ShareFile& file)
     file_ = file;
     count_ = 0;
     first_ = true;
+    opened_ = true;
     step_ = ShareStep::Nothing;
 }
 
@@ -112,11 +113,14 @@ ShareAsk SharePage::build(ui::Ui& ui, const Frame& frame)
 {
     if (frame.entered)
     {
-        ui.focus(count_ != 0 ? "device-1" : "back");
+        ui.focus(!frame.ways.empty() ? "system-share" : count_ != 0 ? "device-1" : "back");
     }
     if (first_ && count_ != 0)
     {
-        ui.focus("device-1");
+        if (frame.ways.empty())
+        {
+            ui.focus("device-1");
+        }
         first_ = false;
     }
     const bool leave = ui.button("back", {frame.edge, frame.headTop, 110.0f, frame.headHigh}, "\u2039  BACK");
@@ -139,8 +143,22 @@ ShareAsk SharePage::build(ui::Ui& ui, const Frame& frame)
 
     const float high = frame.phone ? 52.0f : 60.0f; // of the row at the panel's foot
     const Box foot{x, panel.bottom() - (frame.phone ? 12.0f : 20.0f) - high, inside, high};
-    const float top = title + (frame.phone ? 36.0f : 50.0f);
+    float top = title + (frame.phone ? 36.0f : 50.0f);
+    bool system = false;
+    if (!frame.ways.empty())
+    {
+        ButtonLook look;
+        look.kind = goes() ? ButtonKind::Dim : ButtonKind::Go;
+        look.size = 18.0f;
+        look.align = Align::Left;
+        look.sub = frame.ways;
+        systemBox_ = {x, top + 4.0f, inside, high};
+        system = ui.button("system-share", systemBox_, "SHARE\u2026", look) || opened_;
+        top = systemBox_.bottom() + (frame.phone ? 2.0f : 12.0f);
+    }
+    opened_ = false;
     ShareAsk ask = devices(ui, {x, top, inside, foot.y - 12.0f - top}, frame);
+    ask = system ? ShareAsk::System : ask;
     const ShareAsk below = step(ui, foot);
     ask = below != ShareAsk::Nothing ? below : ask;
     return ui.back() || leave ? ShareAsk::Leave : ask;
@@ -165,7 +183,7 @@ ShareAsk SharePage::devices(ui::Ui& ui, const Box& box, const Frame& frame)
     const size_t columns = count_ > rows ? 2 : 1;
     const float wide = columns == 1 ? box.w : (box.w - gap) / 2.0f;
     Words<64> words;
-    words.add("Send it to");
+    words.add(frame.ways.empty() ? "Send it to" : "Or straight to a device on your network");
     if (count_ > rows * columns)
     {
         words.add("  (no room here for ").number(static_cast<uint32_t>(count_ - rows * columns)).add(" more)");
@@ -174,7 +192,7 @@ ShareAsk SharePage::devices(ui::Ui& ui, const Box& box, const Frame& frame)
     for (size_t i = 0; i < count_ && i < rows * columns; ++i)
     {
         ButtonLook look;
-        look.kind = goes() ? ButtonKind::Dim : ButtonKind::Go;
+        look.kind = goes() ? ButtonKind::Dim : frame.ways.empty() ? ButtonKind::Go : ButtonKind::Plain;
         look.size = 18.0f;
         look.align = Align::Left;
         look.sub = devices_[i].address.text();

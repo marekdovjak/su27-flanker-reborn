@@ -21,6 +21,8 @@ namespace reborn::platform
 // WindowsClipboard.cpp (windows.h kept out of this file).
 bool setWindowsClipboardPicture(void* hwnd, std::span<const uint8_t> rgbaBottomUp, int32_t width, int32_t height,
                                 std::span<const uint8_t> png);
+// WindowsShare.cpp
+bool shareWindowsFile(void* hwnd, const char* path, const char* title, std::string& error);
 // WindowsConsole.cpp
 void startWindowsConsole();
 bool windowsErrorStream();
@@ -733,6 +735,34 @@ bool Window::copyPicture(std::span<const uint8_t> rgbaBottomUp, int32_t width, i
     clipboardPng().assign(png.begin(), png.end());
     static const char* const types[] = {"image/png"};
     return SDL_SetClipboardData(clipboardData, nullptr, nullptr, types, 1);
+#endif
+}
+
+const char* shareWays()
+{
+#if defined(_WIN32)
+    return "Nearby devices, mail and your other apps";
+#else
+    return "";
+#endif
+}
+
+bool Window::shareFile(const char* path, const char* title, const WindowBox& from)
+{
+    if (window_ == nullptr)
+    {
+        return SDL_SetError("there is no window");
+    }
+    (void)from; // Windows lays it in the middle
+#if defined(_WIN32)
+    void* hwnd = SDL_GetPointerProperty(SDL_GetWindowProperties(static_cast<SDL_Window*>(window_)),
+                                        SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr);
+    std::string error;
+    return shareWindowsFile(hwnd, path, title, error) || SDL_SetError("%s", error.c_str());
+#else
+    (void)path;
+    (void)title;
+    return SDL_SetError("this system has no window for it");
 #endif
 }
 

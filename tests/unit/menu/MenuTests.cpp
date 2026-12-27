@@ -793,6 +793,56 @@ TEST_CASE("menu: a mission shared: the devices, how it goes, how it ended")
     CHECK(p.menu->page() == MenuPage::Missions);
 }
 
+TEST_CASE("menu: where the system has its own window for sharing, that comes first")
+{
+    using menu::ShareAsk;
+    menu::MenuFacts facts{true, false, "1.2.3"};
+    facts.shareWays = "Nearby devices, mail";
+    Program p(facts);
+    p.tap("missions");
+    p.menu->choose(0);
+    // It opens by itself, once: the press on SHARE was the wish.
+    p.menu->openShare(dawn());
+    p.send({});
+    CHECK(p.action.what == MenuAction::What::Sharing);
+    CHECK(p.action.ask == ShareAsk::System);
+    CHECK(p.menu->sharePage().systemBox().w > 0.0f);
+    p.send({});
+    CHECK(p.action.ask == ShareAsk::Nothing);
+    CHECK(p.says("Nearby devices, mail"));
+    // Closed without a choice, it is there again, under the keys; a device found takes them not from it.
+    menu::SharePage& page = p.menu->sharePage();
+    page.setDevices(devices(), true);
+    p.send({});
+    CHECK(p.says("Or straight to a device on your network"));
+    CHECK(p.key(Kind::Press).ask == ShareAsk::System);
+    CHECK(p.tap("system-share").ask == ShareAsk::System);
+    ui::Box system;
+    ui::Box device;
+    REQUIRE(p.ui.find("system-share", system));
+    REQUIRE(p.ui.find("device-1", device));
+    CHECK(system.bottom() <= device.y);
+    CHECK(p.tap("device-1").ask == ShareAsk::Send);
+    // Not while the file is on its way to a device.
+    page.setStep(menu::ShareStep::Going, "BRAVO", 10, data::ShareEnd::None);
+    p.send({});
+    CHECK_FALSE(p.has("system-share"));
+    // Another device's question over the page does not open it again.
+    page.setStep(menu::ShareStep::Ended, "BRAVO", 100, data::ShareEnd::Kept);
+    p.menu->shareQuestion().ask("ALPHA", "192.0.2.20", dawn());
+    p.send({});
+    p.now += menu::ShareQuestion::kHeldBack;
+    p.send({});
+    CHECK(p.tap("refuse").ask == ShareAsk::Refuse);
+    p.send({});
+    CHECK(p.action.ask == ShareAsk::Nothing);
+    // The next file's page opens it anew.
+    p.tap("back");
+    p.menu->openShare(dawn());
+    p.send({});
+    CHECK(p.action.ask == ShareAsk::System);
+}
+
 TEST_CASE("menu: a file comes: asked over any page, kept, shown in its list")
 {
     Program p;
@@ -970,7 +1020,7 @@ namespace
 {
 // Each of the sharing's pages with as much on it as there can be: inside the window, a finger's size, none over
 // another.
-void checkSharePages(Program& p)
+void checkSharePages(Program& p, menu::MenuFacts facts)
 {
     const auto fits = [&](std::initializer_list<std::string_view> names)
     {
@@ -1019,6 +1069,19 @@ void checkSharePages(Program& p)
     question.ended(data::ShareEnd::Kept, "missions/MY.MIS");
     fits({"show-shared", "close-shared"});
     question.close();
+    // The system's own window above the devices.
+    facts.shareWays = "Nearby devices, mail and your other apps";
+    p.menu->setFacts(facts);
+    p.menu->open(MenuPage::Missions);
+    p.menu->openShare(dawn());
+    fits({"back", "system-share"});
+    p.menu->sharePage().setDevices(found, true);
+    fits({"back", "system-share", "device-1", "device-2"});
+    p.menu->sharePage().setStep(menu::ShareStep::Going, "A device with a very long name of 48 letters....", 100,
+                                data::ShareEnd::None);
+    fits({"back", "cancel"});
+    facts.shareWays = {};
+    p.menu->setFacts(facts);
 }
 } // namespace
 
@@ -1095,7 +1158,7 @@ TEST_CASE("menu: every page fits its windows")
             CHECK(box.bottom() <= p.ui.height() + 0.1f);
             CHECK(box.h >= ui::Ui::kFinger);
         }
-        checkSharePages(p);
+        checkSharePages(p, {true, true, "1.2.3"});
     }
 }
 
@@ -1199,6 +1262,6 @@ TEST_CASE("menu: on a phone, one column, the chosen one on a page of its own")
         p.menu->tell("A long story", std::string(3000, 'x') + " " + std::string(900, 'y'));
         fits({"ok"});
         p.tap("ok");
-        checkSharePages(p);
+        checkSharePages(p, facts);
     }
 }

@@ -106,7 +106,7 @@ public:
     {
         canvas_ = std::make_unique<ui::Canvas>(shapes_);
         ui_ = std::make_unique<ui::Ui>(*canvas_, spoken_);
-        menu_ = std::make_unique<menu::Menu>(list_, menuFacts(platform::touchDevice()));
+        menu_ = std::make_unique<menu::Menu>(list_, factsNow(platform::touchDevice()));
     }
 
     ~MenuProgram()
@@ -553,6 +553,32 @@ private:
         findFiles();
     }
 
+    // A script's menu has the system's window for sharing only when it asks: no test opens one on somebody's screen.
+    menu::MenuFacts factsNow(bool touch) const
+    {
+        menu::MenuFacts facts = menuFacts(touch);
+        if (systemShare_)
+        {
+            facts.shareWays = platform::shareWays();
+        }
+        return facts;
+    }
+
+    // The system's own window with the file of the page SHARE.
+    void shareBySystem(platform::Window& window)
+    {
+        const ui::Box from = ui_->inPixels(menu_->sharePage().systemBox());
+        if (window.shareFile(sharedPath_.c_str(), std::string(menu_->sharePage().file().title.text()).c_str(),
+                             {from.x, from.y, from.w, from.h}))
+        {
+            log("The system's window for sharing: " + sharedPath_);
+            return;
+        }
+        const std::string error = platform::lastError();
+        log("The system's window for sharing cannot be shown: " + error);
+        menu_->tell("The system\u2019s sharing did not open", error);
+    }
+
     // The page SHARE opened with the player's own file, or the reason why this one is not shared.
     void share(size_t index)
     {
@@ -595,6 +621,7 @@ private:
         file.title.add(entry.title());
         file.name.add(entry.path().substr(entry.path().rfind('/') + 1));
         file.size = static_cast<uint32_t>(bytes.size());
+        sharedPath_ = missionPath(folders_, entry);
         menu_->openShare(file);
         sharing_.hold(std::move(bytes));
     }
@@ -992,7 +1019,7 @@ private:
                 platform::sleep(5);
             }
             keepChanged(window);
-            if (doHere(action_))
+            if (doHere(action_, window))
             {
                 action_ = {};
                 dirty_ = true;
@@ -1006,7 +1033,7 @@ private:
     }
 
     // What the menu asks for that needs no other page or window of the application's; false for anything else.
-    bool doHere(const menu::MenuAction& action)
+    bool doHere(const menu::MenuAction& action, platform::Window& window)
     {
         using What = menu::MenuAction::What;
         switch (action.what)
@@ -1021,7 +1048,14 @@ private:
             share(action.entry);
             return true;
         case What::Sharing:
-            sharing_.take(action.ask, *menu_);
+            if (action.ask == menu::ShareAsk::System)
+            {
+                shareBySystem(window);
+            }
+            else
+            {
+                sharing_.take(action.ask, *menu_);
+            }
             return true;
         default:
             return false;
@@ -1452,6 +1486,10 @@ private:
         case What::Wait:
         case What::Until:
             break;
+        case What::System:
+            systemShare_ = true;
+            menu_->setFacts(factsNow(platform::touchDevice()));
+            break;
         case What::Renew:
             if (!renewGl())
             {
@@ -1600,7 +1638,7 @@ private:
             log("The page cannot be drawn off the window");
             return false;
         }
-        menu::MenuFacts facts = menuFacts(line.touch);
+        menu::MenuFacts facts = factsNow(line.touch);
         if (line.touch) // as on the iPad
         {
             facts.quit = false;
@@ -1620,7 +1658,7 @@ private:
         f.pixelStorei(gl::kPackAlignment, 4);
         f.readPixels(0, 0, line.width, line.height, gl::kRgba, gl::kUnsignedByte, rgba.data());
         gl::deleteTarget(f, target);
-        menu_->setFacts(menuFacts(platform::touchDevice()));
+        menu_->setFacts(factsNow(platform::touchDevice()));
         touchPage_ = platform::touchDevice();
         std::string error;
         if (!writeWholeFile(line.text, bmpFromBottomUpRgba(rgba, line.width, line.height), error))
@@ -1652,6 +1690,8 @@ private:
     EncyclopediaView encyclopedia_;
     GameFinder finder_; // on the network game's page
     FileSharing sharing_;
+    std::string sharedPath_; // the file of the page SHARE
+    bool systemShare_ = options_.menuScript.empty() && !options_.hiddenWindow;
     std::unique_ptr<EditorWindow> editor_; // kept while its mission is flown
     menu::MenuPage editorFrom_ = menu::MenuPage::Start;
     std::unique_ptr<menu::FlownFlight> flown_; // the last one, for its debriefing

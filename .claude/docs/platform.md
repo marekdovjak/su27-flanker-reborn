@@ -43,6 +43,7 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
   gives them: the quit and a window closed told apart, the Mac's Command, Android's "back", a context taken; `tests/gl/TouchBarTests.mm` (the Mac) — the
   Touch Bar's keys touched.
 - `tests/gl/AudioTests.cpp` (in `reborn_gl_tests`) — the sound's stream and its gaps on SDL's silent device.
+- `src/platform/sdl/WindowsShare.cpp` — the system's window for giving a file to somebody ("Sharing a file").
 - `src/platform/UdpSocket.h`, `src/platform/sdl/UdpSocket.cpp` — the network ("The network");
   `tests/net/SocketTests.cpp` — its tests.
 - `src/platform/CMakeLists.txt` — the target (`build.md`).
@@ -221,6 +222,18 @@ For the network game (`network.md`) and the sharing (`sharing.md`): a UDP socket
 - **A datagram to a computer that does not listen** comes back to the socket as an error of a later receive: turned
   off on Windows, passed over elsewhere, so the next datagram is read as if nothing happened.
 - The header is apart from `Platform.h`, which `render/gl` includes.
+
+## Sharing a file
+
+`Window::shareFile(path, title, from)` opens the system's own window for giving a file to somebody, with the file under its
+own name; `shareWays()` says in a few words what it offers, empty where there is none. SDL has nothing for it. The program
+goes on under the window and is not told what was chosen; the file has to stay until another one is shared.
+
+- **Windows**: the same window as the Explorer's "Share", through `IDataTransferManagerInterop` for the window's `HWND`, so
+  a program without a package has it too. The system asks for the file once its window is open and gets it as a storage
+  item, read-only. Written with C++/WinRT, of the Windows SDK alone.
+- Not tested automatically: a test would open a window on the screen of whoever works at the machine. By hand: the
+  menu's script with the line `system` (`menu.md` "A script").
 
 ## The clipboard
 

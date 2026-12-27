@@ -15,25 +15,12 @@ namespace reborn::app
 bool readMenuScript(const std::string& path, std::vector<MenuScriptLine>& lines)
 {
     using What = MenuScriptLine::What;
-    constexpr std::array<std::pair<std::string_view, What>, 19> kWords{{{"wait", What::Wait},
-                                                                        {"tap", What::Tap},
-                                                                        {"finger", What::Finger},
-                                                                        {"pinch", What::Pinch},
-                                                                        {"key", What::Key},
-                                                                        {"type", What::Type},
-                                                                        {"expect", What::Expect},
-                                                                        {"lacks", What::Lacks},
-                                                                        {"until", What::Until},
-                                                                        {"shot", What::Shot},
-                                                                        {"trace", What::Trace},
-                                                                        {"pause", What::Pause},
-                                                                        {"remove", What::Remove},
-                                                                        {"live", What::Live},
-                                                                        {"folder", What::Folder},
-                                                                        {"write", What::Write},
-                                                                        {"editor", What::Editor},
-                                                                        {"renew", What::Renew},
-                                                                        {"quit", What::Quit}}};
+    constexpr std::array<std::pair<std::string_view, What>, 20> kWords{
+        {{"wait", What::Wait},     {"tap", What::Tap},       {"finger", What::Finger}, {"pinch", What::Pinch},
+         {"key", What::Key},       {"type", What::Type},     {"expect", What::Expect}, {"lacks", What::Lacks},
+         {"until", What::Until},   {"shot", What::Shot},     {"trace", What::Trace},   {"pause", What::Pause},
+         {"remove", What::Remove}, {"live", What::Live},     {"folder", What::Folder}, {"write", What::Write},
+         {"editor", What::Editor}, {"system", What::System}, {"renew", What::Renew},   {"quit", What::Quit}}};
     std::vector<uint8_t> bytes;
     std::string error;
     if (!readWholeFile(path, bytes, error))
