@@ -58,7 +58,7 @@ _Last updated: 2026-12-27_
   the readme and the page. Left: Marek's look at both devices (the encyclopedia, the debriefing on the iPhone, the
   map near a town).
 - **Open**: the same change made in both editors (a mission saved here opens, is saved and flies in the original:
-  `editor.md`, 2026-12-26); the editor on Android; a question before the old recording behind a mission is
+  `editor.md`, 2026-12-26); a question before the old recording behind a mission is
   lost (now the mission's panel says it); values that take their time by single presses, such as a start an hour later.
 
 ## What it is

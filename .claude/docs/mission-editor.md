@@ -7,8 +7,8 @@ history, the commands, the checks), on `data`'s reader and writer; the map and i
 moved, copied, deleted, the mission saved, flown and back; every kind of thing put on the map and its values changed;
 the mission's time, rules, failures, weather, title and briefing; the way to an object's page in the encyclopedia.
 It must save what the original opens, and never lose or change a group's weapons unasked. It is there on every device
-but a phone (`menu.md`: the page of a touch device too low for it); on an Android tablet too, where nobody has tried it
-yet and Marek has not decided whether it stays (`.claude/plans/android-plan.md` "Open for Marek").
+but a phone (`menu.md`: the page of a touch device too low for it), so on the iPad and on an Android tablet (Marek,
+2026-12-27); on the latter nobody has tried it by hand yet.
 
 ## Scope
 

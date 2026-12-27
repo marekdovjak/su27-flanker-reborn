@@ -122,8 +122,8 @@ None.
 | 2026-12-27 | **Sharing missions and recordings as proposed** (Marek): one button SHARE at a mission and at a recording, the same everywhere; first at home to a device found on the network, which is asked before anything is kept, then the system's own sharing, then a file dropped or opened (`roadmap-plan.md` "Later"). Never the game's own files, never over a file of the same name. |
 | 2026-12-27 | **The system's own sharing is the main way** (Marek, after the way at home was built): SHARE offers the system's window first (AirDrop, mail, messages, a device near by), the devices of the home network second (`sharing-plan.md` "Part 2"). |
 | 2026-12-27 | **The home network's sharing off by default** (Marek): this device is not found and its menu opens no port until the player turns on "Take shared missions", so Windows asks nobody about the network at the first menu (`sharing.md` "What a device tells of itself"). |
+| 2026-12-27 | **The mission editor on the Android tablet too** (Marek), as on the iPad; never on a phone (`mission-editor.md`). |
 
 ## Waiting for Marek
 
 - The repository's link in the video's description, once YouTube allows the channel links that can be clicked.
-- Android: whether the mission editor is on the tablet too (`android-plan.md` "Open for Marek").

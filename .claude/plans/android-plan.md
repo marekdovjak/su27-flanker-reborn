@@ -86,10 +86,10 @@ _Last updated: 2026-12-27_
     does not work comfortably, the solution builds and starts, and that is said. *Check*: built and started in the
     emulator from Visual Studio; a breakpoint, if debugging works.
 
-## Open for Marek
+## Decided
 
-- **The mission editor on an Android tablet**: decided so far for Windows, the Mac and the iPad only. Recommended: on the
-  tablet as well, since it is made for fingers and is the same code; never on the phone.
+- **The mission editor is on an Android tablet too** (Marek, 2026-12-27), never on the phone. It is in the package since the
+  first one; left is a try by hand on the tablet.
 
 ## Done when
 
