@@ -219,7 +219,7 @@ part_vs() {
     [ -n "$msbuild" ] || { echo "no MSBuild found by vswhere"; return 1; }
     echo "MSBuild: $msbuild"
     local out=build/check/windows-vs-msbuild.txt lib
-    "$msbuild" vs/Su27FlankerReborn.slnx -m:4 -nodeReuse:false -p:Configuration=Debug -p:Platform=x64 -v:m -nologo > "$out" 2>&1 &&
+    "$msbuild" vs/Su27FlankerReborn.slnx -m:1 -p:CL_MPCount=4 -nodeReuse:false -p:Configuration=Debug -p:Platform=x64 -v:m -nologo > "$out" 2>&1 &&
         { cat "$out"; return 0; }
     cat "$out"
     # A .lib MSVC wrote damaged (LNK1235, build.md "Traps"): delete it and build once more.
@@ -227,7 +227,7 @@ part_vs() {
     [ -n "$lib" ] || return 1
     echo "LNK1235 in $lib: deleted, building again"
     rm -f "$lib"
-    "$msbuild" vs/Su27FlankerReborn.slnx -m:4 -nodeReuse:false -p:Configuration=Debug -p:Platform=x64 -v:m -nologo
+    "$msbuild" vs/Su27FlankerReborn.slnx -m:1 -p:CL_MPCount=4 -nodeReuse:false -p:Configuration=Debug -p:Platform=x64 -v:m -nologo
 }
 names=()
 results=()
@@ -240,6 +240,7 @@ run() { # NAME FUNCTION [ARGS]: one part, its log, its line in the table
     local verdict=passed
     [ $status -eq 0 ] || verdict="FAILED (build/check/$name.log)"
     echo "$verdict, $((SECONDS - start)) s"
+    grep '^left out: ' "$logs/$name.log" | sed 's/^/                       /' || true
     names+=("$name")
     results+=("$status")
 }

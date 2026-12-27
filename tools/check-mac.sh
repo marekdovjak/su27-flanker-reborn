@@ -3,7 +3,8 @@
 # Clang (its own processor), warnings as errors, and runs ctest there.
 #   tools/check-mac.sh USER@HOST [TRACES [GAME]]
 # REBORN_MAC_SSH: more options for ssh (tools/mac-common.sh). The tests that open a window (the label `window`) need
-# somebody signed in at the Mac's screen; REBORN_MAC_WINDOWS=0 leaves them out.
+# somebody signed in at the Mac's screen and the screen unlocked; behind a locked one they are left out and a line
+# "left out: ..." says so. REBORN_MAC_WINDOWS=0 leaves them out always.
 # The Mac needs Xcode (or its command line tools), CMake and Ninja on the login shell's PATH and this machine's key
 # (setup.md "A Mac"). The repository's files (tracked and changed, not ignored) go to ~/reborn-check/src on the Mac,
 # the build to ~/reborn-check/build; TRACES, a folder of reference traces (local material), to ~/reborn-check/traces
@@ -67,7 +68,15 @@ left_out=""
 # The display awake while the tests with a window run: asleep it has no refreshes, and a hidden window's swap waits for
 # one for ever (`-u` turns it on, `-d` keeps it on).
 awake='caffeinate -u -t 2 < /dev/null; caffeinate -d'
-[ "${REBORN_MAC_WINDOWS:-1}" = 1 ] || { left_out="window"; awake=""; }
+windows=${REBORN_MAC_WINDOWS:-1}
+[ "$windows" = 1 ] || echo "left out: the tests with a window (REBORN_MAC_WINDOWS)"
+# Behind a locked screen macOS turns the display off again after half a minute whatever is held, and draws no window:
+# each such test would wait for its time limit.
+if [ "$windows" = 1 ] && [ "$(ssh_ 'ioreg -n Root -d1' | grep -c '"IOConsoleLocked" = Yes')" != 0 ]; then
+    echo "left out: the tests with a window, the Mac's screen is locked"
+    windows=0
+fi
+[ "$windows" = 1 ] || { left_out="window"; awake=""; }
 if [ -n "$traces" ] && [ -f "$traces/manifest.txt" ]; then
     survey=(-path './m6g/*' -o -path './m6g-live/*')
     files_of "$traces" ! \( \( "${survey[@]}" \) -name '*-b.trace' \) > "$tmp/traces"
@@ -77,7 +86,7 @@ if [ -n "$traces" ] && [ -f "$traces/manifest.txt" ]; then
         awk -F '\t' '{ sum += $1 } END { printf "%d", sum / 1024 / 1024 }')
     room=$(ssh_ 'df -m ~ | tail -1' | awk '{ print $4 }')
     if [ "${REBORN_MAC_SURVEY:-1}" = 0 ] || [ $((lacks + 20 * 1024)) -gt "$room" ]; then
-        echo "M6g's survey and live missions left out: $lacks MB to send, $room MB free on the Mac"
+        echo "left out: M6g's survey and live missions, $lacks MB to send, $room MB free on the Mac"
         # What of them the Mac has already stays there.
         { files_of "$traces" ! \( "${survey[@]}" \); LC_ALL=C comm -12 "$tmp/traces" "$tmp/there"; } |
             LC_ALL=C sort -u > "$tmp/kept"
