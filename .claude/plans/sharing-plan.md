@@ -1,8 +1,8 @@
 # Sharing missions and recordings
 
 One button SHARE at a mission and at a recording of the player's own, the same on every device (Marek's idea, confirmed
-2026-12-27, `decisions.md`). Three ways, each a part of its own: at home over the network, to anybody by the system's
-own sharing, received as a file. What is still to do and how each step is checked; what is learned goes into
+2026-12-27, `decisions.md`). The main way is the system's own sharing, to anybody; the home network is the second one;
+the third part is what comes back: a file received from the system. Each is a part of its own. What is still to do and how each step is checked; what is learned goes into
 `.claude/docs/sharing.md`, what is done gets one or two lines here.
 
 ## Status
@@ -10,7 +10,9 @@ _Last updated: 2026-12-27_
 
 - **Part 1**: steps 1 to 4 done 2026-12-27: two programs on one computer share missions and recordings both ways. Step 5,
   by hands on real devices, is Marek's.
-- **Parts 2 and 3**: not begun, each a session of its own.
+- **Part 2**: begun 2026-12-27: the main way by Marek's word, so it goes before everything else here.
+- **Part 3**: not begun. It is the other half of part 2: until then a mission that came by AirDrop or a mail lies in the
+  system's files and has to be put into the player's folder by hand.
 
 ## Decided
 
@@ -36,7 +38,9 @@ _Last updated: 2026-12-27_
 
 ## Part 2: to anybody, by the system's own sharing
 
-The page SHARE has a second way beside the devices found: the system's own window. A file goes out under its name.
+SHARE opens the system's own window at once, over the page SHARE. Closed, the page stays: a button that opens it again
+stands first, the devices of the home network below it. A file goes out under its name. The checks are those of part 1:
+only the player's own, sound, not a copy of the game's.
 
 1. **Windows**: `IDataTransferManagerInterop` for the menu's window, the file as a storage item. *Check*: sent to a mail
    and to a device near by hand; given up; the menu goes on under it.
@@ -44,7 +48,7 @@ The page SHARE has a second way beside the devices found: the system's own windo
    place on the iPad). *Check*: AirDrop between the Mac and the iPad; given up.
 3. **Android**: the system's share window with a content address of the file, which needs a provider in the manifest and
    no permission. *Check*: the emulator, then the tablet.
-4. **Where it is not** (Linux): no such button.
+4. **Where it is not** (Linux, an older system): no such button, the page has the devices alone.
 
 ## Part 3: received as a file
 
