@@ -243,9 +243,10 @@ texts, all taken back to the first bytes. A classified mission changed keeps its
 `app-window-editor`: a mission made of nothing and saved flies from the editor as by itself, then with everything else a
 mission can have, each kind once; a game's mission saved as it is is the same file, flown from the editor its trace is
 the mission's own; a waypoint moved, taken back, saved; work left waits in the next start; the game's mission unchanged;
-from a unit and from a flight to the encyclopedia and back, the same picture and the same bytes.
-`tests/unit/editor/MissionDocumentTests.cpp`: random changes of most kinds (never the weapons'), undone and done again,
-on a mission of the test's and on every mission of the game folder: all taken back give the file's bytes, all done again
-the last ones, each group's weapons the same bytes throughout, and what is written opens; saving, the tail, a damaged
-file, the selection, a drag, the numbers' end, a route's start, the weapons' command, copying between two documents, the
-checks.
+from a unit and from a flight to the encyclopedia and back, the same picture and the same bytes (each picture taken
+twice, a second apart, the second kept: Apple's driver draws one of a program's first pictures a little differently, 142
+pixels by at most 7 of 255). `tests/unit/editor/MissionDocumentTests.cpp`: random changes of most kinds (never the
+weapons'), undone and done again, on a mission of the test's and on every mission of the game folder: all taken back
+give the file's bytes, all done again the last ones, each group's weapons the same bytes throughout, and what is written
+opens; saving, the tail, a damaged file, the selection, a drag, the numbers' end, a route's start, the weapons' command,
+copying between two documents, the checks.

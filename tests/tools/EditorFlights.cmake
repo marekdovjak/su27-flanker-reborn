@@ -309,6 +309,8 @@ lacks Course
 editor press unit 1
 expect Course
 shot 1180 820 1 touch ${OUT}/before-info.bmp
+pause 1000
+shot 1180 820 1 touch ${OUT}/before-info.bmp
 tap info
 wait
 expect ENCYCLOPEDIA
@@ -320,6 +322,8 @@ lacks ENCYCLOPEDIA
 expect Course
 expect DELETE
 editor press unit 1
+shot 1180 820 1 touch ${OUT}/after-info.bmp
+pause 1000
 shot 1180 820 1 touch ${OUT}/after-info.bmp
 editor press flight 2
 tap info

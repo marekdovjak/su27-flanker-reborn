@@ -64,7 +64,10 @@ keep_folder() {
 }
 traces_arg=""
 left_out=""
-[ "${REBORN_MAC_WINDOWS:-1}" = 1 ] || left_out="window"
+# The display awake while the tests with a window run: asleep it has no refreshes, and a hidden window's swap waits for
+# one for ever (`-u` turns it on, `-d` keeps it on).
+awake='caffeinate -u -t 2 < /dev/null; caffeinate -d'
+[ "${REBORN_MAC_WINDOWS:-1}" = 1 ] || { left_out="window"; awake=""; }
 if [ -n "$traces" ] && [ -f "$traces/manifest.txt" ]; then
     survey=(-path './m6g/*' -o -path './m6g-live/*')
     files_of "$traces" ! \( \( "${survey[@]}" \) -name '*-b.trace' \) > "$tmp/traces"
@@ -110,6 +113,6 @@ ssh_ 'zsh -l -s' <<COMMANDS
 cmake -S ~/reborn-check/src -B ~/reborn-check/build -G Ninja -DCMAKE_BUILD_TYPE=Release \\
     -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 -DREBORN_BUILD_APP=ON -DREBORN_WARNINGS_AS_ERRORS=ON -DREBORN_TRACES_DIR= -DREBORN_GAME_DIR= $traces_arg $game_arg \\
     > ~/reborn-check/configure.log 2>&1 || { cat ~/reborn-check/configure.log; exit 1; }
-cmake --build ~/reborn-check/build < /dev/null &&
-    ctest --test-dir ~/reborn-check/build --output-on-failure -j8 ${left_out:+-LE '$left_out'} < /dev/null
+cmake --build ~/reborn-check/build < /dev/null || exit 1
+$awake ctest --test-dir ~/reborn-check/build --output-on-failure -j8 ${left_out:+-LE '$left_out'} < /dev/null
 COMMANDS
