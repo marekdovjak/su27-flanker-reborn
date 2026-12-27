@@ -32,6 +32,8 @@ public:
     // Begins to load the scene; nothing when it is there, or gave up in this start. `minute`: this time of day in place
     // of the device's, which then is not followed (a script's).
     void start(const Options& options, const data::ProgramSettings& settings, std::optional<int> minute = std::nullopt);
+    // Drawn by these settings from the next picture on.
+    void setSettings(const data::ProgramSettings& settings);
     // Until it is loaded, or could not be.
     void wait();
     // The scene and what it made in GL given back (the context current). The next start loads it again.

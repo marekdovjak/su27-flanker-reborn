@@ -213,9 +213,19 @@ void LiveBackground::start(const Options& options, const data::ProgramSettings& 
     {
         return;
     }
-    parts_->settings = settings;
-    parts_->settings.fieldOfView = 0; // the picture is composed for the original's
+    setSettings(settings);
     load(options, minute);
+}
+
+void LiveBackground::setSettings(const data::ProgramSettings& settings)
+{
+    Parts& p = *parts_;
+    p.settings = settings;
+    p.settings.fieldOfView = 0; // the picture is composed for the original's
+    if (p.modern != nullptr && p.scene != nullptr)
+    {
+        setModernSettings(*p.modern, *p.scene->pictures, p.settings);
+    }
 }
 
 void LiveBackground::load(const Options& options, std::optional<int> minute)

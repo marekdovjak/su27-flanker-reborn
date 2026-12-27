@@ -118,8 +118,9 @@ None.
 | 2026-12-27 | **No glow around the night's lamps** (Marek does not like it): the modern picture's lamps small round points with the stars, by default, as they were before the glow. That the glow goes whole, with no setting of its own, is the orchestrator's choice; `night-lights` turns the points and the stars on and off (`render-modern.md` "The night's lights"). |
 | 2026-12-27 | **The finger's stick has a longer way** (Marek, on the tablet): its knob goes out of the ring, its middle to the ring itself, where the deflection is whole (before at 0.68 of the radius). Tried by him on the tablet: much better. The curve stays as the game has it (the deflection squared). |
 | 2026-12-27 | **The far hills not darker than the ground** (Marek's remark: from high up they are too dark in the modern picture, in the original not): the smooth look takes them over the original's far styles by its own metres (`render-modern.md` "The looks", a far hill's colour). No setting. Seen by him in pictures and taken as it is: at dusk their sunlit sides stay a little lighter than the ground. |
+| 2026-12-27 | **On a weaker device no antialiasing and more detail; the graphics settings in the menu** (Marek, after the game ran on his Android tablet and stuttered with a fast PC's defaults). So Android begins at the level Medium (64, 2, 8, no antialiasing; Low 64, 1, 8, by the measurement), the menu's page GRAPHICS has each of them by itself and PICTURE one level for all (`menu.md` "The settings"). The iPad and the iPhone begin at Medium too (Marek, the same day): his own are smooth at High, an older one may not be; none has been measured. |
 
 ## Waiting for Marek
 
 - The repository's link in the video's description, once YouTube allows the channel links that can be clicked.
-- Android: whether the mission editor is on the tablet too, and the tablet's type (`android-plan.md` "Open for Marek").
+- Android: whether the mission editor is on the tablet too (`android-plan.md` "Open for Marek").

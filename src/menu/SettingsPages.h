@@ -1,5 +1,6 @@
-// The settings' pages of the start menu (.claude/docs/menu.md "The settings"): the picture, its drawing, the sound, the
-// controls, the game. They change a copy of the settings and name what changed; the application writes it. Portable.
+// The settings' pages of the start menu (.claude/docs/menu.md "The settings"): the picture, its graphics, the sound,
+// the controls, the game. They change a copy of the settings and name what changed; the application writes it.
+// Portable.
 #pragma once
 
 #include "data/ProgramSettings.h"
@@ -23,22 +24,16 @@ struct SettingsFacts
     bool editor = true;     // the mission editor is there
 };
 
-// The three levels of the detail; High is the default.
-struct DetailLevel
-{
-    uint32_t groundDistance;
-    uint32_t objectDistance;
-    uint32_t detail;
-};
-inline constexpr std::array<DetailLevel, 3> kDetailLevels{{{4, 2, 2}, {16, 4, 4}, {64, 8, 8}}};
-// The level of the settings' three numbers; kDetailLevels.size(): others, the player's own.
-size_t detailLevelOf(const data::ProgramSettings& settings);
-
 class SettingsPages
 {
 public:
     static constexpr size_t kMostNames = 16;
 
+    // What "back to the defaults" gives: this device's.
+    void setDefaults(const data::ProgramSettings& defaults)
+    {
+        defaults_ = defaults;
+    }
     // The settings as the file has them.
     void setSettings(const data::ProgramSettings& settings);
     const data::ProgramSettings& settings() const
@@ -56,27 +51,36 @@ private:
     enum class Tab : uint8_t
     {
         Picture,
-        Drawing,
+        Graphics,
         Sound,
         Controls,
         Game,
     };
 
     void picture(ui::Ui& ui, const SettingsFacts& facts);
-    void drawing(ui::Ui& ui);
+    void graphics(ui::Ui& ui);
     void sound(ui::Ui& ui);
     void controls(ui::Ui& ui, const SettingsFacts& facts);
     bool game(ui::Ui& ui, const SettingsFacts& facts, std::string_view folder);
     void defaults();
     // A row's name and what it is; the place of its control, `wide` at its right end.
     ui::Box row(ui::Ui& ui, std::string_view name, std::string_view note, float wide = 0.0f);
+    // The same on the page of the graphics, whose six rows are closer; on a phone two columns of three, the control
+    // under its name.
+    ui::Box closeRow(ui::Ui& ui, std::string_view name, std::string_view note, float wide = 0.0f);
+    // A setting's number as a choice of a few, named as the setting; another one, the player's own, is said in the
+    // note and stays until one is pressed.
+    void number(ui::Ui& ui, std::string_view name, std::string_view title, std::string_view note,
+                std::span<const uint32_t> values, std::span<const std::string_view> texts, uint32_t& setting);
     void changed(std::string_view name);
 
     data::ProgramSettings settings_;
+    data::ProgramSettings defaults_;
     Tab tab_ = Tab::Picture;
     ui::Box panel_;
     bool phone_ = false; // the rows closer
     float y_ = 0.0f;     // the next row's top
+    size_t rows_ = 0;    // the closer ones so far
     std::array<char, data::kCallsignSize - 1> callsign_{};
     size_t callsignLength_ = 0;
     std::array<std::string_view, kMostNames> changed_{};

@@ -377,7 +377,9 @@ here is how they are drawn and the multipliers.
   rounded to the integers), the scene's slots and the time of day at its moment; the cells' objects do not move; a
   trail's places are its step's, its beginning its object's drawn pose.
 - **Settings** (`app.md` "The settings file"): `object-distance` multiplies the reach, `detail` the size factor,
-  `object-detail` keeps the cells' objects (0 to 3 or `game`). `ObjectsReport` counts what a picture drew.
+  `object-detail` keeps the cells' objects (0 to 3 or `game`). `ObjectsReport` counts what a picture drew. What they
+  cost a tablet's graphics card, and the menu's three levels of them: `verification.md` "Performance", `menu.md` "The
+  settings". They can be set between any two pictures (`setModernSettings`); nothing is made anew for them.
 
 ## The night's lights
 
@@ -741,6 +743,11 @@ look shown (off and interpolating), the look none the snapshot's camera, the coc
 
 ## Traps
 
+- **A palette that changes makes the cockpit's pictures again**, each step while it does: the blackout and the redout
+  by the player's g, the sun's glare. They are smoothed over the whole window, which takes a tablet's graphics card
+  (2560 x 1600, Adreno 710) 60 to 70 ms each time: in a hard pull the picture stutters there (`verification.md`
+  "Performance"). Not mended: the fade is a blend of all the game's colours by one factor (`scene.md`), so a kept
+  picture could be drawn with that blend in place of being made again.
 - `near` and `far` are macros of the Windows headers: no name of that spelling in a header a Windows file includes
   (nor as a local in a source file that includes them).
 - A model's flat parts in one plane (the fin and its flag) need the ranking of "The objects": a fixed layer for all

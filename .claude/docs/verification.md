@@ -1737,9 +1737,9 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
   is the depth's passes (about 6 ms, the driver's draws), so a display of 120 Hz would not be held by an M1.
   The notebook's (an i7-12700H with Intel Iris Xe, 2026-12-20, the earlier code): 60 Hz fullscreen at the then
   defaults 4, 4, 2 held (no refresh missed after the first second, CPU 1.9 / 4.5 / 9.0, GPU 3.3 / 3.9 / 4.3 ms).
-- **M9 step 8, the settings' three levels of detail** (2026-12-26, the notebook: Intel Iris Xe, GL 3.3 core; Release,
-  `--hidden-window --size 1920x1080 --display-clock 60`, MSAA 4x, the flights and controls of M5 step 11, 800 steps in
-  F1). The modern refreshes after the first second, in ms, average / 99th percentile, and the models drawn on average:
+- **M9 step 8, the settings' three levels of detail as they were then** (2026-12-26; today's: the next
+  point), on the notebook (Intel Iris Xe, GL 3.3 core; Release, `--hidden-window --size 1920x1080 --display-clock 60`,
+  MSAA 4x, the flights and controls of M5 step 11, 800 steps in F1). The modern refreshes after the first second, in ms, average / 99th percentile, and the models drawn on average:
 
   | Level (`ground-distance`, `object-distance`, `detail`) | `T_FREEF` CPU | GPU | models | `T_FTOFF` CPU | GPU | models |
   |---|---|---|---|---|---|---|
@@ -1749,3 +1749,42 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
 
   The slowest refresh was 28 to 44 ms at every level (other programs were running). A hidden window shades no pixel,
   so the GPU's whole cost is **not measured** here: a fullscreen run on the notebook and the iPad are left.
+- **Android's level of the graphics, measured** 2026-12-27 on Marek's tablet, a HONOR Pad 9 (Adreno 710, OpenGL ES 3.2,
+  2560 x 1600, the display at 60 Hz, in a few runs at 90), the package of tests (Release), the cockpit of the track
+  `CAS_1.TRK` over a town, `--frame-times`. `ground-distance` is 64; the pictures of the first half second are left out.
+  The pictures a second and the GPU's median time, against 16.7 ms:
+
+  | `object-distance` | `detail` | `antialiasing` | pictures a second | GPU |
+  |---|---|---|---|---|
+  | 8 | 8 | 4 (High, the PC's defaults) | 8 | 111 ms |
+  | 8 | 8 | 0 | 24 | 33 ms |
+  | 8 | 2 | 0 | 46 | 15.7 ms |
+  | 4 | 4 | 0 | 50 | 14.5 ms |
+  | 3 | 4 | 2 | 36 | 19.8 ms |
+  | 3 | 4 | 0 | 58 | 11.5 ms |
+  | 3 | 3 | 0 | 60 | 9.9 ms |
+  | 2 | 4 | 2 | 54 | 11.4 ms |
+  | 2 | 2 | 4 | 37 | 14 ms |
+  | 2 | 2 | 2 | 60 | 8.3 ms |
+  | 2 | 8 | 0 (Medium, a tablet's defaults) | 60 | 7.9 ms |
+
+  Over 18 s of the same track, with the densest part of the town, 2, 8, 0 holds 60 with no refresh missed; 3, 8, 0 has
+  56 (12.1 ms). A new player's start there (a user's folder with no `reborn.ini`) takes Medium by itself and holds the
+  same 18 s: 1,050 pictures, 60.0 a second, one refresh missed, the GPU 8.3 ms, 9.4 at the 95th percentile. A file
+  with numbers of its own (3, 4, 2) keeps them, byte for byte.
+  What it says: the antialiasing costs the most (with 4x more than three times the picture without it), then the
+  objects' reach; the models' detail costs little while the reach is short, and the ground's reach nothing that can be
+  seen (4, 4, 0 is the same at `ground-distance` 16). So Medium spends the time on the detail and has no antialiasing.
+  **Low** was to be 16, 2, 4 without antialiasing: 7.6 ms against Medium's 7.8 in the same minutes (the track's first
+  120 steps), so it would have been no faster. The objects' reach alone makes a difference: 16, 1, 4 and 16, 1, 2 and
+  64, 1, 8 are 5.2 to 5.3 ms (about 60 models drawn, at reach 2 about 540; the depth's passes 1 ms of the processor
+  instead of 3). 4, 1, 1 had 6.9 ms, not looked into. Over the 18 s 64, 1, 8 holds 60 with 5.7 ms and 64, 1, 4 with
+  5.6, against Medium's 8.3. So Low is 64, 1, 8: the original's reach of the objects, the rest as Medium's.
+  **The night's lights** (`PILOT_7`, 100 steps, on and off twice each): 7.5 and 7.6 ms with them, 7.5 and 7.8 without:
+  nothing that can be measured.
+  **The hitches in a hard pull**: farther in the same track (26.5 to 30 s, the steps 423 to 477) 38 pictures cost the
+  GPU 62 to 76 ms at 2, 2, 2 and 44 pictures 61 to 70 ms at Medium, nearly all the first of a new step; those between
+  them 3 to 4 ms. It is the blackout by the player's g: the headless frames of those steps have the palette darker,
+  those before and after them have not, and the cockpit's pictures are made again with each new palette
+  (`render-modern.md` "Traps"). The same flight seen from outside (F2 before the pull), where no cockpit is drawn, has
+  no picture over 9 ms in those steps. So no level of the graphics takes it away.
