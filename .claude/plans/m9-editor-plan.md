@@ -6,7 +6,7 @@ is checked; what is learned goes into `.claude/docs`, what is done gets one or t
 `decisions.md`; the libraries: `architecture.md` "The libraries".
 
 ## Status
-_Last updated: 2026-12-26_
+_Last updated: 2026-12-27_
 
 - **The survey done** (2026-12-26): the community's tools, Flanker 2.0 and 2.5, DCS World. What is taken over is in
   "What it is" below.
@@ -53,7 +53,10 @@ _Last updated: 2026-12-26_
   weather, the briefing (`mission-editor.md` "Units, objects and targets", "The mission itself").
 - **20 done but for the iPad** (2026-12-26): the map's own objects (`render-map.md` "The objects"). Left: the frame's time
   on the iPad.
-- **19 not begun** (2026-12-26). The readme and the page have 16 and 17 with 0.4.0, with two pictures (`video.md`).
+- **19 done but for the iPad and the iPhone** (2026-12-27): Windows, Linux, the Mac and Symbian in the emulator
+  built and tested (not Android, nor the Symbian phones), the frame times (`verification.md` "Performance"), the docs,
+  the readme and the page. Left: Marek's look at both devices (the encyclopedia, the debriefing on the iPhone, the
+  map near a town).
 - **Open**: the same change made in both editors (a mission saved here opens, is saved and flies in the original:
   `editor.md`, 2026-12-26); the editor on Android; a question before the old recording behind a mission is
   lost (now the mission's panel says it); values that take their time by single presses, such as a start an hour later.
