@@ -35,7 +35,7 @@ on an iPad and an iPhone too, by touch; that one you [build yourself](#on-an-ipa
 - Smooth motion: a new picture at every refresh of your display; the original draws at most 32 a second.
 - Smooth edges, and near things always hide far ones (antialiasing, a depth buffer).
 - The ground, the towns and the aircraft drawn in detail much farther away, under a sky without visible bands.
-- At night lamps that glow and are seen from far, and stars.
+- At night small round lamps seen from far, and stars.
 - The HUD, the cockpit's needles and the texts sharp at any size, the mirrors at the window's resolution.
 - The outside view turned and zoomed smoothly by the keys, and by the mouse too; the original's moves in steps.
 - The sound mixed at your sound card's quality.

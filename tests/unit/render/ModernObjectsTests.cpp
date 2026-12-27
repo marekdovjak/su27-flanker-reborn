@@ -645,7 +645,7 @@ TEST_CASE("modern objects: the light points at night as glowing lamps, in the sm
     CHECK(objects.draws()[0].pointSize == 1.0f);
     const size_t models = objects.draws().size();
 
-    // On: the same models, their dots left out, two lamps where they were, a part of their radius up.
+    // On: the same models, their dots left out, two lamps where they were, half a radius up; as large as the least.
     objects.setLamps(true);
     objects.build(g.snapshot, camera);
     CHECK(objects.draws().size() == models);
@@ -653,10 +653,8 @@ TEST_CASE("modern objects: the light points at night as glowing lamps, in the sm
     REQUIRE(objects.lamps().size() == 2);
     CHECK(objects.report().lamps == 2);
     const modern::LampRadii radii = modern::lampRadii(1.0f);
-    float radius = modern::kLampGlow * camera.pixelsY / static_cast<float>(kAway);
-    radius = radius < radii.least ? radii.least : radius;
-    REQUIRE(radius < radii.most);
-    const float raised = modern::kLampRaised * radius * static_cast<float>(kAway) / camera.pixelsY;
+    const float radius = radii.least; // 40 units at 15,000 are less
+    const float raised = 0.5f * radius * static_cast<float>(kAway) / camera.pixelsY;
     for (size_t i = 0; i < 2; ++i)
     {
         const modern::LampDraw& lamp = objects.lamps()[i];
