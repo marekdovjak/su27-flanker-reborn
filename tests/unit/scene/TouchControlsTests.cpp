@@ -327,7 +327,9 @@ TEST_CASE("touch stick: it stands in its place, a finger's way from its middle i
         CAPTURE(area.width);
         Fixture f(area);
         const TouchBox ring = f.controls.box(TouchControl::Stick);
-        const double way = ring.halfWide * 0.68; // to the whole deflection
+        const double way = f.controls.layout().stickWay(); // to the whole deflection
+        // To the ring itself; on the small phone, whose ring lies at the screen's edge, less.
+        CHECK(way == (area.pocket ? 0.68 * ring.halfWide : ring.halfWide));
         CHECK(f.controls.stick().reading().x == 8192);
         CHECK(f.controls.stick().reading().y == 8192);
         REQUIRE(f.press(TouchControl::Stick, 7));
@@ -360,6 +362,55 @@ TEST_CASE("touch stick: it stands in its place, a finger's way from its middle i
     }
 }
 
+TEST_CASE("touch stick: the knob goes with the finger, its middle to the ring and never over it")
+{
+    static std::array<scene::TouchShape, TouchControls::kMostShapes> shapes;
+    for (const TouchArea& area : kAreas)
+    {
+        CAPTURE(area.width);
+        Fixture f(area);
+        const TouchBox ring = f.controls.box(TouchControl::Stick);
+        const double way = f.controls.layout().stickWay();
+        REQUIRE(f.press(TouchControl::Stick, 7));
+        // The knob's middle from the ring's, in ways: the one circle of its size there.
+        double x = 0.0;
+        double y = 0.0;
+        const auto knob = [&]()
+        {
+            size_t found = 0;
+            for (size_t i = 0; i < f.controls.shapes(shapes); ++i)
+            {
+                const scene::TouchShape& s = shapes[i];
+                const double across = static_cast<double>(s.x) - ring.x;
+                const double down = static_cast<double>(s.y) - ring.y;
+                if (absolute(static_cast<double>(s.halfLong) - 0.32 * ring.halfWide) < 0.01 &&
+                    absolute(static_cast<double>(s.corner) - 0.32 * ring.halfWide) < 0.01 &&
+                    absolute(across) < 1.2 * ring.halfWide && absolute(down) < 1.2 * ring.halfWide)
+                {
+                    x = across / way;
+                    y = down / way;
+                    ++found;
+                }
+            }
+            return found;
+        };
+        REQUIRE(knob() == 1);
+        CHECK(absolute(x) < 0.001);
+        CHECK(f.controls.move(7, ring.x + way, ring.y));
+        REQUIRE(knob() == 1);
+        CHECK(absolute(x - 1.0) < 0.001);
+        CHECK(absolute(y) < 0.001);
+        // Farther out it stays there, in a corner too, where the stick has both whole.
+        CHECK(f.controls.move(7, ring.x - 3.0 * way, ring.y + 3.0 * way));
+        REQUIRE(knob() == 1);
+        CHECK(absolute(x * x + y * y - 1.0) < 0.001);
+        CHECK(f.controls.stick().x() == -1.0);
+        CHECK(f.controls.stick().y() == 1.0);
+        CHECK(f.controls.up(7));
+        CHECK(f.none());
+    }
+}
+
 TEST_CASE("touch stick: two fingers beside it are the view's, wherever they go")
 {
     for (const TouchArea& area : kAreas)
@@ -382,7 +433,7 @@ TEST_CASE("touch stick: two fingers beside it are the view's, wherever they go")
         CHECK(f.controls.stick().y() == 0.0);
         // A thumb on the ring flies meanwhile.
         CHECK(f.press(TouchControl::Stick, 3));
-        CHECK(f.controls.move(3, ring.x + ring.halfWide, ring.y));
+        CHECK(f.controls.move(3, ring.x + 1.1 * ring.halfWide, ring.y));
         CHECK(f.controls.stick().x() == 1.0);
         CHECK_FALSE(f.controls.up(1));
         CHECK_FALSE(f.controls.up(2));
@@ -514,7 +565,7 @@ TEST_CASE("touch buttons: the game's keys")
     REQUIRE(f.press(TouchControl::Fire, 12));
     REQUIRE(f.press(TouchControl::Throttle, 13));
     const TouchBox ring = f.controls.box(TouchControl::Stick);
-    CHECK(f.controls.move(11, ring.x + ring.halfWide, ring.y));
+    CHECK(f.controls.move(11, ring.x + 1.1 * ring.halfWide, ring.y));
     CHECK(f.controls.stick().x() == 1.0);
     CHECK(f.controls.up(12));
     CHECK(f.controls.stick().x() == 1.0);

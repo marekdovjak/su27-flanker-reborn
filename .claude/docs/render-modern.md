@@ -215,10 +215,19 @@ its 16 sub-blocks and their cells as triangles, metres from the region's centre)
 - **The looks**: flat, the original's colours from the frame's palette (frame indices `10 +` the game's), each
   pattern chosen per pixel 4 x 4 as the backdrop's, the far styles by distance; smooth, every mesh its near faces
   shaded by height as the original's OpenGL driver does it (`scene.md` "The ground's meshes": the colour per corner),
-  lit by the sun through the vertex's normal (ambient + sun light × the normal toward the sun, over the same for flat
+  far ones in the far styles' colours (below), lit by the sun through the vertex's normal (ambient + sun light × the normal toward the sun, over the same for flat
   ground, kept between 0.5 and 1.5), the polygons' two colours mixed by the pattern's share, and a haze from 15 % of
   the haze's end to its end toward the ground's colour at the horizon (`groundHorizonColour`): the haze's end is the
   meshes' reach, so the ground's end is never an edge.
+- **A far hill's colour** (smooth; `decisions.md` 2026-12-27): the original draws a mesh past `radius + 4000 m` in its
+  far styles, whose colours go toward the ground's in the distance, and none past `0x4650` m; near shades kept to the
+  haze (57 km at the ground's distance 64) would make a dark strip under the horizon. So a vertex keeps its near shade
+  to 5,000 m (the original's most for the near set), then goes over the far styles 1 to 8, one each 1,750 m, blended
+  without steps, and stays at the last from 19,000 m; a style's colour is its two of the frame's palette by its
+  pattern's share, so it follows the hour. The metres are the original's, not times the ground's distance, and the
+  vertex's own, not its mesh's, so neighbouring meshes show no edge. The sun's factor lies over it, so the relief
+  still reads: with a low sun (19:30) the lit sides are lighter than the ground around them. The uniforms `farStyles`
+  and `meshes` carry it (the flat look's own numbers else), so it costs no uniform and no texture read.
 - **The models' shadows** are the objects' ("The objects").
 
 ## The objects
@@ -724,7 +733,9 @@ half way between its neighbours (smooth), as `entryShade` says. ctest's `modern-
 the original's reach (the user's settings with the distances at 1): the world's share and the overlay's (`overlay`,
 `overlay-average`, the status line's alone `status`, `status-average`); `modern-es2-<flight>` the same pictures in OpenGL ES 2.0 against GL 3.3 core (`verification.md`
 "The modern picture in OpenGL ES 2.0"); `modern-agree-depth24-<flight>` the first with the depth packed at 24 bits and
-the same ratchets. The ground's triangles: `scene.md` "Tests".
+the same ratchets. The ground's triangles: `scene.md` "Tests". On a map written there (three walls at 3, 9 and
+22 km), a far hill's colour in the smooth look: near, between two far styles, the last one, the same at the ground's
+distances 64 and 24, and in the flat look at 64 the near face's own.
 
 The render scale in `ModernTests.cpp`: at 100 the picture the same to the byte, at 50, 25 and below the least the world
 in its place (at most one colour in 50 off by more than 12), and 100 again the first one.

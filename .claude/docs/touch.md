@@ -93,7 +93,7 @@ BRAKE, WHEELS; AUTOPILOT, RADAR, EOS) and neither PICTURE nor SOUND, which that 
 
 | Finger | What happens |
 |---|---|
-| On the stick's ring, or just beside it | the stick stands in its place: the finger's way from the ring's middle is the deflection, from the moment it is put; let go, the stick is in its middle again. Across and along are cut apart, so a corner gives both whole; down is the stick pulled, the nose up |
+| On the stick's ring, or just beside it | the stick stands in its place: the finger's way from the ring's middle is the deflection, from the moment it is put; let go, the stick is in its middle again. The whole deflection is at the ring itself (`TouchLayout::stickWay`), so the knob's middle stays in the ring and the knob goes half over it; on the small phone, whose ring lies at the screen's edge, at 0.68 of its radius. The deflection grows with the way evenly, past a quiet 5 % in the middle; the game then squares it, as it does a real joystick's (`sim.md` "The joystick"), so the last tenth of the way gives a fifth of the whole. Across and along are cut apart, so a corner gives both whole; down is the stick pulled, the nose up |
 | On the throttle | the lever moves with the finger, wherever the finger was put, and stays where it is left. Below the stop the throttle goes from none to the military power; a finger has to push on past it to reach the afterburner; back down nothing stops it. The lever starts where the game puts the throttle: military in the air, idle on the ground |
 | On the rudder | aside from where it was put; back in the middle when let go |
 | On FIRE, WPN, LOCK, TARGET, WHEELS | the key is held as long as the finger is down, wherever it slides |
