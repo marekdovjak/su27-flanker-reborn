@@ -45,10 +45,12 @@ written and closed: `git show f26c2b3:.claude/plans/roadmap-plan.md`.
 | R2: 0.2.0, the Mac, the gamepad and the touch controls | 2026-12-25 | `build.md` "The package", `gamepad.md`, `touch.md` |
 | R3: 0.3.0, the start menu, the network game and the mission editor's first part | 2026-12-26 | `menu.md`, `network.md`, `mission-editor.md` |
 | R4: 0.4.0, the mission editor | 2026-12-26 | `mission-editor.md` |
+| R5: 0.4.1, the debriefing's page, the encyclopedia, games on the home network found, the night's lights | 2026-12-27 | `menu.md`, `encyclopedia.md`, `network.md`, `render-modern.md` |
 
 ## The modern picture's extras: optional
 
-**In work** (Marek, 2026-12-26), on the local branch `modern/extras`: E4, E2, E6, E5. After them, in a session of its own, E3
+E4 and E2 are in `main`. E6 and E5 are written but only on the local branch `modern/extras`: Marek does not like their
+picture and changes them there (2026-12-27). After them, in a session of its own, E3
 and E1 (of E1 only what the ground's light has not yet: `render-modern.md`).
 
 Common remaster features and other ideas, each picture-only (no trace moves; the ground's drawn shape stays the
