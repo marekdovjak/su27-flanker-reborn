@@ -116,6 +116,7 @@ None.
 | 2026-12-26 | **The modern picture's extras go on** (Marek), beside M9: E4, E2, E6, E5, then the sea (E3) and the relief (E1). E2 before E6 and E5 is the orchestrator's choice, told to Marek (`roadmap-plan.md` "The modern picture's extras"). |
 | 2026-12-27 | **0.4.1, a small version** (Marek), without E6 and E5 (the soft detail, the render scale): he does not like their picture, so they stay on the local branch `modern/extras` until he has changed them. |
 | 2026-12-27 | **No glow around the night's lamps** (Marek does not like it): the modern picture's lamps small round points with the stars, by default, as they were before the glow. That the glow goes whole, with no setting of its own, is the orchestrator's choice; `night-lights` turns the points and the stars on and off (`render-modern.md` "The night's lights"). |
+| 2026-12-27 | **The finger's stick has a longer way** (Marek, on the tablet): its knob goes out of the ring, its middle to the ring itself, where the deflection is whole (before at 0.68 of the radius). Tried by him on the tablet: much better. The curve stays as the game has it (the deflection squared). |
 
 ## Waiting for Marek
 
