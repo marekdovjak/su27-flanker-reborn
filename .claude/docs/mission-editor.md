@@ -6,8 +6,9 @@ This program's own mission editor (M9). Built (2026-12-26): the mission edited w
 history, the commands, the checks), on `data`'s reader and writer; the map and its page: things looked at, selected,
 moved, copied, deleted, the mission saved, flown and back; every kind of thing put on the map and its values changed;
 the mission's time, rules, failures, weather, title and briefing; the way to an object's page in the encyclopedia.
-**Planned**: the whole of it on every platform (`.claude/plans/m9-editor-plan.md` step 19). It must save what the original opens, and never lose or
-change a group's weapons unasked.
+It must save what the original opens, and never lose or change a group's weapons unasked. It is there on every device
+but a phone (`menu.md`: the page of a touch device too low for it); on an Android tablet too, where nobody has tried it
+yet and Marek has not decided whether it stays (`.claude/plans/android-plan.md` "Open for Marek").
 
 ## Scope
 

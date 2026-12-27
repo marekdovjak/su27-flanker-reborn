@@ -187,7 +187,7 @@ format **verified** 2026-12-19 on every track of the game folder.
   and its mask (`EndRecord`; no track of the game has one). A track's own keys can end the flight earlier: `AIR1.TRK`
   presses Escape in step 1,499, its reference ends with that step, and its records go on to step 1,512 (**verified**
   2026-12-19; this program's run ends so too). Of the game's tracks this program plays to their end (`sim.md`
-  "Tests") 13 end by their own quit.
+  "Tests") 11 end by their own quit.
 - **Cut short**: a file that ends inside a record is read as far as it goes; the original's reads past the end fail
   and it stops at the next step bytes (`CutShort`, `TrackRecord::cutShort`; the record's `keyCount` counts the key
   bytes in the file). What the original does with a key byte it failed to read is not known (**guess**: its last key

@@ -619,7 +619,7 @@ breakpoints, from the console; Carbide is not needed.
 ```
 CMakeLists.txt, CMakePresets.json, .clang-format
 cmake/              the libraries' rules, the check of the includes (build.md)
-src/core  src/data  src/sim  src/scene  src/audio
+src/core  src/data  src/sim  src/scene  src/audio  src/net
 src/render/gl  src/render/classic  src/render/modern  src/render/touch  src/render/ui  src/render/map  src/render/model
 src/platform/sdl  src/platform/symbian
 src/ui  src/menu  src/editor  src/app
