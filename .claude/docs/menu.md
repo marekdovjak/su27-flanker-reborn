@@ -20,7 +20,7 @@ the elements and their letters (`ui.md`), the encyclopedia, whose page and list 
 
 - `src/menu/` — the library `menu`: portable, no files, no window. `src/menu/MissionList.h`,
   `src/menu/MissionList.cpp`: the list of missions and recordings. `src/menu/Menu.h`, `src/menu/Menu.cpp`: the
-  pages. `src/menu/DebriefingPage.h`, `src/menu/DebriefingPage.cpp`: the debriefing's page and its words. `src/menu/SettingsPages.h`, `src/menu/SettingsPages.cpp`: the settings' pages. `src/menu/Words.h`: a short text put together without the heap.
+  pages. `src/menu/SharePage.h`, `src/menu/SharePage.cpp`: SHARE and its question (`sharing.md`). `src/menu/DebriefingPage.h`, `src/menu/DebriefingPage.cpp`: the debriefing's page and its words. `src/menu/SettingsPages.h`, `src/menu/SettingsPages.cpp`: the settings' pages. `src/menu/Words.h`: a short text put together without the heap.
 - `src/app/MenuWindow.h`, `src/app/MenuWindow.cpp` — the menu's window: its input, the drawing, the flights started.
 - `src/app/LiveBackground.h`, `src/app/LiveBackground.cpp` — the aircraft on its runway behind the pages.
 - `src/app/LastHost.h`, `src/app/LastHost.cpp` — the host joined last, this computer's own address.
@@ -79,7 +79,9 @@ briefing it wants to show it asks for (`wantedBriefing`).
   recording the same page has PLAY AGAIN and BACK TO THE RECORDINGS; one watched from the page after its flight comes
   back there. The length is the recording's, to its last
   record (`mission.md` "Where a track ends"): what is flown after the last touch of the controls is not in it.
-- **A recording deleted**: DELETE stands beside PLAY for the player's own only, never for the game's. It asks first;
+- **Sharing** (`MenuPage::Share`, `sharing.md` "The pages"): SHARE stands beside FLY and PLAY for the player's own only,
+  never for the game's. Back leads to the list, on the same line. Another device's question lies over any page.
+- **A recording deleted**: DELETE stands under PLAY for the player's own only, never for the game's. It asks first;
   the keys are on KEEP IT. The line beside it is chosen then. A file that cannot be deleted says why.
 - **The debriefing** (`MenuPage::Debriefing`, "The debriefing"): opened by its button on the page after a flight, and on
   the network game's page when the last flight was a network game. Back leads to the page it was opened from.
@@ -96,7 +98,7 @@ than a finger or than 13 points of text (with less than 760 x 405 points free, `
 
 - **The first page**: the green button and below it the others two beside each other; the aircraft at the right.
 - **The encyclopedia**: the list alone, an object touched on a page of its own.
-- **The list is alone on its page.** A line touched opens the mission's own page: BACK, FLY (or PLAY and DELETE, HOST) in
+- **The list is alone on its page.** A line touched opens the mission's own page: BACK, FLY (or PLAY and DELETE, HOST), SHARE in
   the row above, below them the whole briefing. A gamepad's or a keyboard's directions only move in the list, the
   press opens.
 - The settings, the network game, the page after a flight and the messages have closer rows; a message longer than the
@@ -177,7 +179,7 @@ that cannot be written says why.
 | Graphics | `ground-distance` (1, 4, 16, 64); `object-distance` and `detail` (1, 2, 4, 8, 16); `antialiasing`; `night-lights`; `frame-limit` (its slider from 30 to 240 pictures a second, its right end no limit) |
 | Sound | `sound`; `sound-volume` in steps of 5 % |
 | Controls | `touch`; `gamepad`; `joystick` and `joystick-invert`, an axis each; `outside-mouse` |
-| Game | the game's folder; `callsign`; `record`; `editor-map` |
+| Game | the game's folder; `callsign`; `record`; `sharing` (at once, not from the next flight); `editor-map` |
 
 - **The level of the graphics** sets four settings together (`data::setGraphicsLevel`): `ground-distance`,
   `object-distance`, `detail` and `antialiasing`. Other numbers show as Custom and stay until a level is pressed; on
@@ -244,7 +246,8 @@ the menu comes even with `--hidden-window` or `--frames` (which each flight then
   most (a game found on the network).
 - `shot <width> <height> <scale> <mouse|touch> <file.bmp>`: the page drawn at that size off the window.
 - `trace <file>`: the next flight's `--trace`. `remove <file>`: a file deleted, as another program would. `folder
-  <path>`: the next folder asked for, without the system's dialog. `live <hh:mm>`: the live background at that time of
+  <path>`: the next folder asked for, without the system's dialog. `system`: SHARE has the system's own window from now
+  on, to be tried by hand (`sharing.md`). `live <hh:mm>`: the live background at that time of
   day, whole at once (a script has the calm one otherwise). `renew`: everything
   of GL made anew, as after Android took the context. `quit`.
 - `editor <words>` with the editor open: `look <km north> <km east> <metres a point>`, `put <km north> <km east>` (the
@@ -254,7 +257,8 @@ the menu comes even with `--hidden-window` or `--frames` (which each flight then
 - `write`: a text of 8,000 letters in a field over the whole window (`ui.md` "Fields of text"), to be tried by hand with
   a long `pause` after it.
 
-With it `--callsign` and `--net-address` are taken too: for a network game started from the menu.
+With it `--callsign` and `--net-address` are taken too: for a network game started from the menu, and for the sharing,
+which a script's menu has only with `--net-address`.
 
 Past its last line the program ends with 0. A line that cannot be done is logged with the page's words, exit 1.
 
@@ -292,6 +296,7 @@ other lines of `reborn.ini` the same byte for byte, the next flight in the pictu
 `tools/android/app.sh check-menu`: the menu by a finger in Android's emulator (`build.md` "The application on Android").
 
 `app-window-network`: a network game from two menus, with its debriefing in both (`network.md` "Tests").
+`app-window-share-kept`, `app-window-share-refused`: files shared between two menus (`sharing.md` "Tests").
 
 `settings pages: ...` in `reborn_unit_tests`: each control of the settings. `mission list: ...` there too, `missions'
 folders: ...` in `reborn_gl_tests`. With `REBORN_GAME_DIR` the

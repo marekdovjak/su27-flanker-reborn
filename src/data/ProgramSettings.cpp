@@ -838,6 +838,13 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
                 problem(lineNumber, "record takes on or off");
             }
         }
+        else if (sameWord(name, "sharing"))
+        {
+            if (!parseOnOff(value, settings.sharing))
+            {
+                problem(lineNumber, "sharing takes on or off");
+            }
+        }
         else if (sameWord(name, "callsign"))
         {
             if (!settings.setCallsign(value))
@@ -992,7 +999,7 @@ struct SettingLine
     std::string_view comment;
 };
 
-constexpr std::array<SettingLine, 38> kSettingLines = {{
+constexpr std::array<SettingLine, 39> kSettingLines = {{
     {"renderer", "# The picture at the start: modern, classic (classic flat, the original's software picture) or\n"
                  "# classic-smooth (the original's OpenGL picture). F12 cycles them.\n"},
     {"fullscreen", "\n# Borderless fullscreen at the start: on or off (Alt+Enter switches it).\n"},
@@ -1062,6 +1069,8 @@ constexpr std::array<SettingLine, 38> kSettingLines = {{
                    "place\n# straight from above).\n"},
     {"record", "\n# Each mission flown written as a track (*.TRK, as the original records one) into this folder's "
                "tracks:\n# on or off.\n"},
+    {"sharing", "\n# Other devices of your home network may ask to give you a mission or a recording while the menu is "
+                "open:\n# on or off. You are asked each time, and nothing is kept without your yes.\n"},
     {"callsign", "\n# Your callsign, up to 10 letters (no diacritics); none: the one of the game's su27.ini.\n"},
     {"game", "\n# The folder of your own Su-27 Flanker SCE 1.5 (with FSIM.LBB and SU27.EXE), whole to the line's end; "
              "asked at\n# the start and kept here.\n"},
@@ -1077,6 +1086,10 @@ void addValue(Text& text, const ProgramSettings& settings, std::string_view name
     else if (name == "record")
     {
         text.add(settings.record ? std::string_view("on") : std::string_view("off"));
+    }
+    else if (name == "sharing")
+    {
+        text.add(settings.sharing ? std::string_view("on") : std::string_view("off"));
     }
     else if (name == "callsign")
     {

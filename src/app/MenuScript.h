@@ -28,6 +28,7 @@ struct MenuScriptLine
         Folder, // the next folder asked for is `text`, without the system's dialog
         Write,  // a text of 8,000 letters in a field over the whole window, to be tried by hand
         Editor, // the word `text` for the open editor (EditorWindow::script)
+        System, // SHARE has the system's own window from now on, to be tried by hand
         Renew,  // everything of GL made anew, as after the system took the context
         Quit,
     };

@@ -21,11 +21,21 @@ namespace reborn::platform
 // WindowsClipboard.cpp (windows.h kept out of this file).
 bool setWindowsClipboardPicture(void* hwnd, std::span<const uint8_t> rgbaBottomUp, int32_t width, int32_t height,
                                 std::span<const uint8_t> png);
+// WindowsShare.cpp
+bool shareWindowsFile(void* hwnd, const char* path, const char* title, std::string& error);
 // WindowsConsole.cpp
 void startWindowsConsole();
 bool windowsErrorStream();
 void writeWindowsLog(std::string_view line);
 #else
+#if defined(__APPLE__)
+// AppleShare.mm
+bool shareAppleFile(SDL_Window* window, const char* path, const WindowBox& from, std::string& error);
+#endif
+#if defined(SDL_PLATFORM_ANDROID)
+// AndroidShare.cpp
+bool shareAndroidFile(const char* path, const char* title, std::string& error);
+#endif
 // PosixConsole.cpp
 void startPosixConsole();
 bool posixErrorStream();
@@ -565,6 +575,21 @@ bool touchDevice()
 #endif
 }
 
+const char* deviceKind()
+{
+#if defined(SDL_PLATFORM_IOS)
+    return SDL_IsTablet() ? "iPad" : "iPhone";
+#elif defined(SDL_PLATFORM_ANDROID)
+    return SDL_IsTablet() ? "Android tablet" : "Android phone";
+#elif defined(SDL_PLATFORM_WINDOWS)
+    return "Windows PC";
+#elif defined(SDL_PLATFORM_MACOS)
+    return "Mac";
+#else
+    return "Linux PC";
+#endif
+}
+
 bool Window::open(const WindowSettings& settings)
 {
     close();
@@ -718,6 +743,47 @@ bool Window::copyPicture(std::span<const uint8_t> rgbaBottomUp, int32_t width, i
     clipboardPng().assign(png.begin(), png.end());
     static const char* const types[] = {"image/png"};
     return SDL_SetClipboardData(clipboardData, nullptr, nullptr, types, 1);
+#endif
+}
+
+const char* shareWays()
+{
+#if defined(_WIN32)
+    return "Nearby devices, mail and your other apps";
+#elif defined(__APPLE__)
+    return "AirDrop, Messages, Mail and your other apps";
+#elif defined(SDL_PLATFORM_ANDROID)
+    return "Quick Share, messages, mail and your other apps";
+#else
+    return "";
+#endif
+}
+
+bool Window::shareFile(const char* path, const char* title, const WindowBox& from)
+{
+    if (window_ == nullptr)
+    {
+        return SDL_SetError("there is no window");
+    }
+#if defined(_WIN32)
+    (void)from; // it lies in the middle
+    void* hwnd = SDL_GetPointerProperty(SDL_GetWindowProperties(static_cast<SDL_Window*>(window_)),
+                                        SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr);
+    std::string error;
+    return shareWindowsFile(hwnd, path, title, error) || SDL_SetError("%s", error.c_str());
+#elif defined(__APPLE__)
+    (void)title; // the system names the file by itself
+    std::string error;
+    return shareAppleFile(static_cast<SDL_Window*>(window_), path, from, error) || SDL_SetError("%s", error.c_str());
+#elif defined(SDL_PLATFORM_ANDROID)
+    (void)from; // it comes up from the bottom
+    std::string error;
+    return shareAndroidFile(path, title, error) || SDL_SetError("%s", error.c_str());
+#else
+    (void)from;
+    (void)path;
+    (void)title;
+    return SDL_SetError("this system has no window for it");
 #endif
 }
 

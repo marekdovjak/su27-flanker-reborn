@@ -22,7 +22,8 @@ Owns: the network game: its packets and their delivery, the session (joining, th
 states, messages, hits, time, leaving), what of the simulation belongs to which computer, the other player's aircraft
 in the simulation, the recorded network game's own part. Does not own: the simulation itself (`sim.md`), the mission's
 and the track's files (`mission.md`), a hit and its damage (`weapons.md`), the socket's place in the platform
-(`platform.md`), the command line and the windows (`app.md`), the settings of `su27.ini` (`data.md` "The settings").
+(`platform.md`), the command line and the windows (`app.md`), the settings of `su27.ini` (`data.md` "The settings"),
+files given to other devices (`sharing.md`).
 
 ## Key Files
 
@@ -32,6 +33,7 @@ and the track's files (`mission.md`), a hit and its damage (`weapons.md`), the s
 - `src/net/Session.h`, `src/net/Session.cpp` — the session: a joiner fed by the host, the items of the packets read and
   written, the clock, who leaves.
 - `src/net/GameSearch.h`, `src/net/GameSearch.cpp` — the games on the network looked for, the question and the answer;
+  `src/net/NearAddresses.h`, `src/net/NearAddresses.cpp` — the addresses of the same networks;
   `src/app/GameFinder.h`, `src/app/GameFinder.cpp` — with a socket, for the menu's page.
 - `src/net/PlayersNews.h`, `src/net/PlayersNews.cpp` — what the host is told of the others; `src/scene/Notice.h`,
   `src/scene/Notice.cpp` — where the words lie and their shapes; `src/app/FlightNotice.h`, `src/app/FlightNotice.cpp`
@@ -66,7 +68,7 @@ The rest of this doc is the original's protocol, **read** unless marked. Numbers
 |---|---|---|
 | 0 | 1 | `0xAB` |
 | 1 | 1 | 1: reliable (it is acknowledged and repeated), 0: sent once |
-| 2 | 1 | the kind: 0 data, 1 an acknowledgement, 2 join, 3 the table of the players, 4 left; this program's own: 5 who hosts?, 6 the answer ("Finding a game") |
+| 2 | 1 | the kind: 0 data, 1 an acknowledgement, 2 join, 3 the table of the players, 4 left; this program's own: 5 who hosts?, 6 the answer ("Finding a game"), 7 the sharing of files, on another port and passed over here (`sharing.md`) |
 | 3 | 2 | the number: `1..0x3FF`, then 1 again; one count for all receivers |
 | 5 | 1 | the players it waits for so far; read by nothing |
 | 6 | 2 | the CRC-16 of the bytes after the head (the libraries' sum, `lbb.md`), 0 when there are none |
@@ -351,7 +353,8 @@ aircraft's path is the recorded one only nearly; with the frames at the same tim
 
 What the systems do:
 
-- **The Windows firewall** asks once for each program file, when it first opens the port. Without a yes for the
+- **The Windows firewall** asks once for each program file, when it first opens a port: with the setting `sharing` on that
+  is the first menu (`sharing.md`), else the first game hosted. Without a yes for the
   network's kind (a home Wi-Fi is often "public" for Windows) nobody should be able to join a host there (**guess**).
 - **A Mac whose screen is off** flies no window, so a host there stops and the others lose it: macOS lets no picture
   through then (**verified**, a flight alone too). While the program runs, SDL's default keeps the screen on.

@@ -1,9 +1,9 @@
 # The backend of this platform: sdl (Windows, macOS, iOS, Android); symbian comes with M8.
 set(apple_sources "")
 if(APPLE)
-  set(apple_sources sdl/TouchBar.mm)
-  if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
-    set(apple_sources "")
+  set(apple_sources sdl/AppleShare.mm)
+  if(NOT CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    list(APPEND apple_sources sdl/TouchBar.mm)
   endif()
   set(objective -fobjc-arc -Wall -Wextra)
   if(REBORN_WARNINGS_AS_ERRORS)
@@ -13,11 +13,12 @@ if(APPLE)
 endif()
 set(network_libraries "")
 if(WIN32)
-  set(network_libraries ws2_32 iphlpapi)
+  set(network_libraries ws2_32 iphlpapi runtimeobject) # the last one: the window for sharing
 endif()
 reborn_add_library(platform
   SOURCES Platform.h UdpSocket.h sdl/UdpSocket.cpp sdl/Platform.cpp sdl/Main.cpp sdl/WindowsClipboard.cpp sdl/WindowsConsole.cpp
-    sdl/PosixConsole.cpp sdl/Dialogs.cpp sdl/AndroidFolder.cpp sdl/CommandKeys.h sdl/TypedText.h sdl/TouchBar.h
+    sdl/WindowsShare.cpp
+    sdl/PosixConsole.cpp sdl/Dialogs.cpp sdl/AndroidFolder.cpp sdl/AndroidShare.cpp sdl/CommandKeys.h sdl/TypedText.h sdl/TouchBar.h
     sdl/PathCase.cpp sdl/PathCase.h
     ${apple_sources}
   LIBRARIES SDL3::SDL3-static ${network_libraries}

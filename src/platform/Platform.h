@@ -136,6 +136,9 @@ GlContext nativeContext();
 
 // Whether this platform's own device is flown by fingers: the iPad and the iPhone (and Android's).
 bool touchDevice();
+// What this device is, in words for another person: "Windows PC", "Mac", "iPad", "iPhone", "Android tablet", ...; never
+// its own name.
+const char* deviceKind();
 
 // What the system keeps for itself at the window's edges (the home indicator, the camera's notch), in pixels.
 struct WindowEdges
@@ -164,6 +167,19 @@ struct TextField
     float height = 0.0f;
     float caret = 0.0f;
 };
+
+// A place in the window, in pixels from its upper left corner.
+struct WindowBox
+{
+    float x = 0.0f;
+    float y = 0.0f;
+    float width = 0.0f;
+    float height = 0.0f;
+};
+
+// The system's own window for giving a file to somebody (platform.md "Sharing a file"): what it offers, in a few words
+// for its button; empty where there is none.
+const char* shareWays();
 
 // How a swap waits for the display.
 enum class SwapInterval : uint8_t
@@ -237,6 +253,10 @@ public:
     // cannot be had.
     bool copyPicture(std::span<const uint8_t> rgbaBottomUp, int32_t width, int32_t height,
                      std::span<const uint8_t> png);
+    // The system's own window for giving the file at `path` to somebody, under `title`, at the button `from`. It is
+    // over the program, which goes on; the file has to stay until another is shared. false with lastError() when it
+    // cannot be shown.
+    bool shareFile(const char* path, const char* title, const WindowBox& from);
     // Typed text for a field: from now on it comes as Text and Edit events, beside the keys; the field moved, or
     // another one, by calling it again. The system's keyboard comes up where there is no other. false when the system
     // refuses.

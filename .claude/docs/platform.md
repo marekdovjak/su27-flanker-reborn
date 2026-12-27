@@ -43,6 +43,9 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
   gives them: the quit and a window closed told apart, the Mac's Command, Android's "back", a context taken; `tests/gl/TouchBarTests.mm` (the Mac) — the
   Touch Bar's keys touched.
 - `tests/gl/AudioTests.cpp` (in `reborn_gl_tests`) — the sound's stream and its gaps on SDL's silent device.
+- `src/platform/sdl/WindowsShare.cpp`, `src/platform/sdl/AppleShare.mm`, `src/platform/sdl/AndroidShare.cpp` — the
+  system's window for giving a file to somebody ("Sharing a file"); Android's Java part:
+  `src/app/android/java/io/github/marekdovjak/su27flankerreborn/SharedFiles.java`, over `FlankerActivity.java`.
 - `src/platform/UdpSocket.h`, `src/platform/sdl/UdpSocket.cpp` — the network ("The network");
   `tests/net/SocketTests.cpp` — its tests.
 - `src/platform/CMakeLists.txt` — the target (`build.md`).
@@ -108,6 +111,8 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
 - **The window's keyboard**: `FocusLost` when the window no longer has it (another window in front, minimised),
   `FocusGained` when it has it again. SDL lets go of the keys held when the window loses the keyboard: they come as
   keys let go.
+- **The kind of device** (`deviceKind()`): "Windows PC", "Mac", "iPad", "Android phone" and so on, what others are told
+  when the player has no callsign (`sharing.md`). Nothing of the device's own name is ever asked.
 - **A device flown by touch** (`touch.md`): `touchDevice()` says whether the platform's own device is (iPadOS, iOS,
   Android), whose graphics begin lower too (`app.md` "The settings"); `Window::displayScale()` gives a point's pixels,
   `Window::safeEdges()` what the system keeps at each edge of the window, in pixels. On iOS the video starts with
@@ -212,13 +217,32 @@ Not tested automatically: a test would take the clipboard of whoever works at th
 
 ## The network
 
-For the network game (`network.md`): a UDP socket of IPv4 that never waits (`UdpSocket`), this computer's own addresses
+For the network game (`network.md`) and the sharing (`sharing.md`): a UDP socket of IPv4 that never waits (`UdpSocket`), this computer's own addresses
 (`ownAddresses`: those of a network with a way out first, 127.0.0.1 last), a computer's address by its name
 (`lookUpAddress`, which waits for the answer). Winsock on Windows, POSIX sockets elsewhere; SDL has none of its own.
 
 - **A datagram to a computer that does not listen** comes back to the socket as an error of a later receive: turned
   off on Windows, passed over elsewhere, so the next datagram is read as if nothing happened.
 - The header is apart from `Platform.h`, which `render/gl` includes.
+
+## Sharing a file
+
+`Window::shareFile(path, title, from)` opens the system's own window for giving a file to somebody, with the file under its
+own name; `shareWays()` says in a few words what it offers, empty where there is none. SDL has nothing for it. The program
+goes on under the window and is not told what was chosen; the file has to stay until another one is shared.
+
+- **Windows**: the same window as the Explorer's "Share", through `IDataTransferManagerInterop` for the window's `HWND`, so
+  a program without a package has it too. The system asks for the file once its window is open and gets it as a storage
+  item, read-only. Written with C++/WinRT, of the Windows SDK alone.
+- **The Mac**: `NSSharingServicePicker` under the button. **The iPad and the iPhone**: `UIActivityViewController`, on the
+  iPad beside the button (without a place there the system ends the program), on the iPhone over the page. Both name the
+  file by themselves, so the title is not used. AirDrop is among the ways only on a real device, not in the simulator.
+- **Android**: `ACTION_SEND` in the system's chooser (`FlankerActivity.shareFile`). The file has an address of
+  `SharedFiles`, the application's own `ContentProvider`: closed to all but the application chosen, which may read this
+  one file; needs no permission. An address holds until the program ends.
+- **Linux**: none.
+- Not tested automatically: a test would open a window on the screen of whoever works at the machine. By hand: the
+  menu's script with the line `system` (`menu.md` "A script").
 
 ## The clipboard
 

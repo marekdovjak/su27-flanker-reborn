@@ -265,6 +265,8 @@ TEST_CASE("settings pages: the game")
     CHECK(p.choose);
     CHECK(p.tap("record") == "record,");
     CHECK(p.pages.settings().record);
+    CHECK(p.tap("sharing") == "sharing,");
+    CHECK_FALSE(p.pages.settings().sharing);
     CHECK(p.tap("editor-map", 0.75f) == "editor-map,");
     CHECK_FALSE(p.pages.settings().mapPerspective);
     p.tap("callsign");
@@ -307,7 +309,7 @@ TEST_CASE("settings pages: back to the defaults, this page's alone")
     CHECK(data::graphicsLevelOf(p.pages.settings()) == data::GraphicsLevel::High);
     CHECK(p.pages.settings().soundVolume == 20);
     p.tap("tab-game");
-    CHECK(p.tap("defaults") == "callsign,record,editor-map,");
+    CHECK(p.tap("defaults") == "callsign,record,sharing,editor-map,");
     CHECK_FALSE(p.pages.settings().record);
     CHECK(p.pages.settings().callsignName().empty());
     CHECK(p.pages.settings().gameFolder() == "D:/Su27");
@@ -391,10 +393,10 @@ TEST_CASE("settings pages: every control inside its window")
             CHECK(defaults.right() <= p.ui.width());
             std::vector<ui::Box> placed;
             for (const std::string_view name :
-                 {"renderer",        "fullscreen",    "level",        "field-of-view", "ground-distance",
-                  "object-distance", "detail",        "antialiasing", "night-lights",  "frame-limit",
-                  "sound",           "sound-volume",  "gamepad",      "joystick",      "invert-x",
-                  "invert-rudder",   "outside-mouse", "game",         "callsign",      "record"})
+                 {"renderer", "fullscreen",   "level",        "field-of-view", "ground-distance", "object-distance",
+                  "detail",   "antialiasing", "night-lights", "frame-limit",   "sound",           "sound-volume",
+                  "gamepad",  "joystick",     "invert-x",     "invert-rudder", "outside-mouse",   "game",
+                  "callsign", "record",       "sharing",      "editor-map"})
             {
                 ui::Box box;
                 if (p.ui.find(name, box))

@@ -684,6 +684,279 @@ TEST_CASE("menu: a recording deleted after a question, never one of the game's")
     CHECK(p.menu->chosen() == 2); // the line beside it
 }
 
+namespace
+{
+menu::ShareFile dawn(data::MissionFileKind kind = data::MissionFileKind::Mission)
+{
+    menu::ShareFile file;
+    file.kind = kind;
+    file.title.add("Dawn patrol");
+    file.name.add(kind == data::MissionFileKind::Track ? "DAWN-1.TRK" : "MY.MIS");
+    file.size = 12345;
+    return file;
+}
+std::array<menu::ShareDevice, 2> devices()
+{
+    std::array<menu::ShareDevice, 2> found;
+    found[0].name.add("BRAVO");
+    found[0].address.add("192.0.2.20");
+    found[1].name.add("iPad");
+    found[1].address.add("192.0.2.30");
+    return found;
+}
+} // namespace
+
+TEST_CASE("menu: SHARE stands at the player's own missions and recordings alone")
+{
+    Program p;
+    p.tap("missions");
+    p.menu->choose(4); // the game's
+    CHECK(p.has("fly"));
+    CHECK_FALSE(p.has("share"));
+    p.menu->choose(0);
+    CHECK(p.has("fly"));
+    MenuAction action = p.tap("share");
+    CHECK(action.what == MenuAction::What::Share);
+    CHECK(action.entry == 0);
+    CHECK(p.tap("fly").what == MenuAction::What::Fly);
+    p.tap("back");
+    p.tap("recordings");
+    p.menu->choose(2); // the game's
+    CHECK_FALSE(p.has("share"));
+    p.menu->choose(1);
+    action = p.tap("share");
+    CHECK(action.what == MenuAction::What::Share);
+    CHECK(action.entry == 1);
+    CHECK(p.tap("play").what == MenuAction::What::Fly);
+    // One that cannot be played is given to nobody.
+    data::MissionSummary bad;
+    bad.kind = data::MissionFileKind::Track;
+    p.list.setSummary(1, bad);
+    p.menu->listChanged();
+    p.menu->choose(1);
+    CHECK_FALSE(p.has("share"));
+}
+
+TEST_CASE("menu: a mission shared: the devices, how it goes, how it ended")
+{
+    using menu::ShareStep;
+    Program p;
+    p.tap("missions");
+    p.menu->choose(0);
+    p.tap("share");
+    p.menu->openShare(dawn());
+    menu::SharePage& page = p.menu->sharePage();
+    CHECK(p.menu->page() == MenuPage::Share);
+    CHECK(p.says("Dawn patrol"));
+    CHECK(p.says("Mission  \u00B7  MY.MIS  \u00B7  12 kB"));
+    CHECK(p.says("No network"));
+    page.setDevices({}, true);
+    CHECK(p.says("Looking for devices"));
+    CHECK(p.says("menu open"));
+    page.setDevices(devices(), true);
+    CHECK(p.says("192.0.2.30"));
+    // The first one found is under the keys at once.
+    MenuAction action = p.key(Kind::Press);
+    CHECK(action.what == MenuAction::What::Sharing);
+    CHECK(action.ask == menu::ShareAsk::Send);
+    CHECK(page.device().name.text() == "BRAVO");
+    action = p.tap("device-2");
+    CHECK(action.ask == menu::ShareAsk::Send);
+    CHECK(page.device().address.text() == "192.0.2.30");
+    page.setStep(ShareStep::Offered, "iPad", 0, data::ShareEnd::None);
+    CHECK(p.says("Calling iPad"));
+    CHECK_FALSE(p.has("device-1")); // one at a time
+    page.setStep(ShareStep::Asked, "iPad", 0, data::ShareEnd::None);
+    CHECK(p.says("Waiting for a yes at iPad"));
+    page.setStep(ShareStep::Going, "iPad", 42, data::ShareEnd::None);
+    CHECK(p.says("Sending to iPad\u2026  42 %"));
+    CHECK(p.tap("cancel").ask == menu::ShareAsk::Cancel);
+    for (uint8_t end = 1; end <= static_cast<uint8_t>(data::ShareEnd::Gone); ++end)
+    {
+        if (data::isToldShareEnd(end) || end >= static_cast<uint8_t>(data::ShareEnd::GivenUp))
+        {
+            page.setStep(ShareStep::Ended, "iPad", 100, static_cast<data::ShareEnd>(end));
+            CHECK_FALSE(p.has("cancel"));
+            CHECK(p.has("device-1")); // again, or another one
+            CHECK((p.says("iPad ") || p.says("iPad.") || p.says("Cancelled.") || p.says("did not arrive whole")));
+        }
+    }
+    page.setStep(ShareStep::Ended, "iPad", 100, data::ShareEnd::Kept);
+    CHECK(p.says("iPad kept it."));
+    // Escape leaves, to the list it came from; the next file begins anew.
+    CHECK(p.key(Kind::Back).what == MenuAction::What::Nothing);
+    CHECK(p.menu->page() == MenuPage::Missions);
+    CHECK(p.menu->chosen() == 0);
+    p.menu->openShare(dawn());
+    CHECK_FALSE(p.says("kept it"));
+    p.tap("back");
+    CHECK(p.menu->page() == MenuPage::Missions);
+}
+
+TEST_CASE("menu: where the system has its own window for sharing, that comes first")
+{
+    using menu::ShareAsk;
+    menu::MenuFacts facts{true, false, "1.2.3"};
+    facts.shareWays = "Nearby devices, mail";
+    Program p(facts);
+    p.tap("missions");
+    p.menu->choose(0);
+    // It opens by itself, once: the press on SHARE was the wish.
+    p.menu->openShare(dawn());
+    p.send({});
+    CHECK(p.action.what == MenuAction::What::Sharing);
+    CHECK(p.action.ask == ShareAsk::System);
+    CHECK(p.menu->sharePage().systemBox().w > 0.0f);
+    p.send({});
+    CHECK(p.action.ask == ShareAsk::Nothing);
+    CHECK(p.says("Nearby devices, mail"));
+    // Closed without a choice, it is there again, under the keys; a device found takes them not from it.
+    menu::SharePage& page = p.menu->sharePage();
+    page.setDevices(devices(), true);
+    p.send({});
+    CHECK(p.says("Or straight to a device on your network"));
+    CHECK(p.key(Kind::Press).ask == ShareAsk::System);
+    CHECK(p.tap("system-share").ask == ShareAsk::System);
+    ui::Box system;
+    ui::Box device;
+    REQUIRE(p.ui.find("system-share", system));
+    REQUIRE(p.ui.find("device-1", device));
+    CHECK(system.bottom() <= device.y);
+    CHECK(p.tap("device-1").ask == ShareAsk::Send);
+    // Not while the file is on its way to a device.
+    page.setStep(menu::ShareStep::Going, "BRAVO", 10, data::ShareEnd::None);
+    p.send({});
+    CHECK_FALSE(p.has("system-share"));
+    // Another device's question over the page does not open it again.
+    page.setStep(menu::ShareStep::Ended, "BRAVO", 100, data::ShareEnd::Kept);
+    p.menu->shareQuestion().ask("ALPHA", "192.0.2.20", dawn());
+    p.send({});
+    p.now += menu::ShareQuestion::kHeldBack;
+    p.send({});
+    CHECK(p.tap("refuse").ask == ShareAsk::Refuse);
+    p.send({});
+    CHECK(p.action.ask == ShareAsk::Nothing);
+    // The next file's page opens it anew.
+    p.tap("back");
+    p.menu->openShare(dawn());
+    p.send({});
+    CHECK(p.action.ask == ShareAsk::System);
+}
+
+TEST_CASE("menu: a file comes: asked over any page, kept, shown in its list")
+{
+    Program p;
+    p.tap("settings");
+    menu::ShareQuestion& question = p.menu->shareQuestion();
+    question.ask("ALPHA", "192.0.2.20", dawn(data::MissionFileKind::Track));
+    CHECK(p.says("Keep this recording?"));
+    CHECK(p.says("ALPHA  \u00B7  192.0.2.20"));
+    CHECK(p.says("Dawn patrol"));
+    CHECK(p.says("Recording  \u00B7  DAWN-1.TRK  \u00B7  12 kB"));
+    CHECK_FALSE(p.has("back")); // nothing under it can be pressed
+    // What was meant for the page under it is no answer.
+    CHECK(p.key(Kind::Press).what == MenuAction::What::Nothing);
+    CHECK(p.key(Kind::Back).what == MenuAction::What::Nothing);
+    CHECK(question.isOpen());
+    p.now += menu::ShareQuestion::kHeldBack;
+    MenuAction action = p.tap("keep-shared");
+    CHECK(action.what == MenuAction::What::Sharing);
+    CHECK(action.ask == menu::ShareAsk::Keep);
+    question.going(37);
+    CHECK(p.says("37 % of 12 kB"));
+    CHECK(p.says("Getting it from ALPHA"));
+    question.ended(data::ShareEnd::Kept, "tracks/DAWN-1.TRK");
+    CHECK(p.says("It is yours"));
+    CHECK(p.says("Among your recordings as DAWN-1.TRK"));
+    p.now += menu::ShareQuestion::kHeldBack;
+    action = p.key(Kind::Press); // SHOW IT is under the keys
+    CHECK(action.ask == menu::ShareAsk::Show);
+    CHECK_FALSE(question.isOpen());
+    CHECK(p.menu->page() == MenuPage::Recordings);
+    CHECK(p.menu->chosen() == 1);
+
+    // The keys are on NO: Enter keeps nothing. Escape is a no too.
+    for (const Kind kind : {Kind::Press, Kind::Back})
+    {
+        question.ask("ALPHA", "192.0.2.20", dawn());
+        CHECK(p.says("Keep this mission?"));
+        p.now += menu::ShareQuestion::kHeldBack;
+        action = p.key(kind);
+        CHECK(action.what == MenuAction::What::Sharing);
+        CHECK(action.ask == menu::ShareAsk::Refuse);
+        CHECK_FALSE(question.isOpen());
+        CHECK(p.menu->page() == MenuPage::Recordings);
+    }
+
+    // Stopped on its way; and each way it can fail.
+    question.ask("ALPHA", "192.0.2.20", dawn());
+    question.going(1);
+    p.send({});
+    CHECK(p.tap("stop-shared").ask == menu::ShareAsk::Stop);
+    CHECK_FALSE(question.isOpen());
+    for (const data::ShareEnd end : {data::ShareEnd::NotSound, data::ShareEnd::NotWritten, data::ShareEnd::Broken,
+                                     data::ShareEnd::GivenUp, data::ShareEnd::Gone, data::ShareEnd::NoAnswer})
+    {
+        question.ask("ALPHA", "192.0.2.20", dawn());
+        question.ended(end, {});
+        CHECK(p.says("The mission was not kept"));
+        CHECK(p.says("Nothing was written."));
+        CHECK_FALSE(p.has("show-shared"));
+        CHECK(p.tap("close-shared").ask == menu::ShareAsk::Close);
+        CHECK_FALSE(question.isOpen());
+    }
+
+    // Under a message until that is read.
+    p.menu->tell("Something else", "Read this first.");
+    question.ask("ALPHA", "192.0.2.20", dawn());
+    CHECK(p.says("Something else"));
+    CHECK_FALSE(p.says("Keep this mission?"));
+    p.tap("ok");
+    CHECK(p.says("Keep this mission?"));
+    p.now += menu::ShareQuestion::kHeldBack;
+    p.tap("refuse");
+
+    // While one's own file is on its way the new one waits in its list.
+    p.menu->openShare(dawn());
+    p.menu->sharePage().setStep(menu::ShareStep::Going, "BRAVO", 5, data::ShareEnd::None);
+    question.ask("ALPHA", "192.0.2.20", dawn());
+    question.ended(data::ShareEnd::Kept, "missions/MY.MIS");
+    CHECK(p.says("It is yours"));
+    CHECK_FALSE(p.has("show-shared"));
+    p.tap("close-shared");
+    CHECK(p.menu->page() == MenuPage::Share);
+}
+
+TEST_CASE("menu: what was kept is shown though the list was searched, on a phone on its own page")
+{
+    Program p;
+    p.tap("missions");
+    p.tap("whose"); // the training ones
+    p.tap("search");
+    ui::Input typed;
+    typed.kind = Kind::Text;
+    typed.text = "Landing";
+    p.send(typed);
+    p.menu->shareQuestion().ask("ALPHA", "192.0.2.20", dawn());
+    p.menu->shareQuestion().ended(data::ShareEnd::Kept, "missions/MY.MIS");
+    p.send({});
+    CHECK(p.tap("show-shared").ask == menu::ShareAsk::Show);
+    CHECK(p.menu->chosen() == 0);
+    CHECK(p.says("missions/MY.MIS"));
+
+    Program phone({false, true, "1.2.3"}, {2532, 1170, 3.0f, 141, 0, 141, 63});
+    phone.menu->shareQuestion().ask("ALPHA", "192.0.2.20", dawn());
+    phone.menu->shareQuestion().ended(data::ShareEnd::Kept, "missions/MY.MIS");
+    phone.send({});
+    phone.tap("show-shared");
+    CHECK(phone.menu->page() == MenuPage::Missions);
+    CHECK(phone.has("fly"));
+    phone.tap("share");
+    phone.menu->openShare(dawn());
+    phone.tap("back");
+    CHECK(phone.has("fly")); // back on the mission's own page
+}
+
 TEST_CASE("menu: a message lies over the page until it is read")
 {
     Program p;
@@ -742,6 +1015,75 @@ TEST_CASE("menu: the calm picture's land lies where the live scene's is")
         }
     }
 }
+
+namespace
+{
+// Each of the sharing's pages with as much on it as there can be: inside the window, a finger's size, none over
+// another.
+void checkSharePages(Program& p, menu::MenuFacts facts)
+{
+    const auto fits = [&](std::initializer_list<std::string_view> names)
+    {
+        p.send({});
+        p.now += menu::ShareQuestion::kHeldBack;
+        p.send({});
+        std::vector<ui::Box> placed;
+        for (const std::string_view name : names)
+        {
+            CAPTURE(std::string(name));
+            ui::Box box;
+            REQUIRE(p.ui.find(name, box));
+            CHECK(box.x >= 0.0f);
+            CHECK(box.y >= 0.0f);
+            CHECK(box.right() <= p.ui.width() + 0.1f);
+            CHECK(box.bottom() <= p.ui.height() + 0.1f);
+            CHECK(box.h >= ui::Ui::kFinger);
+            for (const ui::Box& other : placed)
+            {
+                CHECK((box.x >= other.right() || other.x >= box.right() || box.y >= other.bottom() ||
+                       other.y >= box.bottom()));
+            }
+            placed.push_back(box);
+        }
+    };
+    p.menu->open(MenuPage::Missions);
+    p.menu->choose(0);
+    p.menu->openShare(dawn());
+    std::array<menu::ShareDevice, menu::SharePage::kMaxDevices> found;
+    for (menu::ShareDevice& device : found)
+    {
+        device.name.add("A device with a very long name of 48 letters....");
+        device.address.add("192.168.100.200");
+    }
+    p.menu->sharePage().setDevices(found, true);
+    fits({"back", "device-1", "device-2", "device-3", "device-4"});
+    p.menu->sharePage().setStep(menu::ShareStep::Going, "A device with a very long name of 48 letters....", 100,
+                                data::ShareEnd::None);
+    fits({"back", "cancel"});
+    menu::ShareQuestion& question = p.menu->shareQuestion();
+    question.ask("ALPHA", "192.168.100.200", dawn());
+    fits({"refuse", "keep-shared"});
+    question.going(50);
+    fits({"stop-shared"});
+    p.menu->open(MenuPage::Start);
+    question.ended(data::ShareEnd::Kept, "missions/MY.MIS");
+    fits({"show-shared", "close-shared"});
+    question.close();
+    // The system's own window above the devices.
+    facts.shareWays = "Nearby devices, mail and your other apps";
+    p.menu->setFacts(facts);
+    p.menu->open(MenuPage::Missions);
+    p.menu->openShare(dawn());
+    fits({"back", "system-share"});
+    p.menu->sharePage().setDevices(found, true);
+    fits({"back", "system-share", "device-1", "device-2"});
+    p.menu->sharePage().setStep(menu::ShareStep::Going, "A device with a very long name of 48 letters....", 100,
+                                data::ShareEnd::None);
+    fits({"back", "cancel"});
+    facts.shareWays = {};
+    p.menu->setFacts(facts);
+}
+} // namespace
 
 TEST_CASE("menu: every page fits its windows")
 {
@@ -816,6 +1158,7 @@ TEST_CASE("menu: every page fits its windows")
             CHECK(box.bottom() <= p.ui.height() + 0.1f);
             CHECK(box.h >= ui::Ui::kFinger);
         }
+        checkSharePages(p, {true, true, "1.2.3"});
     }
 }
 
@@ -868,7 +1211,7 @@ TEST_CASE("menu: on a phone, one column, the chosen one on a page of its own")
         p.tap("recordings");
         p.menu->choose(1);
         p.key(Kind::Press);
-        fits({"back", "play", "delete"});
+        fits({"back", "play", "share", "delete"});
         p.tap("delete");
         fits({"keep", "delete-it"});
         p.tap("keep");
@@ -918,5 +1261,7 @@ TEST_CASE("menu: on a phone, one column, the chosen one on a page of its own")
         p.tap("back");
         p.menu->tell("A long story", std::string(3000, 'x') + " " + std::string(900, 'y'));
         fits({"ok"});
+        p.tap("ok");
+        checkSharePages(p, facts);
     }
 }

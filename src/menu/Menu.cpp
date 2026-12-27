@@ -409,7 +409,8 @@ MenuAction Menu::build(ui::Ui& ui)
     {
         background(ui, page_ == MenuPage::Start ? 0.0f : 0.45f + 0.23f * live_);
     }
-    ui.enable(!telling_);
+    const bool asks = question_.isOpen() && !telling_;
+    ui.enable(!telling_ && !asks);
     switch (page_)
     {
     case MenuPage::Start:
@@ -435,11 +436,18 @@ MenuAction Menu::build(ui::Ui& ui)
     case MenuPage::Encyclopedia:
         action = encyclopediaPage(ui);
         break;
+    case MenuPage::Share:
+        action = sharePage(ui);
+        break;
     }
     ui.enable(true);
     if (telling_)
     {
         action = message(ui);
+    }
+    else if (asks)
+    {
+        action = shareQuestion(ui);
     }
     return action;
 }
@@ -818,6 +826,7 @@ MenuAction Menu::about(ui::Ui& ui, const Box& box, const ListPage& page)
     }
     y += 28.0f;
     const bool sound = entry.read && summary.sound();
+    const bool own = entry.place == MissionPlace::Player;
     if (sound)
     {
         Words<128> words;
@@ -849,7 +858,6 @@ MenuAction Menu::about(ui::Ui& ui, const Box& box, const ListPage& page)
     {
         // Under it the editor's: his own mission itself, any other as a copy of his.
         const float high = facts_.touch ? 58.0f : 52.0f;
-        const bool own = entry.place == MissionPlace::Player;
         const float half = (wide - 12.0f) / 2.0f;
         ButtonLook edit;
         edit.size = 17.0f;
@@ -865,16 +873,28 @@ MenuAction Menu::about(ui::Ui& ui, const Box& box, const ListPage& page)
         }
         fly.y = under - 12.0f - fly.h;
     }
-    if (tracks && entry.place == MissionPlace::Player)
+    if (own && !page.hosts)
     {
-        // His own can go; the game's stay as they are.
+        // The player's own can be given to others, and a recording can go; the game's stay as they are.
         ButtonLook less;
         less.size = 17.0f;
-        fly.w = phone_ ? fly.w : wide - 130.0f - 12.0f;
-        const float beside = phone_ ? fly.x - 130.0f - 12.0f : fly.right() + 12.0f;
-        if (ui.button("delete", {beside, fly.y, 130.0f, fly.h}, "DELETE", less))
+        if (tracks)
         {
-            askToDelete(page.entry);
+            const float high = facts_.touch ? 58.0f : 52.0f;
+            const Box gone = phone_ ? Box{fly.x - 130.0f - 12.0f, fly.y, 130.0f, fly.h}
+                                    : Box{x, box.bottom() - 18.0f - high, wide, high};
+            if (ui.button("delete", gone, "DELETE", less))
+            {
+                askToDelete(page.entry);
+            }
+            fly.y = phone_ ? fly.y : gone.y - 12.0f - fly.h;
+        }
+        fly.w = phone_ ? fly.w : wide - 130.0f - 12.0f;
+        const float beside = !phone_ ? fly.right() + 12.0f : fly.x - (tracks ? 2.0f : 1.0f) * (130.0f + 12.0f);
+        less.kind = sound ? ButtonKind::Plain : ButtonKind::Dim;
+        if (ui.button("share", {beside, fly.y, 130.0f, fly.h}, "SHARE", less))
+        {
+            action = {MenuAction::What::Share, page.entry};
         }
     }
     ButtonLook look;
@@ -899,6 +919,75 @@ MenuAction Menu::about(ui::Ui& ui, const Box& box, const ListPage& page)
         ui.longText("briefing", text, {briefing_.data(), briefingLength_}, 17.0f, 26.0f);
     }
     return action;
+}
+
+void Menu::openShare(const ShareFile& file)
+{
+    shareFrom_ = page_;
+    shareFromAlone_ = listOf(page_).alone;
+    open(MenuPage::Share);
+    share_.open(file);
+}
+
+MenuAction Menu::sharePage(ui::Ui& ui)
+{
+    SharePage::Frame frame;
+    frame.edge = edge();
+    frame.headTop = headTop();
+    frame.headHigh = kHeadHigh;
+    frame.panelTop = panelTop();
+    frame.phone = phone_;
+    frame.entered = entered_;
+    frame.ways = facts_.shareWays;
+    entered_ = false;
+    MenuAction action;
+    action.ask = share_.build(ui, frame);
+    if (action.ask == ShareAsk::Leave)
+    {
+        // The application sees another page and ends what goes on.
+        open(shareFrom_);
+        listOf(shareFrom_).alone = shareFromAlone_;
+        return {};
+    }
+    action.what = action.ask != ShareAsk::Nothing ? MenuAction::What::Sharing : MenuAction::What::Nothing;
+    return action;
+}
+
+MenuAction Menu::shareQuestion(ui::Ui& ui)
+{
+    MenuAction action;
+    // One's own file on its way is not left for the new one.
+    action.ask = question_.build(ui, page_ != MenuPage::Share || !share_.goes());
+    if (action.ask == ShareAsk::Nothing)
+    {
+        return action;
+    }
+    action.what = MenuAction::What::Sharing;
+    if (action.ask != ShareAsk::Keep)
+    {
+        question_.close();
+        entered_ = true;
+    }
+    if (action.ask == ShareAsk::Show)
+    {
+        showOwn(question_.keptPath());
+    }
+    return action;
+}
+
+void Menu::showOwn(std::string_view path)
+{
+    const std::optional<size_t> entry = list_.find(MissionPlace::Player, path);
+    if (!entry)
+    {
+        return;
+    }
+    choose(*entry);
+    open(list_.entry(*entry).summary.kind == data::MissionFileKind::Track ? MenuPage::Recordings : MenuPage::Missions);
+    ListPage& page = listOf(page_);
+    page.whose = Whose::All;
+    page.searchLength = 0;
+    page.alone = phone_;
 }
 
 MenuAction Menu::encyclopediaPage(ui::Ui& ui)

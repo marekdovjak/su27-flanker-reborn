@@ -1,9 +1,11 @@
 package io.github.marekdovjak.su27flankerreborn;
 
+import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.graphics.Insets;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Process;
@@ -13,6 +15,8 @@ import android.view.WindowInsets;
 
 import org.libsdl.app.SDLActivity;
 import org.libsdl.app.SDLSurface;
+
+import java.io.File;
 
 /** The application's window on Android: SDL's own, which runs the program (libmain.so, SDL linked into it). */
 public class FlankerActivity extends SDLActivity {
@@ -112,6 +116,32 @@ public class FlankerActivity extends SDLActivity {
 
     public String folderCopyError() {
         return copy.error();
+    }
+
+    /**
+     * The system's window for giving a file to another application, a device near by or a person. Called by the program
+     * (src/platform/sdl/AndroidShare.cpp), from its own thread. Whom the person chooses may read this one file.
+     */
+    public boolean shareFile(String path, String title) {
+        final File file = new File(path);
+        if (!file.isFile()) {
+            return false;
+        }
+        final Uri address = SharedFiles.offer(this, file);
+        final Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType("application/octet-stream");
+        send.putExtra(Intent.EXTRA_STREAM, address);
+        send.putExtra(Intent.EXTRA_SUBJECT, title);
+        send.setClipData(ClipData.newRawUri(file.getName(), address)); // the right to read goes with it
+        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        final Intent window = Intent.createChooser(send, title);
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                startActivity(window);
+            }
+        });
+        return true;
     }
 
     @Override
