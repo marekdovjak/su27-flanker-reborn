@@ -122,6 +122,8 @@
     <ClCompile Include="..\..\src\app\MissionFolders.cpp" />
     <ClCompile Include="..\..\tests\gl\KeptFilesTests.cpp" />
     <ClCompile Include="..\..\src\app\KeptFiles.cpp" />
+    <ClCompile Include="..\..\tests\gl\GivenFilesTests.cpp" />
+    <ClCompile Include="..\..\src\app\ReceivedFiles.cpp" />
     <ClCompile Include="..\..\cmake\DebugReports.cpp" />
     <None Include="..\..\tests\CMakeLists.txt" />
   </ItemGroup>

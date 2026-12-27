@@ -181,6 +181,31 @@ struct WindowBox
 // for its button; empty where there is none.
 const char* shareWays();
 
+// A file or a folder the system gives the program (platform.md "A file given by the system"): dropped onto the window
+// (Window::takeDrops), or opened with the program or shared to it from another one. A file is read whole, once, as it
+// comes; where it lay is not kept.
+inline constexpr size_t kMostGivenBytes = size_t{16} * 1024 * 1024;
+enum class GivenState : uint8_t
+{
+    Whole = 0,      // read to its end
+    Folder = 1,     // nothing in it was looked at
+    TooLarge = 2,   // more than kMostGivenBytes
+    Unreadable = 3, // `error` says why
+    NoRoom = 4      // `count` files more than are held at once, none of them read
+};
+struct GivenFile
+{
+    bool dropped = false; // onto the window; else opened with the program or shared to it
+    GivenState state = GivenState::Unreadable;
+    uint32_t count = 1;
+    const char* name = ""; // its own, as the system or the other program says it: any text, no folders
+    const char* error = "";
+    std::span<const uint8_t> bytes{}; // when Whole
+};
+// The next one that came, false when none waits; valid until the next call. Those given together come one right after
+// another. They wait as long as nobody asks, a flight long too.
+bool nextGivenFile(GivenFile& file);
+
 // How a swap waits for the display.
 enum class SwapInterval : uint8_t
 {
@@ -257,6 +282,11 @@ public:
     // over the program, which goes on; the file has to stay until another is shared. false with lastError() when it
     // cannot be shown.
     bool shareFile(const char* path, const char* title, const WindowBox& from);
+    // Whether files dropped onto the window are given to the program (nextGivenFile); not when it opens. While they are
+    // not, the system shows so under the pointer.
+    void takeDrops(bool takes);
+    // A file or a folder given as the system would give it: for a script.
+    void giveFile(const char* path, bool dropped);
     // Typed text for a field: from now on it comes as Text and Edit events, beside the keys; the field moved, or
     // another one, by calling it again. The system's keyboard comes up where there is no other. false when the system
     // refuses.

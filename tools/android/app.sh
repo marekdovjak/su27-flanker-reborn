@@ -22,6 +22,10 @@
 #                                                     puts the game there)
 #   tools/android/app.sh check-gamepad GAME_FOLDER [FOLDER]   the same by a script's gamepad, then by two the system itself
 #                                                     has (pad.py): found, flying, taken away and back
+#   tools/android/app.sh check-received GAME_FOLDER [FOLDER]   files of the emulator's Download opened with the
+#                                                     application and shared to it in the system's own window: not
+#                                                     running, running, in a flight; kept, refused, a wrong one (on
+#                                                     the virtual tablet, after check)
 # REBORN_APP_CONFIG: Release (default) or Debug. REBORN_ANDROID_KEY: the key of a package for a player, with
 # REBORN_ANDROID_KEY_PASSWORD; without it the package is one for tests: open to a debugger, and the only one that takes
 # a command line.
@@ -362,7 +366,110 @@ check_copy() {
     echo "the game is copied whole; a wrong folder, a full device and a copy given up are told, one ended in the middle leaves nothing: $out"
 }
 
+# A file of Download opened with the application in the system's own window, as a person does it.
+open_file() {
+    device shell am start -W -a android.intent.action.VIEW_DOWNLOADS > /dev/null
+    tap "$1" 20 || fail "the system's window does not show $1"
+    tap "(Open with )?Flanker Reborn" 20 || fail "the application is not offered for $1"
+    tap "Just once" 3 || true # not asked where the application is the only one
+}
+# Two of them shared to it at once: one held, the other touched, the window's own button.
+share_files() {
+    local x y rest at
+    device shell am start -W -a android.intent.action.VIEW_DOWNLOADS > /dev/null
+    until_ 20 shown "$1" || fail "the system's window does not show $1"
+    read -r x y rest <<< "$(texts | grep -m 1 -E "^[0-9]+ [0-9]+ $1\$")"
+    device shell input swipe "$x" "$y" "$x" "$y" 1200
+    tap "$2" 10 || fail "no $2"
+    at=$(device shell "uiautomator dump /sdcard/reborn-ui.xml > /dev/null 2>&1; cat /sdcard/reborn-ui.xml; rm -f /sdcard/reborn-ui.xml" \
+        | tr -d '\r' | sed 's/>/>\n/g' \
+        | sed -nE 's/.*content-desc="Share".* bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/p' | head -1 \
+        | awk '{ print int(($1 + $3) / 2), int(($2 + $4) / 2) }')
+    [ -n "$at" ] || fail "the system's window has no button to share"
+    device shell input tap $at
+    tap "Flanker Reborn" 20 || fail "the application is not among those to share to"
+    device shell "am force-stop com.google.android.documentsui; am force-stop com.android.documentsui" # it keeps the choice
+}
+
+check_received() {
+    local game=${1:?the game\'s folder} out=${2:-$work/check} files=/sdcard/Android/data/$name/files from=/sdcard/Download
+    local own=$work/received file process keep="1565 962" address
+    device shell wm size | grep -q 'size: 1600x2560\|size: 2560x1600' || fail "the buttons' places are the virtual tablet's"
+    device shell "[ -e $files/Game ]" || fail "no game there: check puts it there"
+    mkdir -p "$out" "$own"
+    # The game's own with a word more at the end, which nothing reads: other files, sound as before.
+    for file in first.mis second.trk third.mis fourth.mis; do
+        cat "$game/MISSION/$([ "$file" = second.trk ] && echo AIR1.TRK || echo T_FREEF.MIS)" > "$own/$file"
+        printf '%s' "$file" >> "$own/$file"
+    done
+    echo "no mission" > "$own/wrong.mis"
+    device shell "am force-stop $name; rm -rf $files/Reborn/missions $files/Reborn/tracks"
+    for file in first.mis second.trk third.mis fourth.mis wrong.mis; do
+        device push "$own/$file" "$from/$file" > /dev/null 2>&1
+        device shell "content call --method scan_file --uri content://media --arg $from/$file" > /dev/null
+    done
+    device logcat -c
+    open_file first.mis # the application does not run
+    until_ 60 said "Asked whether to keep 1 opened file: first.MIS" 1 || fail "not asked at the start"
+    process=$(running)
+    sleep 1.5
+    device exec-out screencap -p > "$out/received.png"
+    device shell input tap $keep
+    until_ 10 said "Kept " 1 || fail "KEEP IT keeps nothing" # "It is yours" gives way to the next question
+    open_file second.trk # it runs
+    until_ 20 said "Asked whether to keep 1 opened file: second.TRK" 1 || fail "not asked while it runs"
+    sleep 1.5
+    device shell input keyevent BACK # a no
+    open_file wrong.mis
+    until_ 20 said "left out: wrong.mis" 1 || fail "a file that is no mission is not told"
+    sleep 1
+    device shell input keyevent BACK
+    share_files second.trk third.mis
+    until_ 20 said "Asked whether to keep 2 opened files" 1 || fail "two shared are not asked about"
+    sleep 1.5
+    device exec-out screencap -p > "$out/received-two.png"
+    device shell input tap $keep
+    until_ 10 said "Kept " 3 || fail "KEEP THEM does not keep two"
+    sleep 1.5
+    device shell input keyevent BACK
+    sleep 1
+    device shell input tap 640 450 # FIRST FLIGHT
+    until_ 60 said "The sound: " 1 || fail "no flight"
+    sleep 2
+    open_file fourth.mis
+    until_ 20 said "Back in the window" 1 || fail "the flight does not go on"
+    sleep 2
+    [ "$(lines "fourth.MIS")" = 0 ] || fail "asked in the flight"
+    device shell input keyevent BACK
+    sleep 2
+    device shell input tap 265 225 # END FLIGHT
+    until_ 20 said "Asked whether to keep 1 opened file: fourth.MIS" 1 || fail "not asked after the flight"
+    sleep 1.5
+    device shell input keyevent BACK
+    [ "$(running)" = "$process" ] || fail "another process"
+    for file in first.mis second.trk third.mis; do
+        address=$files/Reborn/$([ "$file" = second.trk ] && echo tracks/second.TRK || echo "missions/${file%.mis}.MIS")
+        [ "$(device shell "md5sum < $address")" = "$(device shell "md5sum < $from/$file")" ] || fail "$file is another one"
+    done
+    [ "$(device shell "ls $files/Reborn/missions $files/Reborn/tracks" | grep -c -i '\.mis\|\.trk')" = 3 ] \
+        || fail "more files than those kept"
+    # Not from the list of the last applications again, and never a path, which could be one of the program's own.
+    address=content://media/external/file/$(device shell "content query --uri content://media/external/file --projection _id --where \"_display_name='fourth.mis'\"" \
+        | tr -d '\r' | sed -n 's/.*_id=//p' | head -1)
+    for file in "-f 0x10100000 -d $address" "-d file://$from/fourth.mis"; do
+        device shell am force-stop "$name"
+        device logcat -c
+        device shell "am start -W -n $name/.FlankerActivity -a android.intent.action.VIEW -t application/octet-stream $file" > /dev/null
+        until_ 60 said "live background: seen" 1 || fail "no menu"
+        sleep 1
+        [ "$(lines "Asked")" = 0 ] || fail "asked again: $file"
+    done
+    device shell "am force-stop $name; rm -f $from/first.mis $from/second.trk $from/third.mis $from/fourth.mis $from/wrong.mis"
+    echo "missions and a recording opened and shared are asked about and kept, in a flight after it, a wrong one told: $out"
+}
+
 case "${1:-}" in
+check-received) shift; check_received "$@" ;;
 check) shift; check "$@" ;;
 check-copy) shift; check_copy "$@" ;;
 check-menu) shift; check_menu "$@" ;;
@@ -373,5 +480,5 @@ install) device install -r "$package" ;;
 start) shift; start "$@" ;;
 stop) device shell am force-stop "$name" ;;
 log) device logcat -d -v time SDL:V SDL/APP:V AndroidRuntime:E DEBUG:E libc:E ActivityManager:W libEGL:W '*:S' | tr -d '\r' ;;
-*) echo "build, install, start, log, stop, check, check-copy, check-menu, check-touch or check-gamepad" >&2; exit 2 ;;
+*) echo "build, install, start, log, stop, check, check-copy, check-menu, check-touch, check-gamepad or check-received" >&2; exit 2 ;;
 esac

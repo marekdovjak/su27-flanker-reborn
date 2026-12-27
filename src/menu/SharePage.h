@@ -5,6 +5,7 @@
 
 #include "core/Types.h"
 #include "data/SharedFile.h"
+#include "menu/MissionList.h"
 #include "menu/Words.h"
 #include "ui/Ui.h"
 
@@ -127,9 +128,18 @@ public:
     static constexpr uint64_t kHeldBack = 700; // ms
 
     void ask(std::string_view from, std::string_view address, const ShareFile& file);
+    // Files the system gave at once, one question for all: where they came from in a few words, those that can be kept
+    // (one at least; of many the first kToldOf are told one by one), and a line about those that cannot, empty when
+    // there is none.
+    static constexpr size_t kToldOf = 3;
+    void askGiven(std::string_view where, std::span<const ShareFile> files, std::string_view leftOut);
+    // The one that came is there already, as this entry of the list: nothing is asked.
+    void have(const ShareFile& file, MissionPlace place, std::string_view path);
     void going(uint32_t percent);
     // It is over after a yes: `path` where it was kept, within the player's folder.
     void ended(data::ShareEnd end, std::string_view path);
+    // The same of files given at once: how many were written, the first one's path.
+    void endedGiven(size_t written, std::string_view path);
     void close()
     {
         state_ = State::Closed;
@@ -137,6 +147,15 @@ public:
     bool isOpen() const
     {
         return state_ != State::Closed;
+    }
+    // Answered: it only says what came of it.
+    bool isOver() const
+    {
+        return state_ == State::Ended || state_ == State::Had;
+    }
+    MissionPlace keptPlace() const
+    {
+        return place_;
     }
     std::string_view keptPath() const
     {
@@ -152,7 +171,19 @@ private:
         Asked,
         Going,
         Ended,
+        Had, // it was there already
     };
+    // The parts of the box the build is made of.
+    struct Page;
+    ShareAsk askedOne(const Page& page);
+    ShareAsk askedMany(const Page& page);
+    ShareAsk goingOn(const Page& page);
+    ShareAsk endedOne(const Page& page, bool shows);
+    ShareAsk endedMany(const Page& page, bool shows);
+    ShareAsk had(const Page& page, bool shows);
+    ShareAsk answer(const Page& page, std::string_view yes);
+    ShareAsk read(const Page& page, bool shows, std::string_view show);
+
     State state_ = State::Closed;
     bool entered_ = false; // built the first time in this state
     uint64_t since_ = 0;
@@ -161,7 +192,14 @@ private:
     ShareFile file_;
     uint32_t percent_ = 0;
     data::ShareEnd end_ = data::ShareEnd::None;
-    Words<128> path_;
+    MissionPlace place_ = MissionPlace::Player;
+    Words<MissionEntry::kMaxPath> path_;
+    // Of files given at once.
+    std::array<ShareFile, kToldOf> told_{};
+    size_t missions_ = 0;
+    size_t recordings_ = 0;
+    size_t written_ = 0;
+    Words<300> leftOut_;
 };
 
 } // namespace reborn::menu

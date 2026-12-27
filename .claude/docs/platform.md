@@ -23,7 +23,8 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
   `glProcAddress`, `Key`, `Event`, `MouseButton`, `kScanCodeExtended`, `pollEvent`, `quitAsked`, `startJoysticks`, `JoystickState`,
   `stopJoysticks`, `joystickState`, `GamepadState`, `gamepadState`, `milliseconds`, `microseconds`, `sleep`, `sleepExactly`, `userFolder`, `programFolder`,
   `sharedFolder`, `listFolder`, `makeFolder`, `renameFile`, `removeFile`, `environment`, `hasConsole`, `openLogFile`, `lastLogLine`, the dialogs (`askFolder`,
-  `askFile`, `copiesFolders`, `copyFolder`, `showMessage`, `askQuestion`), `InputFile`, `OutputFile`; `Window::copyPicture` ("The clipboard"); `Window::startText`, `clipboardText`, `copyText` ("Typed text").
+  `askFile`, `copiesFolders`, `copyFolder`, `showMessage`, `askQuestion`), `InputFile`, `OutputFile`; `Window::copyPicture` ("The clipboard"); `Window::startText`, `clipboardText`, `copyText` ("Typed text");
+  `GivenFile`, `GivenState`, `kMostGivenBytes`, `nextGivenFile`, `Window::takeDrops`, `Window::giveFile` ("A file given by the system").
 - `src/platform/sdl/Main.cpp` — the entry point: SDL's `main`, which calls `programMain`; on the iPad and the iPhone it
   ends the process after it (SDL's application would run on there, its screen black).
 - `src/platform/sdl/Platform.cpp` — the SDL3 backend.
@@ -46,6 +47,10 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
 - `src/platform/sdl/WindowsShare.cpp`, `src/platform/sdl/AppleShare.mm`, `src/platform/sdl/AndroidShare.cpp` — the
   system's window for giving a file to somebody ("Sharing a file"); Android's Java part:
   `src/app/android/java/io/github/marekdovjak/su27flankerreborn/SharedFiles.java`, over `FlankerActivity.java`.
+- `src/platform/sdl/GivenFiles.h`, `src/platform/sdl/GivenFiles.cpp` — the files the system gave, read and held ("A file
+  given by the system"); `src/platform/sdl/AppleFiles.mm`, `src/platform/sdl/AndroidFiles.cpp` — the systems' own parts;
+  Android's Java part: `src/app/android/java/io/github/marekdovjak/su27flankerreborn/GivenFiles.java`.
+  `tests/gl/GivenFilesTests.cpp` (in `reborn_gl_tests`) — the tests.
 - `src/platform/UdpSocket.h`, `src/platform/sdl/UdpSocket.cpp` — the network ("The network");
   `tests/net/SocketTests.cpp` — its tests.
 - `src/platform/CMakeLists.txt` — the target (`build.md`).
@@ -246,6 +251,33 @@ goes on under the window and is not told what was chosen; the file has to stay u
 - **Linux**: none.
 - Not tested automatically: a test would open a window on the screen of whoever works at the machine. By hand: the
   menu's script with the line `system` (`menu.md` "A script").
+
+## A file given by the system
+
+A file comes to the program by the system in two ways: **dropped** onto its window (Windows, the Mac) or **opened** with it,
+which another program's "share" is too (the Mac, the iPad, the iPhone, Android). `nextGivenFile` gives the next one: its
+name, its bytes or why there are none (`GivenState`), and which of the two it was. What the menu does with it: `sharing.md`
+"Received as a file".
+
+- **Read once, as it comes**, on the thread the system calls or one of its own, and held in memory until it is taken. The
+  path or the address is not kept, nor told: the right to read may end with the call. A folder is not looked into; at
+  most `kMostGivenBytes` are read; 64 files and 64 MiB are held, the others counted.
+- **Given together, taken together**: while one is being read, none is given out.
+- **Drops only while they are wanted** (`Window::takeDrops`): else the window takes none and the pointer shows so. An
+  opened file is held whatever the program does.
+- **Windows**: SDL's event of a drop. It is taken by an event watch, as SDL makes it, so a dialog's own loop that throws events
+  away loses none. A text dropped is nothing.
+- **The Mac**: the same event brings a drop and an opened file; the opened one has no window. So the event stays on and the
+  window's dragged types are taken away while no drop is wanted.
+- **The iPad and the iPhone**: SDL gives a path alone, without the right to read outside the program's folder, so its method
+  `handleURL:` is replaced by one that takes that right, waits for a file of the cloud (`NSFileCoordinator`) and reads. The
+  copy the system put into `Documents/Inbox` (AirDrop, a mail) is taken away after. When SDL has no such method any more the log says so.
+- **Android**: `GivenFiles` reads what the intent of `ACTION_VIEW`, `ACTION_SEND` or `ACTION_SEND_MULTIPLE` names: only
+  addresses of the kind `content`, never a path, which could name a file of the program's own, and never `SharedFiles`' own. SDL would
+  take the intent's address for a path, so `FlankerActivity` takes it out first. An intent the system repeats (from the list of the
+  last applications) gives nothing.
+- **What the system knows of the kinds**: `build.md` (the application on each).
+- `Window::giveFile` is the same for a script and the tests.
 
 ## The clipboard
 

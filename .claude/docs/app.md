@@ -30,7 +30,7 @@ the 8-bit picture drawn through its palette (`render-classic.md`), the build (`b
   another, the log's file.
 - `src/app/MenuWindow.h`, `src/app/MenuWindow.cpp`, `src/app/LastMission.*`, `src/app/LastHost.*`,
   `src/app/LiveBackground.*`, `src/app/MenuScript.*`, `src/app/MissionFolders.*` — the menu (`menu.md`).
-- `src/app/FileSharing.h`, `src/app/FileSharing.cpp`, `src/app/KeptFiles.*` — missions and recordings shared (`sharing.md`).
+- `src/app/FileSharing.h`, `src/app/FileSharing.cpp`, `src/app/KeptFiles.*`, `src/app/ReceivedFiles.*` — missions and recordings shared and received (`sharing.md`).
 - `src/app/NetGame.h`, `src/app/NetGame.cpp` — a network game's session for a flight, over the computer's network or
   played from a track (`network.md`).
 - `src/app/Dialogs.h`, `src/app/Dialogs.cpp` — the dialogs through the platform, or answered from a file.

@@ -1,6 +1,7 @@
 package io.github.marekdovjak.su27flankerreborn;
 
 import android.content.ClipData;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
@@ -21,11 +22,22 @@ import java.io.File;
 /** The application's window on Android: SDL's own, which runs the program (libmain.so, SDL linked into it). */
 public class FlankerActivity extends SDLActivity {
     private volatile FolderCopy copy;
+    private final GivenFiles given = new GivenFiles();
 
-    /** Before the program runs: a copy of the game the system ended in the middle leaves its files. */
+    /**
+     * Before the program runs: what the intent gives to read (SDL would make a path of the address, which is none), and
+     * the files of a copy of the game the system ended in the middle. An intent of the past, from the list of the last
+     * applications or after the system ended this one, gives nothing: its file was asked about already.
+     */
     @Override
     protected void onCreate(Bundle saved) {
+        final Intent start = getIntent();
+        final boolean past = saved != null || (start.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0;
+        setIntent(new Intent(start).setDataAndType(null, null));
         super.onCreate(saved);
+        if (!past) {
+            given.take(this, start);
+        }
         FolderCopy.removeHalf(getExternalFilesDir(null));
         if (Build.VERSION.SDK_INT >= 26 && mLayout != null) {
             // SDL lays an empty field of the system's over the one typed into ("Surface" says why no highlight).
@@ -40,6 +52,18 @@ public class FlankerActivity extends SDLActivity {
                 }
             });
         }
+    }
+
+    /** Another application gives files while this one runs. */
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        given.take(this, intent);
+    }
+
+    /** Called by the program (src/platform/sdl/AndroidFiles.cpp), from its own thread: GivenFiles.next. */
+    public Object[] nextGivenFile() {
+        return given.next();
     }
 
     @Override
@@ -135,6 +159,8 @@ public class FlankerActivity extends SDLActivity {
         send.setClipData(ClipData.newRawUri(file.getName(), address)); // the right to read goes with it
         send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         final Intent window = Intent.createChooser(send, title);
+        // This application takes such files too, but not its own.
+        window.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, new ComponentName[] { getComponentName() });
         runOnUiThread(new Runnable() {
             @Override
             public void run() {

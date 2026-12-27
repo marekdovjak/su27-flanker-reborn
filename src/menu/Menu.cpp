@@ -973,14 +973,14 @@ MenuAction Menu::shareQuestion(ui::Ui& ui)
     }
     if (action.ask == ShareAsk::Show)
     {
-        showOwn(question_.keptPath());
+        showFile(question_.keptPlace(), question_.keptPath());
     }
     return action;
 }
 
-void Menu::showOwn(std::string_view path)
+void Menu::showFile(MissionPlace place, std::string_view path)
 {
-    const std::optional<size_t> entry = list_.find(MissionPlace::Player, path);
+    const std::optional<size_t> entry = list_.find(place, path);
     if (!entry)
     {
         return;

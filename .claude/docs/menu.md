@@ -246,6 +246,9 @@ the menu comes even with `--hidden-window` or `--frames` (which each flight then
   home end pageup pagedown`); `type <text>`. The elements' names are those `Menu.cpp` gives them.
 - `expect <text>`, `lacks <text>`: the page's words (`Ui::spoken`). `until <text>`: waits until they have it, 30 s at
   most (a game found on the network).
+- `drop <file>`, `open <file>`: files given as the system gives them, dropped onto the window or opened with the program
+  (`sharing.md` "Received as a file"); several at once with `|` between them. `drop-in-flight`, `open-in-flight`: the
+  same as the next flight begins.
 - `shot <width> <height> <scale> <mouse|touch> <file.bmp>`: the page drawn at that size off the window.
 - `trace <file>`: the next flight's `--trace`. `remove <file>`: a file deleted, as another program would. `folder
   <path>`: the next folder asked for, without the system's dialog. `system`: SHARE has the system's own window from now
@@ -298,7 +301,8 @@ other lines of `reborn.ini` the same byte for byte, the next flight in the pictu
 `tools/android/app.sh check-menu`: the menu by a finger in Android's emulator (`build.md` "The application on Android").
 
 `app-window-network`: a network game from two menus, with its debriefing in both (`network.md` "Tests").
-`app-window-share-kept`, `app-window-share-refused`: files shared between two menus (`sharing.md` "Tests").
+`app-window-share-kept`, `app-window-share-refused`: files shared between two menus; `app-window-received-kept`,
+`app-window-received-refused`: files the system gives (`sharing.md` "Tests").
 
 `settings pages: ...` in `reborn_unit_tests`: each control of the settings. `mission list: ...` there too, `missions'
 folders: ...` in `reborn_gl_tests`. With `REBORN_GAME_DIR` the

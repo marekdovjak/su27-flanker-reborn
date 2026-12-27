@@ -14,6 +14,7 @@
 #include "app/LiveBackground.h"
 #include "app/MenuScript.h"
 #include "app/MissionFolders.h"
+#include "app/ReceivedFiles.h"
 #include "app/Settings.h"
 #include "app/Start.h"
 #include "app/WindowFlight.h"
@@ -24,6 +25,7 @@
 #include "platform/Platform.h"
 #include "render/ui/UiPainter.h"
 
+#include <algorithm>
 #include <array>
 #include <deque>
 #include <memory>
@@ -284,6 +286,12 @@ private:
         {
             return 1;
         }
+        takeDrops(false);
+        for (const GivenByScript& given : inFlight_)
+        {
+            giveFiles(given);
+        }
+        inFlight_.clear();
         FlightNews news;
         menu_->setFlown(nullptr);
         if (flown_ == nullptr)
@@ -673,6 +681,39 @@ private:
         return changed;
     }
 
+    // Files dropped onto the window are for the menu alone: in a flight and in the editor nothing happens to them.
+    void takeDrops(bool takes)
+    {
+        if (takes != takesDrops_)
+        {
+            takesDrops_ = takes;
+            display_.window.takeDrops(takes);
+        }
+    }
+
+    // What the system gave is asked about once the list is read, so that a file already there is known.
+    bool receiveOn()
+    {
+        takeDrops(!editing_);
+        return !editing_ && !reading_ && received_.look(folders_, list_, *menu_);
+    }
+
+    // A script's files given as the system gives them: "|" between their paths.
+    struct GivenByScript
+    {
+        std::string paths;
+        bool dropped = false;
+    };
+    void giveFiles(const GivenByScript& given)
+    {
+        for (size_t at = 0; at <= given.paths.size();)
+        {
+            const size_t end = std::min(given.paths.find('|', at), given.paths.size());
+            display_.window.giveFile(given.paths.substr(at, end - at).c_str(), given.dropped);
+            at = end + 1;
+        }
+    }
+
     // Each setting changed is written at once, a slider's when it is let go.
     void keepChanged(platform::Window& window)
     {
@@ -814,6 +855,7 @@ private:
             painter_->destroy();
             painter_.reset();
         }
+        takeDrops(false); // the next one opens so
         display_.close();
     }
 
@@ -986,6 +1028,7 @@ private:
                                   *menu_) ||
                      dirty_;
             dirty_ = shareOn(options_.hiddenWindow || window.seen()) || dirty_;
+            dirty_ = receiveOn() || dirty_;
             if (editing_)
             {
                 dirty_ = editor_->refresh(platform::milliseconds()) || dirty_;
@@ -1089,6 +1132,13 @@ private:
             if (action.ask == menu::ShareAsk::System)
             {
                 shareBySystem(window);
+            }
+            else if (received_.asks())
+            {
+                if (received_.take(action.ask, folders_.player, *menu_))
+                {
+                    findFiles(); // what was kept is in the list before the person is told
+                }
             }
             else
             {
@@ -1524,6 +1574,14 @@ private:
         case What::Wait:
         case What::Until:
             break;
+        case What::Drop:
+        case What::Open:
+            giveFiles({line.text, line.what == What::Drop});
+            break;
+        case What::DropInFlight:
+        case What::OpenInFlight:
+            inFlight_.push_back({line.text, line.what == What::DropInFlight});
+            break;
         case What::System:
             systemShare_ = true;
             menu_->setFacts(factsNow(platform::touchDevice()));
@@ -1728,7 +1786,10 @@ private:
     EncyclopediaView encyclopedia_;
     GameFinder finder_; // on the network game's page
     FileSharing sharing_;
-    std::string sharedPath_; // the file of the page SHARE
+    ReceivedFiles received_;
+    bool takesDrops_ = false;
+    std::vector<GivenByScript> inFlight_; // by the script, for the next flight
+    std::string sharedPath_;              // the file of the page SHARE
     bool systemShare_ = options_.menuScript.empty() && !options_.hiddenWindow;
     std::unique_ptr<EditorWindow> editor_; // kept while its mission is flown
     menu::MenuPage editorFrom_ = menu::MenuPage::Start;

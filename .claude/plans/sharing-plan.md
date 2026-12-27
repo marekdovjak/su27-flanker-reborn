@@ -13,8 +13,8 @@ _Last updated: 2026-12-27_
 - **Part 2**: begun 2026-12-27: the main way by Marek's word, so it goes before everything else here. Built the same day
   for every system; the window opens with the file on Windows, the Mac and in the simulators of the iPad and the iPhone.
   Not done: Android's run, and a file really sent from each system (by hand, Marek).
-- **Part 3**: not begun. It is the other half of part 2: until then a mission that came by AirDrop or a mail lies in the
-  system's files and has to be put into the player's folder by hand.
+- **Part 3**: steps 1 and 2 done 2026-12-27 for every system (`sharing.md` "Received as a file"). By hand on real devices:
+  Marek. Step 3 waits until he asks for it.
 
 ## Decided
 

@@ -984,6 +984,89 @@ TEST_CASE("menu: a file comes: asked over any page, kept, shown in its list")
     CHECK(p.menu->page() == MenuPage::Share);
 }
 
+TEST_CASE("menu: files the system gave: one asked as from the network, several in one question")
+{
+    Program p;
+    menu::ShareQuestion& question = p.menu->shareQuestion();
+    std::array<menu::ShareFile, 5> files{dawn(), dawn(data::MissionFileKind::Track), dawn(), dawn(), dawn()};
+    files[2].title.clear();
+    files[2].title.add("Landing");
+    files[3].title.clear();
+    files[3].title.add("The fourth");
+    // One: from where in words, no address; a line about what is left out.
+    question.askGiven("Dropped onto this window", std::span(files).first(1), {});
+    CHECK(p.says("Keep this mission?"));
+    CHECK(p.says("Dropped onto this window"));
+    CHECK_FALSE(p.says("Dropped onto this window  \u00B7"));
+    CHECK(p.says("Mission  \u00B7  MY.MIS  \u00B7  12 kB"));
+    CHECK(p.tap("keep-shared").ask == menu::ShareAsk::Keep);
+    question.endedGiven(1, "missions/MY.MIS");
+    CHECK(p.says("It is yours"));
+    CHECK(p.says("Among your missions as MY.MIS"));
+    CHECK(p.tap("show-shared").ask == menu::ShareAsk::Show);
+    CHECK(p.menu->chosen() == 0);
+    question.askGiven("Dropped onto this window", std::span(files).first(1), "x.txt is left out: no mission.");
+    CHECK(p.says("x.txt is left out"));
+    CHECK(p.key(Kind::Back).what == MenuAction::What::Nothing); // too soon
+    CHECK(p.tap("refuse").ask == menu::ShareAsk::Refuse);
+
+    // Two, three, five: what the box holds is within it, on a phone too.
+    for (const ui::Area& area : {ui::Area{}, ui::Area{2532, 1170, 3.0f, 141, 0, 141, 63}})
+    {
+        Program q({true, area.width != ui::Area{}.width, "1.2.3"}, area);
+        menu::ShareQuestion& asked = q.menu->shareQuestion();
+        for (const size_t count : {size_t{2}, size_t{3}, size_t{5}})
+        {
+            CAPTURE(count);
+            asked.askGiven("From another app on this iPad", std::span(files).first(count), "x.txt is left out.");
+            q.send({});
+            CHECK(q.says("Keep these " + std::to_string(count) + " files?"));
+            CHECK(q.says("1 recording  \u00B7  From another app on this iPad"));
+            CHECK(q.says("Landing") == (count > 2));
+            CHECK_FALSE(q.says("The fourth"));
+            CHECK(q.says("and 2 more") == (count == 5));
+            CHECK(q.says("x.txt is left out."));
+            q.now += menu::ShareQuestion::kHeldBack;
+            q.send({});
+            ui::Box yes;
+            REQUIRE(q.ui.find("keep-shared", yes));
+            CHECK(yes.y > 0.0f);
+            CHECK(yes.bottom() < q.ui.height());
+            CHECK(q.tap("keep-shared").ask == menu::ShareAsk::Keep);
+            asked.endedGiven(count, "missions/MY.MIS");
+            CHECK(q.says("They are yours"));
+            q.now += menu::ShareQuestion::kHeldBack;
+            CHECK(q.tap("close-shared").ask == menu::ShareAsk::Close);
+        }
+    }
+
+    // Some of them, or none, could be written.
+    question.askGiven("Dropped onto this window", files, {});
+    question.endedGiven(2, "missions/MY.MIS");
+    CHECK(p.says("2 of 5 are among your own files. The others cannot be written."));
+    p.tap("close-shared");
+    question.askGiven("Dropped onto this window", files, {});
+    question.endedGiven(0, {});
+    CHECK(p.says("The files were not kept"));
+    CHECK_FALSE(p.has("show-shared"));
+    p.tap("close-shared");
+
+    // There already: nothing is asked; shown in its list, the game's own too.
+    question.have(dawn(), MissionPlace::Game, "MISSION/DAWN.MIS");
+    CHECK(p.says("You have this mission already"));
+    CHECK(p.says("In the game\u2019s folder as MISSION/DAWN.MIS"));
+    CHECK_FALSE(p.has("keep-shared"));
+    CHECK(p.tap("show-shared").ask == menu::ShareAsk::Show);
+    CHECK(p.menu->page() == MenuPage::Missions);
+    CHECK(p.menu->chosen() == 4);
+    // The next one from the network is asked about as before.
+    question.ask("ALPHA", "192.0.2.20", dawn());
+    CHECK(p.says("ALPHA  \u00B7  192.0.2.20"));
+    CHECK_FALSE(p.says("left out"));
+    question.ended(data::ShareEnd::Gone, {});
+    CHECK(p.says("ALPHA does not answer any more."));
+}
+
 TEST_CASE("menu: what was kept is shown though the list was searched, on a phone on its own page")
 {
     Program p;

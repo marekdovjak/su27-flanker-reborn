@@ -30,6 +30,19 @@ std::string withSlashes(std::string path)
     std::replace(path.begin(), path.end(), '\\', '/');
     return path;
 }
+
+// Whether the entry's file is a mission or a recording of these very bytes. The same file has the same title; an entry
+// without its line yet is read.
+bool isSame(const MissionFolders& folders, const menu::MissionEntry& entry, data::MissionFileKind kind,
+            std::string_view title, std::span<const uint8_t> bytes, std::vector<uint8_t>& room)
+{
+    if (entry.summary.kind != kind || (entry.read && entry.summary.title() != title))
+    {
+        return false;
+    }
+    std::string error;
+    return readWholeFile(missionPath(folders, entry), room, error) && std::ranges::equal(room, bytes);
+}
 } // namespace
 
 KeptFile keepFile(const std::string& playerFolder, data::MissionFileKind kind, std::string_view sentName,
@@ -95,25 +108,35 @@ std::string sameAsGames(const MissionFolders& folders, const menu::MissionList& 
 {
     // The player's folder may lie in the game's (the Files app of an iPad shows one for both).
     const std::string player = withSlashes(pathIn(folders.player, ""));
-    std::vector<uint8_t> games;
+    const data::MissionSummary own = of.read ? of.summary : data::summariseMission(bytes, of.summary.kind);
+    std::vector<uint8_t> room;
     for (size_t i = 0; i < list.size(); ++i)
     {
         const menu::MissionEntry& entry = list.entry(i);
-        const std::string path = missionPath(folders, entry);
-        // The same file has the same line; one without a line yet is read.
-        if (entry.place != menu::MissionPlace::Game || entry.summary.kind != of.summary.kind ||
-            (entry.read && of.read && entry.summary.title() != of.summary.title()) ||
-            withSlashes(path).starts_with(player))
-        {
-            continue;
-        }
-        std::string error;
-        if (readWholeFile(path, games, error) && std::ranges::equal(games, bytes))
+        if (entry.place == menu::MissionPlace::Game && !withSlashes(missionPath(folders, entry)).starts_with(player) &&
+            isSame(folders, entry, own.kind, own.title(), bytes, room))
         {
             return std::string(entry.path());
         }
     }
     return {};
+}
+
+std::optional<size_t> sameInList(const MissionFolders& folders, const menu::MissionList& list,
+                                 data::MissionFileKind kind, std::string_view title, std::span<const uint8_t> bytes)
+{
+    std::vector<uint8_t> room;
+    for (const menu::MissionPlace place : {menu::MissionPlace::Player, menu::MissionPlace::Game})
+    {
+        for (size_t i = 0; i < list.size(); ++i)
+        {
+            if (list.entry(i).place == place && isSame(folders, list.entry(i), kind, title, bytes, room))
+            {
+                return i;
+            }
+        }
+    }
+    return std::nullopt;
 }
 
 } // namespace reborn::app

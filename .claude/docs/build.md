@@ -520,6 +520,8 @@ the preset or on the command line). In it: the names the Finder and the menu sho
 display, the system's Game Mode in fullscreen, and what the system says when it asks the player whether the program
 may read a folder it guards (the desktop, the documents, the downloads, another disk): the game may lie in one; and what
 it says before a network game (`network.md`) may reach the home network, on the iPad and the iPhone too (not tried yet).
+And the two kinds of files it opens, `.mis` and `.trk` (`UTImportedTypeDeclarations`, `CFBundleDocumentTypes`; `platform.md` "A file given by the
+system"), on the iPad and the iPhone the same: named, not owned (rank `Alternate`), so that another program that has such files stays the first.
 
 On a Mac: `cmake --preset macos`, `cmake --build --preset macos-release`, `ctest --preset macos-release`.
 
@@ -554,6 +556,9 @@ Without arguments it starts as for a person: the game's folder is copied into `D
 second or more, so nothing about speed can be learned there, and the modern ground, built a little at each picture,
 is whole only after about a minute.
 
+`xcrun simctl openurl <device> file:///<path>.mis` opens a file with the program as AirDrop or a mail does (`platform.md` "A file
+given by the system"), running or not; the first time after the simulator's start takes about a minute.
+
 ## The application on Android
 
 `bash tools/android/app.sh build` makes `build/android/app/flanker-reborn.apk` for the emulator and for devices
@@ -566,7 +571,9 @@ and SDL's source, which it takes from the desktop's build folder.
   `android-app-arm64` build it without the tests and the tools; those have `android-x64` and `android-arm64`.
 - **The window**: `FlankerActivity` over SDL's `SDLActivity`, whose Java source is compiled from SDL's own (the same
   version as the library, which SDL checks at the start). The manifest: the long side alone, OpenGL ES 2.0, the
-  network for a network game, every change of the device taken by the running program, no backup of the app's folder
+  network for a network game, a mission or a recording opened with the program or shared to it (`platform.md` "A file given by the
+  system"; Android has no name for either kind and calls each file it does not know `application/octet-stream`, so the
+  program is offered for those all; no permission is needed), every change of the device taken by the running program, no backup of the app's folder
   (the player's copy of the game would go into it), and at its removal the system asks whether that folder stays.
 - **A package for tests and one for a player**: without `REBORN_ANDROID_KEY` it is signed by a key made in the build
   folder and is open to a debugger (`--debuggable`); only such a one takes a command line, as any application may start
@@ -596,6 +603,10 @@ and SDL's source, which it takes from the desktop's build folder.
   the system itself has, an Xbox One's and a DualSense, made by `tools/android/pad.py` through Android's `uinput`; each
   taken away and back, each trace the same headless on Windows (`gamepad.md` "The tests"). A flight begun by a command
   line without `--frames` ends in the menu, not with the program. About four minutes with the processor drawing.
+- **The received files' check**: `app.sh check-received <the game folder>` puts missions and a recording into the emulator's Download and
+  opens and shares them from the system's own window by taps (`platform.md` "A file given by the system"): the program not running, running
+  and in a flight; kept, refused, a wrong one, two at once; an intent repeated and a path are nothing. On the virtual tablet
+  alone, after `check`. About a minute and a half.
 - **Other displays**: `adb shell wm size 2048x1536` and `wm density 320` give the running emulator another display
   (`reset` gives its own back), `cmd overlay enable com.android.internal.display.cutout.emulation.hole` a camera's
   hole at the device's natural top.
