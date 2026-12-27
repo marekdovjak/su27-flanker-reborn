@@ -87,6 +87,18 @@
     <ClCompile Include="..\..\src\app\MissionFolders.cpp">
       <Filter>src\app</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\tests\gl\KeptFilesTests.cpp">
+      <Filter>tests\gl</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\app\KeptFiles.cpp">
+      <Filter>src\app</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\gl\GivenFilesTests.cpp">
+      <Filter>tests\gl</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\app\ReceivedFiles.cpp">
+      <Filter>src\app</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\cmake\DebugReports.cpp">
       <Filter>cmake</Filter>
     </ClCompile>

@@ -152,7 +152,7 @@ bool ProgramSettings::setCallsign(std::string_view name)
         return false;
     }
     callsign = {};
-    for (size_t i = 0; i < name.size(); ++i)
+    for (size_t i = 0; i < name.size() && i + 1 < callsign.size(); ++i) // no longer than that: isCallsign
     {
         callsign[i] = name[i];
     }
@@ -475,6 +475,57 @@ bool soundInterpolationOf(std::string_view name, SoundInterpolation& interpolati
         }
     }
     return false;
+}
+
+namespace
+{
+
+struct GraphicsNumbers
+{
+    uint32_t groundDistance;
+    uint32_t objectDistance;
+    uint32_t detail;
+    uint32_t antialiasing;
+};
+
+// Low is Medium with the original's reach of the objects: on a weak graphics card the ground's reach and the detail
+// save nothing (.claude/docs/verification.md "Performance").
+constexpr std::array<GraphicsNumbers, 3> kGraphicsLevels{{{64, 1, 8, 0}, {64, 2, 8, 0}, {64, 8, 8, 4}}};
+
+} // namespace
+
+void setGraphicsLevel(ProgramSettings& settings, GraphicsLevel level)
+{
+    const size_t index = static_cast<size_t>(level);
+    if (index >= kGraphicsLevels.size())
+    {
+        return;
+    }
+    settings.groundDistance = kGraphicsLevels[index].groundDistance;
+    settings.objectDistance = kGraphicsLevels[index].objectDistance;
+    settings.detail = kGraphicsLevels[index].detail;
+    settings.antialiasing = kGraphicsLevels[index].antialiasing;
+}
+
+GraphicsLevel graphicsLevelOf(const ProgramSettings& settings)
+{
+    for (size_t i = 0; i < kGraphicsLevels.size(); ++i)
+    {
+        const GraphicsNumbers& numbers = kGraphicsLevels[i];
+        if (settings.groundDistance == numbers.groundDistance && settings.objectDistance == numbers.objectDistance &&
+            settings.detail == numbers.detail && settings.antialiasing == numbers.antialiasing)
+        {
+            return static_cast<GraphicsLevel>(i);
+        }
+    }
+    return GraphicsLevel::Own;
+}
+
+ProgramSettings settingsAtLevel(GraphicsLevel level)
+{
+    ProgramSettings settings;
+    setGraphicsLevel(settings, level);
+    return settings;
 }
 
 size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std::span<ProgramSettingsProblem> problems)
@@ -806,6 +857,13 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
                 problem(lineNumber, "record takes on or off");
             }
         }
+        else if (sameWord(name, "sharing"))
+        {
+            if (!parseOnOff(value, settings.sharing))
+            {
+                problem(lineNumber, "sharing takes on or off");
+            }
+        }
         else if (sameWord(name, "callsign"))
         {
             if (!settings.setCallsign(value))
@@ -960,7 +1018,7 @@ struct SettingLine
     std::string_view comment;
 };
 
-constexpr std::array<SettingLine, 40> kSettingLines = {{
+constexpr std::array<SettingLine, 41> kSettingLines = {{
     {"renderer", "# The picture at the start: modern, classic (classic flat, the original's software picture) or\n"
                  "# classic-smooth (the original's OpenGL picture). F12 cycles them.\n"},
     {"fullscreen", "\n# Borderless fullscreen at the start: on or off (Alt+Enter switches it).\n"},
@@ -1035,6 +1093,9 @@ constexpr std::array<SettingLine, 40> kSettingLines = {{
                    "place\n# straight from above).\n"},
     {"record", "\n# Each mission flown written as a track (*.TRK, as the original records one) into this folder's "
                "tracks:\n# on or off.\n"},
+    {"sharing", "\n# Other devices of your home network may ask to give you a mission or a recording while the menu is "
+                "open:\n# on or off. You are asked each time, and nothing is kept without your yes. The system may ask "
+                "whether\n# the program may use the network.\n"},
     {"callsign", "\n# Your callsign, up to 10 letters (no diacritics); none: the one of the game's su27.ini.\n"},
     {"game", "\n# The folder of your own Su-27 Flanker SCE 1.5 (with FSIM.LBB and SU27.EXE), whole to the line's end; "
              "asked at\n# the start and kept here.\n"},
@@ -1050,6 +1111,10 @@ void addValue(Text& text, const ProgramSettings& settings, std::string_view name
     else if (name == "record")
     {
         text.add(settings.record ? std::string_view("on") : std::string_view("off"));
+    }
+    else if (name == "sharing")
+    {
+        text.add(settings.sharing ? std::string_view("on") : std::string_view("off"));
     }
     else if (name == "callsign")
     {
@@ -1245,7 +1310,7 @@ void addValue(Text& text, const ProgramSettings& settings, std::string_view name
 
 // The setting's line without its end, `# name = default` or `name = value`; whether it is the default's. The game's
 // folder and the callsign have no default: the comment without a value.
-bool addSetting(Text& text, const ProgramSettings& settings, std::string_view name)
+bool addSetting(Text& text, const ProgramSettings& settings, const ProgramSettings& defaults, std::string_view name)
 {
     if (name == "game")
     {
@@ -1254,7 +1319,6 @@ bool addSetting(Text& text, const ProgramSettings& settings, std::string_view na
         text.add(folder);
         return folder.empty();
     }
-    const ProgramSettings defaults;
     std::array<char, 32> own{};
     std::array<char, 32> fallback{};
     Text mine{own};
@@ -1312,7 +1376,7 @@ bool isProgramSetting(std::string_view name)
     return false;
 }
 
-size_t writeProgramSettings(const ProgramSettings& settings, std::span<char> out)
+size_t writeProgramSettings(const ProgramSettings& settings, const ProgramSettings& defaults, std::span<char> out)
 {
     Text text{out};
     text.add(
@@ -1324,14 +1388,14 @@ size_t writeProgramSettings(const ProgramSettings& settings, std::span<char> out
     for (const SettingLine& line : kSettingLines)
     {
         text.add(line.comment);
-        addSetting(text, settings, line.name);
+        addSetting(text, settings, defaults, line.name);
         text.add("\n");
     }
     return text.ok ? text.length : 0;
 }
 
-size_t setProgramSettingLine(std::string_view text, const ProgramSettings& settings, std::string_view name,
-                             std::span<char> out)
+size_t setProgramSettingLine(std::string_view text, const ProgramSettings& settings, const ProgramSettings& defaults,
+                             std::string_view name, std::span<char> out)
 {
     if (!isProgramSetting(name))
     {
@@ -1341,8 +1405,8 @@ size_t setProgramSettingLine(std::string_view text, const ProgramSettings& setti
     std::array<char, 64> fallback{};
     Text mine{own};
     Text theirs{fallback};
-    const bool isDefault = addSetting(mine, settings, name);
-    addSetting(theirs, ProgramSettings{}, name);
+    const bool isDefault = addSetting(mine, settings, defaults, name);
+    addSetting(theirs, defaults, defaults, name);
     const std::string_view written(own.data(), mine.length);
     const std::string_view defaultLine(fallback.data(), theirs.length);
 
@@ -1438,7 +1502,7 @@ size_t setProgramSettingLine(std::string_view text, const ProgramSettings& setti
 size_t setGameFolderLine(std::string_view text, std::string_view folder, std::span<char> out)
 {
     ProgramSettings settings;
-    return settings.setGameFolder(folder) ? setProgramSettingLine(text, settings, "game", out) : 0;
+    return settings.setGameFolder(folder) ? setProgramSettingLine(text, settings, {}, "game", out) : 0;
 }
 
 uint32_t programSettingsVersion(std::string_view text)
@@ -1458,7 +1522,8 @@ uint32_t programSettingsVersion(std::string_view text)
     return version;
 }
 
-size_t upgradeProgramSettings(std::string_view text, std::span<char> out, size_t& changed)
+size_t upgradeProgramSettings(std::string_view text, const ProgramSettings& defaults, std::span<char> out,
+                              size_t& changed)
 {
     changed = 0;
     Text result{out};
@@ -1466,13 +1531,14 @@ size_t upgradeProgramSettings(std::string_view text, std::span<char> out, size_t
     result.add(kProgramSettingsVersion);
     result.add("\n");
     result.add(kDefaultsNote);
-    // Version 1's defaults: today's, and the earlier ones (smooth off; the distances 4 and 4, the detail 2).
+    // Version 1's defaults, a computer's: today's, and the earlier ones (smooth off; the distances 4 and 4, the detail
+    // 2).
+    const ProgramSettings today;
     ProgramSettings earlier;
     earlier.smooth = SmoothSetting::Off;
     earlier.groundDistance = 4;
     earlier.objectDistance = 4;
     earlier.detail = 2;
-    const ProgramSettings defaults;
     while (!text.empty())
     {
         const bool broken = text.find('\n') != std::string_view::npos;
@@ -1482,7 +1548,7 @@ size_t upgradeProgramSettings(std::string_view text, std::span<char> out, size_t
         bool wasDefault = false;
         if (settingOf(line, name, value) && !sameWord(name, "settings-version"))
         {
-            for (const ProgramSettings& base : {defaults, earlier})
+            for (const ProgramSettings& base : {today, earlier})
             {
                 ProgramSettings read = base;
                 std::array<ProgramSettingsProblem, 1> problems{};

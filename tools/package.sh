@@ -38,8 +38,9 @@ sdl=$build/_deps/sdl3-src
 msvc cmake --build --preset windows-msvc-x64-release --target reborn -- -j 4
 [ -f "$exe" ] || fail "the build made no $exe"
 
-# Windows' own libraries only: SDL3 and the C and C++ run-time libraries are linked in.
-windows_dlls=" advapi32 bcrypt cfgmgr32 comctl32 comdlg32 dwmapi gdi32 hid imm32 iphlpapi kernel32 ole32 oleaut32 \
+# Windows' own libraries only: SDL3 and the C and C++ run-time libraries are linked in. The three names of api-ms-win are
+# Windows' own too: its window for sharing (WindowsShare.cpp).
+windows_dlls=" api-ms-win-core-winrt-error-l1-1-0 api-ms-win-core-winrt-error-l1-1-1 api-ms-win-core-winrt-l1-1-0 advapi32 bcrypt cfgmgr32 comctl32 comdlg32 dwmapi gdi32 hid imm32 iphlpapi kernel32 ole32 oleaut32 \
 opengl32 rpcrt4 setupapi shell32 shlwapi user32 uxtheme version winmm ws2_32 "
 dependents="$(msvc dumpbin /nologo /dependents "${exe//\//\\}" | tr -d '\r' |
     sed -n 's/^ *\([^ ]*\)\.[dD][lL][lL]$/\1/p' | tr '[:upper:]' '[:lower:]')"
@@ -61,7 +62,7 @@ wide = data.replace(b"\0", b"").replace(b"\\", b"/").lower()
 for what in (b":/users/", sys.argv[2].encode().lower()):
     for text in (narrow, wide):
         for found in re.finditer(re.escape(what), text):
-            print(text[max(0, found.start() - 1):found.start() + 100].split(b"\0")[0].decode("latin-1"))
+            print(text[max(0, found.start() - 1):found.start() + 100].split(b"\0")[0].decode("ascii", "replace").encode("ascii", "replace").decode())
 PY
 )"
 [ -z "$paths" ] || fail "reborn.exe names folders of this machine:"$'\n'"$paths"

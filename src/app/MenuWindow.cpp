@@ -5,13 +5,16 @@
 #include "app/Display.h"
 #include "app/EditorWindow.h"
 #include "app/EncyclopediaView.h"
+#include "app/FileSharing.h"
 #include "app/Files.h"
 #include "app/GameFinder.h"
+#include "app/KeptFiles.h"
 #include "app/LastHost.h"
 #include "app/LastMission.h"
 #include "app/LiveBackground.h"
 #include "app/MenuScript.h"
 #include "app/MissionFolders.h"
+#include "app/ReceivedFiles.h"
 #include "app/Settings.h"
 #include "app/Start.h"
 #include "app/WindowFlight.h"
@@ -22,6 +25,7 @@
 #include "platform/Platform.h"
 #include "render/ui/UiPainter.h"
 
+#include <algorithm>
 #include <array>
 #include <deque>
 #include <memory>
@@ -104,7 +108,7 @@ public:
     {
         canvas_ = std::make_unique<ui::Canvas>(shapes_);
         ui_ = std::make_unique<ui::Ui>(*canvas_, spoken_);
-        menu_ = std::make_unique<menu::Menu>(list_, menuFacts(platform::touchDevice()));
+        menu_ = std::make_unique<menu::Menu>(list_, factsNow(platform::touchDevice()));
     }
 
     ~MenuProgram()
@@ -127,6 +131,7 @@ public:
         folders_.game = options_.gameFolder;
         menu_->setNetwork({}, readLastHost(options_), {});
         menu_->setGameFolder(options_.gameFolder);
+        menu_->settings().setDefaults(deviceDefaults());
         menu_->settings().setSettings(loadFileSettings(options_));
         if (!userFolder(options_, folders_.player))
         {
@@ -272,6 +277,7 @@ private:
         live_.stop();
         encyclopedia_.stop(*menu_);
         finder_.stop();
+        sharing_.stop(*menu_);
         if (editor_ != nullptr)
         {
             editor_->dropGl();
@@ -280,6 +286,12 @@ private:
         {
             return 1;
         }
+        takeDrops(false);
+        for (const GivenByScript& given : inFlight_)
+        {
+            giveFiles(given);
+        }
+        inFlight_.clear();
         FlightNews news;
         menu_->setFlown(nullptr);
         if (flown_ == nullptr)
@@ -532,10 +544,11 @@ private:
     {
         const menu::MissionEntry& entry = list_.entry(index);
         const std::string file = missionPath(folders_, entry);
-        if (entry.place != menu::MissionPlace::Player || entry.summary.kind != data::MissionFileKind::Track)
+        if (entry.place != menu::MissionPlace::Player)
         {
-            return; // nothing else is ever deleted
+            return; // the game's own files are never deleted
         }
+        const bool track = entry.summary.kind == data::MissionFileKind::Track;
         if (platform::removeFile(file.c_str()))
         {
             log("Deleted " + file);
@@ -544,9 +557,161 @@ private:
         {
             const std::string reason = platform::lastError();
             log(file + ": cannot be deleted (" + reason + ")");
-            menu_->tell("The recording was not deleted", file + "\n\n" + reason);
+            menu_->tell(track ? "The recording was not deleted" : "The mission was not deleted",
+                        file + "\n\n" + reason);
         }
         findFiles();
+    }
+
+    // A script's menu has the system's window for sharing only when it asks: no test opens one on somebody's screen.
+    menu::MenuFacts factsNow(bool touch) const
+    {
+        menu::MenuFacts facts = menuFacts(touch);
+        if (systemShare_)
+        {
+            facts.shareWays = platform::shareWays();
+        }
+        return facts;
+    }
+
+    // The system's own window with the file of the page SHARE.
+    void shareBySystem(platform::Window& window)
+    {
+        const ui::Box from = ui_->inPixels(menu_->sharePage().systemBox());
+        if (window.shareFile(sharedPath_.c_str(), std::string(menu_->sharePage().file().title.text()).c_str(),
+                             {from.x, from.y, from.w, from.h}))
+        {
+            log("The system's window for sharing: " + sharedPath_);
+            return;
+        }
+        const std::string error = platform::lastError();
+        log("The system's window for sharing cannot be shown: " + error);
+        menu_->tell("The system\u2019s sharing did not open", error);
+    }
+
+    // The page SHARE opened with the player's own file, or the reason why this one is not shared.
+    void share(size_t index)
+    {
+        const menu::MissionEntry& entry = list_.entry(index);
+        if (entry.place != menu::MissionPlace::Player)
+        {
+            return; // the game's own files are never given on
+        }
+        const Refusal refused = openShare(missionPath(folders_, entry), entry.summary.kind, false);
+        if (!refused.title.empty())
+        {
+            menu_->tell(refused.title, refused.text);
+        }
+    }
+
+    // The editor's mission as it was saved last. The editor stays open as it is under the page, which leads back.
+    void shareEdited()
+    {
+        editor_->keepWork();
+        const Refusal refused = openShare(editor_->savedFile(), data::MissionFileKind::Mission, true);
+        if (!refused.title.empty())
+        {
+            editor_->tell(refused.title, refused.text);
+            return;
+        }
+        editing_ = false;
+    }
+
+    // One of the player's own files on the page SHARE, or why it is not given on.
+    struct Refusal
+    {
+        std::string title;
+        std::string text;
+    };
+    Refusal openShare(const std::string& path, data::MissionFileKind kind, bool fromEditor)
+    {
+        const std::string kNot = "It cannot be shared";
+        std::vector<uint8_t> bytes;
+        std::string error;
+        if (!readWholeFile(path, bytes, error))
+        {
+            log(error);
+            return {kNot, error};
+        }
+        menu::MissionEntry entry; // the list's own may not be read yet, and has no line for one saved just now
+        entry.place = menu::MissionPlace::Player;
+        entry.summary = data::summariseMission(bytes, kind);
+        entry.read = true;
+        if (!entry.summary.sound())
+        {
+            return {kNot, std::string(data::missionSummaryProblem(entry.summary))};
+        }
+        if (bytes.size() > data::kMostSharedBytes)
+        {
+            return {kNot, "It is larger than " + std::to_string(data::kMostSharedBytes / 1024 / 1024) + " MB."};
+        }
+        const std::string games = sameAsGames(folders_, list_, entry, bytes);
+        if (!games.empty())
+        {
+            return {"This one is the game\u2019s",
+                    "It is the same as " + games +
+                        ", which every player of the game has.\n\nChanged in the editor and saved it is yours to "
+                        "share."};
+        }
+        const std::string name = path.substr(path.find_last_of("/\\") + 1);
+        menu::ShareFile file;
+        file.kind = kind;
+        file.title.add(entry.summary.title().empty() ? std::string_view(name).substr(0, name.rfind('.'))
+                                                     : entry.summary.title());
+        file.name.add(name);
+        file.size = static_cast<uint32_t>(bytes.size());
+        sharedPath_ = path;
+        menu_->openShare(file, fromEditor);
+        sharing_.hold(std::move(bytes));
+        return {};
+    }
+
+    // A turn of the sharing; what was kept is in the list before the person is told.
+    bool shareOn(bool seen)
+    {
+        const std::string_view callsign = playerCallsign(options_.callsign, menu_->settings().settings());
+        // A script's menu is found only when it says where: no test opens a port to the network.
+        const bool listens =
+            menu_->settings().settings().sharing && (options_.menuScript.empty() || !options_.netAddress.empty());
+        const bool changed = sharing_.look({!editing_, listens, seen, callsign, folders_.player}, options_, *menu_);
+        if (sharing_.takeKept())
+        {
+            findFiles();
+        }
+        return changed;
+    }
+
+    // Files dropped onto the window are for the menu alone: in a flight and in the editor nothing happens to them.
+    void takeDrops(bool takes)
+    {
+        if (takes != takesDrops_)
+        {
+            takesDrops_ = takes;
+            display_.window.takeDrops(takes);
+        }
+    }
+
+    // What the system gave is asked about once the list is read, so that a file already there is known.
+    bool receiveOn()
+    {
+        takeDrops(!editing_);
+        return !editing_ && !reading_ && received_.look(folders_, list_, *menu_);
+    }
+
+    // A script's files given as the system gives them: "|" between their paths.
+    struct GivenByScript
+    {
+        std::string paths;
+        bool dropped = false;
+    };
+    void giveFiles(const GivenByScript& given)
+    {
+        for (size_t at = 0; at <= given.paths.size();)
+        {
+            const size_t end = std::min(given.paths.find('|', at), given.paths.size());
+            display_.window.giveFile(given.paths.substr(at, end - at).c_str(), given.dropped);
+            at = end + 1;
+        }
     }
 
     // Each setting changed is written at once, a slider's when it is let go.
@@ -568,6 +733,7 @@ private:
             log("The settings are not kept: " + error);
             menu_->tell("The setting was not kept", error);
         }
+        live_.setSettings(loadSettings(options_)); // seen behind the page; the window's samples at the next flight
         for (const std::string_view name : names)
         {
             if (name == "callsign")
@@ -689,6 +855,7 @@ private:
             painter_->destroy();
             painter_.reset();
         }
+        takeDrops(false); // the next one opens so
         display_.close();
     }
 
@@ -860,6 +1027,8 @@ private:
             dirty_ = finder_.look(!editing_ && menu_->page() == menu::MenuPage::Network, options_, menu_->hostAddress(),
                                   *menu_) ||
                      dirty_;
+            dirty_ = shareOn(options_.hiddenWindow || window.seen()) || dirty_;
+            dirty_ = receiveOn() || dirty_;
             if (editing_)
             {
                 dirty_ = editor_->refresh(platform::milliseconds()) || dirty_;
@@ -881,6 +1050,12 @@ private:
                     editor_->keepWork();
                     editing_ = false;
                     menu_->openEncyclopedia(editor_->shownKind());
+                    setArea(window, width, height);
+                    dirty_ = true;
+                }
+                if (asks == EditorWindow::Asks::Share)
+                {
+                    shareEdited();
                     setArea(window, width, height);
                     dirty_ = true;
                 }
@@ -925,16 +1100,8 @@ private:
                 platform::sleep(5);
             }
             keepChanged(window);
-            if (action_.what == menu::MenuAction::What::Delete || action_.what == menu::MenuAction::What::ChooseGame)
+            if (doHere(action_, window))
             {
-                if (action_.what == menu::MenuAction::What::Delete)
-                {
-                    deleteEntry(action_.entry);
-                }
-                else
-                {
-                    chooseGame();
-                }
                 action_ = {};
                 dirty_ = true;
             }
@@ -943,6 +1110,43 @@ private:
                 action = action_;
                 return Shown::Action;
             }
+        }
+    }
+
+    // What the menu asks for that needs no other page or window of the application's; false for anything else.
+    bool doHere(const menu::MenuAction& action, platform::Window& window)
+    {
+        using What = menu::MenuAction::What;
+        switch (action.what)
+        {
+        case What::Delete:
+            deleteEntry(action.entry);
+            return true;
+        case What::ChooseGame:
+            chooseGame();
+            return true;
+        case What::Share:
+            share(action.entry);
+            return true;
+        case What::Sharing:
+            if (action.ask == menu::ShareAsk::System)
+            {
+                shareBySystem(window);
+            }
+            else if (received_.asks())
+            {
+                if (received_.take(action.ask, folders_.player, *menu_))
+                {
+                    findFiles(); // what was kept is in the list before the person is told
+                }
+            }
+            else
+            {
+                sharing_.take(action.ask, *menu_);
+            }
+            return true;
+        default:
+            return false;
         }
     }
 
@@ -1370,6 +1574,18 @@ private:
         case What::Wait:
         case What::Until:
             break;
+        case What::Drop:
+        case What::Open:
+            giveFiles({line.text, line.what == What::Drop});
+            break;
+        case What::DropInFlight:
+        case What::OpenInFlight:
+            inFlight_.push_back({line.text, line.what == What::DropInFlight});
+            break;
+        case What::System:
+            systemShare_ = true;
+            menu_->setFacts(factsNow(platform::touchDevice()));
+            break;
         case What::Renew:
             if (!renewGl())
             {
@@ -1518,7 +1734,7 @@ private:
             log("The page cannot be drawn off the window");
             return false;
         }
-        menu::MenuFacts facts = menuFacts(line.touch);
+        menu::MenuFacts facts = factsNow(line.touch);
         if (line.touch) // as on the iPad
         {
             facts.quit = false;
@@ -1538,7 +1754,7 @@ private:
         f.pixelStorei(gl::kPackAlignment, 4);
         f.readPixels(0, 0, line.width, line.height, gl::kRgba, gl::kUnsignedByte, rgba.data());
         gl::deleteTarget(f, target);
-        menu_->setFacts(menuFacts(platform::touchDevice()));
+        menu_->setFacts(factsNow(platform::touchDevice()));
         touchPage_ = platform::touchDevice();
         std::string error;
         if (!writeWholeFile(line.text, bmpFromBottomUpRgba(rgba, line.width, line.height), error))
@@ -1568,7 +1784,13 @@ private:
     std::unique_ptr<render::ui::UiPainter> painter_;
     LiveBackground live_;
     EncyclopediaView encyclopedia_;
-    GameFinder finder_;                    // on the network game's page
+    GameFinder finder_; // on the network game's page
+    FileSharing sharing_;
+    ReceivedFiles received_;
+    bool takesDrops_ = false;
+    std::vector<GivenByScript> inFlight_; // by the script, for the next flight
+    std::string sharedPath_;              // the file of the page SHARE
+    bool systemShare_ = options_.menuScript.empty() && !options_.hiddenWindow;
     std::unique_ptr<EditorWindow> editor_; // kept while its mission is flown
     menu::MenuPage editorFrom_ = menu::MenuPage::Start;
     std::unique_ptr<menu::FlownFlight> flown_; // the last one, for its debriefing

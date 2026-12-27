@@ -253,7 +253,7 @@ TEST_CASE("program settings: read leniently, written and read back")
     CHECK(problems[3].line == 11);
 
     std::array<char, kMaxProgramSettingsText> written{};
-    const size_t length = writeProgramSettings(settings, written);
+    const size_t length = writeProgramSettings(settings, {}, written);
     REQUIRE(length != 0);
     ProgramSettings again;
     CHECK(readProgramSettings(std::string_view(written.data(), length), again, problems) == 0);
@@ -277,7 +277,7 @@ TEST_CASE("program settings: read leniently, written and read back")
         CHECK(readProgramSettings("object-detail = 4\nobject-detail = 1\n", objects, problems) == 1);
         CHECK(objects.objectDetail == 1);
         objects.objectDetail = ProgramSettings::kObjectDetailGame;
-        const size_t objectsLength = writeProgramSettings(objects, written);
+        const size_t objectsLength = writeProgramSettings(objects, {}, written);
         REQUIRE(objectsLength != 0);
         ProgramSettings back;
         CHECK(readProgramSettings(std::string_view(written.data(), objectsLength), back, problems) == 0);
@@ -286,13 +286,13 @@ TEST_CASE("program settings: read leniently, written and read back")
 
     // The defaults written read as the defaults; a buffer too small writes nothing.
     const ProgramSettings defaults;
-    const size_t defaultLength = writeProgramSettings(defaults, written);
+    const size_t defaultLength = writeProgramSettings(defaults, {}, written);
     REQUIRE(defaultLength != 0);
     ProgramSettings read;
     CHECK(readProgramSettings(std::string_view(written.data(), defaultLength), read, problems) == 0);
     CHECK(read == defaults);
     std::array<char, 16> small{};
-    CHECK(writeProgramSettings(defaults, small) == 0);
+    CHECK(writeProgramSettings(defaults, {}, small) == 0);
 }
 
 namespace
@@ -315,7 +315,7 @@ TEST_CASE("program settings: the defaults written as comments, the player's own 
 
     // The defaults: every setting a comment of its default, the version a value.
     const ProgramSettings defaults;
-    const size_t length = writeProgramSettings(defaults, written);
+    const size_t length = writeProgramSettings(defaults, {}, written);
     REQUIRE(length != 0);
     const std::string_view text(written.data(), length);
     CHECK(countOf(text, "\nsettings-version = 2\n") == 1);
@@ -335,7 +335,7 @@ TEST_CASE("program settings: the defaults written as comments, the player's own 
     own.smooth = SmoothSetting::Interpolate;
     own.groundDistance = 16;
     own.objectDetail = ProgramSettings::kObjectDetailGame;
-    const size_t ownLength = writeProgramSettings(own, written);
+    const size_t ownLength = writeProgramSettings(own, {}, written);
     REQUIRE(ownLength != 0);
     const std::string_view ownText(written.data(), ownLength);
     CHECK(countOf(ownText, "\nsmooth = interpolate\n") == 1);
@@ -353,7 +353,7 @@ TEST_CASE("program settings: the outside view by the mouse, its defaults, its va
     CHECK(defaults.outsideMouse);
     CHECK_FALSE(defaults.outsideMouseClassic);
     std::array<char, kMaxProgramSettingsText> out{};
-    const size_t length = writeProgramSettings(defaults, out);
+    const size_t length = writeProgramSettings(defaults, {}, out);
     REQUIRE(length != 0);
     const std::string_view text(out.data(), length);
     CHECK(countOf(text, "\n# outside-mouse = on\n") == 1);
@@ -388,7 +388,7 @@ TEST_CASE("program settings: the outside view by the mouse, its defaults, its va
     CHECK(settings.outsideFarthest == 10000);
     CHECK(settings.outsideEase == 0);
     // Written as the player's own and read back the same.
-    const size_t ownLength = writeProgramSettings(settings, out);
+    const size_t ownLength = writeProgramSettings(settings, {}, out);
     REQUIRE(ownLength != 0);
     const std::string_view own(out.data(), ownLength);
     CHECK(countOf(own, "\noutside-turn = 360\n") == 1);
@@ -416,12 +416,12 @@ TEST_CASE("program settings: a gamepad, read as one by default")
     CHECK(settings.gamepad == GamepadSetting::On);
     std::array<char, kMaxProgramSettingsText> out{};
     std::array<ProgramSettingsProblem, 2> problems{};
-    size_t length = writeProgramSettings(settings, out);
+    size_t length = writeProgramSettings(settings, {}, out);
     REQUIRE(length != 0);
     CHECK(countOf(std::string_view(out.data(), length), "\n# gamepad = on\n") == 1);
     CHECK(readProgramSettings("gamepad = Joystick\n", settings, problems) == 0);
     CHECK(settings.gamepad == GamepadSetting::Joystick);
-    length = writeProgramSettings(settings, out);
+    length = writeProgramSettings(settings, {}, out);
     REQUIRE(length != 0);
     CHECK(countOf(std::string_view(out.data(), length), "\ngamepad = joystick\n") == 1);
     CHECK(readProgramSettings("gamepad = off\n", settings, problems) == 1);
@@ -434,12 +434,12 @@ TEST_CASE("program settings: the controls for fingers, by the device by default"
     CHECK(settings.touch == TouchSetting::Auto);
     std::array<char, kMaxProgramSettingsText> out{};
     std::array<ProgramSettingsProblem, 2> problems{};
-    size_t length = writeProgramSettings(settings, out);
+    size_t length = writeProgramSettings(settings, {}, out);
     REQUIRE(length != 0);
     CHECK(countOf(std::string_view(out.data(), length), "\n# touch = auto\n") == 1);
     CHECK(readProgramSettings("touch = On\n", settings, problems) == 0);
     CHECK(settings.touch == TouchSetting::On);
-    length = writeProgramSettings(settings, out);
+    length = writeProgramSettings(settings, {}, out);
     REQUIRE(length != 0);
     CHECK(countOf(std::string_view(out.data(), length), "\ntouch = on\n") == 1);
     CHECK(readProgramSettings("touch = yes\n", settings, problems) == 1);
@@ -452,7 +452,7 @@ TEST_CASE("program settings: the classic pictures' size, the whole height by def
     const ProgramSettings defaults;
     CHECK(defaults.classicSize == ClassicSizeSetting::Height);
     std::array<char, kMaxProgramSettingsText> out{};
-    const size_t length = writeProgramSettings(defaults, out);
+    const size_t length = writeProgramSettings(defaults, {}, out);
     REQUIRE(length != 0);
     CHECK(countOf(std::string_view(out.data(), length), "\n# classic-size = height\n") == 1);
     CHECK(isProgramSetting("classic-size"));
@@ -464,7 +464,7 @@ TEST_CASE("program settings: the classic pictures' size, the whole height by def
     CHECK(settings.classicSize == ClassicSizeSetting::Height);
     CHECK(readProgramSettings("classic-size = Whole\n", settings, problems) == 0);
     CHECK(settings.classicSize == ClassicSizeSetting::Whole);
-    const size_t ownLength = writeProgramSettings(settings, out);
+    const size_t ownLength = writeProgramSettings(settings, {}, out);
     REQUIRE(ownLength != 0);
     CHECK(countOf(std::string_view(out.data(), ownLength), "\nclassic-size = whole\n") == 1);
     // A wrong value: reported, the setting kept.
@@ -478,14 +478,14 @@ TEST_CASE("program settings: the rear-view mirrors, as the game says by default"
     const ProgramSettings defaults;
     CHECK(defaults.mirrors == MirrorsSetting::Game);
     std::array<char, kMaxProgramSettingsText> out{};
-    const size_t length = writeProgramSettings(defaults, out);
+    const size_t length = writeProgramSettings(defaults, {}, out);
     REQUIRE(length != 0);
     CHECK(countOf(std::string_view(out.data(), length), "\n# mirrors = game\n") == 1);
     ProgramSettings settings;
     std::array<ProgramSettingsProblem, 8> problems{};
     CHECK(readProgramSettings("mirrors = ON\n", settings, problems) == 0);
     CHECK(settings.mirrors == MirrorsSetting::On);
-    const size_t ownLength = writeProgramSettings(settings, out);
+    const size_t ownLength = writeProgramSettings(settings, {}, out);
     REQUIRE(ownLength != 0);
     const std::string_view own(out.data(), ownLength);
     CHECK(countOf(own, "\nmirrors = on\n") == 1);
@@ -504,14 +504,14 @@ TEST_CASE("program settings: the sides' markings, the flags by default")
     const ProgramSettings defaults;
     CHECK(defaults.sideMarks == SideMarksSetting::Flags);
     std::array<char, kMaxProgramSettingsText> out{};
-    const size_t length = writeProgramSettings(defaults, out);
+    const size_t length = writeProgramSettings(defaults, {}, out);
     REQUIRE(length != 0);
     CHECK(countOf(std::string_view(out.data(), length), "\n# side-marks = flags\n") == 1);
     ProgramSettings settings;
     std::array<ProgramSettingsProblem, 8> problems{};
     CHECK(readProgramSettings("side-marks = Colours\n", settings, problems) == 0);
     CHECK(settings.sideMarks == SideMarksSetting::Colours);
-    const size_t ownLength = writeProgramSettings(settings, out);
+    const size_t ownLength = writeProgramSettings(settings, {}, out);
     REQUIRE(ownLength != 0);
     ProgramSettings back;
     CHECK(readProgramSettings(std::string_view(out.data(), ownLength), back, problems) == 0);
@@ -526,7 +526,7 @@ TEST_CASE("program settings: the joystick, whether it flies and its axes")
     const ProgramSettings defaults;
     CHECK(defaults.joystick == JoystickSetting::On);
     std::array<char, kMaxProgramSettingsText> out{};
-    const size_t length = writeProgramSettings(defaults, out);
+    const size_t length = writeProgramSettings(defaults, {}, out);
     REQUIRE(length != 0);
     const std::string_view text(out.data(), length);
     CHECK(countOf(text, "\n# joystick = on\n") == 1);
@@ -536,7 +536,7 @@ TEST_CASE("program settings: the joystick, whether it flies and its axes")
     CHECK(readProgramSettings("joystick = Game\njoystick-axes = 1  0 none 5\n", settings, problems) == 0);
     CHECK(settings.joystick == JoystickSetting::Game);
     CHECK(settings.joystickAxes == std::array<int8_t, 4>{1, 0, ProgramSettings::kNoAxis, 5});
-    const size_t ownLength = writeProgramSettings(settings, out);
+    const size_t ownLength = writeProgramSettings(settings, {}, out);
     REQUIRE(ownLength != 0);
     const std::string_view own(out.data(), ownLength);
     CHECK(countOf(own, "\njoystick = game\n") == 1);
@@ -555,14 +555,14 @@ TEST_CASE("program settings: the joystick's axes turned round, none by default")
     const ProgramSettings defaults;
     CHECK(defaults.joystickInvert == std::array<bool, 4>{});
     std::array<char, kMaxProgramSettingsText> out{};
-    const size_t length = writeProgramSettings(defaults, out);
+    const size_t length = writeProgramSettings(defaults, {}, out);
     REQUIRE(length != 0);
     CHECK(countOf(std::string_view(out.data(), length), "\n# joystick-invert = none\n") == 1);
     ProgramSettings settings;
     std::array<ProgramSettingsProblem, 8> problems{};
     CHECK(readProgramSettings("joystick-invert = Throttle  y\n", settings, problems) == 0);
     CHECK(settings.joystickInvert == std::array<bool, 4>{false, true, true, false});
-    const size_t ownLength = writeProgramSettings(settings, out);
+    const size_t ownLength = writeProgramSettings(settings, {}, out);
     REQUIRE(ownLength != 0);
     const std::string_view own(out.data(), ownLength);
     CHECK(countOf(own, "\njoystick-invert = y throttle\n") == 1);
@@ -587,14 +587,14 @@ TEST_CASE("program settings: record, off by default")
     const ProgramSettings defaults;
     CHECK_FALSE(defaults.record);
     std::array<char, kMaxProgramSettingsText> out{};
-    const size_t length = writeProgramSettings(defaults, out);
+    const size_t length = writeProgramSettings(defaults, {}, out);
     REQUIRE(length != 0);
     CHECK(countOf(std::string_view(out.data(), length), "\n# record = off\n") == 1);
     ProgramSettings settings;
     std::array<ProgramSettingsProblem, 8> problems{};
     CHECK(readProgramSettings("Record = On\n", settings, problems) == 0);
     CHECK(settings.record);
-    const size_t ownLength = writeProgramSettings(settings, out);
+    const size_t ownLength = writeProgramSettings(settings, {}, out);
     REQUIRE(ownLength != 0);
     CHECK(countOf(std::string_view(out.data(), ownLength), "\nrecord = on\n") == 1);
     ProgramSettings back;
@@ -643,6 +643,47 @@ TEST_CASE("program settings: the soft change of detail on or off")
     CHECK_FALSE(settings.detailFade);
 }
 
+TEST_CASE("program settings: the levels of the graphics, and a device that begins at another one")
+{
+    CHECK(graphicsLevelOf({}) == GraphicsLevel::High);
+    for (const GraphicsLevel level : {GraphicsLevel::Low, GraphicsLevel::Medium, GraphicsLevel::High})
+    {
+        CHECK(graphicsLevelOf(settingsAtLevel(level)) == level);
+    }
+    const ProgramSettings medium = settingsAtLevel(GraphicsLevel::Medium);
+    CHECK(medium.antialiasing == 0);
+    ProgramSettings own = medium;
+    own.antialiasing = 2;
+    CHECK(graphicsLevelOf(own) == GraphicsLevel::Own);
+    setGraphicsLevel(own, GraphicsLevel::Own);
+    CHECK(own.antialiasing == 2);
+
+    // Its file: the comments say its own defaults, and High's numbers are the player's values there.
+    std::array<char, kMaxProgramSettingsText> out{};
+    const std::string_view text(out.data(), writeProgramSettings(medium, medium, out));
+    CHECK(countOf(text, "\n# antialiasing = 0\n") == 1);
+    CHECK(countOf(text, "\n# object-distance = 2\n") == 1);
+    ProgramSettings read = medium;
+    std::array<ProgramSettingsProblem, 1> problems{};
+    CHECK(readProgramSettings(text, read, problems) == 0);
+    CHECK(read == medium);
+    std::array<char, kMaxProgramSettingsText + kMaxSettingLine> kept{};
+    const std::string_view high(kept.data(), setProgramSettingLine(text, {}, medium, "antialiasing", kept));
+    CHECK(countOf(high, "\nantialiasing = 4\n") == 1);
+    CHECK(countOf(high, "# antialiasing =") == 0);
+    std::array<char, kMaxProgramSettingsText + kMaxSettingLine> back{};
+    CHECK(std::string_view(back.data(), setProgramSettingLine(high, medium, medium, "antialiasing", back)) == text);
+
+    // A file of version 1: its values that were the defaults become the comments of this device's.
+    std::array<char, 1024> upgraded{};
+    size_t changed = 0;
+    const std::string_view now(
+        upgraded.data(), upgradeProgramSettings("antialiasing = 4\nobject-distance = 7\n", medium, upgraded, changed));
+    CHECK(changed == 1);
+    CHECK(countOf(now, "\n# antialiasing = 0\n") == 1);
+    CHECK(countOf(now, "\nobject-distance = 7\n") == 1);
+}
+
 TEST_CASE("program settings: a file of version 1 upgraded once, its old defaults made comments")
 {
     // Written by version 1 with every value: the then-defaults (smooth off among them) pinned, and the player's own.
@@ -660,7 +701,7 @@ TEST_CASE("program settings: a file of version 1 upgraded once, its old defaults
     CHECK(programSettingsVersion(old) == 1);
     std::array<char, kMaxProgramSettingsText> out{};
     size_t changed = 0;
-    const size_t length = upgradeProgramSettings(old, out, changed);
+    const size_t length = upgradeProgramSettings(old, {}, out, changed);
     REQUIRE(length != 0);
     const std::string_view text(out.data(), length);
     CHECK(changed == 6);
@@ -690,7 +731,7 @@ TEST_CASE("program settings: a file of version 1 upgraded once, its old defaults
     CHECK(programSettingsVersion(text) == kProgramSettingsVersion);
     // Too small a buffer: nothing.
     std::array<char, 16> small{};
-    CHECK(upgradeProgramSettings(old, small, changed) == 0);
+    CHECK(upgradeProgramSettings(old, {}, small, changed) == 0);
 }
 
 namespace
@@ -854,12 +895,12 @@ TEST_CASE("program settings: the callsign, none by default")
     ProgramSettings settings;
     CHECK(settings.callsignName().empty());
     std::array<char, kMaxProgramSettingsText> written{};
-    size_t length = writeProgramSettings(settings, written);
+    size_t length = writeProgramSettings(settings, {}, written);
     CHECK(countOf(std::string_view(written.data(), length), "\n# callsign =\n") == 1);
     std::array<ProgramSettingsProblem, 2> problems{};
     CHECK(readProgramSettings("Callsign =  Night Owl1 # mine\r\n", settings, problems) == 0);
     CHECK(settings.callsignName() == "Night Owl1");
-    length = writeProgramSettings(settings, written);
+    length = writeProgramSettings(settings, {}, written);
     CHECK(countOf(std::string_view(written.data(), length), "\ncallsign = Night Owl1\n") == 1);
     ProgramSettings back;
     CHECK(readProgramSettings(std::string_view(written.data(), length), back, problems) == 0);
@@ -887,13 +928,13 @@ TEST_CASE("program settings: the game folder taken whole, without a default")
     CHECK(settings.gameFolder() == folder);
     CHECK(settings.smooth == SmoothSetting::Off);
     // Written as a value and read back; without one the comment of its name.
-    size_t length = writeProgramSettings(settings, written);
+    size_t length = writeProgramSettings(settings, {}, written);
     REQUIRE(length != 0);
     CHECK(countOf(std::string_view(written.data(), length), "\ngame = C:\\Hry #1\\") == 1);
     ProgramSettings again;
     CHECK(readProgramSettings(std::string_view(written.data(), length), again, problems) == 0);
     CHECK(again == settings);
-    length = writeProgramSettings(ProgramSettings{}, written);
+    length = writeProgramSettings(ProgramSettings{}, {}, written);
     CHECK(countOf(std::string_view(written.data(), length), "\n# game =\n") == 1);
     // A shorter one over a longer one leaves nothing of it; an empty one and one too long are refused.
     CHECK(readProgramSettings("game = D:\\S\n", settings, problems) == 0);
@@ -910,11 +951,11 @@ TEST_CASE("program settings: the game folder taken whole, without a default")
     CHECK_FALSE(settings.setGameFolder(std::string_view(longest.data(), longest.size())));
     CHECK(settings.setGameFolder(std::string_view(longest.data(), longest.size() - 1)));
     CHECK(settings.gameFolder().size() == longest.size() - 1);
-    CHECK(writeProgramSettings(settings, written) != 0);
+    CHECK(writeProgramSettings(settings, {}, written) != 0);
     // An earlier version's file keeps it through the upgrade.
     std::array<char, 2048> upgraded{};
     size_t changed = 0;
-    length = upgradeProgramSettings("game = D:\\S #2\n", upgraded, changed);
+    length = upgradeProgramSettings("game = D:\\S #2\n", {}, upgraded, changed);
     CHECK(changed == 0);
     CHECK(countOf(std::string_view(upgraded.data(), length), "\ngame = D:\\S #2\n") == 1);
 }
@@ -936,7 +977,7 @@ TEST_CASE("program settings: the game folder's line written in place, the others
     // The defaults' file: its comment replaced, nothing else.
     std::array<char, kMaxProgramSettingsText> written{};
     std::array<char, kMaxProgramSettingsText> kept{};
-    const std::string_view defaults(written.data(), writeProgramSettings(ProgramSettings{}, written));
+    const std::string_view defaults(written.data(), writeProgramSettings(ProgramSettings{}, {}, written));
     const std::string_view result(kept.data(), setGameFolderLine(defaults, "D:\\Hra", kept));
     CHECK(result.size() == defaults.size() + std::string_view("D:\\Hra").size() - 1);
     ProgramSettings read;
@@ -954,7 +995,7 @@ TEST_CASE("program settings: one setting's line written in place, the others kep
     own.smooth = SmoothSetting::Off;
     own.soundVolume = 55;
     const auto set = [&](std::string_view text, const ProgramSettings& settings, std::string_view name)
-    { return std::string_view(out.data(), setProgramSettingLine(text, settings, name, out)); };
+    { return std::string_view(out.data(), setProgramSettingLine(text, settings, {}, name, out)); };
     // The default's comment (its spaces any), the line in force (the last), the end; the lines' ends as the file's.
     CHECK(set("# a\r\n#smooth=predict\r\nlook  =flat\r\n", own, "smooth") == "# a\r\nsmooth = off\r\nlook  =flat\r\n");
     CHECK(set("smooth = predict\nSMOOTH=interpolate\nx", own, "smooth") == "smooth = predict\nsmooth = off\nx");
@@ -982,7 +1023,7 @@ TEST_CASE("program settings: one setting's line written in place, the others kep
     CHECK(set("look = flat\n", own, "smoth").empty());
     CHECK(set("settings-version = 2\n", own, "settings-version").empty());
     std::array<char, 12> small{};
-    CHECK(setProgramSettingLine("look = flat\n", own, "smooth", small) == 0);
+    CHECK(setProgramSettingLine("look = flat\n", own, {}, "smooth", small) == 0);
 }
 
 TEST_CASE("program settings: every setting written into the defaults' file and read back, then put back")
@@ -1027,11 +1068,12 @@ TEST_CASE("program settings: every setting written into the defaults' file and r
         "editor-map = flat",
         "touch = off",
         "record = on",
+        "sharing = on",
         "callsign = Viper 1",
         "game = C:\\Hry #1\\Su-27",
     };
     std::array<char, kMaxProgramSettingsText> written{};
-    const std::string_view defaults(written.data(), writeProgramSettings(ProgramSettings{}, written));
+    const std::string_view defaults(written.data(), writeProgramSettings(ProgramSettings{}, {}, written));
     REQUIRE(!defaults.empty());
     std::array<ProgramSettingsProblem, 1> problems{};
     size_t settings = 0;
@@ -1043,14 +1085,14 @@ TEST_CASE("program settings: every setting written into the defaults' file and r
         REQUIRE(readProgramSettings(line, own, problems) == 0);
         CHECK_FALSE(own == ProgramSettings{});
         std::array<char, kMaxProgramSettingsText + kMaxSettingLine> kept{};
-        const std::string_view text(kept.data(), setProgramSettingLine(defaults, own, name, kept));
+        const std::string_view text(kept.data(), setProgramSettingLine(defaults, own, {}, name, kept));
         // The one line in place of its comment: as long as the file with it exchanged.
         CHECK(countOf(text, line) == 1);
         ProgramSettings read;
         CHECK(readProgramSettings(text, read, problems) == 0);
         CHECK(read == own);
         std::array<char, kMaxProgramSettingsText + kMaxSettingLine> back{};
-        CHECK(std::string_view(back.data(), setProgramSettingLine(text, {}, name, back)) == defaults);
+        CHECK(std::string_view(back.data(), setProgramSettingLine(text, {}, {}, name, back)) == defaults);
         ++settings;
     }
     // Every setting of the file is above: a new one gets its line here.
@@ -1072,14 +1114,14 @@ TEST_CASE("program settings: a line written into a file of version 1 once it is 
     std::array<char, 2048> upgraded{};
     size_t changed = 0;
     const std::string_view text(upgraded.data(),
-                                upgradeProgramSettings("smooth = off\r\nlook = flat\r\n", upgraded, changed));
+                                upgradeProgramSettings("smooth = off\r\nlook = flat\r\n", {}, upgraded, changed));
     CHECK(changed == 1);
     ProgramSettings settings;
     std::array<ProgramSettingsProblem, 1> problems{};
     CHECK(readProgramSettings(text, settings, problems) == 0);
     settings.smooth = SmoothSetting::Off;
     std::array<char, 4096> out{};
-    const std::string_view kept(out.data(), setProgramSettingLine(text, settings, "smooth", out));
+    const std::string_view kept(out.data(), setProgramSettingLine(text, settings, {}, "smooth", out));
     CHECK(programSettingsVersion(kept) == kProgramSettingsVersion);
     CHECK(kept.ends_with("\nsmooth = off\r\nlook = flat\r\n"));
     ProgramSettings read;

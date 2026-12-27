@@ -6,8 +6,9 @@ of its own) when it comes. What was learned goes into `.claude/docs`, never here
 
 ## Now
 
-- **Next** (2026-12-26), each in a session and on a branch of its own: M9's step 19,
-  sharing missions, Android from its step 8 (Marek's tablet). The order and what each is: "Later" below.
+- **Next** (2026-12-27), each in a session and on a branch of its own: Android from its step 8 (Marek's tablet). Sharing's three
+  parts are built, their check on real devices is Marek's (`sharing-plan.md`). The order and what each is: "Later" below.
+- **M9** is done but for Marek's look at the iPad and the iPhone (`m9-editor-plan.md`, step 19).
 - **Left from what is done**:
   - The Nokia 808: the flights and pictures of M6b to M6f there, with `T_DSHIP`'s worst step (`verification.md`
     "Performance"); every other platform has them.
@@ -46,12 +47,12 @@ written and closed: `git show f26c2b3:.claude/plans/roadmap-plan.md`.
 | R3: 0.3.0, the start menu, the network game and the mission editor's first part | 2026-12-26 | `menu.md`, `network.md`, `mission-editor.md` |
 | R4: 0.4.0, the mission editor | 2026-12-26 | `mission-editor.md` |
 | R5: 0.4.1, the debriefing's page, the encyclopedia, games on the home network found, the night's lights | 2026-12-27 | `menu.md`, `encyclopedia.md`, `network.md`, `render-modern.md` |
+| R6: 0.4.2, missions and recordings shared and received, the page GRAPHICS | 2026-12-27 | `sharing.md`, `menu.md` |
 
 ## The modern picture's extras: optional
 
-**Done** (2026-12-26): E4, E2, E6 and E5's scale; E6 and E5 only on the local branch `modern/extras`, for Marek does not
-like their picture and has it changed there (2026-12-27). After them, in a session of its own, E3
-and E1 (of E1 only what the ground's light has not yet: `render-modern.md`).
+**Done** (2026-12-26): E4, E2, E6 and E5's scale (E6 and E5 in `main` since 2026-12-27, after 0.4.2). After them, in a
+session of its own, E3 and E1 (of E1 only what the ground's light has not yet: `render-modern.md`).
 
 Common remaster features and other ideas, each picture-only (no trace moves; the ground's drawn shape stays the
 simulation's, so finer ground only in its look, never its height), from the original's data only (anything new made by
@@ -125,15 +126,7 @@ then the last line's.
 - **A Visual Studio solution for Symbian** (Marek's idea, 2026-12-26; low priority as all of Symbian), its own as
   Android's (`android-plan.md` step 11). `../symbian-vs-devkit` builds with GCC 14.2 on Windows and debugs by F5 on the
   E7 and the 808 through CODA (its readme; in EKA2L1 without single step). To find out: whether the player builds with it.
-- **Sharing missions and recordings** (Marek's idea, 2026-12-26: more important than the modern picture's extras; when
-  its turn comes, not now). Proposed to Marek the same day, to be confirmed by them when it begins: one button SHARE at a
-  mission and at a recording (small files: a mission a few kB, the game's largest recording 1 MB), the same everywhere.
-  1. **At home, to a device found on the network** with the game's menu open, as the network games are found
-     (`network.md` "Finding a game"); the other one is asked "Keep it?" first. The first step: AirDrop does not reach
-     from Windows to an iPad.
-  2. **To anybody**: the system's own sharing. Windows' share window (a desktop program opens it through
-     `IDataTransferManagerInterop`), the share sheet on the iPad, the iPhone and the Mac, Android's.
-  3. **Received as a file**: dropped onto the window (Windows, the Mac), opened with the game (the iPad, the iPhone).
-  A file received is only data: read by the checks every mission goes through, never written over one of the same name.
-  Not to be shared: the game's own files.
+- **Sharing missions and recordings** (Marek's idea, 2026-12-26: more important than the modern picture's extras;
+  confirmed and begun 2026-12-27): one button SHARE at a mission and at a recording, the same everywhere, in three parts:
+  at home over the network, by the system's own sharing, received as a file. The plan: `sharing-plan.md`.
 - The fixes of the original's simulation bugs as options; videos; help.

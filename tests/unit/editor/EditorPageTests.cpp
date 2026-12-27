@@ -493,15 +493,74 @@ TEST_CASE("editor page: saving, the name of a copy, one of that name, leaving wi
     CHECK(e.tap("save-it") == What::Save);
     CHECK(e.last.name == "GAME.MIS");
     CHECK_FALSE(e.last.replace);
-    e.page.askReplace("GAME.MIS", false);
+    e.page.askReplace("GAME.MIS", What::Save);
     CHECK(e.tap("keep") == What::Nothing);
     CHECK(e.says("Save the mission as"));
     e.back();
-    e.page.askReplace("GAME.MIS", true);
+    e.page.askReplace("GAME.MIS", What::SaveLeave);
     CHECK(e.tap("replace") == What::SaveLeave);
     CHECK(e.last.replace);
     e.page.savedAs("GAME.MIS");
     CHECK(e.page.own());
+}
+
+TEST_CASE("editor page: shared as it was saved; with work not saved a question first")
+{
+    Editor e;
+    CHECK(e.tap("share") == What::Share); // nothing to save
+    e.press({e.unit, -1});
+    e.tap("delete");
+    CHECK(e.tap("share") == What::Nothing);
+    CHECK(e.says("The mission is not saved"));
+    CHECK(e.tap("not-shared") == What::Nothing);
+    CHECK_FALSE(e.says("The mission is not saved"));
+    e.tap("share");
+    e.back();
+    CHECK_FALSE(e.says("The mission is not saved"));
+    e.tap("share");
+    CHECK(e.tap("share-saved") == What::Share);
+    CHECK(e.document.changed()); // the work stays
+    e.tap("share");
+    CHECK(e.tap("save-share") == What::SaveShare);
+    CHECK(e.last.name == "OWN.MIS");
+    CHECK(e.last.replace);
+
+    // One that is no file of the player's yet is saved under a name first, also over another of that name.
+    e.page.opened("GAME.MIS", false);
+    CHECK(e.tap("share") == What::Nothing);
+    CHECK(e.says("Save the mission, then share it"));
+    CHECK(e.tap("save-it") == What::SaveShare);
+    CHECK(e.last.name == "GAME.MIS");
+    CHECK_FALSE(e.last.replace);
+    e.page.askReplace("GAME.MIS", What::SaveShare);
+    CHECK(e.tap("replace") == What::SaveShare);
+    // A plain save after it only saves.
+    CHECK(e.tap("save") == What::Nothing);
+    CHECK(e.says("Save the mission as"));
+    CHECK(e.tap("save-it") == What::Save);
+}
+
+TEST_CASE("editor page: on a touch device the keyboard is told of the name's buttons too")
+{
+    for (const bool touch : {false, true})
+    {
+        Editor e;
+        e.page.setTouch(touch);
+        e.page.opened("GAME.MIS", false);
+        e.tap("save");
+        ui::Box place;
+        float caret = 0.0f;
+        REQUIRE(e.ui.typing(place, caret));
+        ui::Box field;
+        ui::Box button;
+        REQUIRE(e.ui.find("name", field));
+        REQUIRE(e.ui.find("save-it", button));
+        field = e.ui.inPixels(field);
+        button = e.ui.inPixels(button);
+        CHECK(place.y == field.y);
+        CHECK((place.bottom() > button.bottom()) == touch);
+        CHECK((place.h == field.h) == !touch);
+    }
 }
 
 TEST_CASE("editor page: a mission nobody flies is not flown and says why; the map's view is switched")

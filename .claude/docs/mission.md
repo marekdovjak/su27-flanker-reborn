@@ -3,14 +3,14 @@
 ## Overview
 
 A mission file holds a flight's start: its version, a head (the clock, the seed, the player's side, the skills, the
-options), a title, a briefing and records (flight groups with their routes, ground and sea units, failures, the
-weather, target marks, map hits, craters, the recorder's callsign). A track is a mission file followed by step
-records: what the player pressed and moved at each 1/16 s step. State (M3 step 1): `data` reads both, every version
-and record kind with the original's limits, as the original reads them for a track played or a mission flown; a
-damaged file is refused with its reason. Since M6g step 10 it also writes a track of a mission flown as the
-original's recorder does ("Writing a track"), and a mission from its structures ("Writing a mission"). Every mission and track of the game folder reads (**verified** 2026-12-19).
-A mission is loaded into the simulation by `sim` (`sim.md` "A mission loaded"); playing a track's records is
-**planned** (M3 step 5).
+options), a title, a briefing and records (flight groups with their routes, ground and sea units, failures, the weather,
+target marks, map hits, craters, the recorder's callsign). A track is a mission file followed by step records: what the
+player pressed and moved at each 1/16 s step. State (M3 step 1): `data` reads both, every version and record kind with
+the original's limits, as the original reads them for a track played or a mission flown; a damaged file is refused with
+its reason. Since M6g step 10 it also writes a track of a mission flown as the original's recorder does ("Writing a
+track"), and a mission from its structures ("Writing a mission"). Every mission and track of the game folder reads
+(**verified** 2026-12-19). `sim` loads a mission into the simulation (`sim.md` "A mission loaded") and plays a track's
+records step by step (`sim.md` "A track played").
 
 ## Scope
 
@@ -32,10 +32,11 @@ packets (`network.md` "A recorded network game"), the trace (`trace.md`), the re
 - `src/data/TrackWriter.h`, `src/data/TrackWriter.cpp` — a track written as the original records one: the head of a
   mission flown, the step records ("Writing a track").
 - `src/data/MissionWriter.h`, `src/data/MissionWriter.cpp` — a mission written ("Writing a mission").
-- `tests/unit/data/MissionWriterTests.cpp` — every record written and read back, the limits, the texts; every platform.
+- `tests/unit/data/MissionWriterTests.cpp` — every record written and read back, the limits, the texts; every platform
+  but Symbian, which has no editor.
 - `tests/unit/data/TrackWriterTests.cpp` — the writer's head and every kind of step record read back; every platform.
-- `tests/unit/data/MissionSummaryTests.cpp` — a file's line and the texts, on files written by the test; every
-  platform.
+- `tests/unit/data/MissionSummaryTests.cpp`, `tests/unit/data/MissionSample.h` — a file's line and the texts, on files
+  written by the test (the header, which other tests use too); every platform.
 - `tests/unit/data/MissionTests.cpp` — files written by the test, whole and damaged; every platform.
 - `tests/unit/data/MissionGameTests.cpp` — the game's own files and the reference tracks (the desktop, with the game).
 
@@ -67,7 +68,8 @@ All numbers little-endian. A **string** is a 16-bit length and that many charact
   live (`m`) is `FM15` from before its records: an older file's flight groups then take a starting waypoint from the 2
   bytes after their record (the next record's length, or the 0 that ends the records). `T_FREEF.MIS` and
   `T_FTOFF.MIS` (`FM10`, one flight group each) flown so give their group the starting waypoint 0 (the reading
-  **verified** 2026-12-19 by the game test; what the original makes of it is for the loading, M3 step 8). `Mission::open`
+  **verified** 2026-12-19 by the game test); in the air it then counts as 1, from a runway the aircraft starts at the
+  point 0 whatever the file says. `Mission::open`
   takes which (`MissionStart::Play`, `Fly`); `readAs()` is the version the records are read as. A track's file flown
   is read as a mission: its records only, its step records never (**read**). The other effects of the version (an
   `FM10` track's map library, the airfields, the drawing's prediction) are the loading's.
@@ -185,7 +187,7 @@ format **verified** 2026-12-19 on every track of the game folder.
   and its mask (`EndRecord`; no track of the game has one). A track's own keys can end the flight earlier: `AIR1.TRK`
   presses Escape in step 1,499, its reference ends with that step, and its records go on to step 1,512 (**verified**
   2026-12-19; this program's run ends so too). Of the game's tracks this program plays to their end (`sim.md`
-  "Tests") 13 end by their own quit.
+  "Tests") 11 end by their own quit.
 - **Cut short**: a file that ends inside a record is read as far as it goes; the original's reads past the end fail
   and it stops at the next step bytes (`CutShort`, `TrackRecord::cutShort`; the record's `keyCount` counts the key
   bytes in the file). What the original does with a key byte it failed to read is not known (**guess**: its last key
@@ -207,12 +209,13 @@ part in `sim.md` "A flight in a window". The original records a track only when 
   head's length `0x27` and the head as the flight applies it (its stamp the flight's seed: the original's the system's
   time, this program's `--seed`), the title and the briefing as the original keeps them (to the first 0 byte, at most
   128 and 16,000 characters), then the record `0x1E` (length `0xD`) with the player's callsign (11 bytes, `su27.ini`'s:
-  `data.md` "The settings"), then every record of the mission in its order as it lies in the file, any type (its
-  length and its bytes; a track's file flown gives its records, not its steps), then a length of 0 and the mark `0xD`.
-  An older mission's flight groups are copied at their own size: played as `FM15`, each reads its starting waypoint
-  from the 2 bytes after it (the next record's length, or the records' 0), as the mission flown read it (`Mission::open`
-  takes such a group in an `FM15` file). A record that runs past the mission's end is the original's fatal error 6
-  when it records (its copy reads past the end): such a mission is not recorded here.
+  `data.md` "The settings"; in a network game the one of `app.md` "The callsign"), then every record of the mission in
+  its order as it lies in the file, any type (its length and its bytes; a track's file flown gives its records, not its
+  steps), then a length of 0 and the mark `0xD`. An older mission's flight groups are copied at their own size: played
+  as `FM15`, each reads its starting waypoint from the 2 bytes after it (the next record's length, or the records' 0),
+  as the mission flown read it (`Mission::open` takes such a group in an `FM15` file). A record that runs past the
+  mission's end is the original's fatal error 6 when it records (its copy reads past the end): such a mission is not
+  recorded here.
 - **A key**: every key the main loop takes from the key queue before a step, before the key handler sees it, but three
   the original leaves out pressed (their let go are written): S (the pause) without the view modifiers, A (the time
   accelerated) and T (the trims cleared, which a track played does not read) with Ctrl or Alt (`sim.md` "The keys").
@@ -261,8 +264,9 @@ nothing is written from there on, so what is written opens.
 - **The player** is the first flight group whose first pilot is 4 in a type he can fly (0, or one past the types'
   table: `sim.md`): its side, type and number of aircraft. No such group: the head's side, nobody the player; the file
   still counts as sound.
-- **A mission for two** (`joinable`): a flight group whose first pilot is 5, the player who joins (`network.md` "Who flies
-  which group").
+- **A mission for two** (`joinable`): a Su-27's flight group (type 0) whose first pilot is 5, the player who joins
+  (`network.md` "Who flies which group"). Its side is kept: another than the player's makes the two enemies
+  (`against()`).
 - **The sides' names**: 0 unknown, 1 Russia, 2 Ukraine, 3 the USA, 4 Turkey (**read**: the order of the original
   editor's names, as many as the sides its reader allows).
 - **The weather** in a few words: clouds or none, and the wind near the ground by its parts in the record; a mission
@@ -297,11 +301,13 @@ nothing is written from there on, so what is written opens.
   lengths other than a record's size; the file cut at every length and every byte changed (refused or read, never past
   its end); a track's records with every part, steps of 255 and more, a record that ends the track, no records, a last
   record cut at every length, every byte changed.
-- `tests/unit/data/MissionWriterTests.cpp` (every platform): every record in every version written, read and written
-  the same; the texts cut; each limit refused with nothing written; a full sink; the code page there and back.
+- `tests/unit/data/MissionWriterTests.cpp` (every platform but Symbian): every record in every version written, read and
+  written the same; the texts cut; each limit refused with nothing written; a full sink; the code page there and back.
 - `tests/unit/data/MissionGameTests.cpp` (the desktop, with `REBORN_GAME_DIR`; the references with
   `REBORN_TRACES_DIR`; without them the cases pass with a message): every `*.MIS` of the game folder and its subfolders
   read played and flown, every `*.TRK` read to its last record; `AIR1.TRK` and `SWEEP1.TRK` against their references:
   the seed, the first clock, the records up to the reference's last step and its end (the file's end or the track's
   Escape); `T_FREEF.MIS` and `T_FTOFF.MIS` flown; every sound mission written the
-  same byte for byte, and its FM15 copy read by the flight as the file is.
+  same byte for byte, and its FM15 copy read by the flight as the file is; the line of every mission and track, the four
+  damaged ones named.
+- `tests/unit/data/TrackWriterTests.cpp`, `tests/unit/data/MissionSummaryTests.cpp` (every platform): "Key Files".

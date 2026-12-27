@@ -93,6 +93,13 @@ size_t skyBackdrop(const ModernCamera& camera, const scene::ViewCamera& view, co
 // skyBackdrop's smooth look gives it): what the ground's haze turns to. Black without the bands.
 data::Rgb groundHorizonColour(const scene::ViewCamera& view, const data::PictureTables& tables,
                               const data::FramePalette& palette);
+
+// The smooth look's colour of a far hill (0..1 a channel) held to the ground's at the horizon: at most kFarHillLighter
+// times as light, its hue kept. The day's and the dusk's colours of the original are under that by themselves; at night
+// its last ones are up to seven times as light as the ground, made for hills it no longer draws so far.
+inline constexpr float kFarHillLighter = 1.35f;
+std::array<float, 3> farHillColour(const std::array<float, 3>& colour, const data::Rgb& ground);
+
 // The level of the horizon (the last sky band's): the elevation where the backdrop's ground begins.
 int32_t horizonLevel(const data::PictureTables& tables);
 

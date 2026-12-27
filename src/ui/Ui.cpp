@@ -752,10 +752,7 @@ bool Ui::typing(Box& place, float& caret) const
     {
         return false;
     }
-    place.x = left_ + typingBox_.x * unit_;
-    place.y = top_ + typingBox_.y * unit_;
-    place.w = typingBox_.w * unit_;
-    place.h = typingBox_.h * unit_;
+    place = inPixels(typingBox_);
     caret = typingCaret_ * unit_;
     return true;
 }

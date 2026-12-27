@@ -309,6 +309,8 @@ lacks Course
 editor press unit 1
 expect Course
 shot 1180 820 1 touch ${OUT}/before-info.bmp
+pause 1000
+shot 1180 820 1 touch ${OUT}/before-info.bmp
 tap info
 wait
 expect ENCYCLOPEDIA
@@ -320,6 +322,8 @@ lacks ENCYCLOPEDIA
 expect Course
 expect DELETE
 editor press unit 1
+shot 1180 820 1 touch ${OUT}/after-info.bmp
+pause 1000
 shot 1180 820 1 touch ${OUT}/after-info.bmp
 editor press flight 2
 tap info
@@ -339,6 +343,85 @@ quit
 ")
 compare("${OUT}/before-info.bmp" "${OUT}/after-info.bmp" same)
 compare("${made}" "${OUT}/made-before.mis" same)
+
+# Given to others from the editor: at once when it is saved, after a question when it is not; back to it as it was. A
+# copy of the game's is saved first, and with nothing changed it is still the game's. Then the player's own deleted in
+# the menu, once kept.
+start(0 "wait
+tap missions
+tap search
+type missions/made
+wait
+tap edit
+wait
+tap share
+wait
+expect made.MIS
+expect The bridge
+key escape
+wait
+expect Flights
+editor press unit 1
+tap delete
+tap share
+expect The mission is not saved
+tap not-shared
+tap share
+tap share-saved
+wait
+expect made.MIS
+tap back
+wait
+quit
+")
+compare("${made}" "${OUT}/made-before.mis" same)
+if(NOT EXISTS "${user}/editor/unsaved.mis")
+  message(FATAL_ERROR "The work under the page SHARE is not kept")
+endif()
+start(0 "wait
+tap editor
+wait
+tap share
+tap save-share
+wait
+expect made.MIS
+key escape
+wait
+tap menu
+wait
+tap missions
+tap search
+type MISSION/${search}
+wait
+lacks DELETE
+tap edit-copy
+wait
+tap share
+expect Save the mission, then share it
+type shared
+tap save-it
+wait
+expect This one is the game
+tap ok
+tap menu
+wait
+tap clear-search
+tap search
+type missions/made
+wait
+tap delete
+expect Delete this mission?
+key enter
+expect missions/made.MIS
+tap delete
+tap delete-it
+wait
+expect Nothing found
+quit
+")
+if(EXISTS "${made}" OR EXISTS "${user}/editor/unsaved.mis")
+  message(FATAL_ERROR "${made} was to be deleted, and no work left")
+endif()
 
 file(READ "${user}/reborn.ini" settings)
 if(NOT settings MATCHES "editor-map *= *flat")

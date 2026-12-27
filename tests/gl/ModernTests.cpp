@@ -1343,6 +1343,33 @@ TEST_CASE("modern ground: a far hill's colour goes over the original's far style
                           int{mixed(0)}, " ", int{mixed(1)}, " ", int{mixed(2)});
         }
     }
+    // At night the ground at the horizon is dark: the farthest wall no more than a third lighter than it.
+    const data::FramePalette kept = palette;
+    const data::Rgb ground = modern::groundHorizonColour(snapshot.camera, tables, palette);
+    for (data::Rgb& entry : palette)
+    {
+        const bool grounds = entry.r == ground.r && entry.g == ground.g && entry.b == ground.b;
+        entry = grounds ? data::Rgb{10, 24, 12} : entry;
+    }
+    const data::Rgb dark = modern::groundHorizonColour(snapshot.camera, tables, palette);
+    drawn.renderer->setGroundDistance(64);
+    REQUIRE(drawn.capture());
+    {
+        const reborn::core::fixed::Vector3i middle = {
+            (WallMap::kAcross + WallMap::kLeft[2] + WallMap::kWide[2] / 2) * 32, WallMap::kTop / 2 * 32,
+            (WallMap::kAhead + WallMap::kWalls[2]) * 32};
+        float x = 0.0f;
+        float y = 0.0f;
+        REQUIRE(camera.project(camera.toCamera(camera.relative(middle)), x, y));
+        const Pixel p = drawn.pixel(static_cast<int>(x), static_cast<int>(y));
+        const std::array<float, 3> own = seen(8);
+        const std::array<float, 3> held =
+            modern::farHillColour({own[0] / 255.0f, own[1] / 255.0f, own[2] / 255.0f}, dark);
+        const auto byte = [](float v) { return static_cast<uint8_t>(v * 255.0f + 0.5f); };
+        CHECK_MESSAGE(same(p, data::Rgb{byte(held[0]), byte(held[1]), byte(held[2])}, 3), p.r, " ", p.g, " ", p.b);
+        CHECK(held[1] * 255.0f < own[1]);
+    }
+    palette = kept;
     // The flat look: near to 64 times as far, each in its near face's own colour.
     drawn.renderer->setGroundDistance(64);
     drawn.renderer->setLook(modern::Look::Flat);

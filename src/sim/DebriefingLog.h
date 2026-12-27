@@ -18,7 +18,7 @@ namespace reborn::sim
 class SimObject;
 class World;
 
-// The events of one flight, beside the world (from the host's memory: LoadOptions::debriefingLog).
+// The events of one flight, beside the world (from the host's memory: LoadOptions::debriefing).
 class DebriefingLog
 {
 public:

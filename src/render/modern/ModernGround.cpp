@@ -1193,7 +1193,8 @@ void ModernGround::setUniforms(const ModernCamera& camera, const scene::FrameSna
     f.uniform4fv(u_.patternRows, 18, rows.data());
     f.uniform1fv(u_.patternShare, 18, share.data());
 
-    // The meshes' far styles: their colours and pattern, or (smooth) the colour these are seen as.
+    // The meshes' far styles: their colours and pattern, or (smooth) the colour these are seen as, not much lighter
+    // than the ground at the horizon.
     std::array<float, 3 * kMeshFarStyles> far{};
     for (size_t s = 0; s < kMeshFarStyles; ++s)
     {
@@ -1208,9 +1209,11 @@ void ModernGround::setUniforms(const ModernCamera& camera, const scene::FrameSna
             const data::Rgb& set = snapshot.palette[static_cast<size_t>(a)];
             const data::Rgb& clear = snapshot.palette[static_cast<size_t>(b)];
             const auto seen = [&](uint8_t x, uint8_t y) { return (y + (x - y) * share[pattern]) / 255.0f; };
-            far[3 * s] = seen(set.r, clear.r);
-            far[3 * s + 1] = seen(set.g, clear.g);
-            far[3 * s + 2] = seen(set.b, clear.b);
+            const std::array<float, 3> held =
+                farHillColour({seen(set.r, clear.r), seen(set.g, clear.g), seen(set.b, clear.b)}, haze_);
+            far[3 * s] = held[0];
+            far[3 * s + 1] = held[1];
+            far[3 * s + 2] = held[2];
             continue;
         }
         far[3 * s] = static_cast<float>(a);

@@ -14,7 +14,6 @@ using ui::Weight;
 namespace
 {
 constexpr uint32_t kUsualFieldOfView = 47; // degrees: about the original's (the setting's 0)
-constexpr std::array<uint32_t, 5> kSamples{0, 2, 4, 8, 16};
 // The limit's scale in pictures a second; its right end is no limit (a higher one of the player's own stands there).
 constexpr uint32_t kLeastLimit = 30;
 constexpr uint32_t kMostLimit = 240;
@@ -22,26 +21,14 @@ constexpr uint32_t kMostLimit = 240;
 // What each page's button puts back; the game's folder never.
 constexpr std::array<std::string_view, 7> kPictureNames{
     "renderer", "fullscreen", "ground-distance", "object-distance", "detail", "antialiasing", "field-of-view"};
-constexpr std::array<std::string_view, 4> kDrawingNames{"night-lights", "detail-fade", "render-scale", "frame-limit"};
+constexpr std::array<std::string_view, 8> kGraphicsNames{"ground-distance", "object-distance", "detail",
+                                                          "antialiasing",    "render-scale",    "night-lights",
+                                                          "detail-fade",     "frame-limit"};
 constexpr std::array<std::string_view, 2> kSoundNames{"sound", "sound-volume"};
 constexpr std::array<std::string_view, 5> kControlsNames{"touch", "gamepad", "joystick", "joystick-invert",
                                                          "outside-mouse"};
-constexpr std::array<std::string_view, 3> kGameNames{"callsign", "record", "editor-map"};
+constexpr std::array<std::string_view, 4> kGameNames{"callsign", "record", "sharing", "editor-map"};
 } // namespace
-
-size_t detailLevelOf(const data::ProgramSettings& settings)
-{
-    for (size_t i = 0; i < kDetailLevels.size(); ++i)
-    {
-        const DetailLevel& level = kDetailLevels[i];
-        if (settings.groundDistance == level.groundDistance && settings.objectDistance == level.objectDistance &&
-            settings.detail == level.detail)
-        {
-            return i;
-        }
-    }
-    return kDetailLevels.size();
-}
 
 void SettingsPages::setSettings(const data::ProgramSettings& settings)
 {
@@ -104,6 +91,59 @@ Box SettingsPages::row(ui::Ui& ui, std::string_view name, std::string_view note,
     return control;
 }
 
+Box SettingsPages::closeRow(ui::Ui& ui, std::string_view name, std::string_view note, float wide)
+{
+    if (phone_)
+    {
+        // Two columns of three controls, each under its name, and a switch beside its name below each.
+        constexpr float kGap = 24.0f;
+        constexpr float kSwitch = 48.0f;
+        const float width = (panel_.w - 32.0f - kGap) / 2.0f;
+        const float height = (panel_.h - 12.0f - kSwitch) / 3.0f;
+        const bool isSwitch = wide > 0.0f;
+        const size_t column = isSwitch ? switches_++ : rows_ / 3;
+        const size_t line = isSwitch ? 3 : rows_++ % 3;
+        const float x = panel_.x + 16.0f + (width + kGap) * static_cast<float>(column);
+        const float y = panel_.y + 6.0f + height * static_cast<float>(line);
+        const float widest = isSwitch ? width - 70.0f : width; // the switch is drawn at its box's right end
+        ui.label(x, y + (isSwitch ? 20.0f : 15.0f), name, 17.0f, Weight::Strong, 1.0f, Align::Left, widest);
+        ui.label(x, y + (isSwitch ? 38.0f : 31.0f), note, 13.0f, Weight::Regular, 0.75f, Align::Left, widest);
+        return isSwitch ? Box{x + width - 120.0f, y, 120.0f, kSwitch} : Box{x, y + 37.0f, width, 46.0f};
+    }
+    const float x = panel_.x + 28.0f;
+    const float usual = panel_.w * 0.48f < 470.0f ? panel_.w * 0.48f : 470.0f;
+    const Box control{panel_.right() - 26.0f - (wide > 0.0f ? wide : usual), y_, wide > 0.0f ? wide : usual, 52.0f};
+    ui.label(x, y_ + 23.0f, name, 20.0f, Weight::Strong, 1.0f, Align::Left, control.x - x - 16.0f);
+    ui.label(x, y_ + 45.0f, note, 15.0f, Weight::Regular, 0.75f, Align::Left, control.x - x - 16.0f);
+    // As far from one another as the page is high, above the button of the defaults.
+    const float room = (panel_.h - 20.0f - 86.0f) / static_cast<float>(kGraphicsNames.size());
+    const float pitch = room < 58.0f ? 58.0f : room > 77.0f ? 77.0f : room;
+    ui.line(x, y_ + 52.0f + (pitch - 52.0f) / 2.0f, panel_.right() - 26.0f);
+    y_ += pitch;
+    return control;
+}
+
+void SettingsPages::number(ui::Ui& ui, std::string_view name, std::string_view title, std::string_view note,
+                           std::span<const uint32_t> values, std::span<const std::string_view> texts, uint32_t& setting)
+{
+    size_t chosen = values.size();
+    for (size_t i = 0; i < values.size(); ++i)
+    {
+        chosen = values[i] == setting ? i : chosen;
+    }
+    Words<48> own;
+    if (chosen == values.size())
+    {
+        own.add("your own number, ").number(setting).add("\u00D7, in reborn.ini");
+        note = own.text();
+    }
+    if (ui.choice(name, closeRow(ui, title, note), texts, chosen))
+    {
+        setting = values[chosen];
+        changed(name);
+    }
+}
+
 bool SettingsPages::build(ui::Ui& ui, const SettingsFacts& facts, std::string_view folder, bool phone)
 {
     phone_ = phone;
@@ -115,8 +155,8 @@ bool SettingsPages::build(ui::Ui& ui, const SettingsFacts& facts, std::string_vi
     const float top = phone_ ? 68.0f : 92.0f;
     const float edge = phone_ ? 12.0f : 24.0f;
     const Box tabs = phone_ ? Box{edge, top, 130.0f, 52.0f} : Box{edge, top, 220.0f, 58.0f};
-    constexpr std::array<std::string_view, 5> kTabs{"PICTURE", "DRAWING", "SOUND", "CONTROLS", "GAME"};
-    constexpr std::array<std::string_view, 5> kTabNames{"tab-picture", "tab-drawing", "tab-sound", "tab-controls",
+    constexpr std::array<std::string_view, 5> kTabs{"PICTURE", "GRAPHICS", "SOUND", "CONTROLS", "GAME"};
+    constexpr std::array<std::string_view, 5> kTabNames{"tab-picture", "tab-graphics", "tab-sound", "tab-controls",
                                                         "tab-game"};
     for (size_t i = 0; i < kTabs.size(); ++i)
     {
@@ -135,14 +175,16 @@ bool SettingsPages::build(ui::Ui& ui, const SettingsFacts& facts, std::string_vi
     panel_ = {left, top, ui.width() - left - edge, ui.height() - top - edge};
     ui.panel(panel_);
     y_ = panel_.y + (phone_ ? 10.0f : 20.0f);
+    rows_ = 0;
+    switches_ = 0;
     bool choose = false;
     switch (tab_)
     {
     case Tab::Picture:
         picture(ui, facts);
         break;
-    case Tab::Drawing:
-        drawing(ui);
+    case Tab::Graphics:
+        graphics(ui);
         break;
     case Tab::Sound:
         sound(ui);
@@ -154,23 +196,23 @@ bool SettingsPages::build(ui::Ui& ui, const SettingsFacts& facts, std::string_vi
         choose = game(ui, facts, folder);
         break;
     }
+    // On a phone in the row of the page's name: the panel is the rows' alone.
     ButtonLook look;
     look.size = 15.0f;
-    if (ui.button("defaults",
-                  phone_ ? Box{panel_.x + 16.0f, panel_.bottom() - 58.0f, 230.0f, 48.0f}
-                         : Box{panel_.x + 28.0f, panel_.bottom() - 74.0f, 260.0f, 52.0f},
-                  "BACK TO THE DEFAULTS", look))
+    const Box button = phone_ ? Box{panel_.right() - 220.0f, 10.0f, 220.0f, 48.0f}
+                              : Box{panel_.x + 28.0f, panel_.bottom() - 74.0f, 260.0f, 52.0f};
+    if (ui.button("defaults", button, "BACK TO THE DEFAULTS", look))
     {
         defaults();
     }
-    ui.label(panel_.right() - (phone_ ? 14.0f : 26.0f), panel_.bottom() - (phone_ ? 28.0f : 42.0f),
-             "Holds from the next flight on", 15.0f, Weight::Regular, 0.75f, Align::Right);
+    ui.label(phone_ ? button.x - 14.0f : panel_.right() - 26.0f, phone_ ? 39.0f : panel_.bottom() - 42.0f,
+             "Holds from the next flight on", phone_ ? 14.0f : 15.0f, Weight::Regular, 0.75f, Align::Right);
     return choose;
 }
 
 void SettingsPages::defaults()
 {
-    const data::ProgramSettings usual;
+    const data::ProgramSettings& usual = defaults_;
     std::span<const std::string_view> names;
     switch (tab_)
     {
@@ -184,12 +226,16 @@ void SettingsPages::defaults()
         settings_.fieldOfView = usual.fieldOfView;
         names = kPictureNames;
         break;
-    case Tab::Drawing:
+    case Tab::Graphics:
+        settings_.groundDistance = usual.groundDistance;
+        settings_.objectDistance = usual.objectDistance;
+        settings_.detail = usual.detail;
+        settings_.antialiasing = usual.antialiasing;
         settings_.nightLights = usual.nightLights;
         settings_.detailFade = usual.detailFade;
         settings_.renderScale = usual.renderScale;
         settings_.frameLimit = usual.frameLimit;
-        names = kDrawingNames;
+        names = kGraphicsNames;
         break;
     case Tab::Sound:
         settings_.sound = usual.sound;
@@ -207,6 +253,7 @@ void SettingsPages::defaults()
     case Tab::Game:
         settings_.callsign = usual.callsign;
         settings_.record = usual.record;
+        settings_.sharing = usual.sharing;
         settings_.mapPerspective = usual.mapPerspective;
         callsignLength_ = 0;
         names = kGameNames;
@@ -234,28 +281,16 @@ void SettingsPages::picture(ui::Ui& ui, const SettingsFacts& facts)
         changed("fullscreen");
     }
     constexpr std::array<std::string_view, 3> kLevels{"LOW", "MEDIUM", "HIGH"};
-    chosen = detailLevelOf(settings_);
-    // The player's own numbers are left alone until he chooses a level.
-    const std::string_view note = chosen < kLevels.size() ? "how far and how finely the ground is drawn"
-                                                          : "Custom: your own numbers in reborn.ini";
-    if (ui.choice("detail", row(ui, "Detail", note), kLevels, chosen))
+    chosen = static_cast<size_t>(data::graphicsLevelOf(settings_));
+    // The player's own numbers are left alone until a level is pressed.
+    const std::string_view note =
+        chosen < kLevels.size() ? "lower: faster; each part in GRAPHICS" : "Custom: your own choice in GRAPHICS";
+    if (ui.choice("level", row(ui, "Level of graphics", note), kLevels, chosen))
     {
-        settings_.groundDistance = kDetailLevels[chosen].groundDistance;
-        settings_.objectDistance = kDetailLevels[chosen].objectDistance;
-        settings_.detail = kDetailLevels[chosen].detail;
+        data::setGraphicsLevel(settings_, static_cast<data::GraphicsLevel>(chosen));
         changed("ground-distance");
         changed("object-distance");
         changed("detail");
-    }
-    constexpr std::array<std::string_view, 5> kEdges{"OFF", "2\u00D7", "4\u00D7", "8\u00D7", "16\u00D7"};
-    chosen = kSamples.size();
-    for (size_t i = 0; i < kSamples.size(); ++i)
-    {
-        chosen = kSamples[i] == settings_.antialiasing ? i : chosen;
-    }
-    if (ui.choice("antialiasing", row(ui, "Smooth edges", "antialiasing"), kEdges, chosen))
-    {
-        settings_.antialiasing = kSamples[chosen];
         changed("antialiasing");
     }
     // Its scale in degrees; at the original's place it is the setting's `original`.
@@ -282,20 +317,25 @@ void SettingsPages::picture(ui::Ui& ui, const SettingsFacts& facts)
     ui.label(view.right(), view.y + 32.0f, words.text(), 15.0f, Weight::Strong, 1.0f, Align::Right);
 }
 
-void SettingsPages::drawing(ui::Ui& ui)
+void SettingsPages::graphics(ui::Ui& ui)
 {
-    if (ui.toggle("night-lights", row(ui, "Night lights", "small round lamps, and stars", 160.0f),
-                  settings_.nightLights))
-    {
-        changed("night-lights");
-    }
-    if (ui.toggle("detail-fade", row(ui, "Soft detail", "what comes nearer appears softly, not at once", 160.0f),
-                  settings_.detailFade))
-    {
-        changed("detail-fade");
-    }
+    // Times the original's. What each costs: verification.md "Performance".
+    constexpr std::array<uint32_t, 4> kGround{1, 4, 16, 64};
+    constexpr std::array<std::string_view, 4> kGroundTexts{"1\u00D7", "4\u00D7", "16\u00D7", "64\u00D7"};
+    number(ui, "ground-distance", "Reach of the ground", "how far it is seen; costs nearly nothing", kGround,
+           kGroundTexts, settings_.groundDistance);
+    constexpr std::array<uint32_t, 5> kTimes{1, 2, 4, 8, 16};
+    constexpr std::array<std::string_view, 5> kTimesTexts{"1\u00D7", "2\u00D7", "4\u00D7", "8\u00D7", "16\u00D7"};
+    number(ui, "object-distance", "Reach of the objects", "houses, trees, units; farther: slower", kTimes, kTimesTexts,
+           settings_.objectDistance);
+    number(ui, "detail", "Detail of the models", "finer shapes; slower with a far reach", kTimes, kTimesTexts,
+           settings_.detail);
+    constexpr std::array<uint32_t, 5> kSamples{0, 2, 4, 8, 16};
+    constexpr std::array<std::string_view, 5> kEdges{"OFF", "2\u00D7", "4\u00D7", "8\u00D7", "16\u00D7"};
+    number(ui, "antialiasing", "Smooth edges", "no jagged lines; more: slower", kSamples, kEdges,
+           settings_.antialiasing);
     constexpr float kLeastScale = static_cast<float>(data::ProgramSettings::kLeastRenderScale);
-    const Box scale = row(ui, "World's sharpness", "less: faster on a weak graphics card");
+    const Box scale = closeRow(ui, "World's sharpness", "less: faster; the cockpit stays sharp");
     float share = (static_cast<float>(settings_.renderScale) - kLeastScale) / (100.0f - kLeastScale);
     if (ui.slider("render-scale", {scale.x + 14.0f, scale.y, scale.w - 130.0f, scale.h}, share, 5.0f / 75.0f))
     {
@@ -305,9 +345,19 @@ void SettingsPages::drawing(ui::Ui& ui)
     Words<8> percent;
     percent.number(settings_.renderScale).add(" %");
     ui.label(scale.right(), scale.y + 32.0f, percent.text(), 15.0f, Weight::Strong, 1.0f, Align::Right);
+    if (ui.toggle("night-lights", closeRow(ui, "Night lights", "small round lamps, and stars; cost little", 160.0f),
+                  settings_.nightLights))
+    {
+        changed("night-lights");
+    }
+    if (ui.toggle("detail-fade", closeRow(ui, "Soft detail", "what comes nearer appears softly", 160.0f),
+                  settings_.detailFade))
+    {
+        changed("detail-fade");
+    }
     // The right end is one step past the highest limit: none.
     constexpr float kRange = static_cast<float>(kMostLimit + 1 - kLeastLimit);
-    const Box limit = row(ui, "Pictures a second", "fewer: less heat, a longer battery");
+    const Box limit = closeRow(ui, "Pictures a second", "fewer: less heat, a longer battery");
     const uint32_t set = settings_.frameLimit;
     const uint32_t shown = set == 0 || set > kMostLimit ? kMostLimit + 1 : set < kLeastLimit ? kLeastLimit : set;
     float value = static_cast<float>(shown - kLeastLimit) / kRange;
@@ -420,7 +470,7 @@ bool SettingsPages::game(ui::Ui& ui, const SettingsFacts& facts, std::string_vie
     const std::string_view typed{callsign_.data(), callsignLength_};
     const bool good = typed.empty() || data::isCallsign(typed);
     const Box name = row(
-        ui, "Callsign", good ? "your name in a network game" : "Plain letters only: no diacritics, no space at an end");
+        ui, "Callsign", good ? "your name for other players" : "Plain letters only: no diacritics, no space at an end");
     if (ui.field("callsign", name, callsign_, callsignLength_, "the game's"))
     {
         const std::string_view now{callsign_.data(), callsignLength_};
@@ -437,6 +487,11 @@ bool SettingsPages::game(ui::Ui& ui, const SettingsFacts& facts, std::string_vie
     if (ui.toggle("record", row(ui, "Record each flight", "to watch it again in RECORDINGS", 160.0f), settings_.record))
     {
         changed("record");
+    }
+    if (ui.toggle("sharing", row(ui, "Take shared missions", "others at home may send you one; you are asked", 160.0f),
+                  settings_.sharing))
+    {
+        changed("sharing");
     }
     if (facts.editor && !phone_)
     {

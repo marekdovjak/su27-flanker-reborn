@@ -33,6 +33,15 @@
     <ClCompile Include="..\..\src\net\ObjectStates.cpp">
       <Filter>src\net</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\net\ShortText.h">
+      <Filter>src\net</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\net\NearAddresses.h">
+      <Filter>src\net</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\net\NearAddresses.cpp">
+      <Filter>src\net</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\net\GameSearch.h">
       <Filter>src\net</Filter>
     </ClInclude>
@@ -43,6 +52,18 @@
       <Filter>src\net</Filter>
     </ClInclude>
     <ClCompile Include="..\..\src\net\Session.cpp">
+      <Filter>src\net</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\net\SharingPackets.h">
+      <Filter>src\net</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\net\SharingPackets.cpp">
+      <Filter>src\net</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\net\Sharing.h">
+      <Filter>src\net</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\net\Sharing.cpp">
       <Filter>src\net</Filter>
     </ClCompile>
     <ClInclude Include="..\..\src\net\PlayersNews.h">

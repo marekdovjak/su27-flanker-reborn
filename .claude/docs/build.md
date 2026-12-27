@@ -124,7 +124,10 @@ SDL3 (a few minutes).
 **x86**: `tools\msvc-x86.cmd` with the preset `windows-msvc-x86` (`build/windows-msvc-x86`) builds the portable
 libraries and their tests in 32 bits, without the app. Configured with `-DREBORN_GAME_DIR=<the game folder>` its
 tests also compare `core`'s fixed-point math with the original's own routines (`core.md` "Tests"); in Release,
-about 30 s.
+about 30 s. The compiler is the 64-bit one that makes 32-bit programs (`Hostx64\x86`): the 32-bit one runs out of
+memory (C1060) at the constructors of the largest classes (`DebriefingSummary`, `ModernObjects`). A build folder
+configured before 2026-12-27 is made anew by `cmake --fresh`, with the game's and the traces' folders given again (a
+plain configure over it forgets them, and their tests are skipped); `tools/check.sh` does it by itself.
 
 Options: `REBORN_BUILD_APP` (default on: `platform`, the renderers, `app`, SDL3), `REBORN_BUILD_TESTS` (default on),
 `REBORN_BUILD_TOOLS` (default on: the desktop tools, `tools/trace-diff`, `tools/frame-diff`, `tools/frame-replay`,
@@ -366,12 +369,12 @@ VM's `C:\reborn-build`, the Mac's `~/reborn-check`) are configured anew for it.
 |---|---|
 | `windows-msvc` | the x64 preset's Release then Debug builds and their `ctest` (`-j 4`, the GL tests one at a time; configures first when the build folder is new, with `REBORN_TRACES_DIR` and `REBORN_GAME_DIR` where they exist), the flights in the window among them (with the game: `app-window-*`, the independence tests, M5's gate; the only part with a window: Linux through Mesa in WSL does not run them yet); then Debug's pictures (`frame-*`) against Release's, the base of every other part's |
 | `windows-msvc-x86` | the x86 preset's Release build and its `ctest` (`-j 4`, the unit tests in parts): with the game folder configured, the comparison with the original's routines (a new build folder configured as `windows-msvc`'s) |
-| `windows-vs` | the Visual Studio solution: `tools/vs/generate.py` run again must leave `vs/` as committed (else it fails: commit the regenerated files), then the solution built (x64 Debug, 4 nodes, none kept after) by the newest Visual Studio's MSBuild (`vswhere`); its toolset can warn where CMake's preset build does not |
+| `windows-vs` | the Visual Studio solution: `tools/vs/generate.py` run again must leave `vs/` as committed (else it fails: commit the regenerated files), then the solution built (x64 Debug, one project at a time with 4 compilers: `/MP` alone starts one per thread of the processor, and 4 nodes of them took the memory of everything else) by the newest Visual Studio's MSBuild (`vswhere`); its toolset can warn where CMake's preset build does not |
 | `linux-gcc`, `linux-clang` | `tools/check-linux.sh` in WSL: Release, warnings as errors, no app (`REBORN_BUILD_APP=OFF`), `ctest` with `reborn-headless`'s flights and pictures; the game folder and the reference traces passed as `REBORN_GAME_DIR` and `REBORN_TRACES_DIR`; then its `joystick-flight` trace (by `trace-diff`) and its pictures against Windows x64 Release's |
 | `symbian-b-emulator` | `tools/symbian/check-gcc14-lists.sh` (A's source lists against CMake's), `tests/symbian/build-clang.sh`, then the unit tests in EKA2L1 (its window shows for a moment), then `run-flights.sh emulator clang` |
 | `symbian-a-emulator` | `tools/symbian/check-gcc14-lists.sh`, then `tests/symbian/build-gcc14.cmd` natively when the Symbian tools are in `C:\Symbian` (always, no `--vm` needed), else with `--vm` in the VM (its runner open); then the same in EKA2L1 with `gcc14` |
 | `phone-<name>` | with `--phone HOST:PORT NAME` (repeatable): `tests/symbian/run-on-phone.sh`, then `run-flights.sh phone` with both builds; after large steps only |
-| `mac-apple-clang` | with `--mac USER@HOST`: `tools/check-mac.sh` over SSH: the repository's files, the reference traces (and the flights' own recordings that `tests/tracks` names) and the game's own files copied to `~/reborn-check/` on the Mac (the game only when it changed), the traces kept there and only what is new or changed sent (of M6g's survey and live missions the first recording of each pair, about 45 GB once, under 2 GB through `xz`; left out with their tests when the Mac's disk would keep under 20 GB free, or with `REBORN_MAC_SURVEY=0`; `REBORN_MAC_SSH` holds more options for `ssh`, as `-o HostKeyAlias=NAME` for a Mac reached by its address), built with Apple Clang for arm64 (Release, warnings as errors, with the app; SDL3's archive sent from this machine's build when it has one, so nothing is downloaded), `ctest` with the flights and pictures (`setup.md` "A Mac"; the tests that open a window, the label `window`, need somebody signed in at the Mac's screen, `REBORN_MAC_WINDOWS=0` leaves them out); then the Mac's manifests and digests brought back (`build/check/mac-frames`) and compared with Windows x64 Release's |
+| `mac-apple-clang` | with `--mac USER@HOST`: `tools/check-mac.sh` over SSH: the repository's files, the reference traces (and the flights' own recordings that `tests/tracks` names) and the game's own files copied to `~/reborn-check/` on the Mac (the game only when it changed), the traces kept there and only what is new or changed sent (of M6g's survey and live missions the first recording of each pair, about 45 GB once, under 2 GB through `xz`; left out with their tests when the Mac's disk would keep under 20 GB free, or with `REBORN_MAC_SURVEY=0`; the tests with a window left out behind a locked screen; what is left out stands under the part's line of the table; `REBORN_MAC_SSH` holds more options for `ssh`, as `-o HostKeyAlias=NAME` for a Mac reached by its address), built with Apple Clang for arm64 (Release, warnings as errors, with the app; SDL3's archive sent from this machine's build when it has one, so nothing is downloaded), `ctest` with the flights and pictures (`setup.md` "A Mac"; the tests that open a window, the label `window`, need somebody signed in at the Mac's screen, `REBORN_MAC_WINDOWS=0` leaves them out; its display is turned on and kept on for them by `caffeinate`: a display asleep has no refreshes and a hidden window's swap waits for one for ever, as the menu's test did for its 300 s on 2026-12-27); then the Mac's manifests and digests brought back (`build/check/mac-frames`) and compared with Windows x64 Release's |
 
 `--only windows|vs|linux|symbian|vm|phones|mac` runs one group (`windows` includes `vs`), `--only` with a part's name of the table that part alone: parts with build folders of their own can run at the same time, each in a call of its own (the two emulator parts one after the other). Each part writes `build/check/<part>.log`; the script prints
 a line per part and ends with 1 when one failed.
@@ -517,6 +520,8 @@ the preset or on the command line). In it: the names the Finder and the menu sho
 display, the system's Game Mode in fullscreen, and what the system says when it asks the player whether the program
 may read a folder it guards (the desktop, the documents, the downloads, another disk): the game may lie in one; and what
 it says before a network game (`network.md`) may reach the home network, on the iPad and the iPhone too (not tried yet).
+And the two kinds of files it opens, `.mis` and `.trk` (`UTImportedTypeDeclarations`, `CFBundleDocumentTypes`; `platform.md` "A file given by the
+system"), on the iPad and the iPhone the same: named, not owned (rank `Alternate`), so that another program that has such files stays the first.
 
 On a Mac: `cmake --preset macos`, `cmake --build --preset macos-release`, `ctest --preset macos-release`.
 
@@ -551,6 +556,9 @@ Without arguments it starts as for a person: the game's folder is copied into `D
 second or more, so nothing about speed can be learned there, and the modern ground, built a little at each picture,
 is whole only after about a minute.
 
+`xcrun simctl openurl <device> file:///<path>.mis` opens a file with the program as AirDrop or a mail does (`platform.md` "A file
+given by the system"), running or not; the first time after the simulator's start takes about a minute.
+
 ## The application on Android
 
 `bash tools/android/app.sh build` makes `build/android/app/flanker-reborn.apk` for the emulator and for devices
@@ -563,7 +571,9 @@ and SDL's source, which it takes from the desktop's build folder.
   `android-app-arm64` build it without the tests and the tools; those have `android-x64` and `android-arm64`.
 - **The window**: `FlankerActivity` over SDL's `SDLActivity`, whose Java source is compiled from SDL's own (the same
   version as the library, which SDL checks at the start). The manifest: the long side alone, OpenGL ES 2.0, the
-  network for a network game, every change of the device taken by the running program, no backup of the app's folder
+  network for a network game, a mission or a recording opened with the program or shared to it (`platform.md` "A file given by the
+  system"; Android has no name for either kind and calls each file it does not know `application/octet-stream`, so the
+  program is offered for those all; no permission is needed), every change of the device taken by the running program, no backup of the app's folder
   (the player's copy of the game would go into it), and at its removal the system asks whether that folder stays.
 - **A package for tests and one for a player**: without `REBORN_ANDROID_KEY` it is signed by a key made in the build
   folder and is open to a debugger (`--debuggable`); only such a one takes a command line, as any application may start
@@ -593,6 +603,10 @@ and SDL's source, which it takes from the desktop's build folder.
   the system itself has, an Xbox One's and a DualSense, made by `tools/android/pad.py` through Android's `uinput`; each
   taken away and back, each trace the same headless on Windows (`gamepad.md` "The tests"). A flight begun by a command
   line without `--frames` ends in the menu, not with the program. About four minutes with the processor drawing.
+- **The received files' check**: `app.sh check-received <the game folder>` puts missions and a recording into the emulator's Download and
+  opens and shares them from the system's own window by taps (`platform.md` "A file given by the system"): the program not running, running
+  and in a flight; kept, refused, a wrong one, two at once; an intent repeated and a path are nothing. On the virtual tablet
+  alone, after `check`. About a minute and a half.
 - **Other displays**: `adb shell wm size 2048x1536` and `wm density 320` give the running emulator another display
   (`reset` gives its own back), `cmd overlay enable com.android.internal.display.cutout.emulation.hole` a camera's
   hole at the device's natural top.
@@ -724,7 +738,9 @@ spaces, 120 columns. Names: types `PascalCase`, functions and variables `camelCa
 - **A locked session stalls the window's flights in real time**: with the screen locked (at night; `LogonUI.exe`
   runs) Windows presents nothing, so a window flight without `--display-clock` (`app-window-press`, `-keys`,
   `-capture`, `-report`) never reaches its pictures and ends at its minute's timeout; `WindowFlight.cmake` then says the
-  session is locked. Nothing is wrong with the program: run those tests again unlocked (`ctest -C Release -R
+  session is locked. At times Windows still presents some ten pictures a second: the flight then ends well, but a
+  script's gesture given by a later picture never comes (`app-window-map`: "Neither the outside view, the map ..."
+  after some 110 pictures). Nothing is wrong with the program: run those tests again unlocked (`ctest -C Release -R
   app-window` in the build folder).
 - **LNK1235, a corrupt library the linker had just written**, now and then on this machine while other builds run: deleting the library and building again cures it; `tools/check.sh` does that once by itself (`msvc_build`, and the `windows-vs` part).
 - **A Debug build's assert dialog**: MSVC's debug C runtime stops a program on a modal "Debug Assertion Failed!"

@@ -141,10 +141,17 @@
     <ClCompile Include="..\..\src\net\Transport.cpp" />
     <ClInclude Include="..\..\src\net\ObjectStates.h" />
     <ClCompile Include="..\..\src\net\ObjectStates.cpp" />
+    <ClInclude Include="..\..\src\net\ShortText.h" />
+    <ClInclude Include="..\..\src\net\NearAddresses.h" />
+    <ClCompile Include="..\..\src\net\NearAddresses.cpp" />
     <ClInclude Include="..\..\src\net\GameSearch.h" />
     <ClCompile Include="..\..\src\net\GameSearch.cpp" />
     <ClInclude Include="..\..\src\net\Session.h" />
     <ClCompile Include="..\..\src\net\Session.cpp" />
+    <ClInclude Include="..\..\src\net\SharingPackets.h" />
+    <ClCompile Include="..\..\src\net\SharingPackets.cpp" />
+    <ClInclude Include="..\..\src\net\Sharing.h" />
+    <ClCompile Include="..\..\src\net\Sharing.cpp" />
     <ClInclude Include="..\..\src\net\PlayersNews.h" />
     <ClCompile Include="..\..\src\net\PlayersNews.cpp" />
     <None Include="..\..\src\net\CMakeLists.txt" />

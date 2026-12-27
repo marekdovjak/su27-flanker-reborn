@@ -30,6 +30,7 @@ the 8-bit picture drawn through its palette (`render-classic.md`), the build (`b
   another, the log's file.
 - `src/app/MenuWindow.h`, `src/app/MenuWindow.cpp`, `src/app/LastMission.*`, `src/app/LastHost.*`,
   `src/app/LiveBackground.*`, `src/app/MenuScript.*`, `src/app/MissionFolders.*` — the menu (`menu.md`).
+- `src/app/FileSharing.h`, `src/app/FileSharing.cpp`, `src/app/KeptFiles.*`, `src/app/ReceivedFiles.*` — missions and recordings shared and received (`sharing.md`).
 - `src/app/NetGame.h`, `src/app/NetGame.cpp` — a network game's session for a flight, over the computer's network or
   played from a track (`network.md`).
 - `src/app/Dialogs.h`, `src/app/Dialogs.cpp` — the dialogs through the platform, or answered from a file.
@@ -59,7 +60,8 @@ the 8-bit picture drawn through its palette (`render-classic.md`), the build (`b
 - `src/app/FlightPictures.h`, `src/app/FlightPictures.cpp` — the flight's pictures (`render/classic`'s with the
   program's files): written as frames (`--pictures`), or drawn for the window while classic flat is shown.
 - `src/app/Settings.h`, `src/app/Settings.cpp` — the settings file read (made when missing), alone
-  (`loadFileSettings`) or with the command line above it (`loadSettings`), and settings written into it (`keepSettings`).
+  (`loadFileSettings`) or with the command line above it (`loadSettings`), settings written into it (`keepSettings`), and
+  the device's defaults (`deviceDefaults`).
 - `src/app/FrameTimesFile.h`, `src/app/FrameTimesFile.cpp` — `--frame-times` written, the GPU's time by timer queries.
 - `src/app/FlightAudio.h`, `src/app/FlightAudio.cpp` — the flight's sound: the platform's stream, the game's sounds
   and tables read, the style started from the settings ("The sound"; the sound itself: `audio.md`).
@@ -629,6 +631,14 @@ default, so a default changed later reaches every player who has not chosen othe
 (removing the `#`) is theirs and stays. The program writes the file only when it is missing or of an earlier version,
 and single lines: `game` when a person chooses the game's folder ("The start"), and any setting by its name
 (`keepSettings`, for the menu's pages: `menu.md` "The settings").
+**The defaults are the device's** (`deviceDefaults`, `src/app/Settings.h`; Marek, 2026-12-27): on a tablet and a phone
+(`platform::touchDevice`: Android, the iPad, the iPhone) the level Medium of the graphics (`menu.md` "The settings"),
+everywhere else `ProgramSettings{}`, whose graphics are High. High is too much for an Android tablet's graphics card
+(`verification.md` "Performance"). An iPad Pro (M4) and an iPhone 15 Plus hold it (`m7-apple-plan.md` step 15); an older
+one has not been measured and begins at Medium to be safe. That one function gives them to the file's comments, to what
+a setting the file does not set takes, and to the menu; `data` is given them and knows no device. A value in a player's
+file stays whatever the defaults are. A file written on such a device before that day has the other systems' defaults in
+its comments; what it does not set takes Medium all the same.
 **A setting written** (`data::setProgramSettingLine`): `name = value` in place of the last line that sets it, else of
 the default's comment (`# smooth = predict`), else at the end; a value that is the default turns every line that sets
 it into that comment, so a later default reaches the player (all of them: else an earlier line would come into force).
@@ -650,10 +660,10 @@ they are.
 |---|---|---|---|
 | `renderer` | `modern`, `classic`, `classic-smooth` | `modern` | the picture at a flight's start |
 | `fullscreen` | `on`, `off` | `off` | borderless fullscreen at the start |
-| `antialiasing` | 0, 2, 4, 8, 16 | 4 | the window's samples (fewer where the driver has not so many) |
+| `antialiasing` | 0, 2, 4, 8, 16 | 4; on a tablet and a phone 0 | the window's samples (fewer where the driver has not so many) |
 | `swap` | `vsync`, `adaptive`, `off` | `adaptive` | how the swap waits for the display |
 | `frame-limit` | `off`, 20 to 1000 | `off` | the most pictures a second in a flight ("The pictures' pace") |
-| `ground-distance`, `object-distance`, `detail` | 1 to 64 | 64, 8, 8 | the modern picture's reach and detail, times the original's (1: the original's); `ground-distance` the ground's (`render-modern.md` "The ground"), `object-distance` and `detail` the objects' (`render-modern.md` "The objects"); their defaults the highest the desktop PC holds at 144 Hz fullscreen with room, by M5 step 11's measurement (`decisions.md` 2026-12-20, the modern mode's look; the numbers in `verification.md` "Performance"); a file of version 1 whose values were the defaults then (4, 4, 2) takes today's |
+| `ground-distance`, `object-distance`, `detail` | 1 to 64 | 64, 8, 8; on a tablet and a phone 64, 2, 8 | the modern picture's reach and detail, times the original's (1: the original's); `ground-distance` the ground's (`render-modern.md` "The ground"), `object-distance` and `detail` the objects' (`render-modern.md` "The objects"); their defaults the highest the desktop PC holds at 144 Hz fullscreen with room, by M5 step 11's measurement (`decisions.md` 2026-12-20, the modern mode's look; the numbers in `verification.md` "Performance"); a file of version 1 whose values were the defaults then (4, 4, 2) takes today's |
 | `object-detail` | 0 to 3, `game` | 3 | the modern picture's cells' objects kept as the original's object detail keeps them (3 all); `game` the game's `su27.ini` |
 | `look` | `smooth`, `flat` | `smooth` | the modern picture's sky and ground: smooth gradients between the bands, or the original's flat bands in their patterns (`render-modern.md`; `decisions.md` 2026-12-20) |
 | `night-lights` | `on`, `off` | `on` | the modern picture's lamps as small round points seen from far and the stars, in the look `smooth` only (`render-modern.md` "The night's lights") |
@@ -679,9 +689,10 @@ they are.
 | `menu-background` | `live`, `calm` | `live` | the menu's background: the aircraft on its runway, or a plain sky and ground (`menu.md` "The live background") |
 | `editor-map` | `perspective`, `flat` | `perspective` | the mission editor's map seen with perspective or without (`mission-editor.md` "The map") |
 | `gamepad` | `on`, `joystick` | `on` | a gamepad connected flies the aircraft with the layout of `gamepad.md`, or is read as a joystick like any other (`joystick-axes`); never with `joystick` = `off` |
-| `touch` | `auto`, `on`, `off` | `auto` | the controls for fingers over the picture (`touch.md`): on an iPad and an iPhone alone, everywhere or never; not in a scripted flight or a hidden window |
+| `touch` | `auto`, `on`, `off` | `auto` | the controls for fingers over the picture (`touch.md`): on an iPad, an iPhone and Android alone, everywhere or never; not in a scripted flight or a hidden window |
 | `record` | `on`, `off` | `off` | each mission flown in the window written as a track into the user's folder's `tracks` (made when missing) as `<mission>-<n>.TRK`, n the first number free from 1 (`--record`, "The command line"); the original has no key for it: its editor's start records |
 | `callsign` | 1 to 10 letters, digits and signs of plain ASCII, no `#` | none | the player's name ("The callsign") |
+| `sharing` | `on`, `off` | `off` | with the menu open, other devices of the home network find this one and may offer it a mission or a recording, which is asked about first; off: nobody finds it, files can still be given (`sharing.md` "What a device tells of itself") |
 | `game` | a folder | none | the folder of the player's Su-27 Flanker SCE 1.5 ("The start"), in UTF-8, taken whole to the line's end (spaces, diacritics and `#` too), under 1024 bytes |
 | `smooth` | `off`, `interpolate`, `predict` | `predict` | the modern picture's motion between the simulation's steps: the latest frame as it is, between the steps a step behind (with the frames on the steps), or ahead of the latest step and corrected (`render-modern.md` "Smooth motion"); prediction by default, Marek's choice after M5 step 8's measurement (`decisions.md` 2026-12-20, `verification.md` "Performance") |
 
@@ -690,8 +701,8 @@ they are.
 `playerCallsign` (`src/app/Callsign.h`) gives it from one place: an option of this start (`--callsign`, the
 network game's), else the setting `callsign`, else empty: then the game's `su27.ini` says it, as the simulation reads
 it (`data.md` "The settings"). `data::isCallsign` says for all of them what a name can be: the original keeps 10
-characters and a 0, and a `#` begins a comment in `reborn.ini`. No flight reads the setting yet: it is for the menu
-(`menu.md`) and the network game; a track recorded has `su27.ini`'s.
+characters and a 0, and a `#` begins a comment in `reborn.ini`. A network game's flight takes it
+(`network.md`), set on the menu's page Game; a flight alone and its track have `su27.ini`'s.
 
 ### The joystick
 

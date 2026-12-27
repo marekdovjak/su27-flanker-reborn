@@ -27,6 +27,7 @@ public:
         Leave, // back to the menu
         Fly,   // flightFile() flown, then back here
         Show,  // shownKind() in the encyclopedia, then back here
+        Share, // savedFile() given to others, then back here
     };
 
     // Begins to read the map on a thread of its own.
@@ -67,6 +68,8 @@ public:
 
     Asks takeAsks();
     const std::string& flightFile() const;
+    // The mission's file among the player's own; for one saved at least once.
+    std::string savedFile() const;
     uint16_t shownKind() const;
     std::string title() const;
 

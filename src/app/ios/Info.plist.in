@@ -83,8 +83,74 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<!-- The missions and recordings of the game, so that the system offers to open one with this program: named here,
+	     as no program names them, and not claimed: another one that owns such files stays the first. -->
+	<key>UTImportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>io.github.marekdovjak.su27-flanker-reborn.mission</string>
+			<key>UTTypeDescription</key>
+			<string>Su-27 Flanker mission</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>mis</string>
+				</array>
+			</dict>
+		</dict>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>io.github.marekdovjak.su27-flanker-reborn.recording</string>
+			<key>UTTypeDescription</key>
+			<string>Su-27 Flanker recording</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>trk</string>
+				</array>
+			</dict>
+		</dict>
+	</array>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Su-27 Flanker mission</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>io.github.marekdovjak.su27-flanker-reborn.mission</string>
+			</array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Su-27 Flanker recording</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>io.github.marekdovjak.su27-flanker-reborn.recording</string>
+			</array>
+		</dict>
+	</array>
 	<!-- Asked by the system when a network game is hosted or joined. -->
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>To fly a mission with other players on your home network.</string>
+	<string>To fly a mission with other players on your home network, and to give each other missions and recordings.</string>
 </dict>
 </plist>

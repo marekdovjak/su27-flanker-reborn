@@ -38,6 +38,7 @@ add_executable(reborn_unit_tests
   unit/data/MissionWriterTests.cpp
   unit/data/TrackWriterTests.cpp
   unit/data/MissionSummaryTests.cpp
+  unit/data/SharedFileTests.cpp
   unit/data/DebriefingSummaryTests.cpp
   unit/data/DebriefingSummaryGameTests.cpp
   unit/data/MissionGameTests.cpp
@@ -127,6 +128,7 @@ add_executable(reborn_unit_tests
   unit/scene/GroundMeshesGameTests.cpp
   unit/net/TransportTests.cpp
   unit/net/GameSearchTests.cpp
+  unit/net/SharingTests.cpp
   unit/net/SessionGameTests.cpp
   unit/net/NonsenseGameTests.cpp
   unit/audio/AudioTests.cpp
@@ -880,7 +882,11 @@ if(REBORN_BUILD_APP)
     gl/SettingsTests.cpp ${PROJECT_SOURCE_DIR}/src/app/Settings.cpp ${PROJECT_SOURCE_DIR}/src/app/Files.cpp
     ${PROJECT_SOURCE_DIR}/src/app/Callsign.cpp
     # The missions' folders found and read for the menu's list (menu.md).
-    gl/MissionFoldersTests.cpp ${PROJECT_SOURCE_DIR}/src/app/MissionFolders.cpp)
+    gl/MissionFoldersTests.cpp ${PROJECT_SOURCE_DIR}/src/app/MissionFolders.cpp
+    # A file that came from another device kept among the player's (sharing.md "What is kept").
+    gl/KeptFilesTests.cpp ${PROJECT_SOURCE_DIR}/src/app/KeptFiles.cpp
+    # A file the system gave, and the menu's question about it (sharing.md "Received as a file").
+    gl/GivenFilesTests.cpp ${PROJECT_SOURCE_DIR}/src/app/ReceivedFiles.cpp)
   if(REBORN_GAME_DIR)
     set_source_files_properties(gl/MissionFoldersTests.cpp gl/MapObjectsTests.cpp gl/ModelPictureTests.cpp PROPERTIES
       COMPILE_DEFINITIONS "REBORN_GAME_DIR_STRING=\"${REBORN_GAME_DIR}\"")
@@ -899,9 +905,16 @@ if(REBORN_BUILD_APP)
     SDL3::SDL3-static # EventTests hands SDL events, GamepadTests a virtual gamepad
     reborn::doctest)
   reborn_compile_options(reborn_gl_tests)
-  add_test(NAME gl COMMAND reborn_gl_tests --gl core)
-  add_test(NAME gl-es2 COMMAND reborn_gl_tests --gl es2)
-  add_test(NAME gl-no-optional COMMAND reborn_gl_tests --gl core --no-optional)
+  # Each in a folder of its own: they write files (the given files' tests) and may run at the same time.
+  foreach(way gl gl-es2 gl-no-optional)
+    file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/gl-files/${way})
+  endforeach()
+  add_test(NAME gl COMMAND reborn_gl_tests --gl core
+    WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/gl-files/gl)
+  add_test(NAME gl-es2 COMMAND reborn_gl_tests --gl es2
+    WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/gl-files/gl-es2)
+  add_test(NAME gl-no-optional COMMAND reborn_gl_tests --gl core --no-optional
+    WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/gl-files/gl-no-optional)
   set_tests_properties(gl gl-es2 gl-no-optional PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60)
   # The command line's --gl.
   add_test(NAME app-gl-wrong COMMAND reborn --gl es3)
@@ -1066,6 +1079,23 @@ if(REBORN_BUILD_APP)
       "-DGAME=${REBORN_GAME_DIR}" -DOUT=${CMAKE_CURRENT_BINARY_DIR}/network
       -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/NetworkFlights.cmake)
     set_tests_properties(app-window-network PROPERTIES TIMEOUT 400)
+    # Two menus on this computer's own network give each other a mission and a recording, refuse, stop, end meanwhile. The
+    # Mac has one address of its own alone, and two programs there would need the same port of it.
+    if(NOT CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+      foreach(part IN ITEMS kept refused)
+        add_test(NAME app-window-share-${part} COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:reborn>
+          "-DGAME=${REBORN_GAME_DIR}" -DOUT=${CMAKE_CURRENT_BINARY_DIR}/share-${part} -DMISSION=T_FREEF.MIS -DPART=${part}
+          -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/ShareFlights.cmake)
+        set_tests_properties(app-window-share-${part} PROPERTIES TIMEOUT 200)
+      endforeach()
+    endif()
+    # Files dropped onto the menu's window and opened with the program: kept, flown and played; what is not kept.
+    foreach(part IN ITEMS kept refused)
+      add_test(NAME app-window-received-${part} COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:reborn>
+        "-DGAME=${REBORN_GAME_DIR}" -DOUT=${CMAKE_CURRENT_BINARY_DIR}/received-${part} -DMISSION=T_FREEF.MIS
+        -DPART=${part} -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/ReceivedFlights.cmake)
+      set_tests_properties(app-window-received-${part} PROPERTIES TIMEOUT 200)
+    endforeach()
     add_test(NAME app-view-unknown COMMAND reborn --game ${REBORN_GAME_DIR} --view nosuch.img --frames 0)
     set_tests_properties(app-view-unknown PROPERTIES
       PASS_REGULAR_EXPRESSION "nosuch\\.img: not a page of the viewer")

@@ -26,6 +26,7 @@ enum class PacketKind : uint8_t
     // This program's own (GameSearch.h), which the original does not take from a computer it does not know.
     WhoHosts = 5, // is a game hosted there?
     Hosted = 6,   // the host's answer
+    Share = 7,    // missions and recordings shared (SharingPackets.h), on a port of their own
 };
 
 #pragma pack(push, 1)

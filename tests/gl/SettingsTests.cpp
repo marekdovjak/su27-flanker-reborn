@@ -3,11 +3,14 @@
 #include "app/Callsign.h"
 #include "app/Files.h"
 #include "app/Settings.h"
+#include "platform/Platform.h"
 
 #include <SDL3/SDL.h>
 #include <doctest/doctest.h>
 
+#include <array>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace app = reborn::app;
@@ -89,6 +92,35 @@ TEST_CASE("settings: a missing file made, several settings at once, a name that 
     CHECK(user.text() == before);
     CHECK(app::keepSettings(user.options, {}, {"ground-distance", "object-distance", "detail"}, error));
     CHECK(app::loadFileSettings(user.options) == data::ProgramSettings{});
+}
+
+TEST_CASE("settings: a weaker device's defaults, for a new player alone")
+{
+    const data::ProgramSettings weaker = data::settingsAtLevel(data::GraphicsLevel::Medium);
+    CHECK(app::deviceDefaults() == (reborn::platform::touchDevice() ? weaker : data::ProgramSettings{}));
+
+    // A fresh start: Medium, and the file says so; Medium chosen there writes nothing.
+    User user;
+    CHECK(app::loadFileSettings(user.options, weaker) == weaker);
+    const std::string fresh = user.text();
+    CHECK(fresh.find("\n# object-distance = 2\n") != std::string::npos);
+    CHECK(fresh.find("\n# antialiasing = 0\n") != std::string::npos);
+    std::string error;
+    constexpr std::array<std::string_view, 4> kFour{"ground-distance", "object-distance", "detail", "antialiasing"};
+    CHECK(app::keepSettings(user.options, weaker, kFour, error, weaker));
+    CHECK(user.text() == fresh);
+
+    // High's numbers are values there, and stay the player's; so do an older file's.
+    CHECK(app::keepSettings(user.options, {}, kFour, error, weaker));
+    CHECK(app::loadFileSettings(user.options, weaker) == data::ProgramSettings{});
+    CHECK(app::keepSettings(user.options, weaker, kFour, error, weaker));
+    CHECK(user.text() == fresh);
+    const std::string old = "settings-version = 2\n# antialiasing = 4\nantialiasing = 2\nobject-distance = 8\n";
+    user.write(old);
+    const data::ProgramSettings read = app::loadFileSettings(user.options, weaker);
+    CHECK(read.antialiasing == 2);
+    CHECK(read.objectDistance == 8);
+    CHECK(user.text() == old);
 }
 
 TEST_CASE("settings: the callsign, an option of this start above the settings', else the game's own")

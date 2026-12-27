@@ -67,13 +67,13 @@ TEST_CASE("mission rules: the usual weather, what the simulation reads of a temp
     values.clouds = true;
     setWeatherValues(record, values);
     CHECK(record.density == 0x4000 + 1706);
-    CHECK(record.thrustScale == record.density);
+    CHECK(record.thrustScale == int32_t{record.density});
     CHECK(record.soundSpeed == 0x4000 - 853);
     CHECK(record.windLowX == 20);
     CHECK(record.windLowZ == 0);
     CHECK(record.windHighX == 0);
     CHECK(record.clouds == 1);
-    CHECK(changedAndBack(record).density == record.density);
+    CHECK(changedAndBack(record).density == int32_t{record.density});
 }
 
 TEST_CASE("mission rules: a unit's course is there and back the same")

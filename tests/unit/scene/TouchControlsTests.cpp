@@ -15,8 +15,6 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
-#include <string>
-#include <string_view>
 
 using namespace reborn;
 using scene::TouchAction;
@@ -189,9 +187,9 @@ TEST_CASE("notice: over no control and not over the HUD, within the window, to b
     {
         CAPTURE(area.width);
         CAPTURE(area.height);
-        for (const std::string_view words : {"Waiting for a player", "WWWWWWWWWW joined", "I left"})
+        for (const char* const words : {"Waiting for a player", "WWWWWWWWWW joined", "I left"})
         {
-            CAPTURE(std::string(words));
+            CAPTURE(words);
             Fixture f(area);
             const scene::TouchLayout& layout = f.controls.layout();
             if (!area.pocket) // no network game there
@@ -229,8 +227,10 @@ TEST_CASE("notice: over no control and not over the HUD, within the window, to b
                 CHECK(highest > box.y - box.halfHigh);
                 CHECK(lowest < box.y + box.halfHigh);
                 // The capitals of 7 points at the least: the letters of a text of 10.
-                MESSAGE((area.width / area.scale), " x ", (area.height / area.scale), ", ", std::string(words), ": ",
+#if !defined(REBORN_TEST_MINIMAL)
+                MESSAGE((area.width / area.scale), " x ", (area.height / area.scale), ", ", words, ": ",
                         ((lowest - highest) / area.scale), " points high");
+#endif
                 CHECK((lowest - highest) / area.scale >= 7.0);
             }
             // Without the controls: the left upper corner, under the radio's boxes (19 rows of the 480).

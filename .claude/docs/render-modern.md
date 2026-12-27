@@ -226,8 +226,12 @@ its 16 sub-blocks and their cells as triangles, metres from the region's centre)
   without steps, and stays at the last from 19,000 m; a style's colour is its two of the frame's palette by its
   pattern's share, so it follows the hour. The metres are the original's, not times the ground's distance, and the
   vertex's own, not its mesh's, so neighbouring meshes show no edge. The sun's factor lies over it, so the relief
-  still reads: with a low sun (19:30) the lit sides are lighter than the ground around them. The uniforms `farStyles`
-  and `meshes` carry it (the flat look's own numbers else), so it costs no uniform and no texture read.
+  still reads: with a low sun (19:30) the lit sides are lighter than the ground around them. **At night** such a
+  colour is held to at most 1.35 times the lightness of the ground at the horizon (`farHillColour`, its hue kept): the
+  last far styles are up to seven times as light as the low ground then (22:00: `15 42 40` over `5 12 6`), at
+  distances where the original draws no hill, and they would glow. From 5:00 to 21:00, and from high up at any hour,
+  the colours are under that by themselves. The uniforms `farStyles` and `meshes` carry it (the flat look's own
+  numbers else), so it costs no uniform and no texture read.
 - **The models' shadows** are the objects' ("The objects").
 
 ## The objects
@@ -380,7 +384,9 @@ here is how they are drawn and the multipliers.
   rounded to the integers), the scene's slots and the time of day at its moment; the cells' objects do not move; a
   trail's places are its step's, its beginning its object's drawn pose.
 - **Settings** (`app.md` "The settings file"): `object-distance` multiplies the reach, `detail` the size factor,
-  `object-detail` keeps the cells' objects (0 to 3 or `game`). `ObjectsReport` counts what a picture drew.
+  `object-detail` keeps the cells' objects (0 to 3 or `game`). `ObjectsReport` counts what a picture drew. What they
+  cost a tablet's graphics card, and the menu's three levels of them: `verification.md` "Performance", `menu.md` "The
+  settings". They can be set between any two pictures (`setModernSettings`); nothing is made anew for them.
 
 ## The night's lights
 
@@ -734,8 +740,8 @@ the original's reach (the user's settings with the distances at 1): the world's 
 `overlay-average`, the status line's alone `status`, `status-average`); `modern-es2-<flight>` the same pictures in OpenGL ES 2.0 against GL 3.3 core (`verification.md`
 "The modern picture in OpenGL ES 2.0"); `modern-agree-depth24-<flight>` the first with the depth packed at 24 bits and
 the same ratchets. The ground's triangles: `scene.md` "Tests". On a map written there (three walls at 3, 9 and
-22 km), a far hill's colour in the smooth look: near, between two far styles, the last one, the same at the ground's
-distances 64 and 24, and in the flat look at 64 the near face's own.
+22 km), a far hill's colour in the smooth look: near, between two far styles, the last one, that one over dark ground
+at night, the same at the ground's distances 64 and 24, and in the flat look at 64 the near face's own.
 
 The render scale in `ModernTests.cpp`: at 100 the picture the same to the byte, at 50, 25 and below the least the world
 in its place (at most one colour in 50 off by more than 12), and 100 again the first one.
@@ -802,6 +808,11 @@ look shown (off and interpolating), the look none the snapshot's camera, the coc
 
 ## Traps
 
+- **A palette that changes makes the cockpit's pictures again**, each step while it does: the blackout and the redout
+  by the player's g, the sun's glare. They are smoothed over the whole window, which takes a tablet's graphics card
+  (2560 x 1600, Adreno 710) 60 to 70 ms each time: in a hard pull the picture stutters there (`verification.md`
+  "Performance"). Not mended: the fade is a blend of all the game's colours by one factor (`scene.md`), so a kept
+  picture could be drawn with that blend in place of being made again.
 - `near` and `far` are macros of the Windows headers: no name of that spelling in a header a Windows file includes
   (nor as a local in a source file that includes them).
 - A model's flat parts in one plane (the fin and its flag) need the ranking of "The objects": a fixed layer for all

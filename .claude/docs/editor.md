@@ -5,7 +5,8 @@
 What `SU27.EXE`, the original's shell and mission editor, does with a mission: what it reads, checks, fills in and
 saves, and where its tables lie in the player's own file. It is what the mission editor of this program
 (`mission-editor.md`) has to agree with. State: read from the program (2026-12-26) and
-compared with the 221 missions of the game folder; the editor itself was not run. **Read** unless marked; "compared"
+compared with the 221 missions of the game folder; the editor itself was run only on three missions of this program
+("A mission saved by this program") and for its debriefing (`debriefing.md`). **Read** unless marked; "compared"
 means that every mission of the folder agrees.
 
 ## Scope
@@ -22,7 +23,7 @@ simulation does with a record (`sim.md`), the menu (`menu.md`), this program's o
 - `src/editor/MissionRules.h`, `src/editor/MissionRules.cpp` — the units, the weather and the failures for this
   program's editor.
 - `tests/unit/editor/MissionRulesTests.cpp` — the missions' weather made again of its own numbers the same byte for
-  byte, every unit of theirs one the lists have.
+  byte up to the clouds' word, every unit of theirs one the lists have.
 - `tests/unit/data/EditorTablesTests.cpp` — the tables from a file written there, and the player's own.
 - `tests/unit/editor/FlightRulesTests.cpp` — the rules on the 650 flights of the game's `MISSION` folder: none of them
   changes anything there.
@@ -127,8 +128,8 @@ height locked, 12 unlocked. What it puts right at each change and before saving:
 - A point's `count` is 0 in every mission; the simulation fills it.
 - **The starting waypoint** is held between 1 and the last.
 - **The time of arrival** is not in the file, only shown: the mission's clock and the group's start, each leg's length
-  over its speed (300 for a speed below 190, in 1/2 m/s), 960 s for a take-off and 3,840 for a landing in the clock's steps of
-  1/16 s (60 and 240 s; the units of the legs' share were not followed).
+  over its speed (300 for a speed below 190, in 1/2 m/s), 960 for a take-off and 3,840 for a landing in the clock's
+  steps of 1/16 s (60 and 240 s; the units of the legs' share were not followed).
 
 ## The units and the objects
 

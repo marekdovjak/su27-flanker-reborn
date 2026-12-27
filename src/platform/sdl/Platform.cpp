@@ -1,6 +1,7 @@
 // The SDL3 backend of the platform (.claude/docs/platform.md).
 #include "platform/Platform.h"
 #include "platform/sdl/CommandKeys.h"
+#include "platform/sdl/GivenFiles.h"
 #include "platform/sdl/PathCase.h"
 #include "platform/sdl/TouchBar.h"
 #include "platform/sdl/TypedText.h"
@@ -21,11 +22,24 @@ namespace reborn::platform
 // WindowsClipboard.cpp (windows.h kept out of this file).
 bool setWindowsClipboardPicture(void* hwnd, std::span<const uint8_t> rgbaBottomUp, int32_t width, int32_t height,
                                 std::span<const uint8_t> png);
+// WindowsShare.cpp
+bool shareWindowsFile(void* hwnd, const char* path, const char* title, std::string& error);
 // WindowsConsole.cpp
 void startWindowsConsole();
 bool windowsErrorStream();
 void writeWindowsLog(std::string_view line);
 #else
+#if defined(__APPLE__)
+// AppleShare.mm
+bool shareAppleFile(SDL_Window* window, const char* path, const WindowBox& from, std::string& error);
+// AppleFiles.mm
+void startAppleFiles();
+void setAppleDrops(SDL_Window* window, bool takes);
+#endif
+#if defined(SDL_PLATFORM_ANDROID)
+// AndroidShare.cpp
+bool shareAndroidFile(const char* path, const char* title, std::string& error);
+#endif
 // PosixConsole.cpp
 void startPosixConsole();
 bool posixErrorStream();
@@ -187,8 +201,39 @@ void waitInBackground()
 }
 } // namespace
 
+namespace
+{
+#if !defined(SDL_PLATFORM_IOS) && !defined(SDL_PLATFORM_ANDROID) // those have a way of their own
+// The system's drop onto the window, or a file opened with the program (the Mac), which comes without a window: taken
+// as SDL gets it, so that no loop that throws events away (a dialog's) loses one.
+bool SDLCALL watchGivenFiles(void* /*userdata*/, SDL_Event* event)
+{
+    if (event->type == SDL_EVENT_DROP_FILE && event->drop.data != nullptr)
+    {
+        const bool dropped = event->drop.windowID != 0;
+        if (!dropped || dropsWanted())
+        {
+            holdFileAt(event->drop.data, dropped);
+        }
+    }
+    return true;
+}
+#endif
+} // namespace
+
 bool startVideo()
 {
+#if !defined(SDL_PLATFORM_IOS) && !defined(SDL_PLATFORM_ANDROID)
+    SDL_RemoveEventWatch(watchGivenFiles, nullptr); // once, whatever the number of starts
+    SDL_AddEventWatch(watchGivenFiles, nullptr);
+    SDL_SetEventEnabled(SDL_EVENT_DROP_TEXT, false); // a text dropped is nothing here
+#if !defined(__APPLE__)
+    SDL_SetEventEnabled(SDL_EVENT_DROP_FILE, dropsWanted());
+#endif
+#endif
+#if defined(__APPLE__)
+    startAppleFiles();
+#endif
 #if defined(SDL_PLATFORM_IOS) || defined(SDL_PLATFORM_ANDROID)
     SDL_RemoveEventWatch(watchBackground, nullptr); // once, whatever the number of starts
     SDL_AddEventWatch(watchBackground, nullptr);
@@ -565,6 +610,21 @@ bool touchDevice()
 #endif
 }
 
+const char* deviceKind()
+{
+#if defined(SDL_PLATFORM_IOS)
+    return SDL_IsTablet() ? "iPad" : "iPhone";
+#elif defined(SDL_PLATFORM_ANDROID)
+    return SDL_IsTablet() ? "Android tablet" : "Android phone";
+#elif defined(SDL_PLATFORM_WINDOWS)
+    return "Windows PC";
+#elif defined(SDL_PLATFORM_MACOS)
+    return "Mac";
+#else
+    return "Linux PC";
+#endif
+}
+
 bool Window::open(const WindowSettings& settings)
 {
     close();
@@ -616,6 +676,9 @@ bool Window::open(const WindowSettings& settings)
     }
     window_ = window;
     context_ = context;
+#if defined(__APPLE__)
+    setAppleDrops(window, dropsWanted()); // SDL lets every window take them
+#endif
     int value = 0;
     samples_ = SDL_GL_GetAttribute(SDL_GL_MULTISAMPLESAMPLES, &value) && value > 1 ? value : 0;
     value = 0;
@@ -719,6 +782,83 @@ bool Window::copyPicture(std::span<const uint8_t> rgbaBottomUp, int32_t width, i
     static const char* const types[] = {"image/png"};
     return SDL_SetClipboardData(clipboardData, nullptr, nullptr, types, 1);
 #endif
+}
+
+const char* shareWays()
+{
+#if defined(_WIN32)
+    return "Nearby devices, mail and your other apps";
+#elif defined(__APPLE__)
+    return "AirDrop, Messages, Mail and your other apps";
+#elif defined(SDL_PLATFORM_ANDROID)
+    return "Quick Share, messages, mail and your other apps";
+#else
+    return "";
+#endif
+}
+
+bool Window::shareFile(const char* path, const char* title, const WindowBox& from)
+{
+    if (window_ == nullptr)
+    {
+        return SDL_SetError("there is no window");
+    }
+#if defined(_WIN32)
+    (void)from; // it lies in the middle
+    void* hwnd = SDL_GetPointerProperty(SDL_GetWindowProperties(static_cast<SDL_Window*>(window_)),
+                                        SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr);
+    std::string error;
+    return shareWindowsFile(hwnd, path, title, error) || SDL_SetError("%s", error.c_str());
+#elif defined(__APPLE__)
+    (void)title; // the system names the file by itself
+    std::string error;
+    return shareAppleFile(static_cast<SDL_Window*>(window_), path, from, error) || SDL_SetError("%s", error.c_str());
+#elif defined(SDL_PLATFORM_ANDROID)
+    (void)from; // it comes up from the bottom
+    std::string error;
+    return shareAndroidFile(path, title, error) || SDL_SetError("%s", error.c_str());
+#else
+    (void)from;
+    (void)path;
+    (void)title;
+    return SDL_SetError("this system has no window for it");
+#endif
+}
+
+void Window::takeDrops(bool takes)
+{
+    wantDrops(takes);
+#if defined(__APPLE__)
+    // Not by SDL's event as below: the same one brings a file opened with the program, which waits even in a flight.
+    if (window_ != nullptr)
+    {
+        setAppleDrops(static_cast<SDL_Window*>(window_), takes);
+    }
+#elif !defined(SDL_PLATFORM_ANDROID)
+    SDL_SetEventEnabled(SDL_EVENT_DROP_FILE, takes); // SDL then tells the system for each window
+#endif
+}
+
+void Window::giveFile(const char* path, bool dropped)
+{
+#if !defined(SDL_PLATFORM_IOS) && !defined(SDL_PLATFORM_ANDROID)
+    if (dropped && window_ != nullptr)
+    {
+        if (SDL_EventEnabled(SDL_EVENT_DROP_FILE)) // as SDL asks before it makes one
+        {
+            SDL_Event event{};
+            event.type = SDL_EVENT_DROP_FILE;
+            event.drop.windowID = SDL_GetWindowID(static_cast<SDL_Window*>(window_));
+            event.drop.data = path; // read by the watch before this returns
+            SDL_PushEvent(&event);
+        }
+        return;
+    }
+#endif
+    if (!dropped || dropsWanted())
+    {
+        holdFileAt(path, dropped);
+    }
 }
 
 bool Window::setFullscreen(bool fullscreen)

@@ -1,9 +1,12 @@
 // The settings' pages (src/menu/SettingsPages.h, .claude/docs/menu.md "The settings") used by made input: each control
-// changes its setting alone and names it, the detail's levels, the player's own numbers left alone, the defaults.
+// changes its setting alone and names it, the levels of the graphics, the player's own numbers left alone, the
+// defaults, the device's too.
 #include <doctest/doctest.h>
 
+#include "menu/Menu.h"
 #include "menu/SettingsPages.h"
 
+#include <initializer_list>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -25,15 +28,17 @@ struct Pages
     menu::SettingsFacts facts;
     bool choose = false;
 
-    explicit Pages(const ui::Area& area = {})
+    bool phone = false;
+
+    explicit Pages(const ui::Area& area = {}, bool onPhone = false) : phone(onPhone)
     {
-        ui.setArea(area, {0, 0, 1000, 680}, {0, 0, 1280, 720});
+        ui.setArea(area, phone ? menu::Menu::kPhone : ui::Box{0, 0, 1000, 680}, {0, 0, 1280, 720});
         send({});
     }
     void send(const ui::Input& input)
     {
         ui.begin(input, 1000);
-        const bool asked = pages.build(ui, facts, "C:/Games/Su-27");
+        const bool asked = pages.build(ui, facts, "C:/Games/Su-27", phone);
         ui.end();
         choose = asked;
         CHECK(canvas.leftOut() == 0);
@@ -90,10 +95,6 @@ TEST_CASE("settings pages: the picture")
     CHECK(p.pages.settings().renderer == data::RendererSetting::ClassicSmooth);
     CHECK(p.tap("fullscreen") == "fullscreen,");
     CHECK(p.pages.settings().fullscreen);
-    CHECK(p.tap("antialiasing", 0.9f) == "antialiasing,");
-    CHECK(p.pages.settings().antialiasing == 16);
-    CHECK(p.tap("antialiasing", 0.1f) == "antialiasing,");
-    CHECK(p.pages.settings().antialiasing == 0);
     CHECK(p.says("ORIGINAL"));
     CHECK(p.tap("field-of-view", 0.999f) == "field-of-view,");
     CHECK(p.pages.settings().fieldOfView == 120);
@@ -114,16 +115,21 @@ TEST_CASE("settings pages: the picture")
     CHECK(p.tap("renderer", 0.9f).empty());
 }
 
-TEST_CASE("settings pages: the detail's levels, the player's own numbers left alone")
+TEST_CASE("settings pages: the levels of the graphics, the player's own numbers left alone")
 {
-    const data::ProgramSettings usual;
-    CHECK(menu::detailLevelOf(usual) == 2); // High is the default
+    constexpr std::string_view kFour = "ground-distance,object-distance,detail,antialiasing,";
     Pages p;
-    CHECK(p.tap("detail", 0.1f) == "ground-distance,object-distance,detail,");
-    CHECK(menu::detailLevelOf(p.pages.settings()) == 0);
-    CHECK(p.tap("detail", 0.5f) == "ground-distance,object-distance,detail,");
-    CHECK(menu::detailLevelOf(p.pages.settings()) == 1);
+    CHECK(p.tap("level", 0.1f) == kFour);
+    CHECK(data::graphicsLevelOf(p.pages.settings()) == data::GraphicsLevel::Low);
+    CHECK(p.tap("level", 0.5f) == kFour);
+    CHECK(data::graphicsLevelOf(p.pages.settings()) == data::GraphicsLevel::Medium);
     CHECK_FALSE(p.says("Custom"));
+
+    // One number of the level's another: the player's own, also when it is the antialiasing alone.
+    p.tap("tab-graphics");
+    CHECK(p.tap("antialiasing", 0.3f) == "antialiasing,");
+    p.tap("tab-picture");
+    CHECK(p.says("Custom"));
 
     data::ProgramSettings own;
     own.groundDistance = 20;
@@ -131,14 +137,91 @@ TEST_CASE("settings pages: the detail's levels, the player's own numbers left al
     CHECK(p.says("Custom"));
     CHECK(p.tap("fullscreen") == "fullscreen,");
     CHECK(p.pages.settings().groundDistance == 20);
-    CHECK(p.tap("detail", 0.9f) == "ground-distance,object-distance,detail,");
-    CHECK(menu::detailLevelOf(p.pages.settings()) == 2);
+    CHECK(p.tap("level", 0.9f) == kFour);
+    CHECK(data::graphicsLevelOf(p.pages.settings()) == data::GraphicsLevel::High);
+}
+
+TEST_CASE("settings pages: the graphics, each number by itself")
+{
+    Pages p;
+    CHECK(p.tap("tab-graphics").empty());
+    CHECK(p.tap("ground-distance", 0.1f) == "ground-distance,");
+    CHECK(p.pages.settings().groundDistance == 1);
+    CHECK(p.tap("ground-distance", 0.6f) == "ground-distance,");
+    CHECK(p.pages.settings().groundDistance == 16);
+    CHECK(p.tap("object-distance", 0.3f) == "object-distance,");
+    CHECK(p.pages.settings().objectDistance == 2);
+    CHECK(p.tap("detail", 0.9f) == "detail,");
+    CHECK(p.pages.settings().detail == 16);
+    CHECK(p.tap("antialiasing", 0.9f) == "antialiasing,");
+    CHECK(p.pages.settings().antialiasing == 16);
+    CHECK(p.tap("antialiasing", 0.1f) == "antialiasing,");
+    CHECK(p.pages.settings().antialiasing == 0);
+    CHECK_FALSE(p.says("your own number"));
+
+    // A number no choice has: said, and left alone while others change.
+    data::ProgramSettings own;
+    own.objectDistance = 3;
+    p.pages.setSettings(own);
+    CHECK(p.says("your own number, 3\u00D7, in reborn.ini"));
+    CHECK(p.tap("detail", 0.5f) == "detail,");
+    CHECK(p.pages.settings().objectDistance == 3);
+    CHECK(p.tap("object-distance", 0.5f) == "object-distance,");
+    CHECK(p.pages.settings().objectDistance == 4);
+    CHECK_FALSE(p.says("your own number"));
+}
+
+TEST_CASE("settings pages: the graphics by the keys alone, on a phone too")
+{
+    for (const bool phone : {false, true})
+    {
+        CAPTURE(phone);
+        Pages p(phone ? ui::Area{2442, 1227, 3.0f} : ui::Area{}, phone);
+        p.tap("tab-graphics");
+        p.ui.focus("ground-distance");
+        const auto go = [&p](ui::Direction direction)
+        {
+            ui::Input key;
+            key.kind = Kind::Go;
+            key.direction = direction;
+            p.send(key);
+        };
+        // Down through each row; on a phone down each of the two columns, past a choice's right end into the second.
+        const auto down = [&](std::initializer_list<std::string_view> names)
+        {
+            for (const std::string_view name : names)
+            {
+                CAPTURE(std::string(name));
+                go(ui::Direction::Down);
+                CHECK(p.ui.focused(name));
+            }
+        };
+        if (phone)
+        {
+            down({"object-distance", "detail", "night-lights"});
+            CHECK(p.taken().empty());
+            p.ui.focus("ground-distance"); // at its right end already
+            go(ui::Direction::Right);
+            CHECK(p.ui.focused("antialiasing"));
+            down({"render-scale", "frame-limit", "detail-fade"});
+        }
+        else
+        {
+            down({"object-distance", "detail", "antialiasing", "render-scale", "night-lights", "detail-fade",
+                  "frame-limit"});
+        }
+        CHECK(p.taken().empty());
+        p.ui.focus("object-distance");
+        go(ui::Direction::Left);
+        CHECK(p.taken() == "object-distance,");
+        CHECK(p.pages.settings().objectDistance == 4);
+    }
 }
 
 TEST_CASE("settings pages: the world's sharpness from a quarter of the window's pixels a side to all of them")
 {
     Pages p;
-    p.tap("tab-drawing");
+    p.tap("tab-graphics");
     CHECK(p.says("100 %"));
     CHECK(p.tap("render-scale", 0.0f) == "render-scale,");
     CHECK(p.pages.settings().renderScale == 25);
@@ -201,6 +284,9 @@ TEST_CASE("settings pages: the game")
     CHECK(p.choose);
     CHECK(p.tap("record") == "record,");
     CHECK(p.pages.settings().record);
+    CHECK_FALSE(p.pages.settings().sharing); // nobody's firewall asks at the first menu
+    CHECK(p.tap("sharing") == "sharing,");
+    CHECK(p.pages.settings().sharing);
     CHECK(p.tap("editor-map", 0.75f) == "editor-map,");
     CHECK_FALSE(p.pages.settings().mapPerspective);
     p.tap("callsign");
@@ -240,20 +326,36 @@ TEST_CASE("settings pages: back to the defaults, this page's alone")
     CHECK(p.tap("defaults") ==
           "renderer,fullscreen,ground-distance,object-distance,detail,antialiasing,field-of-view,");
     CHECK(p.pages.settings().renderer == data::RendererSetting::Modern);
-    CHECK(p.pages.settings().detail == 8);
+    CHECK(data::graphicsLevelOf(p.pages.settings()) == data::GraphicsLevel::High);
     CHECK(p.pages.settings().soundVolume == 20);
     p.tap("tab-game");
-    CHECK(p.tap("defaults") == "callsign,record,editor-map,");
+    CHECK(p.tap("defaults") == "callsign,record,sharing,editor-map,");
     CHECK_FALSE(p.pages.settings().record);
     CHECK(p.pages.settings().callsignName().empty());
     CHECK(p.pages.settings().gameFolder() == "D:/Su27");
     CHECK(p.pages.settings().outsideTurn == 90);
 }
 
-TEST_CASE("settings pages: the drawing: the limit of pictures a second")
+TEST_CASE("settings pages: back to the defaults of a weaker device")
 {
+    const data::ProgramSettings weaker = data::settingsAtLevel(data::GraphicsLevel::Medium);
     Pages p;
-    p.tap("tab-drawing");
+    p.pages.setDefaults(weaker);
+    for (const std::string_view tab : {"tab-picture", "tab-graphics"})
+    {
+        p.pages.setSettings({}); // High
+        p.tap(tab);
+        p.tap("defaults");
+        CHECK(p.pages.settings() == weaker);
+    }
+}
+
+TEST_CASE("settings pages: the graphics: the limit of pictures a second")
+{
+    constexpr std::string_view kPage =
+        "ground-distance,object-distance,detail,antialiasing,render-scale,night-lights,detail-fade,frame-limit,";
+    Pages p;
+    p.tap("tab-graphics");
     CHECK(p.says("NO LIMIT"));
     CHECK(p.tap("frame-limit", 0.0f) == "frame-limit,");
     CHECK(p.pages.settings().frameLimit == 30);
@@ -277,14 +379,14 @@ TEST_CASE("settings pages: the drawing: the limit of pictures a second")
     p.pages.setSettings(own);
     CHECK(p.says("480"));
     CHECK(p.pages.settings().frameLimit == 480);
-    CHECK(p.tap("defaults") == "night-lights,detail-fade,render-scale,frame-limit,");
+    CHECK(p.tap("defaults") == kPage);
     CHECK(p.pages.settings().frameLimit == 0);
 }
 
-TEST_CASE("settings pages: the drawing: the night's lights, the soft detail, and the page's own defaults")
+TEST_CASE("settings pages: the graphics: the night's lights, the soft detail, and the page's own defaults")
 {
     Pages p;
-    p.tap("tab-drawing");
+    p.tap("tab-graphics");
     CHECK(p.pages.settings().nightLights);
     CHECK(p.tap("night-lights") == "night-lights,");
     CHECK_FALSE(p.pages.settings().nightLights);
@@ -292,7 +394,9 @@ TEST_CASE("settings pages: the drawing: the night's lights, the soft detail, and
     CHECK(p.tap("detail-fade") == "detail-fade,");
     CHECK_FALSE(p.pages.settings().detailFade);
     CHECK(p.tap("frame-limit", 0.0f) == "frame-limit,");
-    CHECK(p.tap("defaults") == "night-lights,detail-fade,render-scale,frame-limit,");
+    CHECK(p.tap("object-distance", 0.1f) == "object-distance,");
+    p.tap("defaults");
+    CHECK(p.pages.settings().objectDistance == 8);
     CHECK(p.pages.settings().nightLights);
     CHECK(p.pages.settings().detailFade);
     CHECK(p.pages.settings().frameLimit == 0);
@@ -300,28 +404,39 @@ TEST_CASE("settings pages: the drawing: the night's lights, the soft detail, and
 
 TEST_CASE("settings pages: every control inside its window")
 {
-    for (const ui::Area& area :
-         {ui::Area{1280, 720, 1.0f}, ui::Area{640, 480, 1.0f}, ui::Area{3440, 1440, 1.0f}, ui::Area{2360, 1640, 2.0f}})
+    // The last two an Android tablet's (its edge at the bottom kept) and the iPhone 15 Plus' without its edges.
+    for (const ui::Area& area : {ui::Area{1280, 720, 1.0f}, ui::Area{640, 480, 1.0f}, ui::Area{3440, 1440, 1.0f},
+                                 ui::Area{2360, 1640, 2.0f}, ui::Area{2560, 1526, 2.475f}, ui::Area{2442, 1227, 3.0f}})
     {
         CAPTURE(area.width);
-        Pages p(area);
-        for (const std::string_view tab : {"tab-picture", "tab-drawing", "tab-sound", "tab-controls", "tab-game"})
+        Pages p(area, area.width == 2442.0f);
+        for (const std::string_view tab : {"tab-picture", "tab-graphics", "tab-sound", "tab-controls", "tab-game"})
         {
             p.tap(tab);
             ui::Box defaults;
             REQUIRE(p.ui.find("defaults", defaults));
+            CHECK(defaults.right() <= p.ui.width());
+            std::vector<ui::Box> placed;
             for (const std::string_view name :
-                 {"renderer", "fullscreen", "detail", "antialiasing", "field-of-view", "night-lights", "detail-fade",
-                  "render-scale", "frame-limit", "sound", "sound-volume", "gamepad", "joystick", "invert-x",
-                  "invert-rudder", "outside-mouse", "game", "callsign", "record"})
+                 {"renderer",     "fullscreen",   "level",        "field-of-view", "ground-distance", "object-distance",
+                  "detail",       "antialiasing", "render-scale", "night-lights",  "detail-fade",     "frame-limit",
+                  "sound",        "sound-volume", "gamepad",      "joystick",      "invert-x",        "invert-rudder",
+                  "outside-mouse", "game",        "callsign",     "record",        "sharing",         "editor-map"})
             {
                 ui::Box box;
                 if (p.ui.find(name, box))
                 {
                     CAPTURE(std::string(name));
-                    CHECK(box.x >= 264.0f);
+                    CHECK(box.x >= (p.phone ? 154.0f : 264.0f));
                     CHECK(box.right() <= p.ui.width());
-                    CHECK(box.bottom() <= defaults.y);
+                    CHECK(box.bottom() <= (p.phone ? p.ui.height() : defaults.y));
+                    CHECK((!p.phone || box.y >= defaults.bottom()));
+                    for (const ui::Box& other : placed)
+                    {
+                        CHECK((box.x >= other.right() || other.x >= box.right() || box.y >= other.bottom() ||
+                               other.y >= box.bottom()));
+                    }
+                    placed.push_back(box);
                     CHECK(box.h >= ui::Ui::kFinger);
                     CHECK(box.w >= ui::Ui::kFinger);
                 }

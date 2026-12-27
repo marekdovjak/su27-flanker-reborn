@@ -63,7 +63,7 @@
     <Link>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <SubSystem>Console</SubSystem>
-      <AdditionalDependencies>kernel32.lib;user32.lib;gdi32.lib;winmm.lib;imm32.lib;ole32.lib;oleaut32.lib;version.lib;uuid.lib;advapi32.lib;setupapi.lib;shell32.lib;dinput8.lib;ws2_32.lib;iphlpapi.lib;winspool.lib;comdlg32.lib</AdditionalDependencies>
+      <AdditionalDependencies>kernel32.lib;user32.lib;gdi32.lib;winmm.lib;imm32.lib;ole32.lib;oleaut32.lib;version.lib;uuid.lib;advapi32.lib;setupapi.lib;shell32.lib;dinput8.lib;ws2_32.lib;iphlpapi.lib;runtimeobject.lib;winspool.lib;comdlg32.lib</AdditionalDependencies>
     </Link>
     <ProjectReference>
       <LinkLibraryDependencies>true</LinkLibraryDependencies>
@@ -128,7 +128,7 @@
     <Link>
       <GenerateDebugInformation>false</GenerateDebugInformation>
       <SubSystem>Console</SubSystem>
-      <AdditionalDependencies>kernel32.lib;user32.lib;gdi32.lib;winmm.lib;imm32.lib;ole32.lib;oleaut32.lib;version.lib;uuid.lib;advapi32.lib;setupapi.lib;shell32.lib;dinput8.lib;ws2_32.lib;iphlpapi.lib;winspool.lib;comdlg32.lib</AdditionalDependencies>
+      <AdditionalDependencies>kernel32.lib;user32.lib;gdi32.lib;winmm.lib;imm32.lib;ole32.lib;oleaut32.lib;version.lib;uuid.lib;advapi32.lib;setupapi.lib;shell32.lib;dinput8.lib;ws2_32.lib;iphlpapi.lib;runtimeobject.lib;winspool.lib;comdlg32.lib</AdditionalDependencies>
     </Link>
     <ProjectReference>
       <LinkLibraryDependencies>true</LinkLibraryDependencies>
@@ -196,6 +196,7 @@
     <ClCompile Include="..\..\tests\unit\data\MissionWriterTests.cpp" />
     <ClCompile Include="..\..\tests\unit\data\TrackWriterTests.cpp" />
     <ClCompile Include="..\..\tests\unit\data\MissionSummaryTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\data\SharedFileTests.cpp" />
     <ClCompile Include="..\..\tests\unit\data\DebriefingSummaryTests.cpp" />
     <ClCompile Include="..\..\tests\unit\data\DebriefingSummaryGameTests.cpp">
       <PreprocessorDefinitions Condition="'$(RebornTracesDir)'!=''">REBORN_TRACES_DIR_STRING="$(RebornTracesDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
@@ -343,6 +344,7 @@
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\net\TransportTests.cpp" />
     <ClCompile Include="..\..\tests\unit\net\GameSearchTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\net\SharingTests.cpp" />
     <ClCompile Include="..\..\tests\unit\net\SessionGameTests.cpp">
       <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
@@ -387,7 +389,7 @@
       <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="..\..\tools\symbian\player\PlayerRun.cpp">
-      <PreprocessorDefinitions>REBORN_VERSION="0.4.1";%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>REBORN_VERSION="0.4.2";%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="..\..\tools\symbian\player\PlayerControls.cpp" />
     <ClCompile Include="..\..\tools\symbian\player\PlayerKeys.cpp" />

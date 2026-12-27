@@ -23,7 +23,8 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
   `glProcAddress`, `Key`, `Event`, `MouseButton`, `kScanCodeExtended`, `pollEvent`, `quitAsked`, `startJoysticks`, `JoystickState`,
   `stopJoysticks`, `joystickState`, `GamepadState`, `gamepadState`, `milliseconds`, `microseconds`, `sleep`, `sleepExactly`, `userFolder`, `programFolder`,
   `sharedFolder`, `listFolder`, `makeFolder`, `renameFile`, `removeFile`, `environment`, `hasConsole`, `openLogFile`, `lastLogLine`, the dialogs (`askFolder`,
-  `askFile`, `copiesFolders`, `copyFolder`, `showMessage`, `askQuestion`), `InputFile`, `OutputFile`; `Window::copyPicture` ("The clipboard"); `Window::startText`, `clipboardText`, `copyText` ("Typed text").
+  `askFile`, `copiesFolders`, `copyFolder`, `showMessage`, `askQuestion`), `InputFile`, `OutputFile`; `Window::copyPicture` ("The clipboard"); `Window::startText`, `clipboardText`, `copyText` ("Typed text");
+  `GivenFile`, `GivenState`, `kMostGivenBytes`, `nextGivenFile`, `Window::takeDrops`, `Window::giveFile` ("A file given by the system").
 - `src/platform/sdl/Main.cpp` — the entry point: SDL's `main`, which calls `programMain`; on the iPad and the iPhone it
   ends the process after it (SDL's application would run on there, its screen black).
 - `src/platform/sdl/Platform.cpp` — the SDL3 backend.
@@ -43,6 +44,13 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
   gives them: the quit and a window closed told apart, the Mac's Command, Android's "back", a context taken; `tests/gl/TouchBarTests.mm` (the Mac) — the
   Touch Bar's keys touched.
 - `tests/gl/AudioTests.cpp` (in `reborn_gl_tests`) — the sound's stream and its gaps on SDL's silent device.
+- `src/platform/sdl/WindowsShare.cpp`, `src/platform/sdl/AppleShare.mm`, `src/platform/sdl/AndroidShare.cpp` — the
+  system's window for giving a file to somebody ("Sharing a file"); Android's Java part:
+  `src/app/android/java/io/github/marekdovjak/su27flankerreborn/SharedFiles.java`, over `FlankerActivity.java`.
+- `src/platform/sdl/GivenFiles.h`, `src/platform/sdl/GivenFiles.cpp` — the files the system gave, read and held ("A file
+  given by the system"); `src/platform/sdl/AppleFiles.mm`, `src/platform/sdl/AndroidFiles.cpp` — the systems' own parts;
+  Android's Java part: `src/app/android/java/io/github/marekdovjak/su27flankerreborn/GivenFiles.java`.
+  `tests/gl/GivenFilesTests.cpp` (in `reborn_gl_tests`) — the tests.
 - `src/platform/UdpSocket.h`, `src/platform/sdl/UdpSocket.cpp` — the network ("The network");
   `tests/net/SocketTests.cpp` — its tests.
 - `src/platform/CMakeLists.txt` — the target (`build.md`).
@@ -108,14 +116,17 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
 - **The window's keyboard**: `FocusLost` when the window no longer has it (another window in front, minimised),
   `FocusGained` when it has it again. SDL lets go of the keys held when the window loses the keyboard: they come as
   keys let go.
+- **The kind of device** (`deviceKind()`): "Windows PC", "Mac", "iPad", "Android phone" and so on, what others are told
+  when the player has no callsign (`sharing.md`). Nothing of the device's own name is ever asked.
 - **A device flown by touch** (`touch.md`): `touchDevice()` says whether the platform's own device is (iPadOS, iOS,
-  Android); `Window::displayScale()` gives a point's pixels, `Window::safeEdges()` what the system keeps at each edge
-  of the window, in pixels. On iOS the video starts with SDL's `SDL_HINT_IOS_HIDE_HOME_INDICATOR` at 2: the home
-  indicator is dimmed and the system's gestures from the edges wait for a second swipe. On Android the edges are what
-  the system names (its bars, its gestures' zones, the camera's cut-out) from Android 11 on; before it SDL tells
-  none, and the system itself keeps the window off the cut-out. At the top only a cut-out and a bar shown count
-  (`FlankerActivity`'s own surface): SDL adds the zone a hidden bar is pulled down from, where a tap works as anywhere,
-  and the top row would lie over the HUD's speed, heading and altitude on a phone.
+  Android), whose graphics begin lower too (`app.md` "The settings"); `Window::displayScale()` gives a point's pixels,
+  `Window::safeEdges()` what the system keeps at each edge of the window, in pixels. On iOS the video starts with
+  SDL's `SDL_HINT_IOS_HIDE_HOME_INDICATOR` at 2: the home indicator is dimmed and the system's gestures from the edges
+  wait for a second swipe. On Android the edges are what the system names (its bars, its gestures' zones, the camera's
+  cut-out) from Android 11 on; before it SDL tells none, and the system itself keeps the window off the cut-out. At
+  the top only a cut-out and a bar shown count (`FlankerActivity`'s own surface): SDL adds the zone a hidden bar is
+  pulled down from, where a tap works as anywhere, and the top row would lie over the HUD's speed, heading and
+  altitude on a phone.
 - **A keyboard connected to an Android device**: after its first key the system draws the view with its focus as chosen,
   a grey plate over the whole picture; `FlankerActivity` switches that off for SDL's views (Android 8 on).
 - **Android's "back"** (its button or the swipe from an edge) comes as a key, `Key::Back`, with the scan code 0, so it is
@@ -192,14 +203,17 @@ back the buttons pressed while the program is behind another. **Verified** with 
 
 ## Typed text
 
-For a field of the menu or the editor (nothing opens one yet: `m9-editor-plan.md`). `Window::startText(TextField)`:
+For a field of the menu or the editor (`ui.md` "Fields of text"). `Window::startText(TextField)`:
 from now on what is typed comes as `Text` events, UTF-8 as the system makes it of the keyboard's layout, its dead keys
 and its own keyboard on the screen; each at most 31 bytes of whole letters, a longer text several in a row. The keys
 come beside it as ever (Backspace, the arrows, Enter by their places). The field's place (pixels of the drawing area)
 and its kind (a line, many lines, a number) say where the system's keyboard and its lists of words go and what they
 show; called again it moves the field. No word is put right by the system. `stopText` ends it, and what of a long text
-was not read yet goes with it; `screenKeyboard` whether the system's keyboard is over the window. On the iPad and the
-iPhone SDL moves the window's view so that the field stays above the keyboard (**read** in SDL 3.4.22, not tried).
+was not read yet goes with it; `screenKeyboard` whether the system's keyboard is over the window. The
+picture moves up, together with the keyboard as it comes and goes, just so far that the field's place is above it: on
+the iPad and the iPhone SDL moves the window's view, on Android the system does; a finger then hits what it sees
+(seen in the simulator, iPadOS, 2026-12-27, and in the emulator, Android 15, where a button was pressed too). Android
+moves nothing for a place higher than what the keyboard leaves free.
 
 **The keys that edit** (`Edit`, `EditCommand`): Ctrl (Apple's: Command) with C, X, V, A, Z, Y, or Shift and Z, given in
 place of the key while a field is open. By the letter on the key, not by its place, since Z and Y change places
@@ -211,13 +225,60 @@ Not tested automatically: a test would take the clipboard of whoever works at th
 
 ## The network
 
-For the network game (`network.md`): a UDP socket of IPv4 that never waits (`UdpSocket`), this computer's own addresses
+For the network game (`network.md`) and the sharing (`sharing.md`): a UDP socket of IPv4 that never waits (`UdpSocket`), this computer's own addresses
 (`ownAddresses`: those of a network with a way out first, 127.0.0.1 last), a computer's address by its name
 (`lookUpAddress`, which waits for the answer). Winsock on Windows, POSIX sockets elsewhere; SDL has none of its own.
 
 - **A datagram to a computer that does not listen** comes back to the socket as an error of a later receive: turned
   off on Windows, passed over elsewhere, so the next datagram is read as if nothing happened.
 - The header is apart from `Platform.h`, which `render/gl` includes.
+
+## Sharing a file
+
+`Window::shareFile(path, title, from)` opens the system's own window for giving a file to somebody, with the file under its
+own name; `shareWays()` says in a few words what it offers, empty where there is none. SDL has nothing for it. The program
+goes on under the window and is not told what was chosen; the file has to stay until another one is shared.
+
+- **Windows**: the same window as the Explorer's "Share", through `IDataTransferManagerInterop` for the window's `HWND`, so
+  a program without a package has it too. The system asks for the file once its window is open and gets it as a storage
+  item, read-only. Written with C++/WinRT, of the Windows SDK alone, without its source locations
+  (`WINRT_NO_SOURCE_LOCATION`): they would put this file's whole path into the program, which the package refuses.
+- **The Mac**: `NSSharingServicePicker` under the button. **The iPad and the iPhone**: `UIActivityViewController`, on the
+  iPad beside the button (without a place there the system ends the program), on the iPhone over the page. Both name the
+  file by themselves, so the title is not used. AirDrop is among the ways only on a real device, not in the simulator.
+- **Android**: `ACTION_SEND` in the system's chooser (`FlankerActivity.shareFile`). The file has an address of
+  `SharedFiles`, the application's own `ContentProvider`: closed to all but the application chosen, which may read this
+  one file; needs no permission. An address holds until the program ends.
+- **Linux**: none.
+- Not tested automatically: a test would open a window on the screen of whoever works at the machine. By hand: the
+  menu's script with the line `system` (`menu.md` "A script").
+
+## A file given by the system
+
+A file comes to the program by the system in two ways: **dropped** onto its window (Windows, the Mac) or **opened** with it,
+which another program's "share" is too (the Mac, the iPad, the iPhone, Android). `nextGivenFile` gives the next one: its
+name, its bytes or why there are none (`GivenState`), and which of the two it was. What the menu does with it: `sharing.md`
+"Received as a file".
+
+- **Read once, as it comes**, on the thread the system calls or one of its own, and held in memory until it is taken. The
+  path or the address is not kept, nor told: the right to read may end with the call. A folder is not looked into; at
+  most `kMostGivenBytes` are read; 64 files and 64 MiB are held, the others counted.
+- **Given together, taken together**: while one is being read, none is given out.
+- **Drops only while they are wanted** (`Window::takeDrops`): else the window takes none and the pointer shows so. An
+  opened file is held whatever the program does.
+- **Windows**: SDL's event of a drop. It is taken by an event watch, as SDL makes it, so a dialog's own loop that throws events
+  away loses none. A text dropped is nothing.
+- **The Mac**: the same event brings a drop and an opened file; the opened one has no window. So the event stays on and the
+  window's dragged types are taken away while no drop is wanted.
+- **The iPad and the iPhone**: SDL gives a path alone, without the right to read outside the program's folder, so its method
+  `handleURL:` is replaced by one that takes that right, waits for a file of the cloud (`NSFileCoordinator`) and reads. The
+  copy the system put into `Documents/Inbox` (AirDrop, a mail) is taken away after. When SDL has no such method any more the log says so.
+- **Android**: `GivenFiles` reads what the intent of `ACTION_VIEW`, `ACTION_SEND` or `ACTION_SEND_MULTIPLE` names: only
+  addresses of the kind `content`, never a path, which could name a file of the program's own, and never `SharedFiles`' own. SDL would
+  take the intent's address for a path, so `FlankerActivity` takes it out first. An intent the system repeats (from the list of the
+  last applications) gives nothing.
+- **What the system knows of the kinds**: `build.md` (the application on each).
+- `Window::giveFile` is the same for a script and the tests.
 
 ## The clipboard
 
