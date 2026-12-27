@@ -13,8 +13,9 @@ file"); the menu's page shows it (`menu.md` "The debriefing").
 
 Owns: the file's format, its events and when each is written, where this program puts the file, its check against the
 original's; what a flight keeps beside it; the summary made of both. Does not own: the explosion, the damage and the
-destruction that send the events (`weapons.md` "Hits"), the object list that sends the others (`sim.md` "The object list"), the mission's head (`mission.md`), the debriefing's
-page and its words (`menu.md` "The debriefing"), the flight saved as a mission (planned; "What it does not hold").
+destruction that send the events (`weapons.md` "Hits"), the object list that sends the others (`sim.md` "The object
+list"), the mission's head (`mission.md`), the debriefing's page and its words (`menu.md` "The debriefing"), the flight
+saved as a mission (not built; "What it does not hold").
 
 ## Key Files
 
@@ -77,7 +78,7 @@ keeps the older one's tail after its events (**read**); this program writes a ne
 
 **Read.** The target marks, the hits and craters of the map, the destroyed units' records, the weather, the callsign and
 the events still to come are not in it. The original keeps those lists for the "save" of its end dialog, which writes
-the flight as a new mission; that belongs to the dialog (M9). This program keeps the hits and the craters
+the flight as a new mission; this program has no such "save". It keeps the hits and the craters
 (`weapons.md` "Hits"), as the trace compares them.
 
 ## Beside the file

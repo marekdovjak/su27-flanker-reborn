@@ -72,7 +72,7 @@ Then choose the folder of your game (the one with `FSIM.LBB` and `SU27.EXE`), an
 you straight into an aircraft; MISSIONS has every mission of your game with its briefing, RECORDINGS the recorded
 flights, the game's and your own. Behind it stands an aircraft on its runway, at the time of your clock:
 
-![The menu: the first flight, the missions, the recordings, the mission editor, the network game and the settings beside an aircraft on its runway](docs/pictures/menu.png)
+![The menu: the first flight, the missions, the recordings, the mission editor, the network game, the encyclopedia and the settings beside an aircraft on its runway](docs/pictures/menu.png)
 
 After a flight DEBRIEFING tells how it ended: your weapons and what they hit, the losses of both sides, the course in
 time. ENCYCLOPEDIA shows the game's aircraft, ships, vehicles and weapons from all sides, with what your game's own file
@@ -87,9 +87,10 @@ On Windows and on a Mac the picture is the same, here from outside (F2):
 **The mission editor**: press MISSION EDITOR for a new mission, or choose one under MISSIONS and press EDIT A COPY. Put
 flights on the map, from an airfield or in the air, click out their routes and choose the aircraft, their task, pilots,
 weapons and fuel. Add air defence, ships, radars, vehicles and targets, set the time, the weather and your aircraft's
-failures and write the briefing. What is on the map can be moved, copied and deleted, each step taken back, the mission
-saved as your own and flown straight from the editor. The game's own missions stay as they are. The files are the
-original's: what you make here opens and flies there too.
+failures and write the briefing. Seen from near, the map has the houses, trees and bridges the flight has. What you put
+there can be moved, copied and deleted, each step taken back, the mission saved as your own and flown straight from the
+editor. The game's own missions stay as they are. The files are the original's: what you make here opens and flies there
+too.
 
 ![The mission editor: a flight's route from its airfield over the Crimea and back, air defence, ships and another flight on the map, the chosen point's action, height and speed at the right](docs/pictures/editor-route.png)
 
@@ -97,9 +98,10 @@ original's: what you make here opens and flies there too.
 
 **With others on your home network**: NETWORK GAME in the menu. One player hosts and chooses a mission made for two or
 more; the list says of each whether you fly together or against each other. Once the host is in its flight, the others
-see the game under JOIN A GAME and press it; one that does not appear is joined by the host's address. While the host is alone, its picture says WAITING
-FOR A PLAYER; when somebody joins or leaves, it says who. Each needs a game folder of its own. The first time Windows asks whether the program may use the network: allow it for the kind of network yours is
-(Settings, Network & internet: Windows often calls a home Wi-Fi "public").
+see the game under JOIN A GAME and press it; one that does not appear is joined by the host's address. While the host
+is alone, its picture says WAITING FOR A PLAYER; when somebody joins or leaves, it says who. Each needs a game folder
+of its own. The first time Windows asks whether the program may use the network: allow it for the kind of network yours
+is (Settings, Network & internet: Windows often calls a home Wi-Fi "public").
 
 The keys are the original's. The ones to try first:
 

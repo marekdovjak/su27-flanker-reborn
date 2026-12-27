@@ -92,13 +92,14 @@ a gamepad: its directions, A (cross) and B (circle, back).
   SETTINGS      The picture, the sound, the controls and the game: see
                 "Settings and files".
 
-After a mission: FLY AGAIN, BACK TO THE MISSIONS, DEBRIEFING (how it ended, your
-weapons and what they hit, the losses, the course in time) and, when the flight
-was recorded, WATCH IT. To record your flights turn on "Record each flight" in
-SETTINGS, GAME.
+After a mission: FLY AGAIN, BACK TO THE MISSIONS, DEBRIEFING (how it ended,
+your weapons and what they hit, the losses, the course in time) and, when the
+flight was recorded, WATCH IT. A recording ends there too, with PLAY AGAIN. To
+record your flights turn on "Record each flight" in SETTINGS, GAME.
 
-Missions of your own (.MIS) go into a folder named missions, which you make in
-the program's folder (see "Settings and files"). The list has them under MINE.
+Missions of your own (.MIS) lie in the folder missions of the program's folder
+(see "Settings and files"): the editor makes it at the first SAVE, or make it
+yourself and put missions there. The list has them under MINE.
 
 
 The mission editor
@@ -121,6 +122,7 @@ lie on the map.
 - A time: click its hours, minutes or seconds, then type them or press - and +.
 
 - Drag the map to move it, turn the wheel to zoom (with fingers: one, two).
+  From near it shows the houses, trees and bridges the flight has.
 - Click a thing to select it. What is selected can be dragged, copied, pasted
   and deleted, also a single point of a flight's route.
 - Every step can be taken back.
@@ -283,7 +285,8 @@ next flight on.
   DRAWING   the lights at night, a limit of pictures a second
   SOUND     modern, the original's or off; the volume
   CONTROLS  the gamepad, the joystick, the outside view by the mouse
-  GAME      the folder of your game, your callsign, the recording of flights
+  GAME      the folder of your game, your callsign, the recording of flights,
+            the mission editor's map seen with perspective or flat
 
 The rest is in the program's folder.
 @if windows
@@ -309,7 +312,7 @@ In the Finder choose Go, Go to Folder and paste this to open it:
     side-marks       the markings on the aircraft: flags, or colours (your side
                      blue, the others red)
     menu-background  behind the menu: live (an aircraft on its runway) or calm
-- missions: your own missions; you make this folder.
+- missions: your own missions; the editor makes this folder, or you do.
 - tracks: your recorded flights.
 - Screenshots: the reports (Shift+F12).
 - reborn.log: what the last run did, reborn.old.log the run before it. Please

@@ -41,7 +41,7 @@ scrolled, where the keys are, the cursor) `Ui` keeps by the element's name; a na
 |---|---|---|---|---|
 | Press | let go on the element it was pressed on | the same | Enter, the space bar | the lower button |
 | Move between them | - | - | the arrows, to the nearest that way; Tab | the cross, the left stick |
-| Scroll | the wheel, the bar | a drag; it runs on | Page Up and Down, Home, End | the cross |
+| Scroll | the wheel, the bar | a drag; it runs on | Page Up and Down, Home, End; in a long text the arrows | the cross, the left stick; the shoulders by a page |
 | Back | the page's button | the page's button | Escape | the right button |
 
 - A finger that moved a little scrolls and presses nothing. A mouse's drag scrolls only by the bar.
@@ -52,7 +52,7 @@ scrolled, where the keys are, the cursor) `Ui` keeps by the element's name; a na
 ## Numbers and times
 
 - **A number** (`Ui::stepper`) lies between − and +. Held down it goes on after 0.4 s, 14 times a second, after 1.5 s
-  twice as fast, after 3 s at every picture. The arrows left and right are − and +.
+  twice as fast, after 3 s about 70 times a second. The arrows left and right are − and +.
 - **A time of day** (`Ui::clock`, Marek, 2026-12-26: eight hours by the minute took too long) is the same, and its
   hours, minutes and seconds are taken in hand one by one, by a press on them or by Enter: − and + then go by that one
   (the hours held go on 6 times a second). With none in hand they go by the step the page gives.
@@ -86,6 +86,8 @@ beside it. Typed text and the clipboard's come as `Text`, the keys as they are.
 | Scroll | with the cursor | the wheel, the bar | a drag |
 | Copy, cut, paste | Ctrl+C, X, V (Cmd on a Mac) | the keys | the row of buttons above the text: ALL, COPY, CUT, PASTE, DONE |
 
+- **The table is `textArea`'s.** A field of one line has its keys, but Home and End go to the ends of the text and up
+  and down leave it; a drag selects in it, a finger's too, two presses take no word, and it has no row of buttons.
 - A long text come to has nothing selected: one letter would replace all of it. Enter breaks a line; the arrows stay
   in it at its ends; Tab and Escape leave it.
 - The system's keyboard is told the cursor's line, not the whole field, so it moves the picture only as far as needed;
@@ -100,8 +102,8 @@ beside it. Typed text and the clipboard's come as `Text`, the keys as they are.
 
 A page is laid out in points within what the system leaves free at the edges. `setArea` takes the layout's least size
 and its usual one: a window too small for the least makes everything smaller, a window larger than the usual gets both
-more room and larger elements. On a tablet a point is never less than the display's own, so a finger's size
-(`Ui::kFinger`) holds.
+more room and larger elements. On a tablet with room for the least size (the menu's is 1000 x 680
+points) a point is never less than the display's own, so a finger's size (`Ui::kFinger`) holds.
 
 ## The letters
 
