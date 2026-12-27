@@ -6,9 +6,8 @@ of its own) when it comes. What was learned goes into `.claude/docs`, never here
 
 ## Now
 
-- **Next** (2026-12-27), each in a session and on a branch of its own: sharing's third part, a file received from the
-  system (`sharing-plan.md`; the first two are in `main`), then Android from its step 8 (Marek's tablet). The order and
-  what each is: "Later" below.
+- **Next** (2026-12-27), each in a session and on a branch of its own: Android from its step 8 (Marek's tablet). Sharing's three
+  parts are built, their check on real devices is Marek's (`sharing-plan.md`). The order and what each is: "Later" below.
 - **M9** is done but for Marek's look at the iPad and the iPhone (`m9-editor-plan.md`, step 19).
 - **Left from what is done**:
   - The Nokia 808: the flights and pictures of M6b to M6f there, with `T_DSHIP`'s worst step (`verification.md`

@@ -556,6 +556,9 @@ Without arguments it starts as for a person: the game's folder is copied into `D
 second or more, so nothing about speed can be learned there, and the modern ground, built a little at each picture,
 is whole only after about a minute.
 
+`xcrun simctl openurl <device> file:///<path>.mis` opens a file with the program as AirDrop or a mail does (`platform.md` "A file
+given by the system"), running or not; the first time after the simulator's start takes about a minute.
+
 ## The application on Android
 
 `bash tools/android/app.sh build` makes `build/android/app/flanker-reborn.apk` for the emulator and for devices

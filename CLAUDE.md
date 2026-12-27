@@ -16,8 +16,8 @@ original's look at F12. The player's own game data are required and never in the
 - the start menu, the mission editor, the debriefing's page and the encyclopedia (M9; a look at the iPad and the
   iPhone is left: `m9-editor-plan.md`, step 19).
 
-In work and next: the modern picture's extras, sharing missions and recordings (by the system's own window and over the
-home network: built; a file received: next), Android (it flies on Marek's tablet; the player's package is left);
+In work and next: the modern picture's extras, sharing missions and recordings (by the system's own window, over the home
+network, a file received from the system: built; by hand on real devices: Marek), Android (it flies on Marek's tablet; the player's package is left);
 Symbian has a player of tracks and missions and is of low priority. Decided in M0: Symbian builds with symbian-platform
 (B), GCC 14.2 (A) as the second build, C++20.
 
