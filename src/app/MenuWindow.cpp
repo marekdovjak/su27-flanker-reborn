@@ -127,6 +127,7 @@ public:
         folders_.game = options_.gameFolder;
         menu_->setNetwork({}, readLastHost(options_), {});
         menu_->setGameFolder(options_.gameFolder);
+        menu_->settings().setDefaults(deviceDefaults());
         menu_->settings().setSettings(loadFileSettings(options_));
         if (!userFolder(options_, folders_.player))
         {
@@ -568,6 +569,7 @@ private:
             log("The settings are not kept: " + error);
             menu_->tell("The setting was not kept", error);
         }
+        live_.setSettings(loadSettings(options_)); // seen behind the page; the window's samples at the next flight
         for (const std::string_view name : names)
         {
             if (name == "callsign")

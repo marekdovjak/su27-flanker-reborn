@@ -59,7 +59,8 @@ the 8-bit picture drawn through its palette (`render-classic.md`), the build (`b
 - `src/app/FlightPictures.h`, `src/app/FlightPictures.cpp` — the flight's pictures (`render/classic`'s with the
   program's files): written as frames (`--pictures`), or drawn for the window while classic flat is shown.
 - `src/app/Settings.h`, `src/app/Settings.cpp` — the settings file read (made when missing), alone
-  (`loadFileSettings`) or with the command line above it (`loadSettings`), and settings written into it (`keepSettings`).
+  (`loadFileSettings`) or with the command line above it (`loadSettings`), settings written into it (`keepSettings`), and
+  the device's defaults (`deviceDefaults`).
 - `src/app/FrameTimesFile.h`, `src/app/FrameTimesFile.cpp` — `--frame-times` written, the GPU's time by timer queries.
 - `src/app/FlightAudio.h`, `src/app/FlightAudio.cpp` — the flight's sound: the platform's stream, the game's sounds
   and tables read, the style started from the settings ("The sound"; the sound itself: `audio.md`).
@@ -629,6 +630,12 @@ default, so a default changed later reaches every player who has not chosen othe
 (removing the `#`) is theirs and stays. The program writes the file only when it is missing or of an earlier version,
 and single lines: `game` when a person chooses the game's folder ("The start"), and any setting by its name
 (`keepSettings`, for the menu's pages: `menu.md` "The settings").
+**The defaults are the device's** (`deviceDefaults`, `src/app/Settings.h`; Marek, 2026-12-27): on Android the level
+Medium of the graphics (`menu.md` "The settings"), whose graphics cards the level High is too much for
+(`verification.md` "Performance"), everywhere else `ProgramSettings{}`, whose graphics are High. That one function
+gives them to the file's comments, to what a setting the file does not set takes, and to the menu; `data` is given them
+and knows no device. A value in a player's file stays whatever the defaults are. A file that a test package wrote on
+Android before that day has the other systems' defaults in its comments; what it does not set takes Medium all the same.
 **A setting written** (`data::setProgramSettingLine`): `name = value` in place of the last line that sets it, else of
 the default's comment (`# smooth = predict`), else at the end; a value that is the default turns every line that sets
 it into that comment, so a later default reaches the player (all of them: else an earlier line would come into force).
@@ -650,10 +657,10 @@ they are.
 |---|---|---|---|
 | `renderer` | `modern`, `classic`, `classic-smooth` | `modern` | the picture at a flight's start |
 | `fullscreen` | `on`, `off` | `off` | borderless fullscreen at the start |
-| `antialiasing` | 0, 2, 4, 8, 16 | 4 | the window's samples (fewer where the driver has not so many) |
+| `antialiasing` | 0, 2, 4, 8, 16 | 4; on Android 0 | the window's samples (fewer where the driver has not so many) |
 | `swap` | `vsync`, `adaptive`, `off` | `adaptive` | how the swap waits for the display |
 | `frame-limit` | `off`, 20 to 1000 | `off` | the most pictures a second in a flight ("The pictures' pace") |
-| `ground-distance`, `object-distance`, `detail` | 1 to 64 | 64, 8, 8 | the modern picture's reach and detail, times the original's (1: the original's); `ground-distance` the ground's (`render-modern.md` "The ground"), `object-distance` and `detail` the objects' (`render-modern.md` "The objects"); their defaults the highest the desktop PC holds at 144 Hz fullscreen with room, by M5 step 11's measurement (`decisions.md` 2026-12-20, the modern mode's look; the numbers in `verification.md` "Performance"); a file of version 1 whose values were the defaults then (4, 4, 2) takes today's |
+| `ground-distance`, `object-distance`, `detail` | 1 to 64 | 64, 8, 8; on Android 64, 2, 8 | the modern picture's reach and detail, times the original's (1: the original's); `ground-distance` the ground's (`render-modern.md` "The ground"), `object-distance` and `detail` the objects' (`render-modern.md` "The objects"); their defaults the highest the desktop PC holds at 144 Hz fullscreen with room, by M5 step 11's measurement (`decisions.md` 2026-12-20, the modern mode's look; the numbers in `verification.md` "Performance"); a file of version 1 whose values were the defaults then (4, 4, 2) takes today's |
 | `object-detail` | 0 to 3, `game` | 3 | the modern picture's cells' objects kept as the original's object detail keeps them (3 all); `game` the game's `su27.ini` |
 | `look` | `smooth`, `flat` | `smooth` | the modern picture's sky and ground: smooth gradients between the bands, or the original's flat bands in their patterns (`render-modern.md`; `decisions.md` 2026-12-20) |
 | `night-lights` | `on`, `off` | `on` | the modern picture's lamps as small round points seen from far and the stars, in the look `smooth` only (`render-modern.md` "The night's lights") |

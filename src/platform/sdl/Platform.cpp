@@ -565,6 +565,15 @@ bool touchDevice()
 #endif
 }
 
+bool androidDevice()
+{
+#if defined(SDL_PLATFORM_ANDROID)
+    return true;
+#else
+    return false;
+#endif
+}
+
 bool Window::open(const WindowSettings& settings)
 {
     close();

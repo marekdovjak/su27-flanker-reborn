@@ -477,6 +477,55 @@ bool soundInterpolationOf(std::string_view name, SoundInterpolation& interpolati
     return false;
 }
 
+namespace
+{
+
+struct GraphicsNumbers
+{
+    uint32_t groundDistance;
+    uint32_t objectDistance;
+    uint32_t detail;
+    uint32_t antialiasing;
+};
+
+constexpr std::array<GraphicsNumbers, 3> kGraphicsLevels{{{16, 2, 4, 0}, {64, 2, 8, 0}, {64, 8, 8, 4}}};
+
+} // namespace
+
+void setGraphicsLevel(ProgramSettings& settings, GraphicsLevel level)
+{
+    const size_t index = static_cast<size_t>(level);
+    if (index >= kGraphicsLevels.size())
+    {
+        return;
+    }
+    settings.groundDistance = kGraphicsLevels[index].groundDistance;
+    settings.objectDistance = kGraphicsLevels[index].objectDistance;
+    settings.detail = kGraphicsLevels[index].detail;
+    settings.antialiasing = kGraphicsLevels[index].antialiasing;
+}
+
+GraphicsLevel graphicsLevelOf(const ProgramSettings& settings)
+{
+    for (size_t i = 0; i < kGraphicsLevels.size(); ++i)
+    {
+        const GraphicsNumbers& numbers = kGraphicsLevels[i];
+        if (settings.groundDistance == numbers.groundDistance && settings.objectDistance == numbers.objectDistance &&
+            settings.detail == numbers.detail && settings.antialiasing == numbers.antialiasing)
+        {
+            return static_cast<GraphicsLevel>(i);
+        }
+    }
+    return GraphicsLevel::Own;
+}
+
+ProgramSettings settingsAtLevel(GraphicsLevel level)
+{
+    ProgramSettings settings;
+    setGraphicsLevel(settings, level);
+    return settings;
+}
+
 size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std::span<ProgramSettingsProblem> problems)
 {
     size_t count = 0;
@@ -1213,7 +1262,7 @@ void addValue(Text& text, const ProgramSettings& settings, std::string_view name
 
 // The setting's line without its end, `# name = default` or `name = value`; whether it is the default's. The game's
 // folder and the callsign have no default: the comment without a value.
-bool addSetting(Text& text, const ProgramSettings& settings, std::string_view name)
+bool addSetting(Text& text, const ProgramSettings& settings, const ProgramSettings& defaults, std::string_view name)
 {
     if (name == "game")
     {
@@ -1222,7 +1271,6 @@ bool addSetting(Text& text, const ProgramSettings& settings, std::string_view na
         text.add(folder);
         return folder.empty();
     }
-    const ProgramSettings defaults;
     std::array<char, 32> own{};
     std::array<char, 32> fallback{};
     Text mine{own};
@@ -1280,7 +1328,7 @@ bool isProgramSetting(std::string_view name)
     return false;
 }
 
-size_t writeProgramSettings(const ProgramSettings& settings, std::span<char> out)
+size_t writeProgramSettings(const ProgramSettings& settings, const ProgramSettings& defaults, std::span<char> out)
 {
     Text text{out};
     text.add(
@@ -1292,14 +1340,14 @@ size_t writeProgramSettings(const ProgramSettings& settings, std::span<char> out
     for (const SettingLine& line : kSettingLines)
     {
         text.add(line.comment);
-        addSetting(text, settings, line.name);
+        addSetting(text, settings, defaults, line.name);
         text.add("\n");
     }
     return text.ok ? text.length : 0;
 }
 
-size_t setProgramSettingLine(std::string_view text, const ProgramSettings& settings, std::string_view name,
-                             std::span<char> out)
+size_t setProgramSettingLine(std::string_view text, const ProgramSettings& settings, const ProgramSettings& defaults,
+                             std::string_view name, std::span<char> out)
 {
     if (!isProgramSetting(name))
     {
@@ -1309,8 +1357,8 @@ size_t setProgramSettingLine(std::string_view text, const ProgramSettings& setti
     std::array<char, 64> fallback{};
     Text mine{own};
     Text theirs{fallback};
-    const bool isDefault = addSetting(mine, settings, name);
-    addSetting(theirs, ProgramSettings{}, name);
+    const bool isDefault = addSetting(mine, settings, defaults, name);
+    addSetting(theirs, defaults, defaults, name);
     const std::string_view written(own.data(), mine.length);
     const std::string_view defaultLine(fallback.data(), theirs.length);
 
@@ -1406,7 +1454,7 @@ size_t setProgramSettingLine(std::string_view text, const ProgramSettings& setti
 size_t setGameFolderLine(std::string_view text, std::string_view folder, std::span<char> out)
 {
     ProgramSettings settings;
-    return settings.setGameFolder(folder) ? setProgramSettingLine(text, settings, "game", out) : 0;
+    return settings.setGameFolder(folder) ? setProgramSettingLine(text, settings, {}, "game", out) : 0;
 }
 
 uint32_t programSettingsVersion(std::string_view text)
@@ -1426,7 +1474,8 @@ uint32_t programSettingsVersion(std::string_view text)
     return version;
 }
 
-size_t upgradeProgramSettings(std::string_view text, std::span<char> out, size_t& changed)
+size_t upgradeProgramSettings(std::string_view text, const ProgramSettings& defaults, std::span<char> out,
+                              size_t& changed)
 {
     changed = 0;
     Text result{out};
@@ -1434,13 +1483,14 @@ size_t upgradeProgramSettings(std::string_view text, std::span<char> out, size_t
     result.add(kProgramSettingsVersion);
     result.add("\n");
     result.add(kDefaultsNote);
-    // Version 1's defaults: today's, and the earlier ones (smooth off; the distances 4 and 4, the detail 2).
+    // Version 1's defaults, a computer's: today's, and the earlier ones (smooth off; the distances 4 and 4, the detail
+    // 2).
+    const ProgramSettings today;
     ProgramSettings earlier;
     earlier.smooth = SmoothSetting::Off;
     earlier.groundDistance = 4;
     earlier.objectDistance = 4;
     earlier.detail = 2;
-    const ProgramSettings defaults;
     while (!text.empty())
     {
         const bool broken = text.find('\n') != std::string_view::npos;
@@ -1450,7 +1500,7 @@ size_t upgradeProgramSettings(std::string_view text, std::span<char> out, size_t
         bool wasDefault = false;
         if (settingOf(line, name, value) && !sameWord(name, "settings-version"))
         {
-            for (const ProgramSettings& base : {defaults, earlier})
+            for (const ProgramSettings& base : {today, earlier})
             {
                 ProgramSettings read = base;
                 std::array<ProgramSettingsProblem, 1> problems{};

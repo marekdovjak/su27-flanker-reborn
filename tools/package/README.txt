@@ -278,9 +278,11 @@ SETTINGS in the menu has five pages. A change is kept at once and holds from the
 next flight on.
 
   PICTURE   the picture at the start (modern, classic, classic smooth), full
-            screen, the detail (choose a lower one when the motion is not
-            smooth), smooth edges, the field of view
-  DRAWING   the lights at night, a limit of pictures a second
+            screen, the level of the graphics (choose a lower one when the
+            motion is not smooth), the field of view
+  GRAPHICS  each part of that level by itself: how far the ground and the
+            objects reach, the detail of the models, smooth edges; the lights
+            at night, a limit of pictures a second
   SOUND     modern, the original's or off; the volume
   CONTROLS  the gamepad, the joystick, the outside view by the mouse
   GAME      the folder of your game, your callsign, the recording of flights

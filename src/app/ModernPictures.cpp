@@ -11,6 +11,23 @@
 namespace reborn::app
 {
 
+void setModernSettings(render::modern::ModernRenderer& modern, const FlightPictures& pictures,
+                       const data::ProgramSettings& settings)
+{
+    modern.setLook(settings.look == data::LookSetting::Flat ? render::modern::Look::Flat
+                                                            : render::modern::Look::Smooth);
+    modern.setFieldOfView(settings.fieldOfView);
+    modern.setNightLights(settings.nightLights);
+    modern.setGroundDistance(settings.groundDistance);
+    // The objects' distance and detail; the cells' objects' detail the settings' or the game's.
+    render::modern::ObjectSettings objects;
+    objects.distance = settings.objectDistance;
+    objects.detail = settings.detail;
+    objects.cellDetail = settings.objectDetail == data::ProgramSettings::kObjectDetailGame ? pictures.objectDetail()
+                                                                                           : settings.objectDetail;
+    modern.setObjectSettings(objects);
+}
+
 void setUpModern(render::modern::ModernRenderer& modern, const FlightPictures& pictures,
                  const data::ProgramSettings& settings)
 {
@@ -18,22 +35,11 @@ void setUpModern(render::modern::ModernRenderer& modern, const FlightPictures& p
     {
         modern.setTables(*pictures.tables());
     }
-    modern.setLook(settings.look == data::LookSetting::Flat ? render::modern::Look::Flat
-                                                            : render::modern::Look::Smooth);
-    modern.setFieldOfView(settings.fieldOfView);
-    modern.setNightLights(settings.nightLights);
+    setModernSettings(modern, pictures, settings);
     modern.setMapFiles(pictures.mapFiles());
-    modern.setGroundDistance(settings.groundDistance);
     modern.setOverlay(pictures.overlay(), pictures.overlayData());
-
-    // The objects: the kinds' models as the classic renderer read them (built into meshes here), the map's files of
-    // the cells' objects, the distance and the detail; the cells' objects' detail the settings' or the game's.
-    render::modern::ObjectSettings objects;
-    objects.distance = settings.objectDistance;
-    objects.detail = settings.detail;
-    objects.cellDetail = settings.objectDetail == data::ProgramSettings::kObjectDetailGame ? pictures.objectDetail()
-                                                                                           : settings.objectDetail;
-    modern.setObjectSettings(objects);
+    // The kinds' models as the classic renderer read them (built into meshes here), the map's files of the cells'
+    // objects.
     modern.setObjectModels(pictures.objectModels(), pictures.mapFiles());
 
     // The sun's picture: its frame indices and where they are drawn (a picture of runs has gaps), at its hot spot

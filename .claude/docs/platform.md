@@ -108,6 +108,7 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
 - **The window's keyboard**: `FocusLost` when the window no longer has it (another window in front, minimised),
   `FocusGained` when it has it again. SDL lets go of the keys held when the window loses the keyboard: they come as
   keys let go.
+- **Android** (`app.md` "The settings"): `androidDevice()`, for the defaults of its weaker graphics cards alone.
 - **A device flown by touch** (`touch.md`): `touchDevice()` says whether the platform's own device is (iPadOS, iOS,
   Android); `Window::displayScale()` gives a point's pixels, `Window::safeEdges()` what the system keeps at each edge
   of the window, in pixels. On iOS the video starts with SDL's `SDL_HINT_IOS_HIDE_HOME_INDICATOR` at 2: the home
