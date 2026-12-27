@@ -27,5 +27,9 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- The files the player shares, each for whom they choose in the system's window; closed to all others. -->
+        <provider android:name=".SharedFiles"
+            android:authorities="io.github.marekdovjak.su27flankerreborn.shared" android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>

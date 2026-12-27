@@ -28,6 +28,14 @@ void startWindowsConsole();
 bool windowsErrorStream();
 void writeWindowsLog(std::string_view line);
 #else
+#if defined(__APPLE__)
+// AppleShare.mm
+bool shareAppleFile(SDL_Window* window, const char* path, const WindowBox& from, std::string& error);
+#endif
+#if defined(SDL_PLATFORM_ANDROID)
+// AndroidShare.cpp
+bool shareAndroidFile(const char* path, const char* title, std::string& error);
+#endif
 // PosixConsole.cpp
 void startPosixConsole();
 bool posixErrorStream();
@@ -742,6 +750,10 @@ const char* shareWays()
 {
 #if defined(_WIN32)
     return "Nearby devices, mail and your other apps";
+#elif defined(__APPLE__)
+    return "AirDrop, Messages, Mail and your other apps";
+#elif defined(SDL_PLATFORM_ANDROID)
+    return "Quick Share, messages, mail and your other apps";
 #else
     return "";
 #endif
@@ -753,13 +765,22 @@ bool Window::shareFile(const char* path, const char* title, const WindowBox& fro
     {
         return SDL_SetError("there is no window");
     }
-    (void)from; // Windows lays it in the middle
 #if defined(_WIN32)
+    (void)from; // it lies in the middle
     void* hwnd = SDL_GetPointerProperty(SDL_GetWindowProperties(static_cast<SDL_Window*>(window_)),
                                         SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr);
     std::string error;
     return shareWindowsFile(hwnd, path, title, error) || SDL_SetError("%s", error.c_str());
+#elif defined(__APPLE__)
+    (void)title; // the system names the file by itself
+    std::string error;
+    return shareAppleFile(static_cast<SDL_Window*>(window_), path, from, error) || SDL_SetError("%s", error.c_str());
+#elif defined(SDL_PLATFORM_ANDROID)
+    (void)from; // it comes up from the bottom
+    std::string error;
+    return shareAndroidFile(path, title, error) || SDL_SetError("%s", error.c_str());
 #else
+    (void)from;
     (void)path;
     (void)title;
     return SDL_SetError("this system has no window for it");

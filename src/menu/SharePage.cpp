@@ -168,7 +168,8 @@ ShareAsk SharePage::devices(ui::Ui& ui, const Box& box, const Frame& frame)
 {
     if (count_ == 0)
     {
-        const float middle = box.y + box.h / 2.0f;
+        // Alone on the page in its middle; under the system's button right below it, where the devices will be.
+        const float middle = frame.ways.empty() ? box.y + box.h / 2.0f : box.y + 28.0f;
         ui.label(box.x, middle - 4.0f, network_ ? "Looking for devices on your network\u2026" : "No network", 18.0f,
                  Weight::Strong, 0.85f, Align::Left, box.w);
         ui.label(box.x, middle + 20.0f,

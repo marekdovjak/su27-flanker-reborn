@@ -43,7 +43,9 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
   gives them: the quit and a window closed told apart, the Mac's Command, Android's "back", a context taken; `tests/gl/TouchBarTests.mm` (the Mac) — the
   Touch Bar's keys touched.
 - `tests/gl/AudioTests.cpp` (in `reborn_gl_tests`) — the sound's stream and its gaps on SDL's silent device.
-- `src/platform/sdl/WindowsShare.cpp` — the system's window for giving a file to somebody ("Sharing a file").
+- `src/platform/sdl/WindowsShare.cpp`, `src/platform/sdl/AppleShare.mm`, `src/platform/sdl/AndroidShare.cpp` — the
+  system's window for giving a file to somebody ("Sharing a file"); Android's Java part:
+  `src/app/android/java/io/github/marekdovjak/su27flankerreborn/SharedFiles.java`, over `FlankerActivity.java`.
 - `src/platform/UdpSocket.h`, `src/platform/sdl/UdpSocket.cpp` — the network ("The network");
   `tests/net/SocketTests.cpp` — its tests.
 - `src/platform/CMakeLists.txt` — the target (`build.md`).
@@ -232,6 +234,13 @@ goes on under the window and is not told what was chosen; the file has to stay u
 - **Windows**: the same window as the Explorer's "Share", through `IDataTransferManagerInterop` for the window's `HWND`, so
   a program without a package has it too. The system asks for the file once its window is open and gets it as a storage
   item, read-only. Written with C++/WinRT, of the Windows SDK alone.
+- **The Mac**: `NSSharingServicePicker` under the button. **The iPad and the iPhone**: `UIActivityViewController`, on the
+  iPad beside the button (without a place there the system ends the program), on the iPhone over the page. Both name the
+  file by themselves, so the title is not used. AirDrop is among the ways only on a real device, not in the simulator.
+- **Android**: `ACTION_SEND` in the system's chooser (`FlankerActivity.shareFile`). The file has an address of
+  `SharedFiles`, the application's own `ContentProvider`: closed to all but the application chosen, which may read this
+  one file; needs no permission. An address holds until the program ends.
+- **Linux**: none.
 - Not tested automatically: a test would open a window on the screen of whoever works at the machine. By hand: the
   menu's script with the line `system` (`menu.md` "A script").
 
