@@ -387,7 +387,7 @@
       <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="..\..\tools\symbian\player\PlayerRun.cpp">
-      <PreprocessorDefinitions>REBORN_VERSION="0.4.0";%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>REBORN_VERSION="0.4.1";%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="..\..\tools\symbian\player\PlayerControls.cpp" />
     <ClCompile Include="..\..\tools\symbian\player\PlayerKeys.cpp" />

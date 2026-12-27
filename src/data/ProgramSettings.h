@@ -152,7 +152,7 @@ struct ProgramSettings
     int32_t objectDetail = 3;
     SmoothSetting smooth = SmoothSetting::Predict;
     LookSetting look = LookSetting::Smooth; // the modern picture's look
-    bool nightLights = true;                // its glowing lamps and its stars at night (the smooth look)
+    bool nightLights = true;                // its small round lamps and its stars at night (the smooth look)
     bool detailFade = true;                 // its detail comes and goes softly, not at once (the smooth look)
     static constexpr uint32_t kLeastRenderScale = 25;
     uint32_t renderScale = 100; // its world drawn at so many percent of the window's width and height

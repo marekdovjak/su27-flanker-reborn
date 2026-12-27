@@ -23,7 +23,7 @@ pictures compared.
 
 ![The aircraft from outside, over the land](docs/pictures/over-the-land.png)
 
-**Status: version 0.4.0, for Windows 11 and macOS.** Choose one of the original's missions in the menu, or make your own
+**Status: version 0.4.1, for Windows 11 and macOS.** Choose one of the original's missions in the menu, or make your own
 on the map, and fly it, alone or with others on your home network, or watch one of the recorded flights: the player's aircraft with its cockpit,
 avionics and weapons, the computer's aircraft, the ground units and ships, the sound, a joystick or a gamepad. It flies
 on an iPad and an iPhone too, by touch; that one you [build yourself](#on-an-ipad-or-an-iphone).
@@ -35,6 +35,7 @@ on an iPad and an iPhone too, by touch; that one you [build yourself](#on-an-ipa
 - Smooth motion: a new picture at every refresh of your display; the original draws at most 32 a second.
 - Smooth edges, and near things always hide far ones (antialiasing, a depth buffer).
 - The ground, the towns and the aircraft drawn in detail much farther away, under a sky without visible bands.
+- At night small round lamps seen from far, and stars.
 - The HUD, the cockpit's needles and the texts sharp at any size, the mirrors at the window's resolution.
 - The outside view turned and zoomed smoothly by the keys, and by the mouse too; the original's moves in steps.
 - The sound mixed at your sound card's quality.
@@ -46,7 +47,8 @@ on an iPad and an iPhone too, by touch; that one you [build yourself](#on-an-ipa
 - A mission editor on the game's own terrain seen from above, with every step taken back, and the mission flown at once.
 - Open source (MIT).
 
-Not there yet: a screen for the debriefing, and the models and the encyclopedia of the original's editor.
+Not there yet: the network game over the internet (only a home network is tried), and the original's videos and its
+help.
 
 ## Fly it
 
@@ -72,6 +74,10 @@ flights, the game's and your own. Behind it stands an aircraft on its runway, at
 
 ![The menu: the first flight, the missions, the recordings, the mission editor, the network game and the settings beside an aircraft on its runway](docs/pictures/menu.png)
 
+After a flight DEBRIEFING tells how it ended: your weapons and what they hit, the losses of both sides, the course in
+time. ENCYCLOPEDIA shows the game's aircraft, ships, vehicles and weapons from all sides, with what your game's own file
+says of them.
+
 On Windows and on a Mac the picture is the same, here from outside (F2):
 
 | ![Over a town](docs/pictures/over-the-town.png) | ![Over a base](docs/pictures/over-the-base.png) |
@@ -89,9 +95,9 @@ original's: what you make here opens and flies there too.
 
 ![The mission editor near an airfield: the weapons and the fuel of the flight on its runway](docs/pictures/editor-weapons.png)
 
-**With others on your home network**: NETWORK GAME in the menu. One player hosts: tells the others the address shown
-there and chooses a mission made for two or more; the list says of each whether you fly together or against each other.
-The others type that address and join, once the host is in its flight. While the host is alone, its picture says WAITING
+**With others on your home network**: NETWORK GAME in the menu. One player hosts and chooses a mission made for two or
+more; the list says of each whether you fly together or against each other. Once the host is in its flight, the others
+see the game under JOIN A GAME and press it; one that does not appear is joined by the host's address. While the host is alone, its picture says WAITING
 FOR A PLAYER; when somebody joins or leaves, it says who. Each needs a game folder of its own. The first time Windows asks whether the program may use the network: allow it for the kind of network yours is
 (Settings, Network & internet: Windows often calls a home Wi-Fi "public").
 

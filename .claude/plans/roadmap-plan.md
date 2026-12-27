@@ -45,10 +45,12 @@ written and closed: `git show f26c2b3:.claude/plans/roadmap-plan.md`.
 | R2: 0.2.0, the Mac, the gamepad and the touch controls | 2026-12-25 | `build.md` "The package", `gamepad.md`, `touch.md` |
 | R3: 0.3.0, the start menu, the network game and the mission editor's first part | 2026-12-26 | `menu.md`, `network.md`, `mission-editor.md` |
 | R4: 0.4.0, the mission editor | 2026-12-26 | `mission-editor.md` |
+| R5: 0.4.1, the debriefing's page, the encyclopedia, games on the home network found, the night's lights | 2026-12-27 | `menu.md`, `encyclopedia.md`, `network.md`, `render-modern.md` |
 
 ## The modern picture's extras: optional
 
-**Done** (2026-12-26): E4, E2, E6 and E5's scale. After them, in a session of its own, E3
+**Done** (2026-12-26): E4, E2, E6 and E5's scale; E6 and E5 only on the local branch `modern/extras`, for Marek does not
+like their picture and has it changed there (2026-12-27). After them, in a session of its own, E3
 and E1 (of E1 only what the ground's light has not yet: `render-modern.md`).
 
 Common remaster features and other ideas, each picture-only (no trace moves; the ground's drawn shape stays the
@@ -60,7 +62,7 @@ optional per platform. Value for the player, cost of the work, risk; Marek choos
 | # | What | Value | Cost | Risk |
 |---|---|---|---|---|
 | E1 | **The relief lit by the sun**: the meshes' normals smoothed over the tiles' edges, lit by the time of day's sun and ambient (dawn's long light on the hills), the shape unchanged | high: the hills read at once | low | low |
-| E2 | **Lights at night**: the light points, the runways' and the objects' lamps as glowing points that keep their size far away; stars in a night sky (generated). Done 2026-12-26 (`render-modern.md` "The night's lights") | high at dusk and night | low | low: too bright, a setting |
+| E2 | **Lights at night**: the light points, the runways' and the objects' lamps as small round points that keep their size far away; stars in a night sky (generated). Done 2026-12-26, the glow around the lamps taken out 2026-12-27 (`render-modern.md` "The night's lights") | high at dusk and night | low | low: too bright, a setting |
 | E3 | **Water**: the sea's styles drawn with the sun's glint and the sky's colour by the angle (Fresnel), small waves from generated normals | high: much of the map is sea | medium | low: which styles are sea is checked in the data |
 | E4 | **Frame pacing for 144+ Hz and VRR** (G-Sync, FreeSync). Done 2026-12-26: the limit of pictures a second (`app.md` "The pictures' pace"); not tried on a display of a variable rate. Showing through DXGI left out: a large change | high on such displays | low to medium | low |
 | E5 | **A render scale and a fixed resolution**: drawn at a share of the window's pixels (weak GPUs, 4K) or at a fixed size scaled by whole factors with square pixels and bars; screenshots at full or larger resolution (a key, PNG). The scale done 2026-12-26 (`render-modern.md` "The render scale"); the fixed resolution and the larger screenshots not begun | medium | low | low |

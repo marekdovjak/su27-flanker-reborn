@@ -1419,6 +1419,7 @@ uint8_t ModernObjects::lightColour(uint16_t word, const scene::ColourWords& colo
 void ModernObjects::addLamps(const ModelMesh& mesh, uint32_t count, const Frame& frame, int32_t side,
                              const scene::ColourWords& colours, float share)
 {
+    constexpr float kRaised = 0.5f; // of its radius
     const ModernCamera& camera = *camera_;
     const LampRadii radii = lampRadii(cameraScale_);
     count = count < mesh.lampCount ? count : mesh.lampCount;
@@ -1449,7 +1450,7 @@ void ModernObjects::addLamps(const ModelMesh& mesh, uint32_t count, const Frame&
         }
         float radius = kLampGlow * camera.pixelsY / depth;
         radius = radius < radii.least ? radii.least : (radius > radii.most ? radii.most : radius);
-        at.y += kLampRaised * radius * depth / camera.pixelsY;
+        at.y += kRaised * radius * depth / camera.pixelsY;
         lamps_[lampCount_++] = LampDraw{at, 2.0f * radius, share * lampShare(depth), colour};
     }
 }

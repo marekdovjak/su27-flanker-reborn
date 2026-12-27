@@ -284,7 +284,7 @@ void SettingsPages::picture(ui::Ui& ui, const SettingsFacts& facts)
 
 void SettingsPages::drawing(ui::Ui& ui)
 {
-    if (ui.toggle("night-lights", row(ui, "Night lights", "lamps that glow from far, and stars", 160.0f),
+    if (ui.toggle("night-lights", row(ui, "Night lights", "small round lamps, and stars", 160.0f),
                   settings_.nightLights))
     {
         changed("night-lights");

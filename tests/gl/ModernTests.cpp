@@ -912,7 +912,7 @@ TEST_CASE("modern objects: a light point at night glows round, its colour in the
     REQUIRE(right > left);
     CHECK(right - left <= bottom - top + 1);
     CHECK(bottom - top <= right - left + 1);
-    CHECK(right - left < 17);
+    CHECK(right - left < 8);
     CHECK(most.r > 180);
     CHECK(most.g > most.b);
     CHECK(most.b > 60);

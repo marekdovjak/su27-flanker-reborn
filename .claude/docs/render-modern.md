@@ -57,7 +57,8 @@ the RGB comparison (`frames.md` "frame-diff").
 - `src/render/modern/ObjectPainter.h`, `src/render/modern/ObjectPainter.cpp` — the meshes on the GPU, the models'
   and the marks' programs, the objects drawn in a depth pass.
 - `src/render/modern/Stars.h`, `src/render/modern/Stars.cpp` — the night sky's stars: the catalogue, how strongly they
-  show; `src/render/modern/LampGlow.h` — a lamp's glow, its sizes, its light and the shaders' part (portable, no GL).
+  show; `src/render/modern/LampGlow.h` — a lamp's round point, its sizes, its light and the shaders' part (portable, no
+  GL).
 - `src/render/modern/PictureFade.h`, `src/render/modern/PictureFade.cpp` — the soft change of detail: how much of a
   thing shows by its distances now and then, where the eye was then, the shaders' part (portable, no GL).
 - `src/render/modern/CMakeLists.txt` — the library `reborn::render_modern` (`scene`, `sim`; with the app `render/gl`
@@ -70,7 +71,7 @@ the RGB comparison (`frames.md` "frame-diff").
 - `tests/unit/render/ModernCameraTests.cpp` — the camera, the depth's passes and the bands' slices (no context).
 - `tests/unit/render/SmoothMotionTests.cpp` — the smooth motion on snapshots the tests write (no context).
 - `tests/unit/render/OverlayLayoutTests.cpp` — the overlay's mapping and the HUD's anchor (no context).
-- `tests/unit/render/StarsTests.cpp` — the stars' catalogue and strength, a glow's sizes (no context).
+- `tests/unit/render/StarsTests.cpp` — the stars' catalogue and strength, a lamp's sizes (no context).
 - `tests/unit/render/PictureFadeTests.cpp` — the fade's shares and the eye's history (no context).
 - `tests/gl/ModernOverlayTests.cpp` — the HUD's angles and attitude, the overlay drawn.
 - `tests/unit/render/ModernObjectsTests.cpp`, `tests/unit/render/ModernObjectsGameTests.cpp` — the meshes and the
@@ -304,7 +305,7 @@ here is how they are drawn and the multipliers.
   depth neither tested nor written. So whatever is nearer than the hull (the MiG-29's wing over its number) still hides
   it. Without a stencil (the radar screen's picture) the layers alone.
 - **Light points** at night (the scene's slot 0): a pixel beyond the model's half size, else the dot symbols' sizes by
-  the distance, times the target's scale; with the night's lights glowing lamps instead ("The night's lights").
+  the distance, times the target's scale; with the night's lights small round points instead ("The night's lights").
 - **Shadows** by day (the camera's flag 1): the model's shadow faces (and its shadow list's parts; a part without a
   shadow of its own flattened whole) flattened along the sun onto the ground's height under the object (`sim`'s
   `Ground`; a cell's object its own height), the sun at least `0x251E` high, black by pattern 8, a few layers over
@@ -378,20 +379,19 @@ This program's own addition (the setting `night-lights`, on by default; only in 
 classic renderers stay as they are; `ModernRenderer::setNightLights`, off until the program turns it on, so the
 renderer's other tests draw without it):
 
-- **The lamps**: every light point the original draws at night as a square dot is a round glowing point: the objects'
+- **The lamps**: every light point the original draws at night as a square dot is a small round point: the objects'
   (`ModernObjects::addLamps`, drawn by `ObjectPainter::drawLamps` after the marks: tested against the depth, never
   written), the map's points (the runways' edges) and the dots of the style 1 polygons (the towns' street lamps), these
-  two by the ground's own shaders. One look for all (`LampGlow.h`): a bright middle, about 0.3 of the radius, and a soft
-  circle of light around it, half as strong beside the middle and gone at the edge (Marek, 2026-12-26: without a circle
-  one sees, the lamps looked only smaller than the original's dots). The radius is 140 world units, never under 3.4 nor
-  over 8 of the original's pixels (nor under 4 of the target's), so near lamps have the larger circle and far ones keep
-  their size; the light falling to a half at 16 km, so that far towns are fine points and not a solid line as the
-  original's dots make; the colour the palette's, the middle a little whiter. A blinking lamp's dark colour shows
-  nothing. A model's lamp is raised by 0.15 of its radius (half its middle), for the ground before it would cut it.
+  two by the ground's own shaders. One look for all (`LampGlow.h`): a radius of 40 world units, never under 1.15 nor
+  over 3 of the original's pixels (nor under 1.5 of the target's), so far lamps keep their size; only the edge soft, no
+  circle of light around it (0.4.1 had one; Marek, 2026-12-27: out again, with no setting of its own); the light falling
+  to a half at 16 km, so that far towns are fine points and not a solid line as the original's dots make; the colour the
+  palette's, the middle a little whiter. A blinking lamp's dark colour shows nothing. A model's lamp is raised by half
+  its radius, for the ground before it would cut it.
 - **Farther than their objects**: the lamps of the map's objects (the cells') are drawn at least 6 times their kind's
   draw distance away whatever `object-distance` says, alone (of the farthest level) where the object itself is too far
-  or too small, their light going out over the last fifth of that reach. The object list's lamps (aircraft, ships) glow
-  only while their model is drawn: from farther they would show an opponent sooner than the original does.
+  or too small, their light going out over the last fifth of that reach. The object list's lamps (aircraft, ships) are
+  drawn only while their model is: from farther they would show an opponent sooner than the original does.
 - **The stars** (`Stars.h`; the original has none): 2400 made by a generator of this program's own from a fixed seed,
   the same sky every night, standing still; few bright, many faint. Drawn over the backdrop before the sun, the ground
   and the objects, added to the sky, fainter near the horizon. They come out with the day's own colour of the sky's
@@ -702,7 +702,7 @@ the `*GameTests.cpp`, in the Symbian unit program, `build.md` "The tests"); thos
 (Windows). For Symbian the large tables are blocks of their own, none above about 4 MB (`build.md` "Traps"):
 `ModelMeshes` (about 3.7 MB on x64) makes its build scratch at its first mesh (the vertices, 2 MB, and
 the indices and faces, about 1 MB), `ModernObjects` (about 4.5 MB on x64, 3.7 MB on ARM, its trails' vertices the
-smoke's too) its cells' cache with the map (about 2 MB) and its glowing lamps' list when they are turned on (0.3 MB), and
+smoke's too) its cells' cache with the map (about 2 MB) and its round lamps' list when they are turned on (0.3 MB), and
 the tests make each on the heap, a case's own (gone with
 it) and first in Symbian B's program.
 
@@ -713,7 +713,7 @@ thin bands skipped, a level view). `tests/gl/ModernTests.cpp` in `reborn_gl_test
 hidden window's context the backdrop flat (each pixel its slice's colour and pattern) and smooth (the colours at their levels, the gradient
 between, the horizon), the sun (its pixels at the hot spot, a gap, hidden by the flags, the clouds and behind the
 camera), the night's stars (over the sky alone, nothing darker by them, none by day nor in the flat look), a light point
-alone as a round glow in its colour and its dark moment as nothing, the depth's passes reported; with prediction and a climbing subject, the ground's horizon (its cut and
+alone as a small round point in its colour and its dark moment as nothing, the depth's passes reported; with prediction and a climbing subject, the ground's horizon (its cut and
 haze) the one of the smooth motion's camera, not the snapshot's; a shadow alone (a model turned
 about every axis whose shadow's faces overlap, one above the other and a flattened part with a decal on it, the sun to one side, looked at from above):
 every pixel of the picture as without the day's flag or darkened by the shadow's share exactly once; a marking half under
@@ -743,7 +743,7 @@ flat part is drawn over (a sloping one and a bent one before it; not one far abo
 it, by the side's order too; none far off); a part drawn at half its size in classic's shade; an object at
 its level with its part posed where classic's 16-bit transform puts it, its colours, its light points at night,
 farther a mark, past its reach nothing, the detail and the distance multipliers and a larger target moving them; the
-light points as glowing lamps (their places, sizes, light and colour; none by day, in the flat look or with the setting
+light points as round lamps (their places, sizes, light and colour; none by day, in the flat look or with the setting
 off, where the dots stay); the
 cockpit's subject and the objects on the ground not drawn; a trail's beginning at its object's offset point in the four
 phases, at the smooth motion's pose, without an offset, let go and on an object standing still; a smoke plume's puffs by

@@ -19,7 +19,8 @@ in the original's editor and fly in the original game; flights recorded here
 play in it; and a player of the original can join your network game.
 
 It opens in a menu: the game's missions to fly, its recorded flights to watch,
-a mission editor, a flight with others on your home network, and the settings.
+a mission editor, a flight with others on your home network, an encyclopedia
+and the settings.
 
 
 What you need
@@ -85,11 +86,15 @@ a gamepad: its directions, A (cross) and B (circle, back).
                 DELETE is there for your own only, and asks first.
   MISSION EDITOR  See "The mission editor".
   NETWORK GAME  See "With others".
+  ENCYCLOPEDIA  The game's aircraft, ships, vehicles, weapons and buildings to
+                look at from all sides, with what your game's own file says of
+                them. INFO in the mission editor leads there too.
   SETTINGS      The picture, the sound, the controls and the game: see
                 "Settings and files".
 
-After a mission: FLY AGAIN, BACK TO THE MISSIONS and, when the flight was
-recorded, WATCH IT. To record your flights turn on "Record each flight" in
+After a mission: FLY AGAIN, BACK TO THE MISSIONS, DEBRIEFING (how it ended, your
+weapons and what they hit, the losses, the course in time) and, when the flight
+was recorded, WATCH IT. To record your flights turn on "Record each flight" in
 SETTINGS, GAME.
 
 Missions of your own (.MIS) go into a folder named missions, which you make in
@@ -269,12 +274,13 @@ simulated one: please say what is wrong with yours.
 Settings and files
 ------------------
 
-SETTINGS in the menu has four pages. A change is kept at once and holds from the
+SETTINGS in the menu has five pages. A change is kept at once and holds from the
 next flight on.
 
   PICTURE   the picture at the start (modern, classic, classic smooth), full
             screen, the detail (choose a lower one when the motion is not
             smooth), smooth edges, the field of view
+  DRAWING   the lights at night, a limit of pictures a second
   SOUND     modern, the original's or off; the volume
   CONTROLS  the gamepad, the joystick, the outside view by the mouse
   GAME      the folder of your game, your callsign, the recording of flights
@@ -314,8 +320,6 @@ In the Finder choose Go, Go to Folder and paste this to open it:
 What is not there yet
 ---------------------
 
-- The models and the encyclopedia of the original's editor.
-- The debriefing's screen: its button after a flight is grey.
 - The network game over the internet; only a home network is tried.
 - The original's videos and its help.
 

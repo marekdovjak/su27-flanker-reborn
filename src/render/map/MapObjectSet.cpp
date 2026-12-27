@@ -210,8 +210,9 @@ private:
                                                       near(d.draw.axes[1], draw.axes[1], 0.001f) &&
                                                       near(d.draw.axes[2], draw.axes[2], 0.001f);
                                            });
-            Drawn& d = same != drawn_.end() ? *same : drawn_.emplace_back();
-            if (same == drawn_.end() || d.entries.empty())
+            const bool first = same == drawn_.end(); // asked before the list grows
+            Drawn& d = first ? drawn_.emplace_back() : *same;
+            if (first || d.entries.empty())
             {
                 d.draw = draw;
                 d.origin = origin;
