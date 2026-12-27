@@ -254,6 +254,11 @@ bool FileSharing::question(const Turn& turn, menu::Menu& menu)
         {
             return false;
         }
+        if (shown_ == Getting::Nothing)
+        {
+            sharing_.seen(); // it ended before anybody was asked: another question was open
+            return false;
+        }
         room_ = {};
         asked.ended(in.end, {});
         shown_ = Getting::Ended;

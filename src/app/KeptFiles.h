@@ -6,7 +6,9 @@
 #include "data/SharedFile.h"
 #include "menu/MissionList.h"
 
+#include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -30,5 +32,9 @@ KeptFile keepFile(const std::string& playerFolder, data::MissionFileKind kind, s
 // player's entry they were read from.
 std::string sameAsGames(const MissionFolders& folders, const menu::MissionList& list, const menu::MissionEntry& of,
                         std::span<const uint8_t> bytes);
+
+// The entry of the list these bytes are the same as, the player's own first; none: they are new here. `title`: theirs.
+std::optional<size_t> sameInList(const MissionFolders& folders, const menu::MissionList& list,
+                                 data::MissionFileKind kind, std::string_view title, std::span<const uint8_t> bytes);
 
 } // namespace reborn::app

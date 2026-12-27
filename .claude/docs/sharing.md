@@ -5,18 +5,18 @@
 A mission or a recording of the player's own given to somebody else. The main way is the system's own window (AirDrop,
 mail, messages, a device near by), which SHARE opens at once. The second one is the home network, straight to a device
 whose menu is open: the page SHARE lists the devices found, a press offers the file, the person there says KEEP IT or NO, and
-what is kept is among their own files at once. This program's own: the original has nothing like it.
+what is kept is among their own files at once. The other half: a file that comes from the system, dropped onto the menu's window or opened with
+the program, is asked about the same way ("Received as a file"). This program's own: the original has nothing like it.
 
 State: both ways are built. The system's window was seen on Windows, on the Mac and in the simulators of the iPad and the
 iPhone; Android's is built, not run. The way at home is tested with two programs on one computer. On real devices neither
-yet. **Planned**: a file received from the system (`.claude/plans/sharing-plan.md`); until then what came by AirDrop or a
-mail is put into the player's folder by hand.
+yet. A file received is tried on Windows, on the Mac, in Android's emulator and in the iPad's simulator, on no real device.
 
 ## Scope
 
 Owns: the packets of the sharing and their course, what may be shared, what a device tells of itself, how a file that
-comes is checked, named and kept. Does not own: the network game and its packets' head (`network.md`), the socket
-(`platform.md`), the mission's and the track's file (`mission.md`), the menu's list and its other pages (`menu.md`).
+comes is checked, named and kept, the question about it. Does not own: the network game and its packets' head (`network.md`), the socket and
+how a file comes from the system (`platform.md`), the mission's and the track's file (`mission.md`), the menu's list and its other pages (`menu.md`).
 
 ## Key Files
 
@@ -27,9 +27,10 @@ comes is checked, named and kept. Does not own: the network game and its packets
 - `src/app/KeptFiles.h`, `src/app/KeptFiles.cpp` — a file from outside checked and written among the player's own; a
   copy of the game's own found.
 - `src/app/FileSharing.h`, `src/app/FileSharing.cpp` — the course with a socket, the page and the question fed.
+- `src/app/ReceivedFiles.h`, `src/app/ReceivedFiles.cpp` — what the system gave: looked at, asked about, kept.
 - `src/menu/SharePage.h`, `src/menu/SharePage.cpp` — the page SHARE and the question over any page.
 - `tests/unit/net/SharingTests.cpp`, `tests/unit/data/SharedFileTests.cpp`, `tests/gl/KeptFilesTests.cpp`,
-  `tests/tools/ShareFlights.cmake` — the tests ("Tests").
+  `tests/gl/GivenFilesTests.cpp`, `tests/tools/ShareFlights.cmake`, `tests/tools/ReceivedFlights.cmake` — the tests ("Tests").
 
 ## What is shared
 
@@ -124,6 +125,30 @@ out of its range is as one that never came.
 - **After it**: how much is there, with STOP; then "It is yours" with the name it has and SHOW IT, which opens the list on
   it, or why there is nothing.
 
+## Received as a file
+
+A mission or a recording that the system gives the program (`platform.md` "A file given by the system"): dropped onto
+the menu's window on Windows and the Mac, opened with the program or shared to it from another one on the iPad, the iPhone,
+the Mac and Android. `ReceivedFiles` feeds the same question. The setting `sharing` has no part in it: that one is about the home network.
+
+- **When**: once the menu is shown, its list read and no other question or message open. A file opened with the program
+  waits so through a flight and the editor; a drop there is nothing, and the pointer shows so.
+- **What a file is**: by its name's end (`.mis`, `.trk`, in any case), as the menu's list takes it; with another end or
+  none (a mail may change it) by what it holds, a recording first, since one can be read as a mission too.
+- **Looked at before the question**: what is damaged, no mission and no recording, a folder, too large or not readable is
+  never asked about: a message says why and that nothing was written.
+- **The question** says where it came from ("Dropped onto this window", "From another app on this iPad"), the title,
+  the name it would get, the size. The system does not say who sent it, so neither does the question.
+- **Files given together are one question**, KEEP THEM or NO: the player gave them by one move, and the same answer ten times
+  says no more than once. It has their number, the first three by title, and in one line how many are left out with the first one's
+  reason. What comes while a question waits for its answer waits for the next one; once
+  answered, what came of it gives way to the next question.
+- **There already**: the same bytes as a file of the list, the player's own or the game's: no question and no second
+  copy, but "You have this mission already", its name and SHOW IT. So a mission opened from the program's own folder in the Files
+  app is only shown.
+- **At most** 16 MiB a file, 64 files and 64 MiB at once; the others are counted as left out.
+- The log has the files' names, never where they lay.
+
 ## What is kept
 
 `keepFile` (`src/app/KeptFiles.h`), the one way in for every way a file can come:
@@ -153,3 +178,10 @@ out of its range is as one that never came.
   the same byte for byte, found in the list, flown and played, a name that is taken. The second: a no, cancelled, either
   side stopping and ending in the middle, a file of 14 MB, a copy of the game's own, a damaged one. Not on the Mac: its
   loopback has one address.
+- `tests/gl/GivenFilesTests.cpp` (in `reborn_gl_tests`): the system's way in (SDL's event of a drop, wanted and not; Windows' own
+  message with three files, one with a name of another alphabet), the limits; then each case of "Received as a file" with
+  the menu and folders made there.
+- `app-window-received-kept`, `app-window-received-refused` (`tests/tools/ReceivedFlights.cmake`): the program in its
+  menu, files given by its script (`drop`, `open`, `menu.md` "A script"). The first: a mission and a recording from outside kept, the
+  same byte for byte, flown and played, given before the list is read, in a flight and in the editor. The second: a no, a
+  text, a damaged one, a folder, one that is not there, a copy of the game's, several at once.

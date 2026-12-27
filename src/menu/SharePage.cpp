@@ -255,8 +255,36 @@ void ShareQuestion::ask(std::string_view from, std::string_view address, const S
     address_.clear();
     address_.add(address);
     file_ = file;
+    missions_ = file.kind == data::MissionFileKind::Mission ? 1 : 0;
+    recordings_ = 1 - missions_;
+    leftOut_.clear();
     percent_ = 0;
+    place_ = MissionPlace::Player;
     path_.clear();
+}
+
+void ShareQuestion::askGiven(std::string_view where, std::span<const ShareFile> files, std::string_view leftOut)
+{
+    ask(where, {}, files[0]);
+    missions_ = 0;
+    for (size_t i = 0; i < files.size(); ++i)
+    {
+        missions_ += files[i].kind == data::MissionFileKind::Mission ? 1 : 0;
+        if (i < told_.size())
+        {
+            told_[i] = files[i];
+        }
+    }
+    recordings_ = files.size() - missions_;
+    leftOut_.add(leftOut);
+}
+
+void ShareQuestion::have(const ShareFile& file, MissionPlace place, std::string_view path)
+{
+    ask({}, {}, file);
+    state_ = State::Had;
+    place_ = place;
+    path_.add(path);
 }
 
 void ShareQuestion::going(uint32_t percent)
@@ -275,6 +303,83 @@ void ShareQuestion::ended(ShareEnd end, std::string_view path)
     path_.add(path);
 }
 
+void ShareQuestion::endedGiven(size_t written, std::string_view path)
+{
+    ended(written != 0 ? ShareEnd::Kept : ShareEnd::NotWritten, path);
+    written_ = written;
+}
+
+// The box over the page: its text in lines, one or two buttons at its foot.
+struct ShareQuestion::Page
+{
+    static constexpr float kWide = 640.0f;
+    static constexpr float kHigh = 300.0f;
+    static constexpr float kSide = 40.0f;
+
+    ui::Ui& ui;
+    Box box;
+    bool first; // built the first time in this state
+    bool held;  // too soon for an answer
+
+    void head(std::string_view text) const
+    {
+        ui.label(box.x + kSide, box.y + 54.0f, text, 26.0f, Weight::Bold, 1.0f, Align::Left, kWide - 2.0f * kSide);
+    }
+    void line(float y, std::string_view text, float size = 17.0f, Weight weight = Weight::Regular,
+              float opacity = 0.85f) const
+    {
+        ui.label(box.x + kSide, box.y + y, text, size, weight, opacity, Align::Left, kWide - 2.0f * kSide);
+    }
+    void small(float y, std::string_view text) const
+    {
+        if (!text.empty())
+        {
+            line(y, text, 15.0f, Weight::Regular, 0.75f);
+        }
+    }
+    // Two beside each other, or one alone.
+    bool button(std::string_view name, int at, int of, std::string_view text, ButtonKind kind) const
+    {
+        ButtonLook look;
+        look.kind = held ? ButtonKind::Dim : kind;
+        look.size = 20.0f;
+        const float inside = kWide - 2.0f * kSide;
+        const float each = of == 1 ? inside : (inside - 16.0f) / 2.0f;
+        const float x = box.x + kSide + static_cast<float>(at) * (each + 16.0f);
+        return ui.button(name, {x, box.bottom() - 84.0f, each, 60.0f}, text, look);
+    }
+};
+
+namespace
+{
+// "Mission  .  DAWN.MIS  .  12 kB"
+Words<200> aboutFile(const ShareFile& file)
+{
+    Words<200> words;
+    words.add(file.kind == data::MissionFileKind::Track ? "Recording" : "Mission").add(kDot).add(file.name.text());
+    words.add(kDot).add(fileSize(file.size).text());
+    return words;
+}
+
+// "10 missions and 2 recordings"
+Words<64> howMany(size_t missions, size_t recordings)
+{
+    Words<64> words;
+    if (missions != 0)
+    {
+        words.number(static_cast<uint32_t>(missions)).add(missions == 1 ? " mission" : " missions");
+    }
+    if (recordings != 0)
+    {
+        words.add(missions != 0 ? " and " : "");
+        words.number(static_cast<uint32_t>(recordings)).add(recordings == 1 ? " recording" : " recordings");
+    }
+    return words;
+}
+
+constexpr float kEachTold = 24.0f; // a line of one of many files
+} // namespace
+
 ShareAsk ShareQuestion::build(ui::Ui& ui, bool shows)
 {
     if (state_ == State::Closed)
@@ -287,127 +392,203 @@ ShareAsk ShareQuestion::build(ui::Ui& ui, bool shows)
         since_ = ui.now();
         entered_ = false;
     }
-    const bool held = ui.now() - since_ < kHeldBack;
-    ui.canvas().box(ui.window(), ui::kInk.with(0.45f));
-    const float wide = 640.0f;
-    const float high = 300.0f;
-    const Box box{(ui.width() - wide) / 2.0f, (ui.height() - high) / 2.0f, wide, high};
-    ui.panel(box, 1.0f, 18.0f);
-    const float x = box.x + 40.0f;
-    const float inside = wide - 80.0f;
-    const bool track = file_.kind == data::MissionFileKind::Track;
-    const auto head = [&](std::string_view text)
-    { ui.label(x, box.y + 54.0f, text, 26.0f, Weight::Bold, 1.0f, Align::Left, inside); };
-    const auto line =
-        [&](float y, std::string_view text, float size = 17.0f, Weight weight = Weight::Regular, float opacity = 0.85f)
-    { ui.label(x, box.y + y, text, size, weight, opacity, Align::Left, inside); };
-    // Two beside each other, or one alone.
-    const auto button = [&](std::string_view name, int at, int of, std::string_view text, ButtonKind kind)
+    const size_t files = missions_ + recordings_;
+    float high = Page::kHigh;
+    if (state_ == State::Asked)
     {
-        ButtonLook look;
-        look.kind = held ? ButtonKind::Dim : kind;
-        look.size = 20.0f;
-        const float each = of == 1 ? inside : (inside - 16.0f) / 2.0f;
-        return ui.button(name, {x + static_cast<float>(at) * (each + 16.0f), box.bottom() - 84.0f, each, 60.0f}, text,
-                         look);
-    };
-    Words<200> words;
+        high += leftOut_.empty() ? 0.0f : kEachTold;
+        high += files > kToldOf ? kEachTold : 0.0f;
+    }
+    ui.canvas().box(ui.window(), ui::kInk.with(0.45f));
+    const Page page{ui,
+                    {(ui.width() - Page::kWide) / 2.0f, (ui.height() - high) / 2.0f, Page::kWide, high},
+                    first,
+                    ui.now() - since_ < kHeldBack};
+    ui.panel(page.box, 1.0f, 18.0f);
     switch (state_)
     {
     case State::Closed:
         break;
     case State::Asked:
-    {
-        if (first)
-        {
-            ui.focus("refuse"); // Enter pressed in haste keeps nothing
-        }
-        head(track ? "Keep this recording?" : "Keep this mission?");
-        words.add(from_.text()).add(kDot).add(address_.text());
-        line(86.0f, words.text());
-        line(128.0f, file_.title.text(), 22.0f, Weight::Strong, 1.0f);
-        words.clear();
-        words.add(track ? "Recording" : "Mission").add(kDot).add(file_.name.text()).add(kDot);
-        words.add(fileSize(file_.size).text());
-        line(154.0f, words.text(), 15.0f, Weight::Regular, 0.75f);
-        line(184.0f, "It goes among your own files. Nothing of yours is written over.", 15.0f, Weight::Regular, 0.75f);
-        const bool yes = button("keep-shared", 1, 2, "KEEP IT", ButtonKind::Go);
-        const bool no = button("refuse", 0, 2, "NO", ButtonKind::On);
-        if ((ui.back() || no) && !held)
-        {
-            return ShareAsk::Refuse;
-        }
-        return yes ? ShareAsk::Keep : ShareAsk::Nothing;
-    }
+        return files > 1 ? askedMany(page) : askedOne(page);
     case State::Going:
-    {
-        if (first)
-        {
-            ui.focus("stop-shared");
-        }
-        words.add("Getting it from ").add(from_.text()).add("\u2026");
-        head(words.text());
-        line(128.0f, file_.title.text(), 22.0f, Weight::Strong, 1.0f);
-        words.clear();
-        words.number(percent_).add(" % of ").add(fileSize(file_.size).text());
-        line(154.0f, words.text());
-        const bool stop = button("stop-shared", 0, 1, "STOP", ButtonKind::Plain);
-        return (ui.back() || stop) && !held ? ShareAsk::Stop : ShareAsk::Nothing;
-    }
+        return goingOn(page);
     case State::Ended:
-    {
-        const bool kept = end_ == ShareEnd::Kept;
-        if (first)
-        {
-            ui.focus(kept && shows ? "show-shared" : "close-shared");
-        }
-        head(kept ? "It is yours" : track ? "The recording was not kept" : "The mission was not kept");
-        if (kept)
-        {
-            line(100.0f, file_.title.text(), 22.0f, Weight::Strong, 1.0f);
-            words.add(track ? "Among your recordings as " : "Among your missions as ");
-            words.add(path_.text().substr(path_.text().rfind('/') + 1));
-            line(126.0f, words.text());
-        }
-        else
-        {
-            switch (end_)
-            {
-            case ShareEnd::NotSound:
-                words.add("What came is no ")
-                    .add(kindName(file_.kind))
-                    .add(track ? " that can be played." : " that can be flown.");
-                break;
-            case ShareEnd::NotWritten:
-                words.add("It cannot be written. Is there room for it?");
-                break;
-            case ShareEnd::Broken:
-                words.add("It did not arrive whole.");
-                break;
-            case ShareEnd::GivenUp:
-                words.add(from_.text()).add(" cancelled it.");
-                break;
-            case ShareEnd::NoAnswer:
-                words.add("The question waited too long for an answer.");
-                break;
-            default:
-                words.add(from_.text()).add(" does not answer any more.");
-                break;
-            }
-            line(100.0f, words.text());
-            line(126.0f, "Nothing was written.");
-        }
-        const bool two = kept && shows;
-        const bool close = button("close-shared", two ? 1 : 0, two ? 2 : 1, "OK", ButtonKind::On);
-        const bool show = two && button("show-shared", 0, 2, "SHOW IT", ButtonKind::Go);
-        if ((ui.back() || close) && !held)
-        {
-            return ShareAsk::Close;
-        }
-        return show ? ShareAsk::Show : ShareAsk::Nothing;
-    }
+        return files > 1 ? endedMany(page, shows) : endedOne(page, shows);
+    case State::Had:
+        return had(page, shows);
     }
     return ShareAsk::Nothing;
+}
+
+ShareAsk ShareQuestion::askedOne(const Page& page)
+{
+    page.head(file_.kind == data::MissionFileKind::Track ? "Keep this recording?" : "Keep this mission?");
+    Words<200> words;
+    words.add(from_.text());
+    if (!address_.empty())
+    {
+        words.add(kDot).add(address_.text());
+    }
+    page.line(86.0f, words.text());
+    page.line(128.0f, file_.title.text(), 22.0f, Weight::Strong, 1.0f);
+    page.small(154.0f, aboutFile(file_).text());
+    page.small(184.0f, "It goes among your own files. Nothing of yours is written over.");
+    page.small(208.0f, leftOut_.text());
+    return answer(page, "KEEP IT");
+}
+
+ShareAsk ShareQuestion::askedMany(const Page& page)
+{
+    const size_t files = missions_ + recordings_;
+    Words<200> words;
+    words.add("Keep these ").number(static_cast<uint32_t>(files)).add(" files?");
+    page.head(words.text());
+    words.clear();
+    words.add(howMany(missions_, recordings_).text()).add(kDot).add(from_.text());
+    page.line(86.0f, words.text());
+    float y = 118.0f;
+    for (size_t i = 0; i < files && i < told_.size(); ++i, y += kEachTold)
+    {
+        Words<700> one;
+        one.add(told_[i].title.text()).add(kDot).add(told_[i].name.text());
+        one.add(kDot).add(fileSize(told_[i].size).text());
+        page.line(y, one.text(), 16.0f, Weight::Strong, 1.0f);
+    }
+    if (files > told_.size())
+    {
+        words.clear();
+        words.add("and ").number(static_cast<uint32_t>(files - told_.size())).add(" more");
+        page.line(y, words.text(), 16.0f);
+        y += kEachTold;
+    }
+    y += files > 2 ? 4.0f : kEachTold + 4.0f;
+    page.small(y, "They go among your own files. Nothing of yours is written over.");
+    page.small(y + kEachTold, leftOut_.text());
+    return answer(page, "KEEP THEM");
+}
+
+ShareAsk ShareQuestion::answer(const Page& page, std::string_view yes)
+{
+    if (page.first)
+    {
+        page.ui.focus("refuse"); // Enter pressed in haste keeps nothing
+    }
+    const bool kept = page.button("keep-shared", 1, 2, yes, ButtonKind::Go);
+    const bool no = page.button("refuse", 0, 2, "NO", ButtonKind::On);
+    if ((page.ui.back() || no) && !page.held)
+    {
+        return ShareAsk::Refuse;
+    }
+    return kept ? ShareAsk::Keep : ShareAsk::Nothing;
+}
+
+ShareAsk ShareQuestion::goingOn(const Page& page)
+{
+    if (page.first)
+    {
+        page.ui.focus("stop-shared");
+    }
+    Words<200> words;
+    words.add("Getting it from ").add(from_.text()).add("\u2026");
+    page.head(words.text());
+    page.line(128.0f, file_.title.text(), 22.0f, Weight::Strong, 1.0f);
+    words.clear();
+    words.number(percent_).add(" % of ").add(fileSize(file_.size).text());
+    page.line(154.0f, words.text());
+    const bool stop = page.button("stop-shared", 0, 1, "STOP", ButtonKind::Plain);
+    return (page.ui.back() || stop) && !page.held ? ShareAsk::Stop : ShareAsk::Nothing;
+}
+
+ShareAsk ShareQuestion::endedOne(const Page& page, bool shows)
+{
+    const bool track = file_.kind == data::MissionFileKind::Track;
+    Words<200> words;
+    if (end_ == ShareEnd::Kept)
+    {
+        page.head("It is yours");
+        page.line(100.0f, file_.title.text(), 22.0f, Weight::Strong, 1.0f);
+        words.add(track ? "Among your recordings as " : "Among your missions as ");
+        words.add(path_.text().substr(path_.text().rfind('/') + 1));
+        page.line(126.0f, words.text());
+        return read(page, shows, "SHOW IT");
+    }
+    page.head(track ? "The recording was not kept" : "The mission was not kept");
+    switch (end_)
+    {
+    case ShareEnd::NotSound:
+        words.add("What came is no ")
+            .add(kindName(file_.kind))
+            .add(track ? " that can be played." : " that can be flown.");
+        break;
+    case ShareEnd::NotWritten:
+        words.add("It cannot be written. Is there room for it?");
+        break;
+    case ShareEnd::Broken:
+        words.add("It did not arrive whole.");
+        break;
+    case ShareEnd::GivenUp:
+        words.add(from_.text()).add(" cancelled it.");
+        break;
+    case ShareEnd::NoAnswer:
+        words.add("The question waited too long for an answer.");
+        break;
+    default:
+        words.add(from_.text()).add(" does not answer any more.");
+        break;
+    }
+    page.line(100.0f, words.text());
+    page.line(126.0f, "Nothing was written.");
+    return read(page, false, {});
+}
+
+ShareAsk ShareQuestion::endedMany(const Page& page, bool shows)
+{
+    const size_t files = missions_ + recordings_;
+    Words<200> words;
+    page.head(end_ == ShareEnd::Kept ? "They are yours" : "The files were not kept");
+    if (written_ == files)
+    {
+        words.add(howMany(missions_, recordings_).text()).add(", now among your own.");
+        page.line(100.0f, words.text());
+    }
+    else
+    {
+        words.number(static_cast<uint32_t>(written_)).add(" of ").number(static_cast<uint32_t>(files));
+        words.add(" are among your own files. The others cannot be written.");
+        page.line(100.0f, written_ != 0 ? words.text() : "They cannot be written. Nothing was.");
+        page.line(126.0f, "Is there room for them?");
+    }
+    return read(page, end_ == ShareEnd::Kept && shows, "SHOW THEM");
+}
+
+ShareAsk ShareQuestion::had(const Page& page, bool shows)
+{
+    const bool track = file_.kind == data::MissionFileKind::Track;
+    page.head(track ? "You have this recording already" : "You have this mission already");
+    page.line(100.0f, file_.title.text(), 22.0f, Weight::Strong, 1.0f);
+    Words<MissionEntry::kMaxPath + 40> words;
+    words.add(place_ == MissionPlace::Game ? "In the game\u2019s folder as " : "Among your own files as ");
+    words.add(path_.text());
+    page.line(126.0f, words.text());
+    page.small(152.0f, "It is the same to the last byte, so nothing was written.");
+    return read(page, shows, "SHOW IT");
+}
+
+// What came of it was read, or is shown in its list.
+ShareAsk ShareQuestion::read(const Page& page, bool shows, std::string_view show)
+{
+    if (page.first)
+    {
+        page.ui.focus(shows ? "show-shared" : "close-shared");
+    }
+    const bool close = page.button("close-shared", shows ? 1 : 0, shows ? 2 : 1, "OK", ButtonKind::On);
+    const bool shown = shows && page.button("show-shared", 0, 2, show, ButtonKind::Go);
+    if ((page.ui.back() || close) && !page.held)
+    {
+        return ShareAsk::Close;
+    }
+    return shown ? ShareAsk::Show : ShareAsk::Nothing;
 }
 
 } // namespace reborn::menu

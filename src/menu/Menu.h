@@ -201,6 +201,11 @@ public:
     {
         return share_;
     }
+    // A message is shown and not read yet.
+    bool telling() const
+    {
+        return telling_;
+    }
     // The question about a file that comes, over any page; under a message until that is read.
     ShareQuestion& shareQuestion()
     {
@@ -287,8 +292,8 @@ private:
     MenuAction encyclopediaPage(ui::Ui& ui);
     MenuAction sharePage(ui::Ui& ui);
     MenuAction shareQuestion(ui::Ui& ui);
-    // The player's own file in its list, whatever that showed.
-    void showOwn(std::string_view path);
+    // A file in its list, whatever that showed.
+    void showFile(MissionPlace place, std::string_view path);
     // The message or the question; the action when it is answered so.
     MenuAction message(ui::Ui& ui);
     void askToDelete(size_t entry);

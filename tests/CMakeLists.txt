@@ -884,7 +884,9 @@ if(REBORN_BUILD_APP)
     # The missions' folders found and read for the menu's list (menu.md).
     gl/MissionFoldersTests.cpp ${PROJECT_SOURCE_DIR}/src/app/MissionFolders.cpp
     # A file that came from another device kept among the player's (sharing.md "What is kept").
-    gl/KeptFilesTests.cpp ${PROJECT_SOURCE_DIR}/src/app/KeptFiles.cpp)
+    gl/KeptFilesTests.cpp ${PROJECT_SOURCE_DIR}/src/app/KeptFiles.cpp
+    # A file the system gave, and the menu's question about it (sharing.md "Received as a file").
+    gl/GivenFilesTests.cpp ${PROJECT_SOURCE_DIR}/src/app/ReceivedFiles.cpp)
   if(REBORN_GAME_DIR)
     set_source_files_properties(gl/MissionFoldersTests.cpp gl/MapObjectsTests.cpp gl/ModelPictureTests.cpp PROPERTIES
       COMPILE_DEFINITIONS "REBORN_GAME_DIR_STRING=\"${REBORN_GAME_DIR}\"")
@@ -1080,6 +1082,13 @@ if(REBORN_BUILD_APP)
         set_tests_properties(app-window-share-${part} PROPERTIES TIMEOUT 200)
       endforeach()
     endif()
+    # Files dropped onto the menu's window and opened with the program: kept, flown and played; what is not kept.
+    foreach(part IN ITEMS kept refused)
+      add_test(NAME app-window-received-${part} COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:reborn>
+        "-DGAME=${REBORN_GAME_DIR}" -DOUT=${CMAKE_CURRENT_BINARY_DIR}/received-${part} -DMISSION=T_FREEF.MIS
+        -DPART=${part} -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/ReceivedFlights.cmake)
+      set_tests_properties(app-window-received-${part} PROPERTIES TIMEOUT 200)
+    endforeach()
     add_test(NAME app-view-unknown COMMAND reborn --game ${REBORN_GAME_DIR} --view nosuch.img --frames 0)
     set_tests_properties(app-view-unknown PROPERTIES
       PASS_REGULAR_EXPRESSION "nosuch\\.img: not a page of the viewer")
