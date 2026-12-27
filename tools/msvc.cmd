@@ -4,7 +4,8 @@ rem Ninja that come with Visual Studio), e.g. from the repository's root:
 rem   tools\msvc.cmd cmake --preset windows-msvc-x64
 rem   tools\msvc.cmd cmake --build --preset windows-msvc-x64-debug
 rem   tools\msvc.cmd ctest --preset windows-msvc-x64-debug
-rem Ends with the command's exit code. With REBORN_MSVC_ARCH=x86 (tools\msvc-x86.cmd) the x86 tools instead.
+rem Ends with the command's exit code. With REBORN_MSVC_ARCH=x86 (tools\msvc-x86.cmd) the x86 tools instead: the
+rem 64-bit compiler that makes 32-bit programs, as the 32-bit one runs out of memory (C1060) at the largest classes.
 setlocal
 set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
 if not exist "%VSWHERE%" (
@@ -20,7 +21,7 @@ if not defined VS (
 rem vcvars64.bat runs vswhere.exe by name: its folder goes on the PATH first.
 for %%d in ("%VSWHERE%") do set "PATH=%%~dpd;%PATH%"
 set "VCVARS=vcvars64.bat"
-if /i "%REBORN_MSVC_ARCH%"=="x86" set "VCVARS=vcvars32.bat"
+if /i "%REBORN_MSVC_ARCH%"=="x86" set "VCVARS=vcvarsamd64_x86.bat"
 call "%VS%\VC\Auxiliary\Build\%VCVARS%" >nul
 if errorlevel 1 (
     echo msvc.cmd: %VCVARS% failed 1>&2

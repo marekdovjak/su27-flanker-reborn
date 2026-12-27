@@ -124,7 +124,9 @@ SDL3 (a few minutes).
 **x86**: `tools\msvc-x86.cmd` with the preset `windows-msvc-x86` (`build/windows-msvc-x86`) builds the portable
 libraries and their tests in 32 bits, without the app. Configured with `-DREBORN_GAME_DIR=<the game folder>` its
 tests also compare `core`'s fixed-point math with the original's own routines (`core.md` "Tests"); in Release,
-about 30 s.
+about 30 s. The compiler is the 64-bit one that makes 32-bit programs (`Hostx64\x86`): the 32-bit one runs out of
+memory (C1060) at the constructors of the largest classes (`DebriefingSummary`, `ModernObjects`). A build folder
+configured before 2026-12-27 keeps the old one: `cmake --fresh`, with the folders given again.
 
 Options: `REBORN_BUILD_APP` (default on: `platform`, the renderers, `app`, SDL3), `REBORN_BUILD_TESTS` (default on),
 `REBORN_BUILD_TOOLS` (default on: the desktop tools, `tools/trace-diff`, `tools/frame-diff`, `tools/frame-replay`,
