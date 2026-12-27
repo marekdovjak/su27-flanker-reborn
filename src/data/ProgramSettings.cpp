@@ -1070,7 +1070,8 @@ constexpr std::array<SettingLine, 39> kSettingLines = {{
     {"record", "\n# Each mission flown written as a track (*.TRK, as the original records one) into this folder's "
                "tracks:\n# on or off.\n"},
     {"sharing", "\n# Other devices of your home network may ask to give you a mission or a recording while the menu is "
-                "open:\n# on or off. You are asked each time, and nothing is kept without your yes.\n"},
+                "open:\n# on or off. You are asked each time, and nothing is kept without your yes. The system may ask "
+                "whether\n# the program may use the network.\n"},
     {"callsign", "\n# Your callsign, up to 10 letters (no diacritics); none: the one of the game's su27.ini.\n"},
     {"game", "\n# The folder of your own Su-27 Flanker SCE 1.5 (with FSIM.LBB and SU27.EXE), whole to the line's end; "
              "asked at\n# the start and kept here.\n"},

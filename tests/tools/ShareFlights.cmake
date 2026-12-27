@@ -10,6 +10,11 @@ file(REMOVE_RECURSE "${OUT}")
 set(alpha "${OUT}/alpha")
 set(bravo "${OUT}/bravo")
 file(MAKE_DIRECTORY "${alpha}/missions" "${alpha}/tracks" "${bravo}/missions")
+# Who is given a file has to let others find it. In `refused` ALPHA only gives, with the setting as it is by default: off.
+file(WRITE "${bravo}/reborn.ini" "sharing = on\n")
+if(PART STREQUAL "kept")
+  file(WRITE "${alpha}/reborn.ini" "sharing = on\n")
+endif()
 set(common --game "${GAME}" --hidden-window --sound off --frames 40)
 cmake_path(GET MISSION STEM name)
 # Each part in a network of its own, so that both can run at once.

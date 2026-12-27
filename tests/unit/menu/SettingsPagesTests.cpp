@@ -265,8 +265,9 @@ TEST_CASE("settings pages: the game")
     CHECK(p.choose);
     CHECK(p.tap("record") == "record,");
     CHECK(p.pages.settings().record);
+    CHECK_FALSE(p.pages.settings().sharing); // nobody's firewall asks at the first menu
     CHECK(p.tap("sharing") == "sharing,");
-    CHECK_FALSE(p.pages.settings().sharing);
+    CHECK(p.pages.settings().sharing);
     CHECK(p.tap("editor-map", 0.75f) == "editor-map,");
     CHECK_FALSE(p.pages.settings().mapPerspective);
     p.tap("callsign");

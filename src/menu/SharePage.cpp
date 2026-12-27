@@ -175,6 +175,8 @@ ShareAsk SharePage::devices(ui::Ui& ui, const Box& box, const Frame& frame)
         ui.label(box.x, middle + 20.0f,
                  "The other device has to be on the same network, with this game\u2019s menu open.", 15.0f,
                  Weight::Regular, 0.7f, Align::Left, box.w);
+        ui.label(box.x, middle + 40.0f, "There SETTINGS, GAME, \u201cTake shared missions\u201d has to be on.", 15.0f,
+                 Weight::Regular, 0.7f, Align::Left, box.w);
         return ShareAsk::Nothing;
     }
     const float top = box.y + 24.0f;

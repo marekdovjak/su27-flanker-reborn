@@ -49,23 +49,28 @@ size_t addresses(const Options& options, platform::NetAddress& at, std::span<std
 }
 } // namespace
 
-bool FileSharing::open(const Options& options)
+bool FileSharing::open(const Options& options, bool listens)
 {
     platform::NetAddress at;
     socket_.ownCount = addresses(options, at, socket_.own);
     addressesAt_ = platform::milliseconds();
-    at.port = net::kSharingPort;
-    if (!socket_.socket.open(at))
+    at.port = listens ? net::kSharingPort : uint16_t{0}; // one that only looks for others needs no port of its own
+    bool opened = socket_.socket.open(at);
+    if (!opened && listens)
     {
         // Another program has it (a second one of these): this one can look for others, but is not found.
         const std::string reason = socket_.socket.error();
         at.port = 0;
-        if (!socket_.socket.open(at))
+        opened = socket_.socket.open(at);
+        if (opened)
         {
-            platform::log(("Nothing can be shared on the network: " + reason).c_str());
-            return false;
+            platform::log(("Other devices do not find this one to share with: " + reason).c_str());
         }
-        platform::log(("Other devices do not find this one to share with: " + reason).c_str());
+    }
+    if (!opened)
+    {
+        platform::log((std::string("Nothing can be shared on the network: ") + socket_.socket.error()).c_str());
+        return false;
     }
     device_ = device_ != 0 ? device_ : numberByChance();
     sharing_.begin(socket_, std::span(socket_.own).first(socket_.ownCount), device_);
@@ -131,7 +136,7 @@ bool FileSharing::look(const Turn& turn, const Options& options, menu::Menu& men
         {
             return changed;
         }
-        failed_ = !open(options);
+        failed_ = !open(options, turn.listens);
         changed = true;
         if (failed_)
         {

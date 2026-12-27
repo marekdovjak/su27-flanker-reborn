@@ -203,8 +203,9 @@ struct ProgramSettings
     bool record = false;
 
     // Other devices of the home network find this one while its menu is open, and may ask to give it a mission or a
-    // recording (sharing.md); giving one to them works without it.
-    bool sharing = true;
+    // recording (sharing.md); giving one to them works without it. Off: with it a system's firewall asks about the
+    // program at its first menu.
+    bool sharing = false;
 
     // The player's callsign (app.md "The callsign"), its bytes after it 0; empty: the game's su27.ini's.
     std::array<char, kCallsignSize> callsign{};
