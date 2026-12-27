@@ -117,6 +117,7 @@ None.
 | 2026-12-27 | **0.4.1, a small version** (Marek), without E6 and E5 (the soft detail, the render scale): he does not like their picture, so they stay on the local branch `modern/extras` until he has changed them. |
 | 2026-12-27 | **No glow around the night's lamps** (Marek does not like it): the modern picture's lamps small round points with the stars, by default, as they were before the glow. That the glow goes whole, with no setting of its own, is the orchestrator's choice; `night-lights` turns the points and the stars on and off (`render-modern.md` "The night's lights"). |
 | 2026-12-27 | **The finger's stick has a longer way** (Marek, on the tablet): its knob goes out of the ring, its middle to the ring itself, where the deflection is whole (before at 0.68 of the radius). Tried by him on the tablet: much better. The curve stays as the game has it (the deflection squared). |
+| 2026-12-27 | **The far hills not darker than the ground** (Marek's remark: from high up they are too dark in the modern picture, in the original not): the smooth look takes them over the original's far styles by its own metres (`render-modern.md` "The looks", a far hill's colour). No setting. |
 
 ## Waiting for Marek
 
