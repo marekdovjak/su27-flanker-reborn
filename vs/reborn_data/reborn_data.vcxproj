@@ -172,6 +172,8 @@
     <ClCompile Include="..\..\src\data\GameText.cpp" />
     <ClInclude Include="..\..\src\data\MissionSummary.h" />
     <ClCompile Include="..\..\src\data\MissionSummary.cpp" />
+    <ClInclude Include="..\..\src\data\SharedFile.h" />
+    <ClCompile Include="..\..\src\data\SharedFile.cpp" />
     <ClInclude Include="..\..\src\data\MissionWriter.h" />
     <ClCompile Include="..\..\src\data\MissionWriter.cpp" />
     <ClInclude Include="..\..\src\data\Debriefing.h" />

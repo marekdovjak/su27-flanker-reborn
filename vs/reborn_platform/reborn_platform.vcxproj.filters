@@ -33,6 +33,9 @@
     <ClCompile Include="..\..\src\platform\sdl\WindowsConsole.cpp">
       <Filter>src\platform\sdl</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\src\platform\sdl\WindowsShare.cpp">
+      <Filter>src\platform\sdl</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\src\platform\sdl\PosixConsole.cpp">
       <Filter>src\platform\sdl</Filter>
     </ClCompile>
@@ -40,6 +43,9 @@
       <Filter>src\platform\sdl</Filter>
     </ClCompile>
     <ClCompile Include="..\..\src\platform\sdl\AndroidFolder.cpp">
+      <Filter>src\platform\sdl</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\platform\sdl\AndroidShare.cpp">
       <Filter>src\platform\sdl</Filter>
     </ClCompile>
     <ClInclude Include="..\..\src\platform\sdl\CommandKeys.h">

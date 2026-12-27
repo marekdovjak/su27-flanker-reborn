@@ -82,9 +82,11 @@
     <ClCompile Include="..\..\src\platform\sdl\Main.cpp" />
     <ClCompile Include="..\..\src\platform\sdl\WindowsClipboard.cpp" />
     <ClCompile Include="..\..\src\platform\sdl\WindowsConsole.cpp" />
+    <ClCompile Include="..\..\src\platform\sdl\WindowsShare.cpp" />
     <ClCompile Include="..\..\src\platform\sdl\PosixConsole.cpp" />
     <ClCompile Include="..\..\src\platform\sdl\Dialogs.cpp" />
     <ClCompile Include="..\..\src\platform\sdl\AndroidFolder.cpp" />
+    <ClCompile Include="..\..\src\platform\sdl\AndroidShare.cpp" />
     <ClInclude Include="..\..\src\platform\sdl\CommandKeys.h" />
     <ClInclude Include="..\..\src\platform\sdl\TypedText.h" />
     <ClInclude Include="..\..\src\platform\sdl\TouchBar.h" />

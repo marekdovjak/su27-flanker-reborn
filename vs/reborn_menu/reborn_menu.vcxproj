@@ -140,6 +140,8 @@
     <ClCompile Include="..\..\src\menu\SettingsPages.cpp" />
     <ClInclude Include="..\..\src\menu\DebriefingPage.h" />
     <ClCompile Include="..\..\src\menu\DebriefingPage.cpp" />
+    <ClInclude Include="..\..\src\menu\SharePage.h" />
+    <ClCompile Include="..\..\src\menu\SharePage.cpp" />
     <ClInclude Include="..\..\src\menu\Encyclopedia.h" />
     <ClCompile Include="..\..\src\menu\Encyclopedia.cpp" />
     <ClInclude Include="..\..\src\menu\EncyclopediaPage.h" />

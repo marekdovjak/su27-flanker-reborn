@@ -30,6 +30,12 @@
     <ClCompile Include="..\..\src\menu\DebriefingPage.cpp">
       <Filter>src\menu</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\menu\SharePage.h">
+      <Filter>src\menu</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\menu\SharePage.cpp">
+      <Filter>src\menu</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\menu\Encyclopedia.h">
       <Filter>src\menu</Filter>
     </ClInclude>
