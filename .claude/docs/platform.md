@@ -108,15 +108,15 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
 - **The window's keyboard**: `FocusLost` when the window no longer has it (another window in front, minimised),
   `FocusGained` when it has it again. SDL lets go of the keys held when the window loses the keyboard: they come as
   keys let go.
-- **Android** (`app.md` "The settings"): `androidDevice()`, for the defaults of its weaker graphics cards alone.
 - **A device flown by touch** (`touch.md`): `touchDevice()` says whether the platform's own device is (iPadOS, iOS,
-  Android); `Window::displayScale()` gives a point's pixels, `Window::safeEdges()` what the system keeps at each edge
-  of the window, in pixels. On iOS the video starts with SDL's `SDL_HINT_IOS_HIDE_HOME_INDICATOR` at 2: the home
-  indicator is dimmed and the system's gestures from the edges wait for a second swipe. On Android the edges are what
-  the system names (its bars, its gestures' zones, the camera's cut-out) from Android 11 on; before it SDL tells
-  none, and the system itself keeps the window off the cut-out. At the top only a cut-out and a bar shown count
-  (`FlankerActivity`'s own surface): SDL adds the zone a hidden bar is pulled down from, where a tap works as anywhere,
-  and the top row would lie over the HUD's speed, heading and altitude on a phone.
+  Android), whose graphics begin lower too (`app.md` "The settings"); `Window::displayScale()` gives a point's pixels,
+  `Window::safeEdges()` what the system keeps at each edge of the window, in pixels. On iOS the video starts with
+  SDL's `SDL_HINT_IOS_HIDE_HOME_INDICATOR` at 2: the home indicator is dimmed and the system's gestures from the edges
+  wait for a second swipe. On Android the edges are what the system names (its bars, its gestures' zones, the camera's
+  cut-out) from Android 11 on; before it SDL tells none, and the system itself keeps the window off the cut-out. At
+  the top only a cut-out and a bar shown count (`FlankerActivity`'s own surface): SDL adds the zone a hidden bar is
+  pulled down from, where a tap works as anywhere, and the top row would lie over the HUD's speed, heading and
+  altitude on a phone.
 - **A keyboard connected to an Android device**: after its first key the system draws the view with its focus as chosen,
   a grey plate over the whole picture; `FlankerActivity` switches that off for SDL's views (Android 8 on).
 - **Android's "back"** (its button or the swipe from an edge) comes as a key, `Key::Back`, with the scan code 0, so it is

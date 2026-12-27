@@ -14,8 +14,8 @@ namespace reborn::app
 {
 
 // The settings a new player of this device has, the only place that knows them: what reborn.ini's comments say, what
-// a setting it does not set takes, the menu's "back to the defaults". Android begins at the level Medium, whose
-// graphics cards the level High is too much for (.claude/docs/verification.md "Performance").
+// a setting it does not set takes, the menu's "back to the defaults". A tablet and a phone begin at the level Medium:
+// High is too much for some of their graphics cards (.claude/docs/app.md "The settings").
 data::ProgramSettings deviceDefaults();
 
 // The settings of the user's folder alone, as the file has them: what a page of settings shows and changes. The file

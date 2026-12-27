@@ -1766,7 +1766,7 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
   | 2 | 4 | 2 | 54 | 11.4 ms |
   | 2 | 2 | 4 | 37 | 14 ms |
   | 2 | 2 | 2 | 60 | 8.3 ms |
-  | 2 | 8 | 0 (Medium, Android's defaults) | 60 | 7.9 ms |
+  | 2 | 8 | 0 (Medium, a tablet's defaults) | 60 | 7.9 ms |
 
   Over 18 s of the same track, with the densest part of the town, 2, 8, 0 holds 60 with no refresh missed; 3, 8, 0 has
   56 (12.1 ms). A new player's start there (a user's folder with no `reborn.ini`) takes Medium by itself and holds the

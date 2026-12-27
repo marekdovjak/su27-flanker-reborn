@@ -224,7 +224,7 @@ struct ProgramSettings
 enum class GraphicsLevel : uint8_t
 {
     Low,
-    Medium, // the default on Android
+    Medium, // the default on a tablet and a phone
     High,   // the default elsewhere: ProgramSettings{}
     Own,    // other numbers, the player's
 };

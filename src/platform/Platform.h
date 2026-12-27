@@ -137,9 +137,6 @@ GlContext nativeContext();
 // Whether this platform's own device is flown by fingers: the iPad and the iPhone (and Android's).
 bool touchDevice();
 
-// Android's tablets and phones: of the devices this program knows, those whose graphics cards may be weak.
-bool androidDevice();
-
 // What the system keeps for itself at the window's edges (the home indicator, the camera's notch), in pixels.
 struct WindowEdges
 {

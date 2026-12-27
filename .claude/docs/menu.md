@@ -183,7 +183,7 @@ that cannot be written says why.
   | Level | Ground | Objects | Detail | Smooth edges | The default |
   |---|---|---|---|---|---|
   | low | 64 | 1 | 8 | off | |
-  | medium | 64 | 2 | 8 | off | on Android |
+  | medium | 64 | 2 | 8 | off | on a tablet and a phone (Android, the iPad, the iPhone) |
   | high | 64 | 8 | 8 | 4x | elsewhere |
 
   They follow what a tablet's measurement showed (`verification.md` "Performance"): the reach of the objects and the

@@ -97,7 +97,7 @@ TEST_CASE("settings: a missing file made, several settings at once, a name that 
 TEST_CASE("settings: a weaker device's defaults, for a new player alone")
 {
     const data::ProgramSettings weaker = data::settingsAtLevel(data::GraphicsLevel::Medium);
-    CHECK(app::deviceDefaults() == (reborn::platform::androidDevice() ? weaker : data::ProgramSettings{}));
+    CHECK(app::deviceDefaults() == (reborn::platform::touchDevice() ? weaker : data::ProgramSettings{}));
 
     // A fresh start: Medium, and the file says so; Medium chosen there writes nothing.
     User user;
