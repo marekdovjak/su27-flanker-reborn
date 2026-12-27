@@ -49,7 +49,7 @@ public:
     bool takeKept();
 
 private:
-    bool open(const Options& options);
+    bool open(const Options& options, bool listens);
     void close();
     void send(const menu::Menu& menu);
     void giveDevices(menu::Menu& menu) const;

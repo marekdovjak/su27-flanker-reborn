@@ -51,9 +51,10 @@ without its folders, with its mission's title.
 A device can be found while its menu is open (`FileSharing::look`). In a flight, in the mission editor and after the
 program ended its socket is closed, so nobody is found or asked there; who was in the middle of a sharing with it is told. The same
 holds with the setting `sharing` off (`app.md` "The settings"), but for the page SHARE: a file can be given from there,
-which needs a socket too. It is a setting because a system's firewall may ask about the program as soon as the menu is
-open, and because not everybody wants to be asked. A script's menu (`--menu-script`) takes part only with
-`--net-address`.
+by a socket at any free port that lives as long as the page. **Off by default** (Marek, 2026-12-27): with it on, a system's
+firewall may ask about the program as soon as the menu is open for the first time, and the home network is only the second
+way. So who wants to be given files at home turns on SETTINGS, GAME, "Take shared missions"; the page SHARE says so while
+it finds nobody. A script's menu (`--menu-script`) is found only with `--net-address`.
 
 The socket is opened anew when the window was not seen for a while (a phone takes it from a program in the background)
 and when the device's own addresses are others (another Wi-Fi).

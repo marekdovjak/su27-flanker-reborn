@@ -121,6 +121,7 @@ None.
 | 2026-12-27 | **On a weaker device no antialiasing and more detail; the graphics settings in the menu** (Marek, after the game ran on his Android tablet and stuttered with a fast PC's defaults). So Android begins at the level Medium (64, 2, 8, no antialiasing; Low 64, 1, 8, by the measurement), the menu's page GRAPHICS has each of them by itself and PICTURE one level for all (`menu.md` "The settings"). The iPad and the iPhone begin at Medium too (Marek, the same day): his own are smooth at High, an older one may not be; none has been measured. |
 | 2026-12-27 | **Sharing missions and recordings as proposed** (Marek): one button SHARE at a mission and at a recording, the same everywhere; first at home to a device found on the network, which is asked before anything is kept, then the system's own sharing, then a file dropped or opened (`roadmap-plan.md` "Later"). Never the game's own files, never over a file of the same name. |
 | 2026-12-27 | **The system's own sharing is the main way** (Marek, after the way at home was built): SHARE offers the system's window first (AirDrop, mail, messages, a device near by), the devices of the home network second (`sharing-plan.md` "Part 2"). |
+| 2026-12-27 | **The home network's sharing off by default** (Marek): this device is not found and its menu opens no port until the player turns on "Take shared missions", so Windows asks nobody about the network at the first menu (`sharing.md` "What a device tells of itself"). |
 
 ## Waiting for Marek
 
