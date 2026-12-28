@@ -48,11 +48,12 @@ public:
 
     // The menu's page drawn (ui's shapes) for ShowPage. `memory`: pagePainterBytes of it, the caller's as long as this
     // is open, taken at the first page. EFalse with what failed in `failed`.
-    TBool DrawPage(TAny* memory, const void* shapes, unsigned count, const char*& failed);
+    TBool DrawPage(TAny* memory, const void* shapes, unsigned count, const PagePicture* picture, const char*& failed);
     // The page drawn last, turned, shown. EFalse: the chip lost it.
     TBool ShowPage(Turn turn);
 
 private:
+    void Between(const PagePicture& picture);
     TBool OpenPage(TAny* memory, const char*& failed);
     void OwnState();
     TBool MakeSurface(RWindow& window);
@@ -67,7 +68,8 @@ private:
     GLuint layerProgram_ = 0;
     GLuint textures_[3] = {}; // the picture, its palette, the controls' layer
     GLuint pageProgram_ = 0;
-    GLuint page_ = 0; // the menu's page: a texture and what draws into it
+    GLuint between_ = 0; // the picture between a page's shapes
+    GLuint page_ = 0;    // the menu's page: a texture and what draws into it
     GLuint pageTarget_ = 0;
     TAny* painter_ = nullptr; // render/ui's, in the caller's memory
     char pageFailed_[160] = {};

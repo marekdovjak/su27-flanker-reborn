@@ -297,6 +297,10 @@ WorldDrawResult WorldDraw::draw(const WorldView& view, Painter& painter)
         {
             drawTerrain();
         }
+        else if (view.objectsAlone)
+        {
+            drawObjects(false);
+        }
         else
         {
             drawObjects(false);
@@ -623,10 +627,10 @@ void WorldDraw::drawTerrain()
     {
         // The radar screen's map: the tiles around the centre its drawing gave, the focus the way to it from the eye.
         const Vector3i& centre = view_->radarCentre;
-        focus_ = low16(x86::sar(fixed::approxLength3(x86::sub(centre.x, c.pose.position.x),
-                                                     x86::sub(centre.y, c.pose.position.y),
-                                                     x86::sub(centre.z, c.pose.position.z)),
-                                8));
+        focus_ = low16(
+            x86::sar(fixed::approxLength3(x86::sub(centre.x, c.pose.position.x), x86::sub(centre.y, c.pose.position.y),
+                                          x86::sub(centre.z, c.pose.position.z)),
+                     8));
         blockZ_ = static_cast<uint16_t>(x86::sar(centre.z, 17) & 0xFFF0);
         blockX_ = static_cast<uint16_t>(x86::sar(centre.x, 17) & 0xFFF0);
     }

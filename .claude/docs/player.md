@@ -28,6 +28,7 @@ the window server's ways and the budgets (`architecture.md` "A window with EGL a
   (EGL, OpenGL ES 2.0).
 - `tools/symbian/player/PlayerMenu.cpp` — the menu: its input, the files found and read, the flights from it.
 - `tools/symbian/player/PlayerFlight.h` — a flight as the menu asks for it, and what it leaves for the pages after it.
+- `tools/symbian/player/ModelBook.h`/`.cpp` — the encyclopedia's files read and its model drawn by classic flat.
 - `tools/symbian/player/PagePainter.cpp` — a page drawn by `render/ui`; `tools/symbian/player/GlFunctions.cpp` — the
   OpenGL functions given to the GL layer (`render-gl.md` "The loader").
 - `tools/symbian/player/PlayerRun.cpp` — the portable part: the line read, the flight run and paced, each picture
@@ -98,12 +99,24 @@ has none of its own to show; `player.keyboard=` in the log is what the phone say
 - **The files**: the game's folder and `User\missions`, `User\tracks` (`architecture.md` "Data"), the list and its order
   the desktop's (`menu.md` "The list of missions"). Their lines are read a part at a time between two looks at the
   fingers. The mission flown last is kept in `User\last-mission.txt` as on the desktop.
-- **The input**: the first finger is the pointer, others are not looked at. The keyboard's arrows move, Enter and Space
+- **The input**: the first finger is the pointer; a second one is looked at only on the encyclopedia's model. The keyboard's arrows move, Enter and Space
   press, Backspace and Escape go back, letters go into the search.
 - **A flight** is flown as any other ("Flying"); a recording has the buttons to watch it (`touch.md`: the view, the
   pause, the menu with END FLIGHT). Escape, the right soft key and, for a recording, Backspace end the flight and not
   the program. Then the page after it with the debriefing. The debriefing's names of objects come from the original's editor
   (`Game\SU27.EXE`); without it they are numbers.
+- **The settings**: the mirrors and the side marks (classic flat's own, "PICTURE"), the flight recorded or not ("GAME");
+  the others do nothing here and are not shown (`menu.md` "The settings"). They are kept in `User\reborn.ini`, the
+  desktop's file (`app.md` "The settings"), its other lines left as they are.
+- **A flight recorded** goes to `User\tracks\<mission>-<n>.TRK` as it is written, the way a trace does, and is offered on
+  the page after the flight and in the recordings. A flight that writes a trace is not recorded.
+- **The encyclopedia** (`encyclopedia.md`): its files (the models, `TECH.DAT`, the names in `SU27.EXE`) lie in the
+  flight's memory while its page is open and are freed when it is left, so nothing else is read meanwhile. The modern
+  renderer is not on Symbian, so `ModelBook` draws the model by classic flat (`WorldView::objectsAlone`: the object over
+  nothing, no sky, no ground) with noon's colours and a light from the viewer's upper left, at the finest level of detail.
+  Its size is measured once from three looks far away: the kind's own radius in the game is what hits are looked for in,
+  and a model may be many times larger or smaller. The picture is drawn again only when it is turned, and lies between the page's
+  two layers (`PagePicture`), as on the desktop.
 - **The end**: QUIT, the red key, or the program sent to the background.
 
 ## Flying
@@ -192,7 +205,8 @@ point).
   drawn), `player.flying=yes` after the first picture, `player.input=` (the fingers, the most at once, the keys),
   `player.trace=`; of the menu `player.menu=yes` once its first page is shown, `player.keyboard=`, `player.files=` (how
   many are in the list), `player.lines_read=` (ms), `player.left=yes` (a flight ended by a key),
-  `player.debriefing=`; after each flight `player.flight_end=` with the heap's size and what of it is in use; at the
+  `player.debriefing=`, `player.recorded=` (the recording's file, or `failed`), `player.encyclopedia=` (its objects and
+  texts), `player.encyclopedia_read=` (ms); after each flight `player.flight_end=` with the heap's size and what of it is in use; at the
   program's end `player.thread=`, `player.exit=` (why), `player.end=ok`.
 
 ## Checking it
@@ -252,7 +266,9 @@ keys), `TouchLayerTests.cpp` (the layer against the shader's rule in floating po
 and, with the game, `PlayerFlightGameTests.cpp`: the player's portable part run on the desktop with a script of fingers
 (two at once) and keys as the window hands them over, a take-off and a flight by the keyboard, each trace replayed
 headless byte for byte; `PlayerMenuGameTests.cpp`: the menu used so, its list the desktop's of the same folder in the same
-order, ten flights that keep no memory, a recording watched and left.
+order, ten flights that keep no memory, a recording watched and left, the settings kept and a flight recorded, the
+encyclopedia opened, turned by one and two fingers and left, every object's model drawn from four sides, none empty,
+none cut.
 
 ### The fingers' test
 

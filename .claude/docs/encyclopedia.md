@@ -96,6 +96,8 @@ as they are: the finest level of detail, the parts as they stand at rest, no sha
   and buttons (`ModelShown::under`).
 - **Read** when the page is opened first, on a thread; the page says so meanwhile. A flight gives all of it back; the
   next look at the page reads it again.
+- **On Symbian** the model is drawn by classic flat in the same place, from the same side and by the same light:
+  `player.md` "The menu".
 - `SHPLIB.LBB` that cannot be read leaves the texts, with the reason in the model's place.
 
 ## Tests

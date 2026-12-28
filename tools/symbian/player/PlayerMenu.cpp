@@ -4,6 +4,7 @@
 // (PagePainter.cpp). What the desktop's window of the menu does (src/app/MenuWindow.cpp) without the C++ library's
 // heap: what stays lies in blocks taken once, everything else in the flight's memory, freed after each use. Built as
 // the portable libraries are (allow-list headers).
+#include "ModelBook.h"
 #include "PlayerBridge.h"
 #include "PlayerFlight.h"
 #include "PlayerKeys.h"
@@ -12,6 +13,7 @@
 #include "data/EditorTables.h"
 #include "data/GameText.h"
 #include "data/MissionSummary.h"
+#include "data/ProgramSettings.h"
 #include "menu/Menu.h"
 #include "menu/MissionList.h"
 #include "ui/Canvas.h"
@@ -46,6 +48,34 @@ constexpr uint32_t kIdle = 16;       // ms between two looks when nothing moves
 constexpr std::string_view kLastMissionName = "last-mission.txt";
 constexpr std::string_view kLastGame = "game: ";
 constexpr std::string_view kLastPlayer = "player: ";
+
+// The card's file names differ by more than their letters' case.
+bool sameFile(std::string_view a, std::string_view b)
+{
+    const auto lower = [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; };
+    if (a.size() != b.size())
+    {
+        return false;
+    }
+    for (size_t i = 0; i < a.size(); ++i)
+    {
+        if (lower(a[i]) != lower(b[i]))
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+float squareRoot(float v)
+{
+    float root = v > 1.0f ? v : 1.0f;
+    for (int i = 0; i < 24 && root * root > v; ++i)
+    {
+        root = (root + v / root) / 2.0f;
+    }
+    return root;
+}
 
 // The names of a folder, put in their order: in the flight's memory.
 struct Names
@@ -146,6 +176,10 @@ public:
         facts.settings.joystick = false;
         facts.settings.gameFolder = false;
         facts.settings.editor = false;
+        facts.settings.modern = false;
+        facts.settings.sound = false;
+        facts.settings.controls = false;
+        facts.settings.network = false;
         facts.editor = false;
         facts.network = false;
         facts.share = false;
@@ -155,6 +189,7 @@ public:
         area.width = static_cast<float>(kScreenWidth);
         area.height = static_cast<float>(kScreenHeight);
         menu_.setArea(ui_, area);
+        readSettings();
         return true;
     }
 
@@ -178,7 +213,7 @@ public:
                 return MenuEnding::Stopped;
             }
             readInputs();
-            dirty_ = readFiles() || dirty_;
+            dirty_ = (menu_.page() == MenuPage::Encyclopedia ? openBook() : closeBook() || readFiles()) || dirty_;
             if (action_.what == MenuAction::What::Nothing && (dirty_ || ui_.moving()))
             {
                 feed({});
@@ -192,6 +227,7 @@ public:
             {
                 screen_.sleep(screen_.context, kIdle);
             }
+            keepSettings();
             const MenuAction action = action_;
             action_ = {};
             switch (action.what)
@@ -239,7 +275,12 @@ private:
 
     bool draw()
     {
-        return screen_.page(screen_.context, canvas_.shapes().data(), static_cast<unsigned>(canvas_.shapes().size()));
+        const menu::ModelShown model = menu_.model();
+        PagePicture picture{};
+        const bool seen = book_ != nullptr && book_->draw(model, ui_, picture);
+        picture.under = static_cast<unsigned>(model.under);
+        return screen_.page(screen_.context, canvas_.shapes().data(), static_cast<unsigned>(canvas_.shapes().size()),
+                            seen ? &picture : nullptr);
     }
 
     uint64_t now()
@@ -299,17 +340,48 @@ private:
         switch (input.kind)
         {
         case Input::Kind::FingerDown:
-            if (finger_ >= 0) // one finger is the pointer; the others are not looked at
+            if (finger_ >= 0) // one finger is the pointer; another only turns the encyclopedia's model with it
+            {
+                if (second_ < 0 && !two_ && overModel(at_[0]) && overModel({made.x, made.y}))
+                {
+                    second_ = input.finger;
+                    two_ = true;
+                    at_[1] = {made.x, made.y};
+                    made = {};
+                    made.kind = Kind::Cancel;
+                    return made;
+                }
+                return std::nullopt;
+            }
+            if (two_)
             {
                 return std::nullopt;
             }
             finger_ = input.finger;
+            at_[0] = {made.x, made.y};
             made.kind = Kind::Down;
             return made;
         case Input::Kind::FingerMove:
+            if (two_)
+            {
+                turnByTwo(input.finger, {made.x, made.y});
+                return std::nullopt;
+            }
+            if (finger_ != input.finger)
+            {
+                return std::nullopt;
+            }
+            at_[0] = {made.x, made.y};
             made.kind = Kind::Move;
-            return finger_ == input.finger ? std::optional<ui::Input>(made) : std::nullopt;
+            return made;
         case Input::Kind::FingerUp:
+            if (two_) // the other one turns nothing alone and presses nothing
+            {
+                finger_ = finger_ == input.finger ? -1 : finger_;
+                second_ = second_ == input.finger ? -1 : second_;
+                two_ = finger_ >= 0 || second_ >= 0;
+                return std::nullopt;
+            }
             if (finger_ != input.finger)
             {
                 return std::nullopt;
@@ -322,7 +394,7 @@ private:
         case Input::Kind::KeyCharacter:
             return character(input);
         case Input::Kind::Lost:
-            finger_ = -1;
+            liftAll();
             made = {};
             made.kind = Kind::Cancel;
             return made;
@@ -331,6 +403,49 @@ private:
             break;
         }
         return std::nullopt;
+    }
+
+    void liftAll()
+    {
+        finger_ = -1;
+        second_ = -1;
+        two_ = false;
+    }
+
+    bool overModel(const std::array<float, 2>& at) const
+    {
+        const menu::ModelShown model = menu_.model();
+        float left = 0.0f;
+        float top = 0.0f;
+        float right = 0.0f;
+        float bottom = 0.0f;
+        ui_.toPixels(model.cut.x, model.cut.y, left, top);
+        ui_.toPixels(model.cut.right(), model.cut.bottom(), right, bottom);
+        return model.kind != 0 && at[0] >= left && at[0] < right && at[1] >= top && at[1] < bottom;
+    }
+
+    // Two fingers: their middle's way turns the model, their distance brings it nearer.
+    void turnByTwo(int finger, const std::array<float, 2>& to)
+    {
+        if (finger_ < 0 || second_ < 0 || (finger != finger_ && finger != second_))
+        {
+            return;
+        }
+        const auto apart = [this]
+        {
+            const float x = at_[1][0] - at_[0][0];
+            const float y = at_[1][1] - at_[0][1];
+            return squareRoot(x * x + y * y);
+        };
+        std::array<float, 2>& at = at_[finger == second_ ? 1 : 0];
+        const float before = apart();
+        const std::array<float, 2> way{(to[0] - at[0]) / 2.0f, (to[1] - at[1]) / 2.0f};
+        at = to;
+        constexpr float kClosest = 20.0f; // so near the distance says nothing
+        const float now = apart();
+        menu_.turnModel(way[0] / ui_.unit(), way[1] / ui_.unit(),
+                        (now > kClosest ? now : kClosest) / (before > kClosest ? before : kClosest));
+        dirty_ = true;
     }
 
     // A key by its scan code, as it goes down and while it is held.
@@ -459,6 +574,8 @@ private:
             menu_.choose(*entry); // at the start; later the line he left stays chosen
         }
         found_ = true;
+        menu_.setRecording(
+            recorded_.empty() ? Menu::kNone : list_.find(MissionPlace::Player, recorded_.text()).value_or(Menu::kNone));
         reading_ = true;
         readFrom_ = screen_.milliseconds(screen_.context);
     }
@@ -627,7 +744,155 @@ private:
         menu_.tell(title, text.text());
     }
 
+    // ---- the encyclopedia: what it is of lies in the flight's memory while its page is open, so nothing else is read
+
+    bool openBook()
+    {
+        if (bookOpen_)
+        {
+            return false;
+        }
+        if (!bookAsked_)
+        {
+            bookAsked_ = true; // the page that says so is drawn first
+            return true;
+        }
+        bookOpen_ = true;
+        const uint32_t from = screen_.milliseconds(screen_.context);
+        book_ = ModelBook::read(io_);
+        if (book_ == nullptr)
+        {
+            io_.release(io_.context);
+            menu_.setEncyclopedia(&noBook_, "There is no memory for the encyclopedia");
+            return true;
+        }
+        menu_.setEncyclopedia(&book_->encyclopedia(), book_->problem());
+        Path line;
+        line.add("player.encyclopedia_read=").number(screen_.milliseconds(screen_.context) - from).add(" ms");
+        bridge::log(io_, line.view());
+        return true;
+    }
+
+    bool closeBook()
+    {
+        if (bookAsked_)
+        {
+            bookAsked_ = false;
+            bookOpen_ = false;
+            book_ = nullptr;
+            menu_.setEncyclopedia(nullptr, {});
+            io_.release(io_.context);
+        }
+        return false;
+    }
+
+    // ---- the settings: the desktop's file (app.md "The settings"), of which the pages here show a few
+
+    std::span<char> text(size_t size)
+    {
+        void* const memory = io_.allocate(io_.context, static_cast<unsigned>(size));
+        return memory == nullptr ? std::span<char>() : std::span<char>(static_cast<char*>(memory), size);
+    }
+
+    // The file's text in the flight's memory, one of an earlier version brought up to date and a missing one made.
+    std::string_view settingsText()
+    {
+        const Path path = whole(MissionPlace::Player, data::kProgramSettingsName);
+        const data::ProgramSettings usual;
+        std::span<const uint8_t> bytes;
+        if (!bridge::readFile(io_, path.view(), bytes))
+        {
+            const std::span<char> made = text(data::kMaxProgramSettingsText);
+            const std::string_view all(made.data(), data::writeProgramSettings(usual, usual, made));
+            if (!write(path, all))
+            {
+                bridge::log(io_, "The settings cannot be written");
+            }
+            return all;
+        }
+        const std::string_view all(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+        if (data::programSettingsVersion(all) >= data::kProgramSettingsVersion)
+        {
+            return all;
+        }
+        const std::span<char> made = text(bytes.size() * 2 + data::kMaxProgramSettingsText);
+        size_t changed = 0;
+        const size_t length = data::upgradeProgramSettings(all, usual, made, changed);
+        if (length == 0 || !write(path, {made.data(), length}))
+        {
+            bridge::log(io_, "The settings cannot be updated");
+            return all;
+        }
+        return {made.data(), length};
+    }
+
+    void readSettings()
+    {
+        data::ProgramSettings settings;
+        std::array<data::ProgramSettingsProblem, 8> problems{};
+        const size_t count = data::readProgramSettings(settingsText(), settings, problems);
+        for (size_t i = 0; i < count && i < problems.size(); ++i)
+        {
+            Path line;
+            line.add(data::kProgramSettingsName).add(", line ").number(problems[i].line).add(": ");
+            line.add(problems[i].reason).add("; the default kept");
+            bridge::log(io_, line.view());
+        }
+        io_.release(io_.context);
+        menu_.settings().setSettings(settings);
+    }
+
+    // What was changed on the pages, each setting by its line of the file.
+    void keepSettings()
+    {
+        const std::span<const std::string_view> names = menu_.settings().takeChanged();
+        if (names.empty())
+        {
+            return;
+        }
+        std::string_view all = settingsText();
+        for (const std::string_view name : names)
+        {
+            const std::span<char> made = text(all.size() * 4 + data::kMaxSettingLine);
+            const size_t length =
+                data::setProgramSettingLine(all, menu_.settings().settings(), data::ProgramSettings{}, name, made);
+            all = length == 0 ? all : std::string_view(made.data(), length);
+        }
+        if (!write(whole(MissionPlace::Player, data::kProgramSettingsName), all))
+        {
+            tellReason("The settings were not kept", data::kProgramSettingsName);
+        }
+        io_.release(io_.context);
+    }
+
     // ---- the flights
+
+    // The flight's recording: tracks/<the mission's name>-<number>.TRK, the first number free (as the desktop's).
+    void nameRecording(std::string_view mission)
+    {
+        mission = mission.substr(mission.find_last_of('/') + 1); // (none: npos + 1 is 0)
+        mission = mission.substr(0, mission.find_last_of('.'));
+        const Path folder = whole(MissionPlace::Player, "tracks");
+        Names names(io_);
+        io_.listFolder(io_.context, folder.view().data(), static_cast<unsigned>(folder.length), &names,
+                       [](void* user, const char* name, unsigned length, bool isFolder)
+                       { static_cast<Names*>(user)->add({name, length}, isFolder); });
+        for (uint32_t number = 1; recorded_.empty() && number < 100000; ++number)
+        {
+            Path file;
+            file.add(mission).add("-").number(number).add(".TRK");
+            bool is = false;
+            for (const Names::Name* name = names.first; name != nullptr && !is; name = name->next)
+            {
+                is = sameFile(name->text, file.view());
+            }
+            if (!is)
+            {
+                recorded_.add("tracks/").add(file.view());
+            }
+        }
+        io_.release(io_.context);
+    }
 
     // The entry flown or played, then the page after it; false when the program is ending.
     bool flyEntry(size_t index)
@@ -652,6 +917,22 @@ private:
         order.file = file.view();
         order.plays = track;
         order.notes = &flown_->notes;
+        const data::ProgramSettings& settings = menu_.settings().settings();
+        order.mirrors = settings.mirrors == data::MirrorsSetting::Off    ? sim::MirrorsUse::Off
+                        : settings.mirrors == data::MirrorsSetting::Game ? sim::MirrorsUse::Game
+                                                                         : sim::MirrorsUse::On;
+        order.sideColours = settings.sideMarks == data::SideMarksSetting::Colours;
+        Path record;
+        if (!track)
+        {
+            recorded_.clear();
+        }
+        if (!track && settings.record && nextTrace_.empty())
+        {
+            nameRecording(entry.path());
+            record = whole(MissionPlace::Player, recorded_.text());
+            order.record = record.view();
+        }
         Path trace;
         if (!nextTrace_.empty() && !track)
         {
@@ -693,7 +974,7 @@ private:
                 menu_.openAfterPlayed();
             }
         }
-        finger_ = -1;
+        liftAll();
         screen_.hands(screen_.context, Hands::Menu);
         findFiles();
         return true;
@@ -756,6 +1037,10 @@ private:
     ui::Ui ui_{canvas_};
     Menu menu_{list_, menu::MenuFacts{}};
     std::array<char, data::kMaxBriefingText> briefing_{};
+    ModelBook* book_ = nullptr; // the encyclopedia's, while its page is open
+    menu::Encyclopedia noBook_;
+    bool bookAsked_ = false;
+    bool bookOpen_ = false;
     menu::FlownFlight* flown_ = nullptr; // the last one, for its debriefing
     bool namesRead_ = false;
     bool dirty_ = true;
@@ -764,9 +1049,13 @@ private:
     uint32_t readFrom_ = 0;
     MissionPlace lastPlace_ = MissionPlace::Game;
     Words<menu::MissionEntry::kMaxPath> last_;
-    std::string_view nextTrace_; // of the next mission flown
+    Words<menu::MissionEntry::kMaxPath> recorded_; // the mission flown last as a recording, in the player's folder
+    std::string_view nextTrace_;                   // of the next mission flown
     MenuAction action_;
-    int finger_ = -1; // the pointer
+    int finger_ = -1;                          // the pointer
+    int second_ = -1;                          // with it on the encyclopedia's model
+    bool two_ = false;                         // the two turn it, until both are lifted
+    std::array<std::array<float, 2>, 2> at_{}; // where they are
     std::array<char, 4> letter_{};
     uint64_t time_ = 0;
     uint32_t lastTime_ = 0;

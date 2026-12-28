@@ -501,6 +501,9 @@
     <ClCompile Include="..\..\tools\symbian\player\PlayerMenu.cpp">
       <Filter>tools\symbian\player</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\tools\symbian\player\ModelBook.cpp">
+      <Filter>tools\symbian\player</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\tools\symbian\player\PlayerControls.cpp">
       <Filter>tools\symbian\player</Filter>
     </ClCompile>

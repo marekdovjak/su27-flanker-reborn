@@ -6,6 +6,7 @@
 #include "PlayerBridge.h"
 
 #include "data/FlightNotes.h"
+#include "sim/HeadlessFlight.h"
 
 #include <cstdint>
 #include <span>
@@ -16,9 +17,13 @@ namespace reborn::player
 
 struct FlightOrder
 {
-    std::string_view file;              // the mission's or the recording's, its whole path
-    bool plays = false;                 // a recording
-    std::string_view trace;             // the flight's trace, its whole path; empty: none
+    std::string_view file;   // the mission's or the recording's, its whole path
+    bool plays = false;      // a recording
+    std::string_view trace;  // the flight's trace, its whole path; empty: none
+    std::string_view record; // the mission flown written as a recording, its whole path; empty: not, and
+                             // not beside a trace (the phone writes one file as the flight goes)
+    sim::MirrorsUse mirrors = sim::MirrorsUse::Game;
+    bool sideColours = false;           // the sides' markings in colours
     data::FlightNotes* notes = nullptr; // what the debriefing's page needs beside the file
 };
 

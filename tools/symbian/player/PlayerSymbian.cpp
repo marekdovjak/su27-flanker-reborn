@@ -87,6 +87,7 @@ struct Shared
     // The menu's page (its shapes in the flight thread's heap, which waits for `pageDone` until they are drawn).
     const void* page = nullptr;
     TUint pageShapes = 0;
+    const reborn::player::PagePicture* pagePicture = nullptr;
     TAny* painter = nullptr; // the pages' painter's memory, in the same heap
     TBool pageDrawn = EFalse;
     RSemaphore pageDone;
@@ -263,7 +264,7 @@ void ScreenUnlock(void* context)
 }
 
 // The page given to the window's thread, which draws it: this one waits until it is done with the shapes.
-bool ScreenPage(void* context, const void* shapes, unsigned count)
+bool ScreenPage(void* context, const void* shapes, unsigned count, const reborn::player::PagePicture* picture)
 {
     Flight& flight = *static_cast<Flight*>(context);
     Shared& shared = *flight.shared;
@@ -277,6 +278,7 @@ bool ScreenPage(void* context, const void* shapes, unsigned count)
     {
         shared.page = shapes;
         shared.pageShapes = count;
+        shared.pagePicture = picture;
         shared.pageDrawn = EFalse;
         shared.fresh = ETrue;
         if (shared.waiting != nullptr)
@@ -682,11 +684,12 @@ public:
         shared_.lock.Wait();
         const void* const page = again ? nullptr : shared_.page;
         const TUint shapes = shared_.pageShapes;
+        const reborn::player::PagePicture* const picture = shared_.pagePicture;
         TAny* const painter = shared_.painter;
         shared_.lock.Signal();
         if (page != nullptr || (again && pageShown_))
         {
-            DrawPage(page, shapes, painter);
+            DrawPage(page, shapes, picture, painter);
             return;
         }
         pageShown_ = EFalse;
@@ -770,13 +773,13 @@ private:
     }
 
     // The page's shapes stay until `pageDone` is signalled: their thread waits for it.
-    void DrawPage(const void* page, TUint shapes, TAny* painter)
+    void DrawPage(const void* page, TUint shapes, const reborn::player::PagePicture* picture, TAny* painter)
     {
         const char* failed = "no graphics chip";
         TBool drawn = gl_.Ready();
         if (drawn && page != nullptr)
         {
-            drawn = gl_.DrawPage(painter, page, shapes, failed);
+            drawn = gl_.DrawPage(painter, page, shapes, picture, failed);
         }
         if (drawn)
         {

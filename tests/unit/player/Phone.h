@@ -70,8 +70,11 @@ struct Phone
     std::vector<std::string> read;                 // the files' paths in their order
     std::vector<std::unique_ptr<uint8_t[]>> stays; // the menu's memory
     size_t pages = 0;
+    uint32_t stopAt = 0; // the program ends then; 0: never
+    size_t pagePictures = 0;        // the pages with another picture of a model
     std::vector<size_t> staysAfter; // the blocks of it after each of the menu's flights
-    std::vector<uint8_t> trace;
+    std::vector<uint8_t> trace;     // the file openTrace made last
+    std::string traceName;
     std::vector<std::string> lines;
     std::vector<uint32_t> layer = std::vector<uint32_t>(player::kLayerPixels);
     size_t pictures = 0;
@@ -113,13 +116,22 @@ struct Phone
             *size = static_cast<unsigned>(all->size());
             return true;
         };
-        io.openTrace = [](void*, const char*, unsigned) { return true; };
+        io.openTrace = [](void* c, const char* path, unsigned length)
+        {
+            of(c).traceName.assign(path, length);
+            of(c).trace.clear();
+            return true;
+        };
         io.writeTrace = [](void* c, const unsigned char* bytes, unsigned size)
         {
             of(c).trace.insert(of(c).trace.end(), bytes, bytes + size);
             return true;
         };
-        io.closeTrace = [](void*) { return true; };
+        io.closeTrace = [](void* c)
+        {
+            of(c).written[of(c).traceName] = of(c).trace;
+            return true;
+        };
         io.writeFile = [](void* c, const char* path, unsigned length, const unsigned char* bytes, unsigned size)
         {
             of(c).written[std::string(path, length)] = std::vector<uint8_t>(bytes, bytes + size);
@@ -189,7 +201,7 @@ struct Phone
                     std::count(drawn, drawn + player::kLayerTileRows, 0xFFFF) == player::kLayerTileRows;
             }
         };
-        screen.stopping = [](void*) { return false; };
+        screen.stopping = [](void* c) { return of(c).stopAt != 0 && of(c).now > of(c).stopAt; };
         screen.milliseconds = [](void* c) { return of(c).now; };
         screen.sleep = [](void* c, unsigned ms) { of(c).now += ms; };
         screen.hands = [](void* c, player::Hands whose) { of(c).byHand = whose == player::Hands::Flight; };
@@ -206,9 +218,10 @@ struct Phone
         screen.layer = reinterpret_cast<unsigned*>(layer.data());
         screen.lock = [](void* c) { ++of(c).locked; };
         screen.unlock = [](void* c) { --of(c).locked; };
-        screen.page = [](void* c, const void*, unsigned count)
+        screen.page = [](void* c, const void*, unsigned count, const player::PagePicture* picture)
         {
             ++of(c).pages;
+            of(c).pagePictures += picture != nullptr && picture->fresh ? 1 : 0;
             of(c).now += 5;
             return count > 0;
         };
@@ -242,6 +255,8 @@ struct Phone
         const std::string folder = std::string(kGameDir) + "\\";
         bridge::Io bridge = io(folder);
         player::Screen window = screen();
+        // A script that does not find the way out ends all the same.
+        stopAt = script.empty() ? 1 : script.back().first + 120000;
         return player::runMenu(bridge, window, words.data(), static_cast<unsigned>(words.size()));
     }
 

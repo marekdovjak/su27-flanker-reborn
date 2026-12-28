@@ -248,7 +248,47 @@ TBool ScreenGl::OpenPage(TAny* memory, const char*& failed)
     return ETrue;
 }
 
-TBool ScreenGl::DrawPage(TAny* memory, const void* shapes, unsigned count, const char*& failed)
+// A picture into the page bound, over what is there.
+void ScreenGl::Between(const PagePicture& picture)
+{
+    OwnState();
+    const TBool first = between_ == 0;
+    if (first)
+    {
+        glGenTextures(1, &between_);
+        Texture(between_, GL_TEXTURE4);
+    }
+    glActiveTexture(GL_TEXTURE4);
+    glBindTexture(GL_TEXTURE_2D, between_);
+    if (picture.fresh || first)
+    {
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, picture.width, picture.height, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                     picture.pixels);
+    }
+    GLfloat corners[4][4];
+    for (TInt i = 0; i < 4; ++i)
+    {
+        const TInt across = i & 1;
+        const TInt down = i >> 1;
+        corners[i][0] = static_cast<GLfloat>(picture.x + across * picture.width) * 2.0f / kScreenWidth - 1.0f;
+        corners[i][1] = 1.0f - static_cast<GLfloat>(picture.y + down * picture.height) * 2.0f / kScreenHeight;
+        corners[i][2] = static_cast<GLfloat>(across);
+        corners[i][3] = static_cast<GLfloat>(down);
+    }
+    glViewport(0, 0, kScreenWidth, kScreenHeight);
+    glUseProgram(layerProgram_); // whose pixels are the same words
+    glUniform1i(glGetUniformLocation(layerProgram_, "u_picture"), 4);
+    glEnable(GL_BLEND);
+    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, sizeof(corners[0]), &corners[0][0]);
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, sizeof(corners[0]), &corners[0][2]);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    glDisable(GL_BLEND);
+    glUniform1i(glGetUniformLocation(layerProgram_, "u_picture"), 2);
+    glActiveTexture(GL_TEXTURE0);
+}
+
+TBool ScreenGl::DrawPage(TAny* memory, const void* shapes, unsigned count, const PagePicture* picture,
+                         const char*& failed)
 {
     if (painter_ == nullptr && !OpenPage(memory, failed))
     {
@@ -256,7 +296,13 @@ TBool ScreenGl::DrawPage(TAny* memory, const void* shapes, unsigned count, const
     }
     glBindFramebuffer(GL_FRAMEBUFFER, pageTarget_);
     glClear(GL_COLOR_BUFFER_BIT);
-    drawPage(painter_, shapes, count);
+    const unsigned under = picture != nullptr && picture->under < count ? picture->under : count;
+    drawPage(painter_, shapes, 0, under);
+    if (picture != nullptr)
+    {
+        Between(*picture);
+        drawPage(painter_, shapes, under, count - under);
+    }
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     OwnState();
     failed = "OpenGL ES 2.0 failed";
@@ -316,6 +362,7 @@ void ScreenGl::Close()
     pageProgram_ = 0;
     page_ = 0;
     pageTarget_ = 0;
+    between_ = 0;
     painter_ = nullptr;
     User::Free(tiles_);
     tiles_ = nullptr;

@@ -13,6 +13,8 @@ _Last updated: 2026-12-28_
 - Steps 2 to 4 done (2026-12-28): the menu's pages, the missions and recordings, flights and the page after them;
   `run-menu.sh` in EKA2L1 passes (ten flights, the trace the PC's). `player.md` "The menu". The first page's picture was
   sent to Marek.
+- Step 5 done (2026-12-28): the settings of classic flat and the recording, the encyclopedia with its models drawn by
+  classic flat. `player.md` "The menu". Left of part 1: step 6, by hand on the phones.
 - Before it: the player shows 32 pictures a second on the E7 and the 808 and about 30 on the X7
   (`verification.md` "Performance"), its picture by the graphics chip (`tools/symbian/player/ScreenGl.cpp`).
 

@@ -491,7 +491,9 @@ All **read** from the original's code; **verified** 2026-12-20 by the reference 
 makes the view camera's scene for the world (the original's `DrawScene` with its world) from a `WorldView` (the
 camera's pose, the view's rectangle and corners as the views placed them, the time of day's camera flags, sun and
 light, the cloud layer, the objects with their drawn poses and state words, the subject not drawn, the simulation's
-steps, the object detail) and draws it through a `Painter`.
+steps, the object detail) and draws it through a `Painter`. `WorldView::objectsAlone`, which no flight sets, leaves out
+the sky, the sun and the ground: one model over what the target holds (the encyclopedia on Symbian, `player.md` "The
+menu").
 
 ### The scene
 

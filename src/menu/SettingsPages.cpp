@@ -21,13 +21,15 @@ constexpr uint32_t kMostLimit = 240;
 // What each page's button puts back; the game's folder never.
 constexpr std::array<std::string_view, 7> kPictureNames{
     "renderer", "fullscreen", "ground-distance", "object-distance", "detail", "antialiasing", "field-of-view"};
+constexpr std::array<std::string_view, 2> kClassicNames{"mirrors", "side-marks"};
 constexpr std::array<std::string_view, 8> kGraphicsNames{"ground-distance", "object-distance", "detail",
-                                                          "antialiasing",    "render-scale",    "night-lights",
-                                                          "detail-fade",     "frame-limit"};
+                                                         "antialiasing",    "render-scale",    "night-lights",
+                                                         "detail-fade",     "frame-limit"};
 constexpr std::array<std::string_view, 2> kSoundNames{"sound", "sound-volume"};
 constexpr std::array<std::string_view, 5> kControlsNames{"touch", "gamepad", "joystick", "joystick-invert",
                                                          "outside-mouse"};
 constexpr std::array<std::string_view, 4> kGameNames{"callsign", "record", "sharing", "editor-map"};
+constexpr std::array<std::string_view, 1> kGameAloneNames{"record"}; // without other players
 } // namespace
 
 void SettingsPages::setSettings(const data::ProgramSettings& settings)
@@ -158,18 +160,23 @@ bool SettingsPages::build(ui::Ui& ui, const SettingsFacts& facts, std::string_vi
     constexpr std::array<std::string_view, 5> kTabs{"PICTURE", "GRAPHICS", "SOUND", "CONTROLS", "GAME"};
     constexpr std::array<std::string_view, 5> kTabNames{"tab-picture", "tab-graphics", "tab-sound", "tab-controls",
                                                         "tab-game"};
+    const std::array<bool, 5> has{true, facts.modern, facts.sound, facts.controls, true};
+    float down = 0.0f; // what the device has not has no tab and leaves no hole
     for (size_t i = 0; i < kTabs.size(); ++i)
     {
+        if (!has[i])
+        {
+            continue;
+        }
         ButtonLook look;
         look.size = phone_ ? 16.0f : 18.0f;
         look.align = Align::Left;
         look.kind = static_cast<size_t>(tab_) == i ? ButtonKind::On : ButtonKind::Plain;
-        if (ui.button(kTabNames[i],
-                      {tabs.x, tabs.y + (tabs.h + (phone_ ? 8.0f : 12.0f)) * static_cast<float>(i), tabs.w, tabs.h},
-                      kTabs[i], look))
+        if (ui.button(kTabNames[i], {tabs.x, tabs.y + down, tabs.w, tabs.h}, kTabs[i], look))
         {
             tab_ = static_cast<Tab>(i);
         }
+        down += tabs.h + (phone_ ? 8.0f : 12.0f);
     }
     const float left = tabs.right() + (phone_ ? 12.0f : 20.0f);
     panel_ = {left, top, ui.width() - left - edge, ui.height() - top - edge};
@@ -181,7 +188,7 @@ bool SettingsPages::build(ui::Ui& ui, const SettingsFacts& facts, std::string_vi
     switch (tab_)
     {
     case Tab::Picture:
-        picture(ui, facts);
+        facts.modern ? picture(ui, facts) : classicPicture(ui);
         break;
     case Tab::Graphics:
         graphics(ui);
@@ -203,20 +210,27 @@ bool SettingsPages::build(ui::Ui& ui, const SettingsFacts& facts, std::string_vi
                               : Box{panel_.x + 28.0f, panel_.bottom() - 74.0f, 260.0f, 52.0f};
     if (ui.button("defaults", button, "BACK TO THE DEFAULTS", look))
     {
-        defaults();
+        defaults(facts);
     }
     ui.label(phone_ ? button.x - 14.0f : panel_.right() - 26.0f, phone_ ? 39.0f : panel_.bottom() - 42.0f,
              "Holds from the next flight on", phone_ ? 14.0f : 15.0f, Weight::Regular, 0.75f, Align::Right);
     return choose;
 }
 
-void SettingsPages::defaults()
+void SettingsPages::defaults(const SettingsFacts& facts)
 {
     const data::ProgramSettings& usual = defaults_;
     std::span<const std::string_view> names;
     switch (tab_)
     {
     case Tab::Picture:
+        if (!facts.modern)
+        {
+            settings_.mirrors = usual.mirrors;
+            settings_.sideMarks = usual.sideMarks;
+            names = kClassicNames;
+            break;
+        }
         settings_.renderer = usual.renderer;
         settings_.fullscreen = usual.fullscreen;
         settings_.groundDistance = usual.groundDistance;
@@ -251,8 +265,13 @@ void SettingsPages::defaults()
         names = kControlsNames;
         break;
     case Tab::Game:
-        settings_.callsign = usual.callsign;
         settings_.record = usual.record;
+        if (!facts.network)
+        {
+            names = kGameAloneNames;
+            break;
+        }
+        settings_.callsign = usual.callsign;
         settings_.sharing = usual.sharing;
         settings_.mapPerspective = usual.mapPerspective;
         callsignLength_ = 0;
@@ -315,6 +334,24 @@ void SettingsPages::picture(ui::Ui& ui, const SettingsFacts& facts)
         words.number(settings_.fieldOfView).add("\u00B0");
     }
     ui.label(view.right(), view.y + 32.0f, words.text(), 15.0f, Weight::Strong, 1.0f, Align::Right);
+}
+
+void SettingsPages::classicPicture(ui::Ui& ui)
+{
+    constexpr std::array<std::string_view, 3> kMirrors{"OFF", "AS IN THE GAME", "ON"};
+    size_t chosen = static_cast<size_t>(settings_.mirrors);
+    if (ui.choice("mirrors", row(ui, "Rear-view mirrors", "on the cockpit's frame"), kMirrors, chosen, 13.0f))
+    {
+        settings_.mirrors = static_cast<data::MirrorsSetting>(chosen);
+        changed("mirrors");
+    }
+    constexpr std::array<std::string_view, 2> kMarks{"FLAGS", "COLOURS"};
+    chosen = static_cast<size_t>(settings_.sideMarks);
+    if (ui.choice("side-marks", row(ui, "Sides' markings", "on aircraft and units"), kMarks, chosen, 13.0f))
+    {
+        settings_.sideMarks = static_cast<data::SideMarksSetting>(chosen);
+        changed("side-marks");
+    }
 }
 
 void SettingsPages::graphics(ui::Ui& ui)
@@ -467,28 +504,33 @@ bool SettingsPages::game(ui::Ui& ui, const SettingsFacts& facts, std::string_vie
         const Box place = row(ui, "The game's folder", folder, 160.0f);
         choose = ui.button("game", place, "CHANGE");
     }
-    const std::string_view typed{callsign_.data(), callsignLength_};
-    const bool good = typed.empty() || data::isCallsign(typed);
-    const Box name = row(
-        ui, "Callsign", good ? "your name for other players" : "Plain letters only: no diacritics, no space at an end");
-    if (ui.field("callsign", name, callsign_, callsignLength_, "the game's"))
+    if (facts.network)
     {
-        const std::string_view now{callsign_.data(), callsignLength_};
-        if (now.empty())
+        const std::string_view typed{callsign_.data(), callsignLength_};
+        const bool good = typed.empty() || data::isCallsign(typed);
+        const Box name =
+            row(ui, "Callsign",
+                good ? "your name for other players" : "Plain letters only: no diacritics, no space at an end");
+        if (ui.field("callsign", name, callsign_, callsignLength_, "the game's"))
         {
-            settings_.callsign = {};
-            changed("callsign");
-        }
-        else if (settings_.setCallsign(now))
-        {
-            changed("callsign");
+            const std::string_view now{callsign_.data(), callsignLength_};
+            if (now.empty())
+            {
+                settings_.callsign = {};
+                changed("callsign");
+            }
+            else if (settings_.setCallsign(now))
+            {
+                changed("callsign");
+            }
         }
     }
     if (ui.toggle("record", row(ui, "Record each flight", "to watch it again in RECORDINGS", 160.0f), settings_.record))
     {
         changed("record");
     }
-    if (ui.toggle("sharing", row(ui, "Take shared missions", "others at home may send you one; you are asked", 160.0f),
+    if (facts.network &&
+        ui.toggle("sharing", row(ui, "Take shared missions", "others at home may send you one; you are asked", 160.0f),
                   settings_.sharing))
     {
         changed("sharing");

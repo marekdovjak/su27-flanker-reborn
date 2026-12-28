@@ -398,6 +398,7 @@
     <ClCompile Include="..\..\tools\symbian\player\PlayerMenu.cpp">
       <PreprocessorDefinitions>REBORN_VERSION="0.4.2";%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
+    <ClCompile Include="..\..\tools\symbian\player\ModelBook.cpp" />
     <ClCompile Include="..\..\tools\symbian\player\PlayerControls.cpp" />
     <ClCompile Include="..\..\tools\symbian\player\PlayerKeys.cpp" />
     <ClCompile Include="..\..\tools\symbian\player\TouchLayer.cpp" />

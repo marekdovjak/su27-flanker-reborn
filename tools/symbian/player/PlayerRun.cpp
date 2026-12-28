@@ -162,7 +162,7 @@ private:
     uint32_t nextLog_ = kPaceLogMs;
 };
 
-// The trace's steps into the Symbian part's file as they come.
+// The trace's steps, or the recording, into the Symbian part's file as they come.
 class TraceFile final : public data::TraceSink
 {
 public:
@@ -346,6 +346,8 @@ Ending flyOrder(bridge::Io& io, Screen& screen, const FlightOrder& order, Flight
     asked.arguments.game = io.gameFolder;
     (order.plays ? asked.arguments.play : asked.arguments.mission) = order.file;
     asked.arguments.trace = order.trace;
+    asked.arguments.record = !order.plays && order.trace.empty() ? order.record : std::string_view();
+    asked.arguments.mirrors = order.mirrors;
     asked.flown = !order.plays;
     asked.order = &order;
     asked.news = &news;
@@ -389,6 +391,8 @@ Ending run(Io& io, Screen& screen, const Asked& asked)
     setup.seed = arguments.seed;
     setup.split = arguments.split;
     setup.rates = arguments.rates;
+    setup.mirrors = arguments.mirrors;
+    setup.sideColours = asked.order != nullptr && asked.order->sideColours;
     setup.writer = "reborn-player " REBORN_VERSION;
     // --pacing steps: a picture after each step as the headless runs and the reference frames draw them (the drawn
     // poses not predicted), so a picture is the PC's of the same step.
@@ -427,6 +431,18 @@ Ending run(Io& io, Screen& screen, const Asked& asked)
         }
         setup.trace = &trace;
         setup.traceHead = &head;
+    }
+    const bool recording = asked.order != nullptr && !arguments.record.empty();
+    if (recording)
+    {
+        if (!io.openTrace(io.context, arguments.record.data(), static_cast<unsigned>(arguments.record.size())))
+        {
+            Path message;
+            message.add(arguments.record).add(": cannot be written");
+            log(io, message.view());
+            return Ending::Failed;
+        }
+        setup.track = &trace;
     }
 
     GrowingFile debriefing(host);
@@ -616,6 +632,17 @@ Ending run(Io& io, Screen& screen, const Asked& asked)
             ending = ending == Ending::Stopped ? ending : Ending::Failed;
         }
         log(io, message.view());
+    }
+    if (recording)
+    {
+        const bool closed = io.closeTrace(io.context);
+        Path message;
+        message.add("player.recorded=").add(closed ? arguments.record : "failed");
+        log(io, message.view());
+        if (!closed && ending != Ending::Stopped)
+        {
+            ending = Ending::Failed;
+        }
     }
     if (outcome.exitCode != 0 && ending != Ending::Stopped)
     {

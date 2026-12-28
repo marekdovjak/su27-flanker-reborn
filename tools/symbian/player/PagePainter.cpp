@@ -50,10 +50,10 @@ bool makePagePainter(void* memory, char* failed, unsigned size)
     return pages->painter.create(pages->functions, failed, size);
 }
 
-void drawPage(void* painter, const void* shapes, unsigned count)
+void drawPage(void* painter, const void* shapes, unsigned first, unsigned count)
 {
     static_cast<PagePainter*>(painter)->painter.draw(
-        std::span<const ui::Shape>(static_cast<const ui::Shape*>(shapes), count), kScreenWidth, kScreenHeight);
+        std::span<const ui::Shape>(static_cast<const ui::Shape*>(shapes) + first, count), kScreenWidth, kScreenHeight);
 }
 
 } // namespace reborn::player

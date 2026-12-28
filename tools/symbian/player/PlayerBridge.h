@@ -65,6 +65,18 @@ enum class Ending
     Failed,  // it cannot be played (the reason logged)
 };
 
+// A picture that lies between a menu's page's shapes (the encyclopedia's model): over those before `under`.
+struct PagePicture
+{
+    const unsigned* pixels; // 0xAARRGGBB, the colours times their alpha
+    int x;                  // in the page of kScreenWidth x kScreenHeight pixels
+    int y;
+    int width;
+    int height;
+    unsigned under;
+    bool fresh; // other pixels than the last time
+};
+
 // What the Symbian part gives the flight's thread beside the bridge's Io; each function gets `context` first.
 struct Screen
 {
@@ -92,8 +104,9 @@ struct Screen
     // ---- for the menu
 
     // The menu's page (`count` of ui's shapes, for kScreenWidth x kScreenHeight pixels) in place of the picture: drawn
-    // when it returns, so that the shapes can be made anew. False: it cannot be drawn, or the program is ending.
-    bool (*page)(void* context, const void* shapes, unsigned count);
+    // when it returns, so that the shapes can be made anew. `picture`: null for none. False: it cannot be drawn, or the
+    // program is ending.
+    bool (*page)(void* context, const void* shapes, unsigned count, const PagePicture* picture);
     // Memory that stays until the program's end, aligned for any object; null when there is none.
     void* (*keep)(void* context, unsigned size);
     // A flight of the menu's is over: its memory freed (Io::release), the log's lines of it written.
@@ -122,10 +135,10 @@ MenuEnding runMenu(bridge::Io& io, Screen& screen, const char* words, unsigned l
 
 // The pages' painter (PagePainter.cpp), in the window's thread with its OpenGL ES 2.0 context current: made in memory
 // of so many bytes that lives as long as the pages are drawn, false with the reason in `failed` (ended by a 0); a
-// page's shapes drawn into the framebuffer bound.
+// page's `count` shapes from the `first` on drawn into the framebuffer bound.
 unsigned pagePainterBytes();
 bool makePagePainter(void* memory, char* failed, unsigned size);
-void drawPage(void* painter, const void* shapes, unsigned count);
+void drawPage(void* painter, const void* shapes, unsigned first, unsigned count);
 
 // The picture's turns on the screen (render/classic's ScreenTurn).
 enum class Turn

@@ -218,7 +218,8 @@ endif()
 set(player ${PROJECT_SOURCE_DIR}/tools/symbian/player)
 target_sources(reborn_unit_tests PRIVATE unit/player/PlayerKeysTests.cpp unit/player/TouchLayerTests.cpp
   unit/player/PlayerFlightGameTests.cpp unit/player/PlayerMenuGameTests.cpp unit/player/Phone.h
-  ${player}/PlayerRun.cpp ${player}/PlayerMenu.cpp ${player}/PlayerControls.cpp ${player}/PlayerKeys.cpp ${player}/TouchLayer.cpp
+  ${player}/PlayerRun.cpp ${player}/PlayerMenu.cpp ${player}/ModelBook.cpp ${player}/PlayerControls.cpp
+  ${player}/PlayerKeys.cpp ${player}/TouchLayer.cpp
   ${PROJECT_SOURCE_DIR}/tools/symbian/shared/FlightIo.cpp ${PROJECT_SOURCE_DIR}/src/app/VirtualJoystick.cpp)
 target_include_directories(reborn_unit_tests PRIVATE ${player} ${PROJECT_SOURCE_DIR}/tools/symbian/shared)
 set_property(SOURCE ${player}/PlayerRun.cpp ${player}/PlayerMenu.cpp APPEND PROPERTY COMPILE_DEFINITIONS "REBORN_VERSION=\"${PROJECT_VERSION}\"")

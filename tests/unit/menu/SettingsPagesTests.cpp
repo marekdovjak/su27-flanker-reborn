@@ -309,6 +309,50 @@ TEST_CASE("settings pages: the game")
     CHECK(p.pages.settings().callsignName().empty());
 }
 
+TEST_CASE("settings pages: a device with classic flat alone, no sound and no other players")
+{
+    for (const ui::Area& area : {ui::Area{1280, 720, 1.0f}, ui::Area{640, 360, 1.0f}})
+    {
+        CAPTURE(area.width);
+        Pages p(area, area.width == 640.0f);
+        p.facts = {false, true, false, false, false, false, false, false, false};
+        p.send({});
+        const auto has = [&p](std::string_view name)
+        {
+            ui::Box box;
+            return p.ui.find(name, box);
+        };
+        CHECK_FALSE(has("tab-graphics"));
+        CHECK_FALSE(has("tab-sound"));
+        CHECK_FALSE(has("tab-controls"));
+        CHECK_FALSE(has("renderer"));
+        CHECK_FALSE(has("level"));
+        CHECK(p.tap("mirrors", 0.9f) == "mirrors,");
+        CHECK(p.pages.settings().mirrors == data::MirrorsSetting::On);
+        CHECK(p.tap("side-marks", 0.75f) == "side-marks,");
+        CHECK(p.pages.settings().sideMarks == data::SideMarksSetting::Colours);
+        CHECK(p.tap("defaults") == "mirrors,side-marks,");
+        CHECK(p.pages.settings().mirrors == data::MirrorsSetting::Game);
+        CHECK(p.pages.settings().sideMarks == data::SideMarksSetting::Flags);
+        p.tap("tab-game");
+        CHECK_FALSE(has("callsign"));
+        CHECK_FALSE(has("sharing"));
+        CHECK_FALSE(has("editor-map"));
+        CHECK(p.tap("record") == "record,");
+        CHECK(p.pages.settings().record);
+        CHECK(p.tap("defaults") == "record,");
+        CHECK_FALSE(p.pages.settings().record);
+        for (const std::string_view name : {"tab-picture", "tab-game", "record", "defaults"})
+        {
+            ui::Box box;
+            REQUIRE(p.ui.find(name, box));
+            CHECK(box.right() <= p.ui.width());
+            CHECK(box.bottom() <= p.ui.height());
+            CHECK(box.h >= ui::Ui::kFinger);
+        }
+    }
+}
+
 TEST_CASE("settings pages: back to the defaults, this page's alone")
 {
     Pages p;
