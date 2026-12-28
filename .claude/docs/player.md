@@ -7,7 +7,8 @@ recording or flies a mission chosen there and comes back to it. The flight runs 
 flat's picture, landscape, on a 640 x 360 phone; the pilot flies by the fingers and by the E7's keyboard ("Flying"). A
 text file on the card may name a flight that begins at once instead of the menu ("What it plays"). No sound, no
 mission editor, no network game. Built with compilers A and B (`build.md` "Building for Symbian"),
-checked in EKA2L1 (below); the phones by hand (Marek).
+checked in EKA2L1 (below); on the phones the menu's start and flights without a hand on them (2026-12-28: the E7, the
+808, the X7), the rest by hand (Marek).
 
 ## Scope
 
@@ -88,7 +89,9 @@ with `.head`. The head before the steps is the whole trace (`cat live.trace.head
 
 The desktop's own menu (`menu.md`), its library and its pages for a phone, without what a phone has not here: no
 mission editor, no network game, no SHARE, no live background, and no search on a phone without a keyboard (the program
-has none of its own to show; `player.keyboard=` in the log is what the phone says of itself).
+has none of its own to show). `player.keyboard=` in the log is what the phone says of itself: the E7 says nothing of its
+keyboard (error -5) and is known by its machine number (`HAL::EMachineUid`, `0x2002BF96`, read from the phone
+2026-12-28).
 
 - **Where it runs**: in the flight's thread, so that a page and a flight never run at once and a page's files are read
   with the flight's memory. The page is made there (`ui`'s shapes) and drawn in the window's thread, which has the
@@ -171,9 +174,9 @@ point).
   palette, its step) into the shared slot under a mutex, completing the main thread's request. The main thread owns the
   window and waits for the window server's events, the next picture and the flight thread's end at once; a picture
   is drawn from the slot as soon as it comes, the latest one only. The main thread runs a little above the flight's
-  (`EPriorityMore`): its work is short, and a picture ready is shown at once. The menu runs in the main thread, whose
-  stack is 64 KB: no function of `menu`, `ui` or `render/ui` keeps a large array on it (the emulator does not notice,
-  `architecture.md` "EKA2L1").
+  (`EPriorityMore`): its work is short, and a picture ready is shown at once. Its stack is 64 KB: what draws a page
+  there (`render/ui`, the letters of `ui`, this program's own part) keeps no large array on it (the emulator does not
+  notice, `architecture.md` "EKA2L1").
 - **The picture**: classic flat draws its 640 x 480 frame by the processor; the screen has 360 rows, so it is made
   480 x 360 (`render-classic.md` "The picture on a small screen") and given to the graphics chip as a texture of
   indices (`ScreenGl`). The chip looks the colours up in the palette's texture, puts the picture in the middle pixel

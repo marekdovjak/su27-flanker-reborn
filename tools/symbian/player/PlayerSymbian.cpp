@@ -306,15 +306,20 @@ void* ScreenKeep(void*, unsigned size)
     return User::Alloc(static_cast<TInt>(size));
 }
 
+// The E7, the one phone of this screen with a keyboard: its system does not tell of it (HAL::EKeyboard: -5).
+const TInt kMachineE7 = 0x2002BF96;
+
 // Whether the phone has a keyboard with letters: without one there is nothing to type with here.
 bool HasLetters(Flight& flight)
 {
     TInt keyboard = 0;
+    TInt machine = 0;
     const TInt error = HAL::Get(HAL::EKeyboard, keyboard);
-    TBuf8<64> line;
-    line.Format(_L8("player.keyboard=%d, error %d"), keyboard, error);
+    HAL::Get(HAL::EMachineUid, machine);
+    TBuf8<80> line;
+    line.Format(_L8("player.keyboard=%d, error %d, machine 0x%08x"), keyboard, error, machine);
     LogLine(flight.io, line);
-    return error == KErrNone && (keyboard & EKeyboard_Full) != 0;
+    return machine == kMachineE7 || (error == KErrNone && (keyboard & EKeyboard_Full) != 0);
 }
 
 void LogFlightEnd(Flight& flight, reborn::player::Ending ending)
