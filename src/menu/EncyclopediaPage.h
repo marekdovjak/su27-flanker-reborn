@@ -65,7 +65,8 @@ public:
 private:
     static constexpr size_t kNone = static_cast<size_t>(-1);
     void choose(ui::Ui& ui, size_t entry);
-    void find(const Encyclopedia& book); // rows_ by the group or the search
+    void holdGroup(const Encyclopedia& book); // group_ is one that the book has
+    void find(const Encyclopedia& book);      // rows_ by the group or the search
     void groups(ui::Ui& ui, const Encyclopedia& book, const ui::Box& box);
     void list(ui::Ui& ui, const Encyclopedia& book, const ui::Box& panel, const Frame& frame);
     void object(ui::Ui& ui, const Encyclopedia& book, const ui::Box& box, const ui::Box& cut, const Frame& frame);

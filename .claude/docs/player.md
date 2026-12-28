@@ -234,7 +234,8 @@ screen and presses keys through the emulator's control socket):
    fast EKA2L1 runs depends on the PC (2026-12-28: 16.05 steps and 32 pictures a second); then the tap again.
 
 `run-flight.sh` flies a mission (below). Results in `build/player/emulator/<tag>/`. The phones: the same package
-installed through CODA (`tools/symbian/coda`: `put` the game's files, the tracks and `player.txt`, `install`, `run`),
+installed through CODA (`tools/symbian/coda`: `put` the game's files with `SU27.EXE` for the names of objects, the
+tracks and `player.txt`, `install`, `run`),
 or started from the menu; the log read with `get`. On the E7 (B's build, `AEROS_S.TRK`, 2026-12-21): 16.0 steps a second from the
 first 5 s on, about 8 pictures a second. On the 808 (B's build, `AIR2.TRK`, 2026-12-21): 16.0 steps a second
 from the first 5 s on, about 14 pictures a second. Since 2026-12-28 both show 32 pictures a second, the most the
