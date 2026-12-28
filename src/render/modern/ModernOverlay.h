@@ -66,9 +66,12 @@ struct OverlaySettings
     bool smoothEnlarged = true;
     // A picture made smaller (a target of fewer than 480 rows) the mean of its pixels, not the nearest of them.
     bool averageReduced = false;
+    // The atlas sampled through its mipmaps, all of them made again when a glyph comes; false: by the mean of four
+    // places, right while the atlas has some 4 to 6 texels a pixel of the target.
+    bool atlasMipmaps = true;
 };
 // A chip of a phone with a small screen: 640 x 360.
-inline constexpr OverlaySettings kSmallOverlay{1024, 4, false, true};
+inline constexpr OverlaySettings kSmallOverlay{1024, 4, false, true, false};
 
 class ModernOverlay
 {
@@ -238,6 +241,7 @@ private:
     gl::GLuint glyphProgram_ = 0;
     gl::GLint glyphSize_ = -1;
     gl::GLint glyphColour_ = -1;
+    gl::GLint glyphSpread_ = -1; // without mipmaps alone
     gl::GLuint atlasProgram_ = 0;
     gl::GLint atlasSize_ = -1;
     PictureProgram plain_{};
@@ -284,6 +288,7 @@ private:
     size_t vertexCount_ = 0; // gathered, not drawn yet: of batch_'s kind, within batchBox_, in batchColour_
     BatchKind batch_ = BatchKind::Vectors;
     std::array<int32_t, 4> batchBox_{};   // glScissor's
+    float batchSpread_ = 0.0f;            // the glyphs' (glyphSpread_)
     uint8_t batchColour_ = 0;             // the frame's palette's
     std::array<int32_t, 4> box_{};        // the item's now drawn
     scene::OverlayList* world_ = nullptr; // the HUD's world-bound parts made at this refresh

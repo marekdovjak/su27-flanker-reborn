@@ -623,7 +623,8 @@ resolution, after the depth's passes; without a placed camera (no tables, no vie
   A picture that only moves (the attitude ball's tape) keeps its place among them and its indices, and is drawn into
   its target again at its unrounded row.
 - **On a small graphics chip** (`OverlaySettings`, given to `create`; `kSmallOverlay` for a phone of 640 x 360): an atlas of
-  1024 x 1024 with 4 texels a pixel; no `smooth_pixels` program, which such a chip can refuse and which no target of
+  1024 x 1024 with 4 texels a pixel, without mipmaps (made anew they would cost a picture some ms whenever a glyph
+  comes; EKA2L1 makes none): a pixel is the mean of four places of it; no `smooth_pixels` program, which such a chip can refuse and which no target of
   480 rows or fewer uses; a picture made smaller is the mean of the pixels it covers instead of the nearest. The
   defaults are what every other platform draws with.
 - **The instruments and the lamps** (`scene.md` "The instruments"; parts `Instrument`, `Lamp`): needles, bars, glyphs and

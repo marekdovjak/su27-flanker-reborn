@@ -132,6 +132,10 @@ bool ModernPictures::open(const Options& options, const data::ProgramSettings& s
         platform::log("The pictures' depth: 24 bits, packed with the stencil");
     }
     modern_ = std::make_unique<render::modern::ModernRenderer>();
+    if (options.smallOverlay)
+    {
+        modern_->setOverlaySettings(render::modern::kSmallOverlay);
+    }
     std::array<char, 1024> log{};
     if (!modern_->create(display_.gl, log.data(), log.size()))
     {

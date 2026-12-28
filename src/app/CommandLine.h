@@ -22,6 +22,9 @@ struct Options
     // --packed-depth (for the tests): the modern pictures drawn with the depth packed with the stencil, 24 bits, as on
     // the drivers that have the two only together, whatever this one has.
     bool packedDepth = false;
+    // --small-overlay (for the tests): the modern pictures' 2D overlay drawn as on a phone's small graphics chip
+    // (render/modern's kSmallOverlay), for the player on Symbian compared with this program.
+    bool smallOverlay = false;
     bool glEs2 = false; // --gl es2: the window's context OpenGL ES 2.0 (--gl core: desktop GL 3.3, the default)
 
     // A flight, in the window or without (app.md "A flight in the window", "A flight without a window").

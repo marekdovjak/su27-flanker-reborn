@@ -66,6 +66,37 @@ constexpr const char* kGlyphFragment = REBORN_OVERLAY_PRECISION "uniform sampler
                                                                 "    float a = texture2D(atlas, place).r;\n"
                                                                 "    fragmentColour = vec4(colour.rgb, colour.a * a);\n"
                                                                 "}\n";
+// The same without mipmaps (OverlaySettings::atlasMipmaps off): the mean of four places, `spread` off the pixel's
+// middle each way, each the mean of the two by two texels around it: some 4 to 6 texels a pixel in each direction. The
+// places come from the corners, not from the pixel's program: a small chip reads a texture ahead only at a varying as
+// it is.
+constexpr const char* kSpreadGlyphVertex = "attribute vec2 position;\n"
+                                           "attribute vec2 texel;\n"
+                                           "uniform vec2 size;\n"
+                                           "uniform float spread;\n"
+                                           "varying vec2 place1;\n"
+                                           "varying vec2 place2;\n"
+                                           "varying vec2 place3;\n"
+                                           "varying vec2 place4;\n"
+                                           "void main()\n"
+                                           "{\n"
+                                           "    place1 = texel + vec2(spread, spread);\n"
+                                           "    place2 = texel + vec2(-spread, spread);\n"
+                                           "    place3 = texel + vec2(spread, -spread);\n"
+                                           "    place4 = texel - vec2(spread, spread);\n" REBORN_OVERLAY_POSITION "}\n";
+constexpr const char* kSpreadGlyphFragment =
+    REBORN_OVERLAY_PRECISION "uniform sampler2D atlas;\n"
+                             "uniform vec4 colour;\n"
+                             "varying vec2 place1;\n"
+                             "varying vec2 place2;\n"
+                             "varying vec2 place3;\n"
+                             "varying vec2 place4;\n"
+                             "void main()\n"
+                             "{\n"
+                             "    float a = texture2D(atlas, place1).r + texture2D(atlas, place2).r +\n"
+                             "              texture2D(atlas, place3).r + texture2D(atlas, place4).r;\n"
+                             "    fragmentColour = vec4(colour.rgb, colour.a * a * 0.25);\n"
+                             "}\n";
 
 // The atlas' outlines: triangles in the atlas' texels, white.
 constexpr const char* kAtlasAttributes[] = {"position"};
@@ -341,8 +372,10 @@ bool ModernOverlay::create(const Functions& functions, char* log, size_t logSize
     settings_ = settings;
     const Functions& f = functions;
     vectorProgram_ = makeProgram(f, kVectorVertex, kVectorFragment, kVectorAttributes, 3, log, logSize);
-    glyphProgram_ =
-        vectorProgram_ == 0 ? 0 : makeProgram(f, kGlyphVertex, kGlyphFragment, kGlyphAttributes, 2, log, logSize);
+    glyphProgram_ = vectorProgram_ == 0 ? 0
+                    : settings_.atlasMipmaps
+                        ? makeProgram(f, kGlyphVertex, kGlyphFragment, kGlyphAttributes, 2, log, logSize)
+                        : makeProgram(f, kSpreadGlyphVertex, kSpreadGlyphFragment, kGlyphAttributes, 2, log, logSize);
     atlasProgram_ =
         glyphProgram_ == 0 ? 0 : makeProgram(f, kAtlasVertex, kAtlasFragment, kAtlasAttributes, 1, log, logSize);
     const bool pictures = atlasProgram_ != 0 && makePictureProgram(plain_, kPlainFragment, log, logSize) &&
@@ -358,6 +391,7 @@ bool ModernOverlay::create(const Functions& functions, char* log, size_t logSize
     vectorColour_ = f.getUniformLocation(vectorProgram_, "colour");
     glyphSize_ = f.getUniformLocation(glyphProgram_, "size");
     glyphColour_ = f.getUniformLocation(glyphProgram_, "colour");
+    glyphSpread_ = f.getUniformLocation(glyphProgram_, "spread");
     atlasSize_ = f.getUniformLocation(atlasProgram_, "size");
     keptSize_ = f.getUniformLocation(keptProgram_, "size");
     f.useProgram(glyphProgram_);
@@ -371,14 +405,14 @@ bool ModernOverlay::create(const Functions& functions, char* log, size_t logSize
     setSampling(f, Filter::Nearest, Wrap::ClampToEdge);
     f.activeTexture(kTexture0);
 
-    // The atlas, cleared, its mipmaps made.
+    // The atlas, cleared, its mipmaps (if any) made.
     GLint largest = 0;
     f.getIntegerv(kMaxTextureSize, &largest);
     atlasSide_ = largest > 0 && largest < settings_.atlasSide ? largest : settings_.atlasSide;
     f.genTextures(1, &atlas_);
     f.bindTexture(kTexture2d, atlas_);
     f.texImage2D(kTexture2d, 0, static_cast<GLint>(kRgba), atlasSide_, atlasSide_, 0, kRgba, kUnsignedByte, nullptr);
-    setSampling(f, Filter::Mipmaps, Wrap::ClampToEdge);
+    setSampling(f, settings_.atlasMipmaps ? Filter::Mipmaps : Filter::Linear, Wrap::ClampToEdge);
     f.genFramebuffers(1, &atlasFramebuffer_);
     GLint was = 0;
     f.getIntegerv(kFramebufferBinding, &was);
@@ -392,7 +426,10 @@ bool ModernOverlay::create(const Functions& functions, char* log, size_t logSize
         f.clear(kColorBufferBit);
     }
     f.bindFramebuffer(kFramebuffer, static_cast<GLuint>(was));
-    f.generateMipmap(kTexture2d);
+    if (settings_.atlasMipmaps)
+    {
+        f.generateMipmap(kTexture2d);
+    }
     if (!complete)
     {
         destroy();
@@ -503,7 +540,7 @@ void ModernOverlay::clearAtlas()
 
 void ModernOverlay::updateMipmaps()
 {
-    if (!atlasChanged_)
+    if (!atlasChanged_ || !settings_.atlasMipmaps)
     {
         return;
     }
@@ -716,6 +753,10 @@ void ModernOverlay::flush()
     {
         f.activeTexture(kTexture0);
         f.bindTexture(kTexture2d, atlas_);
+        if (glyphSpread_ >= 0)
+        {
+            f.uniform1f(glyphSpread_, batchSpread_);
+        }
     }
     // A vertex: its place, then (the vectors) its place from the middle and the half sizes, (the glyphs) its texel.
     const GLuint attributes = vectors ? 3 : 2;
@@ -965,6 +1006,14 @@ void ModernOverlay::quad(const scene::OverlayItem& item, float left, float top, 
                                                           {left, top, u1, v1},
                                                           {right, bottom, u2, v2},
                                                           {left, bottom, u1, v2}}};
+    // A quarter of a pixel of the target in the atlas' texels, by the cell's own.
+    const float spread =
+        settings_.atlasMipmaps ? 0.0f : 0.25f * static_cast<float>(c.oversample) / (mapping_.scale * side);
+    if (spread != batchSpread_)
+    {
+        flush();
+        batchSpread_ = spread;
+    }
     float* out = gather(BatchKind::Glyphs, item, corners.size());
     for (const std::array<float, 4>& corner : corners)
     {
