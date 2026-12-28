@@ -1,0 +1,34 @@
+// A flight as the menu asks for it (PlayerMenu.cpp), flown or played by PlayerRun.cpp, and what it leaves for the
+// menu's pages. Portable.
+#pragma once
+
+#include "FlightIo.h"
+#include "PlayerBridge.h"
+
+#include "data/FlightNotes.h"
+
+#include <cstdint>
+#include <span>
+#include <string_view>
+
+namespace reborn::player
+{
+
+struct FlightOrder
+{
+    std::string_view file;              // the mission's or the recording's, its whole path
+    bool plays = false;                 // a recording
+    std::string_view trace;             // the flight's trace, its whole path; empty: none
+    data::FlightNotes* notes = nullptr; // what the debriefing's page needs beside the file
+};
+
+struct FlightNews
+{
+    bool began = false;                  // its first picture was shown
+    std::span<const uint8_t> debriefing; // debrf.tmp as the original writes it, in the flight's memory
+};
+
+// The flight flown by hand or the recording played. Again: a recording to its end; Ended: flown to its end, or left.
+Ending flyOrder(bridge::Io& io, Screen& screen, const FlightOrder& order, FlightNews& news);
+
+} // namespace reborn::player

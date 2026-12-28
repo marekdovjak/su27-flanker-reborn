@@ -1,5 +1,5 @@
-// The player's portable part (.claude/docs/player.md): the flight of the player's file loaded, a mission flown by hand
-// (PlayerControls) or a flight only shown, its frames run at the original's pace by the wall clock (sim's
+// The player's portable part (.claude/docs/player.md): the flight of the player's file or the menu's loaded, a mission
+// flown by hand (PlayerControls) or a flight only shown, its frames run at the original's pace by the wall clock (sim's
 // FlightRun::windowFrame and FrameClock, as reborn's window runs them), every picture drawn by render/classic's
 // FlightPictures and handed to the Symbian part, the pace logged. Built as the portable libraries are (allow-list
 // headers).
@@ -7,6 +7,7 @@
 
 #include "FlightIo.h"
 #include "PlayerControls.h"
+#include "PlayerFlight.h"
 #include "TouchLayer.h"
 #include "render/classic/FlightPictures.h"
 #include "render/classic/ScreenPicture.h"
@@ -175,6 +176,49 @@ private:
     Io& io_;
 };
 
+// Bytes of a length not known before (the debriefing's file), in the flight's memory: a larger block takes the place of
+// one that is full.
+class GrowingFile final : public data::TraceSink
+{
+public:
+    explicit GrowingFile(Host& host) : host_(host) {}
+    bool write(std::span<const uint8_t> bytes) override
+    {
+        if (bytes.size() > memory_.size() - length_)
+        {
+            size_t size = memory_.empty() ? size_t{16384} : memory_.size() * 2;
+            while (size < length_ + bytes.size())
+            {
+                size *= 2;
+            }
+            const std::span<uint8_t> larger = host_.memory(size);
+            if (larger.empty())
+            {
+                return false;
+            }
+            for (size_t i = 0; i < length_; ++i)
+            {
+                larger[i] = memory_[i];
+            }
+            memory_ = larger;
+        }
+        for (const uint8_t byte : bytes)
+        {
+            memory_[length_++] = byte;
+        }
+        return true;
+    }
+    std::span<const uint8_t> bytes() const
+    {
+        return memory_.first(length_);
+    }
+
+private:
+    Host& host_;
+    std::span<uint8_t> memory_;
+    size_t length_ = 0;
+};
+
 // The trace's head, known only at the flight's end (the controls given are in it), kept in one block.
 class TraceHead final : public data::TraceSink
 {
@@ -211,6 +255,18 @@ T* made(Host& host)
     const std::span<uint8_t> memory = host.memory(sizeof(T));
     return memory.empty() ? nullptr : new (memory.data()) T();
 }
+
+// What is flown, whoever asks for it.
+struct Asked
+{
+    PlayerWords words;
+    sim::FlightArguments arguments;
+    bool flown = false;                 // by hand, else only shown
+    const FlightOrder* order = nullptr; // the menu's: its flight can be left, and its news are wanted
+    FlightNews* news = nullptr;
+};
+
+Ending run(Io& io, Screen& screen, const Asked& asked);
 } // namespace
 
 Ending playFlight(bridge::Io& io, Screen& screen, const char* text, unsigned length)
@@ -237,7 +293,8 @@ Ending playFlight(bridge::Io& io, Screen& screen, const char* text, unsigned len
     {
         return Ending::Failed;
     }
-    PlayerWords words;
+    Asked asked;
+    PlayerWords& words = asked.words;
     std::string_view value;
     if (line.take("--pacing", value))
     {
@@ -258,15 +315,15 @@ Ending playFlight(bridge::Io& io, Screen& screen, const char* text, unsigned len
         }
     }
     // A mission without a script is flown by hand; a track, a scripted flight and the steps' pacing are only shown.
-    const bool flown = line.has("--mission") && !line.has("--controls-from") && !line.has("--keys") &&
-                       !line.has("--joystick") && !words.stepsPacing;
+    asked.flown = line.has("--mission") && !line.has("--controls-from") && !line.has("--keys") &&
+                  !line.has("--joystick") && !words.stepsPacing;
     // The pilot ends it, so it needs no --steps, which the command line asks of every mission without a script.
-    const bool endless = flown && !line.has("--steps");
+    const bool endless = asked.flown && !line.has("--steps");
     if (endless && !line.add(io, "--steps", "1"))
     {
         return Ending::Failed;
     }
-    sim::FlightArguments arguments;
+    sim::FlightArguments& arguments = asked.arguments;
     if (!line.arguments(io, arguments))
     {
         return Ending::Failed;
@@ -280,7 +337,30 @@ Ending playFlight(bridge::Io& io, Screen& screen, const char* text, unsigned len
         log(io, "The player writes no pictures' files");
         return Ending::Failed;
     }
-    screen.flown(screen.context, flown);
+    return run(io, screen, asked);
+}
+
+Ending flyOrder(bridge::Io& io, Screen& screen, const FlightOrder& order, FlightNews& news)
+{
+    Asked asked;
+    asked.arguments.game = io.gameFolder;
+    (order.plays ? asked.arguments.play : asked.arguments.mission) = order.file;
+    asked.arguments.trace = order.trace;
+    asked.flown = !order.plays;
+    asked.order = &order;
+    asked.news = &news;
+    return run(io, screen, asked);
+}
+
+namespace
+{
+Ending run(Io& io, Screen& screen, const Asked& asked)
+{
+    const PlayerWords& words = asked.words;
+    const sim::FlightArguments& arguments = asked.arguments;
+    const bool flown = asked.flown;
+    const bool touched = flown || asked.order != nullptr; // a recording of the menu's is watched by its own buttons
+    screen.hands(screen.context, flown ? Hands::Flight : touched ? Hands::Watch : Hands::None);
     std::span<const uint8_t> file;
     Path found;
     if (!bridge::findFlightFile(io, arguments, file, found))
@@ -316,7 +396,7 @@ Ending playFlight(bridge::Io& io, Screen& screen, const char* text, unsigned len
 
     PlayerControls* hands = nullptr;
     TouchLayer* layer = nullptr;
-    if (flown)
+    if (touched)
     {
         hands = made<PlayerControls>(host);
         layer = made<TouchLayer>(host);
@@ -325,8 +405,11 @@ Ending playFlight(bridge::Io& io, Screen& screen, const char* text, unsigned len
             log(io, "No memory for the controls");
             return Ending::Failed;
         }
-        hands->start(startsInAir(file));
-        hands->setUp(setup);
+        hands->start(startsInAir(file), flown);
+        if (flown)
+        {
+            hands->setUp(setup);
+        }
     }
     // The trace: its steps into the file named, its head (the controls given are known at the end) into the same name
     // with ".head"; the head before the steps is the whole trace.
@@ -346,6 +429,13 @@ Ending playFlight(bridge::Io& io, Screen& screen, const char* text, unsigned len
         setup.traceHead = &head;
     }
 
+    GrowingFile debriefing(host);
+    if (asked.news != nullptr)
+    {
+        setup.debriefing = &debriefing;
+        setup.notes = asked.order->notes;
+    }
+
     render::classic::FlightPictures pictures(files, host);
     pictures.drawEveryPicture(true);
     pictures.keepForFrames(false);
@@ -361,9 +451,10 @@ Ending playFlight(bridge::Io& io, Screen& screen, const char* text, unsigned len
         return Ending::Failed;
     }
     Player player(io, screen, pictures);
-    if (flown)
+    if (touched)
     {
         log(io, !player.drawControls(*hands, *layer) ? "player.controls=not drawn"
+                : !flown                             ? "player.controls=to watch"
                 : run.joystickReads()                ? "player.controls=yes"
                                                      : "player.controls=not read");
     }
@@ -382,11 +473,19 @@ Ending playFlight(bridge::Io& io, Screen& screen, const char* text, unsigned len
             ending = Ending::Stopped;
             break;
         }
-        if (flown)
+        if (touched)
         {
+            bool left = false;
             for (Input input{}; screen.input(screen.context, &input);)
             {
+                left = left || input.kind == Input::Kind::Leave;
                 hands->take(input);
+            }
+            if (left)
+            {
+                log(io, "player.left=yes");
+                ending = Ending::Ended;
+                break;
             }
             const uint32_t at = player.now();
             hands->frame(run, pictures.snapshot().view, pictures.overlay(), at - inputAt);
@@ -413,13 +512,17 @@ Ending playFlight(bridge::Io& io, Screen& screen, const char* text, unsigned len
         player.show();
         if (frame == 0)
         {
+            if (asked.news != nullptr)
+            {
+                asked.news->began = true;
+            }
             // The first frame reads the picture's data (the models, the map's blocks): the pace counts from its end,
             // the frames of --pacing steps fall due from there.
             start = player.now();
             Path first;
             first.add("player.first_picture=").number(start - opened).add(" ms");
             log(io, first.view());
-            if (flown)
+            if (touched)
             {
                 log(io, "player.flying=yes");
             }
@@ -479,7 +582,7 @@ Ending playFlight(bridge::Io& io, Screen& screen, const char* text, unsigned len
         }
     }
     logPace(io, "player.played=", player.now() - measuredFrom, run.stepsDone() - stepsBefore, player.shown());
-    if (flown)
+    if (touched)
     {
         Path input;
         input.add("player.input=")
@@ -518,8 +621,13 @@ Ending playFlight(bridge::Io& io, Screen& screen, const char* text, unsigned len
     {
         ending = Ending::Failed;
     }
+    if (asked.news != nullptr)
+    {
+        asked.news->debriefing = debriefing.bytes();
+    }
     return ending;
 }
+} // namespace
 
 static_assert(kPictureWidth == render::classic::kScreenPictureWidth &&
               kPictureHeight == render::classic::kScreenPictureHeight);

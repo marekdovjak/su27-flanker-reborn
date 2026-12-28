@@ -97,7 +97,7 @@ for %%f in (tests\unit\TestRunner tests\unit\BuildTests tests\unit\core\X86Tests
 set LIST=%WORK%\headless.rsp
 call :compile headless\HeadlessRun || exit /b 1
 set LIST=%WORK%\player.rsp
-for %%f in (player\PlayerRun player\PlayerControls player\PlayerKeys player\TouchLayer src\app\VirtualJoystick) do (
+for %%f in (player\PlayerRun player\PlayerMenu player\PagePainter player\PlayerControls player\PlayerKeys player\TouchLayer src\app\VirtualJoystick) do (
     call :compile %%f || exit /b 1
 )
 set LIST=%WORK%\shared.rsp

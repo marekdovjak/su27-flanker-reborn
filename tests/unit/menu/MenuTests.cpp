@@ -1299,6 +1299,35 @@ TEST_CASE("menu: every page fits its windows")
     }
 }
 
+TEST_CASE("menu: what the device has not has no button")
+{
+    menu::MenuFacts facts{true, true, "1.2.3"};
+    facts.editor = false;
+    facts.network = false;
+    facts.share = false;
+    facts.typing = false;
+    // A small phone, and a window of a computer's.
+    for (const ui::Area& area : {ui::Area{640, 360, 1.0f}, ui::Area{1280, 720, 1.0f}})
+    {
+        CAPTURE(area.width);
+        Program p(facts, area);
+        for (const std::string_view name : {"continue", "missions", "recordings", "encyclopedia", "settings", "quit"})
+        {
+            CAPTURE(test::String(name));
+            CHECK(p.has(name));
+        }
+        CHECK_FALSE(p.has("network"));
+        CHECK_FALSE(p.has("editor"));
+        p.tap("recordings");
+        CHECK(p.has("recordings-list"));
+        CHECK_FALSE(p.has("search"));
+        p.menu->choose(1); // the player's own
+        p.key(Kind::Press);
+        CHECK(p.has("delete"));
+        CHECK_FALSE(p.has("share"));
+    }
+}
+
 TEST_CASE("menu: on a phone, one column, the chosen one on a page of its own")
 {
     // The iPhone 15 Plus without its edges, and a phone as low as the pages are laid out for.

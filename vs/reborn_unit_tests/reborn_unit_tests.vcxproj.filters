@@ -489,7 +489,16 @@
     <ClCompile Include="..\..\tests\unit\player\PlayerFlightGameTests.cpp">
       <Filter>tests\unit\player</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\player\PlayerMenuGameTests.cpp">
+      <Filter>tests\unit\player</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\tests\unit\player\Phone.h">
+      <Filter>tests\unit\player</Filter>
+    </ClInclude>
     <ClCompile Include="..\..\tools\symbian\player\PlayerRun.cpp">
+      <Filter>tools\symbian\player</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tools\symbian\player\PlayerMenu.cpp">
       <Filter>tools\symbian\player</Filter>
     </ClCompile>
     <ClCompile Include="..\..\tools\symbian\player\PlayerControls.cpp">

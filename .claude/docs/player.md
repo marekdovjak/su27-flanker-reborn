@@ -1,11 +1,12 @@
-# The player on Symbian: tracks shown, missions flown
+# The game on Symbian: the menu, missions flown, tracks shown
 
 ## Overview
 
-A small Symbian program (M8 of `.claude/plans/roadmap-plan.md`): it plays a track of the game (a demo `*.TRK`, or a
-flight the player's file names) at the original's pace and shows classic flat's picture, landscape, on a 640 x 360
-phone; a mission it lets the pilot fly, by the fingers and by the E7's keyboard ("Flying"). No sound, no choice of the
-mission, no menu before the flight. Built with compilers A and B (`build.md` "Building for Symbian"),
+A small Symbian program (M8 of `.claude/plans/roadmap-plan.md`): it begins with the game's menu ("The menu"), plays a
+recording or flies a mission chosen there and comes back to it. The flight runs at the original's pace with classic
+flat's picture, landscape, on a 640 x 360 phone; the pilot flies by the fingers and by the E7's keyboard ("Flying"). A
+text file on the card may name a flight that begins at once instead of the menu ("What it plays"). No sound, no
+mission editor, no network game. Built with compilers A and B (`build.md` "Building for Symbian"),
 checked in EKA2L1 (below); the phones by hand (Marek).
 
 ## Scope
@@ -14,7 +15,8 @@ Owns: the player's program (`tools/symbian/player/`), the Symbian code it shares
 window test (`tools/symbian/shared/`), the player's file, its log, its check in the emulator. Does not own: the
 flight it runs (`sim.md` "A flight in a window", "The time loop"), the picture it draws (`render-classic.md` "A
 flight's pictures"; the scaling: "The picture on a small screen" there), the touch controls themselves (`touch.md`: their
-layout for a small phone, what each finger does), the keys' effects (`sim.md` "The keys"), the builds (`build.md`),
+layout for a small phone, what each finger does), the menu's pages (`menu.md`), their elements and drawing (`ui.md`),
+the keys' effects (`sim.md` "The keys"), the builds (`build.md`),
 the window server's ways and the budgets (`architecture.md` "A window with EGL and OpenGL ES 2.0", "The budgets"), the M8 game
 (**planned**).
 
@@ -22,23 +24,29 @@ the window server's ways and the budgets (`architecture.md` "A window with EGL a
 
 - `tools/symbian/player/PlayerSymbian.cpp` — the Symbian part: the window, the two threads, the picture shown, the
   player's file, the log; the window's fingers and keys put into the flight's queue.
-- `tools/symbian/player/ScreenGl.h`/`.cpp` — the picture and the controls shown by the graphics chip (EGL, OpenGL ES
-  2.0).
+- `tools/symbian/player/ScreenGl.h`/`.cpp` — the picture and the controls, or the menu's page, shown by the graphics chip
+  (EGL, OpenGL ES 2.0).
+- `tools/symbian/player/PlayerMenu.cpp` — the menu: its input, the files found and read, the flights from it.
+- `tools/symbian/player/PlayerFlight.h` — a flight as the menu asks for it, and what it leaves for the pages after it.
+- `tools/symbian/player/PagePainter.cpp` — a page drawn by `render/ui`; `tools/symbian/player/GlFunctions.cpp` — the
+  OpenGL functions given to the GL layer (`render-gl.md` "The loader").
 - `tools/symbian/player/PlayerRun.cpp` — the portable part: the line read, the flight run and paced, each picture
   handed over; the picture made smaller through `render/classic`'s `ScreenPicture`.
 - `tools/symbian/player/PlayerBridge.h` — between the two parts, built-in types only.
-- `tools/symbian/player/PlayerControls.h`/`.cpp` — a flown mission's controls: the fingers and keys taken, given to the
+- `tools/symbian/player/PlayerControls.h`/`.cpp` — the controls of a mission flown or a recording watched: the fingers and keys taken, given to the
   flight before each frame.
 - `tools/symbian/player/PlayerKeys.h`/`.cpp` — the phone's keyboard as the game's keys.
 - `tools/symbian/player/TouchLayer.h`/`.cpp` — the controls' picture drawn by the processor, in whole numbers.
 - `src/app/VirtualJoystick.h`/`.cpp` — the virtual joystick as the flight's (`touch.md` "The virtual joystick"), built
   into the player from its place.
-- `tests/unit/player/` — the tests on the desktop: the keys, the controls' picture, whole flights by a script.
+- `tests/unit/player/` — the tests on the desktop: the keys, the controls' picture, whole flights and the menu by a
+  script (`tests/unit/player/Phone.h`: the phone they run on).
 - `tools/symbian/touch/` — a program of its own that shows and logs the fingers and keys a phone tells ("The fingers'
   test").
 - `tools/symbian/player/CMakeLists.txt`, `tools/symbian/player/symbian.toml` — compiler B's target and package (UID
   0xE527000F), on the phone "Su-27 Flanker Reborn" with the icon `icon.svg` (`build.md` "The icon"); compiler A's build is in `tests/symbian/build-gcc14.cmd` (UID 0xE527000E).
-- `tools/symbian/player/run-player.sh` — the check in EKA2L1: the pictures against the PC's, the pace, the back key.
+- `tools/symbian/player/run-player.sh` — the check in EKA2L1: the pictures against the PC's, the pace, the back key;
+  `tools/symbian/player/run-flight.sh`, `tools/symbian/player/run-menu.sh` — a mission flown, the menu used.
 - `tools/symbian/player/compare-screen.py` — a captured screen against the PC's frame of the same step, scaled the
   same way.
 - `tools/symbian/shared/` — shared by the Symbian programs: `Bridge.h` (the built-in types between a program's two
@@ -48,9 +56,13 @@ the window server's ways and the budgets (`architecture.md` "A window with EGL a
 
 ## What it plays
 
-The flight is the first line of `E:\Data\Su27FlankerReborn\player.txt` that is not empty (`#` starts a comment), the
-file next to the game folder `Game\` (`architecture.md` "Data"); without the file, the first track of
-`Game\MISSION\` by name (`*.TRK`; on the CD `AEROS_D.TRK`). The line is either a track's file name, played as
+The first line of `E:\Data\Su27FlankerReborn\player.txt` that is not empty (`#` starts a comment), the file next to the
+game folder `Game\` (`architecture.md` "Data"), says what the program begins with. **Without the file, or without a line
+in it: the menu.** A line that begins with `-menu` is the menu too, with a word for the checks: `-trace <file>`, the
+trace of the first mission flown. When the menu cannot be shown (no OpenGL ES 2.0, no memory) the first track of
+`Game\MISSION\` by name is played (on the CD `AEROS_D.TRK`).
+
+Any other line is a flight that begins at once and ends the program with it. It is either a track's file name, played as
 `--play <name>`, or a flight's command line as the headless program takes it (`sim.md` "A flight run headless":
 `--play AIR1.TRK`, `--mission T_FREEF.MIS --controls-from <trace>`, `--steps`, `--seed`, ...; the game folder `Game\`
 unless `--game` names another; no `--pictures`). A `--mission` without `--controls-from`, `--keys`, `--joystick` and
@@ -70,6 +82,30 @@ end and the file cannot be put together in the phone's memory: the steps into th
 with `.head`. The head before the steps is the whole trace (`cat live.trace.head live.trace > whole.trace`), which
 `reborn-headless --controls-from` replays.
 
+## The menu
+
+The desktop's own menu (`menu.md`), its library and its pages for a phone, without what a phone has not here: no
+mission editor, no network game, no SHARE, no live background, and no search on a phone without a keyboard (the program
+has none of its own to show; `player.keyboard=` in the log is what the phone says of itself).
+
+- **Where it runs**: in the flight's thread, so that a page and a flight never run at once and a page's files are read
+  with the flight's memory. The page is made there (`ui`'s shapes) and drawn in the window's thread, which has the
+  OpenGL context: into a texture of 640 x 360, shown turned as the picture is. The menu's thread waits until its page is
+  drawn.
+- **Its memory** (the list, the shapes, the debriefing's names, the painter: some megabytes) is taken once by
+  `User::Alloc` and stays (`operator new` of compiler B is too small, `build.md`). Everything else is the flight's memory
+  and is freed after each use, so ten flights leave no more in use than one.
+- **The files**: the game's folder and `User\missions`, `User\tracks` (`architecture.md` "Data"), the list and its order
+  the desktop's (`menu.md` "The list of missions"). Their lines are read a part at a time between two looks at the
+  fingers. The mission flown last is kept in `User\last-mission.txt` as on the desktop.
+- **The input**: the first finger is the pointer, others are not looked at. The keyboard's arrows move, Enter and Space
+  press, Backspace and Escape go back, letters go into the search.
+- **A flight** is flown as any other ("Flying"); a recording has the buttons to watch it (`touch.md`: the view, the
+  pause, the menu with END FLIGHT). Escape, the right soft key and, for a recording, Backspace end the flight and not
+  the program. Then the page after it with the debriefing. The debriefing's names of objects come from the original's editor
+  (`Game\SU27.EXE`); without it they are numbers.
+- **The end**: QUIT, the red key, or the program sent to the background.
+
 ## Flying
 
 The fingers and the keys go the way `reborn`'s window gives them (`touch.md`, `app.md`), so the simulation sees a
@@ -84,7 +120,7 @@ its next frame. A screen's change lets go of everything.
   event's `TAdvancedPointerEvent::PointerNumber` says whose it is. With only one finger told the flight still flies: the
   throttle stays where it is left, then the same finger takes the stick. In an outside view a finger the controls do not
   take turns the camera by the numpad's steps, one every 40 pixels.
-- **In a flown mission** the corner's tap and Backspace do not end the program: both are the pilot's.
+- **In a flown mission** the corner's tap and Backspace do not end the flight: both are the pilot's.
 - **A key hides the controls** but for the menu's button, unless a finger is down; the next finger shows them.
 
 ### The keyboard
@@ -137,7 +173,8 @@ point).
   The original goes to a slower level after a late picture and comes back only after many early ones; on the phones it
   so slept half of the time after one slow picture (**measured** 2026-12-28).
 - **The end**: Escape, the red key, the right soft key or Backspace (as a key or a key's scan code), a tap in the
-  screen's top right corner (64 pixels; touch phones, the emulator); or the program sent to the background after it
+  screen's top right corner (64 pixels; touch phones, the emulator; only a track of the player's file); from the menu
+  the keys end only the flight ("The menu"); or the program sent to the background after it
   had the focus (the red key and the menu key do that on the phones, the red key itself never reaches a program;
   `architecture.md` "A window with EGL and OpenGL ES 2.0"); or the flight's thread ending (a flight that cannot be
   played). The flight stops at its next frame; its thread is waited for 5 s, then ended.
@@ -153,7 +190,10 @@ point).
   steps a second), `player.key=`, `player.key_down=`, `player.tap=`, `player.focus=`, `player.held_step=`,
   `player.held=yes`, `player.again=`; of a flown mission `player.controls=` (whether its joystick is read and the controls
   drawn), `player.flying=yes` after the first picture, `player.input=` (the fingers, the most at once, the keys),
-  `player.trace=`; at the program's end `player.thread=`, `player.exit=` (why), `player.end=ok`.
+  `player.trace=`; of the menu `player.menu=yes` once its first page is shown, `player.keyboard=`, `player.files=` (how
+  many are in the list), `player.lines_read=` (ms), `player.left=yes` (a flight ended by a key),
+  `player.debriefing=`; after each flight `player.flight_end=` with the heap's size and what of it is in use; at the
+  program's end `player.thread=`, `player.exit=` (why), `player.end=ok`.
 
 ## Checking it
 
@@ -197,13 +237,22 @@ flown by a person's fingers, 31 touches, two at once, 1531 steps at 15.9 a secon
 values the same as the PC's replay of its trace. At that rate it was slow and lagged to the hand; since 2026-12-28 it
 draws 32 pictures a second. Not tried: the E7's keyboard, the gun on the phone, the 808.
 
+### The menu
+
+`tools/symbian/player/run-menu.sh <gcc14|clang>` uses it in EKA2L1 by a script's finger, about two minutes: the missions,
+a briefing, a recording watched and ended, `T_FREEF.MIS` flown ten times one after another, each ended by its menu, the
+debriefing, the first page, QUIT. It fails unless every flight ended so, the tenth left no more memory in use than the
+first, the first flight's trace is the PC's of the same controls and the program ended by QUIT. The pages' captures stay in
+`build/player/emulator/<tag>/menu/`. **Verified** 2026-12-28 with B's build.
+
 ### The tests
 
 `tests/unit/player/` (in `reborn_unit_tests`): `PlayerKeysTests.cpp` (the key events of the E7's kind as the game's
 keys), `TouchLayerTests.cpp` (the layer against the shader's rule in floating point, the tiles drawn again, the turns)
 and, with the game, `PlayerFlightGameTests.cpp`: the player's portable part run on the desktop with a script of fingers
 (two at once) and keys as the window hands them over, a take-off and a flight by the keyboard, each trace replayed
-headless byte for byte.
+headless byte for byte; `PlayerMenuGameTests.cpp`: the menu used so, its list the desktop's of the same folder in the same
+order, ten flights that keep no memory, a recording watched and left.
 
 ### The fingers' test
 

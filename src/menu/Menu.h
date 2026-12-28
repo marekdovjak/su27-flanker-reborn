@@ -34,6 +34,9 @@ struct MenuFacts
     SettingsFacts settings{};
     bool editor = true;           // missions can be made here (never on a phone's page)
     std::string_view shareWays{}; // what the system's own window for sharing offers; empty: it has none
+    bool network = true;          // the network game is here
+    bool share = true;            // the player's own files can be given to other devices
+    bool typing = true;           // letters can be typed: a keyboard, or the system's on the screen
 };
 
 // A game another computer hosts on this network, to be joined by a press.

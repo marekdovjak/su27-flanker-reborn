@@ -388,7 +388,14 @@
     <ClCompile Include="..\..\tests\unit\player\PlayerFlightGameTests.cpp">
       <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\player\PlayerMenuGameTests.cpp">
+      <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClInclude Include="..\..\tests\unit\player\Phone.h" />
     <ClCompile Include="..\..\tools\symbian\player\PlayerRun.cpp">
+      <PreprocessorDefinitions>REBORN_VERSION="0.4.2";%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\..\tools\symbian\player\PlayerMenu.cpp">
       <PreprocessorDefinitions>REBORN_VERSION="0.4.2";%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="..\..\tools\symbian\player\PlayerControls.cpp" />

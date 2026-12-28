@@ -9,6 +9,8 @@ symbian_add_executable(reborn_player_clang
   ${CMAKE_CURRENT_SOURCE_DIR}/ScreenGl.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/GlFunctions.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/PlayerRun.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/PlayerMenu.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/PagePainter.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/PlayerControls.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/PlayerKeys.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/TouchLayer.cpp

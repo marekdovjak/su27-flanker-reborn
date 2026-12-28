@@ -1,8 +1,9 @@
 // The player's picture shown by the phone's graphics chip (EGL and OpenGL ES 2.0: architecture.md "A window with EGL
 // and OpenGL ES 2.0"): the 480 x 360 picture as a texture of palette indices, its palette as another, the controls'
 // layer as a third, two rectangles on the window's surface. The processor copies the picture's bytes and the tiles of
-// the layer that changed, nothing pixel by pixel (player.md "The picture"). The window's thread only; no leaves of its
-// own.
+// the layer that changed, nothing pixel by pixel (player.md "The picture"). The menu's page is drawn into a texture of
+// the landscape screen's size, which is shown as the picture is (player.md "The menu"). The window's thread only; no
+// leaves of its own.
 #pragma once
 
 #include "PlayerBridge.h"
@@ -45,10 +46,18 @@ public:
     // The latest picture, turned, with the controls over it: drawn and shown. EFalse: the chip lost it.
     TBool Show(Turn turn, TBool controls);
 
+    // The menu's page drawn (ui's shapes) for ShowPage. `memory`: pagePainterBytes of it, the caller's as long as this
+    // is open, taken at the first page. EFalse with what failed in `failed`.
+    TBool DrawPage(TAny* memory, const void* shapes, unsigned count, const char*& failed);
+    // The page drawn last, turned, shown. EFalse: the chip lost it.
+    TBool ShowPage(Turn turn);
+
 private:
+    TBool OpenPage(TAny* memory, const char*& failed);
+    void OwnState();
     TBool MakeSurface(RWindow& window);
     GLuint Program(const char* fragment);
-    void Rectangle(Turn turn, GLfloat halfWide, GLfloat halfHigh);
+    void Rectangle(Turn turn, GLfloat halfWide, GLfloat halfHigh, TBool upsideDown = EFalse);
 
     EGLDisplay display_ = EGL_NO_DISPLAY;
     EGLConfig config_ = 0; // a number or a pointer, by the headers
@@ -57,6 +66,11 @@ private:
     GLuint pictureProgram_ = 0;
     GLuint layerProgram_ = 0;
     GLuint textures_[3] = {}; // the picture, its palette, the controls' layer
+    GLuint pageProgram_ = 0;
+    GLuint page_ = 0; // the menu's page: a texture and what draws into it
+    GLuint pageTarget_ = 0;
+    TAny* painter_ = nullptr; // render/ui's, in the caller's memory
+    char pageFailed_[160] = {};
     EGLint width_ = 0;
     EGLint height_ = 0;
     TUint32* tiles_ = nullptr; // a row of the layer's tiles side by side, on its way to the chip

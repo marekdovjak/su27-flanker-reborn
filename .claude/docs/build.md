@@ -303,12 +303,14 @@ with M8.
   Symbian part (`PlayerSymbian.cpp`: the window, the flight's thread, the exit keys) and the portable part
   (`PlayerRun.cpp`, the flown mission's controls beside it), joined by `PlayerBridge.h` as the headless program's are;
   the portable part is also in `reborn_unit_tests` on the desktop. `run-flight.sh <gcc14|clang>` there flies a mission in
-  EKA2L1 and replays it on the PC; `tools/symbian/touch/build-clang.sh` builds the fingers' test (UID 0xE5270010). `tools/symbian/player/run-player.sh
+  EKA2L1 and replays it on the PC, `run-menu.sh <gcc14|clang>` uses the menu there (`player.md` "Checking it"); `tools/symbian/touch/build-clang.sh` builds the fingers' test (UID 0xE5270010). `tools/symbian/player/run-player.sh
   <gcc14|clang>` (in WSL, `REBORN_GAME_DIR`) runs it twice in EKA2L1: the screen at a held step against
   `reborn-headless`'s frame of that step scaled the same way (`compare-screen.py`), and the pace (reported only:
   EKA2L1 is slower than a phone). **Verified** 2026-12-21: both builds' screens equal the PC's frame at step 400 (no
   pixel off), the tap in the corner ends them; on the E7 B's build plays at 16.0 steps a second. EKA2L1 sometimes
-  holds the flight's thread for seconds to minutes around its fourth frame (not seen on the phone).
+  holds the flight's thread for seconds to minutes around its fourth frame (not seen on the phone), and while the PC is
+  busy with a build it can stand still for good (no processor time taken): the same run passes on a PC with nothing
+  else to do, so no build beside it.
 
 ## Building for Android
 

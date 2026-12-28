@@ -90,6 +90,8 @@ briefing it wants to show it asks for (`wantedBriefing`).
 - **The encyclopedia** (`MenuPage::Encyclopedia`, `encyclopedia.md`): back leads to the first page, from the editor's INFO
   to the editor.
 - **The search** has a button that clears it, for fingers.
+- **What the device has not has no button** (`MenuFacts`): QUIT, MISSION EDITOR, NETWORK GAME, SHARE, and the field of
+  the search where no letters can be typed.
 - **A message** (`tell`) lies over the page until it is read: a flight that ended with an error, with the log's last
   line as its reason.
 
@@ -105,6 +107,8 @@ than a finger or than 13 points of text (with less than 760 x 405 points free, `
   press opens.
 - The settings, the network game, the page after a flight and the messages have closer rows; a message longer than the
   screen is scrolled.
+
+The phones with Symbian have these pages too, in a small window of their own (`player.md` "The menu").
 
 Every way back is a button; Android's "back" does what Escape does (on the first page nothing). The iPad has the desktop's pages with larger buttons.
 
