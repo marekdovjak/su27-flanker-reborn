@@ -20,7 +20,7 @@ namespace
 _LIT(KResultFile, "C:\\Data\\reborn-unit-" REBORN_UNIT_TAG ".txt");
 _LIT(KMassMemoryFile, "E:\\Data\\reborn-unit-" REBORN_UNIT_TAG ".txt");
 
-const TInt kReportSize = 64 * 1024;
+const TInt kReportSize = 128 * 1024;
 
 // The report: one line per call; a line that does not fit is dropped and counted, never a panic.
 class Report

@@ -206,7 +206,9 @@ with M8.
   as the active one. The toolchain file sets `SYMBIAN_TARGET_ARCH`; the
   project then sets `REBORN_SYMBIAN`, turns `REBORN_BUILD_APP` off, includes the SDK's `SymbianApp`, links each
   library with `Symbian::Runtime` (the SDK's libc++ headers and options) and builds `tests/symbian/` (in place of the
-  doctest tests), `tools/symbian/headless/` and `tools/symbian/player/`. Each program is a folder of its own: `symbian_add_executable` takes
+  doctest tests), `tools/symbian/headless/` and `tools/symbian/player/`. Of the application's libraries `ui` and `menu`
+  are built as everywhere, and `render/gl` and `render/ui` for the player; of `platform` only its interface's headers
+  (`render-gl.md` "The loader"). Each program is a folder of its own: `symbian_add_executable` takes
   every source below a folder with a `symbian.toml`. Its work folder is `~/reborn-build/unit-clang` (`UNIT_WORK`),
   emptied only when it carries the script's mark. The script takes the Windows folders out of WSL's `PATH` first: CMake's `find_program` looks
   through each, and over `/mnt/c` that made the configure take minutes instead of seconds.
@@ -218,9 +220,9 @@ with M8.
   parts with the SDK's; `build/symbian/reborn_<unit|headless|player>_gcc14.sisx` and their `.elf`. The VM's `R:` is the main checkout: from a worktree the command is `call R:\<the worktree's folder>\tests\
   symbian\build-gcc14.cmd` (`tools/check.sh` writes it), and `send.sh` queues it in the main checkout's `build/vm`.
   The objects go to the linker through response files (`lib.rsp`, `tests.rsp`, `headless.rsp` in the work folder
-  `C:\reborn-build\unit-gcc14`; `shared.rsp` and `player.rsp` too): the list is longer than cmd's 8,191 characters.
+  `C:\reborn-build\unit-gcc14`; `shared.rsp`, `player.rsp` and `gl.rsp`, what draws by OpenGL, too): the list is longer than cmd's 8,191 characters.
   Its two lists of sources (the libraries' and the tests') are written by hand: `tools/symbian/check-gcc14-lists.sh`
-  compares them with CMake's (the `.cpp` files of `src/{data,sim,scene,render/classic,render/modern,audio}`'s
+  compares them with CMake's (the `.cpp` files of `src/{data,sim,scene,ui,menu,render/{classic,modern,gl,ui},audio}`'s
   `CMakeLists.txt` outside `if(REBORN_BUILD_APP)`, the tests of B's program in `tests/symbian/CMakeLists.txt`) and
   names what one has and the other lacks; both Symbian parts of `tools/check.sh` run it first, so a source added in
   CMake only fails there in a second rather than at A's link. A's freestanding library is the strict check of the allow list:
@@ -763,8 +765,9 @@ spaces, 120 columns. Names: types `PascalCase`, functions and variables `camelCa
   beside a `ModelMeshes` (1.9 MB) no more. So a test's large objects are blocks of their own (no struct of several
   stores: a `GroundStore` is 4.4 MB), the case's own and gone with it (`HitsTests.cpp`'s `FreshWorld`,
   `DebriefingTests.cpp`'s `FreshFlight`, `ModernObjectsTests.cpp`'s `SharedCase`), and B's program runs the modern
-  renderer's object tests first (`tests/symbian/CMakeLists.txt`'s order; A's list in `build-gcc14.cmd` keeps its own
-  order, its checker compares the sets).
+  renderer's object tests first and the menu's and the elements' last, which leave the heap in small pieces
+  (`tests/symbian/CMakeLists.txt`'s order; A's list in `build-gcc14.cmd` keeps its own order, its checker compares the
+  sets).
 - **A Symbian program's static data over 1 MB**: B's converter (`symbian-native convert-exe`) refuses an ELF whose
   writable segment (`.data` and `.bss`, the `MemSiz` that `readelf -lW` shows) is larger, with "Invalid/duplicate
   bounded RW data segment"; A's `elf2e32` takes it. Every portable test's statics go into the one unit program, so a
@@ -791,6 +794,9 @@ spaces, 120 columns. Names: types `PascalCase`, functions and variables `camelCa
     `size_t{field} + 2 == span.size()`).
   - A plain literal first in a call of the x86 layer (`mul(3, x)`): `int32_t` is `long` there, so the literal's
     `int` is not one of the layer's types (written `mul(int32_t{3}, x)`).
+  - A test that uses `std::string`, `std::vector` or `std::to_string` takes them through `tests/unit/TestStd.h`: the
+    standard library's everywhere, small ones of the project's own where the freestanding library has none (A, B).
+    What only a test with the game's files needs (`<cstdio>`) is included under `REBORN_GAME_DIR_STRING`.
   - `std::make_unique` in a portable test: A's freestanding `<memory>` has no `make_unique`; a test owns a large
     object by `new` and `delete` (`AiAircraftTests.cpp`'s `OwnedAircraft`), or by `tests/unit/Test.h`'s
     `test::Owned<T>` (since M6f step 8: `SmoothPictureTests.cpp`, `ConvexTilesTests.cpp`). Windows, Linux and B

@@ -8,7 +8,9 @@ What is still to do and how each step is checked; what is learned goes into the 
 ## Status
 _Last updated: 2026-12-28_
 
-- Nothing begun. Before it: the player shows 32 pictures a second on the E7 and the 808 and about 30 on the X7
+- Part 1, step 1 done (2026-12-28): both compilers build `ui`, `menu`, `render/gl` and `render/ui`; the 703 unit cases
+  pass in EKA2L1 with both. `build.md` "Building for Symbian", `render-gl.md` "The loader".
+- Before it: the player shows 32 pictures a second on the E7 and the 808 and about 30 on the X7
   (`verification.md` "Performance"), its picture by the graphics chip (`tools/symbian/player/ScreenGl.cpp`).
 
 ## What holds for both parts

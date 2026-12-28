@@ -1,18 +1,16 @@
 // The menu's letters (src/ui/Font.h, .claude/docs/ui.md "The letters"): UTF-8, widths, lines broken at the spaces, a
 // drawing for every letter the game's texts and a player's names need, the letters' picture.
-#include <doctest/doctest.h>
-
 #include "ui/Font.h"
 #include "ui/GlyphAtlas.h"
 
+#include "unit/TestStd.h"
+
 #include <array>
 #include <cstdint>
-#include <memory>
-#include <string>
 #include <string_view>
-#include <vector>
 
 using namespace reborn::ui;
+namespace test = reborn::test;
 
 TEST_CASE("ui letters: UTF-8 forwards and backwards")
 {
@@ -86,7 +84,7 @@ TEST_CASE("ui letters: widths, digits all as wide, the part that fits")
         CHECK(glyphAdvance(digit) == glyphAdvance(U'0'));
     }
     CHECK(textWidth("", 20.0f) == 0.0f);
-    CHECK(textWidth("MISSIONS", 40.0f) == doctest::Approx(2.0f * textWidth("MISSIONS", 20.0f)));
+    CHECK(textWidth("MISSIONS", 40.0f) == test::Approx(2.0f * textWidth("MISSIONS", 20.0f)));
     const std::string_view text = "\u010Ca\u010Ca";
     CHECK(textFitting(text, 20.0f, 1000.0f) == text.size());
     CHECK(textFitting(text, 20.0f, textWidth("\u010C", 20.0f) + 0.1f) == 2); // never half a letter
@@ -97,12 +95,13 @@ TEST_CASE("ui letters: a text in lines")
 {
     const auto lines = [](std::string_view text, float width)
     {
-        std::vector<std::string> all;
+        test::Vector<test::String> all;
         for (size_t at = 0; at < text.size();)
         {
             size_t next = 0;
             const size_t length = lineOfText(text.substr(at), 10.0f, width, next);
-            REQUIRE(next > 0);
+            CHECK(next > 0);
+            next = next > 0 ? next : 1;
             CHECK(textWidth(text.substr(at, length), 10.0f) <= width + 0.01f);
             all.emplace_back(text.substr(at, length));
             at += next;
@@ -110,11 +109,11 @@ TEST_CASE("ui letters: a text in lines")
         return all;
     };
     const float width = textWidth("Take off and", 10.0f) + 0.1f;
-    CHECK(lines("Take off and turn\n\nleft", width) == std::vector<std::string>{"Take off and", "turn", "", "left"});
-    CHECK(lines("one", 500.0f) == std::vector<std::string>{"one"});
+    CHECK(lines("Take off and turn\n\nleft", width) == test::Vector<test::String>{"Take off and", "turn", "", "left"});
+    CHECK(lines("one", 500.0f) == test::Vector<test::String>{"one"});
     // A word longer than the line is cut, and nothing of it is lost.
-    std::string joined;
-    for (const std::string& line : lines("WWWWWWWWWWWWWWWWWWWWWWWW", width))
+    test::String joined;
+    for (const test::String& line : lines("WWWWWWWWWWWWWWWWWWWWWWWW", width))
     {
         joined += line;
     }
@@ -123,8 +122,8 @@ TEST_CASE("ui letters: a text in lines")
 
 TEST_CASE("ui letters: the picture of a letter, kept, and full")
 {
-    std::vector<uint8_t> pixels(128 * 128, 77);
-    const auto atlas = std::make_unique<GlyphAtlas>(pixels, 128);
+    test::Vector<uint8_t> pixels(128 * 128, 77);
+    const auto atlas = test::make_unique<GlyphAtlas>(pixels, 128);
     CHECK(pixels[0] == 0);
     int32_t first = 0;
     int32_t last = 0;
@@ -152,8 +151,8 @@ TEST_CASE("ui letters: the picture of a letter, kept, and full")
     }
     const double wide = 2.0 * strokeHalf(Weight::Bold) * 40.0;
     const double high = 14.0 * 0.0452 * 40.0;
-    CHECK(all == doctest::Approx(wide * high + 3.14159 * wide * wide / 4.0).epsilon(0.03));
-    CHECK(bottom - top + 1 == doctest::Approx(high + wide).epsilon(0.08));
+    CHECK(all == test::Approx(wide * high + 3.14159 * wide * wide / 4.0).epsilon(0.03));
+    CHECK(bottom - top + 1 == test::Approx(high + wide).epsilon(0.08));
 
     GlyphAtlas::Glyph again;
     REQUIRE(atlas->find(U'I', 40.0f, Weight::Bold, 0, again));

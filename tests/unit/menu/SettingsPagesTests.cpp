@@ -1,15 +1,13 @@
 // The settings' pages (src/menu/SettingsPages.h, .claude/docs/menu.md "The settings") used by made input: each control
 // changes its setting alone and names it, the levels of the graphics, the player's own numbers left alone, the
 // defaults, the device's too.
-#include <doctest/doctest.h>
-
 #include "menu/Menu.h"
 #include "menu/SettingsPages.h"
 
+#include "unit/TestStd.h"
+
 #include <initializer_list>
-#include <string>
 #include <string_view>
-#include <vector>
 
 using namespace reborn;
 using menu::SettingsPages;
@@ -20,9 +18,9 @@ namespace
 
 struct Pages
 {
-    std::vector<ui::Shape> shapes = std::vector<ui::Shape>(8192);
+    test::Vector<ui::Shape> shapes = test::Vector<ui::Shape>(8192);
     ui::Canvas canvas{shapes};
-    std::vector<char> spoken = std::vector<char>(8192);
+    test::Vector<char> spoken = test::Vector<char>(8192);
     ui::Ui ui{canvas, spoken};
     SettingsPages pages;
     menu::SettingsFacts facts;
@@ -44,18 +42,18 @@ struct Pages
         CHECK(canvas.leftOut() == 0);
     }
     // Pressed at a part of its width; what changed by it, a comma after each.
-    std::string tap(std::string_view name, float across = 0.5f)
+    test::String tap(std::string_view name, float across = 0.5f)
     {
-        CAPTURE(std::string(name));
+        CAPTURE(test::String(name));
         send({});
         pages.takeChanged();
         ui::Box box;
-        REQUIRE(ui.find(name, box));
+        CHECK(ui.find(name, box));
         ui::Input input;
         ui.toPixels(box.x + box.w * across, box.y + box.h / 2.0f, input.x, input.y);
         input.kind = Kind::Down;
         send(input);
-        std::string names = taken();
+        test::String names = taken();
         input.kind = Kind::Up;
         send(input);
         const bool asked = choose;
@@ -64,12 +62,12 @@ struct Pages
         choose = asked;
         return names;
     }
-    std::string taken()
+    test::String taken()
     {
-        std::string names;
+        test::String names;
         for (const std::string_view name : pages.takeChanged())
         {
-            names += std::string(name) + ",";
+            names += test::String(name) + ",";
         }
         return names;
     }
@@ -191,7 +189,7 @@ TEST_CASE("settings pages: the graphics by the keys alone, on a phone too")
         {
             for (const std::string_view name : names)
             {
-                CAPTURE(std::string(name));
+                CAPTURE(test::String(name));
                 go(ui::Direction::Down);
                 CHECK(p.ui.focused(name));
             }
@@ -231,7 +229,7 @@ TEST_CASE("settings pages: the world's sharpness from a quarter of the window's 
     p.tap("render-scale", 0.5f);
     CHECK(p.pages.settings().renderScale > 50);
     CHECK(p.pages.settings().renderScale < 75);
-    CHECK(p.tap("defaults").find("render-scale,") != std::string::npos);
+    CHECK(p.tap("defaults").find("render-scale,") != test::String::npos);
     CHECK(p.pages.settings().renderScale == 100);
 }
 
@@ -416,17 +414,18 @@ TEST_CASE("settings pages: every control inside its window")
             ui::Box defaults;
             REQUIRE(p.ui.find("defaults", defaults));
             CHECK(defaults.right() <= p.ui.width());
-            std::vector<ui::Box> placed;
+            test::Vector<ui::Box> placed;
             for (const std::string_view name :
-                 {"renderer",     "fullscreen",   "level",        "field-of-view", "ground-distance", "object-distance",
-                  "detail",       "antialiasing", "render-scale", "night-lights",  "detail-fade",     "frame-limit",
-                  "sound",        "sound-volume", "gamepad",      "joystick",      "invert-x",        "invert-rudder",
-                  "outside-mouse", "game",        "callsign",     "record",        "sharing",         "editor-map"})
+                 {"renderer",        "fullscreen",  "level",         "field-of-view", "ground-distance",
+                  "object-distance", "detail",      "antialiasing",  "render-scale",  "night-lights",
+                  "detail-fade",     "frame-limit", "sound",         "sound-volume",  "gamepad",
+                  "joystick",        "invert-x",    "invert-rudder", "outside-mouse", "game",
+                  "callsign",        "record",      "sharing",       "editor-map"})
             {
                 ui::Box box;
                 if (p.ui.find(name, box))
                 {
-                    CAPTURE(std::string(name));
+                    CAPTURE(test::String(name));
                     CHECK(box.x >= (p.phone ? 154.0f : 264.0f));
                     CHECK(box.right() <= p.ui.width());
                     CHECK(box.bottom() <= (p.phone ? p.ui.height() : defaults.y));

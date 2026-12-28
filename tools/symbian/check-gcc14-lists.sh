@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Checks that compiler A's build (tests/symbian/build-gcc14.cmd) compiles the same portable sources as CMake: its
-# list of the libraries' sources against the .cpp files of src/{data,sim,scene,render/classic,render/modern,audio}'s
-# CMakeLists.txt (without the app's own, inside if(REBORN_BUILD_APP)) and the menu's list, its list of the tests
-# against compiler B's program (tests/symbian/CMakeLists.txt). Prints what one side has and the other lacks; ends
-# with 1 then.
+# lists of the libraries' sources against the .cpp files of the CMakeLists.txt of
+# src/{data,sim,scene,render/classic,render/modern,audio,ui,menu,render/gl,render/ui} (without the app's own, inside
+# if(REBORN_BUILD_APP)), its list of the tests against compiler B's program (tests/symbian/CMakeLists.txt). Prints what
+# one side has and the other lacks; ends with 1 then.
 # Run by tools/check.sh before Symbian A's build (build.md "The local check").
 set -euo pipefail
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -12,12 +12,10 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 # CMake's portable sources: every NAME.cpp outside an if(REBORN_BUILD_APP) block, as src/DIR/NAME.
-for dir in data sim scene render/classic render/modern audio; do
+for dir in data sim scene render/classic render/modern audio ui menu render/gl render/ui; do
     awk '/^[[:space:]]*if\(REBORN_BUILD_APP\)/ { app = 1 } !app { print } /^[[:space:]]*endif\(\)/ { app = 0 }' \
         "src/$dir/CMakeLists.txt" | tr -d '\r' | grep -o '[A-Za-z0-9_]*\.cpp' | sed "s|^|src/$dir/|; s|\.cpp$||"
 done > "$tmp/cmake-lib"
-# Of the menu only its list: the pages (and `ui` below them) are for a program with a window.
-tr -d '\r' < src/menu/CMakeLists.txt | grep -o 'MissionList\.cpp' | sed 's|^|src/menu/|; s|\.cpp$||' >> "$tmp/cmake-lib"
 sort -o "$tmp/cmake-lib" "$tmp/cmake-lib"
 tr -d '\r' < tests/symbian/CMakeLists.txt | grep -o '{PROJECT_SOURCE_DIR}/tests/unit/[A-Za-z0-9_/]*\.cpp' |
     sed 's|^{PROJECT_SOURCE_DIR}/||; s|\.cpp$||' | sort > "$tmp/cmake-tests"

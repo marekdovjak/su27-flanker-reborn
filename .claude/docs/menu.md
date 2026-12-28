@@ -28,7 +28,7 @@ the elements and their letters (`ui.md`), the encyclopedia, whose page and list 
 - `src/app/MenuScript.h`, `src/app/MenuScript.cpp` — `--menu-script`'s lines read.
 - `src/app/MissionFolders.h`, `src/app/MissionFolders.cpp` — the folders walked and the files read for the list.
 - `tests/unit/menu/MissionListTests.cpp` — the list on made entries; every platform.
-- `tests/unit/menu/MenuTests.cpp` — the pages used by made input, on made entries; every platform.
+- `tests/unit/menu/MenuTests.cpp` — the pages used by made input, on made entries; every platform, Symbian too.
 - `tests/unit/menu/SettingsPagesTests.cpp` — each control of the settings; every platform.
 - `tests/tools/MenuFlights.cmake` — the program in its menu, used by a script (`app-window-menu`).
 - `tests/gl/MissionFoldersTests.cpp` — the folders on made files, and the game's own with the time they take (in

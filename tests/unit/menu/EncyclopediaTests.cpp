@@ -4,19 +4,19 @@
 #ifndef _CRT_SECURE_NO_WARNINGS
 #define _CRT_SECURE_NO_WARNINGS // std::fopen, as the other platforms have it
 #endif
-#include <doctest/doctest.h>
-
 #include "menu/Encyclopedia.h"
 #include "menu/Menu.h"
 
+#include "unit/TestStd.h"
+
 #include <array>
-#include <cstdio>
 #include <initializer_list>
-#include <memory>
 #include <span>
-#include <string>
 #include <string_view>
-#include <vector>
+
+#ifdef REBORN_GAME_DIR_STRING
+#include <cstdio>
+#endif
 
 using namespace reborn;
 using data::kObjectKinds;
@@ -33,10 +33,10 @@ namespace
 
 struct Made
 {
-    std::vector<uint8_t> tech;
-    std::unique_ptr<data::EditorObjectTable> objects = std::make_unique<data::EditorObjectTable>();
+    test::Vector<uint8_t> tech;
+    test::UniquePtr<data::EditorObjectTable> objects = test::make_unique<data::EditorObjectTable>();
     std::array<bool, kObjectKinds> seen{};
-    std::unique_ptr<Encyclopedia> book = std::make_unique<Encyclopedia>();
+    test::UniquePtr<Encyclopedia> book = test::make_unique<Encyclopedia>();
 
     void object(size_t kind, std::string_view name, uint8_t part, std::string_view text = {})
     {
@@ -48,8 +48,11 @@ struct Made
         seen[kind] = true;
         if (!text.empty())
         {
-            const std::string entry = "# " + std::to_string(kind) + " " + std::string(text) + "\r\n";
-            tech.insert(tech.end(), entry.begin(), entry.end());
+            const test::String entry = "# " + test::to_string(kind) + " " + test::String(text) + "\r\n";
+            for (const char letter : entry)
+            {
+                tech.push_back(static_cast<uint8_t>(letter));
+            }
         }
     }
     const Encyclopedia& make()
@@ -93,20 +96,20 @@ Made some()
 
 struct Program
 {
-    std::vector<menu::MissionEntry> entries = std::vector<menu::MissionEntry>(8);
-    std::vector<uint16_t> shown = std::vector<uint16_t>(8);
+    test::Vector<menu::MissionEntry> entries = test::Vector<menu::MissionEntry>(8);
+    test::Vector<uint16_t> shown = test::Vector<uint16_t>(8);
     menu::MissionList list{entries, shown};
-    std::vector<ui::Shape> shapes = std::vector<ui::Shape>(16384);
+    test::Vector<ui::Shape> shapes = test::Vector<ui::Shape>(16384);
     ui::Canvas canvas{shapes};
-    std::vector<char> spoken = std::vector<char>(65536);
+    test::Vector<char> spoken = test::Vector<char>(65536);
     ui::Ui ui{canvas, spoken};
-    std::unique_ptr<Menu> menu;
+    test::UniquePtr<Menu> menu;
     uint64_t now = 1000;
 
     Program(const Encyclopedia* book, const ui::Area& area, bool touch)
     {
         menu::MenuFacts facts{!touch, touch, "1.2.3"};
-        menu = std::make_unique<Menu>(list, facts);
+        menu = test::make_unique<Menu>(list, facts);
         menu->setArea(ui, area);
         menu->setEncyclopedia(book, {});
         send({});
@@ -135,10 +138,10 @@ struct Program
     }
     ui::Box box(std::string_view name)
     {
-        CAPTURE(std::string(name));
+        CAPTURE(test::String(name));
         send({});
         ui::Box box;
-        REQUIRE(ui.find(name, box));
+        CHECK(ui.find(name, box));
         return box;
     }
     MenuAction pointer(Kind kind, float x, float y, float amount = 0.0f)
@@ -179,14 +182,14 @@ struct Program
     }
 };
 
-std::vector<std::string> titles(const Encyclopedia& book, EncyclopediaGroup group)
+test::Vector<test::String> titles(const Encyclopedia& book, EncyclopediaGroup group)
 {
-    std::vector<std::string> all;
+    test::Vector<test::String> all;
     for (const Encyclopedia::Entry& entry : book.entries())
     {
         if (entry.group == group)
         {
-            all.push_back(std::string(entry.title.text()) + " " + std::to_string(entry.count));
+            all.push_back(test::String(entry.title.text()) + " " + test::to_string(entry.count));
         }
     }
     return all;
@@ -197,7 +200,7 @@ TEST_CASE("encyclopedia: the objects in their groups, versions together, what is
 {
     Made made = some();
     const Encyclopedia& book = made.make();
-    using Titles = std::vector<std::string>;
+    using Titles = test::Vector<test::String>;
     CHECK(titles(book, EncyclopediaGroup::Aircraft) == Titles{"Crow the Black 4", "Jay 1"});
     CHECK(titles(book, EncyclopediaGroup::AirDefence) == Titles{"Mast 1", "Swan radar (Neck) 1"});
     CHECK(titles(book, EncyclopediaGroup::Ships) == Titles{"Heron 1"});
@@ -230,7 +233,7 @@ TEST_CASE("encyclopedia: a file of the player's missing or damaged")
     made.tech = {0x13, 0x37, 0xFF};
     const Encyclopedia& bare = made.make();
     CHECK(bare.texts().count() == 0);
-    CHECK(titles(bare, EncyclopediaGroup::Aircraft) == std::vector<std::string>{"Crow 1", "Crow N 6 1", "Jay 1"});
+    CHECK(titles(bare, EncyclopediaGroup::Aircraft) == test::Vector<test::String>{"Crow 1", "Crow N 6 1", "Jay 1"});
     CHECK(bare.lines(bare.entries()[0], 0).empty());
 
     // No SU27.EXE: only what has a text, in one group; no models at all change nothing of it.
@@ -273,28 +276,28 @@ TEST_CASE("encyclopedia: opened from the first page, an object chosen, turned, b
     p.pointer(Kind::Move, x + 50.0f, y + 25.0f);
     p.pointer(Kind::Up, x + 50.0f, y + 25.0f);
     p.send({});
-    CHECK(p.menu->model().heading == doctest::Approx(model.heading + 20.0f));
-    CHECK(p.menu->model().pitch == doctest::Approx(model.pitch + 10.0f));
+    CHECK(p.menu->model().heading == test::Approx(model.heading + 20.0f));
+    CHECK(p.menu->model().pitch == test::Approx(model.pitch + 10.0f));
     // The wheel and the buttons; never past its ends, and back to the first look.
     p.pointer(Kind::Wheel, x, y, 1.0f);
     p.send({});
-    CHECK(p.menu->model().nearer == doctest::Approx(1.15f));
+    CHECK(p.menu->model().nearer == test::Approx(1.15f));
     CHECK(p.says("115 %"));
     p.tap("nearer", 0.95f);
     CHECK(p.says("132 %"));
     p.pointer(Kind::Wheel, x, y, 100.0f);
     p.send({});
-    CHECK(p.menu->model().nearer == doctest::Approx(8.0f));
+    CHECK(p.menu->model().nearer == test::Approx(8.0f));
     p.tap("reset-look");
     p.send({});
-    CHECK(p.menu->model().nearer == doctest::Approx(1.0f));
-    CHECK(p.menu->model().heading == doctest::Approx(model.heading));
+    CHECK(p.menu->model().nearer == test::Approx(1.0f));
+    CHECK(p.menu->model().heading == test::Approx(model.heading));
     // Two fingers or a gamepad, given by the application; the poles are never passed, the heading goes round.
     p.menu->turnModel(-200.0f, 1000.0f, 2.0f);
     p.send({});
-    CHECK(p.menu->model().heading == doctest::Approx(model.heading - 80.0f + 360.0f));
-    CHECK(p.menu->model().pitch == doctest::Approx(85.0f));
-    CHECK(p.menu->model().nearer == doctest::Approx(2.0f));
+    CHECK(p.menu->model().heading == test::Approx(model.heading - 80.0f + 360.0f));
+    CHECK(p.menu->model().pitch == test::Approx(85.0f));
+    CHECK(p.menu->model().nearer == test::Approx(2.0f));
     // The keys: Enter takes it in hand.
     p.tap("reset-look");
     p.ui.focus("model");
@@ -317,7 +320,7 @@ TEST_CASE("encyclopedia: opened from the first page, an object chosen, turned, b
     CHECK(p.menu->model().kind == 340);
     p.row(1);
     CHECK(p.menu->model().kind == 69);
-    CHECK(p.menu->model().heading == doctest::Approx(model.heading));
+    CHECK(p.menu->model().heading == test::Approx(model.heading));
     CHECK_FALSE(p.has("version"));
 
     // The groups; one without a text says so.
@@ -445,7 +448,7 @@ TEST_CASE("encyclopedia: its page fits every window, nothing over another")
         for (const std::string_view name :
              {"back", "groups", "search-objects", "objects", "version", "nearer", "reset-look", "model"})
         {
-            CAPTURE(std::string(name));
+            CAPTURE(test::String(name));
             const ui::Box box = p.box(name);
             CHECK(box.x >= 0.0f);
             CHECK(box.y >= 0.0f);
@@ -481,7 +484,7 @@ TEST_CASE("encyclopedia: on a phone the list, then the object on a page of its o
         {
             for (const std::string_view name : names)
             {
-                CAPTURE(std::string(name));
+                CAPTURE(test::String(name));
                 const ui::Box box = p.box(name);
                 CHECK(box.x >= 0.0f);
                 CHECK(box.y >= 0.0f);
@@ -516,10 +519,10 @@ TEST_CASE("encyclopedia: on a phone the list, then the object on a page of its o
 #ifdef REBORN_GAME_DIR_STRING
 namespace
 {
-std::vector<uint8_t> gameFile(const char* name)
+test::Vector<uint8_t> gameFile(const char* name)
 {
-    std::vector<uint8_t> bytes(4 * 1024 * 1024);
-    std::FILE* file = std::fopen((std::string(REBORN_GAME_DIR_STRING) + "/" + name).c_str(), "rb");
+    test::Vector<uint8_t> bytes(4 * 1024 * 1024);
+    std::FILE* file = std::fopen((test::String(REBORN_GAME_DIR_STRING) + "/" + name).c_str(), "rb");
     bytes.resize(file == nullptr ? 0 : std::fread(bytes.data(), 1, bytes.size(), file));
     if (file != nullptr)
     {
@@ -531,13 +534,13 @@ std::vector<uint8_t> gameFile(const char* name)
 
 TEST_CASE("encyclopedia (game): every text of TECH.DAT and all the editor offers is in it")
 {
-    const std::vector<uint8_t> tech = gameFile("TECH.DAT");
-    auto objects = std::make_unique<data::EditorObjectTable>();
+    const test::Vector<uint8_t> tech = gameFile("TECH.DAT");
+    auto objects = test::make_unique<data::EditorObjectTable>();
     REQUIRE(data::readEditorObjects(gameFile("SU27.EXE"), *objects));
     std::array<bool, kObjectKinds> seen{};
     seen.fill(true);
     seen[328] = false; // the runway: a model without a face
-    const auto book = std::make_unique<Encyclopedia>();
+    const auto book = test::make_unique<Encyclopedia>();
     book->make(tech, *objects, seen);
     CHECK(book->texts().count() == 144);
     size_t told = 0;

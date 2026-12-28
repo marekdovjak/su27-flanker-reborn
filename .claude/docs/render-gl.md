@@ -38,6 +38,11 @@ modern one's doc when it comes).
   go there (desktop GL 3.3 core has them all), so whatever draws here also draws on Symbian.
 - `load` takes every required function from the current context through `platform::glProcAddress`; one missing fails
   the load and names it. The program checks this once after the window opens.
+- **On Symbian** the functions are the phone's library's own (`libglesv2`): its `eglGetProcAddress` gives only the
+  extensions', so the player gives `platform::glProcAddress` a table of their names
+  (`tools/symbian/player/GlFunctions.cpp`). Two of them are wrapped there for EKA2L1: its version text lacks the first
+  words "OpenGL ES", by which `load` knows OpenGL ES, and it refuses `GL_STREAM_DRAW` (given as `GL_DYNAMIC_DRAW`; a
+  buffer without data then ends the emulator at the next draw).
 - **Pairs a desktop driver may lack**: `glClearDepthf` and `glDepthRangef` are OpenGL ES 2.0's and desktop GL 4.1's
   (ARB_ES2_compatibility); a desktop GL 3.3 driver without them has `glClearDepth` and `glDepthRange` (doubles).
   `load` takes the float form, else the double one; `clearDepth` and `depthRange` call whichever is there.
