@@ -210,6 +210,11 @@ public:
         overlayList_ = list;
         overlayData_ = data;
     }
+    // Before create: what the overlay is drawn with (a small graphics chip's kSmallOverlay).
+    void setOverlaySettings(const OverlaySettings& settings)
+    {
+        overlaySettings_ = settings;
+    }
     void setPictureScaling(PictureScaling scaling)
     {
         overlay_.setPictureScaling(scaling);
@@ -404,6 +409,7 @@ private:
     bool completeGround_ = false; // a captured picture: the ground wanted made before it is drawn
     Clock clock_ = nullptr;
     ModernOverlay overlay_;
+    OverlaySettings overlaySettings_{};
     std::span<const uint8_t> background_; // the map's or the clock's kept picture (setBackground)
     uint32_t backgroundVersion_ = 0;
     const scene::OverlayList* overlayList_ = nullptr;

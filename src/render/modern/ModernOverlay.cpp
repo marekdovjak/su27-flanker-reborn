@@ -81,11 +81,12 @@ constexpr const char* kAtlasFragment = REBORN_OVERLAY_PRECISION "void main()\n"
                                                                 "}\n";
 
 // A cockpit's picture into its kept picture: each fragment's place in the picture's pixels; its colour through the
-// frame's palette (red the index, alpha 0 a gap), premultiplied. Enlarged, the edges smoothed: the remastered shim's
-// smooth_pixels shader (MIT, by the same author) in GLSL ES 1.00 (loops by constant counts). An edge not quite level
-// or upright is a staircase in the picture: each stair is replaced by a slope from the middle of the step at one end
-// to the middle of the step at the other; a corner (a step of more than a pixel) stays; neighbours of nearly the same
-// colour blend.
+// frame's palette (red the index, alpha 0 a gap), premultiplied. The programs: the pixels as they are, small enough for
+// every graphics chip; made smaller (OverlaySettings::averageReduced), the mean of the two by two pixels a fragment
+// covers at most, by their shares; and enlarged, the edges smoothed: the remastered shim's smooth_pixels shader (MIT,
+// by the same author) in GLSL ES 1.00 (loops by constant counts). An edge not quite level or upright is a staircase in
+// the picture: each stair is replaced by a slope from the middle of the step at one end to the middle of the step at
+// the other; a corner (a step of more than a pixel) stays; neighbours of nearly the same colour blend.
 constexpr const char* kPictureAttributes[] = {"position", "spot"};
 constexpr const char* kPictureVertex = "attribute vec2 position;\n"
                                        "attribute vec2 spot;\n"
@@ -94,22 +95,38 @@ constexpr const char* kPictureVertex = "attribute vec2 position;\n"
                                        "void main()\n"
                                        "{\n"
                                        "    place = spot;\n" REBORN_OVERLAY_POSITION "}\n";
-constexpr const char* kPictureFragment = REBORN_OVERLAY_PRECISION
-    "uniform sampler2D picture;\n"
-    "uniform sampler2D palette;\n"
-    "uniform vec2 pictureSize;\n"
-    "uniform vec2 scale;\n"
-    "uniform float smoothing;\n"
-    "varying vec2 place;\n"
-    "vec4 at(vec2 pixel)\n"
-    "{\n"
-    "    if (pixel.x < 0.0 || pixel.y < 0.0 || pixel.x >= pictureSize.x || pixel.y >= pictureSize.y)\n"
-    "        return vec4(0.0);\n"
-    "    vec4 t = texture2D(picture, (pixel + 0.5) / pictureSize);\n"
-    "    if (t.a < 0.5)\n"
-    "        return vec4(0.0);\n"
-    "    return vec4(texture2D(palette, vec2((t.r * 255.0 + 0.5) / 256.0, 0.5)).rgb, 1.0);\n"
+#define REBORN_OVERLAY_PICTURE_AT                                                                                      \
+    "uniform sampler2D picture;\n"                                                                                     \
+    "uniform sampler2D palette;\n"                                                                                     \
+    "uniform vec2 pictureSize;\n"                                                                                      \
+    "varying vec2 place;\n"                                                                                            \
+    "vec4 at(vec2 pixel)\n"                                                                                            \
+    "{\n"                                                                                                              \
+    "    if (pixel.x < 0.0 || pixel.y < 0.0 || pixel.x >= pictureSize.x || pixel.y >= pictureSize.y)\n"                \
+    "        return vec4(0.0);\n"                                                                                      \
+    "    vec4 t = texture2D(picture, (pixel + 0.5) / pictureSize);\n"                                                  \
+    "    if (t.a < 0.5)\n"                                                                                             \
+    "        return vec4(0.0);\n"                                                                                      \
+    "    return vec4(texture2D(palette, vec2((t.r * 255.0 + 0.5) / 256.0, 0.5)).rgb, 1.0);\n"                          \
     "}\n"
+constexpr const char* kPlainFragment = REBORN_OVERLAY_PRECISION REBORN_OVERLAY_PICTURE_AT "void main()\n"
+                                                                                          "{\n"
+                                                                                          "    fragmentColour = "
+                                                                                          "at(floor(place));\n"
+                                                                                          "}\n";
+constexpr const char* kReducedFragment = REBORN_OVERLAY_PRECISION REBORN_OVERLAY_PICTURE_AT
+    "uniform vec2 scale;\n"
+    "void main()\n"
+    "{\n"
+    "    vec2 first = place - 0.5 / scale;\n"
+    "    vec2 p = floor(first + 0.001);\n"
+    "    vec2 w = clamp((p + 1.0 - first) * scale, 0.0, 1.0);\n"
+    "    vec4 above = mix(at(p + vec2(1.0, 0.0)), at(p), w.x);\n"
+    "    vec4 below = mix(at(p + 1.0), at(p + vec2(0.0, 1.0)), w.x);\n"
+    "    fragmentColour = mix(below, above, w.y);\n"
+    "}\n";
+constexpr const char* kSmoothFragment = REBORN_OVERLAY_PRECISION REBORN_OVERLAY_PICTURE_AT
+    "uniform vec2 scale;\n"
     "float diff(vec4 a, vec4 b) { return dot(abs(a - b), vec4(0.299, 0.587, 0.114, 1.0)); }\n"
     "bool rather(vec4 pixel, vec4 a, vec4 b) { return diff(pixel, a) < diff(pixel, b); }\n"
     "vec4 blended(vec4 pixel, vec2 where)\n"
@@ -189,11 +206,6 @@ constexpr const char* kPictureFragment = REBORN_OVERLAY_PRECISION
     "void main()\n"
     "{\n"
     "    vec2 p = floor(place);\n"
-    "    if (smoothing < 0.5)\n"
-    "    {\n"
-    "        fragmentColour = at(p);\n"
-    "        return;\n"
-    "    }\n"
     "    vec2 inside = place - p;\n"
     "    vec2 side = vec2(inside.x < 0.5 ? -1.0 : 1.0, inside.y < 0.5 ? -1.0 : 1.0);\n"
     "    vec4 e = at(p);\n"
@@ -221,6 +233,7 @@ constexpr const char* kKeptFragment = REBORN_OVERLAY_PRECISION "uniform sampler2
                                                                "    fragmentColour = texture2D(picture, place);\n"
                                                                "}\n";
 
+#undef REBORN_OVERLAY_PICTURE_AT
 #undef REBORN_OVERLAY_POSITION
 #undef REBORN_OVERLAY_PRECISION
 
@@ -304,20 +317,38 @@ ModernOverlay::~ModernOverlay()
     delete side_;
 }
 
-bool ModernOverlay::create(const Functions& functions, char* log, size_t logSize)
+bool ModernOverlay::makePictureProgram(PictureProgram& made, const char* fragment, char* log, size_t logSize)
+{
+    const Functions& f = *gl_;
+    made.program = makeProgram(f, kPictureVertex, fragment, kPictureAttributes, 2, log, logSize);
+    if (made.program == 0)
+    {
+        return false;
+    }
+    made.pictureSize = f.getUniformLocation(made.program, "pictureSize");
+    made.targetSize = f.getUniformLocation(made.program, "size");
+    made.scale = f.getUniformLocation(made.program, "scale");
+    f.useProgram(made.program);
+    f.uniform1i(f.getUniformLocation(made.program, "picture"), 0);
+    f.uniform1i(f.getUniformLocation(made.program, "palette"), 1);
+    return true;
+}
+
+bool ModernOverlay::create(const Functions& functions, char* log, size_t logSize, const OverlaySettings& settings)
 {
     destroy();
     gl_ = &functions;
+    settings_ = settings;
     const Functions& f = functions;
     vectorProgram_ = makeProgram(f, kVectorVertex, kVectorFragment, kVectorAttributes, 3, log, logSize);
     glyphProgram_ =
         vectorProgram_ == 0 ? 0 : makeProgram(f, kGlyphVertex, kGlyphFragment, kGlyphAttributes, 2, log, logSize);
     atlasProgram_ =
         glyphProgram_ == 0 ? 0 : makeProgram(f, kAtlasVertex, kAtlasFragment, kAtlasAttributes, 1, log, logSize);
-    pictureProgram_ =
-        atlasProgram_ == 0 ? 0 : makeProgram(f, kPictureVertex, kPictureFragment, kPictureAttributes, 2, log, logSize);
-    keptProgram_ =
-        pictureProgram_ == 0 ? 0 : makeProgram(f, kKeptVertex, kKeptFragment, kKeptAttributes, 2, log, logSize);
+    const bool pictures = atlasProgram_ != 0 && makePictureProgram(plain_, kPlainFragment, log, logSize) &&
+                          (!settings_.averageReduced || makePictureProgram(reduced_, kReducedFragment, log, logSize)) &&
+                          (!settings_.smoothEnlarged || makePictureProgram(smooth_, kSmoothFragment, log, logSize));
+    keptProgram_ = !pictures ? 0 : makeProgram(f, kKeptVertex, kKeptFragment, kKeptAttributes, 2, log, logSize);
     if (keptProgram_ == 0)
     {
         destroy();
@@ -328,16 +359,9 @@ bool ModernOverlay::create(const Functions& functions, char* log, size_t logSize
     glyphSize_ = f.getUniformLocation(glyphProgram_, "size");
     glyphColour_ = f.getUniformLocation(glyphProgram_, "colour");
     atlasSize_ = f.getUniformLocation(atlasProgram_, "size");
-    pictureSize_ = f.getUniformLocation(pictureProgram_, "pictureSize");
-    pictureScale_ = f.getUniformLocation(pictureProgram_, "scale");
-    pictureTargetSize_ = f.getUniformLocation(pictureProgram_, "size");
-    pictureSmooth_ = f.getUniformLocation(pictureProgram_, "smoothing");
     keptSize_ = f.getUniformLocation(keptProgram_, "size");
     f.useProgram(glyphProgram_);
     f.uniform1i(f.getUniformLocation(glyphProgram_, "atlas"), 0);
-    f.useProgram(pictureProgram_);
-    f.uniform1i(f.getUniformLocation(pictureProgram_, "picture"), 0);
-    f.uniform1i(f.getUniformLocation(pictureProgram_, "palette"), 1);
     f.useProgram(keptProgram_);
     f.uniform1i(f.getUniformLocation(keptProgram_, "picture"), 0);
     f.genBuffers(1, &buffer_);
@@ -350,7 +374,7 @@ bool ModernOverlay::create(const Functions& functions, char* log, size_t logSize
     // The atlas, cleared, its mipmaps made.
     GLint largest = 0;
     f.getIntegerv(kMaxTextureSize, &largest);
-    atlasSide_ = largest > 0 && largest < kAtlasSide ? largest : kAtlasSide;
+    atlasSide_ = largest > 0 && largest < settings_.atlasSide ? largest : settings_.atlasSide;
     f.genTextures(1, &atlas_);
     f.bindTexture(kTexture2d, atlas_);
     f.texImage2D(kTexture2d, 0, static_cast<GLint>(kRgba), atlasSide_, atlasSide_, 0, kRgba, kUnsignedByte, nullptr);
@@ -401,7 +425,8 @@ void ModernOverlay::destroy()
         return;
     }
     const Functions& f = *gl_;
-    for (GLuint* program : {&vectorProgram_, &glyphProgram_, &atlasProgram_, &pictureProgram_, &keptProgram_})
+    for (GLuint* program : {&vectorProgram_, &glyphProgram_, &atlasProgram_, &plain_.program, &reduced_.program,
+                            &smooth_.program, &keptProgram_})
     {
         if (*program != 0)
         {
@@ -454,13 +479,6 @@ void ModernOverlay::destroy()
     gl_ = nullptr;
 }
 
-void ModernOverlay::colour(uint8_t index)
-{
-    const data::Rgb c = palette_[index];
-    rgba_ = {static_cast<float>(c.r) / 255.0f, static_cast<float>(c.g) / 255.0f, static_cast<float>(c.b) / 255.0f,
-             1.0f};
-}
-
 void ModernOverlay::restoreTarget()
 {
     const Functions& f = *gl_;
@@ -499,8 +517,9 @@ void ModernOverlay::updateMipmaps()
 bool ModernOverlay::place(Cell& c)
 {
     // Whole blocks of the oversampling's size, so a glyph's pixels are whole texels of the mipmap that has one a pixel.
-    const int32_t w = ((c.width + 2) * c.oversample + kAtlasOversample - 1) / kAtlasOversample * kAtlasOversample;
-    const int32_t h = ((c.height + 2) * c.oversample + kAtlasOversample - 1) / kAtlasOversample * kAtlasOversample;
+    const int32_t block = settings_.atlasOversample;
+    const int32_t w = ((c.width + 2) * c.oversample + block - 1) / block * block;
+    const int32_t h = ((c.height + 2) * c.oversample + block - 1) / block * block;
     if (shelfX_ + w > atlasSide_)
     {
         shelfX_ = 0;
@@ -528,6 +547,7 @@ const ModernOverlay::Cell* ModernOverlay::cell(const uint8_t* source, uint32_t c
             return &cells_[i];
         }
     }
+    flush(); // the outline's triangles take the vertices' place
     if (cellCount_ == kMaxCells)
     {
         // Full: the atlas begun again (the glyphs still wanted come back as they are drawn).
@@ -564,7 +584,7 @@ const ModernOverlay::Cell* ModernOverlay::cell(const uint8_t* source, uint32_t c
     c->height = glyph_->height;
     const int32_t across = (atlasSide_ - 1) / (c->width + 2);
     const int32_t down = (atlasSide_ - 1) / (c->height + 2);
-    c->oversample = kAtlasOversample;
+    c->oversample = settings_.atlasOversample;
     c->oversample = across < c->oversample ? across : c->oversample;
     c->oversample = down < c->oversample ? down : c->oversample;
     while (c->oversample > 1 && (c->width + 2) * (c->height + 2) * c->oversample * c->oversample > kLargestCell)
@@ -631,7 +651,8 @@ const ModernOverlay::Cell* ModernOverlay::cell(const uint8_t* source, uint32_t c
 
 // ---- the items ----
 
-bool ModernOverlay::scissor(const scene::OverlayItem& item)
+// Whether anything of the item is within its clip, whose box on the target box_ then is.
+bool ModernOverlay::clipped(const scene::OverlayItem& item)
 {
     const scene::OverlayClip& clip = item.state.clip;
     const scene::OverlayPart part = item.state.part;
@@ -647,9 +668,71 @@ bool ModernOverlay::scissor(const scene::OverlayItem& item)
     {
         return false;
     }
-    gl_->enable(kScissorTest);
-    gl_->scissor(left, mapping_.height - bottom, right - left, bottom - top);
+    box_ = {left, mapping_.height - bottom, right - left, bottom - top};
     return true;
+}
+
+// The next triangles are of that kind, within box_, in the item's colour: those gathered are drawn first when theirs
+// are others, or when `count` more vertices have no room.
+float* ModernOverlay::gather(BatchKind kind, const scene::OverlayItem& item, size_t count)
+{
+    if (batch_ != kind || batchBox_ != box_ || batchColour_ != item.state.colour || vertexCount_ + count > kMaxVertices)
+    {
+        flush();
+        batch_ = kind;
+        batchBox_ = box_;
+        batchColour_ = item.state.colour;
+    }
+    return vertices_.data() + vertexCount_ * (kind == BatchKind::Vectors ? 6 : 4);
+}
+
+// The triangles gathered drawn, in the items' order: neighbours alike in one draw, which costs a small graphics chip's
+// driver as much as one of them alone.
+void ModernOverlay::flush()
+{
+    const size_t count = vertexCount_;
+    vertexCount_ = 0;
+    if (count == 0)
+    {
+        return;
+    }
+    const bool vectors = batch_ == BatchKind::Vectors;
+    if (!vectors)
+    {
+        updateMipmaps();
+    }
+    const Functions& f = *gl_;
+    f.enable(kScissorTest);
+    f.scissor(batchBox_[0], batchBox_[1], batchBox_[2], batchBox_[3]);
+    f.useProgram(vectors ? vectorProgram_ : glyphProgram_);
+    f.uniform2f(vectors ? vectorSize_ : glyphSize_, static_cast<GLfloat>(mapping_.width),
+                static_cast<GLfloat>(mapping_.height));
+    const data::Rgb c = palette_[batchColour_];
+    f.uniform4f(vectors ? vectorColour_ : glyphColour_, static_cast<float>(c.r) / 255.0f,
+                static_cast<float>(c.g) / 255.0f, static_cast<float>(c.b) / 255.0f, 1.0f);
+    f.enable(kBlend);
+    f.blendFunc(kSrcAlpha, kOneMinusSrcAlpha);
+    if (!vectors)
+    {
+        f.activeTexture(kTexture0);
+        f.bindTexture(kTexture2d, atlas_);
+    }
+    // A vertex: its place, then (the vectors) its place from the middle and the half sizes, (the glyphs) its texel.
+    const GLuint attributes = vectors ? 3 : 2;
+    const GLsizei stride = static_cast<GLsizei>(attributes * 2 * sizeof(float));
+    f.bindBuffer(kArrayBuffer, buffer_);
+    streamData(f, kArrayBuffer, static_cast<GLsizeiptr>(count) * stride, vertices_.data());
+    for (GLuint i = 0; i < attributes; ++i)
+    {
+        f.enableVertexAttribArray(i);
+        f.vertexAttribPointer(i, 2, kFloat, kFalse, stride, offsetPointer(i * 2 * sizeof(float)));
+    }
+    f.drawArrays(kTriangles, 0, static_cast<GLsizei>(count));
+    for (GLuint i = 0; i < attributes; ++i)
+    {
+        f.disableVertexAttribArray(i);
+    }
+    ++report_.draws;
 }
 
 void ModernOverlay::drawItem(const scene::OverlayItem& item, float shiftX, float shiftY)
@@ -681,6 +764,7 @@ void ModernOverlay::drawItem(const scene::OverlayItem& item, float shiftX, float
         break;
     case scene::OverlayKind::Scene:
         // The radar screen's camera picture, over the items drawn so far and under those that follow.
+        flush();
         if (scene_ != nullptr)
         {
             scene_->drawScene();
@@ -688,6 +772,7 @@ void ModernOverlay::drawItem(const scene::OverlayItem& item, float shiftX, float
         break;
     case scene::OverlayKind::Mirror:
         // A mirror's picture, over the items drawn so far and under those that follow.
+        flush();
         if (scene_ != nullptr)
         {
             scene_->drawMirror(item);
@@ -699,7 +784,7 @@ void ModernOverlay::drawItem(const scene::OverlayItem& item, float shiftX, float
 void ModernOverlay::drawLine(const scene::OverlayItem& item, float shiftX, float shiftY)
 {
     // A thick line's other lines are in its first.
-    if (item.thick == 0 || !scissor(item))
+    if (item.thick == 0 || !clipped(item))
     {
         return;
     }
@@ -734,43 +819,24 @@ void ModernOverlay::drawLine(const scene::OverlayItem& item, float shiftX, float
     const float ec = across + 1.0f;
     const std::array<std::array<float, 2>, 6> corners = {
         {{-ea, -ec}, {ea, -ec}, {ea, ec}, {-ea, -ec}, {ea, ec}, {-ea, ec}}};
-    size_t n = 0;
+    float* out = gather(BatchKind::Vectors, item, corners.size());
     for (const std::array<float, 2>& c : corners)
     {
-        vertices_[n++] = mx + c[0] * dx - c[1] * dy;
-        vertices_[n++] = my + c[0] * dy + c[1] * dx;
-        vertices_[n++] = c[0];
-        vertices_[n++] = c[1];
-        vertices_[n++] = along;
-        vertices_[n++] = across;
+        *out++ = mx + c[0] * dx - c[1] * dy;
+        *out++ = my + c[0] * dy + c[1] * dx;
+        *out++ = c[0];
+        *out++ = c[1];
+        *out++ = along;
+        *out++ = across;
     }
-    const Functions& f = *gl_;
-    colour(item.state.colour);
-    f.useProgram(vectorProgram_);
-    f.uniform2f(vectorSize_, static_cast<GLfloat>(mapping_.width), static_cast<GLfloat>(mapping_.height));
-    f.uniform4f(vectorColour_, rgba_[0], rgba_[1], rgba_[2], rgba_[3]);
-    f.enable(kBlend);
-    f.blendFunc(kSrcAlpha, kOneMinusSrcAlpha);
-    f.bindBuffer(kArrayBuffer, buffer_);
-    streamData(f, kArrayBuffer, static_cast<GLsizeiptr>(n * sizeof(float)), vertices_.data());
-    const GLsizei stride = 6 * sizeof(float);
-    for (GLuint i = 0; i < 3; ++i)
-    {
-        f.enableVertexAttribArray(i);
-        f.vertexAttribPointer(i, 2, kFloat, kFalse, stride, offsetPointer(i * 2 * sizeof(float)));
-    }
-    f.drawArrays(kTriangles, 0, 6);
-    for (GLuint i = 0; i < 3; ++i)
-    {
-        f.disableVertexAttribArray(i);
-    }
+    vertexCount_ += corners.size();
 }
 
 void ModernOverlay::drawPolygon(const scene::OverlayItem& item)
 {
     // A box (a rectangle, the frame's black): the box of the corners' columns (both included) and rows (the last
     // not), in the colour (a pattern's fill drawn solid). Any other polygon as the original fills it.
-    if (item.cornerCount < 3 || !scissor(item))
+    if (item.cornerCount < 3 || !clipped(item))
     {
         return;
     }
@@ -810,19 +876,19 @@ void ModernOverlay::drawPolygon(const scene::OverlayItem& item)
     const float my = (top + bottom) * 0.5f;
     const std::array<std::array<float, 2>, 6> corners6 = {
         {{-1.0f, -1.0f}, {1.0f, -1.0f}, {1.0f, 1.0f}, {-1.0f, -1.0f}, {1.0f, 1.0f}, {-1.0f, 1.0f}}};
-    size_t n = 0;
+    float* out = gather(BatchKind::Vectors, item, corners6.size());
     for (const std::array<float, 2>& c : corners6)
     {
         const float ax = c[0] * (hx + 1.0f);
         const float ay = c[1] * (hy + 1.0f);
-        vertices_[n++] = mx + ax;
-        vertices_[n++] = my + ay;
-        vertices_[n++] = ax;
-        vertices_[n++] = ay;
-        vertices_[n++] = hx;
-        vertices_[n++] = hy;
+        *out++ = mx + ax;
+        *out++ = my + ay;
+        *out++ = ax;
+        *out++ = ay;
+        *out++ = hx;
+        *out++ = hy;
     }
-    drawVectors(item, n);
+    vertexCount_ += corners6.size();
 }
 
 void ModernOverlay::drawTrapezoids(const scene::OverlayItem& item)
@@ -840,8 +906,7 @@ void ModernOverlay::drawTrapezoids(const scene::OverlayItem& item)
     // Along the rows the coverage is whole: a half size no fragment reaches.
     constexpr float kWhole = 1000.0f;
     constexpr float kMostBeyond = 64.0f;
-    size_t n = 0;
-    for (size_t i = 0; i < count && n + 36 <= vertices_.size(); ++i)
+    for (size_t i = 0; i < count; ++i)
     {
         const OverlayTrapezoid& t = trapezoids[i];
         const float top = mapping_.y(cy + t.top);
@@ -870,55 +935,25 @@ void ModernOverlay::drawTrapezoids(const scene::OverlayItem& item)
                                                              {lt - leftBeyond, top},
                                                              {rb + rightBeyond, bottom},
                                                              {lb - leftBeyond, bottom}}};
+        float* out = gather(BatchKind::Vectors, item, places.size());
         for (const std::array<float, 2>& p : places)
         {
             const float toLeft = lnx * (p[0] - lt) + lny * (p[1] - top);
             const float toRight = rnx * (p[0] - rt) + rny * (p[1] - top);
-            vertices_[n++] = p[0];
-            vertices_[n++] = p[1];
-            vertices_[n++] = (toLeft - toRight) * 0.5f;
-            vertices_[n++] = 0.0f;
-            vertices_[n++] = (toLeft + toRight) * 0.5f;
-            vertices_[n++] = kWhole;
+            *out++ = p[0];
+            *out++ = p[1];
+            *out++ = (toLeft - toRight) * 0.5f;
+            *out++ = 0.0f;
+            *out++ = (toLeft + toRight) * 0.5f;
+            *out++ = kWhole;
         }
-    }
-    if (n > 0)
-    {
-        drawVectors(item, n);
+        vertexCount_ += places.size();
     }
 }
 
-void ModernOverlay::drawVectors(const scene::OverlayItem& item, size_t floats)
+void ModernOverlay::quad(const scene::OverlayItem& item, float left, float top, float right, float bottom,
+                         const Cell& c)
 {
-    // The vectors' triangles (position, place from the middle, half sizes: 6 floats a vertex) in the item's colour.
-    const Functions& f = *gl_;
-    colour(item.state.colour);
-    f.useProgram(vectorProgram_);
-    f.uniform2f(vectorSize_, static_cast<GLfloat>(mapping_.width), static_cast<GLfloat>(mapping_.height));
-    f.uniform4f(vectorColour_, rgba_[0], rgba_[1], rgba_[2], rgba_[3]);
-    f.enable(kBlend);
-    f.blendFunc(kSrcAlpha, kOneMinusSrcAlpha);
-    f.bindBuffer(kArrayBuffer, buffer_);
-    streamData(f, kArrayBuffer, static_cast<GLsizeiptr>(floats * sizeof(float)), vertices_.data());
-    const GLsizei stride = 6 * sizeof(float);
-    for (GLuint i = 0; i < 3; ++i)
-    {
-        f.enableVertexAttribArray(i);
-        f.vertexAttribPointer(i, 2, kFloat, kFalse, stride, offsetPointer(i * 2 * sizeof(float)));
-    }
-    f.drawArrays(kTriangles, 0, static_cast<GLsizei>(floats / 6));
-    for (GLuint i = 0; i < 3; ++i)
-    {
-        f.disableVertexAttribArray(i);
-    }
-}
-
-void ModernOverlay::quad(float left, float top, float right, float bottom, const Cell& c)
-{
-    if (vertexCount_ + 6 > kMaxVertices)
-    {
-        return;
-    }
     const float side = static_cast<float>(atlasSide_);
     const float u1 = static_cast<float>(c.x) / side;
     const float v1 = static_cast<float>(c.y) / side;
@@ -930,7 +965,7 @@ void ModernOverlay::quad(float left, float top, float right, float bottom, const
                                                           {left, top, u1, v1},
                                                           {right, bottom, u2, v2},
                                                           {left, bottom, u1, v2}}};
-    float* out = vertices_.data() + vertexCount_ * 4;
+    float* out = gather(BatchKind::Glyphs, item, corners.size());
     for (const std::array<float, 4>& corner : corners)
     {
         for (const float v : corner)
@@ -938,35 +973,7 @@ void ModernOverlay::quad(float left, float top, float right, float bottom, const
             *out++ = v;
         }
     }
-    vertexCount_ += 6;
-}
-
-void ModernOverlay::flushGlyphs(const scene::OverlayItem& item)
-{
-    if (vertexCount_ == 0)
-    {
-        return;
-    }
-    updateMipmaps();
-    const Functions& f = *gl_;
-    colour(item.state.colour);
-    f.useProgram(glyphProgram_);
-    f.uniform2f(glyphSize_, static_cast<GLfloat>(mapping_.width), static_cast<GLfloat>(mapping_.height));
-    f.uniform4f(glyphColour_, rgba_[0], rgba_[1], rgba_[2], rgba_[3]);
-    f.enable(kBlend);
-    f.blendFunc(kSrcAlpha, kOneMinusSrcAlpha);
-    f.activeTexture(kTexture0);
-    f.bindTexture(kTexture2d, atlas_);
-    f.bindBuffer(kArrayBuffer, buffer_);
-    streamData(f, kArrayBuffer, static_cast<GLsizeiptr>(vertexCount_ * 4 * sizeof(float)), vertices_.data());
-    f.enableVertexAttribArray(0);
-    f.enableVertexAttribArray(1);
-    f.vertexAttribPointer(0, 2, kFloat, kFalse, 4 * sizeof(float), nullptr);
-    f.vertexAttribPointer(1, 2, kFloat, kFalse, 4 * sizeof(float), offsetPointer(2 * sizeof(float)));
-    f.drawArrays(kTriangles, 0, static_cast<GLsizei>(vertexCount_));
-    f.disableVertexAttribArray(0);
-    f.disableVertexAttribArray(1);
-    vertexCount_ = 0;
+    vertexCount_ += corners.size();
 }
 
 void ModernOverlay::drawText(const scene::OverlayItem& item, float shiftX, float shiftY)
@@ -975,7 +982,7 @@ void ModernOverlay::drawText(const scene::OverlayItem& item, float shiftX, float
     int32_t width = 0;
     int32_t height = 0;
     fontSize(font, width, height);
-    if (width <= 0 || height <= 0 || !scissor(item))
+    if (width <= 0 || height <= 0 || !clipped(item))
     {
         return;
     }
@@ -983,7 +990,6 @@ void ModernOverlay::drawText(const scene::OverlayItem& item, float shiftX, float
     const float x = static_cast<float>(item.state.centreX) + item.fx1 + shiftX;
     const float y = static_cast<float>(item.state.centreY) + item.fy1 + shiftY;
     const size_t count = textCount(item);
-    vertexCount_ = 0;
     for (size_t i = 0; i < count; ++i)
     {
         const Cell* c = cell(font.data(), static_cast<uint8_t>(item.text[i]), font);
@@ -992,16 +998,15 @@ void ModernOverlay::drawText(const scene::OverlayItem& item, float shiftX, float
             continue;
         }
         const float gx = x + static_cast<float>(i) * static_cast<float>(width);
-        quad(mapping_.partX(part, gx - 1.0f), mapping_.y(y - 1.0f),
+        quad(item, mapping_.partX(part, gx - 1.0f), mapping_.y(y - 1.0f),
              mapping_.partX(part, gx + static_cast<float>(c->width) + 1.0f),
              mapping_.y(y + static_cast<float>(c->height) + 1.0f), *c);
     }
-    flushGlyphs(item);
 }
 
 void ModernOverlay::drawSymbol(const scene::OverlayItem& item, float shiftX, float shiftY)
 {
-    if (item.symbol.empty() || !scissor(item))
+    if (item.symbol.empty() || !clipped(item))
     {
         return;
     }
@@ -1013,11 +1018,9 @@ void ModernOverlay::drawSymbol(const scene::OverlayItem& item, float shiftX, flo
     const scene::OverlayPart part = item.state.part;
     const float gx = static_cast<float>(item.state.centreX) + item.fx1 + shiftX - static_cast<float>(c->hotX);
     const float gy = static_cast<float>(item.state.centreY) + item.fy1 + shiftY - static_cast<float>(c->hotY);
-    vertexCount_ = 0;
-    quad(mapping_.partX(part, gx - 1.0f), mapping_.y(gy - 1.0f),
+    quad(item, mapping_.partX(part, gx - 1.0f), mapping_.y(gy - 1.0f),
          mapping_.partX(part, gx + static_cast<float>(c->width) + 1.0f),
          mapping_.y(gy + static_cast<float>(c->height) + 1.0f), *c);
-    flushGlyphs(item);
 }
 
 // ---- the lamps ----
@@ -1073,16 +1076,14 @@ bool ModernOverlay::lampGlyph(const scene::OverlayItem& item)
 void ModernOverlay::drawLamp(const scene::OverlayItem& item)
 {
     const Cell* c = lampCell(item);
-    if (c == nullptr || !c->traced || !scissor(item))
+    if (c == nullptr || !c->traced || !clipped(item))
     {
         return;
     }
     const float gx = static_cast<float>(item.state.centreX + item.corners[0].x);
     const float gy = static_cast<float>(item.state.centreY + item.corners[0].y);
-    vertexCount_ = 0;
-    quad(mapping_.x(gx - 1.0f), mapping_.y(gy - 1.0f), mapping_.x(gx + static_cast<float>(c->width) + 1.0f),
+    quad(item, mapping_.x(gx - 1.0f), mapping_.y(gy - 1.0f), mapping_.x(gx + static_cast<float>(c->width) + 1.0f),
          mapping_.y(gy + static_cast<float>(c->height) + 1.0f), *c);
-    flushGlyphs(item);
 }
 
 // The instruments for a window that shows the cockpit's sides: chosen by the widened clip and drawn again from what the
@@ -1234,11 +1235,18 @@ bool ModernOverlay::render(Kept& kept, float px, float py, const scene::OverlayC
     const float fh = static_cast<float>(rh);
     const std::array<float, 16> quadVertices = {0.0f, 0.0f, placeLeft, placeTop,    fw, 0.0f, placeRight, placeTop,
                                                 0.0f, fh,   placeLeft, placeBottom, fw, fh,   placeRight, placeBottom};
-    f.useProgram(pictureProgram_);
-    f.uniform2f(pictureTargetSize_, fw, fh);
-    f.uniform2f(pictureSize_, static_cast<GLfloat>(w), static_cast<GLfloat>(h));
-    f.uniform2f(pictureScale_, s, s);
-    f.uniform1f(pictureSmooth_, kept.scaling == PictureScaling::Smooth && s > 1.001f ? 1.0f : 0.0f);
+    // (Two by two pixels hold what a fragment covers down to half of the size; smaller, the nearest again.)
+    const bool smooth = kept.scaling == PictureScaling::Smooth;
+    const PictureProgram& program = smooth && s > 1.001f && smooth_.program != 0                 ? smooth_
+                                    : smooth && s < 0.999f && s >= 0.5f && reduced_.program != 0 ? reduced_
+                                                                                                 : plain_;
+    f.useProgram(program.program);
+    f.uniform2f(program.targetSize, fw, fh);
+    f.uniform2f(program.pictureSize, static_cast<GLfloat>(w), static_cast<GLfloat>(h));
+    if (program.scale >= 0)
+    {
+        f.uniform2f(program.scale, s, s);
+    }
     f.activeTexture(kTexture0 + 1);
     f.bindTexture(kTexture2d, paletteTexture_);
     f.activeTexture(kTexture0);
@@ -1360,6 +1368,7 @@ void ModernOverlay::drawBackground()
 
 void ModernOverlay::drawKept(const Kept& kept)
 {
+    flush();
     if (kept.width == 0)
     {
         return;
@@ -1685,6 +1694,7 @@ void ModernOverlay::draw(const scene::OverlayList& list, const scene::OverlayDat
     }
     drawSides(list.count());
     worldParts(list.count(), true);
+    flush();
     f.disable(kScissorTest);
     f.disable(kBlend);
     f.depthMask(kTrue);

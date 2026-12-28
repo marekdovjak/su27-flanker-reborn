@@ -609,15 +609,23 @@ resolution, after the depth's passes; without a placed camera (no tables, no vie
   the picture's glyphs are all made again from the empty one, so none is missing. A glyph
   whose cell would take more than 512 x 512 texels has half as many a pixel (the helmet's sight and the HUD's widest
   marks 4): at 8 the HUD with the helmet's sight had no room in one atlas.
+- **One draw for neighbours alike**: the triangles of lines, boxes and glyphs are gathered and drawn when the next
+  item's kind, colour or clip is another, before a picture, the radar's screen or a mirror, and at the list's end, so
+  the order stays the list's (`OverlayReport::draws`: some 30 draws for the cockpit's 110 items).
 - **The cockpit's pictures** (`IMG`, their colours mapped in the cockpit's light): each drawn once into a kept target
   the size of its region on the window (the picture within its clip), through the frame's palette; enlarged, its
   edges smoothed by the shim's `smooth_pixels` shader (ported to GLSL ES 1.00: stairs of an edge made slopes, corners
-  kept, neighbours of nearly the same colour blended), at 640 x 480 or `PictureScaling::Nearest` the nearest pixel;
+  kept, neighbours of nearly the same colour blended), at 640 x 480 or `PictureScaling::Nearest` the nearest pixel, by
+  a program of its own of two texture reads;
   composited premultiplied. Up to 6 kept, by their bytes, light, place, clip, target size and palette; a picture the
   list gives twice at the same place (the original draws a chosen one again) drawn once. In a window wider than 4:3
   the cockpit's pictures are drawn with their sides instead ("The cockpit's sides").
   A picture that only moves (the attitude ball's tape) keeps its place among them and its indices, and is drawn into
   its target again at its unrounded row.
+- **On a small graphics chip** (`OverlaySettings`, given to `create`; `kSmallOverlay` for a phone of 640 x 360): an atlas of
+  1024 x 1024 with 4 texels a pixel; no `smooth_pixels` program, which such a chip can refuse and which no target of
+  480 rows or fewer uses; a picture made smaller is the mean of the pixels it covers instead of the nearest. The
+  defaults are what every other platform draws with.
 - **The instruments and the lamps** (`scene.md` "The instruments"; parts `Instrument`, `Lamp`): needles, bars, glyphs and
   texts as above, at the frame's places (not moved with the HUD's anchor), from the latest step's values (the smooth
   motion does not turn a needle). A lamp, which classic draws as its box's pixels of the unlit colour recoloured, is
