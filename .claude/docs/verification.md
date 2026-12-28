@@ -1374,8 +1374,8 @@ and compared on the PC by the same `SimFlight.cmake`). **Verified** 2026-12-19: 
 | MSVC x64, Debug and Release | Windows 11 (`sim-*` by `reborn-headless`, `app-sim-*` by `reborn`) |
 | GCC and Clang, x64, Release | Linux in WSL (`sim-*`) |
 | Apple Clang, arm64, Release | the Mac (M1, macOS 26; `sim-*`, the game's files copied there) |
-| B (symbian-platform's Clang, ARMv6; ARMv5T until 2026-12-28) | EKA2L1 with the E7's firmware, the E7, the 808 |
-| A (GCC 14.2, ARMv6; ARMv5T until 2026-12-28) | EKA2L1 with the E7's firmware, the E7, the 808 |
+| B (symbian-platform's Clang, ARMv6; ARMv5T until 2026-12-28) | EKA2L1 with the E7's firmware, the E7, the 808 (as ARMv6: every flight and picture in EKA2L1; on the phones all flown, the traces of 23 flights on the E7 and 22 on the 808 fetched and the same) |
+| A (GCC 14.2, ARMv6; ARMv5T until 2026-12-28) | EKA2L1 with the E7's firmware, the E7, the 808 (as ARMv6 only in EKA2L1: the unit tests, the player's picture and its flown mission) |
 
 The classic renderer's pictures too (M4 step 11; `render-classic.md` "A flight's pictures"): each build flies the
 six flights of pictures (`frame-<flight>` on the desktop, `run-flights.sh` on Symbian) and writes every frame at the
