@@ -449,7 +449,8 @@ x64):
   the E7 with B, 1950 with A; 4400 and 3500 on the 808. The checksums match the PC's on both phones with both.
 - **Memory**: the E7 has 257 MB of RAM, 141 MB free; the 808 525 MB, 301 MB free. The EXE's heap is 1 MB at most
   with B and 2 MB with A (their defaults); a thread made with a 64 MB heap gets it all through `User::Alloc` (68 MB
-  in blocks). A's `operator new` takes from the thread's heap; B's (mimalloc) gives 16 MB at most, in any thread.
+  in blocks). A's `operator new` takes from the thread's heap; B's (mimalloc) gives 16 MB at most, in any thread
+  (the player replaces it by the thread's heap, `build.md` "Traps").
 - **Stack**: the main thread has 64 KB with both (B has no setting for it); a new thread gets 64 KB, 256 KB or 1 MB,
   not 4 MB (`KErrTooBig`). One step of 256 bodies stayed within the 512-byte reserve the probe leaves below its own
   frame: at most 0.9 KB of stack with A, 0.7 KB with B. The simulation can

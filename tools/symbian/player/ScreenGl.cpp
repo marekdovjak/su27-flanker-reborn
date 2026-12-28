@@ -1,6 +1,7 @@
 #include "ScreenGl.h"
 
 #include <e32base.h>
+#include <hal.h>
 
 namespace reborn::player
 {
@@ -60,6 +61,22 @@ GLuint Shader(GLenum kind, const char* text)
     return shader;
 }
 
+// A clock of the window's thread in µs, by the fast counter (its wraps counted: called more often than it wraps).
+unsigned long long Microseconds()
+{
+    static TInt perSecond = 0;
+    static TUint32 last = 0;
+    static TUint64 wraps = 0;
+    if (perSecond == 0 && (HAL::Get(HAL::EFastCounterFrequency, perSecond) != KErrNone || perSecond <= 0))
+    {
+        perSecond = 1000000;
+    }
+    const TUint32 now = User::FastCounter();
+    wraps += now < last ? 1 : 0;
+    last = now;
+    return ((wraps << 32) + now) * 1000000u / static_cast<TUint32>(perSecond);
+}
+
 void Texture(GLuint name, GLenum unit)
 {
     glActiveTexture(unit);
@@ -69,6 +86,24 @@ void Texture(GLuint name, GLenum unit)
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 }
+// The texture bound as what the framebuffer bound draws into, as large as a page.
+TBool MakeTarget(GLuint texture)
+{
+    // Eight bits a colour, else (OpenGL ES 2.0 promises only this) five and six.
+    const GLenum formats[2][2] = {{GL_RGBA, GL_UNSIGNED_BYTE}, {GL_RGB, GL_UNSIGNED_SHORT_5_6_5}};
+    for (TInt i = 0; i < 2; ++i)
+    {
+        glTexImage2D(GL_TEXTURE_2D, 0, formats[i][0], kScreenWidth, kScreenHeight, 0, formats[i][0], formats[i][1],
+                     nullptr);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+        if (glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE)
+        {
+            return ETrue;
+        }
+    }
+    return EFalse;
+}
+
 } // namespace
 
 GLuint ScreenGl::Program(const char* fragment)
@@ -203,8 +238,12 @@ void ScreenGl::OwnState()
     glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-    glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D, textures_[0]);
+    // The picture, its palette, the controls: whoever drew before (the page, the live scene) had these units.
+    for (TInt i = 2; i >= 0; --i)
+    {
+        glActiveTexture(GL_TEXTURE0 + i);
+        glBindTexture(GL_TEXTURE_2D, textures_[i]);
+    }
 }
 
 TBool ScreenGl::OpenPage(TAny* memory, const char*& failed)
@@ -222,16 +261,7 @@ TBool ScreenGl::OpenPage(TAny* memory, const char*& failed)
     glGenFramebuffers(1, &pageTarget_);
     glBindFramebuffer(GL_FRAMEBUFFER, pageTarget_);
     Texture(page_, GL_TEXTURE3);
-    // Eight bits a colour, else (OpenGL ES 2.0 promises only this) five and six.
-    const GLenum formats[2][2] = {{GL_RGBA, GL_UNSIGNED_BYTE}, {GL_RGB, GL_UNSIGNED_SHORT_5_6_5}};
-    TBool whole = EFalse;
-    for (TInt i = 0; i < 2 && !whole; ++i)
-    {
-        glTexImage2D(GL_TEXTURE_2D, 0, formats[i][0], kScreenWidth, kScreenHeight, 0, formats[i][0], formats[i][1],
-                     nullptr);
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, page_, 0);
-        whole = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
-    }
+    const TBool whole = MakeTarget(page_);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     if (!whole)
     {
@@ -246,6 +276,48 @@ TBool ScreenGl::OpenPage(TAny* memory, const char*& failed)
     }
     painter_ = memory;
     return ETrue;
+}
+
+// The depth of the scene's target, bound: 24 bits with a stencil of 8 where the chip packs them, else 24 bits alone
+// (Symbian's phones), else the 16 every one has. With fewer the world takes more passes, each a drawing of its own.
+void ScreenGl::MakeDepth()
+{
+    struct Kind
+    {
+        const TDesC8& extension;
+        GLenum format;
+        TUint depth;
+        TUint stencil;
+    };
+    _LIT8(KPacked, "GL_OES_packed_depth_stencil");
+    _LIT8(KDepth24, "GL_OES_depth24");
+    const Kind kinds[] = {{KPacked, 0x88F0, 24, 8},  // GL_DEPTH24_STENCIL8_OES
+                          {KDepth24, 0x81A6, 24, 0}, // GL_DEPTH_COMPONENT24_OES
+                          {KNullDesC8, GL_DEPTH_COMPONENT16, 16, 0}};
+    const char* const text = reinterpret_cast<const char*>(glGetString(GL_EXTENSIONS));
+    const TPtrC8 extensions(reinterpret_cast<const TUint8*>(text != nullptr ? text : ""));
+    glGenRenderbuffers(1, &depth_);
+    glBindRenderbuffer(GL_RENDERBUFFER, depth_);
+    for (const Kind& kind : kinds)
+    {
+        if (kind.extension.Length() > 0 && extensions.Find(kind.extension) == KErrNotFound)
+        {
+            continue;
+        }
+        glRenderbufferStorage(GL_RENDERBUFFER, kind.format, kScreenWidth, kScreenHeight);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depth_);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER,
+                                  kind.stencil > 0 ? depth_ : 0);
+        depthBits_ = kind.depth;
+        stencilBits_ = kind.stencil;
+        if (glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE)
+        {
+            break;
+        }
+    }
+    while (glGetError() != GL_NO_ERROR)
+    {
+    }
 }
 
 // A picture into the page bound, over what is there.
@@ -287,15 +359,65 @@ void ScreenGl::Between(const PagePicture& picture)
     glActiveTexture(GL_TEXTURE0);
 }
 
-TBool ScreenGl::DrawPage(TAny* memory, const void* shapes, unsigned count, const PagePicture* picture,
+TBool ScreenGl::MakeScene()
+{
+    glGenTextures(1, &scene_);
+    glGenFramebuffers(1, &sceneTarget_);
+    glBindFramebuffer(GL_FRAMEBUFFER, sceneTarget_);
+    Texture(scene_, GL_TEXTURE3);
+    const TBool made = MakeTarget(scene_);
+    MakeDepth();
+    glBindTexture(GL_TEXTURE_2D, page_);
+    glActiveTexture(GL_TEXTURE0);
+    return made;
+}
+
+// The scene's latest picture in its texture: drawn once, however many pages are drawn over it.
+TBool ScreenGl::DrawScene(TAny* scene)
+{
+    if (scene == sceneDrawn_ && !sceneMoved(scene))
+    {
+        return ETrue;
+    }
+    sceneDrawn_ = nullptr;
+    if (sceneTarget_ == 0 && !MakeScene())
+    {
+        return EFalse;
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, sceneTarget_);
+    if (!drawScene(painter_, scene, &Microseconds, depthBits_, stencilBits_))
+    {
+        return EFalse;
+    }
+    sceneDrawn_ = scene;
+    return ETrue;
+}
+
+TBool ScreenGl::DrawPage(TAny* memory, const void* shapes, unsigned count, const PagePicture* picture, TAny* scene,
                          const char*& failed)
 {
     if (painter_ == nullptr && !OpenPage(memory, failed))
     {
         return EFalse;
     }
+    // A scene that cannot be drawn says so itself; the page is drawn all the same.
+    const TBool sceneUnder = scene != nullptr && DrawScene(scene);
     glBindFramebuffer(GL_FRAMEBUFFER, pageTarget_);
-    glClear(GL_COLOR_BUFFER_BIT);
+    if (sceneUnder)
+    {
+        OwnState();
+        glViewport(0, 0, kScreenWidth, kScreenHeight);
+        glActiveTexture(GL_TEXTURE3);
+        glBindTexture(GL_TEXTURE_2D, scene_);
+        glUseProgram(pageProgram_);
+        Rectangle(Turn::None, 1.0f, 1.0f, ETrue);
+        glBindTexture(GL_TEXTURE_2D, page_);
+        glActiveTexture(GL_TEXTURE0);
+    }
+    else
+    {
+        glClear(GL_COLOR_BUFFER_BIT);
+    }
     const unsigned under = picture != nullptr && picture->under < count ? picture->under : count;
     drawPage(painter_, shapes, 0, under);
     if (picture != nullptr)
@@ -305,8 +427,14 @@ TBool ScreenGl::DrawPage(TAny* memory, const void* shapes, unsigned count, const
     }
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     OwnState();
-    failed = "OpenGL ES 2.0 failed";
-    return glGetError() == GL_NO_ERROR;
+    const GLenum error = glGetError();
+    failed = error == GL_OUT_OF_MEMORY                   ? "OpenGL ES 2.0 has no memory"
+             : error == GL_INVALID_ENUM                  ? "OpenGL ES 2.0 failed: an invalid enum"
+             : error == GL_INVALID_VALUE                 ? "OpenGL ES 2.0 failed: an invalid value"
+             : error == GL_INVALID_OPERATION             ? "OpenGL ES 2.0 failed: an invalid operation"
+             : error == GL_INVALID_FRAMEBUFFER_OPERATION ? "OpenGL ES 2.0 failed: the page's texture"
+                                                         : "OpenGL ES 2.0 failed";
+    return error == GL_NO_ERROR;
 }
 
 TBool ScreenGl::ShowPage(Turn turn)
@@ -362,6 +490,10 @@ void ScreenGl::Close()
     pageProgram_ = 0;
     page_ = 0;
     pageTarget_ = 0;
+    scene_ = 0;
+    sceneTarget_ = 0;
+    depth_ = 0;
+    sceneDrawn_ = nullptr;
     between_ = 0;
     painter_ = nullptr;
     User::Free(tiles_);

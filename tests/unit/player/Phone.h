@@ -3,6 +3,7 @@
 #pragma once
 
 #define _CRT_SECURE_NO_WARNINGS // std::fopen, as the other platforms have it
+#include "LiveScene.h"
 #include "PlayerBridge.h"
 #include "TouchLayer.h"
 
@@ -70,7 +71,7 @@ struct Phone
     std::vector<std::string> read;                 // the files' paths in their order
     std::vector<std::unique_ptr<uint8_t[]>> stays; // the menu's memory
     size_t pages = 0;
-    uint32_t stopAt = 0; // the program ends then; 0: never
+    uint32_t stopAt = 0;            // the program ends then; 0: never
     size_t pagePictures = 0;        // the pages with another picture of a model
     std::vector<size_t> staysAfter; // the blocks of it after each of the menu's flights
     std::vector<uint8_t> trace;     // the file openTrace made last
@@ -82,6 +83,18 @@ struct Phone
     bool allDrawnFirst = false;
     bool byHand = false;
     int locked = 0;
+    // The live scene's thread: its work done at once, its memory in a phone of its own (null: no scene). The pages
+    // drawn with it, the times it was begun, and whether one can be.
+    std::unique_ptr<Phone> scene;
+    std::string sceneFolder;
+    bridge::Io sceneIo{};
+    size_t scenePages = 0;
+    size_t scenesBegun = 0;
+    bool scenes = false;
+    uint32_t dayMs = 12 * 60 * 60 * 1000; // at the clock's 0
+    uint32_t clockSetAt = 0;              // the day's time an hour later from then; 0: never
+    std::vector<int64_t> sceneTimes;      // of each scene, at its first page
+    std::string sceneError;
 
     static Phone& of(void* context)
     {
@@ -218,8 +231,18 @@ struct Phone
         screen.layer = reinterpret_cast<unsigned*>(layer.data());
         screen.lock = [](void* c) { ++of(c).locked; };
         screen.unlock = [](void* c) { --of(c).locked; };
-        screen.page = [](void* c, const void*, unsigned count, const player::PagePicture* picture)
+        screen.page = [](void* c, const void*, unsigned count, const player::PagePicture* picture, void* scene)
         {
+            if (scene != nullptr)
+            {
+                player::LiveScene& live = *static_cast<player::LiveScene*>(scene);
+                if (of(c).sceneTimes.size() < of(c).scenesBegun)
+                {
+                    of(c).sceneTimes.push_back(live.timeMs());
+                }
+                of(c).sceneError = live.error();
+                ++of(c).scenePages;
+            }
             ++of(c).pages;
             of(c).pagePictures += picture != nullptr && picture->fresh ? 1 : 0;
             of(c).now += 5;
@@ -237,6 +260,27 @@ struct Phone
         };
         screen.userFolder = "user\\";
         screen.letters = true;
+        screen.dayMs = [](void* c)
+        {
+            const Phone& phone = of(c);
+            const bool set = phone.clockSetAt != 0 && phone.now >= phone.clockSetAt;
+            return phone.dayMs + phone.now + (set ? 60u * 60u * 1000u : 0u);
+        };
+        screen.sceneBegin = [](void* c, void (*work)(void*, bridge::Io&), void* user)
+        {
+            if (!of(c).scenes)
+            {
+                return false;
+            }
+            of(c).scene = std::make_unique<Phone>();
+            of(c).sceneFolder = std::string(kGameDir) + "\\";
+            of(c).sceneIo = of(c).scene->io(of(c).sceneFolder);
+            ++of(c).scenesBegun;
+            work(user, of(c).sceneIo);
+            return true;
+        };
+        screen.sceneReady = [](void* c) { return of(c).scene != nullptr; };
+        screen.sceneEnd = [](void* c, void*) { of(c).scene.reset(); };
         return screen;
     }
 

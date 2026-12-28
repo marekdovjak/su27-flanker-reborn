@@ -150,6 +150,8 @@
     <ClCompile Include="..\..\src\render\modern\ModelMeshes.cpp" />
     <ClInclude Include="..\..\src\render\modern\ModernObjects.h" />
     <ClCompile Include="..\..\src\render\modern\ModernObjects.cpp" />
+    <ClInclude Include="..\..\src\render\modern\GatheredObjects.h" />
+    <ClCompile Include="..\..\src\render\modern\GatheredObjects.cpp" />
     <ClInclude Include="..\..\src\render\modern\ModernRenderer.h" />
     <ClCompile Include="..\..\src\render\modern\ModernRenderer.cpp">
       <ExcludedFromBuild Condition="'$(Platform)'=='Win32'">true</ExcludedFromBuild>

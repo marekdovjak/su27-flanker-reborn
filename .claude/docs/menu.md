@@ -141,7 +141,9 @@ it: `network.md`; what the application gives a flight: `app.md` "The start".
 
 `LiveBackground` (`menu-background` = `live`, the default): behind the pages the game's own mission `T_FTOFF.MIS`, the
 player's Su-27 on its runway, drawn by the modern renderer from the outside view, at the device's time of day. The
-simulation runs, so what turns there turns. Nobody hears it, nothing of it is written, no 2D is drawn over it.
+simulation runs, so what turns there turns. Nobody hears it, nothing of it is written, no 2D is drawn over it. What the
+scene is (the mission's bytes changed, the camera, the night's light) is `src/scene/MenuScene.h`, shared with the
+Symbian player, which runs it its own way (`player.md` "The live background").
 
 **The aircraft** has no country's marking (Marek, 2026-12-26). The mission's own is the display Su-27 (the head's "bare
 kind" flag, `sim.md`), white, blue and red with a flag in the model's own paint. So the flag is cleared in the mission's

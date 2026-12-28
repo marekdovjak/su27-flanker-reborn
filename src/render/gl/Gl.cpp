@@ -51,8 +51,8 @@ void appendLog(char* log, size_t logSize, size_t& used, std::string_view text)
     log[used] = '\0';
 }
 
-GLuint compileShader(const Functions& gl, GLenum type, const char* header, const char* body, char* log, size_t logSize,
-                     size_t& used)
+GLuint compileShader(const Functions& gl, GLenum type, const char* header, const char* defines, const char* body,
+                     char* log, size_t logSize, size_t& used)
 {
     const GLuint shader = gl.createShader(type);
     if (shader == 0)
@@ -60,8 +60,8 @@ GLuint compileShader(const Functions& gl, GLenum type, const char* header, const
         appendLog(log, logSize, used, "no shader object");
         return 0;
     }
-    const GLchar* const sources[] = {header, body};
-    gl.shaderSource(shader, 2, sources, nullptr);
+    const GLchar* const sources[] = {header, defines, body};
+    gl.shaderSource(shader, 3, sources, nullptr);
     gl.compileShader(shader);
     GLint compiled = 0;
     gl.getShaderiv(shader, kCompileStatus, &compiled);
@@ -548,17 +548,17 @@ void deleteTarget(const Functions& f, Target& target)
 }
 
 GLuint makeProgram(const Functions& gl, const char* vertexShader, const char* fragmentShader,
-                   const char* const* attributes, size_t attributeCount, char* log, size_t logSize)
+                   const char* const* attributes, size_t attributeCount, char* log, size_t logSize, const char* defines)
 {
     size_t used = 0;
     appendLog(log, logSize, used, "");
-    const GLuint vertex =
-        compileShader(gl, kVertexShader, gl.es ? kEsVertexHeader : kCoreVertexHeader, vertexShader, log, logSize, used);
+    const GLuint vertex = compileShader(gl, kVertexShader, gl.es ? kEsVertexHeader : kCoreVertexHeader, defines,
+                                        vertexShader, log, logSize, used);
     if (vertex == 0)
     {
         return 0;
     }
-    const GLuint fragment = compileShader(gl, kFragmentShader, gl.es ? kEsFragmentHeader : kCoreFragmentHeader,
+    const GLuint fragment = compileShader(gl, kFragmentShader, gl.es ? kEsFragmentHeader : kCoreFragmentHeader, defines,
                                           fragmentShader, log, logSize, used);
     if (fragment == 0)
     {

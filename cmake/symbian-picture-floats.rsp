@@ -1,0 +1,1 @@
+-mfpu=vfpv2 -mfloat-abi=softfp

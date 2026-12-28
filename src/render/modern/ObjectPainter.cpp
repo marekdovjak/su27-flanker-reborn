@@ -39,14 +39,17 @@ constexpr const char* kModelVertex =
     "uniform vec3 sun;\n"
     "uniform vec4 light;\n" // ambient, sun's light, smooth (1) or flat (0), a layer's share of the distance
     "uniform vec4 entries[64];\n"
+    "uniform float shares[17];\n" // a pattern's pixels drawn of its 16
+    "#ifndef REBORN_SMOOTH_ALONE\n"
     "uniform vec4 patterns[17];\n"
+    "varying vec4 rows;\n"
+    "#endif\n"
     "uniform float pointSize;\n"
     "uniform float shadowMode;\n"
     "uniform float side;\n" // the side whose faces are drawn (a vertex's extra.y its sides' bits); -1 every face
     "uniform float bias;\n"
     "varying float shade;\n"
     "varying float shade2;\n"
-    "varying vec4 rows;\n"
     "varying float share;\n"
     "float shadeOf(vec4 e, vec3 n)\n"
     "{\n"
@@ -67,19 +70,6 @@ constexpr const char* kModelVertex =
     "    }\n"
     "    return e.y + floor(value * e.z);\n"
     "}\n"
-    "float shareOf(vec4 r)\n"
-    "{\n"
-    "    float bits = 0.0;\n"
-    "    for (int i = 0; i < 4; ++i)\n"
-    "    {\n"
-    "        float row = i == 0 ? r.x : (i == 1 ? r.y : (i == 2 ? r.z : r.w));\n"
-    "        for (int b = 0; b < 4; ++b)\n"
-    "        {\n"
-    "            bits += mod(floor((row + 0.5) / exp2(float(b))), 2.0);\n"
-    "        }\n"
-    "    }\n"
-    "    return bits / 16.0;\n"
-    "}\n"
     "void main()\n"
     "{\n"
     "    vec4 world = model * vec4(position, 1.0);\n"
@@ -90,8 +80,10 @@ constexpr const char* kModelVertex =
     "    {\n"
     "        shade = 10.0;\n"
     "        shade2 = -1.0;\n"
+    "#ifndef REBORN_SMOOTH_ALONE\n"
     "        rows = patterns[8];\n"
-    "        share = shareOf(rows);\n"
+    "#endif\n"
+    "        share = shares[8];\n"
     "        return;\n"
     "    }\n"
     "    float facing = dot(eye, plane.xyz) - plane.w;\n"
@@ -105,7 +97,9 @@ constexpr const char* kModelVertex =
     "        gl_Position = vec4(2.0, 2.0, 2.0, 1.0);\n"
     "        shade = 0.0;\n"
     "        shade2 = -2.0;\n"
+    "#ifndef REBORN_SMOOTH_ALONE\n"
     "        rows = vec4(15.0);\n"
+    "#endif\n"
     "        share = 1.0;\n"
     "        return;\n"
     "    }\n"
@@ -120,13 +114,10 @@ constexpr const char* kModelVertex =
     "    {\n"
     "        shade2 = shadeOf(entries[int(colours.z)], n);\n"
     "    }\n"
-    "    rows = vec4(15.0);\n"
-    "    share = 1.0;\n"
-    "    if (colours.w >= 0.0)\n"
-    "    {\n"
-    "        rows = patterns[int(colours.w)];\n"
-    "        share = shareOf(rows);\n"
-    "    }\n"
+    "    share = colours.w >= 0.0 ? shares[int(max(colours.w, 0.0))] : 1.0;\n"
+    "#ifndef REBORN_SMOOTH_ALONE\n"
+    "    rows = colours.w >= 0.0 ? patterns[int(max(colours.w, 0.0))] : vec4(15.0);\n"
+    "#endif\n"
     "}\n";
 constexpr const char* kModelFragment = REBORN_FRAGMENT_PRECISION
     "uniform sampler2D palette;\n"
@@ -135,17 +126,21 @@ constexpr const char* kModelFragment = REBORN_FRAGMENT_PRECISION
                            // second
     "varying float shade;\n"
     "varying float shade2;\n"
+    "#ifndef REBORN_SMOOTH_ALONE\n"
     "varying vec4 rows;\n"
+    "#endif\n"
     "varying float share;\n" REBORN_FADE_NOISE "vec3 paletteAt(float i)\n"
     "{\n"
     "    return texture2D(palette, vec2((i + 0.5) / 256.0, 0.5)).rgb;\n"
     "}\n"
     "vec3 colourOf(float s)\n"
     "{\n"
+    "#ifndef REBORN_SMOOTH_ALONE\n"
     "    if (look.x < 0.5)\n"
     "    {\n"
     "        return paletteAt(floor(s + 0.5));\n"
     "    }\n"
+    "#endif\n"
     "    float i = floor(s);\n"
     "    return mix(paletteAt(i), paletteAt(i + 1.0), s - i);\n"
     "}\n"
@@ -163,6 +158,7 @@ constexpr const char* kModelFragment = REBORN_FRAGMENT_PRECISION
     "    float alpha = 1.0;\n"
     "    if (shade2 > -1.5)\n"
     "    {\n"
+    "#ifndef REBORN_SMOOTH_ALONE\n"
     "        if (look.x < 0.5)\n"
     "        {\n"
     "            float column = mod(floor(gl_FragCoord.x), 4.0);\n"
@@ -177,7 +173,9 @@ constexpr const char* kModelFragment = REBORN_FRAGMENT_PRECISION
     "                c = colourOf(shade2);\n"
     "            }\n"
     "        }\n"
-    "        else if (shade2 < 0.0)\n"
+    "        else\n"
+    "#endif\n"
+    "        if (shade2 < 0.0)\n"
     "        {\n"
     "            alpha = share;\n"
     "        }\n"
@@ -188,6 +186,23 @@ constexpr const char* kModelFragment = REBORN_FRAGMENT_PRECISION
     "    }\n"
     "    fragmentColour = vec4(c, alpha);\n"
     "}\n";
+
+// The gathered objects' corners (GatheredObjects.h), whose shades are counted already; drawn by the models' fragment
+// shader in the smooth look alone.
+constexpr const char* kGatheredAttributes[] = {"position", "shades"};
+constexpr const char* kGatheredVertex = "attribute vec3 position;\n"
+                                        "attribute vec3 shades;\n"
+                                        "uniform mat4 projection;\n"
+                                        "varying float shade;\n"
+                                        "varying float shade2;\n"
+                                        "varying float share;\n"
+                                        "void main()\n"
+                                        "{\n"
+                                        "    gl_Position = projection * vec4(position, 1.0);\n"
+                                        "    shade = shades.x;\n"
+                                        "    shade2 = shades.y;\n"
+                                        "    share = shades.z;\n"
+                                        "}\n";
 
 // A mark: a square point of its side in the target's pixels, its frame index's colour, its share (1 but in a fade).
 constexpr const char* kMarkAttributes[] = {"position", "info"};
@@ -248,18 +263,22 @@ constexpr const char* kTrailVertex = "attribute vec3 position;\n"
                                      "attribute vec3 info;\n"   // the colour, the share, the pattern
                                      "attribute vec2 across;\n" // a soft puff's corner from its middle
                                      "uniform mat4 projection;\n"
+                                     "#ifndef REBORN_SMOOTH_ALONE\n"
                                      "uniform vec4 patterns[17];\n"
+                                     "varying vec4 rows;\n"
+                                     "#endif\n"
                                      "varying vec2 middle;\n"
                                      "varying float colour;\n"
                                      "varying float share;\n"
-                                     "varying vec4 rows;\n"
                                      "void main()\n"
                                      "{\n"
                                      "    gl_Position = projection * vec4(position, 1.0);\n"
                                      "    colour = info.x;\n"
                                      "    middle = across;\n"
                                      "    share = info.y;\n"
+                                     "#ifndef REBORN_SMOOTH_ALONE\n"
                                      "    rows = patterns[int(info.z + 0.5)];\n"
+                                     "#endif\n"
                                      "}\n";
 constexpr const char* kTrailFragment =
     REBORN_FRAGMENT_PRECISION "uniform sampler2D palette;\n"
@@ -267,11 +286,14 @@ constexpr const char* kTrailFragment =
                               "varying vec2 middle;\n"
                               "varying float colour;\n"
                               "varying float share;\n"
+                              "#ifndef REBORN_SMOOTH_ALONE\n"
                               "varying vec4 rows;\n"
+                              "#endif\n"
                               "void main()\n"
                               "{\n"
                               "    vec3 c = texture2D(palette, vec2((floor(colour + 0.5) + 0.5) / 256.0, 0.5)).rgb;\n"
                               "    float alpha = share * (1.0 - smoothstep(0.45, 1.0, length(middle)));\n"
+                              "#ifndef REBORN_SMOOTH_ALONE\n"
                               "    if (look.x < 0.5)\n"
                               "    {\n"
                               "        float column = mod(floor(gl_FragCoord.x), 4.0);\n"
@@ -284,6 +306,7 @@ constexpr const char* kTrailFragment =
                               "        }\n"
                               "        alpha = 1.0;\n"
                               "    }\n"
+                              "#endif\n"
                               "    fragmentColour = vec4(c, alpha);\n"
                               "}\n";
 
@@ -291,8 +314,6 @@ constexpr const char* kTrailFragment =
 
 // Desktop GL's switch for gl_PointSize (OpenGL ES always has it).
 constexpr GLenum kProgramPointSize = 0x8642;
-// A shadow is drawn so many layers (kLayerShare) over the ground.
-constexpr float kShadowLayers = 3.0f;
 constexpr size_t kMarkFloats = 6;
 constexpr size_t kLampFloats = 6;
 constexpr size_t kTrailFloats = 8;
@@ -303,17 +324,19 @@ const void* offsetPointer(size_t bytes)
 }
 } // namespace
 
-bool ObjectPainter::create(const Functions& functions, char* log, size_t logSize)
+bool ObjectPainter::create(const Functions& functions, char* log, size_t logSize, const char* defines)
 {
     destroy();
     gl_ = &functions;
     const Functions& f = functions;
-    program_ = makeProgram(f, kModelVertex, kModelFragment, kModelAttributes, 5, log, logSize);
-    markProgram_ = program_ == 0 ? 0 : makeProgram(f, kMarkVertex, kMarkFragment, kMarkAttributes, 2, log, logSize);
-    trailProgram_ =
-        markProgram_ == 0 ? 0 : makeProgram(f, kTrailVertex, kTrailFragment, kTrailAttributes, 3, log, logSize);
+    program_ = makeProgram(f, kModelVertex, kModelFragment, kModelAttributes, 5, log, logSize, defines);
+    markProgram_ =
+        program_ == 0 ? 0 : makeProgram(f, kMarkVertex, kMarkFragment, kMarkAttributes, 2, log, logSize, defines);
+    trailProgram_ = markProgram_ == 0
+                        ? 0
+                        : makeProgram(f, kTrailVertex, kTrailFragment, kTrailAttributes, 3, log, logSize, defines);
     lampProgram_ =
-        trailProgram_ == 0 ? 0 : makeProgram(f, kLampVertex, kLampFragment, kLampAttributes, 2, log, logSize);
+        trailProgram_ == 0 ? 0 : makeProgram(f, kLampVertex, kLampFragment, kLampAttributes, 2, log, logSize, defines);
     if (program_ == 0 || markProgram_ == 0 || trailProgram_ == 0 || lampProgram_ == 0)
     {
         destroy();
@@ -326,6 +349,7 @@ bool ObjectPainter::create(const Functions& functions, char* log, size_t logSize
     light_ = f.getUniformLocation(program_, "light");
     entries_ = f.getUniformLocation(program_, "entries");
     patterns_ = f.getUniformLocation(program_, "patterns");
+    shares_ = f.getUniformLocation(program_, "shares");
     pointSize_ = f.getUniformLocation(program_, "pointSize");
     shadowMode_ = f.getUniformLocation(program_, "shadowMode");
     side_ = f.getUniformLocation(program_, "side");
@@ -377,6 +401,7 @@ void ObjectPainter::destroy()
     {
         f.deleteBuffers(1, &markBuffer_);
     }
+    setGathering(false);
     program_ = markProgram_ = trailProgram_ = lampProgram_ = markBuffer_ = 0;
     meshes_.clear();
     gl_ = nullptr;
@@ -391,16 +416,108 @@ void ObjectPainter::freeBuffers()
         f.deleteBuffers(1, &buffers_[i].indices);
     }
     bufferCount_ = 0;
+    gathered_.forget();
+}
+
+bool ObjectPainter::setGathering(bool on)
+{
+    if (gl_ == nullptr)
+    {
+        return false;
+    }
+    const Functions& f = *gl_;
+    if (on && gatheredProgram_ == 0 && gathered_.open())
+    {
+        gatheredProgram_ = makeProgram(f, kGatheredVertex, kModelFragment, kGatheredAttributes, 2, nullptr, 0,
+                                       "#define REBORN_SMOOTH_ALONE\n");
+        if (gatheredProgram_ != 0)
+        {
+            gatheredProjection_ = f.getUniformLocation(gatheredProgram_, "projection");
+            f.useProgram(gatheredProgram_);
+            f.uniform1i(f.getUniformLocation(gatheredProgram_, "palette"), 1);
+            f.uniform2f(f.getUniformLocation(gatheredProgram_, "part"), 0.0f, 1.0f);
+            f.genBuffers(1, &gatheredVertices_);
+            f.genBuffers(1, &gatheredIndices_);
+        }
+    }
+    if (!on || gatheredProgram_ == 0)
+    {
+        if (gatheredProgram_ != 0)
+        {
+            f.deleteProgram(gatheredProgram_);
+            f.deleteBuffers(1, &gatheredVertices_);
+            f.deleteBuffers(1, &gatheredIndices_);
+        }
+        gatheredProgram_ = gatheredVertices_ = gatheredIndices_ = 0;
+        gathered_.close();
+    }
+    return gatheredProgram_ != 0;
+}
+
+void ObjectPainter::gather(const ModernObjects& objects, const Light& light, Look look)
+{
+    gathering_ = gatheredProgram_ != 0 && look == Look::Smooth;
+    if (!gathering_ || !gathered_.gather(objects, meshes_, {light.ambient, light.sunLight}, patternShares_))
+    {
+        return;
+    }
+    const Functions& f = *gl_;
+    f.bindBuffer(kArrayBuffer, gatheredVertices_);
+    f.bufferData(kArrayBuffer, static_cast<GLsizeiptr>(gathered_.vertices().size_bytes()), gathered_.vertices().data(),
+                 kStaticDraw);
+    f.bindBuffer(kElementArrayBuffer, gatheredIndices_);
+    f.bufferData(kElementArrayBuffer, static_cast<GLsizeiptr>(gathered_.indices().size_bytes()),
+                 gathered_.indices().data(), kStaticDraw);
+    f.bindBuffer(kArrayBuffer, 0);
+    f.bindBuffer(kElementArrayBuffer, 0);
+}
+
+// Between the models drawn one by one, whose program and five arrays are set again after it.
+void ObjectPainter::drawGathered(GatheredObjects::Part part, const std::array<float, 16>& projection)
+{
+    const GatheredObjects::Range range = gathered_.range(part);
+    if (range.count == 0)
+    {
+        return;
+    }
+    const Functions& f = *gl_;
+    for (size_t i = 2; i < 5; ++i)
+    {
+        f.disableVertexAttribArray(static_cast<GLuint>(i));
+    }
+    f.useProgram(gatheredProgram_);
+    f.uniformMatrix4fv(gatheredProjection_, 1, kFalse, projection.data());
+    f.bindBuffer(kArrayBuffer, gatheredVertices_);
+    f.bindBuffer(kElementArrayBuffer, gatheredIndices_);
+    constexpr GLsizei kStride = static_cast<GLsizei>(sizeof(GatheredVertex));
+    f.vertexAttribPointer(0, 3, kFloat, kFalse, kStride, nullptr);
+    f.vertexAttribPointer(1, 3, kFloat, kFalse, kStride, offsetPointer(offsetof(GatheredVertex, shade)));
+    f.drawElements(part == GatheredObjects::kLines ? kLines : kTriangles, static_cast<GLsizei>(range.count),
+                   kUnsignedShort, offsetPointer(size_t{range.first} * sizeof(uint16_t)));
+    ++drawn_;
+    f.useProgram(program_);
+    for (size_t i = 2; i < 5; ++i)
+    {
+        f.enableVertexAttribArray(static_cast<GLuint>(i));
+    }
+    boundBuffers_ = 0xFFFFFFFFu;
 }
 
 void ObjectPainter::setTables(const data::PictureTables& tables)
 {
     for (size_t p = 0; p < data::kFillPatterns; ++p)
     {
+        int drawn = 0;
         for (size_t r = 0; r < 4; ++r)
         {
-            patternValues_[4 * p + r] = static_cast<float>(tables.fillPatterns[p][r] & 0xF);
+            const uint8_t bits = tables.fillPatterns[p][r] & 0xF;
+            patternValues_[4 * p + r] = static_cast<float>(bits);
+            for (int b = 0; b < 4; ++b)
+            {
+                drawn += (bits >> b) & 1;
+            }
         }
+        patternShares_[p] = static_cast<float>(drawn) / 16.0f;
     }
 }
 
@@ -414,6 +531,7 @@ uint32_t ObjectPainter::upload(void* context, const ModelMesh& mesh, std::span<c
         return 0xFFFFFFFFu;
     }
     const Functions& f = *self.gl_;
+    self.gathered_.keep(static_cast<uint32_t>(self.bufferCount_), vertices, indices);
     Buffers& b = self.buffers_[self.bufferCount_];
     f.genBuffers(1, &b.vertices);
     f.genBuffers(1, &b.indices);
@@ -438,7 +556,7 @@ uint32_t ObjectPainter::upload(void* context, const ModelMesh& mesh, std::span<c
     return static_cast<uint32_t>(self.bufferCount_++);
 }
 
-void ObjectPainter::setModels(const scene::ObjectModels* models)
+void ObjectPainter::setModels(const scene::ObjectModels* models, bool asNeeded)
 {
     if (gl_ == nullptr)
     {
@@ -446,12 +564,28 @@ void ObjectPainter::setModels(const scene::ObjectModels* models)
     }
     freeBuffers();
     meshes_.clear();
-    if (models != nullptr)
+    if (models != nullptr && asNeeded)
+    {
+        meshes_.buildAsNeeded(*models);
+    }
+    else if (models != nullptr)
     {
         meshes_.build(*models, &ObjectPainter::upload, this);
     }
     gl_->bindBuffer(kArrayBuffer, 0);
     gl_->bindBuffer(kElementArrayBuffer, 0);
+}
+
+size_t ObjectPainter::makeWaiting(size_t most)
+{
+    if (gl_ == nullptr || meshes_.waiting() == 0)
+    {
+        return 0;
+    }
+    const size_t made = meshes_.makeWaiting(most, &ObjectPainter::upload, this);
+    gl_->bindBuffer(kArrayBuffer, 0);
+    gl_->bindBuffer(kElementArrayBuffer, 0);
+    return made;
 }
 
 void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camera, const DepthPass& pass, Look look,
@@ -481,8 +615,12 @@ void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camer
     f.useProgram(program_);
     f.uniformMatrix4fv(projection_, 1, kFalse, projection.data());
     f.uniform4f(light_, light.ambient, light.sunLight, look == Look::Smooth ? 1.0f : 0.0f, kLayerShare);
-    f.uniform4f(lookUniform_, look == Look::Smooth ? 1.0f : 0.0f, static_cast<float>(camera.height), 0.0f, 0.0f);
-    f.uniform4fv(patterns_, static_cast<GLsizei>(data::kFillPatterns), patternValues_.data());
+    if (patterns_ >= 0) // the flat look's: EKA2L1 takes no value for a place that is not there
+    {
+        f.uniform4f(lookUniform_, look == Look::Smooth ? 1.0f : 0.0f, static_cast<float>(camera.height), 0.0f, 0.0f);
+        f.uniform4fv(patterns_, static_cast<GLsizei>(data::kFillPatterns), patternValues_.data());
+    }
+    f.uniform1fv(shares_, static_cast<GLsizei>(data::kFillPatterns), patternShares_.data());
     for (size_t i = 0; i < 5; ++i)
     {
         f.enableVertexAttribArray(static_cast<GLuint>(i));
@@ -502,13 +640,8 @@ void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camer
     {
         f.depthFunc(shadows && !stencil ? kLess : kLequal);
         bool marking = false;
-        for (const ModelDraw& d : objects.draws())
+        const auto mark = [&]()
         {
-            if ((d.shadow != ShadowMode::None) != shadows || d.depth + d.radius < pass.nearPlane ||
-                d.depth - d.radius > pass.farPlane)
-            {
-                continue;
-            }
             if (shadows && stencil && !marking)
             {
                 marking = true;
@@ -520,6 +653,26 @@ void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camer
                 f.stencilOp(kKeep, kKeep, kReplace);
                 f.depthMask(kFalse);
             }
+        };
+        if (gathering_ && shadows)
+        {
+            mark();
+            drawGathered(GatheredObjects::kShadows, projection);
+        }
+        else if (gathering_)
+        {
+            drawGathered(GatheredObjects::kFaces, projection);
+            drawGathered(GatheredObjects::kLines, projection);
+        }
+        for (size_t i = 0; i < objects.draws().size(); ++i)
+        {
+            const ModelDraw& d = objects.draws()[i];
+            if ((d.shadow != ShadowMode::None) != shadows || d.depth + d.radius < pass.nearPlane ||
+                d.depth - d.radius > pass.farPlane || (gathering_ && gathered_.holds(i)))
+            {
+                continue;
+            }
+            mark();
             drawModel(objects, d);
             if (stencil && !shadows && d.coverCount > 0)
             {
@@ -585,8 +738,11 @@ void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camer
     {
         f.useProgram(trailProgram_);
         f.uniformMatrix4fv(trailProjection_, 1, kFalse, projection.data());
-        f.uniform4fv(trailPatterns_, static_cast<GLsizei>(data::kFillPatterns), patternValues_.data());
-        f.uniform4f(trailLook_, look == Look::Smooth ? 1.0f : 0.0f, static_cast<float>(camera.height), 0.0f, 0.0f);
+        if (trailPatterns_ >= 0)
+        {
+            f.uniform4f(trailLook_, look == Look::Smooth ? 1.0f : 0.0f, static_cast<float>(camera.height), 0.0f, 0.0f);
+            f.uniform4fv(trailPatterns_, static_cast<GLsizei>(data::kFillPatterns), patternValues_.data());
+        }
         f.depthMask(kFalse);
         size_t vertices = 0;
         const auto flushTrails = [&]()

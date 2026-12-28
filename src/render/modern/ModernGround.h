@@ -74,7 +74,8 @@ public:
     ModernGround& operator=(const ModernGround&) = delete;
     ~ModernGround();
 
-    bool create(const gl::Functions& functions, char* log, size_t logSize);
+    // `defines`: ModernRenderer's kSmoothAlone or none.
+    bool create(const gl::Functions& functions, char* log, size_t logSize, const char* defines = "");
     void destroy();
 
     void setTables(const data::PictureTables& tables);
@@ -102,6 +103,11 @@ public:
     void setClock(uint64_t (*clock)())
     {
         timer_ = clock;
+    }
+    // With a clock: no step of a picture's building begun past so many µs (kBuildBudgetUs unless told otherwise).
+    void setBuildBudget(uint64_t us)
+    {
+        buildBudgetUs_ = us;
     }
 
     // Before a picture's depth passes: the chunks around the camera chosen, built a little (`complete`: every one
@@ -216,6 +222,7 @@ private:
     uint64_t madeUs_ = 0; // what a chunk finished now is given (Chunk::madeUs)
     GroundReport report_{};
     scene::GroundCounts made_{};
+    uint64_t buildBudgetUs_ = kBuildBudgetUs;
     uint32_t clock_ = 0; // the pictures prepared (a chunk's last use)
     uint64_t (*timer_)() = nullptr;
     uint32_t chunksMade_ = 0;
@@ -250,10 +257,10 @@ private:
     bool paletteSet_ = false;
     struct Uniforms
     {
-        gl::GLint matrix = -1, offset = -1, reach = -1, meshes = -1, flags = -1, farStyles = -1,
-                  patternRows = -1, patternShare = -1, shades = -1, shadeBase = -1, sun = -1, light = -1, pixel = -1,
-                  horizon = -1, target = -1, hazeColour = -1, palette = -1, under = -1, lamps = -1, before = -1,
-                  reachBefore = -1, made = -1;
+        gl::GLint matrix = -1, offset = -1, reach = -1, meshes = -1, flags = -1, farStyles = -1, patternRows = -1,
+                  patternShare = -1, shades = -1, shadeBase = -1, sun = -1, light = -1, pixel = -1, horizon = -1,
+                  target = -1, hazeColour = -1, palette = -1, under = -1, lamps = -1, before = -1, reachBefore = -1,
+                  made = -1;
     } u_;
 };
 

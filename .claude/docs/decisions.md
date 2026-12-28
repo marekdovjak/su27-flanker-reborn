@@ -130,6 +130,8 @@ None.
 | 2026-12-28 | **No smoothing on Symbian** (Marek): the player's picture made smaller by leaving out every fourth column and row, on the E7 and the 808. Since the same day the picture is drawn at that size at once (`render-classic.md` "The small picture"). |
 | 2026-12-28 | **The Symbian player as fast as it goes** (Marek), after it was put aside as slow: ARM instructions of ARMv6, the drawing's loops by 32-bit words (the phones are 32-bit: no 64-bit arithmetic there), the picture shown by the graphics chip. Both phones now reach the original's most, 32 pictures a second (`verification.md` "Performance"). The world and the cockpit are still drawn by the processor. |
 | 2026-12-28 | **The menu on Symbian, then the picture at the phone's own size** (Marek), in this order, in a session of its own (`.claude/plans/symbian-menu-plan.md`). |
+| 2026-12-28 | **The aircraft in the Symbian menu as on the iPad, the iPhone and Android** (Marek): the live 3D scene by the modern renderer, not a still picture (`player.md` "The live background"). |
+| 2026-12-28 | **On Symbian the modern look by the graphics chip only** (Marek), the flight too: "Na symbiane chcem len moderny vzhlad akcelerovany cipom". No classic flat version of the menu's scene; a phone whose driver refuses it has the menu without it. Classic flat flies there only until the modern flight works on the phones. |
 
 ## Waiting for Marek
 

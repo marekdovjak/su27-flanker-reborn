@@ -23,13 +23,16 @@ the window server's ways and the budgets (`architecture.md` "A window with EGL a
 
 ## Key Files
 
-- `tools/symbian/player/PlayerSymbian.cpp` — the Symbian part: the window, the two threads, the picture shown, the
+- `tools/symbian/player/PlayerSymbian.cpp` — the Symbian part: the window, the threads, the picture shown, the
   player's file, the log; the window's fingers and keys put into the flight's queue.
 - `tools/symbian/player/ScreenGl.h`/`.cpp` — the picture and the controls, or the menu's page, shown by the graphics chip
   (EGL, OpenGL ES 2.0).
 - `tools/symbian/player/PlayerMenu.cpp` — the menu: its input, the files found and read, the flights from it.
 - `tools/symbian/player/PlayerFlight.h` — a flight as the menu asks for it, and what it leaves for the pages after it.
 - `tools/symbian/player/ModelBook.h`/`.cpp` — the encyclopedia's files read and its model drawn by classic flat.
+- `tools/symbian/player/LiveScene.h`/`.cpp` — the live scene behind the menu's pages: loaded, stepped, drawn by the
+  modern renderer.
+- `tools/symbian/player/Heap.cpp` — compiler B's `new` and `delete` taken from the thread's own heap.
 - `tools/symbian/player/PagePainter.cpp` — a page drawn by `render/ui`; `tools/symbian/player/GlFunctions.cpp` — the
   OpenGL functions given to the GL layer (`render-gl.md` "The loader").
 - `tools/symbian/player/PlayerRun.cpp` — the portable part: the line read, the flight run and paced, each picture
@@ -88,7 +91,7 @@ with `.head`. The head before the steps is the whole trace (`cat live.trace.head
 ## The menu
 
 The desktop's own menu (`menu.md`), its library and its pages for a phone, without what a phone has not here: no
-mission editor, no network game, no SHARE, no live background, and no search on a phone without a keyboard (the program
+mission editor, no network game, no SHARE, and no search on a phone without a keyboard (the program
 has none of its own to show). `player.keyboard=` in the log is what the phone says of itself: the E7 says nothing of its
 keyboard (error -5) and is known by its machine number (`HAL::EMachineUid`, `0x2002BF96`, read from the phone
 2026-12-28).
@@ -115,13 +118,49 @@ keyboard (error -5) and is known by its machine number (`HAL::EMachineUid`, `0x2
 - **A flight recorded** goes to `User\tracks\<mission>-<n>.TRK` as it is written, the way a trace does, and is offered on
   the page after the flight and in the recordings. A flight that writes a trace is not recorded.
 - **The encyclopedia** (`encyclopedia.md`): its files (the models, `TECH.DAT`, the names in `SU27.EXE`) lie in the
-  flight's memory while its page is open and are freed when it is left, so nothing else is read meanwhile. The modern
-  renderer is not on Symbian, so `ModelBook` draws the model by classic flat (`WorldView::objectsAlone`: the object over
+  flight's memory while its page is open and are freed when it is left, so nothing else is read meanwhile. `ModelBook`
+  draws the model by classic flat (`WorldView::objectsAlone`: the object over
   nothing, no sky, no ground) with noon's colours and a light from the viewer's upper left, at the finest level of detail.
   Its size is measured once from three looks far away: the kind's own radius in the game is what hits are looked for in,
   and a model may be many times larger or smaller. The picture is drawn again only when it is turned, and lies between the page's
   two layers (`PagePicture`), as on the desktop.
 - **The end**: QUIT, the red key, or the program sent to the background.
+
+### The live background
+
+The same scene as on the other platforms (Marek, 2026-12-28; `menu.md` "The live background": the aircraft on its
+runway at the device's time of day, live, by the modern renderer), its mission and camera from the same source
+(`scene/MenuScene`). What differs is where it runs and how much of it a phone draws:
+
+- **Loaded in a thread of its own** (`EPriorityLess`, its own heap and files) beside the menu, begun once the first page is
+  shown. The thread stays, asleep, with the scene's memory, until the scene ends: before every flight, which so has the
+  phone's memory for itself, and at the menu's end. After a flight it is loaded again.
+- **Stepped in the menu's thread, drawn in the window's** into a texture of its own with a depth buffer (24 bits where the
+  chip has them: with 16 the world takes twice as many passes). Every page is drawn over that texture, so a page that
+  follows the fingers costs no drawing of the scene; while they move it, the scene rests. The menu's thread waits while a
+  page is drawn, so the two never use the scene at once. The blocks of the map are read while it is drawn: what
+  `SymbianIo` allocates comes from the heap of the thread that opened it, whichever thread asks.
+- **The renderer** is made without its overlay and with the smooth look's shaders alone
+  (`ModernRenderer::Parts::SmoothWorld`, `render-modern.md`): the 808's chip refuses the program of the cockpit's pictures
+  ("Too many texture accesses"), the X7's has no memory for it (2026-12-28). The models are built one a picture, when they
+  are first seen (`setModelsAsNeeded`), the ground within a budget of its own; the distances are shorter than any level of
+  the page GRAPHICS (`LiveScene.cpp`'s constants).
+- **Fast enough by three things**, each measured on the 808 (2026-12-28; 153 to 176 ms a picture without them, about 20
+  with them, 14.5 pictures a second of the simulation's 16): the map's objects gathered into one draw
+  (`render-modern.md` "The objects gathered"; the driver takes about 0.1 ms a draw, however small, and there were 837),
+  the scene's own nearest and farthest distance (`kMenuSceneNearest`, one pass of the depth instead of two to four), and
+  the texture above. The pixels cost next to nothing there: a picture of 80 x 45 took as long.
+- **Trap: a vertex shader that stops the 808's chip for good.** The ground's shader compiled and linked, but its first draw,
+  of six indices, never ends when it reads the fourth number of `normalStyle` too (2026-12-28; why is not known). So the
+  shader leaves it, and what a style means for the drawing is in the kind (`GroundKind::FilledPolygon`). After such a stop
+  CODA still answers; with the program ended by its id the chip came back by itself within two to ten minutes, twice.
+- **It comes in** over the calm picture as elsewhere, once the ground near the aircraft and the models are made.
+- **Off** with `menu-background = calm`; for the rest of the run after an error or when a picture takes too long on
+  average; and until the file is deleted when `User\live-scene.txt` says that two tries did not come to their end (a
+  graphics driver may stop the whole phone: the file is written before the scene's first picture and deleted once it has
+  been seen and measured, or was left in order).
+- **The log**: `player.scene_loaded=` (ms), `player.scene_seen=` (ms after, its parts), `player.scene_pictures=` (the
+  window's thread's time a picture and what of it went where), `player.scene=off:` and why.
 
 ## Flying
 
@@ -168,15 +207,19 @@ point).
 
 ## How it runs
 
-- **Two threads.** The flight's thread (256 KB of stack, a heap of up to 64 MB, as the headless program's:
+- **Its threads.** The program's main thread makes the window's thread and waits for it: a main thread's stack is small,
+  and making the modern renderer takes more. In what follows "the main thread" is the window's.
+- **The flight and the window.** The flight's thread (256 KB of stack, a heap of up to 64 MB, as the headless program's:
   `architecture.md` "The budgets") runs `sim`'s `FlightRun` frame by frame by the wall clock (the fast counter) with
   `render/classic`'s `FlightPictures` drawing every picture, and puts each picture (8-bit, its
   palette, its step) into the shared slot under a mutex, completing the main thread's request. The main thread owns the
   window and waits for the window server's events, the next picture and the flight thread's end at once; a picture
   is drawn from the slot as soon as it comes, the latest one only. The main thread runs a little above the flight's
-  (`EPriorityMore`): its work is short, and a picture ready is shown at once. Its stack is 64 KB: what draws a page
-  there (`render/ui`, the letters of `ui`, this program's own part) keeps no large array on it (the emulator does not
-  notice, `architecture.md` "EKA2L1").
+  (`EPriorityMore`): its work is short, and a picture ready is shown at once. Its stack is 192 KB: what draws there
+  (`render/ui`, the letters of `ui`, `render/modern`) keeps no large array on it (the emulator does not notice an
+  overflow, `architecture.md` "EKA2L1").
+- **Memory**: `new` takes from the calling thread's heap, with compiler B by this program's own `Heap.cpp` (`build.md`
+  "Traps").
 - **The picture**: classic flat draws it by the processor at the screen's 360 rows, 480 x 360 (`render-classic.md` "The
   small picture"), and it is given to the graphics chip as a texture of indices (`ScreenGl`). The chip looks the
   colours up in the palette's texture, puts the picture in the middle pixel for pixel, black bars beside, lays the

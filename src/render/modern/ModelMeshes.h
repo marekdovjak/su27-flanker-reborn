@@ -176,7 +176,7 @@ public:
     static constexpr size_t kMaxEntryTable = kMaxMeshes * 16;
     static constexpr size_t kMaxParts = 32768;
     static constexpr size_t kMaxFaces = 65536;
-    static constexpr size_t kMaxLamps = 2048; // SCE 1.5's models have 744 in all
+    static constexpr size_t kMaxLamps = 2048;         // SCE 1.5's models have 744 in all
     static constexpr size_t kScratchVertices = 32768; // 2 MB (the original's largest model has 1,404)
     static constexpr size_t kScratchIndices = 196608;
 
@@ -192,15 +192,30 @@ public:
     // Every kind's model with a model, and the models they nest, through `upload` (null: built and counted only).
     // The models must live while this is used.
     void build(const scene::ObjectModels& models, UploadFunction upload, void* context);
+    // Nothing built at once: a kind's model waits from the first time its mesh is asked for (kindMesh) until
+    // makeWaiting builds it, up to `most` of them a call (returned: how many). For a device on which all of them take
+    // too long.
+    void buildAsNeeded(const scene::ObjectModels& models);
+    size_t makeWaiting(size_t most, UploadFunction upload, void* context);
+    size_t waiting() const
+    {
+        return waitingCount_;
+    }
     // One model (and those it nests) built; its mesh's number, -1 when the tables are full.
     int32_t add(const data::ModelShape& shape, UploadFunction upload, void* context);
     void clear();
 
-    // The mesh of a kind's model (-1: none).
+    // The mesh of a kind's model (-1: none, or it waits to be built).
     int32_t kindMesh(uint32_t kind) const
     {
         const size_t index = kind & 0x1FF;
-        return index < kindMeshes_.size() ? kindMeshes_[index] : -1;
+        const int32_t mesh = index < kindMeshes_.size() ? kindMeshes_[index] : -1;
+        if (mesh == kNotBuilt)
+        {
+            kindMeshes_[index] = kWaits;
+            waiting_[waitingCount_++] = static_cast<uint16_t>(index);
+        }
+        return mesh < 0 ? -1 : mesh;
     }
     const ModelMesh& mesh(int32_t index) const
     {
@@ -247,7 +262,13 @@ private:
 
     std::array<ModelMesh, kMaxMeshes> meshes_{};
     size_t meshCount_ = 0;
-    std::array<int32_t, 512> kindMeshes_{};
+    // A kind's mesh, -1 (none), or as needed: not asked for yet, then waiting (each kind once).
+    static constexpr int32_t kNotBuilt = -2;
+    static constexpr int32_t kWaits = -3;
+    mutable std::array<int32_t, 512> kindMeshes_{};
+    mutable std::array<uint16_t, 512> waiting_{};
+    mutable size_t waitingCount_ = 0;
+    const scene::ObjectModels* asNeeded_ = nullptr;
     std::array<MeshLevel, kMaxLevels> levels_{};
     size_t levelCount_ = 0;
     std::array<ColourEntry, kMaxEntryTable> entries_{};

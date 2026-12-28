@@ -21,6 +21,7 @@ struct IoState
     RFs fs;
     RBuf8 log;
     TInt dropped = 0;
+    RHeap* heap = nullptr; // where the blocks lie: that of the thread that opened it, whichever thread asks
     TAny* blocks = nullptr;
     RFile trace;
     TBool traceOpen = EFalse;

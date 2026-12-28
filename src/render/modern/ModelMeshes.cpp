@@ -236,6 +236,8 @@ void ModelMeshes::clear()
     faceCount_ = 0;
     lampCount_ = 0;
     kindMeshes_.fill(-1);
+    waitingCount_ = 0;
+    asNeeded_ = nullptr;
     errors = {};
     mostVertices = 0;
     mostEntries = 0;
@@ -253,6 +255,32 @@ void ModelMeshes::build(const scene::ObjectModels& models, UploadFunction upload
             kindMeshes_[kind] = add(*shape, upload, context);
         }
     }
+}
+
+void ModelMeshes::buildAsNeeded(const scene::ObjectModels& models)
+{
+    clear();
+    asNeeded_ = &models;
+    for (size_t kind = 0; kind < data::kObjectKinds && kind < kindMeshes_.size(); ++kind)
+    {
+        kindMeshes_[kind] = models.shape(static_cast<uint32_t>(kind)) != nullptr ? kNotBuilt : -1;
+    }
+}
+
+size_t ModelMeshes::makeWaiting(size_t most, UploadFunction upload, void* context)
+{
+    const size_t count = most < waitingCount_ ? most : waitingCount_;
+    for (size_t i = 0; i < count; ++i)
+    {
+        const size_t kind = waiting_[i];
+        kindMeshes_[kind] = add(*asNeeded_->shape(static_cast<uint32_t>(kind)), upload, context);
+    }
+    for (size_t i = count; i < waitingCount_; ++i)
+    {
+        waiting_[i - count] = waiting_[i];
+    }
+    waitingCount_ -= count;
+    return count;
 }
 
 int32_t ModelMeshes::find(const data::ModelShape& shape) const

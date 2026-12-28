@@ -1571,6 +1571,7 @@ void ModernObjects::cellObject(const ModernCamera& camera, const CellObject& obj
         bytes[2 * i + 1] = static_cast<uint8_t>(static_cast<uint16_t>(stateWords[i]) >> 8);
     }
     states.bytes = std::span<const uint8_t>(bytes.data(), 2 * words);
+    item.still = words == 0;
     model(meshIndex, frame, words == 0 ? nullptr : &states, false, item, 0);
 }
 
@@ -1588,6 +1589,7 @@ ModelDraw* ModernObjects::addDraw(int32_t mesh, const Frame& frame, const Item& 
     draw.origin = frame.origin;
     draw.object = item.object;
     draw.layers = item.layers;
+    draw.still = item.still;
     draw.under = item.under;
     draw.firstCover = item.firstCover;
     draw.coverCount = item.coverCount;

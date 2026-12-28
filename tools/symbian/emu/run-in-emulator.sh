@@ -25,6 +25,8 @@
 # REBORN_EMU_TAP="X Y" (a tap at the screen's pixel) presses and lets go, then waits up to 20 s for
 # REBORN_EMU_KEY_UNTIL_E="FILE LINE" (the program's last line after it) and says whether it came (OUT_DIR/key.txt:
 # "ended" or "not ended").
+# REBORN_EMU_SVC=true logs each of the program's calls into the kernel (run.log grows by GBs with a program that draws
+# all the time).
 set -euo pipefail
 
 if [ $# -lt 5 ]; then
@@ -210,7 +212,7 @@ device: 0
 language: 1
 enable-gdb-stub: false
 gdb-port: 24689
-log-svc: true
+log-svc: ${REBORN_EMU_SVC:-false}
 CONFIG
 
 export EKA2L1_DATA_ROOT="$instance"

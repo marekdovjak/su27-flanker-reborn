@@ -33,13 +33,13 @@ constexpr const char* kAttributes[] = {"place", "normalStyle", "colours", "centr
 // part in `shades`, lit by the sun; the rest by their frame indices (looked up by the fragments). A vertex left out
 // goes beyond the far plane with its triangle.
 constexpr const char* kVertex =
-    "attribute vec4 place;\n"       // metres from the chunk's centre (x, y up, z); the kind
+    "attribute vec4 place;\n" // metres from the chunk's centre (x, y up, z); the kind
     // The normal; w, a polygon's style, is not read here: with it read too the graphics chip of a Nokia 808 stops for
     // good at the first draw (player.md "The live background"). What a style means for the drawing is in the kind.
     "attribute vec4 normalStyle;\n"
-    "attribute vec4 colours;\n"     // the shade, the colour, the second colour (frame indices), the pattern
-    "attribute vec4 centre;\n"      // the tile's centre and level, or the mesh's centre and radius (metres)
-    "attribute vec4 corner;\n"      // a dot's corner and side (the original's pixels)
+    "attribute vec4 colours;\n" // the shade, the colour, the second colour (frame indices), the pattern
+    "attribute vec4 centre;\n"  // the tile's centre and level, or the mesh's centre and radius (metres)
+    "attribute vec4 corner;\n"  // a dot's corner and side (the original's pixels)
     "uniform mat4 matrix;\n"
     "uniform vec3 offset;\n" // the chunk's centre from the camera (world units)
     "uniform vec4 reach;\n"  // the tiles' reach at levels 0, 2 and 4, the meshes' (metres)
@@ -47,7 +47,10 @@ constexpr const char* kVertex =
                              // set. Smooth: the far styles' colours begin at x, one more by each z
     "uniform vec4 flags;\n"  // the smooth look, the points, the style 1 dots, the polygons filled
     "uniform vec3 farStyles[9];\n" // flat: the two colours and the pattern; smooth: the colour seen (RGB)
+    "#ifndef REBORN_SMOOTH_ALONE\n"
     "uniform vec4 patternRows[18];\n"
+    "varying vec4 rows;\n"
+    "#endif\n"
     "uniform float patternShare[18];\n"
     "uniform vec3 shades[32];\n"
     "uniform float shadeBase;\n"
@@ -58,7 +61,6 @@ constexpr const char* kVertex =
     "uniform vec4 lamps;\n"  // the points' glow: its radius' pixels times the distance (0: none), least, most; km^-2
     "varying vec3 relative;\n"
     "varying vec4 indices;\n" // the colour, the second, the pattern's share, 1: cut at the horizon
-    "varying vec4 rows;\n"
     "varying vec4 shaded;\n"
     "uniform vec4 before;\n"      // the eye's way since the fade's beginning (world units); 1: a fade, 0: none
     "uniform vec4 reachBefore;\n" // the reach then
@@ -124,6 +126,7 @@ constexpr const char* kVertex =
     "            keep = part > 0.0;\n"
     "        }\n"
     "        keep = keep && (kind < 6.5 || flags.x > 0.5);\n"
+    "#ifndef REBORN_SMOOTH_ALONE\n"
     "        bool near = flags.x > 0.5 || (d - centre.w - meshes.x < 0.0 && d <= meshes.y);\n"
     "        if (near)\n"
     "        {\n"
@@ -142,6 +145,9 @@ constexpr const char* kVertex =
     "            keep = keep && kind > 4.5;\n"
     "            look = farStyles[0];\n"
     "        }\n"
+    "#else\n"
+    "        keep = keep && (kind < 3.5 || kind > 6.5);\n"
+    "#endif\n"
     "        if (flags.x > 0.5)\n"
     "        {\n"
     "            float lit = light.x + light.y * max(dot(normalStyle.xyz, sun), 0.0);\n"
@@ -154,7 +160,9 @@ constexpr const char* kVertex =
     "        }\n"
     "    }\n"
     "    int pattern = int(look.z + 0.5);\n"
+    "#ifndef REBORN_SMOOTH_ALONE\n"
     "    rows = patternRows[pattern];\n"
+    "#endif\n"
     "    indices = vec4(look.x, look.y, patternShare[pattern], kind < 0.5 ? 1.0 : 0.0);\n"
     "    gl_Position = matrix * vec4(rel, 1.0);\n"
     "    gl_Position.z -= matrix[3].z * under;\n" // the depth of a point so much farther, the place on the target kept
@@ -184,7 +192,9 @@ constexpr const char* kFragment = REBORN_FRAGMENT_PRECISION
     "uniform vec3 hazeColour;\n"
     "varying vec3 relative;\n"
     "varying vec4 indices;\n"
+    "#ifndef REBORN_SMOOTH_ALONE\n"
     "varying vec4 rows;\n"
+    "#endif\n"
     "varying vec4 shaded;\n"
     "varying float part;\n"
     "varying vec3 lamp;\n" REBORN_LAMP_GLOW REBORN_FADE_NOISE "void main()\n"
@@ -230,17 +240,16 @@ constexpr const char* kFragment = REBORN_FRAGMENT_PRECISION
     "    {\n"
     "        vec3 a = texture2D(palette, vec2((floor(indices.x + 0.5) + 0.5) / 256.0, 0.5)).rgb;\n"
     "        vec3 b = texture2D(palette, vec2((floor(indices.y + 0.5) + 0.5) / 256.0, 0.5)).rgb;\n"
-    "        if (target.y > 0.5)\n"
-    "        {\n"
-    "            c = mix(b, a, indices.z);\n"
-    "        }\n"
-    "        else\n"
+    "        c = mix(b, a, indices.z);\n"
+    "#ifndef REBORN_SMOOTH_ALONE\n"
+    "        if (target.y < 0.5)\n"
     "        {\n"
     "            float column = mod(floor(gl_FragCoord.x), 4.0);\n"
     "            float row = mod(target.x - 1.0 - floor(gl_FragCoord.y), 4.0);\n"
     "            float bits = floor(dot(rows, vec4(equal(vec4(row), vec4(0.0, 1.0, 2.0, 3.0)))) + 0.5);\n"
     "            c = mix(b, a, mod(floor((bits + 0.5) / exp2(column)), 2.0));\n"
     "        }\n"
+    "#endif\n"
     "    }\n"
     "    if (target.y > 0.5)\n"
     "    {\n"
@@ -351,12 +360,12 @@ ModernGround::~ModernGround()
     delete scratch_;
 }
 
-bool ModernGround::create(const Functions& functions, char* log, size_t logSize)
+bool ModernGround::create(const Functions& functions, char* log, size_t logSize, const char* defines)
 {
     destroy();
     gl_ = &functions;
     const Functions& f = functions;
-    program_ = makeProgram(f, kVertex, kFragment, kAttributes, 5, log, logSize);
+    program_ = makeProgram(f, kVertex, kFragment, kAttributes, 5, log, logSize, defines);
     if (program_ == 0)
     {
         gl_ = nullptr;
@@ -872,7 +881,7 @@ void ModernGround::prepare(const ModernCamera& camera, const scene::ViewCamera& 
     }
 
     // A little of the building at each picture (kHeavySteps steps that read a block or upload a chunk, and with a
-    // clock no more steps begun past kBuildBudgetUs); all of it before a complete one.
+    // clock no more steps begun past its budget); all of it before a complete one.
     madeUs_ = fades() && !complete ? fadeNowUs_ : 0;
     uint32_t heavy = 0;
     const uint64_t buildStart = timer_ != nullptr ? timer_() : 0;
@@ -885,7 +894,7 @@ void ModernGround::prepare(const ModernCamera& camera, const scene::ViewCamera& 
         }
         ++report_.stepsBuilt;
         heavy += work == 2 ? 1 : 0;
-        if (!complete && (heavy >= kHeavySteps || (timer_ != nullptr && timer_() - buildStart >= kBuildBudgetUs)))
+        if (!complete && (heavy >= kHeavySteps || (timer_ != nullptr && timer_() - buildStart >= buildBudgetUs_)))
         {
             break;
         }
@@ -1181,7 +1190,10 @@ void ModernGround::setUniforms(const ModernCamera& camera, const scene::FrameSna
         }
         share[p] = static_cast<float>(set) / 16.0f;
     }
-    f.uniform4fv(u_.patternRows, 18, rows.data());
+    if (u_.patternRows >= 0) // the flat look's: EKA2L1 takes no value for a place that is not there
+    {
+        f.uniform4fv(u_.patternRows, 18, rows.data());
+    }
     f.uniform1fv(u_.patternShare, 18, share.data());
 
     // The meshes' far styles: their colours and pattern, or (smooth) the colour these are seen as, not much lighter

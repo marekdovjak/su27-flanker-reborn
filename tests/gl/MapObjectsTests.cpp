@@ -16,8 +16,10 @@
 #include "render/modern/ModelMeshes.h"
 #include "render/modern/ModernCamera.h"
 #include "render/modern/ModernObjects.h"
+#include "render/modern/ModernRenderer.h"
 #include "scene/FrameSnapshot.h"
 #include "scene/ObjectModels.h"
+#include "scene/Scene.h"
 #include "sim/GameData.h"
 #include "sim/Ground.h"
 
@@ -711,6 +713,106 @@ TEST_CASE("map's objects: of some regions of the game's map they are the flight'
         }
         MESSAGE("detail ", detail, ": ", set.objects.size(), " objects in ", set.cells.size(), " cells, ", compared,
                 " compared with the flight's, ", kinds.size(), " kinds' shapes");
+    }
+}
+
+TEST_CASE("modern objects: those of the game's map gathered into one draw are the picture each by itself makes")
+{
+    gl::Functions* context = glTestContext();
+    REQUIRE(context != nullptr);
+    GameFolder folder;
+    auto game = std::make_unique<sim::GameData>();
+    std::vector<uint8_t> scratch(2 * 0x10000);
+    REQUIRE(sim::loadGameData(folder, *game, scratch).error == sim::GameDataError::None);
+    scene::ObjectModels models;
+    std::vector<uint8_t> arena(4 * 1024 * 1024);
+    REQUIRE(scene::loadObjectModels(folder, *game, arena, models).error == scene::ObjectModelsError::None);
+    const std::optional<data::PictureTables> tables = data::readPictureTables(folder.file("FSIM.LBB"));
+    REQUIRE(tables.has_value());
+    LibraryBlocks blocks(game->mapLibrary);
+
+    // Every shade a colour of its own; from 60 m over an airfield, looking along it a little down.
+    auto snapshot = std::make_unique<scene::FrameSnapshot>();
+    snapshot->viewDrawn = true;
+    snapshot->worldDrawn = true;
+    snapshot->view = scene::ViewKind::Outside;
+    for (size_t i = 0; i < snapshot->palette.size(); ++i)
+    {
+        snapshot->palette[i] = {static_cast<uint8_t>(i), static_cast<uint8_t>(255 - i), static_cast<uint8_t>(i * 7)};
+    }
+    snapshot->timeOfDay.ambient = 0x1400;
+    snapshot->timeOfDay.sunLight = 0x2400;
+    snapshot->timeOfDay.sunDirection = {0x1400, 0x3A00, 0x0A00};
+    snapshot->timeOfDay.cameraFlags = 1 | 2 | 4;
+    snapshot->camera.pose.axes.axis[0] = {0x4000, 0, 0};
+    snapshot->camera.pose.axes.axis[1] = {0, -0x3F0E, -0x0B00};
+    snapshot->camera.pose.axes.axis[2] = {0, -0x0B00, 0x3F0E};
+    snapshot->camera.rect.set(0, 0, 640, 480);
+    snapshot->camera.corners = scene::cockpitCorners(snapshot->camera.rect, 100, 100);
+
+    std::array<std::unique_ptr<modern::ModernRenderer>, 2> renderers;
+    for (size_t i = 0; i < renderers.size(); ++i)
+    {
+        renderers[i] = std::make_unique<modern::ModernRenderer>();
+        REQUIRE(renderers[i]->create(*context));
+        renderers[i]->setTables(*tables);
+        renderers[i]->setLook(modern::Look::Smooth);
+        renderers[i]->setMapFiles(&blocks);
+        renderers[i]->setGroundWhole(true);
+        renderers[i]->setObjectSettings({4, 8, 3});
+        renderers[i]->setGathering(i == 1);
+        renderers[i]->setObjectModels(&models, &blocks);
+    }
+    const auto picture = [&](size_t which)
+    {
+        std::vector<uint8_t> rgba(640 * 480 * 4);
+        REQUIRE(renderers[which]->capture(*snapshot, 0, 640, 480, rgba));
+        return rgba;
+    };
+    const auto differ = [](const std::vector<uint8_t>& a, const std::vector<uint8_t>& b)
+    {
+        size_t count = 0;
+        for (size_t i = 0; i < a.size(); i += 4)
+        {
+            const auto away = [&](size_t c) { return std::abs(int{a[i + c]} - int{b[i + c]}); };
+            count += away(0) > 2 || away(1) > 2 || away(2) > 2 ? 1 : 0;
+        }
+        return count;
+    };
+    for (const auto& [north, east] : {std::pair{-1200.0, -1200.0}, {-43500.0, -34800.0}, {124764.0, -116032.0}})
+    {
+        CAPTURE(north);
+        snapshot->camera.pose.position = {static_cast<int32_t>((north - 900.0) * 32.0), 60 * 32,
+                                          static_cast<int32_t>(east * 32.0)};
+        const std::vector<uint8_t> single = picture(0);
+        const size_t draws = renderers[0]->report().objectDraws;
+        CHECK(draws > 20);
+        // The first pictures each by itself (what stands still is not known yet), then together, then as kept.
+        for (int i = 0; i < 4; ++i)
+        {
+            CAPTURE(i);
+            const std::vector<uint8_t> gathered = picture(1);
+            const size_t other = differ(single, gathered);
+            CHECK(other <= 40); // where two shadows or two half-covering patterns lie over one another
+            if (i >= 2)
+            {
+                CHECK(renderers[1]->report().objectDraws * 4 < draws);
+                MESSAGE(draws, " draws, together ", renderers[1]->report().objectDraws, ", pixels apart ", other);
+            }
+            else
+            {
+                CHECK(renderers[1]->report().objectDraws == draws);
+            }
+        }
+        // Another light: shaded again.
+        snapshot->timeOfDay.sunLight = 0x1000;
+        CHECK(differ(picture(0), single) > 0);
+        CHECK(differ(picture(0), picture(1)) <= 40);
+        snapshot->timeOfDay.sunLight = 0x2400;
+    }
+    for (const auto& renderer : renderers)
+    {
+        renderer->destroy();
     }
 }
 #endif

@@ -4,6 +4,7 @@
 // (PagePainter.cpp). What the desktop's window of the menu does (src/app/MenuWindow.cpp) without the C++ library's
 // heap: what stays lies in blocks taken once, everything else in the flight's memory, freed after each use. Built as
 // the portable libraries are (allow-list headers).
+#include "LiveScene.h"
 #include "ModelBook.h"
 #include "PlayerBridge.h"
 #include "PlayerFlight.h"
@@ -45,6 +46,21 @@ constexpr size_t kMostShapes = 8192;
 constexpr int kDeepest = 8;          // folders in folders
 constexpr uint32_t kReadAtOnce = 40; // ms of the files' lines read between two looks at the fingers
 constexpr uint32_t kIdle = 16;       // ms between two looks when nothing moves
+// The live scene, as the desktop's (src/app/LiveBackground.cpp) but for its slowest picture: it stays while the menu
+// still answers a finger.
+constexpr uint32_t kSceneComesIn = 700;       // ms
+constexpr uint32_t kSceneTimeLookedAt = 5000; // ms
+// While the fingers move the menu, the scene rests (ms): its picture stays under the pages, which follow them alone.
+constexpr uint32_t kSceneRests = 300;
+constexpr int64_t kSceneMostBehind = 90000; // ms: the device's clock set
+constexpr int64_t kDayMs = 24 * 60 * 60 * 1000;
+constexpr uint32_t kSceneSettles = 45;     // pictures not measured once it is seen
+constexpr uint32_t kSceneMeasured = 45;    // pictures
+constexpr uint64_t kSceneSlowest = 100000; // µs a picture, on average
+// A graphics driver may stop the whole device while it makes the scene's programs. Before the first picture this file
+// keeps how many tries did not come to their end; after so many the scene stays off until the file is deleted.
+constexpr std::string_view kSceneTriesName = "live-scene.txt";
+constexpr uint8_t kSceneTries = 2;
 constexpr std::string_view kLastMissionName = "last-mission.txt";
 constexpr std::string_view kLastGame = "game: ";
 constexpr std::string_view kLastPlayer = "player: ";
@@ -195,6 +211,14 @@ public:
 
     MenuEnding run(std::string_view trace)
     {
+        const MenuEnding ending = pages(trace);
+        endScene();
+        return ending;
+    }
+
+private:
+    MenuEnding pages(std::string_view trace)
+    {
         nextTrace_ = trace;
         screen_.hands(screen_.context, Hands::Menu);
         // The first page before the files are looked for.
@@ -204,6 +228,7 @@ public:
             return screen_.stopping(screen_.context) ? MenuEnding::Stopped : MenuEnding::Failed;
         }
         bridge::log(io_, "player.menu=yes");
+        beginScene();
         findFiles();
         dirty_ = true;
         for (;;)
@@ -214,18 +239,24 @@ public:
             }
             readInputs();
             dirty_ = (menu_.page() == MenuPage::Encyclopedia ? openBook() : closeBook() || readFiles()) || dirty_;
-            if (action_.what == MenuAction::What::Nothing && (dirty_ || ui_.moving()))
+            const bool sceneMoved = runScene();
+            if (action_.what == MenuAction::What::Nothing && (dirty_ || ui_.moving() || sceneMoved))
             {
-                feed({});
+                // For a picture of the scene alone the page stays as it was built.
+                if (dirty_ || ui_.moving())
+                {
+                    feed({});
+                }
                 dirty_ = false;
                 if (!draw())
                 {
                     return screen_.stopping(screen_.context) ? MenuEnding::Stopped : MenuEnding::Failed;
                 }
+                screen_.sleep(screen_.context, 0); // a scene that leaves no time between its pictures: the log is kept
             }
             else if (action_.what == MenuAction::What::Nothing && !reading_)
             {
-                screen_.sleep(screen_.context, kIdle);
+                screen_.sleep(screen_.context, sceneWait());
             }
             keepSettings();
             const MenuAction action = action_;
@@ -251,7 +282,6 @@ public:
         }
     }
 
-private:
     template <typename T>
     T* kept()
     {
@@ -280,7 +310,240 @@ private:
         const bool seen = book_ != nullptr && book_->draw(model, ui_, picture);
         picture.under = static_cast<unsigned>(model.under);
         return screen_.page(screen_.context, canvas_.shapes().data(), static_cast<unsigned>(canvas_.shapes().size()),
-                            seen ? &picture : nullptr);
+                            seen ? &picture : nullptr, sceneShown() ? scene_ : nullptr);
+    }
+
+    // ---- the live scene behind the pages (LiveScene.cpp; menu.md "The live background")
+
+    static void loadScene(void* user, Io& io)
+    {
+        MenuProgram& self = *static_cast<MenuProgram*>(user);
+        self.sceneLoaded_ = LiveScene::load(io, self.sceneMs_);
+    }
+
+    // Loaded beside the menu; the calm picture until it is there, and whenever it is not to be had.
+    void beginScene()
+    {
+        if (sceneOff_ || sceneBegun_ || !menu_.settings().settings().menuLive)
+        {
+            return;
+        }
+        if (!sceneTried_)
+        {
+            std::span<const uint8_t> bytes;
+            const Path path = whole(MissionPlace::Player, kSceneTriesName);
+            sceneTries_ =
+                bridge::readFile(io_, path.view(), bytes) && !bytes.empty() && bytes[0] >= '0' && bytes[0] <= '9'
+                    ? static_cast<uint8_t>(bytes[0] - '0')
+                    : uint8_t{0};
+            if (sceneTries_ >= kSceneTries)
+            {
+                giveUpScene("the device stopped with it (live-scene.txt)");
+                return;
+            }
+        }
+        sceneMs_ = screen_.dayMs(screen_.context);
+        sceneLoaded_ = nullptr;
+        sceneFrom_ = now();
+        sceneBegun_ = screen_.sceneBegin(screen_.context, &loadScene, this);
+        if (!sceneBegun_)
+        {
+            giveUpScene("no thread for it");
+        }
+    }
+
+    // The scene came to its end, or to be seen and measured: a try that ended well.
+    void sceneTriedWell()
+    {
+        if (sceneTrying_)
+        {
+            const Path path = whole(MissionPlace::Player, kSceneTriesName);
+            (void)io_.removeFile(io_.context, path.view().data(), static_cast<unsigned>(path.length));
+            sceneTrying_ = false;
+            sceneTried_ = true;
+        }
+    }
+
+    void endScene()
+    {
+        sceneTriedWell();
+        if (sceneBegun_)
+        {
+            screen_.sceneEnd(screen_.context, scene_);
+        }
+        sceneBegun_ = false;
+        scene_ = nullptr;
+        sceneSeen_ = false;
+        menu_.setLive(0.0f);
+    }
+
+    void giveUpScene(std::string_view why)
+    {
+        Path line;
+        line.add("player.scene=off: ").add(why);
+        bridge::log(io_, line.view());
+        endScene();
+        sceneOff_ = true;
+        dirty_ = true;
+    }
+
+    bool sceneShown() const
+    {
+        return scene_ != nullptr && menu_.page() != MenuPage::Encyclopedia;
+    }
+
+    // Its simulation brought to now; whether there is another picture of it to draw.
+    bool runScene()
+    {
+        if (!sceneBegun_)
+        {
+            return false;
+        }
+        if (scene_ == nullptr)
+        {
+            if (!screen_.sceneReady(screen_.context))
+            {
+                return false;
+            }
+            scene_ = sceneLoaded_;
+            if (scene_ == nullptr)
+            {
+                giveUpScene("no memory for it");
+                return false;
+            }
+            if (!sceneTried_)
+            {
+                const char tries = static_cast<char>('1' + sceneTries_);
+                sceneTrying_ = write(whole(MissionPlace::Player, kSceneTriesName), {&tries, 1});
+            }
+            Path line;
+            line.add("player.scene_loaded=").number(static_cast<uint32_t>(now() - sceneFrom_)).add(" ms");
+            bridge::log(io_, line.view());
+            sceneFrom_ = now();
+            sceneLookedAt_ = sceneFrom_;
+            sceneTimesFrom_ = sceneFrom_;
+            sceneCounted_ = 0;
+        }
+        if (!scene_->error().empty())
+        {
+            giveUpScene(scene_->error());
+            return false;
+        }
+        if (!sceneShown())
+        {
+            return false;
+        }
+        const uint64_t at = now();
+        if (at - sceneLookedAt_ >= kSceneTimeLookedAt)
+        {
+            sceneLookedAt_ = at;
+            int64_t behind = (int64_t{screen_.dayMs(screen_.context)} - scene_->timeMs()) % kDayMs;
+            behind = behind < 0 ? behind + kDayMs : behind;
+            if (behind > kSceneMostBehind && behind < kDayMs - kSceneMostBehind)
+            {
+                endScene();
+                beginScene();
+                dirty_ = true;
+                return false;
+            }
+        }
+        if (!sceneSeen_ && scene_->whole())
+        {
+            sceneSeen_ = true;
+            Path line;
+            line.add("player.scene_seen=").number(static_cast<uint32_t>(at - sceneFrom_)).add(" ms after, ");
+            scene_->describe(line);
+            bridge::log(io_, line.view());
+            logSceneTimes();
+            sceneFrom_ = at;
+        }
+        if (sceneSeen_ && sceneIn_ < 1.0f)
+        {
+            const float since = static_cast<float>(at - sceneFrom_) / static_cast<float>(kSceneComesIn);
+            sceneIn_ = since < 1.0f ? since : 1.0f;
+            menu_.setLive(sceneIn_);
+            dirty_ = true;
+        }
+        else if (!sceneSeen_)
+        {
+            sceneIn_ = 0.0f;
+        }
+        const ui::Box room = menu_.room(ui_);
+        float left = 0.0f;
+        float right = 0.0f;
+        float edge = 0.0f;
+        ui_.toPixels(room.x, room.y, left, edge);
+        ui_.toPixels(room.right(), room.y, right, edge);
+        scene_->setRoom(left, right);
+        if (sceneSeen_ && at - touchedAt_ < kSceneRests)
+        {
+            sceneRests_ = true;
+            return false;
+        }
+        if (sceneRests_)
+        {
+            sceneRests_ = false;
+            scene_->rested();
+        }
+        if (!scene_->step(static_cast<uint32_t>(at)))
+        {
+            return false;
+        }
+        if (sceneSeen_ && sceneCounted_ <= kSceneSettles + kSceneMeasured)
+        {
+            measureScene();
+        }
+        return sceneShown();
+    }
+
+    // One that keeps the menu from answering the fingers goes.
+    void measureScene()
+    {
+        ++sceneCounted_;
+        if (sceneCounted_ == kSceneSettles)
+        {
+            (void)scene_->takeTimes();
+            sceneTimesFrom_ = now();
+        }
+        else if (sceneCounted_ == kSceneSettles + kSceneMeasured)
+        {
+            sceneTriedWell();
+            if (logSceneTimes() > kSceneSlowest)
+            {
+                giveUpScene("too slow on this device");
+            }
+        }
+    }
+
+    // The window's thread's µs a picture on average, logged with its parts.
+    uint64_t logSceneTimes()
+    {
+        const LiveScene::Times times = scene_->takeTimes();
+        if (times.pictures == 0)
+        {
+            return 0;
+        }
+        Path line;
+        const auto part = [&](std::string_view name, uint64_t us)
+        { line.add(name).number(static_cast<uint32_t>(us / times.pictures / 100)); };
+        const uint64_t at = now();
+        line.add("player.scene_pictures=").number(times.pictures).add(" in ");
+        line.number(static_cast<uint32_t>(at - sceneTimesFrom_)).add(" ms");
+        sceneTimesFrom_ = at;
+        part(", in tenths of a ms each: ", times.all);
+        part(" (objects ", times.objects);
+        part(", ground ", times.ground);
+        part(", passes ", times.passes);
+        line.add("), the longest ").number(static_cast<uint32_t>(times.longest / 1000)).add(" ms");
+        bridge::log(io_, line.view());
+        return times.all / times.pictures;
+    }
+
+    // How long nothing is to be done.
+    uint32_t sceneWait()
+    {
+        const uint32_t wait = sceneShown() && !sceneRests_ ? scene_->wait(static_cast<uint32_t>(now())) : kIdle;
+        return wait < kIdle ? wait : kIdle;
     }
 
     uint64_t now()
@@ -300,6 +563,7 @@ private:
         std::optional<ui::Input> move;
         for (Input input{}; action_.what == MenuAction::What::Nothing && screen_.input(screen_.context, &input);)
         {
+            touchedAt_ = now();
             const std::optional<ui::Input> taken = take(input);
             if (!taken)
             {
@@ -906,6 +1170,7 @@ private:
             keepLast(entry);
         }
         // Reading the game's data takes seconds here.
+        endScene(); // the flight has the memory for itself
         menu_.wait(entry.title(), track ? "The recording is being loaded" : "The flight is being loaded");
         feed({});
         draw();
@@ -976,6 +1241,7 @@ private:
         }
         liftAll();
         screen_.hands(screen_.context, Hands::Menu);
+        beginScene();
         findFiles();
         return true;
     }
@@ -1047,6 +1313,23 @@ private:
     bool reading_ = false;
     bool found_ = false; // the files were found once already
     uint32_t readFrom_ = 0;
+    // The live scene: begun (its thread is there), loaded (scene_), seen, or off for the rest of the run.
+    bool sceneBegun_ = false;
+    bool sceneOff_ = false;
+    bool sceneSeen_ = false;
+    bool sceneTrying_ = false; // its first pictures: kSceneTriesName is there
+    bool sceneTried_ = false;
+    uint8_t sceneTries_ = 0; // those before that did not come to their end
+    float sceneIn_ = 0.0f;
+    uint32_t sceneMs_ = 0;   // the time of day it is loaded for
+    uint64_t sceneTimesFrom_ = 0; // when the times being taken began
+    uint64_t touchedAt_ = 0;      // the last input
+    bool sceneRests_ = false;
+    LiveScene* sceneLoaded_ = nullptr; // its thread's, until sceneReady
+    LiveScene* scene_ = nullptr;
+    uint64_t sceneFrom_ = 0;
+    uint64_t sceneLookedAt_ = 0;
+    uint32_t sceneCounted_ = 0;
     MissionPlace lastPlace_ = MissionPlace::Game;
     Words<menu::MissionEntry::kMaxPath> last_;
     Words<menu::MissionEntry::kMaxPath> recorded_; // the mission flown last as a recording, in the player's folder

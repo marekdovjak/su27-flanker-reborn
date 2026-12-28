@@ -55,6 +55,8 @@ layout"), the frames' file (`frames.md`).
   formats.
 - `src/scene/Padlock.cpp` — the cockpit view's padlock (members of `Views`): numpad *'s choice, the look turned to it
   at each picture ("The padlock").
+- `src/scene/MenuScene.h`, `src/scene/MenuScene.cpp` — the scene behind the menu's pages: the mission's bytes changed, its
+  camera, the night's light (`menu.md` "The live background").
 - `src/scene/OutsideLook.h`, `src/scene/OutsideLook.cpp` — the outside view by the mouse and touch: the look, its
   target moved by the gestures and the look shown eased, the fingers' drag and pinch, the placed camera turned to the
   look shown (`turnOutsideCamera`).
@@ -1305,6 +1307,8 @@ picture then has a colour fewer, its ratchet 183.
   (numpad * a tenth) by the original's own cockpit view over random aircraft, airfields, modes, versions and subjects,
   the state carried on: the look, the pan, the view's bottom, the fire control's look, the target, its point, the hold
   and the camera the same after each (**verified** 2026-12-22: 1,269,035 pictures, 170,965 keys).
+- `tests/unit/scene/MenuSceneTests.cpp` (every platform): the menu's scene: which of a mission's bytes change, the aircraft
+  in the middle of its room and farther away in a narrow one, the night lightened and the day left.
 - `tests/unit/scene/OutsideLookTests.cpp` (every platform): a drag's turn by the window's height and its inversions,
   the pitch held, the heading wrapped; the wheel's notches (and a half notch) and the pinch zooming within the
   settings' limits, the views' limits taken back; e^-x, the angles wrapped; the look shown eased by its time constant

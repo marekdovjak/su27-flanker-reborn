@@ -16,8 +16,14 @@ view's pixels whose colours agree (`verification.md` "The modern picture against
 OpenGL ES 2.0 against those of desktop GL 3.3 (`verification.md` "The modern picture in OpenGL ES 2.0"). Its parts
 without GL (the camera, the backdrop's geometry, the smooth motion, the overlay's layout, the models' meshes and the
 objects) are portable code built and tested on every platform, Symbian included; the parts that draw (the ground's
-cache, the objects' painter, the overlay, the renderer) only with the app (`build.md` "The libraries and their
-rules").
+cache, the objects' painter, the overlay, the renderer) with the app, and on Symbian for the menu's live scene
+(`build.md` "The libraries and their rules").
+
+**For a small graphics chip** (the Symbian phones' menu, `player.md` "The live background") the renderer has six
+choices, all off elsewhere: `create`'s `Parts::SmoothWorld` (no overlay; the ground's and the objects' shaders without
+what only the flat look needs, `REBORN_SMOOTH_ALONE`), `setModelsAsNeeded` (below, "The meshes"), `setGroundBudget`
+(below, the ground's building), `setGathering` ("The objects gathered"), `setRange` (the nearest and the farthest the
+world is drawn, where a picture's own are known: fewer passes of the depth) and distances shorter than the settings offer.
 
 ## Scope
 
@@ -54,6 +60,8 @@ the RGB comparison (`frames.md` "frame-diff").
   polygons cut into triangles, the lists, the levels, the colour entries, the decals' layers, the parts, the shadow.
 - `src/render/modern/ModernObjects.h`, `src/render/modern/ModernObjects.cpp` — a picture's objects: which are drawn,
   their level of detail, their parts posed, their colours resolved, the shadows and the marks (portable, no GL).
+- `src/render/modern/GatheredObjects.h`, `src/render/modern/GatheredObjects.cpp` — the map's objects that stand still put
+  into one list of triangles; no GL.
 - `src/render/modern/ObjectPainter.h`, `src/render/modern/ObjectPainter.cpp` — the meshes on the GPU, the models'
   and the marks' programs, the objects drawn in a depth pass.
 - `src/render/modern/Stars.h`, `src/render/modern/Stars.cpp` — the night sky's stars: the catalogue, how strongly they
@@ -159,7 +167,7 @@ its 16 sub-blocks and their cells as triangles, metres from the region's centre)
   block read and added, each sub-block's and then its faces' rivals, the layers sorted, the upload); a step that reads
   a block or uploads, or finds the rivals among more than 300 faces, is heavy, and a picture does at most `kHeavySteps`
   (1) of them (the cheap steps, absent blocks, up to 256), and with
-  the renderer's clock (`setClock`) begins none past `kBuildBudgetUs` (0.5 ms) of the picture's building. A block is
+  the renderer's clock (`setClock`) begins none past `kBuildBudgetUs` (0.5 ms; `setGroundBudget`) of the picture's building. A block is
   read through `scene`'s `TerrainBlocks` from the flight's map files (`sim::MapFiles`, the classic renderer's, the
   library read once). `capture` builds all of it first. Measured on SCE 1.5's map: a chunk is made in at most 15 ms,
   about half of it the rivals'
@@ -240,7 +248,8 @@ its 16 sub-blocks and their cells as triangles, metres from the region's centre)
 `ObjectPainter` draws them. The original's rules are `render-classic.md` "The objects" and `models.md`; what differs
 here is how they are drawn and the multipliers.
 
-- **The meshes** (`ModelMeshes`, built once when the models are given, `ModernRenderer::setObjectModels`): every
+- **The meshes** (`ModelMeshes`, built once when the models are given, `ModernRenderer::setObjectModels`; with
+  `setModelsAsNeeded` one at each picture from the first that asks for it, and the objects drawn without it till then): every
   kind's model and the models nested in it (by their bytes' place: one mesh each), vertices in the model's units.
   Polygons are cut into triangles by ear clipping in the plane they face most (up to 128 corners, concave ones and
   corners repeated; a fan where the ears fail). Five lists: the faces, the detail faces (drawn where the level's flag
@@ -387,6 +396,24 @@ here is how they are drawn and the multipliers.
   `object-detail` keeps the cells' objects (0 to 3 or `game`). `ObjectsReport` counts what a picture drew. What they
   cost a tablet's graphics card, and the menu's three levels of them: `verification.md` "Performance", `menu.md` "The
   settings". They can be set between any two pictures (`setModernSettings`); nothing is made anew for them.
+
+### The objects gathered
+
+Off by default (`ModernRenderer::setGathering`, before the models are given); for a driver that takes its time over every
+draw. In the smooth look the draws of the map cells' objects without states of their own (`ModelDraw::still`) are put into
+one list of triangles, the lines and the shadows behind them (`GatheredObjects`), and drawn by one call each:
+
+- **What is gathered**: a draw that is the same as in the picture before (its model, level, place from the camera, colour
+  entries), once the whole set of such draws has been the same twice. So while the camera moves nothing is gathered and
+  each object is drawn by itself. Never gathered: an object that fades, one with square lights, a marking drawn over the
+  faces that cover it, and what the list has no room for.
+- **The corners** are what the models' vertex shader would make of them, counted once by the processor: the place with the
+  layer's pull, the two shades, the pattern's share; faces that show their other side are left out. Whoever changes
+  `kModelVertex` changes `GatheredObjects::add` too.
+- **The light**: shaded again when it has changed by more than `kLightSlack`.
+- **Kept for it**: a copy of each mesh's vertices and indices, which else only the GPU has.
+
+`tests/gl/MapObjectsTests.cpp` compares the pictures with and without it at three places of the game's map.
 
 ## The night's lights
 

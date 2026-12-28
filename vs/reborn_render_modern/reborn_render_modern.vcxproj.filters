@@ -63,6 +63,12 @@
     <ClCompile Include="..\..\src\render\modern\ModernObjects.cpp">
       <Filter>src\render\modern</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\render\modern\GatheredObjects.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\modern\GatheredObjects.cpp">
+      <Filter>src\render\modern</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\render\modern\ModernRenderer.h">
       <Filter>src\render\modern</Filter>
     </ClInclude>

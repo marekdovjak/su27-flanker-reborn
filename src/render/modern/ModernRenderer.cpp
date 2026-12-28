@@ -124,6 +124,8 @@ constexpr GLenum kProgramPointSize = 0x8642;
 
 // The most sides of the sun's picture kept.
 constexpr int32_t kMaxSunSide = 256;
+// The shaders of the ground and the objects without what only the flat look needs.
+constexpr const char* kSmoothAlone = "#define REBORN_SMOOTH_ALONE\n";
 
 const void* offsetPointer(size_t bytes)
 {
@@ -132,7 +134,7 @@ const void* offsetPointer(size_t bytes)
 
 } // namespace
 
-bool ModernRenderer::create(const Functions& functions, char* log, size_t logSize)
+bool ModernRenderer::create(const Functions& functions, char* log, size_t logSize, Parts parts)
 {
     destroy();
     gl_ = &functions;
@@ -150,12 +152,13 @@ bool ModernRenderer::create(const Functions& functions, char* log, size_t logSiz
     starProgram_ =
         mirrorProgram_ == 0 ? 0 : makeProgram(f, kStarVertex, kStarFragment, kStarAttributes, 2, log, logSize);
     if (backdropProgram_ == 0 || sunProgram_ == 0 || mirrorProgram_ == 0 || starProgram_ == 0 ||
-        !overlay_.create(f, log, logSize))
+        (parts == Parts::All && !overlay_.create(f, log, logSize)))
     {
         destroy();
         return false;
     }
-    if (!ground_.create(f, log, logSize) || !painter_.create(f, log, logSize))
+    const char* const defines = parts == Parts::SmoothWorld ? kSmoothAlone : "";
+    if (!ground_.create(f, log, logSize, defines) || !painter_.create(f, log, logSize, defines))
     {
         destroy();
         return false;
@@ -263,7 +266,7 @@ void ModernRenderer::setTables(const data::PictureTables& tables)
 
 void ModernRenderer::setObjectModels(const scene::ObjectModels* models, sim::MapFiles* map)
 {
-    painter_.setModels(models);
+    painter_.setModels(models, modelsAsNeeded_);
     objects_.setModels(models, models != nullptr ? &painter_.meshes() : nullptr, &tables_);
     objects_.setMap(map);
 }
@@ -277,18 +280,26 @@ void ModernRenderer::setSunPicture(const SunPicture& picture)
     {
         return;
     }
-    std::array<uint8_t, static_cast<size_t>(kMaxSunSide) * kMaxSunSide * 4> rgba{};
-    for (size_t i = 0; i < pixels; ++i)
-    {
-        rgba[i * 4] = picture.indices[i];
-        rgba[i * 4 + 3] = picture.drawn[i] != 0 ? 255 : 0;
-    }
     const Functions& f = *gl_;
     f.activeTexture(kTexture0);
     f.bindTexture(kTexture2d, sunTexture_);
     f.pixelStorei(kUnpackAlignment, 4);
     f.texImage2D(kTexture2d, 0, static_cast<GLint>(kRgba), picture.width, picture.height, 0, kRgba, kUnsignedByte,
-                 rgba.data());
+                 nullptr);
+    // Row by row: the whole picture is more than a thread's stack has on Symbian.
+    const size_t wide = static_cast<size_t>(picture.width);
+    std::array<uint8_t, static_cast<size_t>(kMaxSunSide) * 4> row{};
+    for (size_t i = 0; i < pixels; ++i)
+    {
+        const size_t x = i % wide;
+        row[x * 4] = picture.indices[i];
+        row[x * 4 + 3] = picture.drawn[i] != 0 ? 255 : 0;
+        if (x + 1 == wide)
+        {
+            f.texSubImage2D(kTexture2d, 0, 0, static_cast<GLint>(i / wide), picture.width, 1, kRgba, kUnsignedByte,
+                            row.data());
+        }
+    }
     sunWidth_ = picture.width;
     sunHeight_ = picture.height;
     sunHotX_ = picture.hotX;
@@ -511,10 +522,15 @@ void ModernRenderer::drawWorld(const ModernCamera& camera, const scene::FrameSna
     };
 
     // The objects of the picture, and the palette they are shaded through.
+    if (painter_.makeWaiting(1) != 0 && painter_.meshes().waiting() == 0)
+    {
+        objects_.forgetCells();
+    }
     objects_.setLook(look_);
     objects_.build(snapshot, camera, &motion_);
     lap(report_.objectsUs);
     report_.objects = objects_.report();
+    report_.modelsWaiting = painter_.meshes().waiting();
     const bool objects = !objects_.empty();
     if (objects)
     {
@@ -523,11 +539,15 @@ void ModernRenderer::drawWorld(const ModernCamera& camera, const scene::FrameSna
     const sim::TimeOfDayState& day = motion_.report().smoothed ? motion_.timeOfDay() : snapshot.timeOfDay;
     const ObjectPainter::Light light{static_cast<float>(day.ambient), static_cast<float>(day.sunLight)};
 
+    if (objects)
+    {
+        painter_.gather(objects_, light, look_);
+    }
     // The 3D world's depth passes, the farthest first, each with its own cleared depth: the ground, then the
     // objects.
     ground_.prepare(camera, motion_.camera(), snapshot, completeGround_);
     lap(report_.groundUs);
-    report_.depthPasses = depthPasses(kNear, kFar, depthBits, report_.passes);
+    report_.depthPasses = depthPasses(near_, far_, depthBits, report_.passes);
     for (size_t i = 0; i < report_.depthPasses; ++i)
     {
         f.clear(kDepthBufferBit);
@@ -535,8 +555,10 @@ void ModernRenderer::drawWorld(const ModernCamera& camera, const scene::FrameSna
         if (objects)
         {
             painter_.draw(objects_, camera, report_.passes[i], look_, light, paletteTexture_, stencilBits > 0);
+            report_.objectDraws += painter_.drawn();
         }
     }
+    painter_.gatheredDrawn();
     f.disable(kDepthTest);
     f.disable(kBlend);
     report_.ground = ground_.report();

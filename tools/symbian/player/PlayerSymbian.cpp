@@ -2,10 +2,11 @@
 // file names; a track played at the original's pace with classic flat's picture, a mission flown by the fingers and the
 // keyboard; no sound. Two threads: the flight's (256 KB of stack, a heap up to 64 MB: architecture.md "The budgets")
 // runs the menu (PlayerMenu.cpp) and the simulation, draws each picture (PlayerRun.cpp) and hands it over, made
-// 480 x 360; the program's main thread owns the window (the
-// shared AppWindow) and has the graphics chip show the latest picture (ScreenGl): its colours, black bars beside,
-// turned a quarter when the screen is in portrait, so the picture always lies in landscape, over it the flown
-// flight's controls. Where the chip cannot, the same goes into a bitmap of the screen's size. The window's fingers
+// 480 x 360; the window's (begun by the program's main thread, which only waits for its end: that one's stack is too
+// small for the menu's live scene) owns the window (the shared AppWindow) and has the graphics chip show the latest
+// picture (ScreenGl): its colours, black bars beside, turned a quarter when the screen is in portrait, so the picture
+// always lies in landscape, over it the flown flight's controls. Where the chip cannot, the same goes into a bitmap of
+// the screen's size. A third thread loads the menu's scene (LiveScene.cpp), quietly beside them. The window's fingers
 // and keys go through a queue to the flight's thread. The red key (the program sent to the background), Escape and
 // the right soft key end it; a flight only shown also Backspace and a tap in the corner. In the menu's flights these
 // lead back to the menu (but for the red key).
@@ -55,9 +56,13 @@ _LIT8(KMenuWord, "-menu");
 _LIT(KPlayerFile, "E:\\Data\\Su27FlankerReborn\\player.txt");
 _LIT(KLogFile, "E:\\Data\\Su27FlankerReborn\\User\\reborn-player-" REBORN_PLAYER_TAG ".txt");
 _LIT(KThreadName, "reborn-player-flight");
+_LIT(KWindowThreadName, "reborn-player-window");
+_LIT(KSceneThreadName, "reborn-player-scene");
 _LIT(KCaption, "Su-27 Flanker Reborn");
 const TInt kStack = 256 * 1024;
+const TInt kWindowStack = 192 * 1024; // the modern renderer's (LiveScene.cpp)
 const TInt kHeapMax = 64 * 1024 * 1024;
+const TInt kSceneLogSize = 4 * 1024;
 const TInt kLogSize = 64 * 1024;
 const TInt kTraceSize = 64 * 1024; // what --trace gathers before each write to the card
 const TInt kPictureBytes = reborn::player::kPictureWidth * reborn::player::kPictureHeight;
@@ -88,7 +93,9 @@ struct Shared
     const void* page = nullptr;
     TUint pageShapes = 0;
     const reborn::player::PagePicture* pagePicture = nullptr;
-    TAny* painter = nullptr; // the pages' painter's memory, in the same heap
+    TAny* pageScene = nullptr; // drawn under it
+    TAny* sceneOver = nullptr; // a scene whose drawing is to be given back, in place of a page
+    TAny* painter = nullptr;   // the pages' painter's memory, in the same heap
     TBool pageDrawn = EFalse;
     RSemaphore pageDone;
     reborn::player::Hands hands = reborn::player::Hands::None; // whose the fingers and the keys are
@@ -99,10 +106,28 @@ struct Shared
     TBuf8<1024> uiLines; // the main thread's lines for the log
 };
 
+// The thread that loads the menu's scene (Screen::sceneBegin), and holds its memory, in its own heap, until it is told
+// to end.
+struct SceneThread
+{
+    RThread thread;
+    TBool made = EFalse;
+    TInt begun = 0; // how many there have been
+    TRequestStatus ended;
+    RSemaphore end;
+    void (*work)(void* user, reborn::bridge::Io& io) = nullptr;
+    void* user = nullptr;
+    RMutex* lock = nullptr; // Shared's
+    TBool ready = EFalse;   // under it
+    IoState io;
+    reborn::bridge::Io bridge{};
+};
+
 // The flight thread's own.
 struct Flight
 {
     Shared* shared = nullptr;
+    SceneThread scene;
     IoState io;
     reborn::bridge::Io bridge{};
     RThread ui;
@@ -263,15 +288,11 @@ void ScreenUnlock(void* context)
     static_cast<Flight*>(context)->shared->lock.Signal();
 }
 
-// The page given to the window's thread, which draws it: this one waits until it is done with the shapes.
-bool ScreenPage(void* context, const void* shapes, unsigned count, const reborn::player::PagePicture* picture)
+// A page, or a scene over, given to the window's thread: this one waits until it is done with it.
+bool Ask(Flight& flight, const void* shapes, unsigned count, const reborn::player::PagePicture* picture, TAny* scene,
+         TAny* sceneOver)
 {
-    Flight& flight = *static_cast<Flight*>(context);
     Shared& shared = *flight.shared;
-    if (shared.painter == nullptr)
-    {
-        shared.painter = User::Alloc(static_cast<TInt>(reborn::player::pagePainterBytes()));
-    }
     shared.lock.Wait();
     const TBool stop = shared.stop;
     if (!stop)
@@ -279,6 +300,8 @@ bool ScreenPage(void* context, const void* shapes, unsigned count, const reborn:
         shared.page = shapes;
         shared.pageShapes = count;
         shared.pagePicture = picture;
+        shared.pageScene = scene;
+        shared.sceneOver = sceneOver;
         shared.pageDrawn = EFalse;
         shared.fresh = ETrue;
         if (shared.waiting != nullptr)
@@ -296,9 +319,124 @@ bool ScreenPage(void* context, const void* shapes, unsigned count, const reborn:
     shared.pageDone.Wait(); // the end signals it too
     shared.lock.Wait();
     shared.page = nullptr;
+    shared.sceneOver = nullptr;
     const TBool drawn = shared.pageDrawn && !shared.stop;
     shared.lock.Signal();
     return drawn;
+}
+
+bool ScreenPage(void* context, const void* shapes, unsigned count, const reborn::player::PagePicture* picture,
+                void* scene)
+{
+    Flight& flight = *static_cast<Flight*>(context);
+    if (flight.shared->painter == nullptr)
+    {
+        flight.shared->painter = User::Alloc(static_cast<TInt>(reborn::player::pagePainterBytes()));
+    }
+    return Ask(flight, shapes, count, picture, scene, nullptr);
+}
+
+unsigned ScreenDayMs(void*)
+{
+    TTime now;
+    now.HomeTime();
+    const TDateTime at = now.DateTime();
+    return ((at.Hour() * 60 + at.Minute()) * 60 + at.Second()) * 1000u + at.MicroSecond() / 1000u;
+}
+
+TInt SceneMain(TAny* any)
+{
+    SceneThread& scene = *static_cast<SceneThread*>(any);
+    TInt result = OpenIo(scene.io, "reborn_player_scene " REBORN_PLAYER_TAG, kSceneLogSize, 0);
+    if (result == KErrNone)
+    {
+        // The flight's thread reads what is asked for later.
+        result = scene.io.fs.ShareAuto();
+        scene.bridge = MakeIo(scene.io, kGameFolder, kTestFolder);
+        scene.work(scene.user, scene.bridge);
+    }
+    scene.lock->Wait();
+    scene.ready = ETrue;
+    scene.lock->Signal();
+    scene.end.Wait();
+    CloseIo(scene.io);
+    return result;
+}
+
+bool ScreenSceneBegin(void* context, void (*work)(void* user, reborn::bridge::Io& io), void* user)
+{
+    Flight& flight = *static_cast<Flight*>(context);
+    SceneThread& scene = flight.scene;
+    if (scene.made || scene.end.CreateLocal(0) != KErrNone)
+    {
+        return false;
+    }
+    scene.io = IoState();
+    scene.work = work;
+    scene.user = user;
+    scene.lock = &flight.shared->lock;
+    scene.ready = EFalse;
+    // A name of its own: the system may still hold the one of a scene that has just ended.
+    TBuf<48> name;
+    name.Format(_L("%S-%d"), &KSceneThreadName(), ++scene.begun);
+    const TInt made = scene.thread.Create(name, SceneMain, kStack, KMinHeapSize, kHeapMax, &scene, EOwnerThread);
+    if (made != KErrNone)
+    {
+        TBuf8<48> line;
+        line.Format(_L8("player.scene_thread=error %d"), made);
+        LogLine(flight.io, line);
+        scene.end.Close();
+        return false;
+    }
+    scene.made = ETrue;
+    scene.thread.SetPriority(EPriorityLess);
+    scene.thread.Logon(scene.ended);
+    scene.thread.Resume();
+    return true;
+}
+
+bool ScreenSceneReady(void* context)
+{
+    Flight& flight = *static_cast<Flight*>(context);
+    flight.shared->lock.Wait();
+    const TBool ready = flight.scene.made && flight.scene.ready;
+    flight.shared->lock.Signal();
+    return ready;
+}
+
+void ScreenSceneEnd(void* context, void* drawn)
+{
+    Flight& flight = *static_cast<Flight*>(context);
+    SceneThread& scene = flight.scene;
+    if (!scene.made)
+    {
+        return;
+    }
+    if (drawn != nullptr)
+    {
+        Ask(flight, nullptr, 0, nullptr, nullptr, drawn);
+    }
+    if (ScreenSceneReady(context))
+    {
+        scene.end.Signal();
+    }
+    else
+    {
+        // Stopped where it is; its files and its heap go with it.
+        scene.thread.Kill(KErrCancel);
+    }
+    User::WaitForRequest(scene.ended);
+    if (scene.thread.ExitType() == EExitPanic)
+    {
+        TBuf8<KMaxExitCategoryName + 48> line;
+        TBuf8<KMaxExitCategoryName> category;
+        category.Copy(scene.thread.ExitCategory());
+        line.Format(_L8("player.scene_panic=%S %d"), &category, scene.thread.ExitReason());
+        LogLine(flight.io, line);
+    }
+    scene.thread.Close();
+    scene.end.Close();
+    scene.made = EFalse;
 }
 
 void* ScreenKeep(void*, unsigned size)
@@ -430,10 +568,11 @@ TInt PlayFlights(Flight& flight)
     Shared& shared = *flight.shared;
     reborn::bridge::Io& io = flight.bridge;
     reborn::player::Screen screen{
-        &flight,           &ScreenShow,   &ScreenStopping,   &ScreenMilliseconds,
-        &ScreenSleep,      &ScreenHands,  &ScreenInput,      reinterpret_cast<unsigned*>(shared.layer),
-        &ScreenLock,       &ScreenUnlock, &ScreenPage,       &ScreenKeep,
-        &ScreenFlightOver, kUserFolder,   HasLetters(flight)};
+        &flight,           &ScreenShow,       &ScreenStopping,    &ScreenMilliseconds,
+        &ScreenSleep,      &ScreenHands,      &ScreenInput,       reinterpret_cast<unsigned*>(shared.layer),
+        &ScreenLock,       &ScreenUnlock,     &ScreenPage,        &ScreenKeep,
+        &ScreenFlightOver, kUserFolder,       HasLetters(flight), &ScreenDayMs,
+        &ScreenSceneBegin, &ScreenSceneReady, &ScreenSceneEnd};
     RBuf8 line;
     const TBool named = !MenuOrdered() && PlayerLine(flight, line);
     const TBool asked = named && line.Left(KMenuWord().Length()) == KMenuWord;
@@ -701,13 +840,20 @@ public:
     {
         shared_.lock.Wait();
         const void* const page = again ? nullptr : shared_.page;
-        const TUint shapes = shared_.pageShapes;
-        const reborn::player::PagePicture* const picture = shared_.pagePicture;
-        TAny* const painter = shared_.painter;
+        TAny* const sceneOver = again ? nullptr : shared_.sceneOver;
         shared_.lock.Signal();
+        if (sceneOver != nullptr)
+        {
+            if (gl_.Ready())
+            {
+                reborn::player::endScene(sceneOver);
+            }
+            PageDone(ETrue);
+            return;
+        }
         if (page != nullptr || (again && pageShown_))
         {
-            DrawPage(page, shapes, picture, painter);
+            DrawPage(page);
             return;
         }
         pageShown_ = EFalse;
@@ -790,14 +936,24 @@ private:
         }
     }
 
-    // The page's shapes stay until `pageDone` is signalled: their thread waits for it.
-    void DrawPage(const void* page, TUint shapes, const reborn::player::PagePicture* picture, TAny* painter)
+    // The page's shapes, its picture and its scene stay until `pageDone` is signalled: their thread waits for it.
+    void PageDone(TBool drawn)
+    {
+        shared_.lock.Wait();
+        shared_.fresh = EFalse;
+        shared_.pageDrawn = drawn;
+        shared_.lock.Signal();
+        shared_.pageDone.Signal();
+    }
+
+    void DrawPage(const void* page)
     {
         const char* failed = "no graphics chip";
         TBool drawn = gl_.Ready();
         if (drawn && page != nullptr)
         {
-            drawn = gl_.DrawPage(painter, page, shapes, picture, failed);
+            drawn =
+                gl_.DrawPage(shared_.painter, page, shared_.pageShapes, shared_.pagePicture, shared_.pageScene, failed);
         }
         if (drawn)
         {
@@ -814,11 +970,7 @@ private:
         }
         if (page != nullptr)
         {
-            shared_.lock.Wait();
-            shared_.fresh = EFalse;
-            shared_.pageDrawn = drawn;
-            shared_.lock.Signal();
-            shared_.pageDone.Signal();
+            PageDone(drawn);
         }
     }
 
@@ -1144,7 +1296,7 @@ const char* Loop(Shared& shared, Window& window, RThread& thread, TRequestStatus
     return ending;
 }
 
-TInt Main()
+TInt RunWindow()
 {
     RDebug::Printf("reborn_player %s: start", REBORN_PLAYER_TAG);
     Shared shared;
@@ -1201,27 +1353,77 @@ TInt Main()
     shared.lock.Close();
     return result;
 }
-} // namespace
 
-#if defined(REBORN_ENTRY_MAIN)
-// symbian-platform's start-up gives main() a cleanup stack and catches leaves itself.
-int main()
-{
-    return Main();
-}
-#else
 // The window server's own code uses the cleanup stack, so the thread needs one and a trap around the run (without
 // them: panic E32USER-CBase 69).
-GLDEF_C TInt E32Main()
+TInt WindowMain(TAny*)
 {
     CTrapCleanup* cleanup = CTrapCleanup::New();
     if (cleanup == nullptr)
     {
         return KErrNoMemory;
     }
+#if defined(REBORN_ENTRY_MAIN)
+    // What TRAP does without its catch, which compiler B's headers have not: a leave ends the thread.
+    TTrapHandler* const mark = User::MarkCleanupStack();
+    const TInt result = RunWindow();
+    User::UnMarkCleanupStack(mark);
+#else
     TInt result = KErrNone;
-    TRAPD(leave, result = Main());
+    TRAPD(leave, result = RunWindow());
+    result = leave != KErrNone ? leave : result;
+#endif
     delete cleanup;
-    return leave != KErrNone ? leave : result;
+    return result;
+}
+
+TInt Main()
+{
+    RThread thread;
+    TInt result =
+        thread.Create(KWindowThreadName, WindowMain, kWindowStack, KMinHeapSize, kHeapMax, nullptr, EOwnerThread);
+    if (result != KErrNone)
+    {
+        return result;
+    }
+    TRequestStatus status;
+    thread.Logon(status);
+    thread.Resume();
+    User::WaitForRequest(status);
+    result = thread.ExitReason();
+    if (thread.ExitType() != EExitKill)
+    {
+        TBuf8<KMaxExitCategoryName + 64> line;
+        TBuf8<KMaxExitCategoryName> category;
+        category.Copy(thread.ExitCategory());
+        line.Format(_L8("player.window_thread=exit type %d, reason %d, '%S'\n"), static_cast<TInt>(thread.ExitType()),
+                    result, &category);
+        AppendToLog(line);
+        result = KErrGeneral;
+    }
+    thread.Close();
+    return result;
+}
+} // namespace
+
+// Compiler B's `new` and `delete` (Heap.cpp).
+extern "C" void* reborn_player_allocate(unsigned size)
+{
+    return User::Alloc(static_cast<TInt>(size));
+}
+extern "C" void reborn_player_free(void* block)
+{
+    User::Free(block);
+}
+
+#if defined(REBORN_ENTRY_MAIN)
+int main()
+{
+    return Main();
+}
+#else
+GLDEF_C TInt E32Main()
+{
+    return Main();
 }
 #endif

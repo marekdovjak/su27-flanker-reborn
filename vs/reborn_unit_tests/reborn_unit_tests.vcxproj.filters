@@ -384,6 +384,9 @@
     <ClCompile Include="..\..\tests\unit\scene\OutsideLookTests.cpp">
       <Filter>tests\unit\scene</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\scene\MenuSceneTests.cpp">
+      <Filter>tests\unit\scene</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\scene\TouchControlsTests.cpp">
       <Filter>tests\unit\scene</Filter>
     </ClCompile>
@@ -514,6 +517,9 @@
       <Filter>tools\symbian\player</Filter>
     </ClCompile>
     <ClCompile Include="..\..\tools\symbian\player\TouchLayer.cpp">
+      <Filter>tools\symbian\player</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tools\symbian\player\LiveScene.cpp">
       <Filter>tools\symbian\player</Filter>
     </ClCompile>
     <ClCompile Include="..\..\tools\symbian\shared\FlightIo.cpp">

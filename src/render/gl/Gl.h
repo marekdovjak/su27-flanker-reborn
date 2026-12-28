@@ -440,8 +440,9 @@ void deleteTarget(const Functions& functions, Target& target);
 // header before each: on OpenGL ES "#version 100" and the fragment's output; on desktop GL GLSL 3.30 with `attribute`,
 // `varying` and `texture2D` defined as its words. The fragment shader writes `fragmentColour`. The attributes get the
 // indices of their place in `attributes`. 0 when a shader does not compile or the program does not link, the
-// driver's log in `log` (cut to its size).
+// driver's log in `log` (cut to its size). `defines`: lines of #define put before both.
 GLuint makeProgram(const Functions& functions, const char* vertexShader, const char* fragmentShader,
-                   const char* const* attributes, size_t attributeCount, char* log, size_t logSize);
+                   const char* const* attributes, size_t attributeCount, char* log, size_t logSize,
+                   const char* defines = "");
 
 } // namespace reborn::render::gl

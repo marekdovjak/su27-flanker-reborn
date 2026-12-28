@@ -209,6 +209,64 @@ TEST_CASE("modern objects: every model of SHPLIB.LBB builds into meshes")
     }
 }
 
+TEST_CASE("modern objects: the models built one by one as they are asked for are those built at once")
+{
+    Game* g = game();
+    if (g == nullptr)
+    {
+        MESSAGE("REBORN_GAME_DIR not set: skipped");
+        return;
+    }
+    REQUIRE(g->loaded.error == scene::ObjectModelsError::None);
+    auto whole = std::make_unique<modern::ModelMeshes>();
+    whole->build(g->models, nullptr, nullptr);
+    auto meshes = std::make_unique<modern::ModelMeshes>();
+    meshes->buildAsNeeded(g->models);
+    CHECK(meshes->meshCount() == 0);
+    // Asked for from the last kind to the first, twice each: it waits once, and only one that has a model.
+    size_t kinds = 0;
+    for (uint32_t kind = data::kObjectKinds; kind-- > 0;)
+    {
+        CHECK(meshes->kindMesh(kind) == -1);
+        CHECK(meshes->kindMesh(kind) == -1);
+        kinds += g->models.shape(kind) != nullptr ? 1 : 0;
+    }
+    CHECK(meshes->waiting() == kinds);
+    size_t made = 0;
+    while (const size_t now = meshes->makeWaiting(1, nullptr, nullptr))
+    {
+        CHECK(now == 1);
+        ++made;
+    }
+    CHECK(made == kinds);
+    CHECK(meshes->waiting() == 0);
+    CHECK(meshes->meshCount() == whole->meshCount());
+    CHECK(meshes->vertices == whole->vertices);
+    CHECK(meshes->triangles == whole->triangles);
+    for (uint32_t kind = 0; kind < data::kObjectKinds; ++kind)
+    {
+        CAPTURE(kind);
+        const int32_t one = whole->kindMesh(kind);
+        const int32_t other = meshes->kindMesh(kind);
+        REQUIRE((one >= 0) == (other >= 0));
+        if (one >= 0)
+        {
+            const modern::ModelMesh& a = whole->mesh(one);
+            const modern::ModelMesh& b = meshes->mesh(other);
+            CHECK(a.vertexCount == b.vertexCount);
+            CHECK(a.indexCount == b.indexCount);
+            CHECK(a.levelCount == b.levelCount);
+            CHECK(a.entryCount == b.entryCount);
+            CHECK(a.partCount == b.partCount);
+            CHECK(a.faceCount == b.faceCount);
+        }
+    }
+    for (size_t e = 1; e < meshes->errors.size(); ++e)
+    {
+        CHECK(meshes->errors[e] == 0);
+    }
+}
+
 namespace
 {
 // The map's blocks of a library, each read once.

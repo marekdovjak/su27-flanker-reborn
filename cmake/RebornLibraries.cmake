@@ -95,12 +95,14 @@ function(reborn_compile_options target)
   endif()
 endfunction()
 
-# reborn_add_library(<name> [DEPENDS <library>...] [LIBRARIES <other target>...] [SOURCES <file>...])
+# reborn_add_library(<name> [PICTURE_FLOATS] [DEPENDS <library>...] [LIBRARIES <other target>...] [SOURCES <file>...])
 # Makes the target reborn_<name> (alias reborn::<name>) from the sources of src/<folder>, linked to the libraries of
 # this project it uses (each must be allowed above) and to other targets (third-party code). A library without
 # sources yet is an interface target with the same rules; it becomes a static library with its first source.
+# PICTURE_FLOATS: on Symbian its floating-point numbers are counted by the processor's own unit, not by the runtime's
+# routines (build.md "The processor's instructions"): for what only the picture is made of, never the simulation.
 function(reborn_add_library name)
-  cmake_parse_arguments(arg "" "" "DEPENDS;LIBRARIES;SOURCES" ${ARGN})
+  cmake_parse_arguments(arg "PICTURE_FLOATS" "" "DEPENDS;LIBRARIES;SOURCES" ${ARGN})
   if(NOT name IN_LIST REBORN_LIBRARIES)
     message(FATAL_ERROR "reborn_add_library: '${name}' is not in REBORN_LIBRARIES (cmake/RebornLibraries.cmake)")
   endif()
@@ -120,6 +122,11 @@ function(reborn_add_library name)
     if(REBORN_SYMBIAN)
       # The SDK's C++ library, its definitions and options (symbian-platform's runtime).
       target_link_libraries(${target} PUBLIC Symbian::Runtime)
+      if(arg_PICTURE_FLOATS)
+        # Through a file: the SDK's check of a program with OpenGL refuses any such option by its name, for the way a
+        # call passes its numbers. `softfp` passes them as the soft way does.
+        target_compile_options(${target} PRIVATE "@${PROJECT_SOURCE_DIR}/cmake/symbian-picture-floats.rsp")
+      endif()
     endif()
     if(name IN_LIST REBORN_PORTABLE_LIBRARIES)
       reborn_compile_options(${target} PORTABLE)

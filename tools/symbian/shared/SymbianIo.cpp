@@ -69,7 +69,7 @@ void* IoAllocate(void* context, unsigned size)
     {
         return nullptr;
     }
-    TAny** cell = static_cast<TAny**>(User::Alloc(static_cast<TInt>(size) + 8));
+    TAny** cell = static_cast<TAny**>(state.heap->Alloc(static_cast<TInt>(size) + 8));
     if (cell == nullptr)
     {
         return nullptr;
@@ -300,6 +300,7 @@ unsigned long long IoTicks(void* context)
 TInt OpenIo(IoState& state, const char* name, TInt logSize, TInt traceBuffer)
 {
     state.name = name;
+    state.heap = &User::Heap();
     TInt error = state.fs.Connect();
     if (error == KErrNone)
     {
@@ -368,7 +369,7 @@ void EndFlight(IoState& state)
     while (state.blocks != nullptr)
     {
         TAny* before = *static_cast<TAny**>(state.blocks);
-        User::Free(state.blocks);
+        state.heap->Free(state.blocks);
         state.blocks = before;
     }
 }

@@ -43,6 +43,8 @@ struct DrawReport
     size_t backdropVertices = 0; // the backdrop's triangles' corners
     bool sunDrawn = false;       // the sun's picture drawn (some of it on the target)
     ObjectsReport objects{};     // the objects (M5 step 6)
+    size_t objectDraws = 0;      // the draws they took, in all of the depth's passes (setGathering)
+    size_t modelsWaiting = 0;    // built as needed (setModelsAsNeeded): the models wanted, not built yet
     size_t depthPasses = 0;      // the depth's passes, far to near
     std::array<DepthPass, 4> passes{};
     GroundReport ground{}; // the ground's chunks and building
@@ -78,8 +80,16 @@ public:
     ModernRenderer(const ModernRenderer&) = delete;
     ModernRenderer& operator=(const ModernRenderer&) = delete;
 
+    // What it draws: all, or the world alone in the smooth look (the menu's scene on a phone), whose programs a small
+    // graphics chip takes: no overlay (its program for the cockpit's pictures is the largest) and the shaders without
+    // the flat look's part.
+    enum class Parts : uint8_t
+    {
+        All,
+        SmoothWorld
+    };
     // In the current context; false when its programs cannot be made (the driver's log in `log`).
-    bool create(const gl::Functions& functions, char* log = nullptr, size_t logSize = 0);
+    bool create(const gl::Functions& functions, char* log = nullptr, size_t logSize = 0, Parts parts = Parts::All);
     // Frees what it made; the context must still be current.
     void destroy();
 
@@ -137,6 +147,30 @@ public:
     // The objects' kinds and models (built into meshes here, in the current context) and the map's files of the
     // cells' objects and the ground under the shadows; null: none. They must live while it draws.
     void setObjectModels(const scene::ObjectModels* models, sim::MapFiles* map);
+    // Before setObjectModels: the models built when a picture first wants them, one a picture, not all of them at once
+    // (seconds on a slow device); until then an object is not drawn (the report's modelsWaiting).
+    void setModelsAsNeeded(bool on)
+    {
+        modelsAsNeeded_ = on;
+    }
+    // The µs of a picture given to the ground's building (ModernGround::setBuildBudget).
+    void setGroundBudget(uint64_t us)
+    {
+        ground_.setBuildBudget(us);
+    }
+    // Before setObjectModels: the map's objects drawn together while the camera stands still (GatheredObjects.h); off
+    // (the default): each by itself.
+    void setGathering(bool on)
+    {
+        painter_.setGathering(on);
+    }
+    // The nearest and the farthest the 3D world is drawn from the camera, where a picture's own are known (the menu's
+    // scene): the fewer passes of the depth. kNear and kFar by default.
+    void setRange(float nearest, float farthest)
+    {
+        near_ = nearest;
+        far_ = farthest;
+    }
     void setObjectSettings(const ObjectSettings& settings)
     {
         objects_.setSettings(settings);
@@ -327,6 +361,7 @@ private:
     EyeHistory eyes_{};
     Fade fade_{}; // the picture's
 
+    bool modelsAsNeeded_ = false;
     bool nightLights_ = false;
     gl::GLuint starProgram_ = 0;
     gl::GLint starProjection_ = -1;
@@ -361,6 +396,8 @@ private:
 
     ModernGround ground_;
     float axis_ = 0.0f;
+    float near_ = kNear;
+    float far_ = kFar;
     uint32_t renderScale_ = 100;
     gl::Target scaled_{};
     gl::GLint scaledSamples_ = 0; // what it was asked for

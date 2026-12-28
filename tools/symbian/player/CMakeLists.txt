@@ -12,6 +12,8 @@ symbian_add_executable(reborn_player_clang
   ${CMAKE_CURRENT_SOURCE_DIR}/PlayerMenu.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ModelBook.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/PagePainter.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/LiveScene.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/Heap.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/PlayerControls.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/PlayerKeys.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/TouchLayer.cpp
@@ -25,8 +27,13 @@ target_compile_definitions(reborn_player_clang PRIVATE REBORN_PLAYER_TAG="clang"
   REBORN_ENTRY_MAIN REBORN_VERSION="${PROJECT_VERSION}")
 target_compile_options(reborn_player_clang PRIVATE -ffp-contract=off)
 target_link_libraries(reborn_player_clang PRIVATE reborn::core reborn::data reborn::sim reborn::scene
-  reborn::render_classic reborn::menu reborn::ui reborn::render_gl reborn::render_ui
+  reborn::render_classic reborn::render_modern reborn::menu reborn::ui reborn::render_gl reborn::render_ui
   Symbian::EUser Symbian::CxxAbi Symbian::Hal Symbian::WindowServer
   Symbian::EGL Symbian::GLES2
   "${SYMBIAN_SDK_PREFIX}/proxies/efsrv/efsrv.dso" "${SYMBIAN_SDK_PREFIX}/proxies/fbscli/fbscli.dso")
+# Every `new` and `delete` of the program through Heap.cpp's.
+foreach(name _Znwj _Znaj _ZnwjRKSt9nothrow_t _ZnajRKSt9nothrow_t _ZdlPv _ZdaPv _ZdlPvj _ZdaPvj _ZdlPvRKSt9nothrow_t
+    _ZdaPvRKSt9nothrow_t)
+  target_link_options(reborn_player_clang PRIVATE "--wrap=${name}")
+endforeach()
 symbian_publish_executable(reborn_player_clang UID3 0xE527000F)
