@@ -75,6 +75,7 @@ struct Phone
     std::vector<uint32_t> layer = std::vector<uint32_t>(player::kLayerPixels);
     size_t pictures = 0;
     size_t tilesUsed = 0;
+    bool allDrawnFirst = false;
     bool byHand = false;
     int locked = 0;
 
@@ -131,12 +132,19 @@ struct Phone
     {
         player::Screen screen{};
         screen.context = this;
-        screen.show = [](void* c, const unsigned char*, const unsigned char*, unsigned, const unsigned char* used)
+        screen.show = [](void* c, const unsigned char*, const unsigned char*, unsigned, const unsigned char* used,
+                         const unsigned short* drawn)
         {
             ++of(c).pictures;
             of(c).now += 20;
             of(c).tilesUsed =
                 used == nullptr ? 0 : static_cast<size_t>(std::count(used, used + player::kLayerTiles, uint8_t{1}));
+            // The first picture of a flight with controls hands every tile over; without controls there are none.
+            if (drawn != nullptr && of(c).pictures == 1)
+            {
+                of(c).allDrawnFirst =
+                    std::count(drawn, drawn + player::kLayerTileRows, 0xFFFF) == player::kLayerTileRows;
+            }
         };
         screen.stopping = [](void*) { return false; };
         screen.milliseconds = [](void* c) { return of(c).now; };
@@ -388,6 +396,7 @@ TEST_CASE("player flight game: a take-off by two fingers, replayed the same")
     CHECK(phone.byHand);
     CHECK(phone.locked == 0);
     CHECK(phone.tilesUsed > 40);
+    CHECK(phone.allDrawnFirst);
     CHECK(phone.given == phone.script.size());
     bool same = false;
     const std::vector<Moment> moments = replayed(phone, "T_FTOFF.MIS", same);

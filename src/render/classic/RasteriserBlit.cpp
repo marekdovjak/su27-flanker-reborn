@@ -1,6 +1,7 @@
 // The symbols, the text and the pictures (.claude/docs/render-classic.md "Symbols and text", "Pictures").
 #include "render/classic/Rasteriser.h"
 
+#include "core/Bytes.h"
 #include "data/Font.h"
 #include "render/classic/RasteriserMath.h"
 
@@ -14,6 +15,11 @@ namespace
 // A little-endian word or double word of the bytes at an offset; the bytes outside them read as 0 and flag `past`.
 uint16_t read16(std::span<const uint8_t> bytes, int64_t offset, bool& past)
 {
+    if (offset >= 0 && offset + 2 <= static_cast<int64_t>(bytes.size()))
+    {
+        const uint8_t* const at = bytes.data() + static_cast<size_t>(offset);
+        return static_cast<uint16_t>(at[0] | (at[1] << 8));
+    }
     uint16_t value = 0;
     for (int64_t i = 0; i < 2; ++i)
     {
@@ -32,6 +38,11 @@ uint16_t read16(std::span<const uint8_t> bytes, int64_t offset, bool& past)
 
 uint32_t read32(std::span<const uint8_t> bytes, int64_t offset, bool& past)
 {
+    if (offset >= 0 && offset + 4 <= static_cast<int64_t>(bytes.size()))
+    {
+        const uint8_t* const at = bytes.data() + static_cast<size_t>(offset);
+        return at[0] | (uint32_t{at[1]} << 8) | (uint32_t{at[2]} << 16) | (uint32_t{at[3]} << 24);
+    }
     uint32_t value = 0;
     for (int64_t i = 0; i < 4; ++i)
     {
@@ -167,7 +178,8 @@ void Rasteriser::blitRows(Blit& blit, int16_t x, int16_t y)
         firstMask = core::x86::shl(uint32_t{0xFFFFFFFFu}, static_cast<int32_t>(static_cast<uint8_t>(skip) & 7));
     }
     const uint8_t lastBit = static_cast<uint8_t>(((lastByte & 3) << 3) + (extent & 7));
-    const uint32_t lastMask = core::x86::shr(uint32_t{0xFFFFFFFFu}, static_cast<int32_t>(static_cast<uint8_t>(31 - lastBit)));
+    const uint32_t lastMask =
+        core::x86::shr(uint32_t{0xFFFFFFFFu}, static_cast<int32_t>(static_cast<uint8_t>(31 - lastBit)));
     const uint16_t wordsLess1 = static_cast<uint16_t>((lastByte >> 2) + 1 - 1);
     int64_t offset = int64_t{target_.stride} * static_cast<uint16_t>(y) + x;
     const uint16_t op = static_cast<uint16_t>(bitmapMode_ & 0xC);
@@ -432,6 +444,13 @@ void Rasteriser::picture(std::span<const uint8_t> picture, int32_t x, int32_t y)
     }
     const auto copy = [&](int64_t to, int64_t from, uint32_t count)
     {
+        if (from >= 0 && to >= 0 && from + count <= static_cast<int64_t>(picture.size()) &&
+            to + count <= static_cast<int64_t>(target_.size))
+        {
+            core::copyBytes(target_.pixels + static_cast<size_t>(to), picture.data() + static_cast<size_t>(from),
+                            count);
+            return;
+        }
         for (uint32_t i = 0; i < count; ++i)
         {
             const int64_t at = from + i;

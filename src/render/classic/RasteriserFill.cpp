@@ -2,6 +2,7 @@
 // polygon").
 #include "render/classic/Rasteriser.h"
 
+#include "core/Bytes.h"
 #include "render/classic/RasteriserMath.h"
 
 namespace reborn::render::classic
@@ -102,35 +103,64 @@ bool Rasteriser::span(int16_t x1, int16_t x2)
         fillBytes(offset, count, colour_);
         break;
     case 1:
-    case 2: {
+    case 2:
+    {
         // The columns follow the address (the target starts on 4 bytes); the rows the target's row.
         const uint32_t colours = pattern4Colours_[static_cast<uint16_t>(row_) & 3];
-        const uint32_t masks = pattern4Masks_[static_cast<uint16_t>(row_) & 3];
-        for (int32_t i = 0; i < count; ++i)
+        const uint32_t masks = fillRoutines_ == 1 ? 0u : pattern4Masks_[static_cast<uint16_t>(row_) & 3];
+        const Within within = pixelsWithin(offset, count);
+        uint8_t* const pixels = target_.pixels;
+        const auto one = [&](uint32_t at)
         {
-            const int64_t at = offset + i;
-            if (!inside(at))
+            const uint32_t shift = (at & 3) * 8;
+            pixels[at] = static_cast<uint8_t>((pixels[at] & (masks >> shift)) | (colours >> shift));
+        };
+        uint32_t at = within.first;
+        if (core::onWord(pixels))
+        {
+            // Four pixels at once from the first that lies on 4 bytes.
+            for (; at < within.end && (at & 3) != 0; ++at)
             {
-                continue;
+                one(at);
             }
-            const uint32_t shift = static_cast<uint32_t>(at & 3) * 8;
-            const uint8_t colour = static_cast<uint8_t>(colours >> shift);
-            const uint8_t mask = static_cast<uint8_t>(masks >> shift);
-            target_.pixels[at] = static_cast<uint8_t>((fillRoutines_ == 1 ? 0 : (target_.pixels[at] & mask)) | colour);
+            if (masks == 0)
+            {
+                for (; within.end - at >= 4; at += 4)
+                {
+                    core::putWord(pixels + at, colours);
+                }
+            }
+            else
+            {
+                for (; within.end - at >= 4; at += 4)
+                {
+                    core::putWord(pixels + at, (core::wordAt(pixels + at) & masks) | colours);
+                }
+            }
+        }
+        for (; at < within.end; ++at)
+        {
+            one(at);
         }
         break;
     }
     case 3:
-        for (int32_t i = 0; i < count; ++i)
+    {
+        const Within within = pixelsWithin(offset, count);
+        uint8_t* const pixels = target_.pixels;
+        const uint8_t from = colour2_;
+        const uint8_t to = colour_;
+        for (uint32_t at = within.first; at < within.end; ++at)
         {
-            const int64_t at = offset + i;
-            if (inside(at) && target_.pixels[at] == colour2_)
+            if (pixels[at] == from)
             {
-                target_.pixels[at] = colour_;
+                pixels[at] = to;
             }
         }
         break;
-    case 4: {
+    }
+    case 4:
+    {
         // The columns follow x. Above 8 pixels the original aligns its stores to the address and reads 2 or 4 bytes
         // of the row at once, past the row's end into the next row (the last row into the masks after the table).
         const uint8_t* row = &pattern8_[(static_cast<uint16_t>(row_) & 7) * 8];
@@ -183,17 +213,17 @@ bool Rasteriser::span(int16_t x1, int16_t x2)
         }
         break;
     }
-    case 5: {
+    case 5:
+    {
         const size_t row = (static_cast<uint16_t>(row_) & 7) * 8;
-        uint32_t column = static_cast<uint16_t>(x1) & 7;
-        for (int32_t i = 0; i < count; ++i)
+        const Within within = pixelsWithin(offset, count);
+        uint32_t column = (static_cast<uint16_t>(x1) + static_cast<uint32_t>(int64_t{within.first} - offset)) & 7;
+        uint8_t* const pixels = target_.pixels;
+        const uint8_t* const colours = &pattern8_[row];
+        const uint8_t* const masks = &pattern8_[64 + row];
+        for (uint32_t at = within.first; at < within.end; ++at)
         {
-            const int64_t at = offset + i;
-            if (inside(at))
-            {
-                target_.pixels[at] =
-                    static_cast<uint8_t>((target_.pixels[at] & pattern8_[64 + row + column]) | pattern8_[row + column]);
-            }
+            pixels[at] = static_cast<uint8_t>((pixels[at] & masks[column]) | colours[column]);
             column = (column + 1) & 7;
         }
         break;

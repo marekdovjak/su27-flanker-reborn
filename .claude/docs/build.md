@@ -198,7 +198,7 @@ decided (`decisions.md`, `architecture.md` "Building for Symbian"); the platform
 with M8.
 
 - **B, symbian-platform** (in WSL): `tests/symbian/build-clang.sh` configures this project's own `CMakeLists.txt`
-  with the SDK's toolchain file (`symbian-arm.cmake`, ARMv5T, Release, warnings as errors), builds
+  with the SDK's toolchain file (`symbian-arm.cmake`, ARMv6 in ARM instructions, `-O3`, Release, warnings as errors), builds
   `reborn_unit_clang`, `reborn_headless_clang` and `reborn_player_clang`, packs each with its folder's `symbian.toml`
   (`tests/symbian/`, `tools/symbian/headless/`, `tools/symbian/player/`) and self-signs it:
   `build/symbian/reborn_<unit|headless|player>_clang.sisx` and their `.elf`. The packager is told the SDK's manifest
@@ -228,6 +228,11 @@ with M8.
   code that mixes them compiles on the desktop and fails here. Warnings are errors for the portable sources only
   (the SDK's own headers warn); the link takes Open C's `libc.dso` for the `memcmp` and `memcpy` the compiler calls
   for comparisons and copies (`std::array ==`, `std::string_view ==`).
+- **The processor's instructions** (since 2026-12-28): ARM, not Thumb, of ARMv6, the phones' own processors (ARM11):
+  the flight's drawing took a third less of the processor (`verification.md` "Performance"). No unaligned
+  access, no floating-point unit: the SDK's graphics part of B links only programs without either (`-mcpu` and `-mfpu`
+  refused), and the unit gave only about 4 %. The M0 programs (`tools/symbian/probe/`, `gles/`, ...) stay ARMv5T in
+  Thumb. The player alone links the graphics chip's libraries (`libegl`, `libglesv2`).
 - **The program** (`tests/symbian/UnitTestsSymbian.cpp`; UIDs 0xE527000A for A, 0xE527000B for B): runs every case
   of the portable tests and writes `C:\Data\reborn-unit-<gcc14|clang>.txt` and the same into `E:\Data`: a
   `unit.case=` line per case, `unit.fail=<file>:<line> <case>: <expression>` per false check (also to `RDebug`),

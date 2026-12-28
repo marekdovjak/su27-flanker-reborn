@@ -31,10 +31,12 @@ rm -rf "$work"
 mkdir -p "$work" "$repo/build/symbian"
 touch "$work/.reborn-unit-work"
 
+# ARM instructions of ARMv6, the phones' own processors (ARM11), not Thumb: a third less of the processor's time
+# (build.md "Building for Symbian").
 "$sdk/bin/cmake" -S "$repo" -B "$work/cmake" -G Ninja \
     -DCMAKE_TOOLCHAIN_FILE="$sdk/cmake/symbian-arm.cmake" -DSYMBIAN_SDK_PREFIX="$sdk" \
-    -DCMAKE_MAKE_PROGRAM="$sdk/bin/ninja" -DSYMBIAN_TARGET_ARCH=armv5t -DCMAKE_BUILD_TYPE=Release \
-    -DREBORN_WARNINGS_AS_ERRORS=ON
+    -DCMAKE_MAKE_PROGRAM="$sdk/bin/ninja" -DSYMBIAN_TARGET_ARCH=armv6 -DCMAKE_BUILD_TYPE=Release \
+    "-DCMAKE_CXX_FLAGS_RELEASE=-O3 -DNDEBUG -marm" -DREBORN_WARNINGS_AS_ERRORS=ON
 "$sdk/bin/cmake" --build "$work/cmake" -j 4 --target reborn_unit_clang reborn_unit_clang_e32 reborn_headless_clang \
     reborn_headless_clang_e32 reborn_player_clang reborn_player_clang_e32
 

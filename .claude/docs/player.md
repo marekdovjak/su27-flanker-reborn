@@ -22,13 +22,15 @@ the window server's ways and the budgets (`architecture.md` "A window with EGL a
 
 - `tools/symbian/player/PlayerSymbian.cpp` — the Symbian part: the window, the two threads, the picture shown, the
   player's file, the log; the window's fingers and keys put into the flight's queue.
+- `tools/symbian/player/ScreenGl.h`/`.cpp` — the picture and the controls shown by the graphics chip (EGL, OpenGL ES
+  2.0).
 - `tools/symbian/player/PlayerRun.cpp` — the portable part: the line read, the flight run and paced, each picture
-  handed over; the picture's scaling through `render/classic`'s `ScreenPicture`.
+  handed over; the picture made smaller through `render/classic`'s `ScreenPicture`.
 - `tools/symbian/player/PlayerBridge.h` — between the two parts, built-in types only.
 - `tools/symbian/player/PlayerControls.h`/`.cpp` — a flown mission's controls: the fingers and keys taken, given to the
   flight before each frame.
 - `tools/symbian/player/PlayerKeys.h`/`.cpp` — the phone's keyboard as the game's keys.
-- `tools/symbian/player/TouchLayer.h`/`.cpp` — the controls' picture without GL, in whole numbers.
+- `tools/symbian/player/TouchLayer.h`/`.cpp` — the controls' picture drawn by the processor, in whole numbers.
 - `src/app/VirtualJoystick.h`/`.cpp` — the virtual joystick as the flight's (`touch.md` "The virtual joystick"), built
   into the player from its place.
 - `tests/unit/player/` — the tests on the desktop: the keys, the controls' picture, whole flights by a script.
@@ -104,24 +106,36 @@ gives (its `EEventKey`), which on the E7 depends on Fn, and is let go by its sca
 
 ### The controls' picture
 
-The phone draws without GL, and its processor has no fast floating point, so `TouchLayer` draws `TouchControls::shapes`
-in whole numbers by the rule of `render/touch`'s shader into a layer of 640 x 360 (colours multiplied by their alpha).
-The layer is kept in tiles of 40 x 40: only the tiles of shapes that changed are drawn again, and only tiles with anything
-in them are laid over the scaled picture, turned as it is. Buttons at rest cost their laying over alone.
+The programs are built without the processor's floating-point unit, so `TouchLayer` draws `TouchControls::shapes` in
+whole numbers by the rule of `render/touch`'s shader into a layer of 640 x 360 (colours multiplied by their alpha). The
+layer is kept in tiles of 40 x 40: only the tiles of shapes that changed are drawn again (`takeDrawn` names them), and only
+those are given to the graphics chip, which lays the whole layer over the picture. Without the chip the tiles with
+anything in them are laid over by the processor. The shapes are worked out at every other picture (they are in floating
+point).
 
 ## How it runs
 
 - **Two threads.** The flight's thread (256 KB of stack, a heap of up to 64 MB, as the headless program's:
   `architecture.md` "The budgets") runs `sim`'s `FlightRun` frame by frame by the wall clock (the fast counter) with
-  `render/classic`'s `FlightPictures` drawing every picture, and copies each picture (its 8-bit frame, its palette,
-  its step) into the shared slot under a mutex, completing the main thread's request. The main thread owns the
+  `render/classic`'s `FlightPictures` drawing every picture, and puts each picture (made 480 x 360, still 8-bit, its
+  palette, its step) into the shared slot under a mutex, completing the main thread's request. The main thread owns the
   window and waits for the window server's events, the next picture and the flight thread's end at once; a picture
-  is drawn from the slot as soon as it comes, the latest one only.
-- **The picture**: the 640 x 480 frame through its palette, scaled to 480 x 360 (`render-classic.md` "The picture on
-  a small screen") into a bitmap of the screen's size (32 bits), black bars beside, put into the window with one
-  `BitBlt`. Landscape always: the window follows the screen's mode (`AppWindow::FollowScreen`); in a portrait mode
+  is drawn from the slot as soon as it comes, the latest one only. The main thread runs a little above the flight's
+  (`EPriorityMore`): its work is short, and a picture ready is shown at once.
+- **The picture**: classic flat draws its 640 x 480 frame by the processor; the screen has 360 rows, so it is made
+  480 x 360 (`render-classic.md` "The picture on a small screen") and given to the graphics chip as a texture of
+  indices (`ScreenGl`). The chip looks the colours up in the palette's texture, puts the picture in the middle pixel
+  for pixel, black bars beside, lays the controls over it and turns both. So a picture is copied once after it is
+  made smaller, into the chip's texture. The window's configuration has neither alpha nor depth nor samples. Where EGL
+  or a shader fails, the player shows the pictures the older way: through the palette into a bitmap of the screen's
+  size (32 bits), put into the window with one `BitBlt`; the log says which (`player.shown_by=`). Without the focus (a
+  locked phone) `eglSwapBuffers` waits long, on the E7 about 370 ms (**measured** 2026-12-28): measure only on an
+  unlocked phone. Landscape always: the window follows the screen's mode (`AppWindow::FollowScreen`); in a portrait mode
   the picture is turned a quarter, the way that takes it to a landscape mode's lie (the modes' rotations), so it lies
   the same on the phone however the screen turns.
+- **The pace**: the original's (`sim.md` "The time loop"), but always at its quickest level, at most a picture in 31 ms.
+  The original goes to a slower level after a late picture and comes back only after many early ones; on the phones it
+  so slept half of the time after one slow picture (**measured** 2026-12-28).
 - **The end**: Escape, the red key, the right soft key or Backspace (as a key or a key's scan code), a tap in the
   screen's top right corner (64 pixels; touch phones, the emulator); or the program sent to the background after it
   had the focus (the red key and the menu key do that on the phones, the red key itself never reaches a program;
@@ -132,7 +146,7 @@ in them are laid over the scaled picture, turned as it is. Buttons at rest cost 
 - **The screen stays lit**: `User::ResetInactivityTime()` every 32 pictures.
 - **The log** `E:\Data\Su27FlankerReborn\User\reborn-player-<gcc14|clang>.txt` (and `RDebug`), written whole every
   5 s and at each flight's end: `player.flight=`, the flight's own lines, `player.first_picture=` (its frame's ms),
-  `player.frame=` (the first eight frames and any later one more than a second after the one before: its time, step
+  `player.shown_by=` (`OpenGL ES 2.0`, or `the window server:` and why), `player.frame=` (the first eight frames and any later one more than a second after the one before: its time, step
   and wait), `player.screen=` (the mode, its size and rotation, the turn: 0 none, 1 clockwise, 2 anticlockwise),
   `player.pace=` every 5 s and `player.played=` at the end (from the second frame's end, so that the first
   picture's lateness made up in the second does not count: the wall clock's ms, the steps, the pictures shown, the
@@ -152,17 +166,18 @@ screen and presses keys through the emulator's control socket):
    right corner tapped (EKA2L1 0.1.0's control socket takes no keys: "Unknown emulator control operation"), and the
    player must end (`player.end=ok`). `reborn-headless` draws the PC's frame of the held step (`--pictures` with a
    manifest of that step, the flight a few steps longer: the last step's picture is not drawn) and
-   `compare-screen.py` scales it as `ScreenPicture` does, places it as the log's turn says and compares: each
+   `compare-screen.py` makes it smaller as `ScreenPicture` does, places it as the log's turn says and compares: each
    channel within 2, the bars black. A capture that holds each of the phone's pixels as a block (the emulator's window
    on a scaled display) is made smaller first.
-2. **The pace**: `AIR1.TRK --hold 480` by the original's pacing; `player.played=` is reported, not required: EKA2L1
-   is slower than a phone (12.5 steps a second); then the tap again.
+2. **The pace**: `AIR1.TRK --hold 480` by the original's pacing; `player.played=` is reported, not required: how
+   fast EKA2L1 runs depends on the PC (2026-12-28: 16.05 steps and 32 pictures a second); then the tap again.
 
 `run-flight.sh` flies a mission (below). Results in `build/player/emulator/<tag>/`. The phones: the same package
 installed through CODA (`tools/symbian/coda`: `put` the game's files, the tracks and `player.txt`, `install`, `run`),
 or started from the menu; the log read with `get`. On the E7 (B's build, `AEROS_S.TRK`, 2026-12-21): 16.0 steps a second from the
 first 5 s on, about 8 pictures a second. On the 808 (B's build, `AIR2.TRK`, 2026-12-21): 16.0 steps a second
-from the first 5 s on, about 14 pictures a second. A redraw before the flight's first picture (the screen's
+from the first 5 s on, about 14 pictures a second. Since 2026-12-28 both show 32 pictures a second, the most the
+original's pacing gives (`verification.md` "Performance"). A redraw before the flight's first picture (the screen's
 change event comes first) shows nothing and logs nothing; `player.error=the picture does not fit the screen` means
 a picture that could not be scaled into the window.
 
@@ -176,10 +191,11 @@ all, the gun's rounds are whole at the end or the aircraft was lost. EKA2L1 0.1.
 moves (a finger let go at another place went there) and no keys: two fingers and the keyboard are checked by the unit
 tests and on the phones.
 
-**Verified** 2026-12-26 with B's build: in EKA2L1 1060 steps, 851360 values the same as the PC's; on the E7 a take-off
+**Verified** 2026-12-28 with B's build in EKA2L1: the picture shown by the graphics chip equal to the PC's in every
+pixel, the flown mission's 974 steps, 766414 values the same. 2026-12-26: in EKA2L1 1060 steps, 851360 values; on the E7 a take-off
 flown by a person's fingers, 31 touches, two at once, 1531 steps at 15.9 a second and about 7 pictures a second, 613931
-values the same as the PC's replay of its trace. To the hand it is slow and lags at that
-picture rate; left so (Marek). Not tried: the E7's keyboard, the gun on the phone, the 808.
+values the same as the PC's replay of its trace. At that rate it was slow and lagged to the hand; since 2026-12-28 it
+draws 32 pictures a second. Not tried: the E7's keyboard, the gun on the phone, the 808.
 
 ### The tests
 

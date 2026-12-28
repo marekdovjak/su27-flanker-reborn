@@ -104,8 +104,8 @@ static_assert(kClassicPrimitiveKinds == 10 && kKinds[kClassicPrimitiveKinds - 1]
 constexpr int32_t kHalfWidth = kFrameWidth / 2;
 constexpr int32_t kHalfHeight = kFrameHeight / 2;
 
-// A symbol's head and the hash of its rows as drawn into a primitive.
-void symbolFields(Primitive& p, std::span<const uint8_t> bytes)
+// A symbol's head and (unless nothing keeps it) the hash of its rows as drawn into a primitive.
+void symbolFields(Primitive& p, std::span<const uint8_t> bytes, bool hashed)
 {
     p.bytes = bytes;
     p.width = static_cast<int16_t>(read16(bytes, 0));
@@ -114,6 +114,10 @@ void symbolFields(Primitive& p, std::span<const uint8_t> bytes)
     p.hotX = static_cast<int16_t>(read16(bytes, 4));
     p.hotY = static_cast<int16_t>(read16(bytes, 6));
     p.rowBytes = static_cast<int16_t>(read16(bytes, 8));
+    if (!hashed)
+    {
+        return;
+    }
     size_t rows = 0;
     if (p.height > 0 && p.rowBytes > 0)
     {
@@ -276,7 +280,7 @@ void Painter::symbol(std::span<uint8_t> bytes, int32_t x, int32_t y)
         p.bitmapMode = 0;
         p.x = x;
         p.y = y;
-        symbolFields(p, bytes);
+        symbolFields(p, bytes, sink_->keeps);
         sink_->add(p);
     }
     if (drawn())
@@ -299,7 +303,7 @@ void Painter::points(int32_t count, std::span<const Corner> points, std::span<ui
             Primitive p = state(PrimitiveKind::Point);
             p.x = at.x;
             p.y = at.y;
-            symbolFields(p, bytes);
+            symbolFields(p, bytes, sink_->keeps);
             sink_->add(p);
         }
     }
@@ -336,7 +340,7 @@ void Painter::picture(std::span<const uint8_t> bytes, int32_t x, int32_t y)
         p.width = static_cast<int16_t>(read16(bytes, 2));
         p.height = static_cast<int16_t>(read16(bytes, 4));
         p.size = static_cast<uint32_t>(bytes.size());
-        p.hash = primitiveHash(bytes);
+        p.hash = sink_->keeps ? primitiveHash(bytes) : 0u;
         p.bytes = bytes;
         sink_->add(p);
     }
@@ -581,7 +585,7 @@ Primitive overlayPrimitive(const scene::OverlayItem& item, std::array<Corner, sc
     {
         p.kind = PrimitiveKind::Symbol;
         p.bitmapMode = s.bitmapMode;
-        symbolFields(p, item.symbol);
+        symbolFields(p, item.symbol, true);
         break;
     }
     case scene::OverlayKind::Text:

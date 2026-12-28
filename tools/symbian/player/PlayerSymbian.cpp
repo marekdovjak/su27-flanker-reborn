@@ -1,19 +1,19 @@
 // The player on Symbian (.claude/docs/player.md): a track of the game (or a flight the player's file names) played at
 // the original's pace with classic flat's picture, a mission flown by the fingers and the keyboard; no sound. Two
-// threads: the flight's
-// (256 KB of stack, a heap up to 64 MB: architecture.md "The budgets") runs the simulation and draws each picture
-// (PlayerRun.cpp) and hands it over; the program's main thread owns the window (the shared AppWindow) and shows the
-// latest picture: scaled to 480 x 360 through its palette into a bitmap of the screen's size, black bars beside,
-// turned a quarter when the screen is in portrait, so the picture always lies in landscape; over it the flown
-// flight's controls. The window's fingers and keys go through a queue to the flight's thread. The red key (the
-// program sent to the background), Escape and the right soft key end it; a flight only shown also Backspace and a tap
-// in the corner.
+// threads: the flight's (256 KB of stack, a heap up to 64 MB: architecture.md "The budgets") runs the simulation and
+// draws each picture (PlayerRun.cpp) and hands it over, made 480 x 360; the program's main thread owns the window (the
+// shared AppWindow) and has the graphics chip show the latest picture (ScreenGl): its colours, black bars beside,
+// turned a quarter when the screen is in portrait, so the picture always lies in landscape, over it the flown
+// flight's controls. Where the chip cannot, the same goes into a bitmap of the screen's size. The window's fingers
+// and keys go through a queue to the flight's thread. The red key (the program sent to the background), Escape and
+// the right soft key end it; a flight only shown also Backspace and a tap in the corner.
 //   reborn_player_<tag>.exe                 the flight of E:\Data\Su27FlankerReborn\player.txt, else the first track
 //                                           (*.TRK by name) of Game\MISSION\
 // The log: User\reborn-player-<tag>.txt (and RDebug), written every 5 s and at the end. No leaves but the task list's
 // name under a TRAP (compiler A): the same file builds with compiler A (E32Main) and B (main()).
 #include "AppWindow.h"
 #include "PlayerBridge.h"
+#include "ScreenGl.h"
 #include "SymbianIo.h"
 
 #include <e32base.h>
@@ -54,7 +54,7 @@ const TInt kStack = 256 * 1024;
 const TInt kHeapMax = 64 * 1024 * 1024;
 const TInt kLogSize = 64 * 1024;
 const TInt kTraceSize = 64 * 1024; // what --trace gathers before each write to the card
-const TInt kFrameBytes = 640 * 480;
+const TInt kPictureBytes = reborn::player::kPictureWidth * reborn::player::kPictureHeight;
 const TInt kMaxLine = 1024;
 const TUint32 kLogEveryMs = 5000;
 const TInt kStopWaitUs = 5000000;
@@ -67,18 +67,19 @@ struct Shared
 {
     RMutex lock;
     TThreadId ui;
-    TUint8* frame = nullptr; // the latest picture (in the flight thread's heap; valid while that thread lives)
+    TUint8* picture = nullptr; // the latest picture (in the flight thread's heap; valid while that thread lives)
     TUint8 palette[768];
     TUint step = 0;
     TBool any = EFalse;                       // a picture came
     TBool fresh = EFalse;                     // a picture not shown yet
     TRequestStatus* waiting = nullptr;        // the main thread's request for the next picture
     TBool stop = EFalse;                      // the program is ending
-    TUint32* layer = nullptr;                 // the controls' pixels (in the flight thread's heap, as `frame`)
+    TUint32* layer = nullptr;                 // the controls' pixels (in the flight thread's heap, as `picture`)
     TUint8 used[reborn::player::kLayerTiles]; // the layer's tiles with anything drawn
-    TBool controls = EFalse;                  // the picture has controls over it
-    TBool flown = EFalse;                     // the fingers and the keys are the flight's
-    reborn::player::Input inputs[kInputs];    // the oldest first
+    TUint16 drawn[reborn::player::kLayerTileRows] = {}; // its tiles drawn again that the window has not taken yet
+    TBool controls = EFalse;                            // the picture has controls over it
+    TBool flown = EFalse;                               // the fingers and the keys are the flight's
+    reborn::player::Input inputs[kInputs];              // the oldest first
     TInt inputCount = 0;
     TInt inputMost = 0;  // the most that waited, for the log
     TBuf8<1024> uiLines; // the main thread's lines for the log
@@ -152,18 +153,22 @@ void FlushLog(Flight& flight)
 // --- the portable part's Screen ------------------------------------------------------------------------------------
 
 void ScreenShow(void* context, const unsigned char* frame, const unsigned char* palette, unsigned step,
-                const unsigned char* used)
+                const unsigned char* used, const unsigned short* drawn)
 {
     Flight& flight = *static_cast<Flight*>(context);
     Shared& shared = *flight.shared;
     shared.lock.Wait();
-    Mem::Copy(shared.frame, frame, kFrameBytes);
+    reborn::player::shrinkFrame(frame, shared.picture);
     Mem::Copy(shared.palette, palette, sizeof(shared.palette));
     shared.step = step;
     shared.controls = used != nullptr;
     if (used != nullptr)
     {
         Mem::Copy(shared.used, used, sizeof(shared.used));
+        for (TUint row = 0; row < reborn::player::kLayerTileRows; ++row)
+        {
+            shared.drawn[row] |= drawn[row];
+        }
     }
     shared.any = ETrue;
     shared.fresh = ETrue;
@@ -358,14 +363,14 @@ TInt FlightThread(TAny* any)
     Flight flight;
     flight.shared = static_cast<Shared*>(any);
     TInt result = OpenIo(flight.io, "reborn_player " REBORN_PLAYER_TAG, kLogSize, kTraceSize);
-    TUint8* frame = result == KErrNone ? static_cast<TUint8*>(User::Alloc(kFrameBytes)) : nullptr;
-    TUint32* layer = frame == nullptr
+    TUint8* picture = result == KErrNone ? static_cast<TUint8*>(User::AllocZ(kPictureBytes)) : nullptr;
+    TUint32* layer = picture == nullptr
                          ? nullptr
                          : static_cast<TUint32*>(User::AllocZ(reborn::player::kLayerPixels * sizeof(TUint32)));
     if (layer != nullptr && flight.ui.Open(flight.shared->ui) == KErrNone)
     {
         flight.shared->lock.Wait();
-        flight.shared->frame = frame;
+        flight.shared->picture = picture;
         flight.shared->layer = layer;
         flight.shared->lock.Signal();
         flight.bridge = MakeIo(flight.io, kGameFolder, kTestFolder);
@@ -481,6 +486,7 @@ public:
     Window(Shared& shared) : shared_(shared) {}
     ~Window()
     {
+        gl_.Close(); // before its window
         delete gc_;
         delete bitmap_;
         app_.Close();
@@ -502,94 +508,56 @@ public:
         }
         if (error == KErrNone)
         {
+            const char* reason = "";
+            const TBool byChip = gl_.Open(app_.window, reason);
+            if (byChip)
+            {
+                reason = "";
+            }
+            TBuf8<96> line;
+            line.Format(_L8("player.shown_by=%s%s"), byChip ? "OpenGL ES 2.0" : "the window server: ", reason);
+            UiLine(shared_, line);
             error = FollowScreen();
             failed = "no bitmap";
         }
         return error;
     }
 
-    // The screen's mode followed: the window, the bitmap of its size, the picture's turn.
+    // The screen's mode followed: the window, the chip's surface or the bitmap of its size, the picture's turn.
     TInt FollowScreen()
     {
         const TPixelsAndRotation now = app_.FollowScreen();
         turn_ = TurnFor(app_, now);
         delete bitmap_;
-        bitmap_ = new CFbsBitmap;
-        TInt error = bitmap_ == nullptr ? KErrNoMemory : bitmap_->Create(app_.size, EColor16MU);
+        bitmap_ = nullptr;
+        const TBool byChip = gl_.Ready() && gl_.Follow(app_.window);
+        const TInt error = byChip ? KErrNone : MakeBitmap();
         TBuf8<128> line;
         line.Format(_L8("player.screen=mode %d of %d, %dx%d, rotation %d, the picture turned %d, bitmap %d"),
                     app_.screen->CurrentScreenMode(), app_.screen->NumScreenModes(), app_.size.iWidth,
                     app_.size.iHeight, static_cast<TInt>(now.iRotation), static_cast<TInt>(turn_), error);
         UiLine(shared_, line);
-        if (error != KErrNone)
-        {
-            delete bitmap_;
-            bitmap_ = nullptr;
-        }
         return error;
     }
 
-    // The latest picture into the bitmap (under the lock: the flight thread may be copying the next), then shown.
+    // The latest picture shown.
     void Draw()
     {
-        if (bitmap_ == nullptr)
+        if (gl_.Ready())
         {
-            return;
-        }
-        const TSize size = bitmap_->SizeInPixels();
-        const TInt stride = CFbsBitmap::ScanLineLength(size.iWidth, EColor16MU) / 4;
-        TBool converted = EFalse;
-        TBool noControls = EFalse;
-        shared_.lock.Wait();
-        if (!shared_.any)
-        {
-            // No picture yet (a screen's change before the flight's first): nothing to show, nothing wrong.
-            shared_.lock.Signal();
-            return;
-        }
-        {
-            bitmap_->BeginDataAccess();
-            converted = reborn::player::showOnScreen(
-                shared_.frame, shared_.palette, reinterpret_cast<unsigned*>(bitmap_->DataAddress()),
-                static_cast<unsigned>(stride * size.iHeight), size.iWidth, size.iHeight, stride, turn_);
-            if (converted && shared_.controls &&
-                !reborn::player::showControls(reinterpret_cast<const unsigned*>(shared_.layer), shared_.used,
-                                              reinterpret_cast<unsigned*>(bitmap_->DataAddress()),
-                                              static_cast<unsigned>(stride * size.iHeight), size.iWidth, size.iHeight,
-                                              stride, turn_))
+            if (DrawByChip())
             {
-                noControls = ETrue;
+                Shown();
+                return;
             }
-            bitmap_->EndDataAccess(EFalse);
+            // The chip lost the window: the window server's way from here on.
+            UiLine(shared_, _L8("player.shown_by=the window server: the chip's picture failed"));
+            gl_.Close();
+            MakeBitmap();
         }
-        shared_.fresh = EFalse;
-        shared_.lock.Signal();
-        if (noControls && !noControlsLogged_)
+        if (bitmap_ != nullptr && DrawBitmap())
         {
-            UiLine(shared_, _L8("player.error=the controls do not fit the screen"));
-            noControlsLogged_ = ETrue;
-        }
-        if (!converted)
-        {
-            if (!refusedLogged_)
-            {
-                UiLine(shared_, _L8("player.error=the picture does not fit the screen"));
-                refusedLogged_ = ETrue;
-            }
-            return;
-        }
-        app_.window.Invalidate();
-        app_.window.BeginRedraw();
-        gc_->Activate(app_.window);
-        gc_->BitBlt(TPoint(0, 0), bitmap_);
-        gc_->Deactivate();
-        app_.window.EndRedraw();
-        app_.ws.Flush();
-        ++shown_;
-        // Keeps the screen lit and the phone from locking itself while the flight plays.
-        if (shown_ % 32 == 0)
-        {
-            User::ResetInactivityTime();
+            Shown();
         }
     }
 
@@ -633,8 +601,101 @@ public:
     }
 
 private:
+    TInt MakeBitmap()
+    {
+        bitmap_ = new CFbsBitmap;
+        const TInt error = bitmap_ == nullptr ? KErrNoMemory : bitmap_->Create(app_.size, EColor16MU);
+        if (error != KErrNone)
+        {
+            delete bitmap_;
+            bitmap_ = nullptr;
+        }
+        return error;
+    }
+
+    void Shown()
+    {
+        // Keeps the screen lit and the phone from locking itself while the flight plays.
+        if (++shown_ % 32 == 0)
+        {
+            User::ResetInactivityTime();
+        }
+    }
+
+    // The picture's data to the chip (under the lock: the flight thread may be copying the next), then drawn there.
+    // EFalse only when the chip failed.
+    TBool DrawByChip()
+    {
+        shared_.lock.Wait();
+        const TBool any = shared_.any;
+        const TBool controls = shared_.controls;
+        if (any)
+        {
+            gl_.Take(shared_.picture, shared_.palette, reinterpret_cast<const unsigned*>(shared_.layer), shared_.drawn);
+            shared_.fresh = EFalse;
+        }
+        shared_.lock.Signal();
+        return !any || gl_.Show(turn_, controls);
+    }
+
+    // The picture into the bitmap (under the lock too), then to the window server.
+    TBool DrawBitmap()
+    {
+        const TSize size = bitmap_->SizeInPixels();
+        const TInt stride = CFbsBitmap::ScanLineLength(size.iWidth, EColor16MU) / 4;
+        TBool converted = EFalse;
+        TBool noControls = EFalse;
+        shared_.lock.Wait();
+        if (!shared_.any)
+        {
+            // No picture yet (a screen's change before the flight's first): nothing to show, nothing wrong.
+            shared_.lock.Signal();
+            return EFalse;
+        }
+        {
+            bitmap_->BeginDataAccess();
+            converted = reborn::player::showOnScreen(
+                shared_.picture, shared_.palette, reinterpret_cast<unsigned*>(bitmap_->DataAddress()),
+                static_cast<unsigned>(stride * size.iHeight), size.iWidth, size.iHeight, stride, turn_);
+            if (converted && shared_.controls &&
+                !reborn::player::showControls(reinterpret_cast<const unsigned*>(shared_.layer), shared_.used,
+                                              reinterpret_cast<unsigned*>(bitmap_->DataAddress()),
+                                              static_cast<unsigned>(stride * size.iHeight), size.iWidth, size.iHeight,
+                                              stride, turn_))
+            {
+                noControls = ETrue;
+            }
+            bitmap_->EndDataAccess(EFalse);
+        }
+        shared_.fresh = EFalse;
+        shared_.lock.Signal();
+        if (noControls && !noControlsLogged_)
+        {
+            UiLine(shared_, _L8("player.error=the controls do not fit the screen"));
+            noControlsLogged_ = ETrue;
+        }
+        if (!converted)
+        {
+            if (!refusedLogged_)
+            {
+                UiLine(shared_, _L8("player.error=the picture does not fit the screen"));
+                refusedLogged_ = ETrue;
+            }
+            return EFalse;
+        }
+        app_.window.Invalidate();
+        app_.window.BeginRedraw();
+        gc_->Activate(app_.window);
+        gc_->BitBlt(TPoint(0, 0), bitmap_);
+        gc_->Deactivate();
+        app_.window.EndRedraw();
+        app_.ws.Flush();
+        return ETrue;
+    }
+
     Shared& shared_;
     AppWindow app_;
+    reborn::player::ScreenGl gl_; // how the picture is shown; where it cannot be had, the bitmap
     CWindowGc* gc_ = nullptr;
     CFbsBitmap* bitmap_ = nullptr;
     reborn::player::Turn turn_ = reborn::player::Turn::None;
@@ -901,6 +962,9 @@ TInt Main()
             {
                 TRequestStatus threadStatus;
                 thread.Logon(threadStatus);
+                // Before the flight's thread, which may take all the rest: each picture shown, each finger's move
+                // passed on as it comes.
+                RThread().SetPriority(EPriorityMore);
                 thread.Resume();
                 ending = Loop(shared, window, thread, threadStatus);
                 TBuf8<KMaxExitCategoryName + 64> line;

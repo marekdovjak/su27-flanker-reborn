@@ -546,7 +546,9 @@ breakpoints, from the console; Carbide is not needed.
   null with `%s` (the phones give strings; the specification allows null), so EGL and GL strings now go through
   `Text()`, which prints `(null)`. Then it runs: EGL 1.4 (vendor EKA2L1, client APIs null), three configurations,
   OpenGL ES 2.0 ("POWERVR EKA2L1"), a 360x640 surface, about 55 frames a second, every pixel check right; the
-  first frames take up to half a second.
+  first frames take up to half a second. Two vertex arrays of the program's memory far from each other (one on the
+  stack, one a constant) hang the emulator in the first `glDrawArrays`, on the phones they draw (2026-12-28): a
+  vertex's values go side by side in one array.
 - **Off screen it runs nothing**: with `REBORN_EMU_OFFSCREEN=1` (Qt's offscreen platform) the emulator loads the
   program's libraries but never runs its first instruction, so no report and no log line come (**verified**
   2026-12-18 with the unit tests): the runner is used with the window on the desktop.

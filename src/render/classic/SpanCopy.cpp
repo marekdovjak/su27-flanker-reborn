@@ -1,5 +1,7 @@
 #include "render/classic/SpanCopy.h"
 
+#include "core/Bytes.h"
+
 namespace reborn::render::classic
 {
 
@@ -19,6 +21,13 @@ void copySpans(std::span<const data::MirrorSpan> spans, std::span<const uint8_t>
     int64_t target = int64_t{toTop} * toStride + toLeft;
     const auto copy = [&](int32_t x1, int32_t x2)
     {
+        if (x1 <= x2 && source + x1 >= 0 && source + x2 < static_cast<int64_t>(from.size()) && target + x1 >= 0 &&
+            target + x2 < static_cast<int64_t>(to.size))
+        {
+            core::copyBytes(to.pixels + static_cast<size_t>(target + x1),
+                            from.data() + static_cast<size_t>(source + x1), static_cast<size_t>(x2 - x1) + 1);
+            return;
+        }
         for (int32_t x = x1; x <= x2; ++x)
         {
             const int64_t s = source + x;

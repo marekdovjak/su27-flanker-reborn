@@ -1,4 +1,4 @@
-// render/classic's picture on a small screen (src/render/classic/ScreenPicture.h): the weights of the scaling, the
+// render/classic's picture on a small screen (src/render/classic/ScreenPicture.h): the pixels taken, the
 // bars, the two turns, what is refused; every platform. The 640 x 480 frame and the targets live on the heap of the
 // case (Symbian's unit program keeps its statics small: build.md "Traps").
 #include "render/classic/ScreenPicture.h"
@@ -18,7 +18,8 @@ constexpr int32_t kHeight = 480;
 
 struct Pictures
 {
-    uint8_t frame[kWidth * kHeight];
+    alignas(4) uint8_t frame[kWidth * kHeight];
+    alignas(4) uint8_t picture[kScreenPictureBytes];
     uint32_t screen[640 * 360];
     FramePalette palette{};
 };
@@ -26,6 +27,12 @@ struct Pictures
 std::span<const uint8_t> frameOf(const Pictures& pictures)
 {
     return std::span<const uint8_t>(pictures.frame, sizeof(pictures.frame));
+}
+
+// The frame made smaller, then shown.
+bool shown(Pictures& p, const ScreenTarget& target)
+{
+    return shrinkFrame(frameOf(p), p.picture) && showOnScreen(p.picture, p.palette, target);
 }
 
 // The pictures on the heap, freed with the case.
@@ -60,46 +67,78 @@ ScreenTarget targetOf(Pictures& pictures, int32_t width, int32_t height, ScreenT
 }
 } // namespace
 
-TEST_CASE("screen picture: the scaling's weights and the bars")
+TEST_CASE("screen picture: the pixels taken, none smoothed, and the bars")
 {
     Made made;
     Pictures& p = *made;
-    p.palette[1] = {200, 100, 40};
-    p.palette[2] = {0, 0, 0};
-    p.palette[3] = {255, 255, 255};
-    // Columns in fours: 1, 2, 2, 2; rows in fours: the first all 3, then 1, 2, 2, 2 by column as above.
+    // Sixteen colours, one for each place in a block of 4 x 4: index 1 + column + 4 * row.
+    for (uint32_t i = 0; i < 16; ++i)
+    {
+        p.palette[1 + i] = {static_cast<uint8_t>(200 + i), static_cast<uint8_t>(100 + i), static_cast<uint8_t>(i)};
+    }
     for (int32_t y = 0; y < kHeight; ++y)
     {
         for (int32_t x = 0; x < kWidth; ++x)
         {
-            p.frame[y * kWidth + x] = static_cast<uint8_t>(y % 4 == 0 ? 3 : x % 4 == 0 ? 1 : 2);
+            p.frame[y * kWidth + x] = static_cast<uint8_t>(1 + x % 4 + y % 4 * 4);
         }
     }
     for (uint32_t& word : p.screen)
     {
         word = 0x123456;
     }
-    REQUIRE(showOnScreen(frameOf(p), p.palette, targetOf(p, 640, 360, ScreenTurn::None)));
-    // The bars: 80 columns each side.
-    CHECK(p.screen[0] == 0);
-    CHECK(p.screen[79] == 0);
-    CHECK(p.screen[560] == 0);
-    CHECK(p.screen[359 * 640 + 639] == 0);
-    // Row 0 of the picture: source rows 0 (white) and 1 with 3:1; row 1: rows 1 and 2, 2:2 (no white).
-    // Its column 0: source columns 0 and 1 with 3:1.
-    // Row 1, column 0: (3 * colour 1 + 1 * black) / 4 per channel, the halves up: 150, 75, 30.
-    CHECK(p.screen[1 * 640 + 80] == 0x964B1Eu);
-    // Row 1, column 1: columns 1 and 2, both black.
-    CHECK(p.screen[1 * 640 + 81] == 0);
-    // Row 0, column 0: the rows first: white 3:1 with colour 1 (255*3+200+2)/4 = 241, (765+100+2)/4 = 216,
-    // (765+40+2)/4 = 201; then white 3:1 with black: 191, 191, 191; columns 3:1: (723+191+2)/4 = 229, (648+191+2)/4 =
-    // 210, (603+191+2)/4 = 199.
-    CHECK(p.screen[80] == 0xE5D2C7u);
-    // Row 2, column 2: rows 2 and 3 (1:3), columns 2 and 3 (1:3): black.
-    CHECK(p.screen[2 * 640 + 82] == 0);
-    // The picture repeats every 3 rows and columns.
-    CHECK(p.screen[4 * 640 + 83] == p.screen[1 * 640 + 80]);
-    CHECK(p.screen[358 * 640 + 557] == p.screen[1 * 640 + 80]);
+    REQUIRE(shown(p, targetOf(p, 640, 360, ScreenTurn::None)));
+    // The bars: 80 columns each side, nothing else touched by them.
+    int32_t wrong = 0;
+    for (int32_t y = 0; y < 360; ++y)
+    {
+        for (int32_t x = 0; x < 640; ++x)
+        {
+            // The first three columns and rows of each block as they are, the fourth left out.
+            const uint32_t place = static_cast<uint32_t>((x - 80) % 3 + y % 3 * 4);
+            const uint32_t wanted = x < 80 || x >= 560 ? 0u : 0xC86400u + place * 0x010101u;
+            wrong += p.screen[y * 640 + x] == wanted ? 0 : 1;
+        }
+    }
+    CHECK(wrong == 0);
+    // A block of its own at the picture's end: the last pixel is the frame's column 638 of row 478.
+    p.frame[478 * kWidth + 638] = 0;
+    p.frame[479 * kWidth + 639] = 0;
+    p.palette[0] = {1, 2, 3};
+    REQUIRE(shown(p, targetOf(p, 640, 360, ScreenTurn::None)));
+    CHECK(p.screen[359 * 640 + 559] == 0x010203u);
+}
+
+TEST_CASE("screen picture: the bars on every side of a larger screen, turned or not")
+{
+    Made made;
+    Pictures& p = *made;
+    p.palette[5] = {9, 8, 7};
+    for (uint8_t& index : p.frame)
+    {
+        index = 5;
+    }
+    // 501 x 451 and 371 x 501, with an odd bar to share: every word is the picture's colour or black, as many as due.
+    const auto count = [&p](int32_t width, int32_t height, ScreenTurn turn)
+    {
+        for (uint32_t& word : p.screen)
+        {
+            word = 0x123456;
+        }
+        REQUIRE(shown(p, targetOf(p, width, height, turn)));
+        int32_t picture = 0;
+        int32_t black = 0;
+        for (int32_t i = 0; i < width * height; ++i)
+        {
+            picture += p.screen[i] == 0x090807u ? 1 : 0;
+            black += p.screen[i] == 0 ? 1 : 0;
+        }
+        CHECK(picture == 480 * 360);
+        CHECK(black == width * height - 480 * 360);
+    };
+    count(501, 451, ScreenTurn::None);
+    count(371, 501, ScreenTurn::Clockwise);
+    count(371, 501, ScreenTurn::Anticlockwise);
 }
 
 TEST_CASE("screen picture: turned a quarter on a screen in portrait")
@@ -121,17 +160,45 @@ TEST_CASE("screen picture: turned a quarter on a screen in portrait")
         }
     }
     // 360 wide, 640 high: 80 rows of bars above and below.
-    REQUIRE(showOnScreen(frameOf(p), p.palette, targetOf(p, 360, 640, ScreenTurn::Clockwise)));
+    REQUIRE(shown(p, targetOf(p, 360, 640, ScreenTurn::Clockwise)));
     CHECK(p.screen[80 * 360 + 359] == 0xFF0000u); // the picture's top left at the right edge's top
     CHECK(p.screen[80 * 360 + 358] == 0xFF0000u);
     CHECK(p.screen[82 * 360 + 359] == 0xFF0000u);
     CHECK(p.screen[79 * 360 + 359] == 0);
     CHECK(p.screen[80 * 360 + 0] == 0);
-    REQUIRE(showOnScreen(frameOf(p), p.palette, targetOf(p, 360, 640, ScreenTurn::Anticlockwise)));
+    REQUIRE(shown(p, targetOf(p, 360, 640, ScreenTurn::Anticlockwise)));
     CHECK(p.screen[559 * 360 + 0] == 0xFF0000u); // the top left at the left edge's bottom
     CHECK(p.screen[557 * 360 + 2] == 0xFF0000u);
     CHECK(p.screen[560 * 360 + 0] == 0);
     CHECK(p.screen[80 * 360 + 359] == 0);
+}
+
+TEST_CASE("screen picture: the same pixels taken wherever the bytes lie")
+{
+    Made made;
+    Pictures& p = *made;
+    uint32_t next = 1;
+    for (uint8_t& index : p.frame)
+    {
+        next = next * 1664525u + 1013904223u;
+        index = static_cast<uint8_t>(next >> 24);
+    }
+    // On four bytes the words' way, a byte further the bytes' own (the screen's words lend the room).
+    uint8_t* const bytes = reinterpret_cast<uint8_t*>(p.screen);
+    const std::span<uint8_t> beside(bytes + 1, kScreenPictureBytes);
+    REQUIRE(shrinkFrame(frameOf(p), p.picture));
+    REQUIRE(shrinkFrame(frameOf(p), beside));
+    int32_t wrong = 0;
+    for (int32_t y = 0; y < 360; ++y)
+    {
+        for (int32_t x = 0; x < 480; ++x)
+        {
+            const uint8_t wanted = p.frame[(y / 3 * 4 + y % 3) * kWidth + x / 3 * 4 + x % 3];
+            const size_t at = static_cast<size_t>(y) * 480 + static_cast<size_t>(x);
+            wrong += p.picture[at] == wanted && beside[at] == wanted ? 0 : 1;
+        }
+    }
+    CHECK(wrong == 0);
 }
 
 TEST_CASE("screen picture: what is refused")
@@ -140,19 +207,25 @@ TEST_CASE("screen picture: what is refused")
     Pictures& p = *made;
     p.screen[0] = 7;
     // A screen smaller than the picture, unturned or turned.
-    CHECK_FALSE(showOnScreen(frameOf(p), p.palette, targetOf(p, 360, 640, ScreenTurn::None)));
-    CHECK_FALSE(showOnScreen(frameOf(p), p.palette, targetOf(p, 640, 360, ScreenTurn::Clockwise)));
-    // A frame of another size; words too few for the rows.
-    CHECK_FALSE(showOnScreen(frameOf(p).first(kWidth * 10), p.palette, targetOf(p, 640, 360, ScreenTurn::None)));
+    CHECK_FALSE(shown(p, targetOf(p, 360, 640, ScreenTurn::None)));
+    CHECK_FALSE(shown(p, targetOf(p, 640, 360, ScreenTurn::Clockwise)));
+    // A frame or a picture of another size; words too few for the rows.
+    p.picture[0] = 8;
+    p.frame[0] = 9;
+    const std::span<uint8_t> picture(p.picture);
+    CHECK_FALSE(shrinkFrame(frameOf(p).first(kWidth * 10), picture));
+    CHECK_FALSE(shrinkFrame(frameOf(p), picture.first(kScreenPictureBytes - 1)));
+    CHECK(p.picture[0] == 8);
+    CHECK_FALSE(showOnScreen(picture.first(480 * 10), p.palette, targetOf(p, 640, 360, ScreenTurn::None)));
     ScreenTarget small = targetOf(p, 640, 360, ScreenTurn::None);
     small.pixels = small.pixels.first(1000);
-    CHECK_FALSE(showOnScreen(frameOf(p), p.palette, small));
+    CHECK_FALSE(shown(p, small));
     CHECK(p.screen[0] == 7);
     // A wider stride: the words between the rows are left alone.
     ScreenTarget wide = targetOf(p, 480, 360, ScreenTurn::None);
     wide.stride = 640;
     wide.pixels = std::span<uint32_t>(p.screen, 640 * 360);
     p.screen[600] = 7;
-    CHECK(showOnScreen(frameOf(p), p.palette, wide));
+    CHECK(shown(p, wide));
     CHECK(p.screen[600] == 7);
 }

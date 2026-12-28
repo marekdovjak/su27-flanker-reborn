@@ -6,8 +6,8 @@
 SCREEN.png is the emulator's (or a phone's) whole screen as captured; FRAME.bmp the PC's recorded frame of the same
 step (frames.md: its first part an 8-bit BMP, 640 x 480, with its palette); TURN how the player turned the picture on
 that screen (its log's "the picture turned": 0 none, 1 clockwise, 2 anticlockwise). The frame is scaled as
-render/classic's ScreenPicture scales it (each 4 x 4 block into 3 x 3: the rows, then the columns, the weights 3:1,
-2:2, 1:3, each sum of four rounded with the halves up), placed in the middle of the screen as turned, and compared
+render/classic's ScreenPicture scales it (each 4 x 4 block into 3 x 3: its first three rows and columns, the fourth
+left out), placed in the middle of the screen as turned, and compared
 pixel by pixel with the capture (made smaller when it holds each pixel as a block): the screen's bars must be black, each channel of the picture within TOLERANCE
 (default 2: the display's own rounding). Prints the largest difference and how many pixels differ; ends with 0 when
 it passes, 1 when not, 2 on a wrong call. Standard library only (PNG read with zlib).
@@ -88,21 +88,7 @@ def read_frame(path):
 
 def scaled(rows, palette):
     """The 480 x 360 picture as ScreenPicture makes it."""
-    def blend(a, b, k):
-        return tuple(((3 - k) * x + (1 + k) * y + 2) >> 2 for x, y in zip(a, b))
-
-    picture = []
-    for y in range(360):
-        k = y % 3
-        source = y // 3 * 4 + k
-        upper, lower = rows[source], rows[source + 1]
-        line = [blend(palette[upper[x]], palette[lower[x]], k) for x in range(640)]
-        out = []
-        for x in range(0, 480, 3):
-            block = line[x // 3 * 4:x // 3 * 4 + 4]
-            out += [blend(block[0], block[1], 0), blend(block[1], block[2], 1), blend(block[2], block[3], 2)]
-        picture.append(out)
-    return picture
+    return [[palette[rows[y // 3 * 4 + y % 3][x // 3 * 4 + x % 3]] for x in range(480)] for y in range(360)]
 
 
 def main():

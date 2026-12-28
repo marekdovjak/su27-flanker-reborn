@@ -1374,8 +1374,8 @@ and compared on the PC by the same `SimFlight.cmake`). **Verified** 2026-12-19: 
 | MSVC x64, Debug and Release | Windows 11 (`sim-*` by `reborn-headless`, `app-sim-*` by `reborn`) |
 | GCC and Clang, x64, Release | Linux in WSL (`sim-*`) |
 | Apple Clang, arm64, Release | the Mac (M1, macOS 26; `sim-*`, the game's files copied there) |
-| B (symbian-platform's Clang, ARMv5T) | EKA2L1 with the E7's firmware, the E7, the 808 |
-| A (GCC 14.2, ARMv5T) | EKA2L1 with the E7's firmware, the E7, the 808 |
+| B (symbian-platform's Clang, ARMv6; ARMv5T until 2026-12-28) | EKA2L1 with the E7's firmware, the E7, the 808 |
+| A (GCC 14.2, ARMv6; ARMv5T until 2026-12-28) | EKA2L1 with the E7's firmware, the E7, the 808 |
 
 The classic renderer's pictures too (M4 step 11; `render-classic.md` "A flight's pictures"): each build flies the
 six flights of pictures (`frame-<flight>` on the desktop, `run-flights.sh` on Symbian) and writes every frame at the
@@ -1549,6 +1549,23 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
   in different steps; within 10 ms on the 808), as the steps' did: the phone's own interruptions. A and B are alike
   (B's spread larger on the E7). The heap with the pictures: about 24 MB (their buffers and the models' 4 MB arena
   beside the simulation's 8 MB). How classic flat runs on Symbian (M8) is decided from these.
+- **The player's pictures, measured** 2026-12-28 (build B; the player with its times logged; `T_FREEF.MIS` from the
+  cockpit with the controls drawn, 160 steps, the second flight of each; the processor's time of a picture in the
+  flight's thread and in the window's; both phones unlocked, the program with the focus):
+
+  | The player | E7: pictures a second | E7: flight, window | 808: pictures a second | 808: flight, window |
+  |---|---|---|---|---|
+  | before (Thumb, ARMv5T; the picture by `BitBlt`) | 7.3 | 85, 19 ms | 13.3 | 46, 12 ms |
+  | ARM instructions, ARMv5T | 10.9 | 54, 15 | 16.9 | 32, 11 |
+  | ARM instructions, ARMv6 | 9.5 | 50, 15 | 17.1 | 28, 11 |
+  | the same with the floating-point unit (not kept) | 9.9 | 48, 15 | 17.7 | 28, 11 |
+  | ARMv6 and the drawing's quicker loops | 19.0 | 23, 15 | 22.3 | 15, 11 |
+  | and the picture by the graphics chip, no wait beyond the original's 31 ms | 32.0 | 25, 2 | 32.2 | 18, 2 |
+
+  32 a second is the most the original's pacing gives (`sim.md` "The time loop"). With the spans' and the shrinking's
+  loops by 32-bit words, measured on `T_FTOFF.MIS` (from the runway): 31.9 on the E7 (19 and 2 ms, a third of the time
+  asleep; 26 and 2 before), 32.3 on the 808 (14 and 2 ms, half of it asleep; 19 and 2 before). The X7 (the first run
+  of the player there, B's build, the same mission standing on the runway, 25 s): 30.4 pictures and 16 steps a second.
 - **M6a, measured** 2026-12-22 on the 808 (the E7 did not answer that night: to be measured, then M6a's gate's "the
   worst step on the E7" decided) by the headless program's `--time` (`run-flights.sh`), builds A and B. The reference
   flights to their gate steps (one run each; the slowest step, the average, in ms):

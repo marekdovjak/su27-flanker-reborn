@@ -83,8 +83,8 @@ window (`platform.md`), the views that place the camera and the time of day that
   (`ConvexTiles`), portable.
 - `src/render/classic/SmoothRenderer.h`, `src/render/classic/SmoothRenderer.cpp` — classic smooth's picture drawn
   through the GL layer into the original's 640 x 480 window, shown scaled into the window or read back (with the app).
-- `src/render/classic/ScreenPicture.h`, `src/render/classic/ScreenPicture.cpp` — the 8-bit picture scaled to 480 x
-  360 for a small screen without GL ("The picture on a small screen").
+- `src/render/classic/ScreenPicture.h`, `src/render/classic/ScreenPicture.cpp` — the 8-bit picture made 480 x 360 for
+  a small screen ("The picture on a small screen").
 - `src/render/classic/CMakeLists.txt` — the target: portable, the presenter and the smooth renderer only with the app
   (`build.md`).
 - `tests/unit/render/` — the rasteriser's primitives on small frames, the pipeline on values worked out by hand, the
@@ -192,6 +192,12 @@ The 4 x 4 patterns follow the address (the target starts on 4 bytes, so with a s
 read starting late in a row of the table runs on into the next row's colours; in row 7 into the bytes after the table,
 the masks of the last transparent 8 x 8 pattern drawn (kept as the original keeps them, from 0 at the start).
 
+The loops are written for a phone's processor (a 32-bit ARM11; the pixels are the same, checked against the original's
+routines as before): a span's range against the target is checked once, not at each pixel; the 4 x 4 patterns fill
+four pixels at once as a word from the first address on four bytes; solid spans, pictures without see-through pixels
+and whole frames go through `core`'s `setBytes` and `copyBytes` (`core.md` "Bytes"). Where a span does not lie whole
+inside the target, the slow way pixel by pixel stays.
+
 ### Symbols and text
 
 A symbol is a head of 5 words (the width, the height with bit 15 set once prepared, the hot spot's x and y, the bytes
@@ -276,7 +282,10 @@ gives (a whole file by its name).
 - **A frame** is written at the picture's end (`frames.md`): the final picture and its palette, the inputs, the 3D
   world's picture, the primitives of the world then of the overlay. The primitives are kept as they are handed over
   (their corners and texts copied; at most `kMaxPrimitives`, `kMaxCorners`, `kMaxTextBytes` a picture, past them the
-  frame is not written: an error) and laid out as records only when the frame is written.
+  frame is not written: an error) and laid out as records only when the frame is written. A program that writes no
+  frames asks for none of it (`keepForFrames(false)`, the Symbian player): the primitives' hashes and copies and the
+  copy of the world's picture are left out, unless a manifest wants that picture; a late `drawLatest` or a frame of
+  such a picture draws it again.
 - **At the end** `manifest.txt` (a line per frame) and `digests.txt`: each frame's SHA-256 as `sha256sum` writes it,
   so two builds' frames are compared by their lists (`tools/compare-pictures.sh`, `verification.md` "Determinism
   across builds"), also where the frames stay on a phone.
@@ -326,15 +335,19 @@ clamp and have no mipmaps, as these). Built only with the app (it needs `render_
 
 ## The picture on a small screen
 
-`showOnScreen` (`ScreenPicture.h`, portable) shows classic flat's picture where there is no GL to present it: the
-Symbian player's window on a 640 x 360 phone (`player.md`). The 640 x 480 frame through its palette into 32-bit
-words (`0x00RRGGBB`) of a target of the screen's size: scaled to three quarters, 480 x 360, in the middle, the rest
-black; optionally turned a quarter clockwise or anticlockwise (a screen in portrait). The scaling: each 4 x 4 block
-of the frame becomes 3 x 3 pixels; along each axis the three take their two source pixels with the weights 3:1,
-2:2 and 1:3; the rows first, then the columns, each sum of four rounded to a whole colour with the halves up, every
-channel alike (the three channels packed in one word, ten bits each, so a row costs one multiply-add per pixel and
-weight). A screen smaller than the picture as turned is refused. `tools/symbian/player/compare-screen.py` computes
-the same from a recorded frame.
+`ScreenPicture.h` (portable) makes classic flat's picture fit the Symbian player's 640 x 360 screen (`player.md`), in
+two steps:
+
+- `shrinkFrame`: the 640 x 480 frame to 480 x 360, still 8-bit: of each four columns and of each four rows the first
+  three. Nothing is smoothed (Marek, 2026-12-28; before, each pixel mixed two source pixels along each axis): the
+  lines and letters stay sharp, every fourth column and row is lost. By words of 32 bits where both pictures lie on
+  four bytes, else byte by byte, the same pixels.
+- `showOnScreen`: that picture through the palette into 32-bit words (`0x00RRGGBB`) of a target of the screen's size,
+  in the middle, the rest black; optionally turned a quarter clockwise or anticlockwise (a screen in portrait). A
+  screen smaller than the picture as turned is refused. Only where the graphics chip does not show the picture: with
+  it the palette, the place and the turn are the chip's.
+
+`tools/symbian/player/compare-screen.py` computes the same from a recorded frame.
 
 ## Units and spaces
 
@@ -921,8 +934,8 @@ which no flight here repeats (as if the game had run under OpenGL from the start
 
 ## Tests
 
-- `tests/unit/render/ScreenPictureTests.cpp` (every platform): the picture on a small screen: the weights and the
-  rounding on a pattern worked out by hand, the bars, both turns, what is refused.
+- `tests/unit/render/ScreenPictureTests.cpp` (every platform): the picture on a small screen: which pixels are
+  taken, the same by words and by bytes, the bars, both turns, what is refused.
 
 - `tests/unit/render/PicturePlaceTests.cpp` (every platform): the picture's place in windows of 1080, 1440, 2160 and 720
   rows, a narrow one and one smaller than the picture, both ways, and the sharp scaling's factor with its limit.

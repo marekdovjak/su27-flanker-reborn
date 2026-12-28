@@ -1,0 +1,68 @@
+// The player's picture shown by the phone's graphics chip (EGL and OpenGL ES 2.0: architecture.md "A window with EGL
+// and OpenGL ES 2.0"): the 480 x 360 picture as a texture of palette indices, its palette as another, the controls'
+// layer as a third, two rectangles on the window's surface. The processor copies the picture's bytes and the tiles of
+// the layer that changed, nothing pixel by pixel (player.md "The picture"). The window's thread only; no leaves of its
+// own.
+#pragma once
+
+#include "PlayerBridge.h"
+
+#include <e32std.h>
+#include <w32std.h>
+
+#include <EGL/egl.h>
+#include <GLES2/gl2.h>
+
+namespace reborn::player
+{
+
+class ScreenGl
+{
+public:
+    ScreenGl() = default;
+    ~ScreenGl()
+    {
+        Close();
+    }
+    ScreenGl(const ScreenGl&) = delete;
+    ScreenGl& operator=(const ScreenGl&) = delete;
+
+    // The surface on the window, the context, the shaders and the textures: EFalse with what failed in `failed` (a
+    // short text) and everything given back, so that the window can be drawn another way.
+    TBool Open(RWindow& window, const char*& failed);
+    // The window has another size (the screen turned): a new surface on it.
+    TBool Follow(RWindow& window);
+    void Close();
+    TBool Ready() const
+    {
+        return ready_;
+    }
+
+    // A picture's data handed to the chip: copied before it returns. `changed`: the layer's tiles drawn again since
+    // the last call (a word for each row of tiles, a bit for each column), cleared here.
+    void Take(const unsigned char* picture, const unsigned char* palette, const unsigned* layer,
+              unsigned short* changed);
+    // The latest picture, turned, with the controls over it: drawn and shown. EFalse: the chip lost it.
+    TBool Show(Turn turn, TBool controls);
+
+private:
+    TBool MakeSurface(RWindow& window);
+    GLuint Program(const char* fragment);
+    void Rectangle(Turn turn, GLfloat halfWide, GLfloat halfHigh);
+
+    EGLDisplay display_ = EGL_NO_DISPLAY;
+    EGLConfig config_ = 0; // a number or a pointer, by the headers
+    EGLContext context_ = EGL_NO_CONTEXT;
+    EGLSurface surface_ = EGL_NO_SURFACE;
+    GLuint pictureProgram_ = 0;
+    GLuint layerProgram_ = 0;
+    GLuint textures_[3] = {}; // the picture, its palette, the controls' layer
+    EGLint width_ = 0;
+    EGLint height_ = 0;
+    TUint32* tiles_ = nullptr; // a row of the layer's tiles side by side, on its way to the chip
+    TUint8 palette_[768] = {}; // the palette the chip has
+    TBool paletteKnown_ = EFalse;
+    TBool ready_ = EFalse;
+};
+
+} // namespace reborn::player

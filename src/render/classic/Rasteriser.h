@@ -252,6 +252,20 @@ private:
         return inside(offset) ? target_.pixels[offset] : uint8_t{0};
     }
     void fillBytes(int64_t offset, int32_t count, uint8_t value);
+    // The part of `count` pixels from an offset that lies in the target (first == end: none), in 32 bits: a loop over
+    // it needs no check of its own.
+    struct Within
+    {
+        uint32_t first;
+        uint32_t end;
+    };
+    Within pixelsWithin(int64_t offset, int32_t count) const
+    {
+        const int64_t size = target_.size;
+        const int64_t first = offset < 0 ? 0 : offset;
+        const int64_t end = offset + count > size ? size : offset + count;
+        return first < end ? Within{static_cast<uint32_t>(first), static_cast<uint32_t>(end)} : Within{0, 0};
+    }
     uint8_t outcode(int16_t x, int16_t y) const;
 
     // The fill.

@@ -3,6 +3,7 @@
 // RasteriserBlit.cpp.
 #include "render/classic/Rasteriser.h"
 
+#include "core/Bytes.h"
 #include "render/classic/RasteriserMath.h"
 
 namespace reborn::render::classic
@@ -46,9 +47,9 @@ void Rasteriser::fillBytes(int64_t offset, int32_t count, uint8_t value)
     {
         end = target_.size;
     }
-    for (int64_t i = first; i < end; ++i)
+    if (first < end)
     {
-        target_.pixels[i] = value;
+        core::setBytes(target_.pixels + static_cast<size_t>(first), value, static_cast<size_t>(end - first));
     }
 }
 

@@ -121,6 +121,13 @@ public:
     {
         everyPicture_ = every;
     }
+    // Whether every picture drawn also keeps what a frame's file needs (its 3D world apart, its primitives with the
+    // hashes of their bytes), as it does unless told otherwise. A flight that is only shown (the Symbian player) keeps
+    // them for the manifest's pictures alone; the pictures are the same.
+    void keepForFrames(bool keep)
+    {
+        keepEvery_ = keep;
+    }
     // Classic smooth (render-classic.md "Classic smooth: the picture drawn"): with true every picture made also as
     // the original's OpenGL driver makes it (a window's flight while classic smooth is shown: classic flat's 8-bit
     // picture then only where that driver shows it, the map and the clock); with false again not. The smooth
@@ -380,6 +387,7 @@ private:
     bool pending_ = false;
     std::string_view view_; // the manifest's view of the picture being written
     bool everyPicture_ = false;
+    bool keepEvery_ = true;
     bool smoothEvery_ = false;
     bool smoothSteps_ = false;
     bool smoothLatest_ = false; // the latest picture made by the smooth driver

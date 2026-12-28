@@ -127,6 +127,9 @@ None.
 | 2026-12-27 | **DELETE at the player's own missions, SHARE in the mission editor** (Marek): deleted after a question, never the game's; from the editor the mission is shared as saved, and with changes not saved it asks whether to save them (`menu.md` "The pages", `mission-editor.md` "The files"). |
 | 2026-12-27 | **0.4.2, a small version** (Marek), with the sharing and what the tablet brought: the page GRAPHICS, the night's lamps without a glow, the far hills. Zips for Windows and the Mac; Android's package is not ready for a player. |
 | 2026-12-27 | **The soft detail and the render scale in `main`** (Marek), after what he did not like was changed (the lamps without a glow, the far hills): both on the page GRAPHICS ("Soft detail", on; "World's sharpness", 100 %), first tried by hand on his two tablets; not in 0.4.2. |
+| 2026-12-28 | **No smoothing on Symbian** (Marek): the player's picture made smaller by leaving out every fourth column and row, on the E7 and the 808 (`render-classic.md` "The picture on a small screen"). |
+| 2026-12-28 | **The Symbian player as fast as it goes** (Marek), after it was put aside as slow: ARM instructions of ARMv6, the drawing's loops by 32-bit words (the phones are 32-bit: no 64-bit arithmetic there), the picture shown by the graphics chip. Both phones now reach the original's most, 32 pictures a second (`verification.md` "Performance"). The world and the cockpit are still drawn by the processor. |
+| 2026-12-28 | **The menu on Symbian, then the picture at the phone's own size** (Marek), in this order, in a session of its own (`.claude/plans/symbian-menu-plan.md`). |
 
 ## Waiting for Marek
 

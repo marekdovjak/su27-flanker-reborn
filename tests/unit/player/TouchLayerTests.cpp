@@ -153,10 +153,19 @@ TEST_CASE("touch layer: only the tiles of what changed are drawn again")
     std::vector<scene::TouchShape> shapes{box(20.0f, 20.0f, 15.0f, 15.0f, 4.0f, 1.0f),
                                           box(300.0f, 200.0f, 10.0f, 10.0f, 10.0f, 1.0f)};
     CHECK(l.layer->update(shapes) == 3); // the second lies over two tiles: down from 160 and from 200
+    // After a start every tile is new to who keeps a copy of the layer; then only those drawn since they were asked.
+    std::array<uint16_t, TouchLayer::kDown> all{};
+    all.fill(0xFFFF);
+    CHECK(l.layer->takeDrawn() == all);
     CHECK(l.layer->update(shapes) == 0);
+    CHECK(l.layer->takeDrawn() == std::array<uint16_t, TouchLayer::kDown>{});
     CHECK(l.layer->used()[0] == 1);
     shapes[0].fill[3] = 0.9f;
     CHECK(l.layer->update(shapes) == 1);
+    shapes[1].fill[3] = 0.9f;
+    CHECK(l.layer->update(shapes) == 2);
+    const std::array<uint16_t, TouchLayer::kDown> drawn = l.layer->takeDrawn();
+    CHECK(drawn == std::array<uint16_t, TouchLayer::kDown>{0x0001, 0, 0, 0, 0x0080, 0x0080, 0, 0, 0});
     CHECK(farthest(l.pixels, shapes) <= 6.0);
     shapes.insert(shapes.begin() + 1, box(620.0f, 340.0f, 10.0f, 10.0f, 2.0f, 1.0f)); // between them
     CHECK(l.layer->update(shapes) == 1);

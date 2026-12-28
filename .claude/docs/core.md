@@ -22,6 +22,7 @@ the gate (`verification.md`).
 - `src/core/FixedMath.h` — the original's fixed-point math (`reborn::core::fixed`).
 - `src/core/Random.h` — the original's random generators (`reborn::core::random`).
 - `src/core/Pose.h` — the original's pose math, short and fine (`reborn::core::fixed`).
+- `src/core/Bytes.h` — many bytes at once for the drawing's inner loops ("Bytes").
 - `src/core/CMakeLists.txt` — the target (`build.md`).
 - `tests/unit/core/X86Tests.cpp` — the layer at its limits, on every platform.
 - `tests/unit/core/X86CpuTests.cpp`, `tests/unit/core/X86Cpu.asm` — the layer against the CPU's own instructions
@@ -40,6 +41,19 @@ the gate (`verification.md`).
 swapping), 8-bit bytes, a 32-bit `int` (the layer relies on the integer promotions of 8 and 16-bit values into it),
 `float` and `double` in IEEE 754 single and double precision. Two's complement and the arithmetic `>>` of negative
 numbers are C++20's own.
+
+## Bytes
+
+`src/core/Bytes.h` (`reborn::core`), for the loops a phone's processor spends its time in; nothing of the simulation
+uses it:
+
+- `copyBytes`, `setBytes`: the compiler's own copy and fill (GCC and Clang take the system's for a long one), a loop
+  with MSVC; the portable libraries have no `<cstring>` (`architecture.md` "The language and the rules of the code").
+- `onWord`, `wordAt`, `putWord`: whether an address lies on four bytes, and a 32-bit word read and written there. Only
+  on such an address: the ARM11 of the phones is built for without unaligned access.
+- `readSoon`: a hint that an address is read soon (nothing with MSVC).
+
+Tested through the loops that use them (`tests/unit/render/`: the fill modes, the small picture by words and by bytes).
 
 ## The x86 integer layer
 

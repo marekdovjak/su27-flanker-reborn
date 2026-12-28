@@ -1,5 +1,6 @@
 #include "render/classic/FlightPictures.h"
 
+#include "core/Bytes.h"
 #include "data/FrameManifest.h"
 #include "data/Library.h"
 #include "data/Map.h"
@@ -94,12 +95,15 @@ private:
 class NoteSink final : public PrimitiveSink
 {
 public:
-    NoteSink(PrimitiveSink* next, const scene::OverlayState& start) : end(start), next_(next) {}
+    NoteSink(PrimitiveSink* next, const scene::OverlayState& start) : end(start), next_(next)
+    {
+        keeps = next != nullptr && next->keeps;
+    }
     scene::OverlayState end;
     void add(const Primitive& primitive) override
     {
         noteDrawingState(end, primitive);
-        if (next_ != nullptr)
+        if (keeps)
         {
             next_->add(primitive);
         }
@@ -310,6 +314,10 @@ public:
     void add(const Primitive& primitive) override
     {
         noteDrawingState(end, primitive);
+        if (!keeps)
+        {
+            return; // a picture only shown: the state the world leaves is all that is needed of it
+        }
         if (count_ == primitives_.size() || primitive.points.size() > corners_.size() - cornerCount_ ||
             primitive.text.size() > text_.size() - textCount_)
         {
@@ -800,6 +808,7 @@ void FlightPictures::picture(sim::World& world)
     Rasteriser raster; // the world's, then the overlay's
     raster.setTarget({target_.data(), static_cast<uint32_t>(target_.size()), kWidth});
     recorder_->reset();
+    recorder_->keeps = keepEvery_ || wanted;
     const uint32_t seedBefore = draw_ != nullptr ? draw_->randomSeed() : 0;
     if (drawn)
     {
@@ -924,14 +933,18 @@ scene::OverlayState FlightPictures::drawPicture(const sim::World& world, Rasteri
         // The map's kept picture, the clock's: copied over the frame.
         worldItems_ = 0;
         const bool have = backgroundView_ == snapshot_->view;
-        for (size_t i = 0; i < target_.size(); ++i)
+        if (have)
         {
-            target_[i] = have ? background_[i] : uint8_t{0};
+            core::copyBytes(target_.data(), background_.data(), target_.size());
+        }
+        else
+        {
+            core::setBytes(target_.data(), 0, target_.size());
         }
         Primitive restore;
         restore.kind = PrimitiveKind::Restore;
         restore.clip = ClipRect{0, 0, static_cast<int16_t>(kWidth - 1), static_cast<int16_t>(kHeight - 1)};
-        restore.hash = primitiveHash(target_);
+        restore.hash = recorder_->keeps ? primitiveHash(target_) : 0u;
         recorder_->add(restore);
         return scene::OverlayState{};
     }
@@ -946,10 +959,7 @@ scene::OverlayState FlightPictures::drawPicture(const sim::World& world, Rasteri
         stamp.x = kMapStampX;
         stamp.y = kMapStampY;
         recorder_->add(stamp);
-        for (size_t i = 0; i < target_.size(); ++i)
-        {
-            background_[i] = target_[i];
-        }
+        core::copyBytes(background_.data(), target_.data(), background_.size());
         backgroundView_ = scene::ViewKind::Map;
         ++backgroundVersion_;
     }
@@ -961,6 +971,7 @@ std::span<const Primitive> FlightPictures::worldWith(const sim::World& world, ui
     Rasteriser raster;
     raster.setTarget({target_.data(), static_cast<uint32_t>(target_.size()), kWidth});
     recorder_->reset();
+    recorder_->keeps = true;
     draw_->setRandomCount(count);
     drawWorld(world, raster, false);
     return recorder_->primitives();
@@ -970,19 +981,16 @@ scene::OverlayState FlightPictures::drawWorld(const sim::World& world, Rasterise
 {
     if (!snapshot_->viewDrawn)
     {
-        for (uint8_t& pixel : target_)
-        {
-            pixel = 0; // without a subject nothing of the world
-        }
+        core::setBytes(target_.data(), 0, target_.size()); // without a subject nothing of the world
         return scene::OverlayState{};
     }
     drawWorldInto(world, raster, target_, recorder_, PaintDriver::Software, timed);
     worldItems_ = static_cast<int32_t>(recorder_->primitives().size());
     const Camera& camera = draw_->camera();
     worldCamera_ = {camera.view.originX, camera.view.originY, camera.scale, camera.halfWidth, camera.halfHeight};
-    for (size_t i = 0; i < target_.size(); ++i)
+    if (recorder_->keeps)
     {
-        world_[i] = target_[i];
+        core::copyBytes(world_.data(), target_.data(), world_.size());
     }
     return recorder_->end;
 }
@@ -995,10 +1003,7 @@ void FlightPictures::drawWorldInto(const sim::World& world, Rasteriser& raster, 
     // pictures before stay, as here (verification.md "The pictures' ratchet"). Below it only the overlay draws.
     for (int32_t y = c.rect.bottom + 1; y >= 0 && y < static_cast<int32_t>(kHeight); ++y)
     {
-        for (uint32_t x = 0; x < kWidth; ++x)
-        {
-            target[static_cast<size_t>(y) * kWidth + x] = 0;
-        }
+        core::setBytes(target.data() + static_cast<size_t>(y) * kWidth, 0, kWidth);
     }
     raster.setTarget({target.data(), static_cast<uint32_t>(target.size()), kWidth});
     // The world drawn as the original's DrawScene draws it into the 3D world's frame.
@@ -1235,7 +1240,10 @@ void FlightPictures::drawOverlay(Rasteriser& raster)
             carried = drawMirror(raster, item, PaintDriver::Software, recorder_);
             continue;
         }
-        recorder_->add(overlayPrimitive(item, corners));
+        if (recorder_->keeps)
+        {
+            recorder_->add(overlayPrimitive(item, corners));
+        }
         drawOverlayItem(raster, item);
     }
 }
@@ -1402,7 +1410,7 @@ bool FlightPictures::drawLatest(const sim::World& world)
     {
         return false;
     }
-    if (lastDrawn_)
+    if (lastDrawn_ && recorder_->keeps)
     {
         return true;
     }
@@ -1410,6 +1418,7 @@ bool FlightPictures::drawLatest(const sim::World& world)
     Rasteriser raster;
     raster.setTarget({target_.data(), static_cast<uint32_t>(target_.size()), kWidth});
     recorder_->reset();
+    recorder_->keeps = true;
     drawPicture(world, raster, false);
     if (overlayData_->loaded)
     {

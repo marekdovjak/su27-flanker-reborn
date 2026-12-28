@@ -35,6 +35,11 @@ struct Input
 // The tiles of the controls' layer (TouchLayer), and its pixels: 640 x 360 words.
 const unsigned kLayerTiles = 144;
 const unsigned kLayerPixels = 640u * 360u;
+const unsigned kLayerTileRows = 9;
+
+// The picture as it is shown: the frame made smaller (render/classic's shrinkFrame), palette indices.
+const int kPictureWidth = 480;
+const int kPictureHeight = 360;
 
 // What the Symbian part gives the flight's thread beside the bridge's Io; each function gets `context` first.
 struct Screen
@@ -42,9 +47,10 @@ struct Screen
     void* context;
     // A picture drawn: the frame (640 x 480 palette indices), its palette (256 colours, 3 bytes each: red, green,
     // blue) and the step whose state it shows; `used`: the tiles of the layer with anything drawn (kLayerTiles), null
-    // without controls. Copied before it returns.
+    // without controls; `drawn`: those drawn again since the last picture (kLayerTileRows words, a bit for each
+    // column), null as `used`. Copied before it returns.
     void (*show)(void* context, const unsigned char* frame, const unsigned char* palette, unsigned step,
-                 const unsigned char* used);
+                 const unsigned char* used, const unsigned short* drawn);
     // The program is ending: the flight stops at its next frame.
     bool (*stopping)(void* context);
     // The wall clock in ms (any origin, wrapping at 32 bits) and a wait of so many ms (ended early when stopping).
@@ -82,10 +88,12 @@ enum class Turn
     Anticlockwise,
 };
 
-// The frame through its palette into the screen's 0x00RRGGBB words (render/classic's showOnScreen); false when the
+// The frame (640 x 480) as the picture shown (kPictureWidth x kPictureHeight bytes).
+void shrinkFrame(const unsigned char* frame, unsigned char* picture);
+// The picture through its palette into the screen's 0x00RRGGBB words (render/classic's showOnScreen); false when the
 // screen is too small or the words too few.
-bool showOnScreen(const unsigned char* frame, const unsigned char* palette, unsigned* pixels, unsigned words, int width,
-                  int height, int stride, Turn turn);
+bool showOnScreen(const unsigned char* picture, const unsigned char* palette, unsigned* pixels, unsigned words,
+                  int width, int height, int stride, Turn turn);
 // The controls' layer over it, by the tiles `used`; false when the screen is not 640 x 360 (turned: 360 x 640).
 bool showControls(const unsigned* layer, const unsigned char* used, unsigned* pixels, unsigned words, int width,
                   int height, int stride, Turn turn);

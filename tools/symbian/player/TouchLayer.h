@@ -37,6 +37,15 @@ public:
         return used_;
     }
 
+    // The tiles drawn again since the last call (all of them after a start): a word for each row of tiles, the lowest
+    // bit its left tile.
+    std::array<uint16_t, kDown> takeDrawn()
+    {
+        const std::array<uint16_t, kDown> drawn = drawn_;
+        drawn_ = {};
+        return drawn;
+    }
+
     // A shape in whole numbers: 1/256 of a pixel, the direction's length 2^14, the colours multiplied by their alpha.
     struct Shape
     {
@@ -69,6 +78,7 @@ private:
     size_t count_ = 0;
     std::array<uint8_t, kTiles> used_{};
     std::array<uint8_t, kTiles> changed_{};
+    std::array<uint16_t, kDown> drawn_{};
 };
 
 // How the landscape picture lies on the screen's pixels, as render/classic's ScreenTurn.

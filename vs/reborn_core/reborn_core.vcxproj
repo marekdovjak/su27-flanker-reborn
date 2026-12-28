@@ -37,6 +37,7 @@
   <ImportGroup Label="ExtensionSettings">
   </ImportGroup>
   <ItemGroup>
+    <ClInclude Include="..\..\src\core\Bytes.h" />
     <ClInclude Include="..\..\src\core\FixedMath.h" />
     <ClInclude Include="..\..\src\core\Pose.h" />
     <ClInclude Include="..\..\src\core\Random.h" />

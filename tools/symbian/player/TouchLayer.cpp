@@ -121,6 +121,10 @@ void TouchLayer::start(std::span<uint32_t> pixels)
     count_ = 0;
     used_ = {};
     changed_ = {};
+    for (uint16_t& row : drawn_)
+    {
+        row = 0xFFFF;
+    }
 }
 
 void TouchLayer::mark(const Shape& shape)
@@ -194,6 +198,7 @@ size_t TouchLayer::update(std::span<const scene::TouchShape> shapes)
             }
             changed_[tile] = 0;
             used_[tile] = 0;
+            drawn_[static_cast<size_t>(row)] |= static_cast<uint16_t>(1u << column);
             ++drawn;
             const int32_t left = column * kTile;
             const int32_t top = row * kTile;

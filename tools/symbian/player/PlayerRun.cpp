@@ -112,15 +112,21 @@ public:
             colours[i * 3 + 1] = palette[i].g;
             colours[i * 3 + 2] = palette[i].b;
         }
-        if (layer_ != nullptr)
+        // The controls at every other picture: their shapes are worked out in floating point, slow on these phones.
+        if (layer_ != nullptr && shown_ % 2 == 0)
         {
             const std::span<const scene::TouchShape> shapes = controls_->shapes();
             screen_.lock(screen_.context);
             layer_->update(shapes);
             screen_.unlock(screen_.context);
         }
+        std::array<uint16_t, TouchLayer::kDown> drawn{};
+        if (layer_ != nullptr)
+        {
+            drawn = layer_->takeDrawn();
+        }
         screen_.show(screen_.context, pictures_.frame().data(), colours.data(), pictures_.step(),
-                     layer_ != nullptr ? layer_->used().data() : nullptr);
+                     layer_ != nullptr ? layer_->used().data() : nullptr, layer_ != nullptr ? drawn.data() : nullptr);
         ++shown_;
     }
 
@@ -342,6 +348,7 @@ Ending playFlight(bridge::Io& io, Screen& screen, const char* text, unsigned len
 
     render::classic::FlightPictures pictures(files, host);
     pictures.drawEveryPicture(true);
+    pictures.keepForFrames(false);
     setup.pictures = &pictures;
     sim::FlightRun run(files, setup, host);
     if (!run.open() || !pictures.error().empty())
@@ -397,6 +404,9 @@ Ending playFlight(bridge::Io& io, Screen& screen, const char* text, unsigned len
         }
         else
         {
+            // Always at the original's quickest level (31 ms a picture): its slower ones, taken after a late picture
+            // and left only after many early ones, let the phones sleep half of their time (player.md "The pace").
+            clock.setLevel(0);
             flying = run.windowFrame(player.now());
             wait = clock.present(player.now());
         }
@@ -432,7 +442,8 @@ Ending playFlight(bridge::Io& io, Screen& screen, const char* text, unsigned len
             ending = Ending::Failed;
             break;
         }
-        if (words.hold && pictures.latestDrawn() && pictures.step() >= words.holdStep)
+        // (The first picture comes before the first step: it has no step's number.)
+        if (words.hold && run.stepsDone() > 0 && pictures.latestDrawn() && pictures.step() >= words.holdStep)
         {
             Path held;
             held.add("player.held_step=").number(pictures.step());
@@ -510,8 +521,17 @@ Ending playFlight(bridge::Io& io, Screen& screen, const char* text, unsigned len
     return ending;
 }
 
-bool showOnScreen(const unsigned char* frame, const unsigned char* palette, unsigned* pixels, unsigned words, int width,
-                  int height, int stride, Turn turn)
+static_assert(kPictureWidth == render::classic::kScreenPictureWidth &&
+              kPictureHeight == render::classic::kScreenPictureHeight);
+
+void shrinkFrame(const unsigned char* frame, unsigned char* picture)
+{
+    render::classic::shrinkFrame(std::span<const uint8_t>(frame, 640u * 480u),
+                                 std::span<uint8_t>(picture, render::classic::kScreenPictureBytes));
+}
+
+bool showOnScreen(const unsigned char* picture, const unsigned char* palette, unsigned* pixels, unsigned words,
+                  int width, int height, int stride, Turn turn)
 {
     data::FramePalette colours{};
     for (size_t i = 0; i < colours.size(); ++i)
@@ -526,13 +546,15 @@ bool showOnScreen(const unsigned char* frame, const unsigned char* palette, unsi
     target.turn = turn == Turn::Clockwise       ? render::classic::ScreenTurn::Clockwise
                   : turn == Turn::Anticlockwise ? render::classic::ScreenTurn::Anticlockwise
                                                 : render::classic::ScreenTurn::None;
-    return render::classic::showOnScreen(std::span<const uint8_t>(frame, 640u * 480u), colours, target);
+    return render::classic::showOnScreen(std::span<const uint8_t>(picture, render::classic::kScreenPictureBytes),
+                                         colours, target);
 }
 
 bool showControls(const unsigned* layer, const unsigned char* used, unsigned* pixels, unsigned words, int width,
                   int height, int stride, Turn turn)
 {
-    static_assert(TouchLayer::kTiles == kLayerTiles && TouchLayer::kPixels == kLayerPixels);
+    static_assert(TouchLayer::kTiles == kLayerTiles && TouchLayer::kPixels == kLayerPixels &&
+                  TouchLayer::kDown == kLayerTileRows);
     return layOver(std::span<const uint32_t>(reinterpret_cast<const uint32_t*>(layer), kLayerPixels),
                    std::span<const uint8_t, TouchLayer::kTiles>(used, kLayerTiles),
                    std::span<uint32_t>(reinterpret_cast<uint32_t*>(pixels), words), width, height, stride,

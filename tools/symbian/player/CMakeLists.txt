@@ -6,6 +6,7 @@
 set(shared ${PROJECT_SOURCE_DIR}/tools/symbian/shared)
 symbian_add_executable(reborn_player_clang
   ${CMAKE_CURRENT_SOURCE_DIR}/PlayerSymbian.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/ScreenGl.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/PlayerRun.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/PlayerControls.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/PlayerKeys.cpp
@@ -22,5 +23,6 @@ target_compile_options(reborn_player_clang PRIVATE -ffp-contract=off)
 target_link_libraries(reborn_player_clang PRIVATE reborn::core reborn::data reborn::sim reborn::scene
   reborn::render_classic
   Symbian::EUser Symbian::CxxAbi Symbian::Hal Symbian::WindowServer
+  Symbian::EGL Symbian::GLES2
   "${SYMBIAN_SDK_PREFIX}/proxies/efsrv/efsrv.dso" "${SYMBIAN_SDK_PREFIX}/proxies/fbscli/fbscli.dso")
 symbian_publish_executable(reborn_player_clang UID3 0xE527000F)

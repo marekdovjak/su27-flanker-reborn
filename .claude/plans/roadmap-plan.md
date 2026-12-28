@@ -102,16 +102,14 @@ then the last line's.
   be the other player. Checked by two flights in one test over a network the test makes (late, lost and swapped
   packets), two windows on one computer, a game with the original there, then Windows with the Mac and the iPad.
 - **The controls on Symbian** (M8's first part): built (2026-12-26): a mission flown in the player by the E7's keyboard
-  and by fingers (`player.md` "Flying"), checked on the desktop, in EKA2L1 and by a flight by fingers on the E7. Put
-  aside by Marek the same day: on the E7 it is slow and lags (about 7 pictures a second), and it was a side trip.
-  Not tried: the E7's keyboard, the gun on the phone, the 808.
-  **To make it faster, when Symbian is taken up again** (Marek, 2026-12-26; all of Symbian is low priority). Both builds
-  are optimised for speed but compiled for the least processor; none of the three is tried or measured yet, each is
-  measured alone on the E7 (pictures a second of the same flight):
-  1. ARM instructions in place of Thumb (`-mthumb`) for the drawing and the simulation: larger code, faster loops.
-  2. The processor's own set, ARMv6 (the E7's is an ARM11), in place of `-march=armv5t`.
-  3. Its floating-point unit in place of `-mfloat-abi=soft`, where the system lets a program use it; the flights then
-     compared with the PC's again, step by step.
+  and by fingers (`player.md` "Flying"), checked on the desktop, in EKA2L1 and by a flight by fingers on the E7. Made
+  fast 2026-12-28 (the processor's own instructions, the drawing's loops, the picture shown by the graphics chip): 32
+  pictures a second on the E7 and the 808, 7 and 13 before (`verification.md` "Performance").
+  Not tried: the E7's keyboard, the gun on the phone, a flight by hand on the 808 and the X7.
+  - **Next, in a session of its own (Marek, 2026-12-28)**: `symbian-menu-plan.md`: first the game's menu on the phones,
+    then the picture drawn at their own 480 x 360 at once.
+  - Later, if ever: the world drawn by the graphics chip too (OpenGL ES 2.0, as classic smooth); no more pictures
+    either, a cooler phone or a finer world.
 - **M9: the start menu and the mission editor**: its own plan `m9-editor-plan.md`. Marek, 2026-12-25: what comes up when
   the game starts and where a flight is started from, on every device, and a flight ends there; then a whole mission
   editor, on Windows, the Mac and the iPad only, made for fingers too. In the original both are one window (`SU27.EXE`).
