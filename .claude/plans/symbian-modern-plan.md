@@ -1,0 +1,52 @@
+# Symbian: the flight in the modern look, by the graphics chip
+
+The flight on the Nokia E7, X7 and 808 drawn by the modern renderer on the phone's graphics chip (OpenGL ES 2.0), not
+by classic flat on its processor (Marek, 2026-12-28). What is still to do and how each step is checked; what is learned
+goes into the docs (`player.md`, `render-modern.md`, `render-gl.md`), what is done gets one or two lines here.
+
+## Status
+_Last updated: 2026-12-28_
+
+- The plan written. The menu's live scene (`symbian-menu-plan.md`, a session of its own) brings the modern renderer's
+  smooth world on these phones; this plan starts from its commit.
+
+## What holds for all steps
+
+- **Who draws what is said plainly**: the simulation, the 2D list (what the HUD and the instruments show) and the touch
+  controls' shapes are made by the processor; the world, the cockpit, the HUD, the instruments and the controls are
+  drawn by the chip. Classic flat (all by the processor) stays in the player until the modern flight runs on the real
+  phones.
+- **Symbian never bends the engine**: an option with the old behaviour as its default is fine; every other platform's
+  picture stays the same to the pixel (`reborn_gl_tests`, the pictures of `reborn`, before and after).
+- **The simulation is not touched**: the traces stay the same.
+- **Only EKA2L1** until the cause of the chip's hang on the real phones is known (`symbian-menu-plan.md`'s session looks
+  for it); its times are not the phones'.
+- **All GL in the window's thread** (its context is current there), the simulation in the flight's thread.
+
+## The design
+
+- **A picture's way**: the flight's thread runs the frame and hands over the snapshot, the 2D list and the data; it waits
+  until the window's thread has given the chip its draw calls, not until the chip has drawn them, and goes on with the
+  next step. Nothing is copied, and the map's blocks, which the ground's meshes are built from, are never read by two
+  threads at once. One processor: nothing is lost by the waiting.
+- **The 2D list in the original's 640 x 480** (`PictureSize::Full`), as the modern renderer takes it, while classic flat's
+  own picture is not drawn (`drawEveryPicture(false)`).
+- **The picture**: the world and the cockpit into a texture of 640 x 360 with a depth of its own, shown turned as the
+  window lies; the controls over it.
+- **The smallest programs**: at 640 x 360 the cockpit's pictures are made smaller, never larger, so the shader that
+  smooths them large is never used there. A program without it, made for all; the large one only when a picture is
+  drawn larger than its own size.
+
+## Steps
+
+1. **The world in the flight**: the modern renderer made in the window's thread at a flight's start, given back at its
+   end; the views F1 to F9 without the 2D. Models and ground made within a budget. *Check*: a mission and a recording
+   in EKA2L1; the held picture of `--pacing steps` beside the PC's modern one of the same step.
+2. **The 2D over it**: the cockpit, the instruments, the HUD, the mirrors and the radar's screen, the map and the clock, the
+   outside views' status line. A smaller atlas; no stop at a change of the light. *Check*: every view beside the PC's.
+3. **The controls and the keys**: `render/touch` over it; a flight after a flight, the menu after a flight, the memory
+   given back. *Check*: `run-flight.sh` and `run-menu.sh` in the modern look, the traces the PC's.
+4. **The phones' own settings**: the render scale, the reach, the detail; no smoothing of edges (Marek). The time of a
+   picture in its parts in the log, on the processor and on the chip. The aim: 30 pictures a second.
+5. **The modern look by default**, classic flat by a word of `player.txt`. *Check*: both compilers, the whole suite.
+6. **On the phones** when their hang is solved: the E7, the 808, the X7.
