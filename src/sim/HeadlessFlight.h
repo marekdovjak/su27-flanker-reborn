@@ -202,8 +202,9 @@ FlightOutcome runFlight(GameFiles& files, const FlightSetup& setup, FlightHost& 
 // The command line of a headless flight (reborn-headless and the Symbian program; reborn's own takes the same):
 //   --game <folder> (--play <track> | --mission <file>) [--headless] [--trace <file>] [--steps <n>] [--seed <n>]
 //   [--split <n>] [--controls-from <trace> | --keys <script>] [--clock-from <trace>] [--irregular-pictures <seed>]
-//   [--time] [--pictures <folder> --picture-steps <manifest>] [--view <view>] [--rates <player>+<world>]
-//   [--debriefing <file>] [--record <track>] [--joystick <script> [--joystick-calibration <file>]]
+//   [--time] [--pictures <folder> --picture-steps <manifest> [--small-pictures]] [--view <view>]
+//   [--rates <player>+<world>] [--debriefing <file>] [--record <track>]
+//   [--joystick <script> [--joystick-calibration <file>]]
 // The pictures and the view are the program's (render/classic's FlightPictures; the view's key at step 0:
 // startViewKeys).
 struct FlightArguments
@@ -217,6 +218,7 @@ struct FlightArguments
     std::string_view clockFrom;
     std::string_view pictures;             // --pictures <folder>: the pictures at the manifest's steps written there
     std::string_view pictureSteps;         // --picture-steps <manifest>
+    bool smallPictures = false;            // --small-pictures: classic flat's pictures at 480 x 360
     std::string_view debriefing;           // --debriefing <file>
     std::string_view record;               // --record <track>: the mission flown written as a track
     std::string_view joystick;             // --joystick <script>

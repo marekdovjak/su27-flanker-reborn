@@ -11,6 +11,7 @@
 #include "TouchLayer.h"
 #include "render/classic/FlightPictures.h"
 #include "render/classic/ScreenPicture.h"
+#include "render/classic/SmallOverlay.h"
 #include "scene/FrameSnapshot.h"
 #include "sim/HeadlessFlight.h"
 #include "sim/World.h"
@@ -74,6 +75,20 @@ void logPace(Io& io, std::string_view what, uint32_t ms, uint32_t steps, uint32_
         line.add("0");
     }
     line.number(static_cast<uint32_t>(hundredths % 100)).add(" steps a second");
+    log(io, line.view());
+}
+
+// How long the flight's thread worked on a picture on average (the step, the drawing, the picture handed over), in
+// tenths of a ms.
+void logWork(Io& io, uint32_t ms, uint32_t pictures)
+{
+    if (pictures == 0)
+    {
+        return;
+    }
+    const uint32_t tenths = (ms * 10u + pictures / 2) / pictures;
+    Path line;
+    line.add("player.work=").number(tenths / 10).add(".").number(tenths % 10).add(" ms a picture");
     log(io, line.view());
 }
 
@@ -143,8 +158,22 @@ public:
         if (ms >= nextLog_)
         {
             logPace(io_, "player.pace=", ms, steps, shown_);
+            logWork(io_, work_, shown_ - workFrom_);
             nextLog_ = ms + kPaceLogMs;
         }
+    }
+
+    // What the flight's thread worked since `from` (the clock's ms) on the picture now shown.
+    void worked(uint32_t from)
+    {
+        work_ += now() - from;
+    }
+
+    // The pictures' work counts from here.
+    void workFromHere()
+    {
+        work_ = 0;
+        workFrom_ = shown_;
     }
 
     uint32_t shown() const
@@ -159,6 +188,8 @@ private:
     PlayerControls* controls_ = nullptr;
     TouchLayer* layer_ = nullptr;
     uint32_t shown_ = 0;
+    uint32_t work_ = 0; // ms
+    uint32_t workFrom_ = 0;
     uint32_t nextLog_ = kPaceLogMs;
 };
 
@@ -452,7 +483,8 @@ Ending run(Io& io, Screen& screen, const Asked& asked)
         setup.notes = asked.order->notes;
     }
 
-    render::classic::FlightPictures pictures(files, host);
+    using Pictures = render::classic::FlightPictures;
+    Pictures pictures(files, host, Pictures::PictureSize::Small);
     pictures.drawEveryPicture(true);
     pictures.keepForFrames(false);
     setup.pictures = &pictures;
@@ -509,6 +541,7 @@ Ending run(Io& io, Screen& screen, const Asked& asked)
         }
         bool flying = false;
         uint32_t wait = 0;
+        const uint32_t workFrom = player.now();
         if (words.stepsPacing)
         {
             flying = run.headlessFrame();
@@ -526,6 +559,7 @@ Ending run(Io& io, Screen& screen, const Asked& asked)
             wait = clock.present(player.now());
         }
         player.show();
+        player.worked(workFrom);
         if (frame == 0)
         {
             if (asked.news != nullptr)
@@ -554,6 +588,7 @@ Ending run(Io& io, Screen& screen, const Asked& asked)
             // at most a second) in the next one.
             measuredFrom = player.now();
             stepsBefore = run.stepsDone();
+            player.workFromHere();
         }
         if (!pictures.error().empty())
         {
@@ -656,14 +691,9 @@ Ending run(Io& io, Screen& screen, const Asked& asked)
 }
 } // namespace
 
-static_assert(kPictureWidth == render::classic::kScreenPictureWidth &&
+static_assert(kPictureWidth == render::classic::kSmallWidth && kPictureHeight == render::classic::kSmallHeight &&
+              kPictureWidth == render::classic::kScreenPictureWidth &&
               kPictureHeight == render::classic::kScreenPictureHeight);
-
-void shrinkFrame(const unsigned char* frame, unsigned char* picture)
-{
-    render::classic::shrinkFrame(std::span<const uint8_t>(frame, 640u * 480u),
-                                 std::span<uint8_t>(picture, render::classic::kScreenPictureBytes));
-}
 
 bool showOnScreen(const unsigned char* picture, const unsigned char* palette, unsigned* pixels, unsigned words,
                   int width, int height, int stride, Turn turn)

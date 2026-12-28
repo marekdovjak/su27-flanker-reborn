@@ -97,6 +97,7 @@ add_executable(reborn_unit_tests
   unit/render/ClipperTests.cpp
   unit/render/DrawListTests.cpp
   unit/render/ScreenPictureTests.cpp
+  unit/render/SmallOverlayTests.cpp
   unit/render/PicturePlaceTests.cpp
   unit/render/SmoothPictureTests.cpp
   unit/render/ConvexTilesTests.cpp
@@ -778,6 +779,8 @@ if(TARGET reborn-headless)
   set_tests_properties(headless-rates-wrong PROPERTIES PASS_REGULAR_EXPRESSION "--rates takes 128\\+16")
   add_test(NAME headless-mirrors-wrong COMMAND reborn-headless --game . --mission A.MIS --steps 1 --mirrors sometimes)
   set_tests_properties(headless-mirrors-wrong PROPERTIES PASS_REGULAR_EXPRESSION "--mirrors takes off, game or on")
+  add_test(NAME headless-small-pictures-alone COMMAND reborn-headless --game . --mission A.MIS --steps 1 --small-pictures)
+  set_tests_properties(headless-small-pictures-alone PROPERTIES PASS_REGULAR_EXPRESSION "--small-pictures goes with --pictures")
   add_test(NAME headless-missing COMMAND reborn-headless --game ${CMAKE_CURRENT_SOURCE_DIR} --play NO_SUCH.TRK)
   set_tests_properties(headless-missing PROPERTIES
     PASS_REGULAR_EXPRESSION "NO_SUCH.TRK: cannot be read in the current folder")

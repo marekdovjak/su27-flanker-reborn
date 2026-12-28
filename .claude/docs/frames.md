@@ -59,7 +59,8 @@ kind or a field) is 1 to 63 of `A-Z a-z 0-9 . _ -`; a **type** is the trace's (`
 | the frame part's head | 12 | `REBORNFR` (8 bytes), the format's version (16 bits; this is version **1**), 16 bits written 0 and not read |
 | blocks | | one after another to `END ` |
 
-A width and a height are 1 to 4096 (`kFrameMaxSide`); the original's frame is 640 x 480. A viewer shows the final
+A width and a height are 1 to 4096 (`kFrameMaxSide`); the original's frame is 640 x 480. The frame of a small
+picture (`render-classic.md` "The small picture", 480 x 360) has the final picture and the inputs alone. A viewer shows the final
 picture; the rest of the file is this format's.
 
 A block: a tag of 4 bytes, the size of what follows (32 bits), then that many bytes. The blocks of version 1, in their

@@ -166,13 +166,13 @@ void FlushLog(Flight& flight)
 
 // --- the portable part's Screen ------------------------------------------------------------------------------------
 
-void ScreenShow(void* context, const unsigned char* frame, const unsigned char* palette, unsigned step,
+void ScreenShow(void* context, const unsigned char* picture, const unsigned char* palette, unsigned step,
                 const unsigned char* used, const unsigned short* drawn)
 {
     Flight& flight = *static_cast<Flight*>(context);
     Shared& shared = *flight.shared;
     shared.lock.Wait();
-    reborn::player::shrinkFrame(frame, shared.picture);
+    Mem::Copy(shared.picture, picture, kPictureBytes);
     Mem::Copy(shared.palette, palette, sizeof(shared.palette));
     shared.step = step;
     shared.controls = used != nullptr;

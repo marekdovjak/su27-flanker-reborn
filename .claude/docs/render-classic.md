@@ -83,8 +83,10 @@ window (`platform.md`), the views that place the camera and the time of day that
   (`ConvexTiles`), portable.
 - `src/render/classic/SmoothRenderer.h`, `src/render/classic/SmoothRenderer.cpp` — classic smooth's picture drawn
   through the GL layer into the original's 640 x 480 window, shown scaled into the window or read back (with the app).
-- `src/render/classic/ScreenPicture.h`, `src/render/classic/ScreenPicture.cpp` — the 8-bit picture made 480 x 360 for
-  a small screen ("The picture on a small screen").
+- `src/render/classic/SmallOverlay.h`, `src/render/classic/SmallOverlay.cpp` — the 2D overlay drawn into a picture of
+  480 x 360 ("The small picture"): the places, the small copies of the cockpit's pictures and the glyphs, the letters.
+- `src/render/classic/ScreenPicture.h`, `src/render/classic/ScreenPicture.cpp` — that picture put on a small screen
+  without a graphics chip.
 - `src/render/classic/CMakeLists.txt` — the target: portable, the presenter and the smooth renderer only with the app
   (`build.md`).
 - `tests/unit/render/` — the rasteriser's primitives on small frames, the pipeline on values worked out by hand, the
@@ -333,21 +335,38 @@ clamp and have no mipmaps, as these). Built only with the app (it needs `render_
 - A flight in the window gives it each frame's picture and palette and draws it at every refresh of the display
   (`app.md` "A flight in the window"); `app-window-capture` compares its capture with the 8-bit picture it was given.
 
-## The picture on a small screen
+## The small picture
 
-`ScreenPicture.h` (portable) makes classic flat's picture fit the Symbian player's 640 x 360 screen (`player.md`), in
-two steps:
+Classic flat drawn at 480 x 360 at once, three quarters of the original's size, for a screen of 360 rows: the Symbian
+player's (`player.md`) and the headless programs' with `--small-pictures` (`app.md`), nobody else's. `FlightPictures` makes it when
+it is given `PictureSize::Small`; the scene, its list of items and the simulation do not know of it (the same trace,
+`PlayerFlightGameTests.cpp`), and every other picture stays the original's size, to the pixel.
 
-- `shrinkFrame`: the 640 x 480 frame to 480 x 360, still 8-bit: of each four columns and of each four rows the first
-  three. Nothing is smoothed (Marek, 2026-12-28; before, each pixel mixed two source pixels along each axis): the
-  lines and letters stay sharp, every fourth column and row is lost. By words of 32 bits where both pictures lie on
-  four bytes, else byte by byte, the same pixels.
-- `showOnScreen`: that picture through the palette into 32-bit words (`0x00RRGGBB`) of a target of the screen's size,
-  in the middle, the rest black; optionally turned a quarter clockwise or anticlockwise (a screen in portrait). A
-  screen smaller than the picture as turned is refused. Only where the graphics chip does not show the picture: with
-  it the palette, the place and the turn are the chip's.
+- **The places** (`smallPlace`): the original's columns and rows 0, 1, 2, 3 at 0, 1, 1, 2, then three more every four;
+  the frame's edges at the small frame's, places left of it by the same rule. A view's rectangle, a clip rectangle, the
+  ends of a line and a polygon's corners go by it, the lines one pixel wide.
+- **The world** takes any size: the views give the pipeline their rectangle at its small place (`placeView`), the
+  corners, the scales and so the sight as they are. What is thin or far is drawn by the small size's own rounding.
+- **The cockpit's pictures** (`shrinkPicture`) have a small copy each, made once when they are read. A small pixel
+  covers parts of 2 x 2 of the original's: less than half of it drawn, a gap; else the picture's own colour nearest to
+  the mean of what is drawn. The copy names the same colours as its original, so the cockpit's light maps it in the
+  same way (`pictures.md`, `takeLight` before each overlay). **The kept colours** are not mixed: the light and the lamps
+  (a polygon that recolours one index into another) look for exactly their indices, so a small pixel is one of them or
+  none. The figures and the marks take it from 6 of its 16 parts on, so that no stroke of them is lost, the lamps' faces
+  from 10, so that the letters on them stay, the dials' ground from half. The sun's and the faces' stamp likewise, all
+  mixed.
+- **The glyphs and symbols** (`shrinkSymbol`) are made small at their first use and kept by their bytes' place. A small
+  pixel is set when half of what it covers is; a point or a stroke that would leave nothing sets its small place.
+- **The letters** are not made smaller: the game's own small font `font6x8.fnt` (in `FS.LBB`; the original never loads
+  it) stands in the cells of all three fonts. From the code `0x80` on, where that font has other letters than the
+  game's texts use, the glyphs of `font8x8.fnt` and `font8x16.fnt` made smaller as symbols are.
+- **The mirrors**: each mirror's own picture and its spans at the small places (`smallSpans`), a span for each small row.
+- **Not there**: classic smooth, and a written frame's world and primitives (`frames.md`).
 
-`tools/symbian/player/compare-screen.py` computes the same from a recorded frame.
+`ScreenPicture.h` (`showOnScreen`, portable) puts the small picture through the palette into 32-bit words
+(`0x00RRGGBB`) of a target of the screen's size, in the middle, the rest black; optionally turned a quarter clockwise or
+anticlockwise (a screen in portrait). A screen smaller than the picture as turned is refused. Only where the graphics
+chip does not show the picture: with it the palette, the place and the turn are the chip's.
 
 ## Units and spaces
 
@@ -936,8 +955,12 @@ which no flight here repeats (as if the game had run under OpenGL from the start
 
 ## Tests
 
-- `tests/unit/render/ScreenPictureTests.cpp` (every platform): the picture on a small screen: which pixels are
-  taken, the same by words and by bytes, the bars, both turns, what is refused.
+- `tests/unit/render/SmallOverlayTests.cpp` (every platform): the small picture: the places, a cockpit's picture mixed
+  and its gaps, the kept colours whole, no point and no stroke of a glyph lost, the mirrors' spans, what is refused.
+  With the game, on the desktop (`tests/unit/player/PlayerFlightGameTests.cpp`): the cockpit and the outside view at both
+  sizes, 97 % of the small pixels nearly a colour of the large picture at their place, the flight's trace the same.
+- `tests/unit/render/ScreenPictureTests.cpp` (every platform): that picture on a small screen: the colours, the bars,
+  both turns, what is refused.
 
 - `tests/unit/render/PicturePlaceTests.cpp` (every platform): the picture's place in windows of 1080, 1440, 2160 and 720
   rows, a narrow one and one smaller than the picture, both ways, and the sharp scaling's factor with its limit.

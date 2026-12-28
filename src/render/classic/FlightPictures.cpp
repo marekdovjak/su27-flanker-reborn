@@ -11,6 +11,7 @@
 #include "data/Sha256.h"
 #include "render/classic/OverlayDraw.h"
 #include "render/classic/Primitives.h"
+#include "render/classic/SmallOverlay.h"
 #include "render/classic/SmoothPicture.h"
 #include "render/classic/SpanCopy.h"
 #include "render/classic/WorldDraw.h"
@@ -477,15 +478,17 @@ std::span<T> FlightPictures::array(size_t count)
     return std::span<T>(first, count);
 }
 
-FlightPictures::FlightPictures(sim::GameFiles& files, sim::FlightHost& host) : files_(files), host_(host)
+FlightPictures::FlightPictures(sim::GameFiles& files, sim::FlightHost& host, PictureSize size)
+    : files_(files), host_(host), size_(size), width_(size == PictureSize::Small ? kSmallWidth : kWidth),
+      height_(size == PictureSize::Small ? kSmallHeight : kHeight)
 {
     scene_ = make<scene::Scene>();
     snapshot_ = make<scene::FrameSnapshot>();
     overlayData_ = make<scene::OverlayData>();
     overlay_ = make<scene::OverlayList>();
-    target_ = array<uint8_t>(static_cast<size_t>(kWidth) * kHeight);
-    world_ = array<uint8_t>(static_cast<size_t>(kWidth) * kHeight);
-    background_ = array<uint8_t>(static_cast<size_t>(kWidth) * kHeight);
+    target_ = array<uint8_t>(static_cast<size_t>(width_) * height_);
+    world_ = array<uint8_t>(static_cast<size_t>(width_) * height_);
+    background_ = array<uint8_t>(static_cast<size_t>(width_) * height_);
     const std::span<Primitive> primitives = array<Primitive>(kMaxPrimitives);
     const std::span<Corner> corners = array<Corner>(kMaxCorners);
     const std::span<uint8_t> text = array<uint8_t>(kMaxTextBytes);
@@ -623,6 +626,16 @@ void FlightPictures::firstPicture(sim::World& world)
     {
         fail(scene::overlayDataErrorText(overlayError), ": ", overlayData_->file());
     }
+    if (size_ == PictureSize::Small)
+    {
+        small_ = overlayData_->loaded ? make<SmallOverlay>() : nullptr;
+        if (small_ == nullptr || !small_->make(*overlayData_, scene_->cockpitPictures, world.game.palette,
+                                               world.game.fsLibrary, world.game.map, host_))
+        {
+            fail("the small pictures cannot be made");
+            return;
+        }
+    }
     scene_->attach(world, snapshot_);
     scene_->firstPicture(world);
 
@@ -646,6 +659,10 @@ void FlightPictures::firstPicture(sim::World& world)
         else
         {
             picture.remap(world.game.palette, data::PictureLight{});
+            if (small_ != nullptr)
+            {
+                sun_ = small_->smallCopy(sun_, world.game.palette, 0, host_);
+            }
         }
     }
     // The objects' kinds and models (SHPLIB.LBB's), as the original's start-up loads them.
@@ -782,7 +799,7 @@ void FlightPictures::picture(sim::World& world)
         {
             pixel = 0;
         }
-        stampFace(background_, kWidth, kClockStampX, kClockStampY, world.game.map);
+        stampInto(background_, kClockStampX, kClockStampY, world.game.map);
         backgroundView_ = scene::ViewKind::Clock;
         ++backgroundVersion_;
     }
@@ -806,7 +823,7 @@ void FlightPictures::picture(sim::World& world)
     smoothLatest_ = false;
     scene::OverlayState start{};
     Rasteriser raster; // the world's, then the overlay's
-    raster.setTarget({target_.data(), static_cast<uint32_t>(target_.size()), kWidth});
+    aim(raster, target_);
     recorder_->reset();
     recorder_->keeps = keepEvery_ || wanted;
     const uint32_t seedBefore = draw_ != nullptr ? draw_->randomSeed() : 0;
@@ -924,6 +941,35 @@ void FlightPictures::turnCrater(const sim::World& world, size_t crater, int16_t 
     }
 }
 
+void FlightPictures::aim(Rasteriser& raster, std::span<uint8_t> target) const
+{
+    raster.setTarget({target.data(), static_cast<uint32_t>(target.size()), width_});
+    raster.setClipRect(ClipRect{0, 0, static_cast<int16_t>(width_ - 1), static_cast<int16_t>(height_ - 1)});
+}
+
+void FlightPictures::placeView(WorldView& view, const scene::ViewCamera& camera) const
+{
+    const scene::ViewRect rect = small_ != nullptr ? smallRect(camera.rect) : camera.rect;
+    view.left = rect.left;
+    view.top = rect.top;
+    view.width = rect.width;
+    view.height = rect.height;
+    view.right = rect.right;
+    view.bottom = rect.bottom;
+}
+
+void FlightPictures::stampInto(std::span<uint8_t> target, int32_t x, int32_t y, const data::MapTables& map) const
+{
+    if (small_ == nullptr)
+    {
+        stampFace(target, width_, x, y, map);
+        return;
+    }
+    Rasteriser raster;
+    aim(raster, target);
+    small_->stamp(raster, x, y);
+}
+
 scene::OverlayState FlightPictures::drawPicture(const sim::World& world, Rasteriser& raster, bool timed)
 {
     const bool kept = snapshot_->viewDrawn && !snapshot_->worldDrawn &&
@@ -943,7 +989,7 @@ scene::OverlayState FlightPictures::drawPicture(const sim::World& world, Rasteri
         }
         Primitive restore;
         restore.kind = PrimitiveKind::Restore;
-        restore.clip = ClipRect{0, 0, static_cast<int16_t>(kWidth - 1), static_cast<int16_t>(kHeight - 1)};
+        restore.clip = ClipRect{0, 0, static_cast<int16_t>(width_ - 1), static_cast<int16_t>(height_ - 1)};
         restore.hash = recorder_->keeps ? primitiveHash(target_) : 0u;
         recorder_->add(restore);
         return scene::OverlayState{};
@@ -952,10 +998,10 @@ scene::OverlayState FlightPictures::drawPicture(const sim::World& world, Rasteri
     if (snapshot_->viewDrawn && snapshot_->view == scene::ViewKind::Map)
     {
         // The map's world drawn again: its face stamped, the picture kept.
-        stampFace(target_, kWidth, kMapStampX, kMapStampY, world.game.map);
+        stampInto(target_, kMapStampX, kMapStampY, world.game.map);
         Primitive stamp;
         stamp.kind = PrimitiveKind::Stamp;
-        stamp.clip = ClipRect{0, 0, static_cast<int16_t>(kWidth - 1), static_cast<int16_t>(kHeight - 1)};
+        stamp.clip = ClipRect{0, 0, static_cast<int16_t>(width_ - 1), static_cast<int16_t>(height_ - 1)};
         stamp.x = kMapStampX;
         stamp.y = kMapStampY;
         recorder_->add(stamp);
@@ -969,7 +1015,7 @@ scene::OverlayState FlightPictures::drawPicture(const sim::World& world, Rasteri
 std::span<const Primitive> FlightPictures::worldWith(const sim::World& world, uint32_t count)
 {
     Rasteriser raster;
-    raster.setTarget({target_.data(), static_cast<uint32_t>(target_.size()), kWidth});
+    aim(raster, target_);
     recorder_->reset();
     recorder_->keeps = true;
     draw_->setRandomCount(count);
@@ -999,23 +1045,18 @@ void FlightPictures::drawWorldInto(const sim::World& world, Rasteriser& raster, 
                                    PrimitiveSink* sink, PaintDriver driver, bool timed)
 {
     const scene::ViewCamera& c = snapshot_->camera;
+    WorldView view;
+    placeView(view, c);
     // The world's rectangle is not cleared: where the world draws nothing, a part of the top row, the original's
     // pictures before stay, as here (verification.md "The pictures' ratchet"). Below it only the overlay draws.
-    for (int32_t y = c.rect.bottom + 1; y >= 0 && y < static_cast<int32_t>(kHeight); ++y)
+    for (int32_t y = view.bottom + 1; y >= 0 && y < static_cast<int32_t>(height_); ++y)
     {
-        core::setBytes(target.data() + static_cast<size_t>(y) * kWidth, 0, kWidth);
+        core::setBytes(target.data() + static_cast<size_t>(y) * width_, 0, width_);
     }
-    raster.setTarget({target.data(), static_cast<uint32_t>(target.size()), kWidth});
+    aim(raster, target);
     // The world drawn as the original's DrawScene draws it into the 3D world's frame.
     const sim::TimeOfDayState& t = snapshot_->timeOfDay;
-    WorldView view;
     view.pose = c.pose;
-    view.left = c.rect.left;
-    view.top = c.rect.top;
-    view.width = c.rect.width;
-    view.height = c.rect.height;
-    view.right = c.rect.right;
-    view.bottom = c.rect.bottom;
     view.cornerLeft = c.corners.left;
     view.cornerTop = c.corners.top;
     view.cornerRight = c.corners.right;
@@ -1060,7 +1101,7 @@ bool FlightPictures::makeSmooth()
     {
         return true;
     }
-    if (recorder_ == nullptr)
+    if (recorder_ == nullptr || size_ == PictureSize::Small)
     {
         return false;
     }
@@ -1227,6 +1268,10 @@ void FlightPictures::drawOverlay(Rasteriser& raster)
     std::array<Corner, scene::OverlayItem::kMaxCorners> corners{};
     scene::OverlayState carried{};
     scene::OverlayItem copy;
+    if (small_ != nullptr)
+    {
+        small_->takeLight();
+    }
     for (size_t i = 0; i < overlay_->count(); ++i)
     {
         const scene::OverlayItem& item = inheriting(overlay_->item(i), carried, copy);
@@ -1238,6 +1283,11 @@ void FlightPictures::drawOverlay(Rasteriser& raster)
         if (item.kind == scene::OverlayKind::Mirror)
         {
             carried = drawMirror(raster, item, PaintDriver::Software, recorder_);
+            continue;
+        }
+        if (small_ != nullptr)
+        {
+            small_->draw(raster, item);
             continue;
         }
         if (recorder_->keeps)
@@ -1275,12 +1325,7 @@ void FlightPictures::drawScreenCamera(Rasteriser& raster, PaintDriver driver)
     WorldView view;
     worldViewOf(view);
     view.pose = c.pose;
-    view.left = c.rect.left;
-    view.top = c.rect.top;
-    view.width = c.rect.width;
-    view.height = c.rect.height;
-    view.right = c.rect.right;
-    view.bottom = c.rect.bottom;
+    placeView(view, c);
     view.cornerLeft = c.corners.left;
     view.cornerTop = c.corners.top;
     view.cornerRight = c.corners.right;
@@ -1307,12 +1352,7 @@ void FlightPictures::drawMirrorWorld(Rasteriser& raster, size_t index, PaintDriv
     WorldView view;
     worldViewOf(view);
     view.pose = c.pose;
-    view.left = c.rect.left;
-    view.top = c.rect.top;
-    view.width = c.rect.width;
-    view.height = c.rect.height;
-    view.right = c.rect.right;
-    view.bottom = c.rect.bottom;
+    placeView(view, c);
     view.cornerLeft = c.corners.left;
     view.cornerTop = c.corners.top;
     view.cornerRight = c.corners.right;
@@ -1359,12 +1399,24 @@ scene::OverlayState FlightPictures::drawMirror(Rasteriser& raster, const scene::
         return item.state;
     }
     const data::MirrorFile& file = *m.file;
-    // ViewBox_push: the item's centre and clip.
-    const int16_t centreX = item.state.centreX;
-    const int16_t centreY = item.state.centreY;
-    const ClipRect frameClip{item.state.clip.x1, item.state.clip.y1, item.state.clip.x2, item.state.clip.y2};
+    // ViewBox_push: the item's centre and clip; in a small picture at their small places, the mirror's own picture and
+    // its spans made small with them.
+    std::span<const data::MirrorSpan> spans(file.spans.data(), file.spanCount);
+    std::array<data::MirrorSpan, data::kMirrorSpansMax> small;
+    int16_t centreX = item.state.centreX;
+    int16_t centreY = item.state.centreY;
+    int32_t stride = m.stride;
+    ClipRect frameClip{item.state.clip.x1, item.state.clip.y1, item.state.clip.x2, item.state.clip.y2};
+    if (small_ != nullptr)
+    {
+        spans = smallSpans(spans, centreX, centreY, small);
+        centreX = static_cast<int16_t>(smallPlace(centreX));
+        centreY = static_cast<int16_t>(smallPlace(centreY));
+        stride = (smallPlace(stride) + 3) & ~3;
+        frameClip = smallClip(frameClip);
+    }
     const Target frame = raster.target();
-    raster.setTarget({picture.data(), static_cast<uint32_t>(picture.size()), static_cast<uint16_t>(m.stride)});
+    raster.setTarget({picture.data(), static_cast<uint32_t>(picture.size()), static_cast<uint16_t>(stride)});
     raster.setViewCentre(0, 0);
     raster.setClipRect({core::x86::sub(frameClip.x1, centreX), core::x86::sub(frameClip.y1, centreY),
                         core::x86::sub(frameClip.x2, centreX), core::x86::sub(frameClip.y2, centreY)});
@@ -1376,8 +1428,7 @@ scene::OverlayState FlightPictures::drawMirror(Rasteriser& raster, const scene::
     raster.setClipRect(frameClip);
 
     // The copy, as the original's: from the mirror's row at the clip's top, into the frame's row at its own clip's top.
-    copySpans(std::span<const data::MirrorSpan>(file.spans.data(), file.spanCount), picture, m.stride, frame,
-              frameClip.y1, centreX, local);
+    copySpans(spans, picture, stride, frame, frameClip.y1, centreX, local);
     return noted.end;
 }
 
@@ -1416,7 +1467,7 @@ bool FlightPictures::drawLatest(const sim::World& world)
     }
     // The world now; the overlay as the picture made it (from an empty start: no world was drawn then).
     Rasteriser raster;
-    raster.setTarget({target_.data(), static_cast<uint32_t>(target_.size()), kWidth});
+    aim(raster, target_);
     recorder_->reset();
     recorder_->keeps = true;
     drawPicture(world, raster, false);
@@ -1464,7 +1515,7 @@ bool FlightPictures::frameHead(const sim::World& world, data::FrameWriter& write
                                               {"flight", world.playing ? "track" : "mission"},
                                               {"flight.file", flightFile_},
                                               {"mode", data::missionVersionText(world.version)}};
-    const data::FrameHeadSpec head{kWidth, kHeight, target_, &snapshot_->palette, properties, &inputs};
+    const data::FrameHeadSpec head{width_, height_, target_, &snapshot_->palette, properties, &inputs};
     return writer.begin(head) == data::FrameWriteError::None;
 }
 
@@ -1520,7 +1571,12 @@ void FlightPictures::writeFrame(const sim::World& world)
 data::FrameWriteError FlightPictures::wholeFrame(const sim::World& world, data::FrameWriter& writer)
 {
     // Without the 3D world (the map's kept picture, the clock) no camera and no world's picture, as the recorder.
+    // A small one: the picture alone (the overlay's calls are the original size's).
     frameHead(world, writer, snapshot_->worldDrawn);
+    if (small_ != nullptr)
+    {
+        return writer.finish();
+    }
     if (snapshot_->worldDrawn)
     {
         writer.writeWorld(world_);

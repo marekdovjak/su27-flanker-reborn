@@ -1566,6 +1566,19 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
   loops by 32-bit words, measured on `T_FTOFF.MIS` (from the runway): 31.9 on the E7 (19 and 2 ms, a third of the time
   asleep; 26 and 2 before), 32.3 on the 808 (14 and 2 ms, half of it asleep; 19 and 2 before). The X7 (the first run
   of the player there, B's build, the same mission standing on the runway, 25 s): 30.4 pictures and 16 steps a second.
+
+  **The small picture** (`render-classic.md`), measured the same day against the player before it, one after the other
+  on each phone (B's builds, 25 s of the phone's own `player.txt`, `player.work=` in the log: the flight's thread, a
+  step's share, the drawing and the picture handed over):
+
+  | Phone, flight | Drawn 640 x 480 and made smaller | Drawn 480 x 360 | Pictures a second |
+  |---|---|---|---|
+  | E7, `T_FTOFF.MIS`, the last 5 s | 21.5 ms a picture | 19.5 | 31 |
+  | 808, `AIR2.TRK` | 11.9 | 10.4 | 32 |
+  | X7, `T_FTOFF.MIS` | 19.0 | 17.1 | 32 |
+
+  About a tenth less: most of a picture is the world's geometry, which does not depend on the size. (The E7's first
+  15 s are left out: the program had no focus until then, `player.md` "How it runs".)
 - **M6a, measured** 2026-12-22 on the 808 (the E7 did not answer that night: to be measured, then M6a's gate's "the
   worst step on the E7" decided) by the headless program's `--time` (`run-flights.sh`), builds A and B. The reference
   flights to their gate steps (one run each; the slowest step, the average, in ms):

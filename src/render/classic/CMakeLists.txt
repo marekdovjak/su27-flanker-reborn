@@ -9,7 +9,7 @@ set(sources
   DrawList.h DrawList.cpp
   Primitives.h Primitives.cpp
   WorldDraw.h WorldDraw.cpp WorldObjects.cpp WorldTrails.cpp WorldSmoke.cpp Shading.h Shading.cpp
-  OverlayDraw.h OverlayDraw.cpp
+  OverlayDraw.h OverlayDraw.cpp SmallOverlay.h SmallOverlay.cpp
   FlightPictures.h FlightPictures.cpp
   ScreenPicture.h ScreenPicture.cpp PicturePlace.h PicturePlace.cpp
   SmoothPicture.h SmoothPicture.cpp ConvexTiles.h ConvexTiles.cpp

@@ -5,10 +5,13 @@
 #include "Phone.h"
 
 #include "data/Trace.h"
+#include "render/classic/FlightPictures.h"
+#include "render/classic/SmallOverlay.h"
 #include "sim/HeadlessFlight.h"
 #include "sim/World.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <filesystem>
 #include <map>
 #include <memory>
@@ -43,12 +46,16 @@ private:
 class Heap final : public sim::FlightHost
 {
 public:
-    void log(std::string_view) override {}
+    void log(std::string_view line) override
+    {
+        said.append(line).push_back('\n');
+    }
     std::span<uint8_t> memory(size_t size) override
     {
         blocks_.push_back(std::make_unique<uint8_t[]>(size));
         return {blocks_.back().get(), size};
     }
+    std::string said;
 
 private:
     std::vector<std::unique_ptr<uint8_t[]>> blocks_;
@@ -274,4 +281,93 @@ TEST_CASE("player flight game: a track is only shown, its fingers and keys nobod
     CHECK_FALSE(phone.byHand);
     CHECK(phone.given == 0);
     CHECK(phone.tilesUsed == 0);
+}
+
+TEST_CASE("player flight game: the small picture shows what the original's size shows")
+{
+    if (!gameThere())
+    {
+        return;
+    }
+    using render::classic::FlightPictures;
+    const std::optional<std::vector<uint8_t>> file =
+        readFile(std::filesystem::path(kGameDir) / "MISSION" / "T_FTOFF.MIS");
+    REQUIRE(file);
+    struct Flown
+    {
+        std::vector<uint8_t> frame;
+        data::FramePalette palette{};
+        std::vector<uint8_t> trace;
+        int32_t width = 0;
+    };
+    // The cockpit on the runway, then the outside view.
+    const auto fly = [&](FlightPictures::PictureSize size, uint32_t steps, std::string_view keys)
+    {
+        Folder folder;
+        Heap heap;
+        Bytes trace;
+        FlightPictures pictures(folder, heap, size);
+        pictures.drawEveryPicture(true);
+        sim::FlightSetup setup;
+        setup.path = "MISSION\\T_FTOFF.MIS";
+        setup.file = *file;
+        setup.seed = 1234;
+        setup.split = 0;
+        setup.keys = keys;
+        setup.writer = "the test";
+        setup.trace = &trace;
+        setup.pictures = &pictures;
+        Flown flown;
+        sim::FlightRun run(folder, setup, heap);
+        const bool open = run.open();
+        INFO(heap.said);
+        REQUIRE(open);
+        while (run.stepsDone() < steps && run.headlessFrame())
+        {
+        }
+        CHECK(pictures.error().empty());
+        flown.frame.assign(pictures.frame().begin(), pictures.frame().end());
+        flown.palette = pictures.palette();
+        flown.width = pictures.width();
+        run.finish();
+        flown.trace = trace.all;
+        return flown;
+    };
+    for (const bool outside : {false, true})
+    {
+        const std::string_view keys = outside ? "F2@8" : "";
+        const Flown full = fly(FlightPictures::PictureSize::Full, 40, keys);
+        const Flown small = fly(FlightPictures::PictureSize::Small, 40, keys);
+        CHECK(small.trace == full.trace);
+        CHECK(small.width == render::classic::kSmallWidth);
+        REQUIRE(full.frame.size() == size_t{640} * 480);
+        REQUIRE(small.frame.size() == size_t{480} * 360);
+        // A small pixel has the colour, nearly, of one of the pixels round its place in the original's size.
+        size_t alike = 0;
+        for (int32_t y = 0; y < 360; ++y)
+        {
+            for (int32_t x = 0; x < 480; ++x)
+            {
+                const data::Rgb a = small.palette[small.frame[static_cast<size_t>(y) * 480 + static_cast<size_t>(x)]];
+                bool found = false;
+                for (int32_t v = y * 4 / 3 - 1; v <= y * 4 / 3 + 2; ++v)
+                {
+                    for (int32_t u = x * 4 / 3 - 1; u <= x * 4 / 3 + 2; ++u)
+                    {
+                        if (u < 0 || v < 0 || u > 639 || v > 479)
+                        {
+                            continue;
+                        }
+                        const data::Rgb b =
+                            full.palette[full.frame[static_cast<size_t>(v) * 640 + static_cast<size_t>(u)]];
+                        found =
+                            found || (std::abs(a.r - b.r) < 24 && std::abs(a.g - b.g) < 24 && std::abs(a.b - b.b) < 24);
+                    }
+                }
+                alike += found ? 1 : 0;
+            }
+        }
+        INFO("outside " << outside << ", alike " << alike << " of " << 480 * 360);
+        CHECK(alike > size_t{480} * 360 * 97 / 100);
+    }
 }

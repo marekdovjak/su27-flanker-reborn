@@ -15,7 +15,7 @@ checked in EKA2L1 (below); on the phones the menu's start and flights without a 
 Owns: the player's program (`tools/symbian/player/`), the Symbian code it shares with the headless program and the
 window test (`tools/symbian/shared/`), the player's file, its log, its check in the emulator. Does not own: the
 flight it runs (`sim.md` "A flight in a window", "The time loop"), the picture it draws (`render-classic.md` "A
-flight's pictures"; the scaling: "The picture on a small screen" there), the touch controls themselves (`touch.md`: their
+flight's pictures"; its size: "The small picture" there), the touch controls themselves (`touch.md`: their
 layout for a small phone, what each finger does), the menu's pages (`menu.md`), their elements and drawing (`ui.md`),
 the keys' effects (`sim.md` "The keys"), the builds (`build.md`),
 the window server's ways and the budgets (`architecture.md` "A window with EGL and OpenGL ES 2.0", "The budgets"), the M8 game
@@ -33,7 +33,7 @@ the window server's ways and the budgets (`architecture.md` "A window with EGL a
 - `tools/symbian/player/PagePainter.cpp` — a page drawn by `render/ui`; `tools/symbian/player/GlFunctions.cpp` — the
   OpenGL functions given to the GL layer (`render-gl.md` "The loader").
 - `tools/symbian/player/PlayerRun.cpp` — the portable part: the line read, the flight run and paced, each picture
-  handed over; the picture made smaller through `render/classic`'s `ScreenPicture`.
+  handed over (classic flat's small one).
 - `tools/symbian/player/PlayerBridge.h` — between the two parts, built-in types only.
 - `tools/symbian/player/PlayerControls.h`/`.cpp` — the controls of a mission flown or a recording watched: the fingers and keys taken, given to the
   flight before each frame.
@@ -170,18 +170,18 @@ point).
 
 - **Two threads.** The flight's thread (256 KB of stack, a heap of up to 64 MB, as the headless program's:
   `architecture.md` "The budgets") runs `sim`'s `FlightRun` frame by frame by the wall clock (the fast counter) with
-  `render/classic`'s `FlightPictures` drawing every picture, and puts each picture (made 480 x 360, still 8-bit, its
+  `render/classic`'s `FlightPictures` drawing every picture, and puts each picture (8-bit, its
   palette, its step) into the shared slot under a mutex, completing the main thread's request. The main thread owns the
   window and waits for the window server's events, the next picture and the flight thread's end at once; a picture
   is drawn from the slot as soon as it comes, the latest one only. The main thread runs a little above the flight's
   (`EPriorityMore`): its work is short, and a picture ready is shown at once. Its stack is 64 KB: what draws a page
   there (`render/ui`, the letters of `ui`, this program's own part) keeps no large array on it (the emulator does not
   notice, `architecture.md` "EKA2L1").
-- **The picture**: classic flat draws its 640 x 480 frame by the processor; the screen has 360 rows, so it is made
-  480 x 360 (`render-classic.md` "The picture on a small screen") and given to the graphics chip as a texture of
-  indices (`ScreenGl`). The chip looks the colours up in the palette's texture, puts the picture in the middle pixel
-  for pixel, black bars beside, lays the controls over it and turns both. So a picture is copied once after it is
-  made smaller, into the chip's texture. The window's configuration has neither alpha nor depth nor samples. Where EGL
+- **The picture**: classic flat draws it by the processor at the screen's 360 rows, 480 x 360 (`render-classic.md` "The
+  small picture"), and it is given to the graphics chip as a texture of indices (`ScreenGl`). The chip looks the
+  colours up in the palette's texture, puts the picture in the middle pixel for pixel, black bars beside, lays the
+  controls over it and turns both. So a picture is copied twice, into the shared slot and into the chip's texture. The
+  window's configuration has neither alpha nor depth nor samples. Where EGL
   or a shader fails, the player shows the pictures the older way: through the palette into a bitmap of the screen's
   size (32 bits), put into the window with one `BitBlt`; the log says which (`player.shown_by=`). Without the focus (a
   locked phone) `eglSwapBuffers` waits long, on the E7 about 370 ms (**measured** 2026-12-28): measure only on an
@@ -206,7 +206,8 @@ point).
   and wait), `player.screen=` (the mode, its size and rotation, the turn: 0 none, 1 clockwise, 2 anticlockwise),
   `player.pace=` every 5 s and `player.played=` at the end (from the second frame's end, so that the first
   picture's lateness made up in the second does not count: the wall clock's ms, the steps, the pictures shown, the
-  steps a second), `player.key=`, `player.key_down=`, `player.tap=`, `player.focus=`, `player.held_step=`,
+  steps a second), after each of them `player.work=` (how many ms the flight's thread worked on a picture on average: the
+  step, the drawing, the picture handed over), `player.key=`, `player.key_down=`, `player.tap=`, `player.focus=`, `player.held_step=`,
   `player.held=yes`, `player.again=`; of a flown mission `player.controls=` (whether its joystick is read and the controls
   drawn), `player.flying=yes` after the first picture, `player.input=` (the fingers, the most at once, the keys),
   `player.trace=`; of the menu `player.menu=yes` once its first page is shown, `player.keyboard=`, `player.files=` (how
@@ -225,9 +226,9 @@ screen and presses keys through the emulator's control socket):
 1. **The pictures**: `AIR1.TRK --pacing steps --hold 400`; at `player.held=yes` the screen is captured, then the top
    right corner tapped (EKA2L1 0.1.0's control socket takes no keys: "Unknown emulator control operation"), and the
    player must end (`player.end=ok`). `reborn-headless` draws the PC's frame of the held step (`--pictures` with a
-   manifest of that step, the flight a few steps longer: the last step's picture is not drawn) and
-   `compare-screen.py` makes it smaller as `ScreenPicture` does, places it as the log's turn says and compares: each
-   channel within 2, the bars black. A capture that holds each of the phone's pixels as a block (the emulator's window
+   manifest of that step and `--small-pictures`, the flight a few steps longer: the last step's picture is not drawn) and
+   `compare-screen.py` places it as the log's turn says and compares: each channel within 2, the bars black. A capture
+   that holds each of the phone's pixels as a block (the emulator's window
    on a scaled display) is made smaller first.
 2. **The pace**: `AIR1.TRK --hold 480` by the original's pacing; `player.played=` is reported, not required: how
    fast EKA2L1 runs depends on the PC (2026-12-28: 16.05 steps and 32 pictures a second); then the tap again.
@@ -251,11 +252,11 @@ all, the gun's rounds are whole at the end or the aircraft was lost. EKA2L1 0.1.
 moves (a finger let go at another place went there) and no keys: two fingers and the keyboard are checked by the unit
 tests and on the phones.
 
-**Verified** 2026-12-28 with B's build in EKA2L1: the picture shown by the graphics chip equal to the PC's in every
-pixel, the flown mission's 974 steps, 766414 values the same. 2026-12-26: in EKA2L1 1060 steps, 851360 values; on the E7 a take-off
-flown by a person's fingers, 31 touches, two at once, 1531 steps at 15.9 a second and about 7 pictures a second, 613931
-values the same as the PC's replay of its trace. At that rate it was slow and lagged to the hand; since 2026-12-28 it
-draws 32 pictures a second. Not tried: the E7's keyboard, the gun on the phone, the 808.
+**Verified** 2026-12-28 with both builds in EKA2L1: the picture shown by the graphics chip equal to the PC's small one
+in every pixel, the flown mission's values the same at every step (B's 869 steps, 635569 values). 2026-12-26 on the E7: a
+take-off flown by a person's fingers, 31 touches, two at once, 1531 steps at 15.9 a second and about 7 pictures a
+second, 613931 values the same as the PC's replay of its trace. At that rate it was slow and lagged to the hand; since 2026-12-28 it
+draws 32 pictures a second. Not tried by hand: the E7's keyboard, the gun on the phone, the 808.
 
 ### The menu
 
