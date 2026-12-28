@@ -78,6 +78,14 @@ struct PagePicture
     bool fresh; // other pixels than the last time
 };
 
+// What was measured of a flight's picture after its orders: the picture shown, and the chip's own work when it was
+// waited for (0: it was not), in µs.
+struct FlightShown
+{
+    unsigned shownUs;
+    unsigned chipUs;
+};
+
 // What the Symbian part gives the flight's thread beside the bridge's Io; each function gets `context` first.
 struct Screen
 {
@@ -126,6 +134,15 @@ struct Screen
     // The scene over, or its work stopped where it is: what draws `scene` (null: nothing) given back by the window's
     // thread (endScene), then its memory freed.
     void (*sceneEnd)(void* context, void* scene);
+
+    // ---- for a flight in the modern look
+
+    // Its picture (a ModernFlight's) drawn by the graphics chip in the window's thread and shown. Returns when the
+    // chip has its orders, before it has drawn: what the picture is made of can then change. False: it cannot be drawn
+    // (the flight says why, or the chip lost the window), or the program is ending.
+    bool (*flight)(void* context, void* flight);
+    // What draws it given back by the window's thread, before the flight's memory goes.
+    void (*flightDrawn)(void* context, void* flight);
 };
 
 // The flight of the player's file (player.md: a line of a flight's command line, or only a track's file name; the
@@ -158,6 +175,12 @@ bool drawScene(void* painter, void* scene, unsigned long long (*microseconds)(),
 // Whether the scene has another picture than the one drawn last.
 bool sceneMoved(const void* scene);
 void endScene(void* scene);
+
+// A flight's picture (Screen::flight's; ModernFlight.cpp) into the framebuffer bound, as drawScene; `last`: what was
+// measured of the one before. What draws it given back.
+bool drawFlight(void* flight, unsigned long long (*microseconds)(), unsigned depthBits, unsigned stencilBits,
+                const FlightShown& last);
+void endFlight(void* flight);
 
 // The picture's turns on the screen (render/classic's ScreenTurn).
 enum class Turn

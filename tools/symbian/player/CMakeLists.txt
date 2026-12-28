@@ -13,6 +13,7 @@ symbian_add_executable(reborn_player_clang
   ${CMAKE_CURRENT_SOURCE_DIR}/ModelBook.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/PagePainter.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/LiveScene.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/ModernFlight.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/Heap.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/PlayerControls.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/PlayerKeys.cpp
@@ -28,6 +29,7 @@ target_compile_definitions(reborn_player_clang PRIVATE REBORN_PLAYER_TAG="clang"
 target_compile_options(reborn_player_clang PRIVATE -ffp-contract=off)
 target_link_libraries(reborn_player_clang PRIVATE reborn::core reborn::data reborn::sim reborn::scene
   reborn::render_classic reborn::render_modern reborn::menu reborn::ui reborn::render_gl reborn::render_ui
+  reborn::render_touch
   Symbian::EUser Symbian::CxxAbi Symbian::Hal Symbian::WindowServer
   Symbian::EGL Symbian::GLES2
   "${SYMBIAN_SDK_PREFIX}/proxies/efsrv/efsrv.dso" "${SYMBIAN_SDK_PREFIX}/proxies/fbscli/fbscli.dso")

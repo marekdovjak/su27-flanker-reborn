@@ -24,6 +24,29 @@ void BufferData(GLenum target, GLsizeiptr size, const void* data, GLenum usage)
     glBufferData(target, size, data, usage == GL_STREAM_DRAW ? GL_DYNAMIC_DRAW : usage);
 }
 
+// EKA2L1 answers no question for the renderbuffer bound, remembered here, and for the samples of what is drawn into:
+// the player draws into a texture of its own, which has none.
+GLuint gRenderbuffer = 0;
+void BindRenderbuffer(GLenum target, GLuint name)
+{
+    glBindRenderbuffer(target, name);
+    gRenderbuffer = name;
+}
+void GetIntegerv(GLenum what, GLint* values)
+{
+    if (what == GL_RENDERBUFFER_BINDING)
+    {
+        *values = static_cast<GLint>(gRenderbuffer);
+        return;
+    }
+    if (what == GL_SAMPLES)
+    {
+        *values = 0;
+        return;
+    }
+    glGetIntegerv(what, values);
+}
+
 struct Named
 {
     const char* name;
@@ -32,7 +55,7 @@ struct Named
 #define NAMED(function) {#function, reinterpret_cast<void*>(&function)}
 const Named kFunctions[] = {{"glGetString", reinterpret_cast<void*>(&Text)},
                             NAMED(glGetError),
-                            NAMED(glGetIntegerv),
+                            {"glGetIntegerv", reinterpret_cast<void*>(&GetIntegerv)},
                             NAMED(glGetFloatv),
                             NAMED(glEnable),
                             NAMED(glDisable),
@@ -114,7 +137,7 @@ const Named kFunctions[] = {{"glGetString", reinterpret_cast<void*>(&Text)},
                             NAMED(glCheckFramebufferStatus),
                             NAMED(glGenRenderbuffers),
                             NAMED(glDeleteRenderbuffers),
-                            NAMED(glBindRenderbuffer),
+                            {"glBindRenderbuffer", reinterpret_cast<void*>(&BindRenderbuffer)},
                             NAMED(glRenderbufferStorage),
                             NAMED(glClearDepthf),
                             NAMED(glDepthRangef)};

@@ -87,7 +87,7 @@ for %%f in (src\data\Sha256 src\data\GameFiles src\data\PeImage src\data\FsimTab
 )
 rem What draws through OpenGL ES 2.0: the player alone links it (its GlFunctions gives the layer the phone's functions).
 set LIST=%WORK%\gl.rsp
-for %%f in (src\render\gl\Gl src\render\gl\MeshParts src\render\ui\UiPainter src\render\modern\ModernRenderer src\render\modern\ModernOverlay src\render\modern\ModernGround src\render\modern\ObjectPainter) do (
+for %%f in (src\render\gl\Gl src\render\gl\MeshParts src\render\ui\UiPainter src\render\touch\TouchPainter src\render\modern\ModernRenderer src\render\modern\ModernOverlay src\render\modern\ModernGround src\render\modern\ObjectPainter) do (
     call :compile %%f || exit /b 1
 )
 set LIST=%WORK%\tests.rsp
@@ -97,7 +97,7 @@ for %%f in (tests\unit\TestRunner tests\unit\BuildTests tests\unit\core\X86Tests
 set LIST=%WORK%\headless.rsp
 call :compile headless\HeadlessRun || exit /b 1
 set LIST=%WORK%\player.rsp
-for %%f in (player\PlayerRun player\PlayerMenu player\ModelBook player\PagePainter player\LiveScene player\PlayerControls player\PlayerKeys player\TouchLayer src\app\VirtualJoystick) do (
+for %%f in (player\PlayerRun player\PlayerMenu player\ModelBook player\PagePainter player\LiveScene player\ModernFlight player\PlayerControls player\PlayerKeys player\TouchLayer src\app\VirtualJoystick) do (
     call :compile %%f || exit /b 1
 )
 set LIST=%WORK%\shared.rsp

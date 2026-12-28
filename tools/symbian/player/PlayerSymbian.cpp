@@ -95,6 +95,8 @@ struct Shared
     const reborn::player::PagePicture* pagePicture = nullptr;
     TAny* pageScene = nullptr; // drawn under it
     TAny* sceneOver = nullptr; // a scene whose drawing is to be given back, in place of a page
+    TAny* flown = nullptr;     // a flight's picture in the modern look, in place of a page
+    TAny* flownOver = nullptr; // a flight whose drawing is to be given back
     TAny* painter = nullptr;   // the pages' painter's memory, in the same heap
     TBool pageDrawn = EFalse;
     RSemaphore pageDone;
@@ -288,9 +290,10 @@ void ScreenUnlock(void* context)
     static_cast<Flight*>(context)->shared->lock.Signal();
 }
 
-// A page, or a scene over, given to the window's thread: this one waits until it is done with it.
+// A page or a flight's picture, or a scene or a flight over, given to the window's thread: this one waits until it is
+// done with it.
 bool Ask(Flight& flight, const void* shapes, unsigned count, const reborn::player::PagePicture* picture, TAny* scene,
-         TAny* sceneOver)
+         TAny* sceneOver, TAny* flown = nullptr, TAny* flownOver = nullptr)
 {
     Shared& shared = *flight.shared;
     shared.lock.Wait();
@@ -302,6 +305,8 @@ bool Ask(Flight& flight, const void* shapes, unsigned count, const reborn::playe
         shared.pagePicture = picture;
         shared.pageScene = scene;
         shared.sceneOver = sceneOver;
+        shared.flown = flown;
+        shared.flownOver = flownOver;
         shared.pageDrawn = EFalse;
         shared.fresh = ETrue;
         if (shared.waiting != nullptr)
@@ -320,6 +325,8 @@ bool Ask(Flight& flight, const void* shapes, unsigned count, const reborn::playe
     shared.lock.Wait();
     shared.page = nullptr;
     shared.sceneOver = nullptr;
+    shared.flown = nullptr;
+    shared.flownOver = nullptr;
     const TBool drawn = shared.pageDrawn && !shared.stop;
     shared.lock.Signal();
     return drawn;
@@ -334,6 +341,16 @@ bool ScreenPage(void* context, const void* shapes, unsigned count, const reborn:
         flight.shared->painter = User::Alloc(static_cast<TInt>(reborn::player::pagePainterBytes()));
     }
     return Ask(flight, shapes, count, picture, scene, nullptr);
+}
+
+bool ScreenFlight(void* context, void* flown)
+{
+    return Ask(*static_cast<Flight*>(context), nullptr, 0, nullptr, nullptr, nullptr, flown);
+}
+
+void ScreenFlightDrawn(void* context, void* flown)
+{
+    Ask(*static_cast<Flight*>(context), nullptr, 0, nullptr, nullptr, nullptr, nullptr, flown);
 }
 
 unsigned ScreenDayMs(void*)
@@ -572,7 +589,8 @@ TInt PlayFlights(Flight& flight)
         &ScreenSleep,      &ScreenHands,      &ScreenInput,       reinterpret_cast<unsigned*>(shared.layer),
         &ScreenLock,       &ScreenUnlock,     &ScreenPage,        &ScreenKeep,
         &ScreenFlightOver, kUserFolder,       HasLetters(flight), &ScreenDayMs,
-        &ScreenSceneBegin, &ScreenSceneReady, &ScreenSceneEnd};
+        &ScreenSceneBegin, &ScreenSceneReady, &ScreenSceneEnd,    &ScreenFlight,
+        &ScreenFlightDrawn};
     RBuf8 line;
     const TBool named = !MenuOrdered() && PlayerLine(flight, line);
     const TBool asked = named && line.Left(KMenuWord().Length()) == KMenuWord;
@@ -841,14 +859,25 @@ public:
         shared_.lock.Wait();
         const void* const page = again ? nullptr : shared_.page;
         TAny* const sceneOver = again ? nullptr : shared_.sceneOver;
+        TAny* const flown = again ? nullptr : shared_.flown;
+        TAny* const flownOver = again ? nullptr : shared_.flownOver;
         shared_.lock.Signal();
-        if (sceneOver != nullptr)
+        if (sceneOver != nullptr || flownOver != nullptr)
         {
-            if (gl_.Ready())
+            if (gl_.Ready() && sceneOver != nullptr)
             {
                 reborn::player::endScene(sceneOver);
             }
+            if (gl_.Ready() && flownOver != nullptr)
+            {
+                reborn::player::endFlight(flownOver);
+            }
             PageDone(ETrue);
+            return;
+        }
+        if (flown != nullptr)
+        {
+            DrawFlight(flown);
             return;
         }
         if (page != nullptr || (again && pageShown_))
@@ -974,6 +1003,38 @@ private:
         }
     }
 
+    // A flight's picture in the modern look: its thread goes on once the chip has its orders, while it is shown.
+    void DrawFlight(TAny* flown)
+    {
+        const char* failed = "no graphics chip";
+        const TBool drawn = gl_.Ready() && !chipLost_ && gl_.DrawFlight(flown, failed);
+        if (!drawn && failed[0] != '\0')
+        {
+            FlightFailed(failed);
+        }
+        PageDone(drawn);
+        if (!drawn)
+        {
+            return;
+        }
+        pageShown_ = gl_.ShowFlight(turn_);
+        chipLost_ = !pageShown_;
+        if (chipLost_)
+        {
+            FlightFailed("the chip lost the window");
+            return;
+        }
+        Shown();
+    }
+
+    void FlightFailed(const char* why)
+    {
+        TBuf8<256> line;
+        line.Append(_L8("player.error=the flight cannot be drawn: "));
+        line.Append(TPtrC8(reinterpret_cast<const TUint8*>(why)).Left(200));
+        UiLine(shared_, line);
+    }
+
     // The picture's data to the chip (under the lock: the flight thread may be copying the next), then drawn there.
     // EFalse only when the chip failed.
     TBool DrawByChip()
@@ -1052,7 +1113,8 @@ private:
     CFbsBitmap* bitmap_ = nullptr;
     reborn::player::Turn turn_ = reborn::player::Turn::None;
     TInt shown_ = 0;
-    TBool pageShown_ = EFalse; // the menu's page is on the screen
+    TBool pageShown_ = EFalse; // the menu's page, or a flight in the modern look, is on the screen
+    TBool chipLost_ = EFalse;
     TBool refusedLogged_ = EFalse;
     TBool noControlsLogged_ = EFalse;
 };

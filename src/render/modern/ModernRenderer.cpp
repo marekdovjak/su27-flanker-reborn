@@ -152,12 +152,12 @@ bool ModernRenderer::create(const Functions& functions, char* log, size_t logSiz
     starProgram_ =
         mirrorProgram_ == 0 ? 0 : makeProgram(f, kStarVertex, kStarFragment, kStarAttributes, 2, log, logSize);
     if (backdropProgram_ == 0 || sunProgram_ == 0 || mirrorProgram_ == 0 || starProgram_ == 0 ||
-        (parts == Parts::All && !overlay_.create(f, log, logSize, overlaySettings_)))
+        (parts != Parts::SmoothWorld && !overlay_.create(f, log, logSize, overlaySettings_)))
     {
         destroy();
         return false;
     }
-    const char* const defines = parts == Parts::SmoothWorld ? kSmoothAlone : "";
+    const char* const defines = parts == Parts::All ? "" : kSmoothAlone;
     if (!ground_.create(f, log, logSize, defines) || !painter_.create(f, log, logSize, defines))
     {
         destroy();

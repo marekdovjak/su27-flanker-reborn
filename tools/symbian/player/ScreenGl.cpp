@@ -12,6 +12,7 @@ const GLsizei kLayerWide = 640;
 const GLsizei kLayerHigh = 360;
 const GLsizei kTile = 40;
 const TInt kAcross = kLayerWide / kTile;
+const TUint kChipEvery = 64; // the flight's pictures of which one waits for the chip, to measure its work
 __ASSERT_COMPILE(kLayerTileRows == kLayerHigh / kTile && kAcross == 16);
 __ASSERT_COMPILE(kLayerPixels == static_cast<unsigned>(kLayerWide * kLayerHigh));
 
@@ -246,8 +247,13 @@ void ScreenGl::OwnState()
     }
 }
 
-TBool ScreenGl::OpenPage(TAny* memory, const char*& failed)
+// The texture of the landscape screen's size that a page is drawn into and what shows it, once.
+TBool ScreenGl::OpenTarget(const char*& failed)
 {
+    if (page_ != 0)
+    {
+        return ETrue;
+    }
     failed = "the page's shader failed";
     pageProgram_ = Program(kPage);
     if (pageProgram_ == 0)
@@ -263,7 +269,12 @@ TBool ScreenGl::OpenPage(TAny* memory, const char*& failed)
     Texture(page_, GL_TEXTURE3);
     const TBool whole = MakeTarget(page_);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    if (!whole)
+    return whole;
+}
+
+TBool ScreenGl::OpenPage(TAny* memory, const char*& failed)
+{
+    if (!OpenTarget(failed))
     {
         return EFalse;
     }
@@ -403,6 +414,7 @@ TBool ScreenGl::DrawPage(TAny* memory, const void* shapes, unsigned count, const
     // A scene that cannot be drawn says so itself; the page is drawn all the same.
     const TBool sceneUnder = scene != nullptr && DrawScene(scene);
     glBindFramebuffer(GL_FRAMEBUFFER, pageTarget_);
+    onScreen_ = page_;
     if (sceneUnder)
     {
         OwnState();
@@ -437,15 +449,63 @@ TBool ScreenGl::DrawPage(TAny* memory, const void* shapes, unsigned count, const
     return error == GL_NO_ERROR;
 }
 
+TBool ScreenGl::DrawFlight(TAny* flight, const char*& failed)
+{
+    if (!OpenTarget(failed))
+    {
+        return EFalse;
+    }
+    sceneDrawn_ = nullptr;
+    failed = "no picture for the flight";
+    if (sceneTarget_ == 0 && !MakeScene())
+    {
+        return EFalse;
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, sceneTarget_);
+    failed = "";
+    const TBool drawn = drawFlight(flight, &Microseconds, depthBits_, stencilBits_, flightShown_);
+    onScreen_ = scene_;
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    OwnState();
+    // Asked for at the first pictures and at those the chip is waited for at: each time is a wait of its own.
+    const TBool asked = flightPictures_ < 8 || flightPictures_ % kChipEvery == 0;
+    const GLenum error = asked ? glGetError() : GL_NO_ERROR;
+    if (error != GL_NO_ERROR)
+    {
+        failed = error == GL_OUT_OF_MEMORY ? "OpenGL ES 2.0 has no memory" : "OpenGL ES 2.0 failed";
+    }
+    return drawn && error == GL_NO_ERROR;
+}
+
+TBool ScreenGl::ShowFlight(Turn turn)
+{
+    flightShown_ = FlightShown();
+    unsigned long long from = Microseconds();
+    if (++flightPictures_ % kChipEvery == 0)
+    {
+        glFinish();
+        const unsigned long long drawn = Microseconds();
+        flightShown_.chipUs = static_cast<unsigned>(drawn - from);
+        from = drawn;
+    }
+    const TBool shown = ShowPage(turn);
+    flightShown_.shownUs = static_cast<unsigned>(Microseconds() - from);
+    return shown;
+}
+
 TBool ScreenGl::ShowPage(Turn turn)
 {
     const GLfloat wide = static_cast<GLfloat>(turn == Turn::None ? width_ : height_);
     const GLfloat high = static_cast<GLfloat>(turn == Turn::None ? height_ : width_);
     glViewport(0, 0, width_, height_);
     glClear(GL_COLOR_BUFFER_BIT);
+    glActiveTexture(GL_TEXTURE3);
+    glBindTexture(GL_TEXTURE_2D, onScreen_);
     glUseProgram(pageProgram_);
     // What was drawn has its first row at the top, which is the texture's last.
     Rectangle(turn, static_cast<GLfloat>(kScreenWidth) / wide, static_cast<GLfloat>(kScreenHeight) / high, ETrue);
+    glBindTexture(GL_TEXTURE_2D, page_);
+    glActiveTexture(GL_TEXTURE0);
     return eglSwapBuffers(display_, surface_) == EGL_TRUE;
 }
 

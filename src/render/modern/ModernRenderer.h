@@ -80,12 +80,12 @@ public:
     ModernRenderer(const ModernRenderer&) = delete;
     ModernRenderer& operator=(const ModernRenderer&) = delete;
 
-    // What it draws: all, or the world alone in the smooth look (the menu's scene on a phone), whose programs a small
-    // graphics chip takes: no overlay (its program for the cockpit's pictures is the largest) and the shaders without
-    // the flat look's part.
+    // What it draws: all, or the smooth look alone (a flight on a phone), whose programs a small graphics chip takes:
+    // the shaders without the flat look's part; or that look's world without the overlay (the menu's scene there).
     enum class Parts : uint8_t
     {
         All,
+        Smooth,
         SmoothWorld
     };
     // In the current context; false when its programs cannot be made (the driver's log in `log`).

@@ -1,11 +1,12 @@
 // The player's portable part (.claude/docs/player.md): the flight of the player's file or the menu's loaded, a mission
 // flown by hand (PlayerControls) or a flight only shown, its frames run at the original's pace by the wall clock (sim's
-// FlightRun::windowFrame and FrameClock, as reborn's window runs them), every picture drawn by render/classic's
-// FlightPictures and handed to the Symbian part, the pace logged. Built as the portable libraries are (allow-list
-// headers).
+// FlightRun::windowFrame and FrameClock, as reborn's window runs them), every picture drawn in the modern look by the
+// graphics chip (ModernFlight) or as classic flat by render/classic's FlightPictures, and handed to the Symbian part,
+// the pace logged. Built as the portable libraries are (allow-list headers).
 #include "PlayerBridge.h"
 
 #include "FlightIo.h"
+#include "ModernFlight.h"
 #include "PlayerControls.h"
 #include "PlayerFlight.h"
 #include "TouchLayer.h"
@@ -35,6 +36,7 @@ using bridge::log;
 using bridge::Path;
 
 constexpr uint32_t kPaceLogMs = 5000; // a pace line every 5 s of the wall clock
+constexpr uint32_t kMakeMs = 6000;    // the most the first picture waits for its models and ground
 
 // The words of the player's own, taken out of the line before the flight's arguments are read.
 struct PlayerWords
@@ -42,6 +44,7 @@ struct PlayerWords
     bool stepsPacing = false; // --pacing steps
     bool hold = false;        // --hold <step>
     uint32_t holdStep = 0;
+    bool modern = false; // --renderer modern
 };
 
 bool readNumber(std::string_view text, uint32_t& value)
@@ -92,17 +95,74 @@ void logWork(Io& io, uint32_t ms, uint32_t pictures)
     log(io, line.view());
 }
 
+// A time a picture in tenths of a ms, `us` over so many.
+void addTenths(Path& line, std::string_view what, uint64_t us, uint32_t pictures)
+{
+    const uint32_t tenths = pictures == 0 ? 0 : static_cast<uint32_t>((us / 100 + pictures / 2) / pictures);
+    line.add(what).number(tenths / 10).add(".").number(tenths % 10);
+}
+
+// The modern pictures' times since the last line, in ms a picture: the processor giving the chip its orders and where
+// that goes, the picture shown, and the chip's own work.
+void logModern(Io& io, ModernFlight& flight)
+{
+    const ModernFlight::Times t = flight.takeTimes();
+    if (t.pictures == 0)
+    {
+        return;
+    }
+    Path line;
+    addTenths(line, "player.orders=", t.orders, t.pictures);
+    addTenths(line, " ms a picture (the longest ", t.longest, 1);
+    addTenths(line, "): the ground ", t.ground, t.pictures);
+    addTenths(line, ", the objects ", t.objects, t.pictures);
+    addTenths(line, ", the passes ", t.passes, t.pictures);
+    addTenths(line, ", the 2D ", t.overlay, t.pictures);
+    addTenths(line, ", the controls ", t.controls, t.pictures);
+    log(io, line.view());
+    Path chip;
+    addTenths(chip, "player.chip=", t.chip, t.waited);
+    addTenths(chip, " ms a picture, shown in ", t.shown, t.pictures);
+    log(io, chip.view());
+    Path holds;
+    holds.add("player.picture=");
+    flight.describe(holds);
+    log(io, holds.view());
+}
+
+// The player's settings of the modern picture: the phone's own, over them those of the player's file.
+data::ProgramSettings modernSettings(Io& io, const Screen& screen)
+{
+    data::ProgramSettings settings = phoneSettings();
+    Path path;
+    path.add(screen.userFolder != nullptr ? screen.userFolder : "").add(data::kProgramSettingsName);
+    const unsigned char* bytes = nullptr;
+    unsigned size = 0;
+    if (io.readFile(io.context, path.text.data(), static_cast<unsigned>(path.length), &bytes, &size))
+    {
+        std::array<data::ProgramSettingsProblem, 1> problems{};
+        data::readProgramSettings(std::string_view(reinterpret_cast<const char*>(bytes), size), settings, problems);
+    }
+    return settings;
+}
+
 class Player
 {
 public:
-    Player(Io& io, Screen& screen, render::classic::FlightPictures& pictures)
-        : io_(io), screen_(screen), pictures_(pictures)
+    // `modern`: what draws the pictures, null for classic flat's.
+    Player(Io& io, Screen& screen, render::classic::FlightPictures& pictures, ModernFlight* modern)
+        : io_(io), screen_(screen), pictures_(pictures), modern_(modern)
     {
     }
 
-    // The controls drawn over the pictures from now on, into the screen's layer.
+    // The controls drawn over the pictures from now on: by the graphics chip, or into the screen's layer.
     bool drawControls(PlayerControls& controls, TouchLayer& layer)
     {
+        if (modern_ != nullptr)
+        {
+            controls_ = &controls;
+            return true;
+        }
         if (screen_.layer == nullptr)
         {
             return false;
@@ -113,12 +173,24 @@ public:
         return true;
     }
 
-    // The latest picture to the screen when it was drawn.
-    void show()
+    // The latest picture to the screen when it was drawn; in the modern look `lateMs` after its step's moment, at the
+    // clock's `at`. False: it cannot be drawn.
+    bool show(uint32_t lateMs, uint32_t at)
     {
+        if (modern_ != nullptr)
+        {
+            // The controls at every other picture, as below.
+            if (controls_ != nullptr && shown_ % 2 == 0)
+            {
+                modern_->setControls(controls_->shapes());
+            }
+            modern_->take(static_cast<int64_t>(lateMs) * 1000, static_cast<uint64_t>(at) * 1000);
+            ++shown_;
+            return screen_.flight(screen_.context, modern_);
+        }
         if (!pictures_.latestDrawn())
         {
-            return;
+            return true;
         }
         const data::FramePalette& palette = pictures_.palette();
         std::array<unsigned char, 768> colours{};
@@ -144,6 +216,26 @@ public:
         screen_.show(screen_.context, pictures_.frame().data(), colours.data(), pictures_.step(),
                      layer_ != nullptr ? layer_->used().data() : nullptr, layer_ != nullptr ? drawn.data() : nullptr);
         ++shown_;
+        return true;
+    }
+
+    // The modern picture drawn again, the flight standing, until its models and the ground near the camera are made: a
+    // part of them a picture, so that nothing of it is missing when the flight goes on. False as show.
+    bool make(uint32_t from)
+    {
+        while (modern_ != nullptr && !modern_->whole() && now() - from < kMakeMs)
+        {
+            if (!screen_.flight(screen_.context, modern_))
+            {
+                return false;
+            }
+            ++made_;
+        }
+        return true;
+    }
+    uint32_t made() const
+    {
+        return made_;
     }
 
     uint32_t now()
@@ -159,6 +251,10 @@ public:
         {
             logPace(io_, "player.pace=", ms, steps, shown_);
             logWork(io_, work_, shown_ - workFrom_);
+            if (modern_ != nullptr)
+            {
+                logModern(io_, *modern_);
+            }
             nextLog_ = ms + kPaceLogMs;
         }
     }
@@ -185,9 +281,11 @@ private:
     Io& io_;
     Screen& screen_;
     render::classic::FlightPictures& pictures_;
+    ModernFlight* modern_ = nullptr;
     PlayerControls* controls_ = nullptr;
     TouchLayer* layer_ = nullptr;
     uint32_t shown_ = 0;
+    uint32_t made_ = 0; // the pictures drawn only to make their models and ground
     uint32_t work_ = 0; // ms
     uint32_t workFrom_ = 0;
     uint32_t nextLog_ = kPaceLogMs;
@@ -345,6 +443,15 @@ Ending playFlight(bridge::Io& io, Screen& screen, const char* text, unsigned len
             return Ending::Failed;
         }
     }
+    if (line.take("--renderer", value))
+    {
+        if (value != "modern" && value != "classic")
+        {
+            log(io, "--renderer takes modern or classic");
+            return Ending::Failed;
+        }
+        words.modern = value == "modern";
+    }
     // A mission without a script is flown by hand; a track, a scripted flight and the steps' pacing are only shown.
     asked.flown = line.has("--mission") && !line.has("--controls-from") && !line.has("--keys") &&
                   !line.has("--joystick") && !words.stepsPacing;
@@ -483,9 +590,14 @@ Ending run(Io& io, Screen& screen, const Asked& asked)
         setup.notes = asked.order->notes;
     }
 
+    // The modern look takes the 2D list in the original's 640 x 480 and draws it itself; classic flat's picture is
+    // then made only of the map and the clock.
+    const bool modern = words.modern && screen.flight != nullptr;
+    log(io,
+        modern ? "player.look=modern, drawn by the graphics chip" : "player.look=classic flat, drawn by the processor");
     using Pictures = render::classic::FlightPictures;
-    Pictures pictures(files, host, Pictures::PictureSize::Small);
-    pictures.drawEveryPicture(true);
+    Pictures pictures(files, host, modern ? Pictures::PictureSize::Full : Pictures::PictureSize::Small);
+    pictures.drawEveryPicture(!modern);
     pictures.keepForFrames(false);
     setup.pictures = &pictures;
     sim::FlightRun run(files, setup, host);
@@ -498,7 +610,19 @@ Ending run(Io& io, Screen& screen, const Asked& asked)
         run.finish();
         return Ending::Failed;
     }
-    Player player(io, screen, pictures);
+    ModernFlight* drawing = nullptr;
+    if (modern)
+    {
+        const std::span<uint8_t> memory = host.memory(sizeof(ModernFlight));
+        if (memory.empty())
+        {
+            log(io, "No memory for the modern look");
+            run.finish();
+            return Ending::Failed;
+        }
+        drawing = new (memory.data()) ModernFlight(pictures, host, modernSettings(io, screen), words.stepsPacing);
+    }
+    Player player(io, screen, pictures, drawing);
     if (touched)
     {
         log(io, !player.drawControls(*hands, *layer) ? "player.controls=not drawn"
@@ -542,6 +666,9 @@ Ending run(Io& io, Screen& screen, const Asked& asked)
         bool flying = false;
         uint32_t wait = 0;
         const uint32_t workFrom = player.now();
+        // How long after its moment the frame begins (a moment long past is no moment of this frame's).
+        const uint32_t late = workFrom - clock.nextDueMs;
+        const uint32_t lateMs = clock.nextDueMs == 0 || late > 1000 ? 0 : late;
         if (words.stepsPacing)
         {
             flying = run.headlessFrame();
@@ -556,10 +683,44 @@ Ending run(Io& io, Screen& screen, const Asked& asked)
             // and left only after many early ones, let the phones sleep half of their time (player.md "The pace").
             clock.setLevel(0);
             flying = run.windowFrame(player.now());
-            wait = clock.present(player.now());
+            wait = modern ? 0 : clock.present(player.now());
         }
-        player.show();
+        bool drawn = player.show(lateMs, workFrom);
+        if (modern && !words.stepsPacing)
+        {
+            wait = clock.present(player.now()); // the picture given, as the window's loop does
+        }
         player.worked(workFrom);
+        if (frame == 0 && drawn)
+        {
+            const uint32_t from = player.now();
+            drawn = player.make(from);
+            if (player.made() > 0)
+            {
+                Path made;
+                made.add("player.made=")
+                    .number(player.now() - from)
+                    .add(" ms, ")
+                    .number(player.made())
+                    .add(" pictures: ");
+                drawing->describe(made);
+                log(io, made.view());
+            }
+        }
+        if (!drawn)
+        {
+            if (!screen.stopping(screen.context))
+            {
+                Path why;
+                why.add("The flight cannot be drawn: ");
+                why.add(drawing->error().empty() ? std::string_view("the graphics chip failed") : drawing->error());
+                log(io, why.view());
+                ending = Ending::Failed;
+                break;
+            }
+            ending = Ending::Stopped;
+            break;
+        }
         if (frame == 0)
         {
             if (asked.news != nullptr)
@@ -597,10 +758,11 @@ Ending run(Io& io, Screen& screen, const Asked& asked)
             break;
         }
         // (The first picture comes before the first step: it has no step's number.)
-        if (words.hold && run.stepsDone() > 0 && pictures.latestDrawn() && pictures.step() >= words.holdStep)
+        const uint32_t step = modern ? pictures.snapshot().step : pictures.step();
+        if (words.hold && run.stepsDone() > 0 && (modern || pictures.latestDrawn()) && step >= words.holdStep)
         {
             Path held;
-            held.add("player.held_step=").number(pictures.step());
+            held.add("player.held_step=").number(step);
             log(io, held.view());
             ending = Ending::Held;
             break;
@@ -633,6 +795,11 @@ Ending run(Io& io, Screen& screen, const Asked& asked)
         }
     }
     logPace(io, "player.played=", player.now() - measuredFrom, run.stepsDone() - stepsBefore, player.shown());
+    if (drawing != nullptr)
+    {
+        logModern(io, *drawing);
+        screen.flightDrawn(screen.context, drawing);
+    }
     if (touched)
     {
         Path input;
