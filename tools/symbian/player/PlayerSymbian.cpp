@@ -388,6 +388,19 @@ TBool PlayerLine(Flight& flight, RBuf8& line)
     return EFalse;
 }
 
+// Whether the program was started with -menu on its command line (the checks', through CODA: the phone's player.txt
+// stays as it is).
+TBool MenuOrdered()
+{
+    TBuf<16> words;
+    if (User::CommandLineLength() <= words.MaxLength())
+    {
+        User::CommandLine(words);
+        words.TrimAll();
+    }
+    return words == _L("-menu");
+}
+
 // The first track of the game by its name.
 TBool FirstTrack(Flight& flight, RBuf8& line)
 {
@@ -417,7 +430,7 @@ TInt PlayFlights(Flight& flight)
         &ScreenLock,       &ScreenUnlock, &ScreenPage,       &ScreenKeep,
         &ScreenFlightOver, kUserFolder,   HasLetters(flight)};
     RBuf8 line;
-    const TBool named = PlayerLine(flight, line);
+    const TBool named = !MenuOrdered() && PlayerLine(flight, line);
     const TBool asked = named && line.Left(KMenuWord().Length()) == KMenuWord;
     if (!named || asked)
     {

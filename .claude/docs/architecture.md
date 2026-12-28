@@ -540,7 +540,10 @@ breakpoints, from the console; Carbide is not needed.
 - **What runs** (E7 firmware, A and B): the probe, every must-match value equal to the PC and the phones, and the
   timer (deadlines 5.000 s); its division-by-zero panics come without the category. The budget program, the same
   checksums; it reports 2.5 to 3 us per body and 256 MB of RAM, all free, and gives a thread 4 MB and 16 MB stacks
-  (the phones refuse them), so the emulator's budgets are not the phones'. The crash test: `RDebug` lines in the
+  (the phones refuse them), so the emulator's budgets are not the phones'. **It does not notice a stack that is too
+  small**: a function with a 128 KB array on a 64 KB stack runs there and ends the program on every phone
+  (2026-12-28). Clang's `-Wframe-larger-than=8000` over the program's sources finds such functions; `x = {}` of a big
+  array is one (the empty array is made on the stack first). The crash test: `RDebug` lines in the
   log (`Emulated.Stdout`), panics with category and reason, a data abort as KERN-EXEC 3 with the registers.
 - **The window test** first died reading address 0 after its first EGL calls: it formatted `eglQueryString`'s
   null with `%s` (the phones give strings; the specification allows null), so EGL and GL strings now go through

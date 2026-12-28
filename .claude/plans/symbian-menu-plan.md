@@ -14,7 +14,9 @@ _Last updated: 2026-12-28_
   `run-menu.sh` in EKA2L1 passes (ten flights, the trace the PC's). `player.md` "The menu". The first page's picture was
   sent to Marek.
 - Step 5 done (2026-12-28): the settings of classic flat and the recording, the encyclopedia with its models drawn by
-  classic flat. `player.md` "The menu". Left of part 1: step 6, by hand on the phones.
+  classic flat. `player.md` "The menu".
+- Step 6 (2026-12-28): the menu starts on the E7, the 808 and the X7 (a stack too small fixed, `player.md` "How it
+  runs"). Left: Marek's own try by hand.
 - Before it: the player shows 32 pictures a second on the E7 and the 808 and about 30 on the X7
   (`verification.md` "Performance"), its picture by the graphics chip (`tools/symbian/player/ScreenGl.cpp`).
 

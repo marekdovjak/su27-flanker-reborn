@@ -60,8 +60,9 @@ the window server's ways and the budgets (`architecture.md` "A window with EGL a
 The first line of `E:\Data\Su27FlankerReborn\player.txt` that is not empty (`#` starts a comment), the file next to the
 game folder `Game\` (`architecture.md` "Data"), says what the program begins with. **Without the file, or without a line
 in it: the menu.** A line that begins with `-menu` is the menu too, with a word for the checks: `-trace <file>`, the
-trace of the first mission flown. When the menu cannot be shown (no OpenGL ES 2.0, no memory) the first track of
-`Game\MISSION\` by name is played (on the CD `AEROS_D.TRK`).
+trace of the first mission flown. The program started with `-menu` on its command line (`coda.py ... run
+reborn_player_clang.exe -menu`) shows the menu whatever the file says. When the menu cannot be shown (no OpenGL ES 2.0,
+no memory) the first track of `Game\MISSION\` by name is played (on the CD `AEROS_D.TRK`).
 
 Any other line is a flight that begins at once and ends the program with it. It is either a track's file name, played as
 `--play <name>`, or a flight's command line as the headless program takes it (`sim.md` "A flight run headless":
@@ -170,7 +171,9 @@ point).
   palette, its step) into the shared slot under a mutex, completing the main thread's request. The main thread owns the
   window and waits for the window server's events, the next picture and the flight thread's end at once; a picture
   is drawn from the slot as soon as it comes, the latest one only. The main thread runs a little above the flight's
-  (`EPriorityMore`): its work is short, and a picture ready is shown at once.
+  (`EPriorityMore`): its work is short, and a picture ready is shown at once. The menu runs in the main thread, whose
+  stack is 64 KB: no function of `menu`, `ui` or `render/ui` keeps a large array on it (the emulator does not notice,
+  `architecture.md` "EKA2L1").
 - **The picture**: classic flat draws its 640 x 480 frame by the processor; the screen has 360 rows, so it is made
   480 x 360 (`render-classic.md` "The picture on a small screen") and given to the graphics chip as a texture of
   indices (`ScreenGl`). The chip looks the colours up in the palette's texture, puts the picture in the middle pixel
@@ -257,7 +260,7 @@ draws 32 pictures a second. Not tried: the E7's keyboard, the gun on the phone, 
 a briefing, a recording watched and ended, `T_FREEF.MIS` flown ten times one after another, each ended by its menu, the
 debriefing, the first page, QUIT. It fails unless every flight ended so, the tenth left no more memory in use than the
 first, the first flight's trace is the PC's of the same controls and the program ended by QUIT. The pages' captures stay in
-`build/player/emulator/<tag>/menu/`. **Verified** 2026-12-28 with B's build.
+`build/player/emulator/<tag>/menu/`. **Verified** 2026-12-28 with both builds.
 
 ### The tests
 

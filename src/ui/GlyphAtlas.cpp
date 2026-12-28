@@ -38,7 +38,10 @@ void GlyphAtlas::clear()
     {
         pixel = 0;
     }
-    entries_ = {};
+    for (Entry& entry : entries_) // one by one: a whole empty array would lie on the stack, too small for it on a phone
+    {
+        entry = Entry{};
+    }
     used_ = 0;
     shelfX_ = 0;
     shelfY_ = 0;
