@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
 # A mission flown in the player in EKA2L1 by a script's finger, then the same flight on the PC (player.md "Checking
 # it"), in WSL or on Linux:
-#   run-flight.sh TAG
-# TAG gcc14 or clang (build/symbian/reborn_player_TAG.sisx). T_FTOFF.MIS from the runway: the throttle pushed to the
+#   run-flight.sh TAG [modern|classic]
+# TAG gcc14 or clang (build/symbian/reborn_player_TAG.sisx); the look flown in (default modern). T_FTOFF.MIS from the runway: the throttle pushed to the
 # afterburner, the stick pulled, the gear up, the outside view and back, the close combat, the gun fired, the menu's
 # END FLIGHT; the screen captured on the way. The flight's trace (its head and its steps joined) replayed by reborn-headless from its
 # controls and compared by trace-diff (REBORN_HEADLESS, REBORN_TRACE_DIFF, else the Linux GCC build's).
-# Needs REBORN_GAME_DIR (the game folder). Results: build/player/emulator/<tag>/flight/. Ends with 1 unless the flight
+# Needs REBORN_GAME_DIR (the game folder). Results: build/player/emulator/<tag>/flight-<look>/. Ends with 1 unless the flight
 # ended by its menu and the PC's trace is the same at every step.
 set -euo pipefail
 repo="$(cd "$(dirname "$0")/../../.." && pwd)"
 tag=${1:?gcc14 or clang}
+look=${2:-modern}
 game="${REBORN_GAME_DIR:?the game folder}"
 tools="$HOME/reborn-build/linux-gcc/tools"
 headless="${REBORN_HEADLESS:-$tools/headless/reborn-headless}"
@@ -18,7 +19,7 @@ diff="${REBORN_TRACE_DIFF:-$tools/trace-diff/trace-diff}"
 [ -x "$headless" ] && [ -x "$diff" ] || { echo "no $headless or $diff" >&2; exit 2; }
 package="$repo/build/symbian/reborn_player_$tag.sisx"
 [ -f "$package" ] || { echo "no $package" >&2; exit 2; }
-out="$repo/build/player/emulator/$tag/flight"
+out="$repo/build/player/emulator/$tag/flight-$look"
 rm -rf "$out"
 mkdir -p "$out"
 
@@ -31,7 +32,8 @@ for file in FSIM.LBB SHPLIB.LBB MAP.LBB MAP0.LBB FS.LBB SW00.IMG SW01.IMG SW02.I
     [ -f "$game/$file" ] && cp "$game/$file" "$base/Game/"
 done
 cp "$game/MISSION/T_FTOFF.MIS" "$base/Game/MISSION/"
-printf '%s\n' '--mission T_FTOFF.MIS --seed 1234 --split 0 --trace E:\Data\Su27FlankerReborn\User\live.trace' > "$base/player.txt"
+printf '%s\n' "--mission T_FTOFF.MIS --renderer $look --seed 1234 --split 0" \
+    '--trace E:\Data\Su27FlankerReborn\User\live.trace' | tr '\n' ' ' > "$base/player.txt"
 
 # The picture's places (640 x 360, landscape) on the emulator's screen (360 x 640: the picture turned clockwise).
 script=""
@@ -85,7 +87,7 @@ REBORN_EMU_PUT_E="$stage" REBORN_EMU_GET_E="Data/Su27FlankerReborn/User" \
     status=1
 report="$out/reborn-player-$tag.txt"
 [ -f "$report" ] || { echo "$tag flight: no log" >&2; exit 1; }
-grep -E '^player\.(flight|screen|controls|first_picture|played|input|trace|flight_end|exit|error|thread)=' "$report" |
+grep -E '^player\.(flight|look|screen|controls|made|first_picture|played|orders|chip|picture|input|trace|flight_end|drawn_with|exit|error|thread)=' "$report" |
     sed "s/^/$tag flight: /" || true
 [ "$(cat "$out/key.txt" 2>/dev/null)" = ended ] || { echo "$tag flight: not ended by its menu" >&2; status=1; }
 [ "$(cat "$out/gestures.txt" 2>/dev/null)" = "all made" ] || { echo "$tag flight: not every gesture made" >&2; status=1; }

@@ -6,6 +6,7 @@
 #include "PlayerBridge.h"
 
 #include "data/FlightNotes.h"
+#include "data/ProgramSettings.h"
 #include "sim/HeadlessFlight.h"
 
 #include <cstdint>
@@ -23,7 +24,9 @@ struct FlightOrder
     std::string_view record; // the mission flown written as a recording, its whole path; empty: not, and
                              // not beside a trace (the phone writes one file as the flight goes)
     sim::MirrorsUse mirrors = sim::MirrorsUse::Game;
-    bool sideColours = false;           // the sides' markings in colours
+    bool sideColours = false; // the sides' markings in colours
+    // What the modern picture draws (ground-distance to render-scale); null: classic flat's.
+    const data::ProgramSettings* modern = nullptr;
     data::FlightNotes* notes = nullptr; // what the debriefing's page needs beside the file
 };
 

@@ -6,6 +6,7 @@
 // the portable libraries are (allow-list headers).
 #include "LiveScene.h"
 #include "ModelBook.h"
+#include "ModernFlight.h"
 #include "PlayerBridge.h"
 #include "PlayerFlight.h"
 #include "PlayerKeys.h"
@@ -173,7 +174,11 @@ private:
 class MenuProgram
 {
 public:
-    MenuProgram(Io& io, Screen& screen) : io_(io), screen_(screen) {}
+    // `classic`: the flights in classic flat, drawn by the processor.
+    MenuProgram(Io& io, Screen& screen, bool classic)
+        : io_(io), screen_(screen), classic_(classic || screen.flight == nullptr)
+    {
+    }
 
     // The large parts taken; false without memory for them.
     bool open()
@@ -193,6 +198,7 @@ public:
         facts.settings.gameFolder = false;
         facts.settings.editor = false;
         facts.settings.modern = false;
+        facts.settings.smallChip = !classic_;
         facts.settings.sound = false;
         facts.settings.controls = false;
         facts.settings.network = false;
@@ -205,6 +211,7 @@ public:
         area.width = static_cast<float>(kScreenWidth);
         area.height = static_cast<float>(kScreenHeight);
         menu_.setArea(ui_, area);
+        menu_.settings().setDefaults(phoneSettings());
         readSettings();
         return true;
     }
@@ -1062,7 +1069,7 @@ private:
     std::string_view settingsText()
     {
         const Path path = whole(MissionPlace::Player, data::kProgramSettingsName);
-        const data::ProgramSettings usual;
+        const data::ProgramSettings usual = phoneSettings();
         std::span<const uint8_t> bytes;
         if (!bridge::readFile(io_, path.view(), bytes))
         {
@@ -1092,7 +1099,7 @@ private:
 
     void readSettings()
     {
-        data::ProgramSettings settings;
+        data::ProgramSettings settings = phoneSettings();
         std::array<data::ProgramSettingsProblem, 8> problems{};
         const size_t count = data::readProgramSettings(settingsText(), settings, problems);
         for (size_t i = 0; i < count && i < problems.size(); ++i)
@@ -1119,7 +1126,7 @@ private:
         {
             const std::span<char> made = text(all.size() * 4 + data::kMaxSettingLine);
             const size_t length =
-                data::setProgramSettingLine(all, menu_.settings().settings(), data::ProgramSettings{}, name, made);
+                data::setProgramSettingLine(all, menu_.settings().settings(), phoneSettings(), name, made);
             all = length == 0 ? all : std::string_view(made.data(), length);
         }
         if (!write(whole(MissionPlace::Player, data::kProgramSettingsName), all))
@@ -1187,6 +1194,7 @@ private:
                         : settings.mirrors == data::MirrorsSetting::Game ? sim::MirrorsUse::Game
                                                                          : sim::MirrorsUse::On;
         order.sideColours = settings.sideMarks == data::SideMarksSetting::Colours;
+        order.modern = classic_ ? nullptr : &settings;
         Path record;
         if (!track)
         {
@@ -1321,7 +1329,7 @@ private:
     bool sceneTried_ = false;
     uint8_t sceneTries_ = 0; // those before that did not come to their end
     float sceneIn_ = 0.0f;
-    uint32_t sceneMs_ = 0;   // the time of day it is loaded for
+    uint32_t sceneMs_ = 0;        // the time of day it is loaded for
     uint64_t sceneTimesFrom_ = 0; // when the times being taken began
     uint64_t touchedAt_ = 0;      // the last input
     bool sceneRests_ = false;
@@ -1333,7 +1341,8 @@ private:
     MissionPlace lastPlace_ = MissionPlace::Game;
     Words<menu::MissionEntry::kMaxPath> last_;
     Words<menu::MissionEntry::kMaxPath> recorded_; // the mission flown last as a recording, in the player's folder
-    std::string_view nextTrace_;                   // of the next mission flown
+    bool classic_ = false;
+    std::string_view nextTrace_; // of the next mission flown
     MenuAction action_;
     int finger_ = -1;                          // the pointer
     int second_ = -1;                          // with it on the encyclopedia's model
@@ -1359,16 +1368,21 @@ MenuEnding runMenu(bridge::Io& io, Screen& screen, const char* words, unsigned l
         return first;
     };
     std::string_view trace;
+    bool classic = false;
     for (std::string_view next = word(); !next.empty(); next = word())
     {
-        if (next != "-trace" || (trace = word()).empty())
+        const std::string_view value = word();
+        const bool look = next == "-renderer" && (value == "modern" || value == "classic");
+        if (!look && (next != "-trace" || value.empty()))
         {
-            bridge::log(io, "The menu takes -trace <file>");
+            bridge::log(io, "The menu takes -trace <file> and -renderer modern or classic");
             return MenuEnding::Failed;
         }
+        classic = look ? value == "classic" : classic;
+        trace = look ? trace : value;
     }
     void* const memory = screen.keep(screen.context, static_cast<unsigned>(sizeof(MenuProgram)));
-    MenuProgram* const program = memory == nullptr ? nullptr : new (memory) MenuProgram(io, screen);
+    MenuProgram* const program = memory == nullptr ? nullptr : new (memory) MenuProgram(io, screen, classic);
     if (program == nullptr || !program->open())
     {
         bridge::log(io, "No memory for the menu");

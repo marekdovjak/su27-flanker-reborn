@@ -25,6 +25,8 @@ constexpr std::array<std::string_view, 2> kClassicNames{"mirrors", "side-marks"}
 constexpr std::array<std::string_view, 8> kGraphicsNames{"ground-distance", "object-distance", "detail",
                                                          "antialiasing",    "render-scale",    "night-lights",
                                                          "detail-fade",     "frame-limit"};
+constexpr std::array<std::string_view, 6> kSmallChipNames{"ground-distance", "object-distance", "detail",
+                                                          "render-scale",    "night-lights",    "detail-fade"};
 constexpr std::array<std::string_view, 2> kSoundNames{"sound", "sound-volume"};
 constexpr std::array<std::string_view, 5> kControlsNames{"touch", "gamepad", "joystick", "joystick-invert",
                                                          "outside-mouse"};
@@ -160,7 +162,7 @@ bool SettingsPages::build(ui::Ui& ui, const SettingsFacts& facts, std::string_vi
     constexpr std::array<std::string_view, 5> kTabs{"PICTURE", "GRAPHICS", "SOUND", "CONTROLS", "GAME"};
     constexpr std::array<std::string_view, 5> kTabNames{"tab-picture", "tab-graphics", "tab-sound", "tab-controls",
                                                         "tab-game"};
-    const std::array<bool, 5> has{true, facts.modern, facts.sound, facts.controls, true};
+    const std::array<bool, 5> has{true, facts.modern || facts.smallChip, facts.sound, facts.controls, true};
     float down = 0.0f; // what the device has not has no tab and leaves no hole
     for (size_t i = 0; i < kTabs.size(); ++i)
     {
@@ -191,7 +193,7 @@ bool SettingsPages::build(ui::Ui& ui, const SettingsFacts& facts, std::string_vi
         facts.modern ? picture(ui, facts) : classicPicture(ui);
         break;
     case Tab::Graphics:
-        graphics(ui);
+        graphics(ui, facts);
         break;
     case Tab::Sound:
         sound(ui);
@@ -244,10 +246,15 @@ void SettingsPages::defaults(const SettingsFacts& facts)
         settings_.groundDistance = usual.groundDistance;
         settings_.objectDistance = usual.objectDistance;
         settings_.detail = usual.detail;
-        settings_.antialiasing = usual.antialiasing;
         settings_.nightLights = usual.nightLights;
         settings_.detailFade = usual.detailFade;
         settings_.renderScale = usual.renderScale;
+        if (facts.smallChip)
+        {
+            names = kSmallChipNames;
+            break;
+        }
+        settings_.antialiasing = usual.antialiasing;
         settings_.frameLimit = usual.frameLimit;
         names = kGraphicsNames;
         break;
@@ -354,7 +361,7 @@ void SettingsPages::classicPicture(ui::Ui& ui)
     }
 }
 
-void SettingsPages::graphics(ui::Ui& ui)
+void SettingsPages::graphics(ui::Ui& ui, const SettingsFacts& facts)
 {
     // Times the original's. What each costs: verification.md "Performance".
     constexpr std::array<uint32_t, 4> kGround{1, 4, 16, 64};
@@ -369,8 +376,11 @@ void SettingsPages::graphics(ui::Ui& ui)
            settings_.detail);
     constexpr std::array<uint32_t, 5> kSamples{0, 2, 4, 8, 16};
     constexpr std::array<std::string_view, 5> kEdges{"OFF", "2\u00D7", "4\u00D7", "8\u00D7", "16\u00D7"};
-    number(ui, "antialiasing", "Smooth edges", "no jagged lines; more: slower", kSamples, kEdges,
-           settings_.antialiasing);
+    if (!facts.smallChip)
+    {
+        number(ui, "antialiasing", "Smooth edges", "no jagged lines; more: slower", kSamples, kEdges,
+               settings_.antialiasing);
+    }
     constexpr float kLeastScale = static_cast<float>(data::ProgramSettings::kLeastRenderScale);
     const Box scale = closeRow(ui, "World's sharpness", "less: faster; the cockpit stays sharp");
     float share = (static_cast<float>(settings_.renderScale) - kLeastScale) / (100.0f - kLeastScale);
@@ -391,6 +401,10 @@ void SettingsPages::graphics(ui::Ui& ui)
                   settings_.detailFade))
     {
         changed("detail-fade");
+    }
+    if (facts.smallChip)
+    {
+        return;
     }
     // The right end is one step past the highest limit: none.
     constexpr float kRange = static_cast<float>(kMostLimit + 1 - kLeastLimit);

@@ -995,6 +995,10 @@ if(REBORN_BUILD_APP)
     COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --packed-depth)
   set_tests_properties(app-packed-depth-window PROPERTIES
     PASS_REGULAR_EXPRESSION "--packed-depth needs the modern pictures")
+  add_test(NAME app-small-overlay-window
+    COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --small-overlay)
+  set_tests_properties(app-small-overlay-window PROPERTIES
+    PASS_REGULAR_EXPRESSION "--small-overlay needs the modern pictures")
   add_test(NAME app-look-wrong COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --look shaded)
   set_tests_properties(app-look-wrong PROPERTIES PASS_REGULAR_EXPRESSION "--look takes smooth or flat: shaded")
   add_test(NAME app-look-headless

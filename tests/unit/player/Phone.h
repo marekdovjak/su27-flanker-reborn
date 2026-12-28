@@ -83,6 +83,9 @@ struct Phone
     bool allDrawnFirst = false;
     bool byHand = false;
     int locked = 0;
+    bool modern = false;     // the flights in the modern look: their pictures only counted, no graphics chip
+    size_t chipPictures = 0; // those
+    size_t chipFlights = 0;  // of so many flights given back
     // The live scene's thread: its work done at once, its memory in a phone of its own (null: no scene). The pages
     // drawn with it, the times it was begun, and whether one can be.
     std::unique_ptr<Phone> scene;
@@ -281,6 +284,16 @@ struct Phone
         };
         screen.sceneReady = [](void* c) { return of(c).scene != nullptr; };
         screen.sceneEnd = [](void* c, void*) { of(c).scene.reset(); };
+        if (modern)
+        {
+            screen.flight = [](void* c, void* flight)
+            {
+                ++of(c).chipPictures;
+                of(c).now += 20;
+                return flight != nullptr;
+            };
+            screen.flightDrawn = [](void* c, void*) { ++of(c).chipFlights; };
+        }
         return screen;
     }
 

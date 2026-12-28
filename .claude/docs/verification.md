@@ -1579,6 +1579,13 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
 
   About a tenth less: most of a picture is the world's geometry, which does not depend on the size. (The E7's first
   15 s are left out: the program had no focus until then, `player.md` "How it runs".)
+
+  **The modern look** (`player.md`), 2026-12-29, build B in EKA2L1 on the notebook, the PC's processor as the chip: only
+  the counts say something of a phone. `T_FTOFF.MIS` flown for a minute: 1956 pictures (32 a second), 16.0 steps a
+  second; a picture's orders 3.5 to 8.9 ms on average (the objects 0.4 to 5.7 of them, the ground about 0.5, the 2D 0.2
+  to 0.8, the controls 0.7 to 2.2), 58 to 138 draws. The most draws found: 215 in `PINPOINT.TRK`'s cockpit with the camera's
+  picture on the radar's screen, 282 to 374 with the head turned to three mirrors. The 808's driver takes about 0.1 ms a
+  draw (`player.md` "The live background"), so by estimate 6 to 14 ms of a picture's 31 there, 28 to 37 with the mirrors.
 - **M6a, measured** 2026-12-22 on the 808 (the E7 did not answer that night: to be measured, then M6a's gate's "the
   worst step on the E7" decided) by the headless program's `--time` (`run-flights.sh`), builds A and B. The reference
   flights to their gate steps (one run each; the slowest step, the average, in ms):

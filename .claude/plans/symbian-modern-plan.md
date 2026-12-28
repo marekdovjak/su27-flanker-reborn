@@ -5,10 +5,15 @@ by classic flat on its processor (Marek, 2026-12-28). What is still to do and ho
 goes into the docs (`player.md`, `render-modern.md`, `render-gl.md`), what is done gets one or two lines here.
 
 ## Status
-_Last updated: 2026-12-28_
+_Last updated: 2026-12-29_
 
 - The plan written. The menu's live scene (`symbian-menu-plan.md`, a session of its own) brings the modern renderer's
   smooth world on these phones; this plan starts from its commit.
+- 1 and 2 (2026-12-28): the world and all the 2D by the chip; in EKA2L1 the held pictures of seven recordings are the PC's
+  modern ones (`player.md` "The modern look", "Checking it"). The map's page stays classic flat's picture, as everywhere.
+- 3 to 5 (2026-12-29): the controls, the menu's flights, the phones' own page GRAPHICS, a picture's times in the log; the
+  modern look is the default, `--renderer classic` in `player.txt` the other.
+- Open: 6, the phones: how many pictures a second, whether their drivers take every program.
 
 ## What holds for all steps
 

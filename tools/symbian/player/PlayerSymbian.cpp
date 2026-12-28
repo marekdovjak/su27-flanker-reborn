@@ -870,7 +870,15 @@ public:
             }
             if (gl_.Ready() && flownOver != nullptr)
             {
+                TInt flown = 0;
+                TInt left = 0;
+                User::Heap().AllocSize(flown);
                 reborn::player::endFlight(flownOver);
+                User::Heap().AllocSize(left);
+                TBuf8<96> line;
+                line.Format(_L8("player.drawn_with=%d KB of the window's heap, %d KB after"), flown / 1024,
+                            left / 1024);
+                UiLine(shared_, line);
             }
             PageDone(ETrue);
             return;

@@ -172,6 +172,9 @@ bool ModernFlight::make(unsigned long long (*microseconds)())
         fail("OpenGL ES 2.0 has no function ", missing);
         return false;
     }
+    // The mirrors' and the scaled world's depth as the picture's own (ScreenGl::MakeDepth): never a stencil apart,
+    // which EKA2L1 calls complete and then draws nothing with.
+    drawing_->functions.features.stencilApart = false;
     countDraws(drawing_->functions);
     std::array<char, 160> log{};
     ModernRenderer& modern = drawing_->modern;

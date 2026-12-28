@@ -26,6 +26,9 @@ struct SettingsFacts
     bool sound = true;      // the flight is heard
     bool controls = true;   // anything of the page CONTROLS
     bool network = true;    // other players: a callsign, shared missions
+    // Without `modern`: the modern picture is the only one, drawn by a small graphics chip (Symbian's phones). The page
+    // GRAPHICS is there without the smooth edges and the pictures' pace; PICTURE has what every picture has.
+    bool smallChip = false;
 };
 
 class SettingsPages
@@ -63,7 +66,7 @@ private:
 
     void picture(ui::Ui& ui, const SettingsFacts& facts);
     void classicPicture(ui::Ui& ui);
-    void graphics(ui::Ui& ui);
+    void graphics(ui::Ui& ui, const SettingsFacts& facts);
     void sound(ui::Ui& ui);
     void controls(ui::Ui& ui, const SettingsFacts& facts);
     bool game(ui::Ui& ui, const SettingsFacts& facts, std::string_view folder);

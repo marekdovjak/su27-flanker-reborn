@@ -207,9 +207,10 @@ that cannot be written says why.
   the bottom of each column, so that nothing is scrolled; the button of the defaults lies in the row of the page's name on every page.
 - **What a device has not is not shown**: the full screen, the joystick and the game's folder on the iPad, the iPhone
   and Android, the touch controls on a computer, `editor-map` on a phone. A device with classic flat alone, no sound,
-  no controls to choose or no network says so in `SettingsFacts` (`modern`, `sound`, `controls`, `network`; Symbian:
-  `player.md`): the pages with nothing left are not there, and Picture then holds the two choices of classic flat,
-  `mirrors` and `side-marks`.
+  no controls to choose or no network says so in `SettingsFacts` (`modern`, `sound`, `controls`, `network`): the pages
+  with nothing left are not there, and Picture then holds the two choices of classic flat, `mirrors` and `side-marks`.
+  A device that has the modern picture alone, by a small chip (`smallChip`: Symbian, `player.md` "The modern look"), has
+  the page Graphics besides, without the smooth edges and the pictures a second.
 - **Back to the defaults** is the page's alone; the game's folder stays. They are the device's (`app.md` "The
   settings").
 - **The game's folder**: a chosen one is checked as at the start (`app.md` "The start") before it is kept; then the

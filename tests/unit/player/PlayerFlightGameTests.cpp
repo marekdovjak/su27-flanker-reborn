@@ -225,35 +225,46 @@ TEST_CASE("player flight game: flown by the keyboard, replayed the same")
     {
         return;
     }
-    Phone phone;
-    phone.key(1000, 1800, 0x0E);     // left
-    phone.key(2500, 3300, 0x0F);     // right
-    phone.key(3500, 4500, 0x11);     // back
-    phone.key(4000, 4100, 'B', 'b'); // the air brake
-    phone.key(5000, 6000, 'D', 'd'); // the throttle down
-    phone.key(6500, 6600, 'U', 'u'); // outside and back
-    phone.key(8000, 8100, 'U', 'u');
-    phone.key(8300, 8400, 'E', '3');        // the close combat, by Fn
-    phone.key(8500, 8600, 'C', 'c');        // the gun
-    phone.key(9000, 11000, 0x05, ' ');      // fire
-    phone.key(13000, 13100, 'Q', 17, 0xA0); // Ctrl+Q
-    const player::Ending ending = phone.fly("--mission T_FREEF.MIS --seed 1234 --split 0 --trace live.trace");
-    INFO(phone.log());
-    CHECK(ending == player::Ending::Ended);
-    CHECK(phone.given + 1 >= phone.script.size()); // the last key ends the flight
-    bool same = false;
-    const std::vector<Moment> moments = replayed(phone, "T_FREEF.MIS", same);
-    CHECK(same);
-    REQUIRE(moments.size() >= 12);
-    // To the left and back, the nose up, the throttle down, the air brake, the gun fired.
-    CHECK(moments[2].bank < -1000);
-    CHECK(moments[4].bank > moments[2].bank);
-    CHECK(moments[8].altitude > moments[4].altitude);
-    CHECK(moments[8].throttle < moments[1].throttle);
-    CHECK(moments[5].airBrake);
-    CHECK(moments.back().gun);
-    CHECK(moments.back().rounds < 150);
-    CHECK(moments.back().step < 230); // Ctrl+Q before the step limit
+    // In classic flat, then in the modern look: its models are waited for before the flight goes on, 6 s where nothing
+    // draws them.
+    for (const bool modern : {false, true})
+    {
+        CAPTURE(modern);
+        const uint32_t late = modern ? 6100 : 0;
+        Phone phone;
+        phone.modern = modern;
+        phone.key(late + 1000, late + 1800, 0x0E);     // left
+        phone.key(late + 2500, late + 3300, 0x0F);     // right
+        phone.key(late + 3500, late + 4500, 0x11);     // back
+        phone.key(late + 4000, late + 4100, 'B', 'b'); // the air brake
+        phone.key(late + 5000, late + 6000, 'D', 'd'); // the throttle down
+        phone.key(late + 6500, late + 6600, 'U', 'u'); // outside and back
+        phone.key(late + 8000, late + 8100, 'U', 'u');
+        phone.key(late + 8300, late + 8400, 'E', '3');        // the close combat, by Fn
+        phone.key(late + 8500, late + 8600, 'C', 'c');        // the gun
+        phone.key(late + 9000, late + 11000, 0x05, ' ');      // fire
+        phone.key(late + 13000, late + 13100, 'Q', 17, 0xA0); // Ctrl+Q
+        const player::Ending ending = phone.fly("--mission T_FREEF.MIS --seed 1234 --split 0 --trace live.trace");
+        INFO(phone.log());
+        CHECK(ending == player::Ending::Ended);
+        CHECK(phone.given + 1 >= phone.script.size()); // the last key ends the flight
+        CHECK(phone.chipFlights == (modern ? 1 : 0));
+        CHECK((phone.chipPictures > 0) == modern);
+        CHECK((phone.pictures > 0) == !modern);
+        bool same = false;
+        const std::vector<Moment> moments = replayed(phone, "T_FREEF.MIS", same);
+        CHECK(same);
+        REQUIRE(moments.size() >= 12);
+        // To the left and back, the nose up, the throttle down, the air brake, the gun fired.
+        CHECK(moments[2].bank < -1000);
+        CHECK(moments[4].bank > moments[2].bank);
+        CHECK(moments[8].altitude > moments[4].altitude);
+        CHECK(moments[8].throttle < moments[1].throttle);
+        CHECK(moments[5].airBrake);
+        CHECK(moments.back().gun);
+        CHECK(moments.back().rounds < 150);
+        CHECK(moments.back().step < 230); // Ctrl+Q before the step limit
+    }
 }
 
 TEST_CASE("player flight game: a track is only shown, its fingers and keys nobody's")

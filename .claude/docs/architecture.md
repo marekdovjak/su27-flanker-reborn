@@ -553,6 +553,16 @@ breakpoints, from the console; Carbide is not needed.
   first frames take up to half a second. Two vertex arrays of the program's memory far from each other (one on the
   stack, one a constant) hang the emulator in the first `glDrawArrays`, on the phones they draw (2026-12-28): a
   vertex's values go side by side in one array.
+- **Its OpenGL ES 2.0 against a phone's** (2026-12-28 and 29, found by the player's modern look, `player.md`): it makes no
+  mipmaps (`glGenerateMipmap` does nothing); `glGetIntegerv` does not know `GL_RENDERBUFFER_BINDING` and `GL_SAMPLES`
+  (answered in `tools/symbian/player/GlFunctions.cpp`); a framebuffer with the stencil in a renderbuffer apart is called
+  complete and then nothing is drawn into it (`run.log`: "Framebuffer not complete! Reason 36061", then errors 1286); a
+  renderbuffer keeps the storage it was given first, so its depth, given anew, tests nothing.
+- **Its OpenGL is drawn by the PC's processor** (`run-in-emulator.sh`; `REBORN_EMU_GL=card`: by the card): with the card busy
+  its first picture took 25 s and more. **A run whose log stops**, or an installation that never ends, is often the
+  window system of WSL and not the program: Weston died (`/mnt/wslg/stderr.log`: "terminated with signal 11"), above all
+  in the first seconds after WSL has started, and every emulator then waits for it for good (2026-12-29). Run it again;
+  several runs in a row go better while some command keeps WSL awake.
 - **Off screen it runs nothing**: with `REBORN_EMU_OFFSCREEN=1` (Qt's offscreen platform) the emulator loads the
   program's libraries but never runs its first instruction, so no report and no log line come (**verified**
   2026-12-18 with the unit tests): the runner is used with the window on the desktop.

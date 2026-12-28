@@ -44,7 +44,7 @@ struct PlayerWords
     bool stepsPacing = false; // --pacing steps
     bool hold = false;        // --hold <step>
     uint32_t holdStep = 0;
-    bool modern = false; // --renderer modern
+    bool modern = true; // --renderer classic: not
 };
 
 bool readNumber(std::string_view text, uint32_t& value)
@@ -240,7 +240,13 @@ public:
 
     uint32_t now()
     {
-        return screen_.milliseconds(screen_.context);
+        return screen_.milliseconds(screen_.context) - stood_;
+    }
+
+    // The flight stood for so long: its clock did not go on.
+    void stood(uint32_t ms)
+    {
+        stood_ += ms;
     }
 
     // The pace logged every kPaceLogMs.
@@ -285,8 +291,9 @@ private:
     PlayerControls* controls_ = nullptr;
     TouchLayer* layer_ = nullptr;
     uint32_t shown_ = 0;
-    uint32_t made_ = 0; // the pictures drawn only to make their models and ground
-    uint32_t work_ = 0; // ms
+    uint32_t stood_ = 0; // ms
+    uint32_t made_ = 0;  // the pictures drawn only to make their models and ground
+    uint32_t work_ = 0;  // ms
     uint32_t workFrom_ = 0;
     uint32_t nextLog_ = kPaceLogMs;
 };
@@ -486,6 +493,7 @@ Ending flyOrder(bridge::Io& io, Screen& screen, const FlightOrder& order, Flight
     asked.arguments.trace = order.trace;
     asked.arguments.record = !order.plays && order.trace.empty() ? order.record : std::string_view();
     asked.arguments.mirrors = order.mirrors;
+    asked.words.modern = order.modern != nullptr;
     asked.flown = !order.plays;
     asked.order = &order;
     asked.news = &news;
@@ -620,7 +628,9 @@ Ending run(Io& io, Screen& screen, const Asked& asked)
             run.finish();
             return Ending::Failed;
         }
-        drawing = new (memory.data()) ModernFlight(pictures, host, modernSettings(io, screen), words.stepsPacing);
+        drawing = new (memory.data())
+            ModernFlight(pictures, host, asked.order != nullptr ? *asked.order->modern : modernSettings(io, screen),
+                         words.stepsPacing);
     }
     Player player(io, screen, pictures, drawing);
     if (touched)
@@ -695,14 +705,12 @@ Ending run(Io& io, Screen& screen, const Asked& asked)
         {
             const uint32_t from = player.now();
             drawn = player.make(from);
+            const uint32_t took = player.now() - from;
+            player.stood(took);
             if (player.made() > 0)
             {
                 Path made;
-                made.add("player.made=")
-                    .number(player.now() - from)
-                    .add(" ms, ")
-                    .number(player.made())
-                    .add(" pictures: ");
+                made.add("player.made=").number(took).add(" ms, ").number(player.made()).add(" pictures: ");
                 drawing->describe(made);
                 log(io, made.view());
             }

@@ -522,6 +522,9 @@
     <ClCompile Include="..\..\tools\symbian\player\LiveScene.cpp">
       <Filter>tools\symbian\player</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\tools\symbian\player\ModernFlight.cpp">
+      <Filter>tools\symbian\player</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\tools\symbian\shared\FlightIo.cpp">
       <Filter>tools\symbian\shared</Filter>
     </ClCompile>
