@@ -111,6 +111,25 @@ void GatheredObjects::keep(uint32_t gpu, std::span<const MeshVertex> vertices,
     }
 }
 
+// Whether the draw is gathered though it may be another one in every picture.
+bool GatheredObjects::small(const ModelDraw& draw, const ModelMeshes& meshes) const
+{
+    if (moving_ == 0)
+    {
+        return false;
+    }
+    const ModelMesh& mesh = meshes.mesh(draw.mesh);
+    if (draw.shadow == ShadowMode::List)
+    {
+        return mesh.indexCount[kListShadow] <= moving_;
+    }
+    const MeshLevel& level = meshes.level(mesh, draw.level);
+    uint32_t corners = level.ends[kListFaces];
+    corners += (draw.levelFlags & data::kModelLevelDetail) != 0 ? level.ends[kListDetail] : 0;
+    corners += (draw.levelFlags & data::kModelLevelLines) != 0 ? level.ends[kListLines] : 0;
+    return corners <= moving_;
+}
+
 // All that the draw's corners are made of but the light.
 uint32_t GatheredObjects::keyOf(const ModelDraw& draw, std::span<const ShadeEntry> entries)
 {
@@ -154,17 +173,21 @@ bool GatheredObjects::gather(const ModernObjects& objects, const ModelMeshes& me
     {
         const ModelDraw& d = draws[i];
         room.steady[i] = false;
-        if (!d.still)
+        const bool little = small(d, meshes);
+        if (!d.still && !little)
         {
             continue;
         }
         const ModelMesh& mesh = meshes.mesh(d.mesh);
         const uint32_t key = keyOf(d, objects.entries().subspan(d.firstEntry, d.entryCount));
-        const bool same = still < keyCount_ && room.keys[still] == key;
-        room.keys[still++] = key;
+        const bool same = d.still && still < keyCount_ && room.keys[still] == key;
+        if (d.still)
+        {
+            room.keys[still++] = key;
+        }
         // One that fades, has square lights or a marking drawn over what covers it is drawn by itself.
-        if (same && d.from == 0 && d.to == 255 && d.pointSize <= 0.0f && d.coverCount == 0 && d.entryCount > 0 &&
-            mesh.gpu < room.meshes.size() && room.meshes[mesh.gpu].vertices != nullptr)
+        if ((same || little) && d.from == 0 && d.to == 255 && d.pointSize <= 0.0f && d.coverCount == 0 &&
+            d.entryCount > 0 && mesh.gpu < room.meshes.size() && room.meshes[mesh.gpu].vertices != nullptr)
         {
             room.steady[i] = true;
             any = true;
@@ -173,7 +196,7 @@ bool GatheredObjects::gather(const ModernObjects& objects, const ModelMeshes& me
         }
     }
     keyCount_ = still;
-    const bool settled = any && set == lastSet_;
+    const bool settled = any && (moving_ != 0 || set == lastSet_);
     lastSet_ = set;
     if (!settled)
     {

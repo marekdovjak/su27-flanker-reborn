@@ -528,7 +528,6 @@ void ModernRenderer::drawWorld(const ModernCamera& camera, const scene::FrameSna
     }
     objects_.setLook(look_);
     objects_.build(snapshot, camera, &motion_);
-    lap(report_.objectsUs);
     report_.objects = objects_.report();
     report_.modelsWaiting = painter_.meshes().waiting();
     const bool objects = !objects_.empty();
@@ -543,6 +542,7 @@ void ModernRenderer::drawWorld(const ModernCamera& camera, const scene::FrameSna
     {
         painter_.gather(objects_, light, look_);
     }
+    lap(report_.objectsUs);
     // The 3D world's depth passes, the farthest first, each with its own cleared depth: the ground, then the
     // objects.
     ground_.prepare(camera, motion_.camera(), snapshot, completeGround_);

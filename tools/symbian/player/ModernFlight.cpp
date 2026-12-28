@@ -15,6 +15,29 @@ namespace
 {
 constexpr uint64_t kGroundBudgetUs = 6000; // of a picture, for the ground's building
 constexpr uint32_t kNearChunks = 4;        // the map's regions around the camera, made before the flight is seen
+constexpr uint32_t kSmallDraw = 300;       // corners the processor counts sooner than the driver takes a draw
+
+// The draws of a picture, for the log.
+uint32_t drawsCounted = 0;
+decltype(render::gl::Functions::drawArrays) realArrays = nullptr;
+decltype(render::gl::Functions::drawElements) realElements = nullptr;
+
+void countDraws(render::gl::Functions& f)
+{
+    realArrays = f.drawArrays;
+    realElements = f.drawElements;
+    f.drawArrays = [](render::gl::GLenum mode, render::gl::GLint first, render::gl::GLsizei count)
+    {
+        ++drawsCounted;
+        realArrays(mode, first, count);
+    };
+    f.drawElements =
+        [](render::gl::GLenum mode, render::gl::GLsizei count, render::gl::GLenum type, const void* indices)
+    {
+        ++drawsCounted;
+        realElements(mode, count, type, indices);
+    };
+}
 } // namespace
 
 data::ProgramSettings phoneSettings()
@@ -130,7 +153,8 @@ void ModernFlight::describe(bridge::Path& line) const
     line.number(static_cast<uint32_t>(report.objectDraws)).add(" draws, depth passes ");
     line.number(static_cast<uint32_t>(report.depthPasses)).add(", 2D items ");
     line.number(static_cast<uint32_t>(overlay.items)).add(" in ");
-    line.number(static_cast<uint32_t>(overlay.draws + overlay.pictures)).add(" draws");
+    line.number(static_cast<uint32_t>(overlay.draws + overlay.pictures)).add(" draws, all ");
+    line.number(draws_).add(" draws");
 }
 
 bool ModernFlight::make(unsigned long long (*microseconds)())
@@ -148,6 +172,7 @@ bool ModernFlight::make(unsigned long long (*microseconds)())
         fail("OpenGL ES 2.0 has no function ", missing);
         return false;
     }
+    countDraws(drawing_->functions);
     std::array<char, 160> log{};
     ModernRenderer& modern = drawing_->modern;
     modern.setOverlaySettings(render::modern::kSmallOverlay);
@@ -185,6 +210,7 @@ bool ModernFlight::make(unsigned long long (*microseconds)())
     modern.setObjectSettings(objects);
     modern.setMapFiles(pictures_.mapFiles());
     modern.setModelsAsNeeded(!alike_);
+    modern.setGathering(true, kSmallDraw); // the phones' driver takes long over every draw
     modern.setObjectModels(pictures_.objectModels(), pictures_.mapFiles());
     modern.setOverlay(pictures_.overlay(), pictures_.overlayData());
     render::modern::SunPicture sun;
@@ -209,6 +235,7 @@ bool ModernFlight::draw(unsigned long long (*microseconds)(), unsigned depthBits
     times_.waited += last.chipUs != 0 ? 1 : 0;
     times_.chip += last.chipUs;
     const unsigned long long from = microseconds();
+    drawsCounted = 0;
     render::modern::ModernRenderer& modern = drawing_->modern;
     const scene::FrameSnapshot& snapshot = pictures_.snapshot();
     if (fresh_)
@@ -228,6 +255,7 @@ bool ModernFlight::draw(unsigned long long (*microseconds)(), unsigned depthBits
     const unsigned long long world = microseconds();
     drawing_->touch.draw(shapes_, kScreenWidth, kScreenHeight);
     const unsigned long long end = microseconds();
+    draws_ = drawsCounted;
 
     const render::modern::DrawReport& report = modern.report();
     const render::modern::GroundReport& ground = report.ground;

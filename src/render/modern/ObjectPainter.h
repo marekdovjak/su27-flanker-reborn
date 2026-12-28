@@ -50,7 +50,7 @@ public:
     };
     // The objects that stand still drawn together (GatheredObjects.h), before setModels; off (the default): each by
     // itself. False when it cannot be had.
-    bool setGathering(bool on);
+    bool setGathering(bool on, uint32_t moving = 0);
     // Once a picture, before its passes are drawn.
     void gather(const ModernObjects& objects, const Light& light, Look look);
     // Once its passes are drawn: another view's objects (a mirror's) are none of them.

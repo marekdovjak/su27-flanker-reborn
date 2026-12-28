@@ -419,8 +419,9 @@ void ObjectPainter::freeBuffers()
     gathered_.forget();
 }
 
-bool ObjectPainter::setGathering(bool on)
+bool ObjectPainter::setGathering(bool on, uint32_t moving)
 {
+    gathered_.setMoving(moving);
     if (gl_ == nullptr)
     {
         return false;
@@ -464,10 +465,10 @@ void ObjectPainter::gather(const ModernObjects& objects, const Light& light, Loo
     const Functions& f = *gl_;
     f.bindBuffer(kArrayBuffer, gatheredVertices_);
     f.bufferData(kArrayBuffer, static_cast<GLsizeiptr>(gathered_.vertices().size_bytes()), gathered_.vertices().data(),
-                 kStaticDraw);
+                 gathered_.moving() ? kDynamicDraw : kStaticDraw);
     f.bindBuffer(kElementArrayBuffer, gatheredIndices_);
     f.bufferData(kElementArrayBuffer, static_cast<GLsizeiptr>(gathered_.indices().size_bytes()),
-                 gathered_.indices().data(), kStaticDraw);
+                 gathered_.indices().data(), gathered_.moving() ? kDynamicDraw : kStaticDraw);
     f.bindBuffer(kArrayBuffer, 0);
     f.bindBuffer(kElementArrayBuffer, 0);
 }

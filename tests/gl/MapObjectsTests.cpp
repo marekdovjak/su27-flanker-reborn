@@ -750,7 +750,7 @@ TEST_CASE("modern objects: those of the game's map gathered into one draw are th
     snapshot->camera.rect.set(0, 0, 640, 480);
     snapshot->camera.corners = scene::cockpitCorners(snapshot->camera.rect, 100, 100);
 
-    std::array<std::unique_ptr<modern::ModernRenderer>, 2> renderers;
+    std::array<std::unique_ptr<modern::ModernRenderer>, 3> renderers; // each by itself, the still, the small too
     for (size_t i = 0; i < renderers.size(); ++i)
     {
         renderers[i] = std::make_unique<modern::ModernRenderer>();
@@ -760,7 +760,7 @@ TEST_CASE("modern objects: those of the game's map gathered into one draw are th
         renderers[i]->setMapFiles(&blocks);
         renderers[i]->setGroundWhole(true);
         renderers[i]->setObjectSettings({4, 8, 3});
-        renderers[i]->setGathering(i == 1);
+        renderers[i]->setGathering(i != 0, i == 2 ? 300 : 0);
         renderers[i]->setObjectModels(&models, &blocks);
     }
     const auto picture = [&](size_t which)
@@ -803,6 +803,20 @@ TEST_CASE("modern objects: those of the game's map gathered into one draw are th
             {
                 CHECK(renderers[1]->report().objectDraws == draws);
             }
+        }
+        // While the camera moves only the small draws, put together for every picture as it is.
+        for (int i = 0; i < 3; ++i)
+        {
+            CAPTURE(i);
+            snapshot->camera.pose.position.x += 640;
+            const std::vector<uint8_t> moved = picture(0);
+            const size_t apart = renderers[0]->report().objectDraws;
+            CHECK(differ(moved, picture(1)) == 0);
+            CHECK(renderers[1]->report().objectDraws == apart);
+            const size_t other = differ(moved, picture(2));
+            CHECK(other <= 40);
+            CHECK(renderers[2]->report().objectDraws * 2 < apart);
+            MESSAGE(apart, " draws, moving together ", renderers[2]->report().objectDraws, ", pixels apart ", other);
         }
         // Another light: shaded again.
         snapshot->timeOfDay.sunLight = 0x1000;

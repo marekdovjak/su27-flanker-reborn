@@ -405,7 +405,10 @@ one list of triangles, the lines and the shadows behind them (`GatheredObjects`)
 
 - **What is gathered**: a draw that is the same as in the picture before (its model, level, place from the camera, colour
   entries), once the whole set of such draws has been the same twice. So while the camera moves nothing is gathered and
-  each object is drawn by itself. Never gathered: an object that fades, one with square lights, a marking drawn over the
+  each object is drawn by itself, but with `setGathering(true, corners)` (the phones' flight) every draw of at most so
+  many corners is, an object's of its own states too, the list made anew for each picture: over an airfield some 450 to
+  770 draws become 8 to 70. A larger model stays a draw of its own, sooner taken by the driver than counted by the
+  processor. Never gathered: an object that fades, one with square lights, a marking drawn over the
   faces that cover it, and what the list has no room for.
 - **The corners** are what the models' vertex shader would make of them, counted once by the processor: the place with the
   layer's pull, the two shades, the pattern's share; faces that show their other side are left out. Whoever changes

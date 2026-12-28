@@ -159,10 +159,11 @@ public:
         ground_.setBuildBudget(us);
     }
     // Before setObjectModels: the map's objects drawn together while the camera stands still (GatheredObjects.h); off
-    // (the default): each by itself.
-    void setGathering(bool on)
+    // (the default): each by itself. `moving`: also while it moves, every draw of at most so many corners, put together
+    // anew for each picture.
+    void setGathering(bool on, uint32_t moving = 0)
     {
-        painter_.setGathering(on);
+        painter_.setGathering(on, moving);
     }
     // The nearest and the farthest the 3D world is drawn from the camera, where a picture's own are known (the menu's
     // scene): the fewer passes of the depth. kNear and kFar by default.

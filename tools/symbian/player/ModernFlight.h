@@ -98,6 +98,7 @@ private:
     uint64_t nowUs_ = 0;
     bool fresh_ = false; // a frame the smooth motion has not been given yet
     bool whole_ = false;
+    uint32_t draws_ = 0; // of the picture drawn last
     bool sunTaken_ = false;
     std::span<const uint8_t> sunIndices_; // the sun's picture: its frame indices, and where they are drawn
     std::span<const uint8_t> sunDrawn_;

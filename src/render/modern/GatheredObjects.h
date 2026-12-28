@@ -2,7 +2,9 @@
 // map cells' objects whose draws are the same from picture to picture (the camera does not move: the menu's scene)
 // put into one list of triangles, each corner's place and shades counted here once as the models' shader counts them,
 // so that hundreds of draws become one. For a graphics driver that takes its time over every draw (Symbian's phones:
-// about 0.1 ms). In the smooth look only. Portable, no GL: ObjectPainter draws what this makes.
+// about 0.1 ms). With setMoving also while it moves: the small draws, put together anew for every picture, where the
+// processor counts their corners sooner than the driver takes the draw. In the smooth look only. Portable, no GL:
+// ObjectPainter draws what this makes.
 #pragma once
 
 #include "data/PictureTables.h"
@@ -67,6 +69,16 @@ public:
     {
         return room_ != nullptr;
     }
+    // A draw of at most so many corners is gathered though it changes from picture to picture, an object's of its own
+    // states too; 0: only what stands still.
+    void setMoving(uint32_t corners)
+    {
+        moving_ = corners;
+    }
+    bool moving() const
+    {
+        return moving_ != 0;
+    }
     // A mesh's vertices and lists as they go to the GPU, kept by its handle (without memory for it its draws stay
     // drawn one by one); all of them forgotten.
     void keep(uint32_t gpu, std::span<const MeshVertex> vertices,
@@ -116,6 +128,7 @@ private:
         std::array<uint32_t, ModelMeshes::kScratchVertices> places{};
     };
 
+    bool small(const ModelDraw& draw, const ModelMeshes& meshes) const;
     static uint32_t keyOf(const ModelDraw& draw, std::span<const ShadeEntry> entries);
     void make(const ModernObjects& objects, const ModelMeshes& meshes, std::span<const float> patternShares);
     bool add(const ModernObjects& objects, const ModelDraw& draw, const ModelMesh& mesh, MeshList list, uint32_t count,
@@ -126,6 +139,7 @@ private:
     size_t vertexCount_ = 0;
     size_t indexCount_ = 0;
     std::array<Range, kParts> ranges_{};
+    uint32_t moving_ = 0;
     uint32_t mark_ = 0;
     uint32_t lastSet_ = 0; // the steady draws of the last picture, one number
     uint32_t madeSet_ = 0; // those of the list
