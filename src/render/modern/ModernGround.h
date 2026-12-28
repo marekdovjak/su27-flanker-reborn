@@ -250,7 +250,7 @@ private:
     bool paletteSet_ = false;
     struct Uniforms
     {
-        gl::GLint matrix = -1, offset = -1, reach = -1, meshes = -1, flags = -1, styleDrawn = -1, farStyles = -1,
+        gl::GLint matrix = -1, offset = -1, reach = -1, meshes = -1, flags = -1, farStyles = -1,
                   patternRows = -1, patternShare = -1, shades = -1, shadeBase = -1, sun = -1, light = -1, pixel = -1,
                   horizon = -1, target = -1, hazeColour = -1, palette = -1, under = -1, lamps = -1, before = -1,
                   reachBefore = -1, made = -1;

@@ -8,6 +8,7 @@
 #include "data/PictureTables.h"
 #include "data/Trace.h"
 #include "scene/GroundMeshes.h"
+#include "scene/PictureLooks.h"
 #include "sim/Ground.h"
 
 #include <doctest/doctest.h>
@@ -263,6 +264,7 @@ TEST_CASE("ground meshes game: every chunk of both maps made")
             {
                 const scene::GroundVertex& v = chunk.vertices[chunk.indices[i]];
                 CHECK(v.kind < 2.5f);
+                CHECK((v.kind < -0.5f) == (v.kind < 0.5f && v.style == static_cast<float>(scene::kStyleAlwaysFilled)));
                 if (v.kind == 0.0f && v.levelOrRadius == 0.0f)
                 {
                     CHECK(v.style == static_cast<float>(scene::kStyleSea));

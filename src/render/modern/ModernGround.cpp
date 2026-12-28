@@ -34,7 +34,9 @@ constexpr const char* kAttributes[] = {"place", "normalStyle", "colours", "centr
 // goes beyond the far plane with its triangle.
 constexpr const char* kVertex =
     "attribute vec4 place;\n"       // metres from the chunk's centre (x, y up, z); the kind
-    "attribute vec4 normalStyle;\n" // the normal; a polygon's style
+    // The normal; w, a polygon's style, is not read here: with it read too the graphics chip of a Nokia 808 stops for
+    // good at the first draw (player.md "The live background"). What a style means for the drawing is in the kind.
+    "attribute vec4 normalStyle;\n"
     "attribute vec4 colours;\n"     // the shade, the colour, the second colour (frame indices), the pattern
     "attribute vec4 centre;\n"      // the tile's centre and level, or the mesh's centre and radius (metres)
     "attribute vec4 corner;\n"      // a dot's corner and side (the original's pixels)
@@ -43,8 +45,7 @@ constexpr const char* kVertex =
     "uniform vec4 reach;\n"  // the tiles' reach at levels 0, 2 and 4, the meshes' (metres)
     "uniform vec4 meshes;\n" // flat: near within the radius plus x and at most y; the far styles' step; 1: the far
                              // set. Smooth: the far styles' colours begin at x, one more by each z
-    "uniform vec4 flags;\n"  // the smooth look, the points, the style 1 dots
-    "uniform float styleDrawn[10];\n"
+    "uniform vec4 flags;\n"  // the smooth look, the points, the style 1 dots, the polygons filled
     "uniform vec3 farStyles[9];\n" // flat: the two colours and the pattern; smooth: the colour seen (RGB)
     "uniform vec4 patternRows[18];\n"
     "uniform float patternShare[18];\n"
@@ -97,7 +98,7 @@ constexpr const char* kVertex =
     "        }\n"
     "        if (kind < 0.5)\n"
     "        {\n"
-    "            keep = keep && styleDrawn[int(normalStyle.w + 0.5)] > 0.5;\n"
+    "            keep = keep && (flags.w > 0.5 || kind < -0.5);\n"
     "        }\n"
     "        else if (kind < 1.5)\n"
     "        {\n"
@@ -380,7 +381,6 @@ bool ModernGround::create(const Functions& functions, char* log, size_t logSize)
     u_.reach = at("reach");
     u_.meshes = at("meshes");
     u_.flags = at("flags");
-    u_.styleDrawn = at("styleDrawn");
     u_.farStyles = at("farStyles");
     u_.patternRows = at("patternRows");
     u_.patternShare = at("patternShare");
@@ -1163,16 +1163,7 @@ void ModernGround::setUniforms(const ModernCamera& camera, const scene::FrameSna
     f.uniform4f(u_.meshes, smooth ? kMeshNearMost : m * kMeshNear, m * kMeshNearMost,
                 smooth ? kMeshFarStep : m * kMeshFarStep, farSet);
     f.uniform4f(u_.flags, smooth ? 1.0f : 0.0f, (flags & kFlagPoints) != 0 ? 1.0f : 0.0f,
-                (flags & kFlagStyleOneDots) != 0 ? 1.0f : 0.0f, 1.0f);
-    std::array<float, data::kGroundStyles> drawn{};
-    for (size_t s = 0; s < drawn.size(); ++s)
-    {
-        drawn[s] = s != static_cast<size_t>(scene::kStyleNeverDrawn) &&
-                           ((flags & kFlagUnfilled) == 0 || s == static_cast<size_t>(scene::kStyleAlwaysFilled))
-                       ? 1.0f
-                       : 0.0f;
-    }
-    f.uniform1fv(u_.styleDrawn, static_cast<GLsizei>(drawn.size()), drawn.data());
+                (flags & kFlagStyleOneDots) != 0 ? 1.0f : 0.0f, (flags & kFlagUnfilled) != 0 ? 0.0f : 1.0f);
     std::array<float, 4 * 18> rows{};
     std::array<float, 18> share{};
     for (size_t p = 0; p < 18; ++p)

@@ -171,10 +171,10 @@ its 16 sub-blocks and their cells as triangles, metres from the region's centre)
   altitude and the turn of a step's part.
 - **What a picture draws**, chosen per vertex by the vertex shader (a vertex left out goes beyond the far plane, its
   triangle with it):
-  - The tiles' polygons, points and style 1 dots (`GroundKind` 0 to 2) when their tile's centre is within the
+  - The tiles' polygons, points and style 1 dots (`GroundKind` -1 to 2) when their tile's centre is within the
     original's reach of its level (region, sub-block, cell: `scene`'s `groundReach`, the altitude's share and
-    distances) times the ground's distance; a style by the camera's flags (with `0x4` only style 8 filled, style 5
-    never), the points by `0x8`, the style 1 dots by `0x10` (`models.md` "The time of day").
+    distances) times the ground's distance; the polygons by the camera's flags (with `0x4` only those of kind -1,
+    style 8; style 5 makes none; the shader leaves the style's number unread: `player.md` "The live background"), the points by `0x8`, the style 1 dots by `0x10` (`models.md` "The time of day").
   - The meshes within the meshes' reach: the sub-blocks' reach times the ground's distance (so no mesh disappears
     while its ground is drawn; the original's own limit `0x4650` is not used). Near faces within `4000 m` beyond its
     radius and `5000 m` (both times the ground's distance), else the far set with the far style by `1750 m` steps,

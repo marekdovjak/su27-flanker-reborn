@@ -1049,7 +1049,8 @@ renderer keeps them on the GPU and chooses per picture what it draws.
 - **The tiles' polygons** (filled when the detail size is at least 2 and they have 3 corners): cut into triangles by
   ear clipping in integers (repeated and straight corners dropped; a polygon of no area makes nothing; one that has no
   ear left is closed as a fan and counted as forced: none in SCE 1.5); style 5, a style past the table or more than
-  `0x400` corners left out. Each vertex keeps its tile's centre and level (the renderer's reach) and its style; the
+  `0x400` corners left out; style 8, filled whatever the camera's flags, has a kind of its own
+  (`GroundKind::FilledPolygon`). Each vertex keeps its tile's centre and level (the renderer's reach) and its style; the
   colours are frame indices (`10 +` the game's), a style's second colour and pattern (fill modes 1, 2, 4 and 5; the
   others solid). The **style 1 dots**: the first half of a style 1 polygon's corners, each a square of the dot
   symbol 3's side in colour `0xE`, drawn by the renderer when the camera's flag `0x10` is set (their polygon's layer +
