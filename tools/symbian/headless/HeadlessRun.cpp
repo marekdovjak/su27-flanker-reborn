@@ -163,7 +163,9 @@ int runFlightLine(bridge::Io& io, const char* line, unsigned length)
     const bool picturing = !arguments.pictures.empty();
     if (picturing)
     {
-        render::classic::FlightPictures& pictures = made.emplace(files, host);
+        using Size = render::classic::FlightPictures::PictureSize;
+        render::classic::FlightPictures& pictures =
+            made.emplace(files, host, arguments.smallPictures ? Size::Small : Size::Full);
         const std::string_view path = found->view();
         size_t slash = path.size();
         while (slash > 0 && path[slash - 1] != '\\' && path[slash - 1] != '/')

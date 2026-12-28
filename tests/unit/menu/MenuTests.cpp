@@ -1,17 +1,14 @@
 // The start menu's pages (src/menu/Menu.h, .claude/docs/menu.md "The pages") used by made input, on made entries: what
 // each asks the application to do, what is chosen after going away and back, what a damaged or a missing mission says.
-#include <doctest/doctest.h>
-
 #include "menu/Menu.h"
+
+#include "unit/TestStd.h"
 
 #include <array>
 #include <initializer_list>
-#include <memory>
 #include <span>
-#include <string>
 #include <string_view>
 #include <utility>
-#include <vector>
 
 using namespace reborn;
 using menu::Menu;
@@ -43,20 +40,20 @@ data::MissionSummary summary(data::MissionFileKind kind, std::string_view title,
 
 struct Program
 {
-    std::vector<menu::MissionEntry> entries = std::vector<menu::MissionEntry>(64);
-    std::vector<uint16_t> shown = std::vector<uint16_t>(64);
+    test::Vector<menu::MissionEntry> entries = test::Vector<menu::MissionEntry>(64);
+    test::Vector<uint16_t> shown = test::Vector<uint16_t>(64);
     menu::MissionList list{entries, shown};
-    std::vector<ui::Shape> shapes = std::vector<ui::Shape>(16384);
+    test::Vector<ui::Shape> shapes = test::Vector<ui::Shape>(16384);
     ui::Canvas canvas{shapes};
-    std::vector<char> spoken = std::vector<char>(65536);
+    test::Vector<char> spoken = test::Vector<char>(65536);
     ui::Ui ui{canvas, spoken};
-    std::unique_ptr<Menu> menu;
+    test::UniquePtr<Menu> menu;
     MenuAction action;
     uint64_t now = 1000;
 
     explicit Program(const menu::MenuFacts& facts = {true, false, "1.2.3"}, const ui::Area& area = {})
     {
-        menu = std::make_unique<Menu>(list, facts);
+        menu = test::make_unique<Menu>(list, facts);
         menu->setArea(ui, area);
         fill();
         send({});
@@ -110,11 +107,11 @@ struct Program
     }
     MenuAction tap(std::string_view name)
     {
-        CAPTURE(std::string(name));
+        CAPTURE(test::String(name));
         now += 2000;
         send({}); // the page as it is now
         ui::Box box;
-        REQUIRE(ui.find(name, box));
+        CHECK(ui.find(name, box));
         ui::Input input;
         ui.toPixels(box.x + box.w / 2.0f, box.y + box.h / 2.0f, input.x, input.y);
         input.kind = Kind::Down;
@@ -351,8 +348,8 @@ namespace
 // A flight over Ukraine: a MiG-29 shot down, a house and a tank hit from the ground's side, then the player's end.
 struct Flown
 {
-    std::unique_ptr<menu::FlownFlight> flight = std::make_unique<menu::FlownFlight>();
-    std::vector<data::DebriefingEvent> events;
+    test::UniquePtr<menu::FlownFlight> flight = test::make_unique<menu::FlownFlight>();
+    test::Vector<data::DebriefingEvent> events;
 
     static constexpr uint32_t kStart = 16 * (6 * 3600 + 40 * 60); // 06:40
 
@@ -536,7 +533,7 @@ TEST_CASE("menu: an address of a network game")
     for (const std::string_view text : {"", "10.0.0", "10.0.0.", "10.0.0.256", "10.0.0.1:", "10.0.0.1:65536",
                                         "10.0.0.1 ", "host", "10.0.0.1.2", "10..0.1"})
     {
-        CAPTURE(std::string(text));
+        CAPTURE(test::String(text));
         CHECK_FALSE(menu::isNetworkAddress(text));
     }
 }
@@ -1020,7 +1017,7 @@ TEST_CASE("menu: files the system gave: one asked as from the network, several i
             CAPTURE(count);
             asked.askGiven("From another app on this iPad", std::span(files).first(count), "x.txt is left out.");
             q.send({});
-            CHECK(q.says("Keep these " + std::to_string(count) + " files?"));
+            CHECK(q.says("Keep these " + test::to_string(count) + " files?"));
             CHECK(q.says("1 recording  \u00B7  From another app on this iPad"));
             CHECK(q.says("Landing") == (count > 2));
             CHECK_FALSE(q.says("The fourth"));
@@ -1139,7 +1136,7 @@ TEST_CASE("menu: the calm picture's land lies where the live scene's is")
                 continue;
             }
             CHECK(shape.box.x <= to + 0.5f);
-            CHECK(shape.box.bottom() == doctest::Approx(height * 0.539f).epsilon(0.005));
+            CHECK(shape.box.bottom() == test::Approx(height * 0.539f).epsilon(0.005));
             to = shape.box.x + shape.box.w;
             if (shape.box.y < highest)
             {
@@ -1150,8 +1147,8 @@ TEST_CASE("menu: the calm picture's land lies where the live scene's is")
         CHECK(to >= width - 0.5f);
         if (width >= 1280.0f) // the hill right of the aircraft; a narrow window ends before its top
         {
-            CHECK(highestAt - middle == doctest::Approx(height * 0.435f).epsilon(0.01));
-            CHECK(highest == doctest::Approx(height * 0.461f).epsilon(0.01));
+            CHECK(highestAt - middle == test::Approx(height * 0.435f).epsilon(0.01));
+            CHECK(highest == test::Approx(height * 0.461f).epsilon(0.01));
         }
     }
 }
@@ -1167,10 +1164,10 @@ void checkSharePages(Program& p, menu::MenuFacts facts)
         p.send({});
         p.now += menu::ShareQuestion::kHeldBack;
         p.send({});
-        std::vector<ui::Box> placed;
+        test::Vector<ui::Box> placed;
         for (const std::string_view name : names)
         {
-            CAPTURE(std::string(name));
+            CAPTURE(test::String(name));
             ui::Box box;
             REQUIRE(p.ui.find(name, box));
             CHECK(box.x >= 0.0f);
@@ -1251,7 +1248,7 @@ TEST_CASE("menu: every page fits its windows")
                 ui::Box box;
                 if (p.ui.find(name, box))
                 {
-                    CAPTURE(std::string(name));
+                    CAPTURE(test::String(name));
                     CHECK(box.x >= 0.0f);
                     CHECK(box.y >= 0.0f);
                     CHECK(box.right() <= p.ui.width() + 0.1f);
@@ -1285,7 +1282,7 @@ TEST_CASE("menu: every page fits its windows")
         const bool phone = area.height / area.scale < Menu::kPhoneHigh; // its parts one at a time: the next test
         for (const std::string_view name : {"back", "weapons", "losses", "course"})
         {
-            CAPTURE(std::string(name));
+            CAPTURE(test::String(name));
             if (phone && (name == "losses" || name == "course"))
             {
                 continue;
@@ -1302,6 +1299,35 @@ TEST_CASE("menu: every page fits its windows")
     }
 }
 
+TEST_CASE("menu: what the device has not has no button")
+{
+    menu::MenuFacts facts{true, true, "1.2.3"};
+    facts.editor = false;
+    facts.network = false;
+    facts.share = false;
+    facts.typing = false;
+    // A small phone, and a window of a computer's.
+    for (const ui::Area& area : {ui::Area{640, 360, 1.0f}, ui::Area{1280, 720, 1.0f}})
+    {
+        CAPTURE(area.width);
+        Program p(facts, area);
+        for (const std::string_view name : {"continue", "missions", "recordings", "encyclopedia", "settings", "quit"})
+        {
+            CAPTURE(test::String(name));
+            CHECK(p.has(name));
+        }
+        CHECK_FALSE(p.has("network"));
+        CHECK_FALSE(p.has("editor"));
+        p.tap("recordings");
+        CHECK(p.has("recordings-list"));
+        CHECK_FALSE(p.has("search"));
+        p.menu->choose(1); // the player's own
+        p.key(Kind::Press);
+        CHECK(p.has("delete"));
+        CHECK_FALSE(p.has("share"));
+    }
+}
+
 TEST_CASE("menu: on a phone, one column, the chosen one on a page of its own")
 {
     // The iPhone 15 Plus without its edges, and a phone as low as the pages are laid out for.
@@ -1315,7 +1341,7 @@ TEST_CASE("menu: on a phone, one column, the chosen one on a page of its own")
         {
             for (const std::string_view name : names)
             {
-                CAPTURE(std::string(name));
+                CAPTURE(test::String(name));
                 p.send({});
                 ui::Box box;
                 REQUIRE(p.ui.find(name, box));
@@ -1399,7 +1425,7 @@ TEST_CASE("menu: on a phone, one column, the chosen one on a page of its own")
         p.go(ui::Direction::Right);
         fits({"back", "part", "course"});
         p.tap("back");
-        p.menu->tell("A long story", std::string(3000, 'x') + " " + std::string(900, 'y'));
+        p.menu->tell("A long story", test::String(3000, 'x') + " " + test::String(900, 'y'));
         fits({"ok"});
         p.tap("ok");
         checkSharePages(p, facts);

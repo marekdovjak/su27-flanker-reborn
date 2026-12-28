@@ -157,6 +157,8 @@
     <ClCompile Include="..\..\src\render\classic\Shading.cpp" />
     <ClInclude Include="..\..\src\render\classic\OverlayDraw.h" />
     <ClCompile Include="..\..\src\render\classic\OverlayDraw.cpp" />
+    <ClInclude Include="..\..\src\render\classic\SmallOverlay.h" />
+    <ClCompile Include="..\..\src\render\classic\SmallOverlay.cpp" />
     <ClInclude Include="..\..\src\render\classic\FlightPictures.h" />
     <ClCompile Include="..\..\src\render\classic\FlightPictures.cpp" />
     <ClInclude Include="..\..\src\render\classic\ScreenPicture.h" />

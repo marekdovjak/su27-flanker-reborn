@@ -2,6 +2,7 @@
 // headless"). The same runner as reborn --headless; the files through the standard library, the log to stderr.
 //   reborn-headless --game <folder> (--play <track> | --mission <file>) [--trace <file>] [--steps <n>] [--seed <n>]
 //                   [--split <n>] [--controls-from <trace>] [--time] [--headless]
+//                   [--pictures <folder> --picture-steps <manifest> [--small-pictures]]
 //                   [--find-random <most>] (with --pictures: the drawing's random numbers of the recorded frames beside
 //                   the manifest searched for, scene.md "The drawing's random numbers")
 #include "data/Frame.h"
@@ -596,7 +597,9 @@ int main(int argc, char** argv)
             return 1;
         }
         const size_t slash = path.find_last_of("/\\");
-        pictures = std::make_unique<render::classic::FlightPictures>(files, host);
+        using Size = render::classic::FlightPictures::PictureSize;
+        pictures = std::make_unique<render::classic::FlightPictures>(
+            files, host, arguments.smallPictures ? Size::Small : Size::Full);
         pictures->setProperties(writer, slash == std::string::npos ? std::string_view(path)
                                                                    : std::string_view(path).substr(slash + 1));
         if (arguments.time)

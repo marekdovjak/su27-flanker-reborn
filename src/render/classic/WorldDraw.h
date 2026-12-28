@@ -83,6 +83,7 @@ struct WorldView
     core::fixed::Pose* kept = nullptr;
     bool* poseKept = nullptr;
     bool firstStyleCleared = false;
+    bool objectsAlone = false; // no sky, no sun, no ground: the objects over what the target holds
 };
 
 // The radar screen's camera, the same at every picture: scene's (FrameSnapshot.h).

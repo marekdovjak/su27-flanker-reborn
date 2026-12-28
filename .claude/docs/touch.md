@@ -50,7 +50,7 @@ stay the touch controls'.
 
 The setting `joystick` = `game` counts as `on` then: the virtual joystick has to be read whatever `su27.ini` says.
 
-A track played (`--play`) has only the view's button, the pause and the menu without the aircraft's entries.
+A track played (`--play`, a recording from the menu) has only the view's button, the pause and the menu without the aircraft's entries.
 
 ## The layout
 

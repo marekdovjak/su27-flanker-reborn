@@ -257,7 +257,9 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
   frames' manifest names (`frames.md` "The manifest") written into the folder as frames ("The flight's pictures").
   With `--renderer modern` and without `--headless` the flight runs as headless and the modern picture of each frame's
   snapshot is written beside it ("The modern pictures"); `--press`, `--display-clock`, `--irregular-refreshes`,
-  `--frame-times`, `--capture` and `--fullscreen` are refused with it (exit 2).
+  `--frame-times`, `--capture` and `--fullscreen` are refused with it (exit 2). `reborn-headless` and the
+  Symbian headless program, not the app, take `--small-pictures` too: classic flat's pictures at 480 x 360, as the
+  Symbian player draws them (`render-classic.md` "The small picture").
 - `--view <view>` (with a flight): the view chosen at the first step, its key at step 0 before the script's keys
   (`sim::startViewKeys`): `outside` `F2`, `tower` `F3`, `ground` `F4`, `chase` `F6`, `ship` `F8`, `map` `F10`, `clock`
   `F11`; not with

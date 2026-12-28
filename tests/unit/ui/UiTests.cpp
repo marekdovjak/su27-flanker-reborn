@@ -1,19 +1,16 @@
 // The menu's elements (src/ui/Ui.h, .claude/docs/ui.md): each one by the mouse, a finger, the keys; the page's scale at
 // the windows it is made for.
-#include <doctest/doctest.h>
-
 #include "ui/Font.h"
 #include "ui/TextArea.h"
 #include "ui/Ui.h"
 
+#include "unit/TestStd.h"
+
 #include <array>
-#include <functional>
-#include <memory>
-#include <string>
 #include <string_view>
-#include <vector>
 
 using namespace reborn::ui;
+namespace test = reborn::test;
 using Kind = Input::Kind;
 
 namespace
@@ -24,15 +21,15 @@ constexpr Box kUsual{0.0f, 0.0f, 1280.0f, 720.0f};
 
 struct Page
 {
-    std::vector<Shape> room = std::vector<Shape>(4096);
+    test::Vector<Shape> room = test::Vector<Shape>(4096);
     Canvas canvas{room};
     std::array<char, 8192> spoken{};
-    std::unique_ptr<Ui> ui = std::make_unique<Ui>(canvas, spoken);
-    std::function<void(Ui&)> build;
+    test::UniquePtr<Ui> ui = test::make_unique<Ui>(canvas, spoken);
+    test::Function<void(Ui&)> build;
     uint64_t now = 1000;
     bool finger = false;
 
-    explicit Page(std::function<void(Ui&)> page, const Area& area = {}) : build(std::move(page))
+    explicit Page(test::Function<void(Ui&)> page, const Area& area = {}) : build(std::move(page))
     {
         ui->setArea(area, kLeast, kUsual);
         send({});
@@ -219,14 +216,14 @@ TEST_CASE("ui: one of several, a switch, a slider, a number")
     CHECK_FALSE(on);
 
     page.point(Kind::Down, 114 + 300 * 0.2f, 240);
-    CHECK(value == doctest::Approx(0.2f));
+    CHECK(value == test::Approx(0.2f));
     page.point(Kind::Move, 2000, 600); // held, it follows the pointer anywhere
     CHECK(value == 1.0f);
     page.point(Kind::Up, 2000, 600);
     page.point(Kind::Move, 114, 240);
     CHECK(value == 1.0f);
     page.go(Direction::Left);
-    CHECK(value == doctest::Approx(0.95f));
+    CHECK(value == test::Approx(0.95f));
 
     page.press(120, 300);
     CHECK(number == 4);
@@ -428,7 +425,7 @@ TEST_CASE("ui: a field let go when the system's keyboard was closed")
     // It stays let go, with its words; "back" is the page's again.
     page.type("x");
     CHECK_FALSE(page.ui->typing(place, caret));
-    CHECK(std::string(text.data(), length) == "tu");
+    CHECK(test::String(text.data(), length) == "tu");
     CHECK(back == 0);
     page.send(Kind::Back);
     CHECK(back == 1);
@@ -455,8 +452,8 @@ TEST_CASE("ui: a short field beside a longer text: the cursor is the one's in ha
     page.press(200, 400);
     page.type("a longer text");
     page.type(" goes on");
-    CHECK(std::string(text.data(), length) == "a longer text goes on");
-    CHECK(std::string(title.data(), titleLength) == "one");
+    CHECK(test::String(text.data(), length) == "a longer text goes on");
+    CHECK(test::String(title.data(), titleLength) == "one");
 }
 
 TEST_CASE("ui: a field of text: typed, moved in, selected, copied, full")
@@ -471,7 +468,7 @@ TEST_CASE("ui: a field of text: typed, moved in, selected, copied, full")
             ui.button("fly", {100, 200, 300, 48}, "FLY");
             back += ui.back() ? 1 : 0;
         });
-    const auto now = [&] { return std::string(text.data(), length); };
+    const auto now = [&] { return test::String(text.data(), length); };
     CHECK(page.ui->spoken() == "Search\nFLY\n");
     page.type("x");
     CHECK(now().empty()); // not typed into yet
@@ -480,7 +477,7 @@ TEST_CASE("ui: a field of text: typed, moved in, selected, copied, full")
     CHECK_FALSE(page.ui->typing(place, caret));
     page.press(200, 120);
     CHECK(page.ui->typing(place, caret));
-    CHECK(place.x == doctest::Approx(100.0f * page.ui->unit()));
+    CHECK(place.x == test::Approx(100.0f * page.ui->unit()));
     page.type("no\u010Dn\u00FD");
     CHECK(now() == "no\u010Dn\u00FD");
     page.send(Kind::Erase);
@@ -599,7 +596,7 @@ TEST_CASE("ui: a list moved for a row begins with a whole row")
         });
     const auto whole = [&]
     {
-        CHECK(top == doctest::Approx(0.0f).epsilon(0.001));
+        CHECK(top == test::Approx(0.0f).epsilon(0.001));
         CHECK(bottom <= 0.01f);
     };
     for (const size_t row : {size_t{100}, size_t{3}, size_t{57}, size_t{212}, size_t{220}})
@@ -666,7 +663,7 @@ TEST_CASE("ui: a list by a finger: a drag scrolls and chooses nothing, it runs o
 
 TEST_CASE("ui: a long text scrolls only when it is longer than its box")
 {
-    std::string text = "Short.";
+    test::String text = "Short.";
     Page page([&](Ui& ui) { ui.longText("briefing", {100, 100, 300, 200}, text, 17.0f, 26.0f); });
     Box place;
     CHECK_FALSE(page.ui->find("briefing", place));
@@ -745,10 +742,10 @@ TEST_CASE("ui: a turntable by the mouse, a finger, the wheel; the keys only when
         page.point(Kind::Move, 900, 190); // it goes on outside the box
         page.point(Kind::Up, 910, 195);
         page.point(Kind::Move, 300, 300);
-        CHECK(all.across == doctest::Approx(710.0f));
-        CHECK(all.down == doctest::Approx(-5.0f));
+        CHECK(all.across == test::Approx(710.0f));
+        CHECK(all.down == test::Approx(-5.0f));
         page.press(140, 140);
-        CHECK(all.across == doctest::Approx(710.0f));
+        CHECK(all.across == test::Approx(710.0f));
     }
     CHECK(over == 2);
     page.wheel(200, 200, 2.0f);
@@ -779,7 +776,7 @@ TEST_CASE("ui: a turntable by the mouse, a finger, the wheel; the keys only when
     page.send(Kind::PageDown);
     CHECK(page.ui->focused("model"));
     CHECK(all.across > 0.0f);
-    CHECK(all.down == doctest::Approx(-all.across / 2.0f));
+    CHECK(all.down == test::Approx(-all.across / 2.0f));
     CHECK(all.nearer == -1.0f);
     page.send(Kind::Back);
     CHECK_FALSE(all.inHand);
@@ -817,10 +814,10 @@ TEST_CASE("ui: the page's scale in the windows it is made for")
         float x = 0.0f;
         float y = 0.0f;
         ui.toPixels(ui.width(), ui.height(), x, y);
-        CHECK(x == doctest::Approx(window.area.width - window.area.right));
-        CHECK(y == doctest::Approx(window.area.height - window.area.bottom));
+        CHECK(x == test::Approx(window.area.width - window.area.right));
+        CHECK(y == test::Approx(window.area.height - window.area.bottom));
         const Box whole = ui.window();
-        CHECK(whole.h * ui.unit() == doctest::Approx(window.area.height));
+        CHECK(whole.h * ui.unit() == test::Approx(window.area.height));
     }
     // A finger's size holds on an iPad: a point of the layout is never less than a point of the screen.
     Page pad([](Ui&) {}, {2360, 1640, 2.0f, 0, 48, 0, 40});
@@ -831,7 +828,7 @@ TEST_CASE("ui: the lines of a long text")
 {
     const auto lines = [](std::string_view text, float width)
     {
-        std::vector<std::string> out;
+        test::Vector<test::String> out;
         TextLine line = firstLine(text, 17.0f, width);
         out.emplace_back(text.substr(line.start, line.end - line.start));
         while (!line.last)
@@ -844,7 +841,7 @@ TEST_CASE("ui: the lines of a long text")
         CHECK(line.index + 1 == out.size());
         return out;
     };
-    using Lines = std::vector<std::string>;
+    using Lines = test::Vector<test::String>;
     CHECK(lines("", 500.0f) == Lines{""});
     CHECK(lines("one", 500.0f) == Lines{"one"});
     CHECK(lines("one\n", 500.0f) == Lines{"one", ""});
@@ -858,7 +855,7 @@ namespace
 // A field of many lines in a box of 10 lines (260 points and the edges), a button under it.
 struct Writing
 {
-    std::vector<char> text = std::vector<char>(8400);
+    test::Vector<char> text = test::Vector<char>(8400);
     size_t length = 0;
     int changes = 0;
     int back = 0;
@@ -876,14 +873,14 @@ struct Writing
         length = first.copy(text.data(), text.size());
         page.send({});
     }
-    std::string now() const
+    test::String now() const
     {
         return {text.data(), length};
     }
-    std::string copied()
+    test::String copied()
     {
         page.send(Kind::Copy);
-        return std::string(page.ui->takeCopied());
+        return test::String(page.ui->takeCopied());
     }
     void end(Kind kind, bool shift = false)
     {
@@ -1018,10 +1015,10 @@ TEST_CASE("ui: a text of many lines by the mouse and a finger")
 
 TEST_CASE("ui: a text of 8,000 letters")
 {
-    std::string text;
+    test::String text;
     for (int i = 0; text.size() < 8000; ++i)
     {
-        text += "Line " + std::to_string(i) +
+        text += "Line " + test::to_string(i) +
                 " of the briefing, long enough to be broken at its words into two or more." + (i % 3 == 0 ? "\n" : " ");
     }
     text.resize(8000);
@@ -1066,10 +1063,10 @@ TEST_CASE("ui: a text of 8,000 letters")
         CHECK(place.y + place.h <= 361.0f * w.page.ui->unit());
     }
     // Full: what does not fit is refused whole.
-    const std::string before = w.now();
-    w.page.type(std::string(500, 'x'));
+    const test::String before = w.now();
+    w.page.type(test::String(500, 'x'));
     CHECK(w.now() == before);
-    w.page.type(std::string(8400 - before.size(), 'x'));
+    w.page.type(test::String(8400 - before.size(), 'x'));
     CHECK(w.length == 8400);
     w.page.type("y");
     CHECK(w.length == 8400);

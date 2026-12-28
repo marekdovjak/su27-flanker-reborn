@@ -47,8 +47,9 @@ bool startsInAir(std::span<const uint8_t> file)
     return true;
 }
 
-void PlayerControls::start(bool inAir)
+void PlayerControls::start(bool inAir, bool flies)
 {
+    flies_ = flies;
     scene::TouchArea area;
     area.width = TouchLayer::kWidth;
     area.height = TouchLayer::kHeight;
@@ -148,7 +149,7 @@ void PlayerControls::key(const GameKey& key)
             controls_.hide();
         }
     }
-    if (app::virtualJoystickKey(controls_.stick(), key.place, key.pressed, key.ctrl))
+    if (flies_ && app::virtualJoystickKey(controls_.stick(), key.place, key.pressed, key.ctrl))
     {
         return;
     }
@@ -230,6 +231,8 @@ void PlayerControls::take(const Input& input)
         controls_.clear();
         keys_.clear();
         break;
+    case Input::Kind::Leave: // the flight's end is not the controls'
+        break;
     }
     takeActions();
     for (size_t i = 0; i < count; ++i)
@@ -256,6 +259,7 @@ void PlayerControls::frame(sim::FlightRun& run, scene::ViewKind view, const scen
     view_ = view;
     scene::TouchFlight flight;
     flight.view = view;
+    flight.flies = flies_;
     if (view == scene::ViewKind::Cockpit && overlay != nullptr && overlay->hud().drawn)
     {
         // The head turned by a step moves the HUD by far more than the cockpit's shake.
@@ -292,7 +296,10 @@ void PlayerControls::frame(sim::FlightRun& run, scene::ViewKind view, const scen
         }
         keysGiven_ += given[i].pressed ? 1 : 0;
     }
-    run.windowJoystick(app::virtualReading(controls_.stick(), nullptr, {}));
+    if (flies_)
+    {
+        run.windowJoystick(app::virtualReading(controls_.stick(), nullptr, {}));
+    }
 }
 
 std::span<const scene::TouchShape> PlayerControls::shapes()

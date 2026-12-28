@@ -1,6 +1,6 @@
-// Between the player's Symbian part (PlayerSymbian.cpp: the window, the threads) and its portable part (PlayerRun.cpp:
-// the flight, its pacing, the picture's scaling): built-in types only, as the shared bridge (tools/symbian/shared/
-// Bridge.h).
+// Between the player's Symbian part (PlayerSymbian.cpp: the window, the threads; ScreenGl.cpp) and its portable part
+// (PlayerRun.cpp: the flight, its pacing, the picture's scaling; PlayerMenu.cpp: the menu; PagePainter.cpp: its pages
+// drawn): built-in types only, as the shared bridge (tools/symbian/shared/Bridge.h).
 #pragma once
 
 #include "Bridge.h"
@@ -21,6 +21,7 @@ struct Input
         KeyCharacter, // `scan`, `code`, `modifiers`, `repeated`: comes after the key's KeyDown
         KeyUp,        // `scan`
         Lost,         // every finger and key let go (the screen turned, events lost)
+        Leave,        // a flight of the menu's is to end: a key that ends the player otherwise
     };
     Kind kind;
     int finger;
@@ -32,53 +33,112 @@ struct Input
     bool repeated;
 };
 
+// Whose the fingers and the keys are.
+enum class Hands
+{
+    None,   // a flight of the player's file, only shown
+    Flight, // flown by them
+    Watch,  // a recording of the menu's: its views and its pause
+    Menu,
+};
+
+// The landscape screen the menu's pages are laid out for.
+const int kScreenWidth = 640;
+const int kScreenHeight = 360;
+
 // The tiles of the controls' layer (TouchLayer), and its pixels: 640 x 360 words.
 const unsigned kLayerTiles = 144;
 const unsigned kLayerPixels = 640u * 360u;
 const unsigned kLayerTileRows = 9;
 
-// The picture as it is shown: the frame made smaller (render/classic's shrinkFrame), palette indices.
+// The picture, palette indices: classic flat drawn at the screen's rows (render-classic.md "The small picture").
 const int kPictureWidth = 480;
 const int kPictureHeight = 360;
+
+// How the flight ended.
+enum class Ending
+{
+    Again,   // played to its end: start it again
+    Ended,   // flown by hand and over (the menu's END FLIGHT, Ctrl+Q, the step limit), or left: the program ends
+    Held,    // played to its end with --hold: its last picture stays until the program ends
+    Stopped, // the program is ending
+    Failed,  // it cannot be played (the reason logged)
+};
+
+// A picture that lies between a menu's page's shapes (the encyclopedia's model): over those before `under`.
+struct PagePicture
+{
+    const unsigned* pixels; // 0xAARRGGBB, the colours times their alpha
+    int x;                  // in the page of kScreenWidth x kScreenHeight pixels
+    int y;
+    int width;
+    int height;
+    unsigned under;
+    bool fresh; // other pixels than the last time
+};
 
 // What the Symbian part gives the flight's thread beside the bridge's Io; each function gets `context` first.
 struct Screen
 {
     void* context;
-    // A picture drawn: the frame (640 x 480 palette indices), its palette (256 colours, 3 bytes each: red, green,
-    // blue) and the step whose state it shows; `used`: the tiles of the layer with anything drawn (kLayerTiles), null
-    // without controls; `drawn`: those drawn again since the last picture (kLayerTileRows words, a bit for each
+    // A picture drawn: kPictureWidth x kPictureHeight palette indices, its palette (256 colours, 3 bytes each: red,
+    // green, blue) and the step whose state it shows; `used`: the tiles of the layer with anything drawn (kLayerTiles),
+    // null without controls; `drawn`: those drawn again since the last picture (kLayerTileRows words, a bit for each
     // column), null as `used`. Copied before it returns.
-    void (*show)(void* context, const unsigned char* frame, const unsigned char* palette, unsigned step,
+    void (*show)(void* context, const unsigned char* picture, const unsigned char* palette, unsigned step,
                  const unsigned char* used, const unsigned short* drawn);
     // The program is ending: the flight stops at its next frame.
     bool (*stopping)(void* context);
     // The wall clock in ms (any origin, wrapping at 32 bits) and a wait of so many ms (ended early when stopping).
     unsigned (*milliseconds)(void* context);
     void (*sleep)(void* context, unsigned ms);
-    // The flight is flown by hand (true) or only shown: whether the fingers and the keys are the flight's.
-    void (*flown)(void* context, bool byHand);
+    // Whose the fingers and the keys are from now on; what waits of them is dropped.
+    void (*hands)(void* context, Hands whose);
     // The next finger or key since the last call; false: none.
     bool (*input)(void* context, Input* input);
     // The controls' layer: kLayerPixels words, written only between lock and unlock (the window's thread reads it).
     unsigned* layer;
     void (*lock)(void* context);
     void (*unlock)(void* context);
-};
 
-// How the flight ended.
-enum class Ending
-{
-    Again,   // played to its end: start it again
-    Ended,   // flown by hand and over (the menu's END FLIGHT, Ctrl+Q, the step limit): the program ends
-    Held,    // played to its end with --hold: its last picture stays until the program ends
-    Stopped, // the program is ending
-    Failed,  // it cannot be played (the reason logged)
+    // ---- for the menu
+
+    // The menu's page (`count` of ui's shapes, for kScreenWidth x kScreenHeight pixels) in place of the picture: drawn
+    // when it returns, so that the shapes can be made anew. `picture`: null for none. False: it cannot be drawn, or the
+    // program is ending.
+    bool (*page)(void* context, const void* shapes, unsigned count, const PagePicture* picture);
+    // Memory that stays until the program's end, aligned for any object; null when there is none.
+    void* (*keep)(void* context, unsigned size);
+    // A flight of the menu's is over: its memory freed (Io::release), the log's lines of it written.
+    void (*flightOver)(void* context, Ending ending);
+    // The player's own folder: its missions, tracks and settings (ending with a backslash).
+    const char* userFolder;
+    // The phone has a keyboard with letters.
+    bool letters;
 };
 
 // The flight of the player's file (player.md: a line of a flight's command line, or only a track's file name; the
 // player's own words --pacing steps and --hold) played at the original's pace, each picture handed to the screen.
 Ending playFlight(bridge::Io& io, Screen& screen, const char* line, unsigned length);
+
+// How the menu ended.
+enum class MenuEnding
+{
+    Quit,    // by its way out
+    Stopped, // the program is ending
+    Failed,  // it cannot be shown (the reason logged)
+};
+
+// The game's menu and the flights from it until it ends (player.md "The menu"). The program's words: `-trace FILE`, the
+// trace of the first mission flown (in the test folder when it names no drive).
+MenuEnding runMenu(bridge::Io& io, Screen& screen, const char* words, unsigned length);
+
+// The pages' painter (PagePainter.cpp), in the window's thread with its OpenGL ES 2.0 context current: made in memory
+// of so many bytes that lives as long as the pages are drawn, false with the reason in `failed` (ended by a 0); a
+// page's `count` shapes from the `first` on drawn into the framebuffer bound.
+unsigned pagePainterBytes();
+bool makePagePainter(void* memory, char* failed, unsigned size);
+void drawPage(void* painter, const void* shapes, unsigned first, unsigned count);
 
 // The picture's turns on the screen (render/classic's ScreenTurn).
 enum class Turn
@@ -88,8 +148,6 @@ enum class Turn
     Anticlockwise,
 };
 
-// The frame (640 x 480) as the picture shown (kPictureWidth x kPictureHeight bytes).
-void shrinkFrame(const unsigned char* frame, unsigned char* picture);
 // The picture through its palette into the screen's 0x00RRGGBB words (render/classic's showOnScreen); false when the
 // screen is too small or the words too few.
 bool showOnScreen(const unsigned char* picture, const unsigned char* palette, unsigned* pixels, unsigned words,

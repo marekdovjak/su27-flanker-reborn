@@ -18,7 +18,7 @@ flight, which have their own shapes and letters (`touch.md`), typed text and the
   the page; `src/ui/Canvas.h`, `src/ui/Canvas.cpp`: what a page draws; `src/ui/Font.h`, `src/ui/Font.cpp`: the
   letters' strokes, widths and lines; `src/ui/TextArea.h`, `src/ui/TextArea.cpp`: the typing and the field of many lines; `src/ui/GlyphAtlas.h`, `src/ui/GlyphAtlas.cpp`: the letters' picture.
 - `src/render/ui/` — the library `render_ui`: `src/render/ui/UiPainter.h`, `src/render/ui/UiPainter.cpp`.
-- `tests/unit/ui/` — the letters and every element by scripted input; every platform.
+- `tests/unit/ui/` — the letters and every element by scripted input; every platform, Symbian too.
 - `tests/gl/UiPainterTests.cpp` — the drawing read back, in GL 3.3 and OpenGL ES 2.0.
 
 ## A page

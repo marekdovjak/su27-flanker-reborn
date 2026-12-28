@@ -8,7 +8,19 @@ What is still to do and how each step is checked; what is learned goes into the 
 ## Status
 _Last updated: 2026-12-28_
 
-- Nothing begun. Before it: the player shows 32 pictures a second on the E7 and the 808 and about 30 on the X7
+- Part 1, step 1 done (2026-12-28): both compilers build `ui`, `menu`, `render/gl` and `render/ui`; the 703 unit cases
+  pass in EKA2L1 with both. `build.md` "Building for Symbian", `render-gl.md` "The loader".
+- Steps 2 to 4 done (2026-12-28): the menu's pages, the missions and recordings, flights and the page after them;
+  `run-menu.sh` in EKA2L1 passes (ten flights, the trace the PC's). `player.md` "The menu". The first page's picture was
+  sent to Marek.
+- Step 5 done (2026-12-28): the settings of classic flat and the recording, the encyclopedia with its models drawn by
+  classic flat. `player.md` "The menu".
+- Step 6 (2026-12-28): the menu starts on the E7, the 808 and the X7 (a stack too small fixed, `player.md` "How it
+  runs"). Left: Marek's own try by hand.
+- Part 2 done (2026-12-28): classic flat drawn at 480 x 360 at once, the player's alone; every view beside the picture
+  before sent to Marek; about a tenth less work a picture (`verification.md` "Performance"). `render-classic.md` "The
+  small picture".
+- Before it: the player shows 32 pictures a second on the E7 and the 808 and about 30 on the X7
   (`verification.md` "Performance"), its picture by the graphics chip (`tools/symbian/player/ScreenGl.cpp`).
 
 ## What holds for both parts
@@ -47,8 +59,8 @@ they get no button on the phones.
 
 ## Part 2: the picture at 480 x 360
 
-Now classic flat draws 640 x 480 as the original and every fourth column and row is left out (`render-classic.md` "The
-picture on a small screen"): thin lines and letters lose parts, and the work for them is done for nothing.
+Before it classic flat drew 640 x 480 as the original and every fourth column and row was left out: thin lines and
+letters lost parts, and the work for them was done for nothing.
 
 1. **The world**: its pipeline takes any size (`WorldView`'s rectangle, the camera's half width and height); the views
    give it the player's. *Check*: a picture beside today's one, the same view.

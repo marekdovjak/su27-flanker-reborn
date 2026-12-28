@@ -27,8 +27,9 @@ namespace reborn::player
 class PlayerControls
 {
 public:
-    // The controls of a flight: its throttle at the military power in the air, idle on the ground.
-    void start(bool inAir);
+    // The controls of a flight: its throttle at the military power in the air, idle on the ground. Of a recording
+    // watched (not `flies`): the view's, the pause's and the menu's.
+    void start(bool inAir, bool flies);
     // The flight's joystick set up: the virtual one, always read.
     void setUp(sim::FlightSetup& setup) const;
 
@@ -86,6 +87,7 @@ private:
     PlayerKeys phone_;
     sim::WindowKeys window_;
     scene::ViewKind view_ = scene::ViewKind::Cockpit;
+    bool flies_ = true;
     std::array<bool, scene::TouchControls::kFingers> down_{};
     std::array<Free, scene::TouchControls::kFingers> free_{};
     std::array<scene::TouchShape, scene::TouchControls::kMostShapes> shapes_{};

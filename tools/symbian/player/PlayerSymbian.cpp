@@ -1,14 +1,16 @@
-// The player on Symbian (.claude/docs/player.md): a track of the game (or a flight the player's file names) played at
-// the original's pace with classic flat's picture, a mission flown by the fingers and the keyboard; no sound. Two
-// threads: the flight's (256 KB of stack, a heap up to 64 MB: architecture.md "The budgets") runs the simulation and
-// draws each picture (PlayerRun.cpp) and hands it over, made 480 x 360; the program's main thread owns the window (the
+// The player on Symbian (.claude/docs/player.md): the game's menu with the flights from it, or the flight the player's
+// file names; a track played at the original's pace with classic flat's picture, a mission flown by the fingers and the
+// keyboard; no sound. Two threads: the flight's (256 KB of stack, a heap up to 64 MB: architecture.md "The budgets")
+// runs the menu (PlayerMenu.cpp) and the simulation, draws each picture (PlayerRun.cpp) and hands it over, made
+// 480 x 360; the program's main thread owns the window (the
 // shared AppWindow) and has the graphics chip show the latest picture (ScreenGl): its colours, black bars beside,
 // turned a quarter when the screen is in portrait, so the picture always lies in landscape, over it the flown
 // flight's controls. Where the chip cannot, the same goes into a bitmap of the screen's size. The window's fingers
 // and keys go through a queue to the flight's thread. The red key (the program sent to the background), Escape and
-// the right soft key end it; a flight only shown also Backspace and a tap in the corner.
-//   reborn_player_<tag>.exe                 the flight of E:\Data\Su27FlankerReborn\player.txt, else the first track
-//                                           (*.TRK by name) of Game\MISSION\
+// the right soft key end it; a flight only shown also Backspace and a tap in the corner. In the menu's flights these
+// lead back to the menu (but for the red key).
+//   reborn_player_<tag>.exe    the flight of E:\Data\Su27FlankerReborn\player.txt, else (or with -menu there) the menu;
+//                              without a graphics chip to show it the first track (*.TRK by name) of Game\MISSION\
 // The log: User\reborn-player-<tag>.txt (and RDebug), written every 5 s and at the end. No leaves but the task list's
 // name under a TRAP (compiler A): the same file builds with compiler A (E32Main) and B (main()).
 #include "AppWindow.h"
@@ -22,6 +24,7 @@
 #include <e32std.h>
 #include <f32file.h>
 #include <fbs.h>
+#include <hal.h>
 #include <w32std.h>
 
 #ifndef REBORN_PLAYER_TAG
@@ -35,6 +38,7 @@
 __ASSERT_COMPILE(EStdKeyBackspace == 0x01 && EStdKeyEnter == 0x03 && EStdKeySpace == 0x05);
 __ASSERT_COMPILE(EStdKeyLeftArrow == 0x0E && EStdKeyRightArrow == 0x0F && EStdKeyUpArrow == 0x10 &&
                  EStdKeyDownArrow == 0x11);
+__ASSERT_COMPILE(EStdKeyEscape == 0x04 && EStdKeyDevice1 == 0xA5);
 __ASSERT_COMPILE((EModifierLeftCtrl | EModifierRightCtrl | EModifierCtrl) == 0xE0);
 __ASSERT_COMPILE((EModifierLeftShift | EModifierRightShift | EModifierShift) == 0x700);
 
@@ -44,9 +48,11 @@ using namespace reborn::symbian_io;
 using reborn::symbian_window::AppWindow;
 
 const char kGameFolder[] = "E:\\Data\\Su27FlankerReborn\\Game\\";
+const char kTracks[] = "E:\\Data\\Su27FlankerReborn\\Game\\MISSION\\";
 const char kTestFolder[] = "E:\\Data\\Su27FlankerReborn\\Test\\";
+const char kUserFolder[] = "E:\\Data\\Su27FlankerReborn\\User\\";
+_LIT8(KMenuWord, "-menu");
 _LIT(KPlayerFile, "E:\\Data\\Su27FlankerReborn\\player.txt");
-_LIT(KTracks, "E:\\Data\\Su27FlankerReborn\\Game\\MISSION\\*.TRK");
 _LIT(KLogFile, "E:\\Data\\Su27FlankerReborn\\User\\reborn-player-" REBORN_PLAYER_TAG ".txt");
 _LIT(KThreadName, "reborn-player-flight");
 _LIT(KCaption, "Su-27 Flanker Reborn");
@@ -78,8 +84,16 @@ struct Shared
     TUint8 used[reborn::player::kLayerTiles]; // the layer's tiles with anything drawn
     TUint16 drawn[reborn::player::kLayerTileRows] = {}; // its tiles drawn again that the window has not taken yet
     TBool controls = EFalse;                            // the picture has controls over it
-    TBool flown = EFalse;                               // the fingers and the keys are the flight's
-    reborn::player::Input inputs[kInputs];              // the oldest first
+    // The menu's page (its shapes in the flight thread's heap, which waits for `pageDone` until they are drawn).
+    const void* page = nullptr;
+    TUint pageShapes = 0;
+    const reborn::player::PagePicture* pagePicture = nullptr;
+    TAny* painter = nullptr; // the pages' painter's memory, in the same heap
+    TBool pageDrawn = EFalse;
+    RSemaphore pageDone;
+    reborn::player::Hands hands = reborn::player::Hands::None; // whose the fingers and the keys are
+    TBool menu = EFalse;                                       // the menu is there: the flights are its own
+    reborn::player::Input inputs[kInputs];                     // the oldest first
     TInt inputCount = 0;
     TInt inputMost = 0;  // the most that waited, for the log
     TBuf8<1024> uiLines; // the main thread's lines for the log
@@ -152,13 +166,13 @@ void FlushLog(Flight& flight)
 
 // --- the portable part's Screen ------------------------------------------------------------------------------------
 
-void ScreenShow(void* context, const unsigned char* frame, const unsigned char* palette, unsigned step,
+void ScreenShow(void* context, const unsigned char* picture, const unsigned char* palette, unsigned step,
                 const unsigned char* used, const unsigned short* drawn)
 {
     Flight& flight = *static_cast<Flight*>(context);
     Shared& shared = *flight.shared;
     shared.lock.Wait();
-    reborn::player::shrinkFrame(frame, shared.picture);
+    Mem::Copy(shared.picture, picture, kPictureBytes);
     Mem::Copy(shared.palette, palette, sizeof(shared.palette));
     shared.step = step;
     shared.controls = used != nullptr;
@@ -211,11 +225,12 @@ void ScreenSleep(void* context, unsigned ms)
     }
 }
 
-void ScreenFlown(void* context, bool byHand)
+void ScreenHands(void* context, reborn::player::Hands whose)
 {
     Shared& shared = *static_cast<Flight*>(context)->shared;
     shared.lock.Wait();
-    shared.flown = byHand;
+    shared.hands = whose;
+    shared.menu = shared.menu || whose == reborn::player::Hands::Menu;
     shared.inputCount = 0;
     shared.lock.Signal();
 }
@@ -248,8 +263,94 @@ void ScreenUnlock(void* context)
     static_cast<Flight*>(context)->shared->lock.Signal();
 }
 
-// The flight's line: player.txt's first line that is not empty or a comment, else the first track of the game.
-TBool FlightLine(Flight& flight, RBuf8& line)
+// The page given to the window's thread, which draws it: this one waits until it is done with the shapes.
+bool ScreenPage(void* context, const void* shapes, unsigned count, const reborn::player::PagePicture* picture)
+{
+    Flight& flight = *static_cast<Flight*>(context);
+    Shared& shared = *flight.shared;
+    if (shared.painter == nullptr)
+    {
+        shared.painter = User::Alloc(static_cast<TInt>(reborn::player::pagePainterBytes()));
+    }
+    shared.lock.Wait();
+    const TBool stop = shared.stop;
+    if (!stop)
+    {
+        shared.page = shapes;
+        shared.pageShapes = count;
+        shared.pagePicture = picture;
+        shared.pageDrawn = EFalse;
+        shared.fresh = ETrue;
+        if (shared.waiting != nullptr)
+        {
+            TRequestStatus* status = shared.waiting;
+            shared.waiting = nullptr;
+            flight.ui.RequestComplete(status, KErrNone);
+        }
+    }
+    shared.lock.Signal();
+    if (stop)
+    {
+        return false;
+    }
+    shared.pageDone.Wait(); // the end signals it too
+    shared.lock.Wait();
+    shared.page = nullptr;
+    const TBool drawn = shared.pageDrawn && !shared.stop;
+    shared.lock.Signal();
+    return drawn;
+}
+
+void* ScreenKeep(void*, unsigned size)
+{
+    return User::Alloc(static_cast<TInt>(size));
+}
+
+// The E7, the one phone of this screen with a keyboard: its system does not tell of it (HAL::EKeyboard: -5).
+const TInt kMachineE7 = 0x2002BF96;
+
+// Whether the phone has a keyboard with letters: without one there is nothing to type with here.
+bool HasLetters(Flight& flight)
+{
+    TInt keyboard = 0;
+    TInt machine = 0;
+    const TInt error = HAL::Get(HAL::EKeyboard, keyboard);
+    HAL::Get(HAL::EMachineUid, machine);
+    TBuf8<80> line;
+    line.Format(_L8("player.keyboard=%d, error %d, machine 0x%08x"), keyboard, error, machine);
+    LogLine(flight.io, line);
+    return machine == kMachineE7 || (error == KErrNone && (keyboard & EKeyboard_Full) != 0);
+}
+
+void LogFlightEnd(Flight& flight, reborn::player::Ending ending)
+{
+    TInt used = 0;
+    User::Heap().AllocSize(used);
+    TBuf8<128> after;
+    after.Format(_L8("player.flight_end=%d, the heap %d KB, %d KB of it used, at most %d events waited"),
+                 static_cast<TInt>(ending), User::Heap().Size() / 1024, used / 1024, flight.shared->inputMost);
+    LogLine(flight.io, after);
+}
+
+void ScreenFlightOver(void* context, reborn::player::Ending ending)
+{
+    Flight& flight = *static_cast<Flight*>(context);
+    EndFlight(flight.io);
+    LogFlightEnd(flight, ending);
+    FlushLog(flight);
+    // The log's memory is for a program of many flights too: what is long over goes.
+    RBuf8& log = flight.io.log;
+    if (log.Length() > log.MaxLength() / 2)
+    {
+        const TInt half = log.Length() / 2;
+        const TInt line = log.Mid(half).Locate('\n');
+        log.Delete(0, half + line + 1);
+        LogLine(flight.io, _L8("player.log=its older half left out"));
+    }
+}
+
+// The line of player.txt: its first one that is not empty or a comment.
+TBool PlayerLine(Flight& flight, RBuf8& line)
 {
     RFs& fs = flight.io.fs;
     RFile file;
@@ -289,16 +390,39 @@ TBool FlightLine(Flight& flight, RBuf8& line)
         text.Close();
     }
     file.Close();
-    CDir* tracks = nullptr;
-    if (fs.GetDir(KTracks, KEntryAttNormal, ESortByName, tracks) == KErrNone && tracks != nullptr &&
-        tracks->Count() > 0 && line.Create((*tracks)[0].iName.Length()) == KErrNone)
-    {
-        line.Copy((*tracks)[0].iName);
-        delete tracks;
-        return ETrue;
-    }
-    delete tracks;
     return EFalse;
+}
+
+// Whether the program was started with -menu on its command line (the checks', through CODA: the phone's player.txt
+// stays as it is).
+TBool MenuOrdered()
+{
+    TBuf<16> words;
+    if (User::CommandLineLength() <= words.MaxLength())
+    {
+        User::CommandLine(words);
+        words.TrimAll();
+    }
+    return words == _L("-menu");
+}
+
+// The first track of the game by its name.
+TBool FirstTrack(Flight& flight, RBuf8& line)
+{
+    TBuf8<KMaxFileName> first;
+    flight.bridge.listFolder(flight.bridge.context, kTracks, sizeof(kTracks) - 1, &first,
+                             [](void* user, const char* name, unsigned length, bool isFolder)
+                             {
+                                 TBuf8<KMaxFileName>& least = *static_cast<TBuf8<KMaxFileName>*>(user);
+                                 const TPtrC8 one(reinterpret_cast<const TUint8*>(name), static_cast<TInt>(length));
+                                 if (!isFolder && one.Length() > 4 && one.Length() <= least.MaxLength() &&
+                                     one.Right(4).CompareF(_L8(".trk")) == 0 &&
+                                     (least.Length() == 0 || one.CompareF(least) < 0))
+                                 {
+                                     least = one;
+                                 }
+                             });
+    return first.Length() > 0 && line.Create(first) == KErrNone;
 }
 
 TInt PlayFlights(Flight& flight)
@@ -306,11 +430,31 @@ TInt PlayFlights(Flight& flight)
     Shared& shared = *flight.shared;
     reborn::bridge::Io& io = flight.bridge;
     reborn::player::Screen screen{
-        &flight,      &ScreenShow,  &ScreenStopping, &ScreenMilliseconds,
-        &ScreenSleep, &ScreenFlown, &ScreenInput,    reinterpret_cast<unsigned*>(shared.layer),
-        &ScreenLock,  &ScreenUnlock};
+        &flight,           &ScreenShow,   &ScreenStopping,   &ScreenMilliseconds,
+        &ScreenSleep,      &ScreenHands,  &ScreenInput,      reinterpret_cast<unsigned*>(shared.layer),
+        &ScreenLock,       &ScreenUnlock, &ScreenPage,       &ScreenKeep,
+        &ScreenFlightOver, kUserFolder,   HasLetters(flight)};
     RBuf8 line;
-    if (!FlightLine(flight, line))
+    const TBool named = !MenuOrdered() && PlayerLine(flight, line);
+    const TBool asked = named && line.Left(KMenuWord().Length()) == KMenuWord;
+    if (!named || asked)
+    {
+        const TPtrC8 words(asked ? line.Mid(KMenuWord().Length()) : TPtrC8());
+        const reborn::player::MenuEnding ending = reborn::player::runMenu(
+            io, screen, reinterpret_cast<const char*>(words.Ptr()), static_cast<unsigned>(words.Length()));
+        EndFlight(flight.io);
+        line.Close();
+        FlushLog(flight);
+        if (ending != reborn::player::MenuEnding::Failed)
+        {
+            return KErrNone;
+        }
+        ScreenHands(&flight, reborn::player::Hands::None);
+        shared.lock.Wait();
+        shared.menu = EFalse; // the keys end the program again
+        shared.lock.Signal();
+    }
+    if ((!named || asked) && !FirstTrack(flight, line))
     {
         LogLine(flight.io, _L8("player.error=no player.txt and no track in Game\\MISSION\\"));
         FlushLog(flight);
@@ -326,12 +470,10 @@ TInt PlayFlights(Flight& flight)
         const reborn::player::Ending ending = reborn::player::playFlight(
             io, screen, reinterpret_cast<const char*>(line.Ptr()), static_cast<unsigned>(line.Length()));
         EndFlight(flight.io);
-        TBuf8<96> after;
-        after.Format(_L8("player.flight_end=%d, the heap %d KB, at most %d events waited"), static_cast<TInt>(ending),
-                     User::Heap().Size() / 1024, shared.inputMost);
-        LogLine(flight.io, after);
+        LogFlightEnd(flight, ending);
         if (ending == reborn::player::Ending::Again && !Stopping(shared))
         {
+            TBuf8<32> after;
             after.Format(_L8("player.again=%d"), played + 1);
             LogLine(flight.io, after);
             FlushLog(flight);
@@ -469,6 +611,15 @@ void GiveLost(Shared& shared)
     Give(shared, input);
 }
 
+// The menu's flight is to end and the program to go on: no ending.
+const char* Leave(Shared& shared)
+{
+    reborn::player::Input input = reborn::player::Input();
+    input.kind = reborn::player::Input::Kind::Leave;
+    Give(shared, input);
+    return nullptr;
+}
+
 void GiveKey(Shared& shared, reborn::player::Input::Kind kind, const TKeyEvent& key)
 {
     reborn::player::Input input = reborn::player::Input();
@@ -514,8 +665,13 @@ public:
             {
                 reason = "";
             }
-            TBuf8<96> line;
-            line.Format(_L8("player.shown_by=%s%s"), byChip ? "OpenGL ES 2.0" : "the window server: ", reason);
+            TBuf8<160> line;
+            line.Format(_L8("player.shown_by=%s%s"),
+                        byChip ? "OpenGL ES 2.0, version " : "the window server: ", reason);
+            if (byChip)
+            {
+                line.Append(TPtrC8(glGetString(GL_VERSION)).Left(80));
+            }
             UiLine(shared_, line);
             error = FollowScreen();
             failed = "no bitmap";
@@ -540,9 +696,21 @@ public:
         return error;
     }
 
-    // The latest picture shown.
-    void Draw()
+    // The latest picture shown, or the menu's page: `again`, the page drawn last once more (the screen turned).
+    void Draw(TBool again = EFalse)
     {
+        shared_.lock.Wait();
+        const void* const page = again ? nullptr : shared_.page;
+        const TUint shapes = shared_.pageShapes;
+        const reborn::player::PagePicture* const picture = shared_.pagePicture;
+        TAny* const painter = shared_.painter;
+        shared_.lock.Signal();
+        if (page != nullptr || (again && pageShown_))
+        {
+            DrawPage(page, shapes, picture, painter);
+            return;
+        }
+        pageShown_ = EFalse;
         if (gl_.Ready())
         {
             if (DrawByChip())
@@ -619,6 +787,38 @@ private:
         if (++shown_ % 32 == 0)
         {
             User::ResetInactivityTime();
+        }
+    }
+
+    // The page's shapes stay until `pageDone` is signalled: their thread waits for it.
+    void DrawPage(const void* page, TUint shapes, const reborn::player::PagePicture* picture, TAny* painter)
+    {
+        const char* failed = "no graphics chip";
+        TBool drawn = gl_.Ready();
+        if (drawn && page != nullptr)
+        {
+            drawn = gl_.DrawPage(painter, page, shapes, picture, failed);
+        }
+        if (drawn)
+        {
+            failed = "the chip lost the window";
+            drawn = gl_.ShowPage(turn_);
+        }
+        pageShown_ = drawn;
+        if (!drawn)
+        {
+            TBuf8<256> line;
+            line.Append(_L8("player.error=the menu's page cannot be drawn: "));
+            line.Append(TPtrC8(reinterpret_cast<const TUint8*>(failed)).Left(200));
+            UiLine(shared_, line);
+        }
+        if (page != nullptr)
+        {
+            shared_.lock.Wait();
+            shared_.fresh = EFalse;
+            shared_.pageDrawn = drawn;
+            shared_.lock.Signal();
+            shared_.pageDone.Signal();
         }
     }
 
@@ -700,6 +900,7 @@ private:
     CFbsBitmap* bitmap_ = nullptr;
     reborn::player::Turn turn_ = reborn::player::Turn::None;
     TInt shown_ = 0;
+    TBool pageShown_ = EFalse; // the menu's page is on the screen
     TBool refusedLogged_ = EFalse;
     TBool noControlsLogged_ = EFalse;
 };
@@ -788,8 +989,11 @@ const char* Loop(Shared& shared, Window& window, RThread& thread, TRequestStatus
             app.ws.EventReady(&eventStatus);
             TBuf8<96> line;
             shared.lock.Wait();
-            const TBool flown = shared.flown;
+            const reborn::player::Hands hands = shared.hands;
+            const TBool menu = shared.menu;
             shared.lock.Signal();
+            const TBool shown = hands == reborn::player::Hands::None;
+            const TBool back = shown || hands == reborn::player::Hands::Watch; // Backspace is no key of a pilot's
             switch (event.Type())
             {
             case EEventKey:
@@ -801,11 +1005,16 @@ const char* Loop(Shared& shared, Window& window, RThread& thread, TRequestStatus
                     line.Format(_L8("player.key=code %u scan %d"), code, event.Key()->iScanCode);
                     UiLine(shared, line);
                 }
-                if (code == EKeyEscape || code == EKeyNo || code == EKeyDevice1 || (code == EKeyBackspace && !flown))
+                if (code == EKeyNo)
                 {
                     ending = "a key";
                 }
-                else if (flown)
+                else if (hands != reborn::player::Hands::Menu &&
+                         (code == EKeyEscape || code == EKeyDevice1 || (code == EKeyBackspace && back)))
+                {
+                    ending = menu ? Leave(shared) : "a key";
+                }
+                else if (!shown)
                 {
                     GiveKey(shared, reborn::player::Input::Kind::KeyCharacter, *event.Key());
                 }
@@ -821,25 +1030,29 @@ const char* Loop(Shared& shared, Window& window, RThread& thread, TRequestStatus
                     line.Format(_L8("player.key_down=scan %d"), scan);
                     UiLine(shared, line);
                 }
-                if (scan == EStdKeyEscape || scan == EStdKeyNo || scan == EStdKeyDevice1 ||
-                    (scan == EStdKeyBackspace && !flown))
+                if (scan == EStdKeyNo)
                 {
                     ending = "a key";
                 }
-                else if (flown)
+                else if (hands != reborn::player::Hands::Menu &&
+                         (scan == EStdKeyEscape || scan == EStdKeyDevice1 || (scan == EStdKeyBackspace && back)))
+                {
+                    ending = menu ? Leave(shared) : "a key";
+                }
+                else if (!shown)
                 {
                     GiveKey(shared, reborn::player::Input::Kind::KeyDown, *event.Key());
                 }
                 break;
             }
             case EEventKeyUp:
-                if (flown)
+                if (!shown)
                 {
                     GiveKey(shared, reborn::player::Input::Kind::KeyUp, *event.Key());
                 }
                 break;
             case EEventPointer:
-                if (flown)
+                if (!shown)
                 {
                     window.GiveFinger(event.Pointer()->PointerNumber(), *event.Pointer());
                     break;
@@ -874,7 +1087,7 @@ const char* Loop(Shared& shared, Window& window, RThread& thread, TRequestStatus
                 }
                 else
                 {
-                    window.Draw(); // the latest picture again, in the new mode
+                    window.Draw(ETrue); // the latest picture again, in the new mode
                 }
                 break;
             default:
@@ -888,6 +1101,7 @@ const char* Loop(Shared& shared, Window& window, RThread& thread, TRequestStatus
     const TBool waiting = shared.waiting == &pictureStatus;
     shared.waiting = nullptr;
     shared.lock.Signal();
+    shared.pageDone.Signal(); // the menu may be waiting for its page
     if (pictureArmed)
     {
         if (waiting)
@@ -935,7 +1149,7 @@ TInt Main()
     RDebug::Printf("reborn_player %s: start", REBORN_PLAYER_TAG);
     Shared shared;
     shared.ui = RThread().Id();
-    if (shared.lock.CreateLocal() != KErrNone)
+    if (shared.lock.CreateLocal() != KErrNone || shared.pageDone.CreateLocal(0) != KErrNone)
     {
         return KErrNoMemory;
     }
@@ -983,6 +1197,7 @@ TInt Main()
     line.Format(_L8("player.exit=%s\nplayer.end=ok\n"), ending);
     AppendToLog(line);
     RDebug::Printf("reborn_player %s: %s, %d", REBORN_PLAYER_TAG, ending, result);
+    shared.pageDone.Close();
     shared.lock.Close();
     return result;
 }

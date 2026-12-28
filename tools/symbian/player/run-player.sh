@@ -69,7 +69,7 @@ turn=$(sed -n 's/^player\.screen=.*the picture turned \([0-9]\).*/\1/p' "$out/re
 if [ -n "$held" ] && [ -n "$turn" ] && [ -f "$out/screen.png" ]; then
     printf 'step %s\n' "$held" > "$out/pc-manifest.txt"
     mkdir -p "$out/pc"
-    "$headless" --game "$game" --play AIR1.TRK --steps "$((held + 40))" --pictures "$out/pc" --picture-steps "$out/pc-manifest.txt" \
+    "$headless" --game "$game" --play AIR1.TRK --steps "$((held + 40))" --pictures "$out/pc" --small-pictures --picture-steps "$out/pc-manifest.txt" \
         > "$out/pc.log" 2>&1 || { echo "$tag: the PC's picture not drawn (pc.log)" >&2; status=1; }
     frame=$(find "$out/pc" -type f ! -name '*.txt' 2>/dev/null | head -1 || true)
     if [ -n "$frame" ]; then

@@ -52,12 +52,15 @@ add_subdirectory(src/audio)
 add_subdirectory(src/ui)
 add_subdirectory(src/menu)
 add_subdirectory(src/editor)
-if(REBORN_BUILD_APP)
-  # The renderers need the platform for their GL context; for Symbian it comes with its backend (M8).
+if(REBORN_BUILD_APP OR REBORN_SYMBIAN)
+  # The GL layer needs the platform for its context's functions; on Symbian the program gives them itself (the
+  # player's menu: tools/symbian/player/).
   add_subdirectory(src/platform)
   add_subdirectory(src/render/gl)
-  add_subdirectory(src/render/touch)
   add_subdirectory(src/render/ui)
+endif()
+if(REBORN_BUILD_APP)
+  add_subdirectory(src/render/touch)
   add_subdirectory(src/render/map)
   add_subdirectory(src/render/model)
 endif()

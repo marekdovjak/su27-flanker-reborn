@@ -507,7 +507,8 @@ MenuAction Menu::startPage(ui::Ui& ui)
     look.align = Align::Left;
     look.size = phone_ ? 17.0f : 20.0f;
     // As high as the window has room for all of them, over the line at its foot.
-    const float entries = 5.0f + (facts_.editor ? 1.0f : 0.0f) + (facts_.quit ? 1.0f : 0.0f);
+    const float entries =
+        4.0f + (facts_.network ? 1.0f : 0.0f) + (facts_.editor ? 1.0f : 0.0f) + (facts_.quit ? 1.0f : 0.0f);
     const float most = (ui.height() - 34.0f - y) / entries - 10.0f;
     const float high = phone_ ? 56.0f : usual < most ? usual : most;
     bool second = false; // on a phone two stand beside each other
@@ -531,7 +532,7 @@ MenuAction Menu::startPage(ui::Ui& ui)
     {
         action.what = MenuAction::What::Editor;
     }
-    if (entry("network", "NETWORK GAME"))
+    if (facts_.network && entry("network", "NETWORK GAME"))
     {
         open(MenuPage::Network);
     }
@@ -628,7 +629,7 @@ MenuAction Menu::listPage(ui::Ui& ui, ListPage& page)
             ui.focus(listName);
         }
     }
-    changed = ui.field("search", search, page.search, page.searchLength, "Search") || changed;
+    changed = (facts_.typing && ui.field("search", search, page.search, page.searchLength, "Search")) || changed;
     if (ui.entered("search"))
     {
         ui.focus(listName);
@@ -888,10 +889,10 @@ MenuAction Menu::about(ui::Ui& ui, const Box& box, const ListPage& page)
         {
             askToDelete(page.entry);
         }
-        fly.w = phone_ ? fly.w : wide - 130.0f - 12.0f;
+        fly.w = phone_ || !facts_.share ? fly.w : wide - 130.0f - 12.0f;
         const float beside = !phone_ ? fly.right() + 12.0f : gone.x - (130.0f + 12.0f);
         less.kind = sound ? ButtonKind::Plain : ButtonKind::Dim;
-        if (ui.button("share", {beside, fly.y, 130.0f, fly.h}, "SHARE", less))
+        if (facts_.share && ui.button("share", {beside, fly.y, 130.0f, fly.h}, "SHARE", less))
         {
             action = {MenuAction::What::Share, page.entry};
         }

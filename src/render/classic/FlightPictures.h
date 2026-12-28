@@ -22,6 +22,7 @@
 namespace reborn::data
 {
 class FrameManifest;
+struct MapTables;
 struct PictureTables;
 } // namespace reborn::data
 
@@ -51,6 +52,7 @@ struct WorldView;
 class Rasteriser;
 struct Primitive;
 class PrimitiveSink;
+class SmallOverlay;
 class SmoothPicture;
 class SmoothDriver;
 enum class PaintDriver : uint8_t;
@@ -99,13 +101,20 @@ class FlightPictures final : public sim::PictureListener
 public:
     static constexpr uint16_t kWidth = 640;
     static constexpr uint16_t kHeight = 480;
+    // The pictures' size: the original's, or classic flat drawn at 480 x 360 at once for a small screen
+    // (render-classic.md "The small picture"; no classic smooth, the frames written hold the picture alone).
+    enum class PictureSize : uint8_t
+    {
+        Full,
+        Small,
+    };
     // The primitives one picture may hand over (the world's and the overlay's), their corners and their texts' bytes.
     static constexpr size_t kMaxPrimitives = 32768;
     static constexpr size_t kMaxCorners = 262144;
     static constexpr size_t kMaxTextBytes = 65536;
 
     // The game's files for FSIM.LBB's tables; the host's memory for everything it keeps, its log for what fails.
-    FlightPictures(sim::GameFiles& files, sim::FlightHost& host);
+    FlightPictures(sim::GameFiles& files, sim::FlightHost& host, PictureSize size = PictureSize::Full);
     ~FlightPictures();
     FlightPictures(const FlightPictures&) = delete;
     FlightPictures& operator=(const FlightPictures&) = delete;
@@ -241,8 +250,18 @@ public:
     void picture(sim::World& world) override;
     void pictureEnd(sim::World& world, bool coloursChanged) override;
 
-    // The map's kept picture (its world drawn last, its face stamped) or the clock's (its face), kWidth x kHeight frame
-    // indices, while that view is shown (empty else); its version changes whenever it is made again. The modern
+    // The pictures' own width and height (PictureSize).
+    uint16_t width() const
+    {
+        return width_;
+    }
+    uint16_t height() const
+    {
+        return height_;
+    }
+
+    // The map's kept picture (its world drawn last, its face stamped) or the clock's (its face), width() x height()
+    // frame indices, while that view is shown (empty else); its version changes whenever it is made again. The modern
     // picture shows it under its overlay.
     std::span<const uint8_t> background() const
     {
@@ -256,7 +275,7 @@ public:
     // (scene::Views::mapClick). Nothing before the first picture.
     void setMapPointer(int32_t x, int32_t y, bool click);
 
-    // The last picture drawn (kWidth x kHeight frame indices) and the frame's palette after its end.
+    // The last picture drawn (width() x height() frame indices) and the frame's palette after its end.
     std::span<const uint8_t> frame() const
     {
         return target_;
@@ -313,6 +332,12 @@ private:
     // The world (and the map's face over it, kept), or the map's or the clock's kept picture copied.
     scene::OverlayState drawPicture(const sim::World& world, Rasteriser& raster, bool timed);
     void drawOverlay(Rasteriser& raster);
+    // The rasteriser drawing into a picture of the pictures' size, the clip rectangle all of it.
+    void aim(Rasteriser& raster, std::span<uint8_t> target) const;
+    // A camera's rectangle of the original's frame into the view, in the pictures' size.
+    void placeView(WorldView& view, const scene::ViewCamera& camera) const;
+    // The map's or the clock's face at its place of the original's frame.
+    void stampInto(std::span<uint8_t> target, int32_t x, int32_t y, const data::MapTables& map) const;
     // The fields of a world view the snapshot alone gives (the cells and the clock).
     void worldViewOf(WorldView& view) const;
     // The radar screen's camera picture, drawn where the overlay's marker stands.
@@ -358,13 +383,17 @@ private:
     scene::TerrainBlocks* blocks_ = nullptr;
     scene::ObjectModels* models_ = nullptr;
     WorldDraw* draw_ = nullptr;
+    SmallOverlay* small_ = nullptr; // with PictureSize::Small: what draws the overlay
     Recorder* recorder_ = nullptr;
     sim::Ground* lookGround_ = nullptr;
     SmoothPicture* smoothPicture_ = nullptr;
     SmoothDriver* smoothDriver_ = nullptr;
-    std::array<void (*)(void*), 16> destroy_{};
-    std::array<void*, 16> made_{};
+    std::array<void (*)(void*), 17> destroy_{};
+    std::array<void*, 17> made_{};
     size_t madeCount_ = 0;
+    PictureSize size_ = PictureSize::Full;
+    uint16_t width_ = kWidth;
+    uint16_t height_ = kHeight;
 
     std::span<uint8_t> sun_;
     std::span<uint8_t> target_;      // the final picture

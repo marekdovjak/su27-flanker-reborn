@@ -28,7 +28,7 @@ the elements and their letters (`ui.md`), the encyclopedia, whose page and list 
 - `src/app/MenuScript.h`, `src/app/MenuScript.cpp` — `--menu-script`'s lines read.
 - `src/app/MissionFolders.h`, `src/app/MissionFolders.cpp` — the folders walked and the files read for the list.
 - `tests/unit/menu/MissionListTests.cpp` — the list on made entries; every platform.
-- `tests/unit/menu/MenuTests.cpp` — the pages used by made input, on made entries; every platform.
+- `tests/unit/menu/MenuTests.cpp` — the pages used by made input, on made entries; every platform, Symbian too.
 - `tests/unit/menu/SettingsPagesTests.cpp` — each control of the settings; every platform.
 - `tests/tools/MenuFlights.cmake` — the program in its menu, used by a script (`app-window-menu`).
 - `tests/gl/MissionFoldersTests.cpp` — the folders on made files, and the game's own with the time they take (in
@@ -90,6 +90,8 @@ briefing it wants to show it asks for (`wantedBriefing`).
 - **The encyclopedia** (`MenuPage::Encyclopedia`, `encyclopedia.md`): back leads to the first page, from the editor's INFO
   to the editor.
 - **The search** has a button that clears it, for fingers.
+- **What the device has not has no button** (`MenuFacts`): QUIT, MISSION EDITOR, NETWORK GAME, SHARE, and the field of
+  the search where no letters can be typed.
 - **A message** (`tell`) lies over the page until it is read: a flight that ended with an error, with the log's last
   line as its reason.
 
@@ -105,6 +107,8 @@ than a finger or than 13 points of text (with less than 760 x 405 points free, `
   press opens.
 - The settings, the network game, the page after a flight and the messages have closer rows; a message longer than the
   screen is scrolled.
+
+The phones with Symbian have these pages too, in a small window of their own (`player.md` "The menu").
 
 Every way back is a button; Android's "back" does what Escape does (on the first page nothing). The iPad has the desktop's pages with larger buttons.
 
@@ -200,7 +204,10 @@ that cannot be written says why.
 - **On a phone** the rows of Graphics stand in two columns, each control under its name and a switch beside its own at
   the bottom of each column, so that nothing is scrolled; the button of the defaults lies in the row of the page's name on every page.
 - **What a device has not is not shown**: the full screen, the joystick and the game's folder on the iPad, the iPhone
-  and Android, the touch controls on a computer, `editor-map` on a phone.
+  and Android, the touch controls on a computer, `editor-map` on a phone. A device with classic flat alone, no sound,
+  no controls to choose or no network says so in `SettingsFacts` (`modern`, `sound`, `controls`, `network`; Symbian:
+  `player.md`): the pages with nothing left are not there, and Picture then holds the two choices of classic flat,
+  `mirrors` and `side-marks`.
 - **Back to the defaults** is the page's alone; the game's folder stays. They are the device's (`app.md` "The
   settings").
 - **The game's folder**: a chosen one is checked as at the start (`app.md` "The start") before it is kept; then the

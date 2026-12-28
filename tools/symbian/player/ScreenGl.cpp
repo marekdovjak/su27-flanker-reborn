@@ -44,6 +44,14 @@ const char kLayer[] = "precision highp float;\n"
                       "    gl_FragColor = texture2D(u_picture, v_at).bgra;\n"
                       "}\n";
 
+const char kPage[] = "precision highp float;\n"
+                     "uniform sampler2D u_picture;\n"
+                     "varying vec2 v_at;\n"
+                     "void main()\n"
+                     "{\n"
+                     "    gl_FragColor = vec4(texture2D(u_picture, v_at).rgb, 1.0);\n"
+                     "}\n";
+
 GLuint Shader(GLenum kind, const char* text)
 {
     const GLuint shader = glCreateShader(kind);
@@ -171,12 +179,7 @@ TBool ScreenGl::Open(RWindow& window, const char*& failed)
         glUniform1i(glGetUniformLocation(pictureProgram_, "u_palette"), 1);
         glUseProgram(layerProgram_);
         glUniform1i(glGetUniformLocation(layerProgram_, "u_picture"), 2);
-        glEnableVertexAttribArray(0);
-        glEnableVertexAttribArray(1);
-        glDisable(GL_DEPTH_TEST);
-        glDisable(GL_DITHER);
-        glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-        glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+        OwnState();
         made = tiles_ != nullptr && glGetError() == GL_NO_ERROR;
     }
     if (!made)
@@ -187,6 +190,135 @@ TBool ScreenGl::Open(RWindow& window, const char*& failed)
     paletteKnown_ = EFalse;
     ready_ = ETrue;
     return ETrue;
+}
+
+// What this class's rectangles need, also after the page's painter had the context.
+void ScreenGl::OwnState()
+{
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    glEnableVertexAttribArray(0);
+    glEnableVertexAttribArray(1);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_DITHER);
+    glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, textures_[0]);
+}
+
+TBool ScreenGl::OpenPage(TAny* memory, const char*& failed)
+{
+    failed = "the page's shader failed";
+    pageProgram_ = Program(kPage);
+    if (pageProgram_ == 0)
+    {
+        return EFalse;
+    }
+    glUseProgram(pageProgram_);
+    glUniform1i(glGetUniformLocation(pageProgram_, "u_picture"), 3);
+    failed = "no picture for the page";
+    glGenTextures(1, &page_);
+    glGenFramebuffers(1, &pageTarget_);
+    glBindFramebuffer(GL_FRAMEBUFFER, pageTarget_);
+    Texture(page_, GL_TEXTURE3);
+    // Eight bits a colour, else (OpenGL ES 2.0 promises only this) five and six.
+    const GLenum formats[2][2] = {{GL_RGBA, GL_UNSIGNED_BYTE}, {GL_RGB, GL_UNSIGNED_SHORT_5_6_5}};
+    TBool whole = EFalse;
+    for (TInt i = 0; i < 2 && !whole; ++i)
+    {
+        glTexImage2D(GL_TEXTURE_2D, 0, formats[i][0], kScreenWidth, kScreenHeight, 0, formats[i][0], formats[i][1],
+                     nullptr);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, page_, 0);
+        whole = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    if (!whole)
+    {
+        return EFalse;
+    }
+    const TBool made = memory != nullptr && makePagePainter(memory, pageFailed_, sizeof(pageFailed_));
+    OwnState();
+    if (!made)
+    {
+        failed = memory == nullptr ? "no memory for the page's painter" : pageFailed_;
+        return EFalse;
+    }
+    painter_ = memory;
+    return ETrue;
+}
+
+// A picture into the page bound, over what is there.
+void ScreenGl::Between(const PagePicture& picture)
+{
+    OwnState();
+    const TBool first = between_ == 0;
+    if (first)
+    {
+        glGenTextures(1, &between_);
+        Texture(between_, GL_TEXTURE4);
+    }
+    glActiveTexture(GL_TEXTURE4);
+    glBindTexture(GL_TEXTURE_2D, between_);
+    if (picture.fresh || first)
+    {
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, picture.width, picture.height, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                     picture.pixels);
+    }
+    GLfloat corners[4][4];
+    for (TInt i = 0; i < 4; ++i)
+    {
+        const TInt across = i & 1;
+        const TInt down = i >> 1;
+        corners[i][0] = static_cast<GLfloat>(picture.x + across * picture.width) * 2.0f / kScreenWidth - 1.0f;
+        corners[i][1] = 1.0f - static_cast<GLfloat>(picture.y + down * picture.height) * 2.0f / kScreenHeight;
+        corners[i][2] = static_cast<GLfloat>(across);
+        corners[i][3] = static_cast<GLfloat>(down);
+    }
+    glViewport(0, 0, kScreenWidth, kScreenHeight);
+    glUseProgram(layerProgram_); // whose pixels are the same words
+    glUniform1i(glGetUniformLocation(layerProgram_, "u_picture"), 4);
+    glEnable(GL_BLEND);
+    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, sizeof(corners[0]), &corners[0][0]);
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, sizeof(corners[0]), &corners[0][2]);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    glDisable(GL_BLEND);
+    glUniform1i(glGetUniformLocation(layerProgram_, "u_picture"), 2);
+    glActiveTexture(GL_TEXTURE0);
+}
+
+TBool ScreenGl::DrawPage(TAny* memory, const void* shapes, unsigned count, const PagePicture* picture,
+                         const char*& failed)
+{
+    if (painter_ == nullptr && !OpenPage(memory, failed))
+    {
+        return EFalse;
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, pageTarget_);
+    glClear(GL_COLOR_BUFFER_BIT);
+    const unsigned under = picture != nullptr && picture->under < count ? picture->under : count;
+    drawPage(painter_, shapes, 0, under);
+    if (picture != nullptr)
+    {
+        Between(*picture);
+        drawPage(painter_, shapes, under, count - under);
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    OwnState();
+    failed = "OpenGL ES 2.0 failed";
+    return glGetError() == GL_NO_ERROR;
+}
+
+TBool ScreenGl::ShowPage(Turn turn)
+{
+    const GLfloat wide = static_cast<GLfloat>(turn == Turn::None ? width_ : height_);
+    const GLfloat high = static_cast<GLfloat>(turn == Turn::None ? height_ : width_);
+    glViewport(0, 0, width_, height_);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glUseProgram(pageProgram_);
+    // What was drawn has its first row at the top, which is the texture's last.
+    Rectangle(turn, static_cast<GLfloat>(kScreenWidth) / wide, static_cast<GLfloat>(kScreenHeight) / high, ETrue);
+    return eglSwapBuffers(display_, surface_) == EGL_TRUE;
 }
 
 TBool ScreenGl::Follow(RWindow& window)
@@ -227,6 +359,11 @@ void ScreenGl::Close()
     surface_ = EGL_NO_SURFACE;
     pictureProgram_ = 0;
     layerProgram_ = 0;
+    pageProgram_ = 0;
+    page_ = 0;
+    pageTarget_ = 0;
+    between_ = 0;
+    painter_ = nullptr;
     User::Free(tiles_);
     tiles_ = nullptr;
 }
@@ -280,7 +417,7 @@ void ScreenGl::Take(const unsigned char* picture, const unsigned char* palette, 
 
 // A rectangle in the middle of the landscape picture, its half sides given as shares of the picture's; on a screen in
 // portrait turned (clockwise: the picture's top at the screen's right edge).
-void ScreenGl::Rectangle(Turn turn, GLfloat halfWide, GLfloat halfHigh)
+void ScreenGl::Rectangle(Turn turn, GLfloat halfWide, GLfloat halfHigh, TBool upsideDown)
 {
     // A corner: its place in the window, its place in the texture (side by side: EKA2L1 hangs on two arrays far apart).
     GLfloat corners[4][4];
@@ -293,7 +430,7 @@ void ScreenGl::Rectangle(Turn turn, GLfloat halfWide, GLfloat halfHigh)
         corners[i][0] = turn == Turn::None ? x : turn == Turn::Clockwise ? y : -y;
         corners[i][1] = turn == Turn::None ? y : turn == Turn::Clockwise ? -x : x;
         corners[i][2] = across;
-        corners[i][3] = down;
+        corners[i][3] = upsideDown ? 1.0f - down : down;
     }
     glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, sizeof(corners[0]), &corners[0][0]);
     glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, sizeof(corners[0]), &corners[0][2]);

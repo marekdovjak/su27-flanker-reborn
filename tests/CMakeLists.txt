@@ -97,6 +97,7 @@ add_executable(reborn_unit_tests
   unit/render/ClipperTests.cpp
   unit/render/DrawListTests.cpp
   unit/render/ScreenPictureTests.cpp
+  unit/render/SmallOverlayTests.cpp
   unit/render/PicturePlaceTests.cpp
   unit/render/SmoothPictureTests.cpp
   unit/render/ConvexTilesTests.cpp
@@ -217,13 +218,14 @@ endif()
 # flights flown by a script of the phone's fingers and keys.
 set(player ${PROJECT_SOURCE_DIR}/tools/symbian/player)
 target_sources(reborn_unit_tests PRIVATE unit/player/PlayerKeysTests.cpp unit/player/TouchLayerTests.cpp
-  unit/player/PlayerFlightGameTests.cpp
-  ${player}/PlayerRun.cpp ${player}/PlayerControls.cpp ${player}/PlayerKeys.cpp ${player}/TouchLayer.cpp
+  unit/player/PlayerFlightGameTests.cpp unit/player/PlayerMenuGameTests.cpp unit/player/Phone.h
+  ${player}/PlayerRun.cpp ${player}/PlayerMenu.cpp ${player}/ModelBook.cpp ${player}/PlayerControls.cpp
+  ${player}/PlayerKeys.cpp ${player}/TouchLayer.cpp
   ${PROJECT_SOURCE_DIR}/tools/symbian/shared/FlightIo.cpp ${PROJECT_SOURCE_DIR}/src/app/VirtualJoystick.cpp)
 target_include_directories(reborn_unit_tests PRIVATE ${player} ${PROJECT_SOURCE_DIR}/tools/symbian/shared)
-set_property(SOURCE ${player}/PlayerRun.cpp APPEND PROPERTY COMPILE_DEFINITIONS "REBORN_VERSION=\"${PROJECT_VERSION}\"")
+set_property(SOURCE ${player}/PlayerRun.cpp ${player}/PlayerMenu.cpp APPEND PROPERTY COMPILE_DEFINITIONS "REBORN_VERSION=\"${PROJECT_VERSION}\"")
 if(REBORN_GAME_DIR)
-  set_property(SOURCE unit/player/PlayerFlightGameTests.cpp APPEND PROPERTY
+  set_property(SOURCE unit/player/PlayerFlightGameTests.cpp unit/player/PlayerMenuGameTests.cpp APPEND PROPERTY
     COMPILE_DEFINITIONS "REBORN_GAME_DIR_STRING=\"${REBORN_GAME_DIR}\"")
 endif()
 reborn_compile_options(reborn_unit_tests)
@@ -777,6 +779,8 @@ if(TARGET reborn-headless)
   set_tests_properties(headless-rates-wrong PROPERTIES PASS_REGULAR_EXPRESSION "--rates takes 128\\+16")
   add_test(NAME headless-mirrors-wrong COMMAND reborn-headless --game . --mission A.MIS --steps 1 --mirrors sometimes)
   set_tests_properties(headless-mirrors-wrong PROPERTIES PASS_REGULAR_EXPRESSION "--mirrors takes off, game or on")
+  add_test(NAME headless-small-pictures-alone COMMAND reborn-headless --game . --mission A.MIS --steps 1 --small-pictures)
+  set_tests_properties(headless-small-pictures-alone PROPERTIES PASS_REGULAR_EXPRESSION "--small-pictures goes with --pictures")
   add_test(NAME headless-missing COMMAND reborn-headless --game ${CMAKE_CURRENT_SOURCE_DIR} --play NO_SUCH.TRK)
   set_tests_properties(headless-missing PROPERTIES
     PASS_REGULAR_EXPRESSION "NO_SUCH.TRK: cannot be read in the current folder")

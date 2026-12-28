@@ -15,11 +15,13 @@ namespace reborn::player
 // Symbian's codes used here.
 inline constexpr int32_t kScanBackspace = 0x01;
 inline constexpr int32_t kScanEnter = 0x03;
+inline constexpr int32_t kScanEscape = 0x04;
 inline constexpr int32_t kScanSpace = 0x05;
 inline constexpr int32_t kScanLeft = 0x0E;
 inline constexpr int32_t kScanRight = 0x0F;
 inline constexpr int32_t kScanUp = 0x10;
 inline constexpr int32_t kScanDown = 0x11;
+inline constexpr int32_t kScanBack = 0xA5;         // the right soft key
 inline constexpr uint32_t kModifierCtrls = 0xE0;   // the left, the right, a single Ctrl
 inline constexpr uint32_t kModifierShifts = 0x700; // the same of Shift
 

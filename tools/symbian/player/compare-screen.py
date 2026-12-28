@@ -3,14 +3,13 @@
 
     compare-screen.py SCREEN.png FRAME.bmp TURN [TOLERANCE]
 
-SCREEN.png is the emulator's (or a phone's) whole screen as captured; FRAME.bmp the PC's recorded frame of the same
-step (frames.md: its first part an 8-bit BMP, 640 x 480, with its palette); TURN how the player turned the picture on
-that screen (its log's "the picture turned": 0 none, 1 clockwise, 2 anticlockwise). The frame is scaled as
-render/classic's ScreenPicture scales it (each 4 x 4 block into 3 x 3: its first three rows and columns, the fourth
-left out), placed in the middle of the screen as turned, and compared
-pixel by pixel with the capture (made smaller when it holds each pixel as a block): the screen's bars must be black, each channel of the picture within TOLERANCE
-(default 2: the display's own rounding). Prints the largest difference and how many pixels differ; ends with 0 when
-it passes, 1 when not, 2 on a wrong call. Standard library only (PNG read with zlib).
+SCREEN.png is the emulator's (or a phone's) whole screen as captured; FRAME.bmp the PC's frame of the same step drawn
+small as the player draws it (reborn-headless --pictures --small-pictures: an 8-bit BMP, 480 x 360, with its palette);
+TURN how the player turned the picture on that screen (its log's "the picture turned": 0 none, 1 clockwise,
+2 anticlockwise). The frame is placed in the middle of the screen as turned and compared pixel by pixel with the
+capture (made smaller when it holds each pixel as a block): the screen's bars must be black, each channel of the
+picture within TOLERANCE (default 2: the display's own rounding). Prints the largest difference and how many pixels
+differ; ends with 0 when it passes, 1 when not, 2 on a wrong call. Standard library only (PNG read with zlib).
 """
 import struct
 import sys
@@ -68,7 +67,7 @@ def read_png(path):
 
 
 def read_frame(path):
-    """The frame's 640 x 480 indices (top down) and its palette of (r, g, b)."""
+    """The frame's 480 x 360 colours (top down), each (r, g, b)."""
     data = open(path, "rb").read()
     if data[:2] != b"BM":
         raise ValueError(f"{path}: not a BMP")
@@ -76,19 +75,14 @@ def read_frame(path):
     header = struct.unpack_from("<I", data, 14)[0]
     width, height = struct.unpack_from("<ii", data, 18)
     bits = struct.unpack_from("<H", data, 28)[0]
-    if bits != 8 or width != 640 or abs(height) != 480:
-        raise ValueError(f"{path}: not a 640 x 480 8-bit picture")
+    if bits != 8 or width != 480 or abs(height) != 360:
+        raise ValueError(f"{path}: not a 480 x 360 8-bit picture")
     palette = [(data[14 + header + i * 4 + 2], data[14 + header + i * 4 + 1], data[14 + header + i * 4])
                for i in range(256)]
-    rows = [data[offset + y * 640:offset + (y + 1) * 640] for y in range(480)]
+    rows = [data[offset + y * 480:offset + (y + 1) * 480] for y in range(360)]
     if height > 0:
         rows.reverse()
-    return rows, palette
-
-
-def scaled(rows, palette):
-    """The 480 x 360 picture as ScreenPicture makes it."""
-    return [[palette[rows[y // 3 * 4 + y % 3][x // 3 * 4 + x % 3]] for x in range(480)] for y in range(360)]
+    return [[palette[index] for index in row] for row in rows]
 
 
 def main():
@@ -104,7 +98,7 @@ def main():
             return 1
         screen = [row[::scale] for row in screen[::scale]]
         width, height = width // scale, height // scale
-    rows, palette = read_frame(sys.argv[2])
+    picture = read_frame(sys.argv[2])
     turn = int(sys.argv[3])
     tolerance = int(sys.argv[4]) if len(sys.argv) == 5 else 2
     wide, high = (height, width) if turn else (width, height)
@@ -112,7 +106,6 @@ def main():
         print(f"the screen {width} x {height} is smaller than the picture turned {turn}")
         return 1
     left, top = (wide - 480) // 2, (high - 360) // 2
-    picture = scaled(rows, palette)
 
     def place(x, y):  # the picture's pixel (x, y) on the screen, as ScreenPicture lays it
         if turn == 0:

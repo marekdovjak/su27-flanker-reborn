@@ -9,21 +9,56 @@ namespace reborn::symbian_io
 
 namespace
 {
-// The 8-bit path as a file name (ASCII), false when it does not fit.
+// The path in UTF-8 as a file name, false when it does not fit or is not UTF-8.
 TBool ToFileName(const char* path, unsigned length, TFileName& name)
 {
-    if (length > static_cast<unsigned>(name.MaxLength()))
+    name.Zero();
+    for (unsigned at = 0; at < length;)
     {
-        return EFalse;
+        const TUint first = static_cast<TUint8>(path[at++]);
+        const TInt more = first < 0x80 ? 0 : (first & 0xE0) == 0xC0 ? 1 : (first & 0xF0) == 0xE0 ? 2 : -1;
+        TUint letter = more == 0 ? first : more == 1 ? first & 0x1F : first & 0x0F;
+        if (more < 0 || at + static_cast<unsigned>(more) > length || name.Length() == name.MaxLength())
+        {
+            return EFalse;
+        }
+        for (TInt i = 0; i < more; ++i)
+        {
+            letter = letter << 6 | (static_cast<TUint8>(path[at++]) & 0x3Fu);
+        }
+        name.Append(static_cast<TText>(letter));
     }
-    name.Copy(TPtrC8(reinterpret_cast<const TUint8*>(path), static_cast<TInt>(length)));
     return ETrue;
+}
+
+// A file's name in UTF-8 (its 16-bit letters each by itself).
+void ToUtf8(const TDesC& name, TBuf8<KMaxFileName * 3>& out)
+{
+    out.Zero();
+    for (TInt i = 0; i < name.Length(); ++i)
+    {
+        const TUint letter = name[i];
+        if (letter < 0x80)
+        {
+            out.Append(static_cast<TUint8>(letter));
+            continue;
+        }
+        if (letter < 0x800)
+        {
+            out.Append(static_cast<TUint8>(0xC0 | letter >> 6));
+        }
+        else
+        {
+            out.Append(static_cast<TUint8>(0xE0 | letter >> 12));
+            out.Append(static_cast<TUint8>(0x80 | (letter >> 6 & 0x3F)));
+        }
+        out.Append(static_cast<TUint8>(0x80 | (letter & 0x3F)));
+    }
 }
 
 void IoLog(void* context, const char* text, unsigned length)
 {
-    LogLine(*static_cast<IoState*>(context),
-            TPtrC8(reinterpret_cast<const TUint8*>(text), static_cast<TInt>(length)));
+    LogLine(*static_cast<IoState*>(context), TPtrC8(reinterpret_cast<const TUint8*>(text), static_cast<TInt>(length)));
 }
 
 // A block with 8 bytes in front: the link to the block before (8, so the block stays aligned as User::Alloc's).
@@ -180,6 +215,75 @@ bool IoWriteFile(void* context, const char* path, unsigned pathLength, const uns
     return true;
 }
 
+void IoRelease(void* context)
+{
+    EndFlight(*static_cast<IoState*>(context));
+}
+
+bool IoListFolder(void* context, const char* path, unsigned pathLength, void* user,
+                  void (*found)(void* user, const char* name, unsigned length, bool isFolder))
+{
+    IoState& state = *static_cast<IoState*>(context);
+    TFileName name;
+    if (!ToFileName(path, pathLength, name))
+    {
+        return false;
+    }
+    if (name.Length() == 0 || name[name.Length() - 1] != '\\')
+    {
+        if (name.Length() == name.MaxLength())
+        {
+            return false;
+        }
+        name.Append('\\');
+    }
+    RDir folder;
+    if (folder.Open(state.fs, name, KEntryAttDir) != KErrNone)
+    {
+        return false;
+    }
+    TEntry entry;
+    TBuf8<KMaxFileName * 3> utf8;
+    TInt error = KErrNone;
+    while ((error = folder.Read(entry)) == KErrNone)
+    {
+        ToUtf8(entry.iName, utf8);
+        found(user, reinterpret_cast<const char*>(utf8.Ptr()), static_cast<unsigned>(utf8.Length()),
+              entry.IsDir() != EFalse);
+    }
+    folder.Close();
+    return error == KErrEof;
+}
+
+bool IoRemoveFile(void* context, const char* path, unsigned pathLength)
+{
+    IoState& state = *static_cast<IoState*>(context);
+    TFileName name;
+    const TInt error = ToFileName(path, pathLength, name) ? state.fs.Delete(name) : KErrBadName;
+    if (error != KErrNone)
+    {
+        TBuf8<64> line;
+        line.Format(_L8("A file not deleted: the system's error %d"), error);
+        LogLine(state, line);
+    }
+    return error == KErrNone;
+}
+
+unsigned IoLastLine(void* context, char* text, unsigned size)
+{
+    const IoState& state = *static_cast<IoState*>(context);
+    TPtrC8 lines(state.log);
+    if (lines.Length() > 0)
+    {
+        lines.Set(lines.Left(lines.Length() - 1)); // its line end
+    }
+    const TInt before = lines.LocateReverse('\n');
+    const TPtrC8 last(lines.Mid(before + 1));
+    const TInt length = Min(last.Length(), static_cast<TInt>(size));
+    Mem::Copy(text, last.Ptr(), length);
+    return static_cast<unsigned>(length);
+}
+
 unsigned long long IoTicks(void* context)
 {
     IoState& state = *static_cast<IoState*>(context);
@@ -223,10 +327,11 @@ bridge::Io MakeIo(IoState& state, const char* gameFolder, const char* testFolder
     {
         frequency = 0;
     }
-    return bridge::Io{&state,         &IoLog,       &IoAllocate,
-                      &IoReadFile,    &IoOpenTrace, &IoWriteTrace,
-                      &IoCloseTrace,  &IoWriteFile, &IoTicks,     static_cast<unsigned long long>(frequency),
-                      gameFolder,     testFolder};
+    return bridge::Io{
+        &state,        &IoLog,        &IoAllocate,  &IoReadFile,   &IoOpenTrace,
+        &IoWriteTrace, &IoCloseTrace, &IoWriteFile, &IoTicks,      static_cast<unsigned long long>(frequency),
+        gameFolder,    testFolder,    &IoRelease,   &IoListFolder, &IoRemoveFile,
+        &IoLastLine};
 }
 
 void LogLine(IoState& state, const TDesC8& line)

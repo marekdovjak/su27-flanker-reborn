@@ -1874,6 +1874,11 @@ FlightArgumentsError parseFlightArguments(std::span<const std::string_view> word
             arguments.time = true;
             continue;
         }
+        if (word == "--small-pictures")
+        {
+            arguments.smallPictures = true;
+            continue;
+        }
         if (word == "--rates")
         {
             if (i + 1 >= words.size())
@@ -2011,6 +2016,10 @@ FlightArgumentsError parseFlightArguments(std::span<const std::string_view> word
     if (arguments.pictures.empty() != arguments.pictureSteps.empty())
     {
         return {"--pictures and --picture-steps go together: the folder and the steps written", {}};
+    }
+    if (arguments.smallPictures && arguments.pictures.empty())
+    {
+        return {"--small-pictures goes with --pictures", {}};
     }
     if (!arguments.mission.empty() && arguments.steps < 0 && arguments.controlsFrom.empty())
     {

@@ -84,6 +84,12 @@
     <ClCompile Include="..\..\src\render\classic\OverlayDraw.cpp">
       <Filter>src\render\classic</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\render\classic\SmallOverlay.h">
+      <Filter>src\render\classic</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\classic\SmallOverlay.cpp">
+      <Filter>src\render\classic</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\render\classic\FlightPictures.h">
       <Filter>src\render\classic</Filter>
     </ClInclude>

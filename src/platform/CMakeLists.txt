@@ -1,4 +1,9 @@
-# The backend of this platform: sdl (Windows, macOS, iOS, Android); symbian comes with M8.
+# The backend of this platform: sdl (Windows, macOS, iOS, Android). Symbian has none yet: only what the GL layer asks
+# (glProcAddress), which the player gives (tools/symbian/player/GlFunctions.cpp).
+if(REBORN_SYMBIAN)
+  reborn_add_library(platform)
+  return()
+endif()
 set(apple_sources "")
 if(APPLE)
   set(apple_sources sdl/AppleShare.mm sdl/AppleFiles.mm)

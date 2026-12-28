@@ -7,7 +7,11 @@ set(shared ${PROJECT_SOURCE_DIR}/tools/symbian/shared)
 symbian_add_executable(reborn_player_clang
   ${CMAKE_CURRENT_SOURCE_DIR}/PlayerSymbian.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ScreenGl.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/GlFunctions.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/PlayerRun.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/PlayerMenu.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/ModelBook.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/PagePainter.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/PlayerControls.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/PlayerKeys.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/TouchLayer.cpp
@@ -21,7 +25,7 @@ target_compile_definitions(reborn_player_clang PRIVATE REBORN_PLAYER_TAG="clang"
   REBORN_ENTRY_MAIN REBORN_VERSION="${PROJECT_VERSION}")
 target_compile_options(reborn_player_clang PRIVATE -ffp-contract=off)
 target_link_libraries(reborn_player_clang PRIVATE reborn::core reborn::data reborn::sim reborn::scene
-  reborn::render_classic
+  reborn::render_classic reborn::menu reborn::ui reborn::render_gl reborn::render_ui
   Symbian::EUser Symbian::CxxAbi Symbian::Hal Symbian::WindowServer
   Symbian::EGL Symbian::GLES2
   "${SYMBIAN_SDK_PREFIX}/proxies/efsrv/efsrv.dso" "${SYMBIAN_SDK_PREFIX}/proxies/fbscli/fbscli.dso")

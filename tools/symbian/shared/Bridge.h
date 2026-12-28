@@ -30,6 +30,18 @@ struct Io
     // --clock-from, --pictures and --picture-steps are in (each ending with a backslash).
     const char* gameFolder;
     const char* testFolder;
+
+    // ---- for a program that runs on after a flight (the player's menu). The paths and names are in UTF-8.
+
+    // Everything allocate and readFile gave since the last call freed.
+    void (*release)(void* context);
+    // The names in a folder, in no order, each given to `found`; false when there is no such folder.
+    bool (*listFolder)(void* context, const char* path, unsigned pathLength, void* user,
+                       void (*found)(void* user, const char* name, unsigned length, bool isFolder));
+    // A file deleted; false on an error (logged).
+    bool (*removeFile)(void* context, const char* path, unsigned pathLength);
+    // The log's last line, cut to `size` bytes: its length.
+    unsigned (*lastLine)(void* context, char* text, unsigned size);
 };
 
 } // namespace reborn::bridge

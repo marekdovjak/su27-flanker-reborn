@@ -22,6 +22,10 @@ struct SettingsFacts
     bool joystick = true;   // one can be connected
     bool gameFolder = true; // the game's folder can be chosen
     bool editor = true;     // the mission editor is there
+    bool modern = true;     // the modern picture is there; without it the page PICTURE has what classic flat's own is
+    bool sound = true;      // the flight is heard
+    bool controls = true;   // anything of the page CONTROLS
+    bool network = true;    // other players: a callsign, shared missions
 };
 
 class SettingsPages
@@ -58,11 +62,12 @@ private:
     };
 
     void picture(ui::Ui& ui, const SettingsFacts& facts);
+    void classicPicture(ui::Ui& ui);
     void graphics(ui::Ui& ui);
     void sound(ui::Ui& ui);
     void controls(ui::Ui& ui, const SettingsFacts& facts);
     bool game(ui::Ui& ui, const SettingsFacts& facts, std::string_view folder);
-    void defaults();
+    void defaults(const SettingsFacts& facts);
     // A row's name and what it is; the place of its control, `wide` at its right end.
     ui::Box row(ui::Ui& ui, std::string_view name, std::string_view note, float wide = 0.0f);
     // The same on the page of the graphics, whose six rows are closer; on a phone two columns of three, the control
