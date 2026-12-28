@@ -130,6 +130,7 @@ inline constexpr GLenum kLuminance = 0x1909;
 inline constexpr GLenum kRgba8 = 0x8058; // renderbuffers: desktop, OpenGL ES 3, or ES 2.0 with OES_rgb8_rgba8
 inline constexpr GLenum kRgba4 = 0x8056;
 inline constexpr GLenum kDepthComponent16 = 0x81A5;
+inline constexpr GLenum kDepthComponent24 = 0x81A6; // with Features::depth24 (OES_depth24's too)
 inline constexpr GLenum kStencilIndex8 = 0x8D48;
 inline constexpr GLenum kDepth24Stencil8 = 0x88F0; // with Features::packedDepthStencil (OES_packed_depth_stencil's too)
 inline constexpr GLenum kUnpackAlignment = 0x0CF5;
@@ -321,6 +322,8 @@ struct Features
     // A renderbuffer of depth (24 bits) and stencil (8) in one (kDepth24Stencil8): desktop GL, OpenGL ES 3, ES 2.0
     // with OES_packed_depth_stencil.
     bool packedDepthStencil = false;
+    // A renderbuffer of 24 bits of depth alone (kDepthComponent24): desktop GL, OpenGL ES 3, ES 2.0 with OES_depth24.
+    bool depth24 = false;
     // A target's stencil tried in a renderbuffer of its own beside the 16-bit depth before the packed form. Off with
     // Apple's desktop OpenGL (4.1 over Metal), which calls such a framebuffer complete and ends the program at the
     // first draw into it; a test may turn it off (every target then as on the drivers that take only the packed form).
@@ -420,7 +423,7 @@ struct Target
     GLuint texture = 0;     // the picture (resolved)
     GLuint depth = 0;       // the depth renderbuffer of `framebuffer` (packed: its stencil too)
     GLuint stencil = 0;     // the stencil's own renderbuffer of `framebuffer`, 0 none or packed with the depth
-    GLint depthBits = 0;    // the depth's bits: 16, or 24 packed with the stencil
+    GLint depthBits = 0;    // the depth's bits: 16, or 24 packed with the stencil or alone
     GLint stencilBits = 0;  // the stencil's bits: 8, or 0 without
     GLuint colour = 0;      // multisampled: the colour renderbuffer
     GLuint resolve = 0;     // multisampled: the texture's framebuffer, the resolve's destination

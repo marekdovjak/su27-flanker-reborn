@@ -542,6 +542,29 @@ TEST_CASE("GL: a target's stencil packed with a 24-bit depth when none may stand
     CHECK_NO_GL_ERROR();
 }
 
+TEST_CASE("GL: a target whose stencil cannot be had takes the finest depth there is")
+{
+    REQUIRE_CONTEXT();
+    gl::Functions alone = f;
+    alone.features.stencilApart = false;
+    alone.features.packedDepthStencil = false;
+    for (const bool fine : {true, false})
+    {
+        if (fine && !f.features.depth24)
+        {
+            continue;
+        }
+        CAPTURE(fine);
+        alone.features.depth24 = fine;
+        const Scene scene(alone, 0, true);
+        CHECK(scene.target.depthBits == (fine ? 24 : 16));
+        CHECK(scene.target.stencilBits == 0);
+        CHECK(scene.target.stencil == 0);
+        CHECK(scene.target.depth != 0);
+        CHECK_NO_GL_ERROR();
+    }
+}
+
 TEST_CASE("GL: without a stencil, a strict depth test with depth written darkens a plane's pixel once")
 {
     REQUIRE_CONTEXT();
