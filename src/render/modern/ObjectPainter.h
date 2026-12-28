@@ -53,7 +53,16 @@ public:
     bool setGathering(bool on, uint32_t moving = 0);
     // Once a picture, before its passes are drawn.
     void gather(const ModernObjects& objects, const Light& light, Look look);
-    // Once its passes are drawn: another view's objects (a mirror's) are none of them.
+    // The same for another view of the picture (a mirror's, the radar screen's), where the draws that change are
+    // gathered too; else each is drawn by itself.
+    void gatherView(const ModernObjects& objects, const Light& light, Look look)
+    {
+        if (gathered_.moving())
+        {
+            gather(objects, light, look);
+        }
+    }
+    // Once its passes are drawn: another view's objects are none of them.
     void gatheredDrawn()
     {
         gathering_ = false;

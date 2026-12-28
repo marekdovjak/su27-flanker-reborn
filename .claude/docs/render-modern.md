@@ -19,9 +19,10 @@ objects) are portable code built and tested on every platform, Symbian included;
 cache, the objects' painter, the overlay, the renderer) with the app, and on Symbian for the menu's live scene
 (`build.md` "The libraries and their rules").
 
-**For a small graphics chip** (the Symbian phones' menu, `player.md` "The live background") the renderer has six
-choices, all off elsewhere: `create`'s `Parts::SmoothWorld` (no overlay; the ground's and the objects' shaders without
-what only the flat look needs, `REBORN_SMOOTH_ALONE`), `setModelsAsNeeded` (below, "The meshes"), `setGroundBudget`
+**For a small graphics chip** (the Symbian phones' menu and flight, `player.md` "The live background", "The modern look")
+the renderer has these choices, all off elsewhere: `create`'s `Parts::Smooth` (the ground's and the objects' shaders without
+what only the flat look needs, `REBORN_SMOOTH_ALONE`) and `Parts::SmoothWorld` (the same without the overlay), the
+overlay's `kSmallOverlay` (below, "On a small graphics chip"), `setModelsAsNeeded` (below, "The meshes"), `setGroundBudget`
 (below, the ground's building), `setGathering` ("The objects gathered"), `setRange` (the nearest and the farthest the
 world is drawn, where a picture's own are known: fewer passes of the depth) and distances shorter than the settings offer.
 
@@ -408,7 +409,7 @@ one list of triangles, the lines and the shadows behind them (`GatheredObjects`)
   each object is drawn by itself, but with `setGathering(true, corners)` (the phones' flight) every draw of at most so
   many corners is, an object's of its own states too, the list made anew for each picture: over an airfield some 450 to
   770 draws become 8 to 70. A larger model stays a draw of its own, sooner taken by the driver than counted by the
-  processor. Never gathered: an object that fades, one with square lights, a marking drawn over the
+  processor. The mirrors' and the radar screen's objects are gathered the same way, each view for itself. Never gathered: an object that fades, one with square lights, a marking drawn over the
   faces that cover it, and what the list has no room for.
 - **The corners** are what the models' vertex shader would make of them, counted once by the processor: the place with the
   layer's pull, the two shades, the pattern's share; faces that show their other side are left out. Whoever changes

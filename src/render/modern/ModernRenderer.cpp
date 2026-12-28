@@ -675,6 +675,10 @@ void ModernRenderer::drawMirrorWorld(const scene::FrameSnapshot& snapshot, size_
     const sim::TimeOfDayState& day = motion_.report().smoothed ? motion_.timeOfDay() : snapshot.timeOfDay;
     const ObjectPainter::Light light{static_cast<float>(day.ambient), static_cast<float>(day.sunLight)};
     ground_.prepare(camera, view, snapshot, completeGround_);
+    if (objects)
+    {
+        painter_.gatherView(objects_, light, look_);
+    }
     std::array<DepthPass, 4> passes{};
     const size_t count = depthPasses(kNear, kFar, target.depthBits, passes);
     f.enable(kDepthTest);
@@ -688,6 +692,7 @@ void ModernRenderer::drawMirrorWorld(const scene::FrameSnapshot& snapshot, size_
             painter_.draw(objects_, camera, passes[i], look_, light, paletteTexture_, target.stencilBits > 0);
         }
     }
+    painter_.gatheredDrawn();
     f.disable(kDepthTest);
     f.disable(kBlend);
 }
@@ -850,6 +855,10 @@ void ModernRenderer::ScreenScene::drawScene()
     }
     const ObjectPainter::Light light{static_cast<float>(scene::kScreenAmbient),
                                      static_cast<float>(scene::kScreenSunLight)};
+    if (objects)
+    {
+        r.painter_.gatherView(r.objects_, light, r.look_);
+    }
     // The depth in the view's passes (the screen's camera looks at the ground from far: one pass would leave an
     // object on it behind the ground).
     std::array<DepthPass, 4> passes{};
@@ -863,6 +872,7 @@ void ModernRenderer::ScreenScene::drawScene()
             r.painter_.draw(r.objects_, camera, passes[i], r.look_, light, r.paletteTexture_, false);
         }
     }
+    r.painter_.gatheredDrawn();
     r.ground_.setScreenLook(nullptr);
     r.ground_.setFade(r.fade_, r.pictureUs_); // the mirrors' again
     // Back to the overlay's own state.
