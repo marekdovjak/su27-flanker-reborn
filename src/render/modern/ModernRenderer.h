@@ -165,6 +165,10 @@ public:
     void setApartFirst(bool on)
     {
         apartFirst_ = on;
+        // In every picture, not only in the screen's, whose alpha is read: a chip whose shaders hold the blending has
+        // one shader for all of them then (a Nokia 808's driver keeps four of a program and makes a fifth anew each
+        // time, 45 ms).
+        painter_.setCovering(on);
     }
     // The mirrors drawn anew in turn, one a picture, the others seen as they were a picture or two ago, for a slow
     // chip; off (the default): every one at every picture.

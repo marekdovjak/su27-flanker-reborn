@@ -893,9 +893,7 @@ void ModernRenderer::keepScreen(const scene::FrameSnapshot& snapshot, int32_t wi
     f.disable(kBlend);
     f.clearColor(0.0f, 0.0f, 0.0f, 0.0f);
     f.clear(kColorBufferBit);
-    painter_.setCovering(true);
     drawScreenWorld(snapshot, 0, 0, box.width, box.height, kept.target.depthBits);
-    painter_.setCovering(false);
     f.depthMask(kFalse);
     f.bindFramebuffer(kFramebuffer, static_cast<GLuint>(framebuffer));
     f.viewport(0, 0, width, height);

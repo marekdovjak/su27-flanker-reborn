@@ -63,7 +63,7 @@ public:
         }
     }
     // On: the target's alpha becomes how much of a pixel is covered, for a picture shown over another; off (the
-    // default): whatever the last thing drawn leaves.
+    // default): whatever the last thing drawn leaves. The colours are the same.
     void setCovering(bool on)
     {
         covering_ = on;
