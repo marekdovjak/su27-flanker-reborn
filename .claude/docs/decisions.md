@@ -146,6 +146,8 @@ None.
 | 2026-12-29 | **The hills in three strengths, chosen on the page GRAPHICS** (Marek, after the pictures of the trial on `modern/relief`): the soft, the medium and the strong one all go into the game, with today's picture beside them; the default, soft or medium, he picks after trying them in flight. Until then nothing of it is in `main`. |
 | 2026-12-29 | **The hills into `main`** (Marek, after seeing them on his iPad Pro): he likes them. The default stays `fine`, what he saw there; he named no other. |
 | 2026-12-29 | **Android's package for Marek's tablet alone for now** (Marek): not given to others and in no shop, so it stays signed by the tests' key and no key for a release is made. That key comes before the first package for others (`build.md` "The key of Android's package"). |
+| 2026-12-29 | **The sea in three strengths, `soft` the default** (Marek, after the pictures of the trial on `modern/sea`: "1"): the gentlest one; the stronger ones and today's picture stay choices on the page GRAPHICS (`render-modern.md` "The sea"). |
+| 2026-12-29 | **None of the modern picture's extras on Symbian** (Marek): "na symbiane nech tieto vylepsenia niesu dostupne (kopce, more, ani dalsie buduce vylepsenia)": not drawn there and not on its page GRAPHICS, the later ones neither. |
 
 ## Waiting for Marek
 

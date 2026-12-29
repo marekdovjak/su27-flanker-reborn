@@ -15,6 +15,7 @@
 #include "render/modern/ModernCamera.h"
 #include "render/modern/PackedCorners.h"
 #include "render/modern/PictureFade.h"
+#include "render/modern/SeaLook.h"
 #include "render/modern/SkyBackdrop.h"
 #include "scene/GroundMeshes.h"
 #include "scene/TerrainBlocks.h"
@@ -50,6 +51,7 @@ struct GroundReport
     uint32_t contestedOrdered = 0; // the chunks whose contested faces' order changed with the eye
     uint32_t dots = 0;             // the dots near the camera
     uint32_t seaSquares = 0;       // the smooth look's sea past the map's last regions: the regions' squares
+    bool farSea = false;           // the sea from the ground's reach to the horizon was drawn
     float reach = 0.0f;            // the sub-blocks' and the meshes' reach (metres): the haze's end in the smooth look
     scene::GroundCounts counts{};  // the chunks made so far, added up
     // The horizon the ground's cut and haze were taken from: the view's camera the picture's camera was placed from
@@ -105,6 +107,18 @@ public:
     Relief relief() const
     {
         return relief_;
+    }
+    // The sea's look in the smooth look (render-modern.md "The sea"; off is the default). False (`log` filled) when it
+    // cannot be drawn: it is off then.
+    bool setSea(Sea sea, char* log = nullptr, size_t logSize = 0);
+    Sea sea() const
+    {
+        return seaLook_;
+    }
+    // The flight's time at the picture's moment (seconds): the waves drift with it.
+    void setMoment(double seconds)
+    {
+        moment_ = seconds;
     }
     // A clock of µs the building is timed by (the report's buildUs); null: not timed.
     void setClock(uint64_t (*clock)())
@@ -219,6 +233,7 @@ private:
     };
     struct Scratch;
     struct Hills;
+    struct Water;
 
     Chunk* find(uint16_t z, uint16_t x);
     Chunk* take(uint16_t z, uint16_t x);
@@ -228,6 +243,13 @@ private:
     size_t joinHills();
     bool makeHills(char* log, size_t logSize);
     void freeHills(bool all = true);
+    bool makeSea(char* log, size_t logSize);
+    void freeSea(bool all = true);
+    void lookForSea(bool complete);
+    uint32_t dotsOnWater(uint16_t flags, int32_t tileZ, int32_t tileX);
+    void drawFarSea(const ModernCamera& camera, const scene::FrameSnapshot& snapshot, const DepthPass& pass,
+                    bool covered);
+    void drawQuads(size_t count) const;
     void upload(Chunk& chunk);
     // The contested faces' part made; false (nothing made) when it does not fit: they are drawn as the others then.
     bool uploadContested(Chunk& chunk, std::span<const uint32_t> indices, size_t vertexCount);
@@ -239,6 +261,8 @@ private:
                       const Chunk& chunk) const;
     core::fixed::Vector3i chunkCentre(const Chunk& chunk) const;
     void makeDots(const ModernCamera& camera, const scene::FrameSnapshot& snapshot);
+    // The style of the topmost polygon at a place (the tiles at sea level); -1: none, the ground's band.
+    int32_t topmostStyle(uint16_t flags, int32_t z, int32_t x);
     uint8_t underFirstDot(const ModernCamera& camera, const scene::FrameSnapshot& snapshot, int32_t z, int32_t x);
     void takeHorizon(const ModernCamera& camera, const scene::ViewCamera& view, const scene::FrameSnapshot& snapshot);
     // The programs (render-modern.md "The ground's programs"): the flat look's, and the smooth look's, each for a part.
@@ -252,10 +276,14 @@ private:
         MeshesCome,
         Dots,  // the ones near the camera
         Hills, // the two of the meshes with the hills' relief
-        HillsCome
+        HillsCome,
+        Sea, // the three of the level with the sea's look
+        SeaPoints,
+        SeaLamps,
+        FarSea // from the ground's reach to the horizon
     };
     static constexpr size_t kPlainPrograms = 7; // made always
-    static constexpr size_t kPrograms = 9;
+    static constexpr size_t kPrograms = 13;
     struct Uniforms;
     void use(ProgramKind kind, const ModernCamera& camera, const scene::FrameSnapshot& snapshot, const DepthPass& pass);
     void setUniforms(const Uniforms& u, const ModernCamera& camera, const scene::FrameSnapshot& snapshot);
@@ -298,6 +326,9 @@ private:
     Relief relief_ = Relief::Off;
     Hills* hills_ = nullptr; // with the relief and its programs made; none: null
     gl::GLuint reliefTile_ = 0;
+    Sea seaLook_ = Sea::Off;
+    Water* water_ = nullptr; // with the sea's look and its programs made; none: null
+    double moment_ = 0.0;
 
     // The cells: the list of indices sent for a pass, room for a chunk's most.
     static constexpr size_t kListIndices = scene::GroundChunkBuilder::kChunkIndices;
@@ -331,6 +362,7 @@ private:
     gl::GLuint quadIndices_ = 0;                 // the same, where a draw reads only buffers
     bool seaSent_ = false;                       // this picture's
     bool dotsSent_ = false;
+    bool farSeaPassed_ = false; // its pass, this picture's first
     // The frame's palette in a texture: the view's, and the one with the screen's look (setScreenLook).
     struct PaletteTexture
     {
@@ -345,7 +377,8 @@ private:
         gl::GLint matrix = -1, offset = -1, reach = -1, meshes = -1, flags = -1, farStyles = -1, patternRows = -1,
                   patternShare = -1, shades = -1, shadeBase = -1, sun = -1, light = -1, pixel = -1, horizon = -1,
                   target = -1, hazeColour = -1, palette = -1, under = -1, lamps = -1, before = -1, reachBefore = -1,
-                  made = -1, tiled = -1, tile = -1, strength = -1;
+                  made = -1, tiled = -1, tile = -1, strength = -1, waterColours = -1, skyLow = -1, skyHigh = -1,
+                  seaHaze = -1, glint = -1, waves = -1, waveEye = -1, windEye = -1, mask = -1, maskEye = -1;
     };
     struct Program
     {

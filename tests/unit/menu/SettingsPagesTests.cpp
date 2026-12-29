@@ -196,7 +196,7 @@ TEST_CASE("settings pages: the graphics by the keys alone, on a phone too")
         };
         if (phone)
         {
-            down({"object-distance", "detail", "hill-relief"});
+            down({"object-distance", "detail", "hill-relief", "sea"});
             CHECK(p.taken().empty());
             p.ui.focus("ground-distance"); // at its right end already
             go(ui::Direction::Right);
@@ -207,7 +207,7 @@ TEST_CASE("settings pages: the graphics by the keys alone, on a phone too")
         }
         else
         {
-            down({"object-distance", "detail", "hill-relief", "antialiasing", "render-scale", "detail-fade"});
+            down({"object-distance", "detail", "hill-relief", "sea", "antialiasing", "render-scale", "detail-fade"});
             go(ui::Direction::Left);
             CHECK(p.ui.focused("night-lights"));
             down({"frame-limit"});
@@ -340,7 +340,8 @@ TEST_CASE("settings pages: a device whose small graphics chip draws the modern p
     }
     CHECK_FALSE(has("antialiasing"));
     CHECK_FALSE(has("frame-limit"));
-    CHECK_FALSE(has("hill-relief")); // its hills stay as they are
+    CHECK_FALSE(has("hill-relief")); // its hills and its sea stay as they are
+    CHECK_FALSE(has("sea"));
     CHECK(p.tap("ground-distance", 0.1f) == "ground-distance,");
     CHECK(p.pages.settings().groundDistance == 1);
     CHECK(p.tap("defaults") == "ground-distance,object-distance,detail,render-scale,night-lights,detail-fade,");
@@ -433,7 +434,7 @@ TEST_CASE("settings pages: back to the defaults of a weaker device")
 TEST_CASE("settings pages: the graphics: the limit of pictures a second")
 {
     constexpr std::string_view kPage =
-        "ground-distance,object-distance,detail,hill-relief,antialiasing,render-scale,night-lights,detail-fade,"
+        "ground-distance,object-distance,detail,hill-relief,sea,antialiasing,render-scale,night-lights,detail-fade,"
         "frame-limit,";
     Pages p;
     p.tap("tab-graphics");
@@ -491,8 +492,8 @@ TEST_CASE("settings pages: the graphics: the relief of the hills in four steps, 
         Pages p(phone ? ui::Area{2442, 1227, 3.0f} : ui::Area{}, phone);
         p.tap("tab-graphics");
         using data::HillReliefSetting;
-        constexpr HillReliefSetting kSteps[] = {HillReliefSetting::Off, HillReliefSetting::Smooth,
-                                                HillReliefSetting::Strong, HillReliefSetting::Fine};
+        constexpr HillReliefSetting kSteps[] = {HillReliefSetting::Off, HillReliefSetting::Fine,
+                                                HillReliefSetting::Strong, HillReliefSetting::Smooth};
         for (const HillReliefSetting step : kSteps)
         {
             CHECK(p.tap("hill-relief", (static_cast<float>(step) + 0.5f) / 4.0f) == "hill-relief,");
@@ -501,6 +502,25 @@ TEST_CASE("settings pages: the graphics: the relief of the hills in four steps, 
         p.tap("hill-relief", 0.1f);
         p.tap("defaults");
         CHECK(p.pages.settings().hillRelief == data::ProgramSettings{}.hillRelief);
+    }
+}
+
+TEST_CASE("settings pages: the graphics: the look of the sea in four steps, and back to the default")
+{
+    for (const bool phone : {false, true})
+    {
+        CAPTURE(phone);
+        Pages p(phone ? ui::Area{2442, 1227, 3.0f} : ui::Area{}, phone);
+        p.tap("tab-graphics");
+        using data::SeaSetting;
+        for (const SeaSetting step : {SeaSetting::Off, SeaSetting::Waves, SeaSetting::Strong, SeaSetting::Soft})
+        {
+            CHECK(p.tap("sea", (static_cast<float>(step) + 0.5f) / 4.0f) == "sea,");
+            CHECK(p.pages.settings().sea == step);
+        }
+        p.tap("sea", 0.1f);
+        p.tap("defaults");
+        CHECK(p.pages.settings().sea == data::ProgramSettings{}.sea);
     }
 }
 
@@ -519,15 +539,13 @@ TEST_CASE("settings pages: every control inside its window")
             REQUIRE(p.ui.find("defaults", defaults));
             CHECK(defaults.right() <= p.ui.width());
             test::Vector<ui::Box> placed;
-            for (const std::string_view name : {"renderer",      "fullscreen",      "level",
-                                                "field-of-view", "ground-distance", "object-distance",
-                                                "detail",        "antialiasing",    "render-scale",
-                                                "night-lights",  "detail-fade",     "frame-limit",
-                                                "sound",         "sound-volume",    "gamepad",
-                                                "hill-relief",   "joystick",        "invert-x",
-                                                "invert-rudder", "outside-mouse",   "game",
-                                                "callsign",      "record",          "sharing",
-                                                "editor-map"})
+            for (const std::string_view name :
+                 {"renderer",        "fullscreen",  "level",        "field-of-view", "ground-distance",
+                  "object-distance", "detail",      "antialiasing", "render-scale",  "night-lights",
+                  "detail-fade",     "frame-limit", "sound",        "sound-volume",  "gamepad",
+                  "hill-relief",     "sea",         "joystick",     "invert-x",      "invert-rudder",
+                  "outside-mouse",   "game",        "callsign",     "record",        "sharing",
+                  "editor-map"})
             {
                 ui::Box box;
                 if (p.ui.find(name, box))

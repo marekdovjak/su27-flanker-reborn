@@ -143,6 +143,8 @@
     <ClInclude Include="..\..\src\render\modern\PictureFade.h" />
     <ClInclude Include="..\..\src\render\modern\HillRelief.h" />
     <ClCompile Include="..\..\src\render\modern\HillRelief.cpp" />
+    <ClInclude Include="..\..\src\render\modern\SeaLook.h" />
+    <ClCompile Include="..\..\src\render\modern\SeaLook.cpp" />
     <ClCompile Include="..\..\src\render\modern\PictureFade.cpp" />
     <ClInclude Include="..\..\src\render\modern\GroundCells.h" />
     <ClCompile Include="..\..\src\render\modern\GroundCells.cpp" />
