@@ -192,7 +192,7 @@ bool GatheredObjects::gather(const ModernObjects& objects, const ModelMeshes& me
         }
         room.keys[looked++] = key;
     }
-    const bool few = looked == keyCount_ && changed * 8 < looked;
+    const bool few = looked == keyCount_ && (moving_ != 0 ? changed <= kFewMoving : changed * 8 < looked);
     keyCount_ = looked;
     if (!few)
     {

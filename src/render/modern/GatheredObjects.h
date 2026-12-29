@@ -41,6 +41,8 @@ public:
     // A draw that changed while most others did not (a turning aerial) stays out of the list until it has been the same
     // in so many pictures.
     static constexpr uint8_t kRestPictures = 255;
+    // With setMoving: more draws that changed than these cost the driver more than the whole list made anew.
+    static constexpr size_t kFewMoving = 8;
 
     // The parts of the list, in the order they are drawn: the faces, the lines, the shadows.
     enum Part : uint8_t
