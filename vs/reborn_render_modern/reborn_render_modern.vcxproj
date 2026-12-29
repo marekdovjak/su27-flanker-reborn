@@ -144,6 +144,8 @@
     <ClCompile Include="..\..\src\render\modern\PictureFade.cpp" />
     <ClInclude Include="..\..\src\render\modern\GroundCells.h" />
     <ClCompile Include="..\..\src\render\modern\GroundCells.cpp" />
+    <ClInclude Include="..\..\src\render\modern\PackedCorners.h" />
+    <ClCompile Include="..\..\src\render\modern\PackedCorners.cpp" />
     <ClInclude Include="..\..\src\render\modern\SmoothMotion.h" />
     <ClCompile Include="..\..\src\render\modern\SmoothMotion.cpp" />
     <ClInclude Include="..\..\src\render\modern\OverlayLayout.h" />

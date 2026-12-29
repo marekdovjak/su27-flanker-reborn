@@ -45,6 +45,12 @@
     <ClCompile Include="..\..\src\render\modern\GroundCells.cpp">
       <Filter>src\render\modern</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\render\modern\PackedCorners.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\modern\PackedCorners.cpp">
+      <Filter>src\render\modern</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\render\modern\SmoothMotion.h">
       <Filter>src\render\modern</Filter>
     </ClInclude>
