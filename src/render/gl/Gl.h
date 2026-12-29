@@ -328,6 +328,9 @@ struct Features
     // Apple's desktop OpenGL (4.1 over Metal), which calls such a framebuffer complete and ends the program at the
     // first draw into it; a test may turn it off (every target then as on the drivers that take only the packed form).
     bool stencilApart = false;
+    // streamData hands the data over with the new storage, in one call. Off unless the program sets it: for a driver
+    // that waits for the chip when storage just given is filled apart (a Nokia 808's).
+    bool streamAtOnce = false;
 };
 
 struct Functions

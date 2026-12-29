@@ -186,6 +186,7 @@ bool ModernFlight::make(unsigned long long (*microseconds)())
     // The mirrors' and the scaled world's depth as the picture's own (ScreenGl::MakeDepth): never a stencil apart,
     // which EKA2L1 calls complete and then draws nothing with.
     drawing_->functions.features.stencilApart = false;
+    drawing_->functions.features.streamAtOnce = true; // the driver waits for the chip else, now and then 0.1 s
     countDraws(drawing_->functions);
     std::array<char, 160> log{};
     ModernRenderer& modern = drawing_->modern;
