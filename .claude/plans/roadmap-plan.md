@@ -9,7 +9,8 @@ of its own) when it comes. What was learned goes into `.claude/docs`, never here
 - **Next, in this order** (Marek, 2026-12-29), each in a session and on a branch of its own:
   1. Android: the blackout's pictures and the package for a player (`android-plan.md`, steps 8 to 10); running.
   2. The next release, the first with Android's package.
-  3. The sea and the rest of the relief (E3 and E1, "The modern picture's extras").
+  3. The rest of the relief first, then the sea (E1 and E3, "The modern picture's extras"); the relief begun beside Android.
+     Neither comes into `main` before Marek has seen its pictures and said yes.
   4. The joystick's modern devices: the hat, the buttons past four, a calibration of the program's own.
   5. The mission editor: several things selected by a box (`m9-editor-plan.md`, step 15).
   6. Android's Visual Studio solution (`android-plan.md`, step 11).
