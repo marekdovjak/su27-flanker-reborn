@@ -361,11 +361,6 @@ void depthRange(const Functions& f, GLfloat nearValue, GLfloat farValue)
 
 void streamData(const Functions& f, GLenum target, GLsizeiptr size, const void* data)
 {
-    if (f.features.streamAtOnce)
-    {
-        f.bufferData(target, size, data, kStreamDraw);
-        return;
-    }
     f.bufferData(target, size, nullptr, kStreamDraw);
     f.bufferSubData(target, 0, size, data);
 }
