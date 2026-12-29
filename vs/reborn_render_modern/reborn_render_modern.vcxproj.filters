@@ -36,6 +36,12 @@
     <ClInclude Include="..\..\src\render\modern\PictureFade.h">
       <Filter>src\render\modern</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\src\render\modern\HillRelief.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\modern\HillRelief.cpp">
+      <Filter>src\render\modern</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\src\render\modern\PictureFade.cpp">
       <Filter>src\render\modern</Filter>
     </ClCompile>

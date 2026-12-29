@@ -1087,6 +1087,9 @@ renderer keeps them on the GPU and chooses per picture what it draws.
   later, which is also the face `sim::Ground` takes. SCE 1.5: 6,513 faces in 4,476 pairs in `MAP.LBB`, 4,390 in 3,254
   in `MAP0.LBB`, at most 10 layers. Not looked for: pairs across two sub-blocks, and a near face against another
   mesh's far one (which set is drawn depends on the distance); there the depth decides.
+- **A region's neighbours** (`addNeighbour`): of a sub-block beside the region its meshes' near faces alone, in the
+  region's own metres, without skirts or rivals, for who needs what the region's hills meet at its border
+  (`render-modern.md` "The hills' relief").
 - **The skirts** (`GroundKind::MeshSkirt`, `meshSkirts` counted): each near face's outer edge (used by that face only)
   with a corner above sea level, a quad straight down to sea level (a corner below it stays where it is) after the
   mesh's near faces: the corners' normals, the top's shade the corner's, the bottom's the face's colour by height at

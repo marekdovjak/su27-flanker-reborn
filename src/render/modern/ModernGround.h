@@ -11,6 +11,7 @@
 #include "data/PictureTables.h"
 #include "render/gl/Gl.h"
 #include "render/modern/GroundCells.h"
+#include "render/modern/HillRelief.h"
 #include "render/modern/ModernCamera.h"
 #include "render/modern/PackedCorners.h"
 #include "render/modern/PictureFade.h"
@@ -98,6 +99,13 @@ public:
     // The ground's distance: the original's reach times this (1 to 64).
     void setDistance(uint32_t multiplier);
     void setLook(Look look);
+    // The relief of the hills in the smooth look (render-modern.md "The hills' relief"; off is the default). Between
+    // off and another the chunks are made anew. False (`log` filled) when it cannot be drawn: it is off then.
+    bool setRelief(Relief relief, char* log = nullptr, size_t logSize = 0);
+    Relief relief() const
+    {
+        return relief_;
+    }
     // A clock of µs the building is timed by (the report's buildUs); null: not timed.
     void setClock(uint64_t (*clock)())
     {
@@ -210,11 +218,16 @@ private:
         Contested* contested = nullptr; // none: null
     };
     struct Scratch;
+    struct Hills;
 
     Chunk* find(uint16_t z, uint16_t x);
     Chunk* take(uint16_t z, uint16_t x);
     void freeChunk(Chunk& chunk);
     int32_t buildStep(); // 0 idle, 1 a block absent, 2 a block read or a chunk uploaded
+    bool lookBeside(const Chunk& chunk);
+    size_t joinHills();
+    bool makeHills(char* log, size_t logSize);
+    void freeHills(bool all = true);
     void upload(Chunk& chunk);
     // The contested faces' part made; false (nothing made) when it does not fit: they are drawn as the others then.
     bool uploadContested(Chunk& chunk, std::span<const uint32_t> indices, size_t vertexCount);
@@ -237,9 +250,12 @@ private:
         LevelLamps,  // with its points glowing
         Meshes,      // those neither coming nor going
         MeshesCome,
-        Dots // the ones near the camera
+        Dots,  // the ones near the camera
+        Hills, // the two of the meshes with the hills' relief
+        HillsCome
     };
-    static constexpr size_t kPrograms = 7;
+    static constexpr size_t kPlainPrograms = 7; // made always
+    static constexpr size_t kPrograms = 9;
     struct Uniforms;
     void use(ProgramKind kind, const ModernCamera& camera, const scene::FrameSnapshot& snapshot, const DepthPass& pass);
     void setUniforms(const Uniforms& u, const ModernCamera& camera, const scene::FrameSnapshot& snapshot);
@@ -279,6 +295,9 @@ private:
     Chunk* building_ = nullptr; // the chunk being made, its next step
     int32_t buildStep_ = 0;
     Scratch* scratch_ = nullptr;
+    Relief relief_ = Relief::Off;
+    Hills* hills_ = nullptr; // with the relief and its programs made; none: null
+    gl::GLuint reliefTile_ = 0;
 
     // The cells: the list of indices sent for a pass, room for a chunk's most.
     static constexpr size_t kListIndices = scene::GroundChunkBuilder::kChunkIndices;
@@ -326,7 +345,7 @@ private:
         gl::GLint matrix = -1, offset = -1, reach = -1, meshes = -1, flags = -1, farStyles = -1, patternRows = -1,
                   patternShare = -1, shades = -1, shadeBase = -1, sun = -1, light = -1, pixel = -1, horizon = -1,
                   target = -1, hazeColour = -1, palette = -1, under = -1, lamps = -1, before = -1, reachBefore = -1,
-                  made = -1, tiled = -1;
+                  made = -1, tiled = -1, tile = -1, strength = -1;
     };
     struct Program
     {

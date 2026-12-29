@@ -21,7 +21,6 @@ target_sources(reborn PRIVATE
   Flight.h Flight.cpp
   FlightPictures.h FlightPictures.cpp
   ModernPictures.h ModernPictures.cpp
-  ReliefShots.h ReliefShots.cpp
   SmoothPictures.h SmoothPictures.cpp
   WindowFlight.h WindowFlight.cpp
   NumpadByAlt.h NumpadByAlt.cpp

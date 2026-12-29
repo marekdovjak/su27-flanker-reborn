@@ -492,6 +492,9 @@
     <ClCompile Include="..\..\tests\unit\render\PackedCornersTests.cpp">
       <Filter>tests\unit\render</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\render\HillReliefTests.cpp">
+      <Filter>tests\unit\render</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\render\PictureTilesTests.cpp">
       <Filter>tests\unit\render</Filter>
     </ClCompile>

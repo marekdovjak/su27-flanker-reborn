@@ -4,12 +4,10 @@
 #include "data/Symbol.h"
 #include "render/gl/MeshParts.h"
 #include "render/modern/LampGlow.h"
-#include "render/modern/ReliefTrial.h"
 #include "scene/FrameSnapshot.h"
 #include "scene/PictureLooks.h"
 
 #include <new>
-#include <vector>
 
 namespace reborn::render::modern
 {
@@ -304,47 +302,43 @@ constexpr const char* kLevelFragment = REBORN_FRAGMENT_PRECISION
     "    fragmentColour.a = part < 0.996 ? part : 1.0;\n"
     "}\n";
 // The meshes over it, near and far alike, the contested faces with them.
-// TRIAL: the light at each pixel (ReliefTrial.h's variants).
-#define REBORN_RELIEF_LIGHT                                                                                            \
+// With REBORN_RELIEF (render-modern.md "The hills' relief") the light is taken at each pixel, from 2 on with the slopes
+// and shades of the relief's tile, laid from above twice, its sides 2.6 km and 620 m (whole times in a region, so it
+// goes on over a region's border); less of it the steeper the slope, down which it is drawn out.
+#define REBORN_HILL_LIGHT                                                                                              \
     "#ifdef REBORN_RELIEF\n"                                                                                           \
     "varying vec3 slope;\n"                                                                                            \
     "varying vec3 spotAt;\n"                                                                                           \
     "uniform vec3 sun;\n"                                                                                              \
     "uniform vec3 light;\n"                                                                                            \
-    "uniform sampler2D fine;\n"                                                                                        \
+    "#if REBORN_RELIEF > 1\n"                                                                                          \
+    "uniform sampler2D tile;\n"                                                                                        \
+    "uniform float strength;\n"                                                                                        \
+    "#endif\n"                                                                                                         \
     "vec3 seenAs(vec3 own)\n"                                                                                          \
     "{\n"                                                                                                              \
     "    vec3 n = normalize(slope);\n"                                                                                 \
+    "    float sky = 1.0;\n"                                                                                           \
     "#if REBORN_RELIEF > 1\n"                                                                                          \
-    "#if REBORN_RELIEF > 2\n"                                                                                          \
-    "    const float strength = 1.0;\n"                                                                                \
-    "#else\n"                                                                                                          \
-    "    const float strength = 0.5;\n"                                                                                \
-    "#endif\n"                                                                                                         \
     "    vec2 at = spotAt.xz / 65536.0;\n"                                                                             \
-    "    vec4 a = texture2D(fine, vec2(dot(at, vec2(23.0, 11.0)), dot(at, vec2(-11.0, 23.0))));\n"                     \
-    "    vec4 b = texture2D(fine, vec2(dot(at, vec2(97.0, -41.0)), dot(at, vec2(41.0, 97.0))));\n"                     \
+    "    vec4 a = texture2D(tile, vec2(dot(at, vec2(23.0, 11.0)), dot(at, vec2(-11.0, 23.0))));\n"                     \
+    "    vec4 b = texture2D(tile, vec2(dot(at, vec2(97.0, -41.0)), dot(at, vec2(41.0, 97.0))));\n"                     \
     "    vec2 ga = a.xy * 2.0 - 1.0;\n"                                                                                \
     "    vec2 gb = b.xy * 2.0 - 1.0;\n"                                                                                \
     "    ga = vec2(dot(ga, vec2(23.0, -11.0)), dot(ga, vec2(11.0, 23.0))) / 25.5;\n"                                   \
     "    gb = vec2(dot(gb, vec2(97.0, 41.0)), dot(gb, vec2(-41.0, 97.0))) / 105.3;\n"                                  \
-    "    float much = strength * smoothstep(0.0, 120.0, spotAt.y) * (0.35 + 0.65 * smoothstep(0.02, 0.2, 1.0 - n.y))\n"\
+    "    float much = strength * smoothstep(0.0, 120.0, spotAt.y) * (0.35 + 0.65 * smoothstep(0.02, 0.2, 1.0 - "       \
+    "n.y))\n"                                                                                                          \
     "        * smoothstep(0.3, 0.75, n.y);\n"                                                                          \
     "    n = normalize(n - vec3(ga.x + 0.6 * gb.x, 0.0, ga.y + 0.6 * gb.y) * (0.85 * much));\n"                        \
     "    own *= 1.0 + much * (0.5 * (a.z - 0.5) + 0.35 * (b.z - 0.5));\n"                                              \
-    "#endif\n"                                                                                                         \
-    "    float sky = 1.0;\n"                                                                                           \
-    "#if REBORN_RELIEF > 1\n"                                                                                          \
-    "    sky += 0.22 * dot(n.xz, normalize(sun.xz + vec2(0.0001))) + 0.22 * length(n.xz);\n"                                                  \
+    "    sky += 0.22 * dot(n.xz, normalize(sun.xz + vec2(0.0001))) + 0.22 * length(n.xz);\n"                           \
     "#endif\n"                                                                                                         \
     "    float e = (light.x * sky + light.y * max(dot(n, sun), 0.0)) / max(light.z, 0.001);\n"                         \
     "#if REBORN_RELIEF > 1\n"                                                                                          \
-    "    float over = e - 1.0;\n"                                                                                      \
-    "    e = 1.0 + over / (1.0 + max(over, 0.0) * 0.4);\n"                                                             \
-    "    return own * clamp(e, 0.5, 1.5);\n"                                                                           \
-    "#else\n"                                                                                                          \
-    "    return own * clamp(e, 0.5, 1.5);\n"                                                                           \
+    "    e = 1.0 + (e - 1.0) / (1.0 + max(e - 1.0, 0.0) * 0.4);\n"                                                     \
     "#endif\n"                                                                                                         \
+    "    return own * clamp(e, 0.5, 1.5);\n"                                                                           \
     "}\n"                                                                                                              \
     "#else\n"                                                                                                          \
     "vec3 seenAs(vec3 own)\n"                                                                                          \
@@ -352,6 +346,7 @@ constexpr const char* kLevelFragment = REBORN_FRAGMENT_PRECISION
     "    return own;\n"                                                                                                \
     "}\n"                                                                                                              \
     "#endif\n"
+
 constexpr const char* kMeshVertex =
     "attribute vec4 place;\n"
     "attribute vec4 normalStyle;\n"
@@ -366,14 +361,15 @@ constexpr const char* kMeshVertex =
     "uniform vec3 farStyles[9];\n"
     "uniform vec3 shades[32];\n"
     "uniform float shadeBase;\n"
-    "uniform vec3 sun;\n"
-    "uniform vec3 light;\n"
     "uniform float under;\n"
     "varying vec3 relative;\n"
     "varying vec3 shaded;\n"
     "#ifdef REBORN_RELIEF\n"
     "varying vec3 slope;\n"
     "varying vec3 spotAt;\n"
+    "#else\n"
+    "uniform vec3 sun;\n"
+    "uniform vec3 light;\n"
     "#endif\n" REBORN_GROUND_COMES "void main()\n"
     "{\n"
     "    vec3 spot = place.xyz;\n"
@@ -383,21 +379,20 @@ constexpr const char* kMeshVertex =
     "    }\n"
     "    vec3 rel = offset + spot * 32.0;\n"
     "    relative = rel / 32000.0;\n"
-    "    float lit = light.x + light.y * max(dot(normalStyle.xyz, sun), 0.0);\n"
-    "    float factor = clamp(lit / max(light.z, 0.001), 0.5, 1.5);\n"
-    "    vec3 own = shades[int(clamp(colours.x - shadeBase, 0.0, 31.0) + 0.5)];\n"
-    "    float steps = clamp((length(rel) / 32.0 - meshes.x) / meshes.z, 0.0, 8.0);\n"
-    "    own = mix(steps < 1.0 ? own : farStyles[int(steps)], farStyles[int(min(steps + 1.0, 8.0))], fract(steps));\n"
-    "#ifdef REBORN_RELIEF\n"
+    "#ifdef REBORN_RELIEF\n" // a shade between two after the pieces' borders are joined; the light at the pixel
+    "    float factor = 1.0;\n"
     "    float at = clamp(colours.x - shadeBase, 0.0, 31.0);\n"
-    "    own = mix(shades[int(at)], shades[int(min(at + 1.0, 31.0))], fract(at));\n"
-    "    own = mix(steps < 1.0 ? own : farStyles[int(steps)], farStyles[int(min(steps + 1.0, 8.0))], fract(steps));\n"
-    "    shaded = own;\n"
+    "    vec3 own = mix(shades[int(at)], shades[int(min(at + 1.0, 31.0))], fract(at));\n"
     "    slope = normalStyle.xyz;\n"
     "    spotAt = spot;\n"
     "#else\n"
-    "    shaded = own * factor;\n"
+    "    float lit = light.x + light.y * max(dot(normalStyle.xyz, sun), 0.0);\n"
+    "    float factor = clamp(lit / max(light.z, 0.001), 0.5, 1.5);\n"
+    "    vec3 own = shades[int(clamp(colours.x - shadeBase, 0.0, 31.0) + 0.5)];\n"
     "#endif\n"
+    "    float steps = clamp((length(rel) / 32.0 - meshes.x) / meshes.z, 0.0, 8.0);\n"
+    "    own = mix(steps < 1.0 ? own : farStyles[int(steps)], farStyles[int(min(steps + 1.0, 8.0))], fract(steps));\n"
+    "    shaded = own * factor;\n"
     "    gl_Position = matrix * vec4(rel, 1.0);\n"
     "    gl_Position.z -= matrix[3].z * (under + corner.x);\n"
     "    float d = length(offset + centre.xyz * 32.0) / 32.0;\n"
@@ -413,20 +408,20 @@ constexpr const char* kMeshVertex =
     "        gl_Position = vec4(0.0, 0.0, 2.0, 1.0);\n"
     "    }\n"
     "}\n";
-constexpr const char* kMeshFragment = REBORN_FRAGMENT_PRECISION "uniform vec3 target;\n"
-                                                                "uniform vec3 hazeColour;\n"
-                                                                "varying vec3 relative;\n"
-                                                                "varying vec3 shaded;\n" REBORN_RELIEF_LIGHT
-                                                                "void main()\n"
-                                                                "{\n"
-                                                                "    vec3 c = seenAs(shaded);\n" REBORN_GROUND_HAZE "}\n";
+constexpr const char* kMeshFragment =
+    REBORN_FRAGMENT_PRECISION "uniform vec3 target;\n"
+                              "uniform vec3 hazeColour;\n"
+                              "varying vec3 relative;\n"
+                              "varying vec3 shaded;\n" REBORN_HILL_LIGHT "void main()\n"
+                              "{\n"
+                              "    vec3 c = seenAs(shaded);\n" REBORN_GROUND_HAZE "}\n";
 // Those that come or go: each in its share of the pixels.
 constexpr const char* kMeshComesFragment =
     REBORN_FRAGMENT_PRECISION "uniform vec3 target;\n"
                               "uniform vec3 hazeColour;\n"
                               "varying vec3 relative;\n"
                               "varying vec3 shaded;\n"
-                              "varying float part;\n" REBORN_RELIEF_LIGHT REBORN_FADE_NOISE "void main()\n"
+                              "varying float part;\n" REBORN_HILL_LIGHT REBORN_FADE_NOISE "void main()\n"
                               "{\n"
                               "    if (part < 0.996 && fadeNoise() >= part)\n"
                               "    {\n"
@@ -466,6 +461,7 @@ constexpr const char* kDotFragment =
                               "{\n"
                               "    vec3 c = texture2D(palette, first).rgb;\n" REBORN_GROUND_HAZE "}\n";
 
+#undef REBORN_HILL_LIGHT
 #undef REBORN_GROUND_HAZE
 #undef REBORN_FRAGMENT_PRECISION
 
@@ -491,6 +487,11 @@ constexpr size_t kFewFaces = 300; // a sub-block's: their rivals found in a step
 // a pass's far end (the passes' far over near, 36, over 65,536), many of a 24-bit one's; the layers are drawn from the
 // topmost, so even two of one depth leave the upper one.
 constexpr float kLayerShare = 1.0f / 2048.0f;
+// With the hills' relief: the sub-blocks around a region, looked at before its own, and how many of its triangles are
+// joined with what is near them in a step.
+constexpr int32_t kBeside = 20;
+constexpr size_t kJoinedAtOnce = 3 * 2048;
+constexpr size_t kFewJoined = 3 * 512; // a step that is not heavy
 // The original's metres of a mesh's far styles: near within its radius plus the first and at most the second, then a
 // style farther by each step (`meshFarStyle`). The flat look's times the ground's distance; the smooth look's not, from
 // the second on, by each vertex's own distance.
@@ -555,6 +556,14 @@ struct ModernGround::Scratch
     std::array<uint8_t, scene::GroundChunkBuilder::kMaxContested> layers{};
 };
 
+// What the hills' relief needs besides, only while it is on.
+struct ModernGround::Hills
+{
+    HillSeams seams;
+    std::array<uint32_t, kChunkVertices> placeOf{};
+    size_t joined = 0; // of the building chunk's mesh indices
+};
+
 ModernGround::Contested::~Contested()
 {
     delete[] faces;
@@ -566,6 +575,7 @@ ModernGround::Contested::~Contested()
 ModernGround::~ModernGround()
 {
     delete scratch_;
+    delete hills_;
 }
 
 void ModernGround::Program::findUniforms(const Functions& f)
@@ -594,6 +604,8 @@ void ModernGround::Program::findUniforms(const Functions& f)
     u.target = at("target");
     u.hazeColour = at("hazeColour");
     u.palette = at("palette");
+    u.tile = at("tile");
+    u.strength = at("strength");
 }
 
 bool ModernGround::create(const Functions& functions, char* log, size_t logSize, bool smoothAlone)
@@ -608,26 +620,21 @@ bool ModernGround::create(const Functions& functions, char* log, size_t logSize,
         const char* defines;
         uint8_t reads; // the vectors it reads, a bit for each
     };
-    const std::array<Text, kPrograms> texts{{{kFlatVertex, kFlatFragment, "", 0x1D},
-                                             {kLevelVertex, kLevelFragment, "", 0x0D},
-                                             {kLevelVertex, kLevelFragment, "#define REBORN_POINTS\n", 0x1D},
-                                             {kLevelVertex, kLevelFragment, "#define REBORN_LAMPS\n", 0x1D},
-                                             {kMeshVertex, kMeshFragment, "", 0x1F},
-                                             {kMeshVertex, kMeshComesFragment, "", 0x1F},
-                                             {kDotVertex, kDotFragment, "", 0x15}}};
-    const char* const relief = trial::relief == 0   ? ""
-                               : trial::relief == 1 ? "#define REBORN_RELIEF 1\n"
-                               : trial::relief == 2 ? "#define REBORN_RELIEF 2\n"
-                                                    : "#define REBORN_RELIEF 3\n";
-    for (size_t i = 0; i < kPrograms; ++i)
+    const std::array<Text, kPlainPrograms> texts{{{kFlatVertex, kFlatFragment, "", 0x1D},
+                                                  {kLevelVertex, kLevelFragment, "", 0x0D},
+                                                  {kLevelVertex, kLevelFragment, "#define REBORN_POINTS\n", 0x1D},
+                                                  {kLevelVertex, kLevelFragment, "#define REBORN_LAMPS\n", 0x1D},
+                                                  {kMeshVertex, kMeshFragment, "", 0x1F},
+                                                  {kMeshVertex, kMeshComesFragment, "", 0x1F},
+                                                  {kDotVertex, kDotFragment, "", 0x15}}};
+    for (size_t i = 0; i < texts.size(); ++i)
     {
         if (smoothAlone && i == static_cast<size_t>(ProgramKind::Flat))
         {
             continue;
         }
         Program& program = programs_[i];
-        program.id = makeProgram(f, texts[i].vertex, texts[i].fragment, kAttributes, 5, log, logSize,
-                                 texts[i].vertex == kMeshVertex ? relief : texts[i].defines);
+        program.id = makeProgram(f, texts[i].vertex, texts[i].fragment, kAttributes, 5, log, logSize, texts[i].defines);
         if (program.id == 0)
         {
             destroy();
@@ -648,18 +655,6 @@ bool ModernGround::create(const Functions& functions, char* log, size_t logSize,
     if (haveTables_)
     {
         scratch_->builder.setTables(tables_);
-    }
-    if (trial::relief > 1)
-    {
-        std::vector<uint8_t> rgba(size_t{trial::kFineSide} * trial::kFineSide * 4);
-        trial::fineRelief(rgba);
-        f.genTextures(1, &trial::fineTexture);
-        f.activeTexture(kTexture0 + 1);
-        f.bindTexture(kTexture2d, trial::fineTexture);
-        setSampling(f, Filter::Mipmaps, Wrap::Repeat, 8.0f);
-        f.texImage2D(kTexture2d, 0, static_cast<GLint>(kRgba), trial::kFineSide, trial::kFineSide, 0, kRgba,
-                     kUnsignedByte, rgba.data());
-        f.generateMipmap(kTexture2d);
     }
     f.activeTexture(kTexture0);
     for (PaletteTexture& own : palettes_)
@@ -688,7 +683,117 @@ bool ModernGround::create(const Functions& functions, char* log, size_t logSize,
         f.bindBuffer(kElementArrayBuffer, quadIndices_);
         f.bufferData(kElementArrayBuffer, static_cast<GLsizeiptr>(sizeof quads_), quads_.data(), kStaticDraw);
     }
+    if (relief_ != Relief::Off && !makeHills(log, logSize))
+    {
+        relief_ = Relief::Off;
+    }
     return true;
+}
+
+bool ModernGround::setRelief(Relief relief, char* log, size_t logSize)
+{
+    const bool plain = relief_ == Relief::Off;
+    const bool tiled = relief_ > Relief::Smooth;
+    relief_ = relief;
+    if (plain != (relief == Relief::Off)) // the pieces' borders joined or not
+    {
+        for (Chunk& chunk : chunks_)
+        {
+            freeChunk(chunk);
+        }
+    }
+    if (gl_ == nullptr || (plain == (relief == Relief::Off) && tiled == (relief > Relief::Smooth)))
+    {
+        return true; // made with the rest, or the same programs
+    }
+    freeHills(relief == Relief::Off);
+    if (relief != Relief::Off && !makeHills(log, logSize))
+    {
+        setRelief(Relief::Off);
+        return false;
+    }
+    return true;
+}
+
+bool ModernGround::makeHills(char* log, size_t logSize)
+{
+    const Functions& f = *gl_;
+    const bool tiled = relief_ > Relief::Smooth;
+    const char* const defines = tiled ? "#define REBORN_RELIEF 2\n" : "#define REBORN_RELIEF 1\n";
+    for (const ProgramKind kind : {ProgramKind::Hills, ProgramKind::HillsCome})
+    {
+        Program& program = programs_[static_cast<size_t>(kind)];
+        program.id = makeProgram(f, kMeshVertex, kind == ProgramKind::Hills ? kMeshFragment : kMeshComesFragment,
+                                 kAttributes, 5, log, logSize, defines);
+        if (program.id == 0)
+        {
+            freeHills();
+            return false;
+        }
+        program.findUniforms(f);
+        program.reads = 0x1F;
+    }
+    if (hills_ == nullptr)
+    {
+        hills_ = new (std::nothrow) Hills;
+    }
+    if (hills_ == nullptr)
+    {
+        freeHills();
+        return false;
+    }
+    if (tiled)
+    {
+        constexpr size_t kPixels = kReliefTile * kReliefTile;
+        uint8_t* const rgba = new (std::nothrow) uint8_t[4 * kPixels];
+        float* const work = new (std::nothrow) float[2 * kPixels];
+        const bool made = rgba != nullptr && work != nullptr;
+        if (made)
+        {
+            makeReliefTile({rgba, 4 * kPixels}, {work, 2 * kPixels});
+            f.genTextures(1, &reliefTile_);
+            f.activeTexture(kTexture0 + 1);
+            f.bindTexture(kTexture2d, reliefTile_);
+            setSampling(f, Filter::Mipmaps, Wrap::Repeat, 8.0f);
+            f.pixelStorei(kUnpackAlignment, 4);
+            f.texImage2D(kTexture2d, 0, static_cast<GLint>(kRgba), static_cast<GLsizei>(kReliefTile),
+                         static_cast<GLsizei>(kReliefTile), 0, kRgba, kUnsignedByte, rgba);
+            f.generateMipmap(kTexture2d);
+            f.activeTexture(kTexture0);
+        }
+        delete[] rgba;
+        delete[] work;
+        if (!made)
+        {
+            freeHills();
+            return false;
+        }
+    }
+    return true;
+}
+
+// The programs and the tile; with `all` what the chunks are built with too (a chunk half made may need it still).
+void ModernGround::freeHills(bool all)
+{
+    for (const ProgramKind kind : {ProgramKind::Hills, ProgramKind::HillsCome})
+    {
+        Program& program = programs_[static_cast<size_t>(kind)];
+        if (program.id != 0)
+        {
+            gl_->deleteProgram(program.id);
+        }
+        program = Program{};
+    }
+    if (reliefTile_ != 0)
+    {
+        gl_->deleteTextures(1, &reliefTile_);
+        reliefTile_ = 0;
+    }
+    if (all)
+    {
+        delete hills_;
+        hills_ = nullptr;
+    }
 }
 
 void ModernGround::destroy()
@@ -699,6 +804,7 @@ void ModernGround::destroy()
         {
             freeChunk(chunk);
         }
+        freeHills();
         const Functions& f = *gl_;
         for (const Program& program : programs_)
         {
@@ -871,12 +977,29 @@ int32_t ModernGround::buildStep()
         {
             return 0;
         }
-        buildStep_ = 0;
-        scratch_->builder.begin(building_->z, building_->x, scratch_->vertices, scratch_->indices);
+        buildStep_ = hills_ != nullptr ? -kBeside : 0;
+        if (hills_ != nullptr)
+        {
+            hills_->seams.begin();
+            hills_->joined = 0;
+        }
+        else
+        {
+            scratch_->builder.begin(building_->z, building_->x, scratch_->vertices, scratch_->indices);
+        }
     }
     Chunk& chunk = *building_;
     scene::GroundChunkBuilder& builder = scratch_->builder;
     int32_t work = 1;
+    if (buildStep_ < 0)
+    {
+        work = lookBeside(chunk) ? 2 : 1;
+        if (++buildStep_ == 0)
+        {
+            builder.begin(chunk.z, chunk.x, scratch_->vertices, scratch_->indices);
+        }
+        return work;
+    }
     if (builder.facesWaiting() > 0)
     {
         // The rivals of the sub-block just added, between its step and the next.
@@ -910,6 +1033,10 @@ int32_t ModernGround::buildStep()
         builder.finish(scratch_->sorted); // the layers sorted: a step of its own
         work = chunk.present ? 2 : 1;
     }
+    else if (const size_t joined = hills_ != nullptr ? joinHills() : 0; joined != 0)
+    {
+        return joined > kFewJoined ? 2 : 1; // the same step again
+    }
     else
     {
         upload(chunk);
@@ -918,6 +1045,58 @@ int32_t ModernGround::buildStep()
     }
     ++buildStep_;
     return work;
+}
+
+// The hills' relief: one of the sub-blocks around the chunk (by buildStep_), its meshes' near faces kept for the
+// chunk's own; true when it was read for it (a heavy step).
+bool ModernGround::lookBeside(const Chunk& chunk)
+{
+    // Around the chunk's own 4 x 4: six along two of its sides, the corners among them, four along the other two.
+    const int32_t n = buildStep_ + kBeside;
+    const int32_t z = n < 12 ? n % 6 - 1 : (n < 16 ? -1 : 4);
+    const int32_t x = n < 12 ? (n < 6 ? -1 : 4) : n % 4;
+    const uint16_t blockZ = static_cast<uint16_t>(chunk.z + 4 * z);
+    const uint16_t blockX = static_cast<uint16_t>(chunk.x + 4 * x);
+    const bool read = !blocks_->holdsSubBlock(blockZ, blockX);
+    const data::MapSubBlock* const sub = blocks_->subBlock(blockZ, blockX);
+    if (sub == nullptr)
+    {
+        return false;
+    }
+    scene::GroundChunkBuilder& builder = scratch_->builder;
+    builder.begin(chunk.z, chunk.x, scratch_->vertices, scratch_->indices);
+    builder.addNeighbour(blockZ, blockX, *sub);
+    builder.finish(scratch_->sorted);
+    hills_->seams.addNeighbours({scratch_->vertices.data(), builder.vertexCount()},
+                                {scratch_->indices.data(), builder.meshIndexCount()});
+    return read;
+}
+
+// The built chunk's near faces drawn together over their meshes' borders, a part of them: how many of its mesh
+// indices; 0 when all are done.
+size_t ModernGround::joinHills()
+{
+    const scene::GroundChunkBuilder& builder = scratch_->builder;
+    const std::span<scene::GroundVertex> corners(scratch_->vertices.data(), builder.vertexCount());
+    const std::span<const uint32_t> indices(scratch_->indices.data() + builder.flatIndexCount(),
+                                            builder.meshIndexCount());
+    if (hills_->joined >= indices.size())
+    {
+        return 0;
+    }
+    if (hills_->joined == 0)
+    {
+        hills_->seams.findPlaces(corners, hills_->placeOf);
+    }
+    const size_t left = indices.size() - hills_->joined;
+    const size_t count = left < kJoinedAtOnce ? left : kJoinedAtOnce;
+    hills_->seams.gather(corners, indices.subspan(hills_->joined, count));
+    hills_->joined += count;
+    if (hills_->joined == indices.size())
+    {
+        hills_->seams.apply(corners, hills_->placeOf);
+    }
+    return count;
 }
 
 void ModernGround::upload(Chunk& chunk)
@@ -947,12 +1126,6 @@ void ModernGround::upload(Chunk& chunk)
     }
     // The sea level's triangles and the meshes' apart, each in parts of at most 65,536 vertices (16-bit indices).
     const size_t vertexCount = builder.vertexCount();
-    if (trial::relief > 0)
-    {
-        trial::smoothSeams({scratch_->vertices.data(), vertexCount},
-                           {scratch_->indices.data() + builder.flatIndexCount(), builder.meshIndexCount()}, 96.0f,
-                           trial::seams);
-    }
     for (size_t i = 0; i < vertexCount; ++i)
     {
         scratch_->vertexMap[i] = kNoPartVertex;
@@ -1572,16 +1745,11 @@ void ModernGround::use(ProgramKind kind, const ModernCamera& camera, const scene
     std::array<float, 16> matrix{};
     camera.matrix(pass.nearPlane, pass.farPlane, matrix);
     f.uniformMatrix4fv(program.u.matrix, 1, kFalse, matrix.data());
-    if (trial::relief > 1 && (kind == ProgramKind::Meshes || kind == ProgramKind::MeshesCome))
+    if (program.u.tile >= 0) // in every pass: what is drawn between them may take the unit
     {
         f.activeTexture(kTexture0 + 1);
-        f.bindTexture(kTexture2d, trial::fineTexture);
+        f.bindTexture(kTexture2d, reliefTile_);
         f.activeTexture(kTexture0);
-        const GLint fine = f.getUniformLocation(program.id, "fine");
-        if (fine >= 0)
-        {
-            f.uniform1i(fine, 1);
-        }
     }
     if (program.setFor == clock_)
     {
@@ -1749,6 +1917,11 @@ void ModernGround::setUniforms(const Uniforms& u, const ModernCamera& camera, co
     {
         f.uniform1i(u.palette, 0);
     }
+    if (u.tile >= 0)
+    {
+        f.uniform1i(u.tile, 1);
+    }
+    send1(u.strength, relief_ == Relief::Strong ? 1.0f : 0.5f);
     send1(u.under, 0.0f);
 }
 
@@ -1851,7 +2024,8 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
                               : !points           ? ProgramKind::Level
                               : glowing(snapshot) ? ProgramKind::LevelLamps
                                                   : ProgramKind::LevelPoints;
-    const ProgramKind meshes = smooth ? ProgramKind::Meshes : ProgramKind::Flat;
+    const bool relieved = smooth && hills_ != nullptr && styleColours_ == nullptr; // the radar's screen without
+    const ProgramKind meshes = relieved ? ProgramKind::Hills : smooth ? ProgramKind::Meshes : ProgramKind::Flat;
     use(level, camera, snapshot, pass);
 
     std::array<bool, (2 * kMaxRings + 1) * (2 * kMaxRings + 1)> shown{};
@@ -2060,7 +2234,7 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
         drawParts(Which::Meshes);
         if (fades())
         {
-            use(ProgramKind::MeshesCome, camera, snapshot, pass);
+            use(relieved ? ProgramKind::HillsCome : ProgramKind::MeshesCome, camera, snapshot, pass);
             drawParts(Which::MeshesCome);
         }
         // The faces that lie in almost one plane with others, the topmost first, each layer under the one before.

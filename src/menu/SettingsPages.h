@@ -75,8 +75,8 @@ private:
     void defaults(const SettingsFacts& facts);
     // A row's name and what it is; the place of its control, `wide` at its right end.
     ui::Box row(ui::Ui& ui, std::string_view name, std::string_view note, float wide = 0.0f);
-    // The same on the page of the graphics, whose six rows are closer; on a phone two columns of three, the control
-    // under its name.
+    // The same on the page of the graphics, whose rows are closer, its two switches in one; on a phone two columns,
+    // the control under its name.
     ui::Box closeRow(ui::Ui& ui, std::string_view name, std::string_view note, float wide = 0.0f);
     // A setting's number as a choice of a few, named as the setting; another one, the player's own, is said in the
     // note and stays until one is pressed.
@@ -88,10 +88,11 @@ private:
     data::ProgramSettings defaults_;
     Tab tab_ = Tab::Picture;
     ui::Box panel_;
-    bool phone_ = false; // the rows closer
-    bool large_ = false; // larger letters (Ui::largeLetters): fewer words, more room for each
-    float y_ = 0.0f;     // the next row's top
-    size_t rows_ = 0;    // the closer ones so far (on a phone without the switches)
+    bool phone_ = false;     // the rows closer
+    bool large_ = false;     // larger letters (Ui::largeLetters): fewer words, more room for each
+    bool smallChip_ = false; // SettingsFacts::smallChip: fewer rows
+    float y_ = 0.0f;         // the next row's top
+    size_t rows_ = 0;        // the closer ones so far (on a phone without the switches)
     size_t switches_ = 0;
     std::array<char, data::kCallsignSize - 1> callsign_{};
     size_t callsignLength_ = 0;

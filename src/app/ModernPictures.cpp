@@ -2,8 +2,6 @@
 
 #include "app/Capture.h"
 #include "app/Files.h"
-#include "app/ReliefShots.h"
-#include "render/modern/ReliefTrial.h"
 #include "data/Picture.h"
 #include "platform/Platform.h"
 #include "scene/FrameSnapshot.h"
@@ -12,6 +10,26 @@
 
 namespace reborn::app
 {
+
+namespace
+{
+render::modern::Relief reliefOf(data::HillReliefSetting relief)
+{
+    using render::modern::Relief;
+    switch (relief)
+    {
+    case data::HillReliefSetting::Off:
+        return Relief::Off;
+    case data::HillReliefSetting::Smooth:
+        return Relief::Smooth;
+    case data::HillReliefSetting::Fine:
+        return Relief::Fine;
+    case data::HillReliefSetting::Strong:
+        return Relief::Strong;
+    }
+    return Relief::Off;
+}
+} // namespace
 
 void setModernSettings(render::modern::ModernRenderer& modern, const FlightPictures& pictures,
                        const data::ProgramSettings& settings)
@@ -23,6 +41,11 @@ void setModernSettings(render::modern::ModernRenderer& modern, const FlightPictu
     modern.setFade(settings.detailFade);
     modern.setRenderScale(settings.renderScale);
     modern.setGroundDistance(settings.groundDistance);
+    std::array<char, 512> problem{};
+    if (!modern.setRelief(reliefOf(settings.hillRelief), problem.data(), problem.size()))
+    {
+        platform::log((std::string("The relief of the hills cannot be drawn: ") + problem.data()).c_str());
+    }
     // The objects' distance and detail; the cells' objects' detail the settings' or the game's.
     render::modern::ObjectSettings objects;
     objects.distance = settings.objectDistance;
@@ -133,7 +156,6 @@ bool ModernPictures::open(const Options& options, const data::ProgramSettings& s
         display_.gl.features.stencilApart = false;
         platform::log("The pictures' depth: 24 bits, packed with the stencil");
     }
-    render::modern::trial::relief = reliefLevel();
     modern_ = std::make_unique<render::modern::ModernRenderer>();
     if (options.smallOverlay)
     {
@@ -198,42 +220,6 @@ void ModernPictures::pictureEnd(sim::World& world, bool coloursChanged)
     {
         setUpModern(*modern_, classic_, settings_);
         setUp_ = true;
-    }
-    // TRIAL: the hills from the places given.
-    if (classic_.mapFiles() != nullptr)
-    {
-        writeReliefHeights(*classic_.mapFiles());
-        const std::vector<ReliefShot> shots = reliefShots();
-        auto aimed = std::make_unique<scene::FrameSnapshot>(snapshot);
-        modern_->setOverlay(nullptr, nullptr);
-        for (const ReliefShot& shot : shots)
-        {
-            aimReliefShot(shot, *classic_.mapFiles(), *aimed);
-            std::string problem;
-            if (!modern_->capture(*aimed, 0, width_, height_, rgba_) ||
-                !writeWholeFile(pathIn(folder_, shot.name + ".bmp"), bmpFromBottomUpRgba(rgba_, width_, height_),
-                                problem))
-            {
-                error_ = shot.name + ": no picture " + problem;
-                return;
-            }
-        }
-        if (!shots.empty())
-        {
-            const render::modern::trial::SeamReport& seams = render::modern::trial::seams;
-            std::string line = "Relief " + std::to_string(render::modern::trial::relief) + ", places " +
-                               std::to_string(seams.corners) + ", to another mesh:";
-            for (const size_t n : seams.distances)
-            {
-                line += " " + std::to_string(n);
-            }
-            const sim::TimeOfDayState& t = snapshot.timeOfDay;
-            line += "; ambient " + std::to_string(t.ambient) + " sun " + std::to_string(t.sunLight) + " from " +
-                    std::to_string(t.sunDirection.x) + " " + std::to_string(t.sunDirection.y) + " " +
-                    std::to_string(t.sunDirection.z);
-            platform::log(line.c_str());
-            return;
-        }
     }
     std::array<char, 64> name{};
     const size_t length = data::frameFileName(snapshot.step, view, name);

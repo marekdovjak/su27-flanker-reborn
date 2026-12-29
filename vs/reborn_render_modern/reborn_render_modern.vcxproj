@@ -141,6 +141,8 @@
     <ClCompile Include="..\..\src\render\modern\Stars.cpp" />
     <ClInclude Include="..\..\src\render\modern\LampGlow.h" />
     <ClInclude Include="..\..\src\render\modern\PictureFade.h" />
+    <ClInclude Include="..\..\src\render\modern\HillRelief.h" />
+    <ClCompile Include="..\..\src\render\modern\HillRelief.cpp" />
     <ClCompile Include="..\..\src\render\modern\PictureFade.cpp" />
     <ClInclude Include="..\..\src\render\modern\GroundCells.h" />
     <ClCompile Include="..\..\src\render\modern\GroundCells.cpp" />
