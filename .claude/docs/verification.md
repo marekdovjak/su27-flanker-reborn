@@ -2035,3 +2035,19 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
   missed), the GPU's median / 95th percentile / worst, ms: `off` 9.2 / 9.6 / 9.8, `smooth` 9.5 / 10.1 / 10.2, `fine` 10.3 / 10.8 to 11.1 /
   11.8, `strong` 10.2 / 10.8 / 11.9; the processor's time the same (1.3 to 1.4). So `fine` costs 1.1 ms of the 16.7 there and
   fits the tablet's level Medium (the default is `smooth` since that evening). A slope that fills the view was not measured there.
+- **The sea** (2026-12-29, `render-modern.md` "The sea"), on the same notebook and chip, the same window and settings: 900
+  pictures of the outside view over the open sea, which is about two thirds of the picture, the first 60 left out (the
+  aircraft falls into it and the camera stays there). At 19:30 two runs of each, the second in the other order, at 12:00
+  one; the GPU's median / 95th percentile, ms:
+
+  | `sea` | 19:30 | 12:00 |
+  |---|---|---|
+  | `off` | 0.44 / 0.55 | 0.49 / 0.85 |
+  | `soft` | 0.56 to 0.58 / 0.67 to 0.73 | 0.66 / 0.93 |
+  | `waves` | 0.70 to 0.71 / 0.82 to 0.84 | 0.92 / 1.17 |
+  | `strong` | 0.80 to 0.81 / 0.91 to 0.94 | 1.06 / 1.25 |
+
+  So `soft` costs 0.1 to 0.2 ms, `waves` 0.3 to 0.4 and `strong` 0.4 to 0.6. The processor's time does not tell them apart (a
+  median of 0.2 to 0.4 ms with each) and no refresh was missed, not in the first seconds either, when the map's sea
+  is read. `off` is every pixel of the program before it, in both looks, the classic frames and classic smooth (three
+  missions, three steps of each). Not measured: a phone, a tablet, the Mac, a low flight in a steep turn.

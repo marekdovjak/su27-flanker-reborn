@@ -669,12 +669,18 @@ TEST_CASE("program settings: the look of the sea in its four words")
 {
     std::array<ProgramSettingsProblem, 1> problems{};
     ProgramSettings settings;
-    for (const SeaSetting sea : {SeaSetting::Off, SeaSetting::Soft, SeaSetting::Waves, SeaSetting::Strong})
-    {
-        const std::string line = "sea = " + std::string(seaSettingName(sea));
-        CHECK(readProgramSettings(line, settings, problems) == 0);
-        CHECK(settings.sea == sea);
-    }
+    CHECK(readProgramSettings("sea = off\n", settings, problems) == 0);
+    CHECK(settings.sea == SeaSetting::Off);
+    CHECK(readProgramSettings("sea = soft\n", settings, problems) == 0);
+    CHECK(settings.sea == SeaSetting::Soft);
+    CHECK(readProgramSettings("sea = waves\n", settings, problems) == 0);
+    CHECK(settings.sea == SeaSetting::Waves);
+    CHECK(readProgramSettings("sea = strong\n", settings, problems) == 0);
+    CHECK(settings.sea == SeaSetting::Strong);
+    CHECK(seaSettingName(SeaSetting::Off) == std::string_view("off"));
+    CHECK(seaSettingName(SeaSetting::Soft) == std::string_view("soft"));
+    CHECK(seaSettingName(SeaSetting::Waves) == std::string_view("waves"));
+    CHECK(seaSettingName(SeaSetting::Strong) == std::string_view("strong"));
     // An unknown one is said and leaves the setting.
     CHECK(readProgramSettings("sea = rough\n", settings, problems) == 1);
     CHECK(problems[0].reason == std::string_view("sea takes off, soft, waves or strong"));
