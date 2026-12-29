@@ -35,6 +35,15 @@ void BindRenderbuffer(GLenum target, GLuint name)
     glBindRenderbuffer(target, name);
     gRenderbuffer = name;
 }
+// A flight's end deletes what it bound last: the name bound again by the next flight ends the program.
+void DeleteRenderbuffers(GLsizei count, const GLuint* names)
+{
+    glDeleteRenderbuffers(count, names);
+    for (GLsizei i = 0; i < count; ++i)
+    {
+        gRenderbuffer = names[i] == gRenderbuffer ? 0 : gRenderbuffer; // as the driver's own then
+    }
+}
 // What is bound and whether it blends, kept here: asked for these the driver of a Nokia 808 waits until the chip has
 // drawn all it was given (8 to 10 ms a question).
 GLuint gFramebuffer = 0;
@@ -363,7 +372,7 @@ const Named kFunctions[] = {{"glGetString", reinterpret_cast<void*>(&Text)},
                             NAMED(glFramebufferRenderbuffer),
                             NAMED(glCheckFramebufferStatus),
                             NAMED(glGenRenderbuffers),
-                            NAMED(glDeleteRenderbuffers),
+                            {"glDeleteRenderbuffers", reinterpret_cast<void*>(&DeleteRenderbuffers)},
                             {"glBindRenderbuffer", reinterpret_cast<void*>(&BindRenderbuffer)},
                             NAMED(glRenderbufferStorage),
                             NAMED(glClearDepthf),
