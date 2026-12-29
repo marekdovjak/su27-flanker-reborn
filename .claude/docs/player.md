@@ -51,6 +51,8 @@ the window server's ways and the budgets (`architecture.md` "A window with EGL a
   script (`tests/unit/player/Phone.h`: the phone they run on).
 - `tools/symbian/touch/` — a program of its own that shows and logs the fingers and keys a phone tells ("The fingers'
   test").
+- `tools/symbian/shot/` — a program of its own that keeps a picture of the phone's screen ("A picture of the phone's
+  screen").
 - `tools/symbian/player/CMakeLists.txt`, `tools/symbian/player/symbian.toml` — compiler B's target and package (UID
   0xE527000F), on the phone "Su-27 Flanker Reborn" with the icon `icon.svg` (`build.md` "The icon"); compiler A's build is in `tests/symbian/build-gcc14.cmd` (UID 0xE527000E).
 - `tools/symbian/player/run-player.sh` — the check in EKA2L1: the pictures against the PC's, the pace, the back key;
@@ -395,10 +397,11 @@ values with B, 960 and 760800 with A; classic flat's 1015, 868115 with B), about
 the clock: with a build beside it the emulator falls behind and the aircraft may be lost, or a press of `run-menu.sh`
 miss its page; then once more with nothing beside it.
 
-**The modern look on the 808** (B, 2026-12-29, the phone locked): the menu with its live background, recordings by day and by
-night, a mission from the runway, the head turned to the mirrors by a script's keys, twelve flights one after another; its
-pace: `verification.md` "Performance". Not seen there: the lit screen, a flight by a person's fingers. Not flown on the E7
-and the X7.
+**The modern look on the 808** (B, 2026-12-29): on its lit screen the menu with its live background, recordings by day and by
+night, a mission from the runway with the touch controls, the outside view and the head turned to the mirrors by a
+script's keys, each at 31 to 32 pictures a second (`verification.md` "Performance") and looked at in a picture of the
+screen ("A picture of the phone's screen"); locked, twelve flights one after another. Not done there: a flight by a
+person's fingers. Not flown on the E7 and the X7.
 
 Classic flat on the phones, 2026-12-26 on the E7: a
 take-off flown by a person's fingers, 31 touches, two at once, 1531 steps at 15.9 a second and about 7 pictures a
@@ -433,3 +436,12 @@ bar for each one down at once, and logs what the phone tells to `User\reborn-tou
 promises (`touch.device=`), each finger's number, place and event, each key's scan code, character and modifiers,
 `touch.most_at_once=`. It ends by the red or the menu key, else after three minutes. In EKA2L1 with the E7's firmware the
 device promises 8 fingers. The E7 tells two at once (**verified** in the player, 2026-12-26); the 808 is not tried yet.
+
+### A picture of the phone's screen
+
+`tools/symbian/shot/` (`build-clang.sh`, UID 0xE5270011, compiler B only) copies the screen as the window server gives it
+(`CWsScreenDevice::CopyScreenToBitmap`) to `User\screen.bmp` and ends; `User\screen.txt` says `ok` or what failed. It has no
+window, so what is on the screen stays there: with the player started by CODA (`coda.py run` with a short `--timeout`
+leaves it running), run it the same way, then `get` the file. It takes about two seconds. The chip's pictures are in
+it: **verified** on the 808 (2026-12-29) with the menu and with flights in the modern look. When the player is not on
+the screen, the picture is of what is there.

@@ -1,0 +1,17 @@
+# symbian-platform's description of the program that keeps a picture of the phone's screen, built with compiler B
+# (build-clang.sh packs it with this).
+[project]
+name = "reborn_shot_clang"
+kind = "e32-import"
+uid3 = 0xE5270011
+
+[package]
+uid = 0xE5270011
+name = "Reborn shot clang"
+vendor = "Su-27 Flanker Reborn"
+executable_name = "reborn_shot_clang.exe"
+version = [1, 0, 0]
+
+[application]
+caption = "Reborn shot clang"
+short_caption = "Shot clang"

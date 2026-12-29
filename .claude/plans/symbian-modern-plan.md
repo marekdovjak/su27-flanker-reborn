@@ -13,10 +13,9 @@ _Last updated: 2026-12-29_
   modern ones (`player.md` "The modern look", "Checking it"). The map's page stays classic flat's picture, as everywhere.
 - 3 to 5 (2026-12-29): the controls, the menu's flights, the phones' own page GRAPHICS, a picture's times in the log; the
   modern look is the default, `--renderer classic` in `player.txt` the other.
-- 6 on the 808 (2026-12-29): every program drawn, no stop; 30 to 32 pictures a second by a trial build that does not wait
-  for the display (`verification.md` "Performance", `player.md` "What the 808's driver wants"). The phone was locked, so
-  what its lit screen shows is not measured.
-- Open: the 808 unlocked (the pictures a second, a flight by fingers); 6 on the E7 (its keyboard too) and the X7.
+- 6 on the 808 (2026-12-29): every program drawn, no stop; 31 to 32 pictures a second on its lit screen
+  (`verification.md` "Performance", `player.md` "What the 808's driver wants"), its screen looked at in pictures.
+- Open: a flight by fingers on the 808; 6 on the E7 (its keyboard too) and the X7.
 
 ## What holds for all steps
 
@@ -78,7 +77,7 @@ Why the driver stops is not known, so on another phone each program is first dra
 4. **The phones' own settings**: the render scale, the reach, the detail; no smoothing of edges (Marek). The time of a
    picture in its parts in the log, on the processor and on the chip. The aim: 30 pictures a second.
 5. **The modern look by default**, classic flat by a word of `player.txt`. *Check*: both compilers, the whole suite.
-6. **On the phones**: the 808 (its driver is the strictest; done but for the lit screen), then the E7 and the X7.
+6. **On the phones**: the 808 (its driver is the strictest; done but for a flight by fingers), then the E7 and the X7.
    *Check*: first with `User\first-draws.txt` on the card ("The programs a phone's driver has seen"): a recording by
    day, one by night, a mission; then without it a recording, a mission; in the log `player.orders=`, `player.chip=`, `player.picture=` and
    the pictures a second in `player.played=`; the head turned to the mirrors (the most draws); a flight after a flight.

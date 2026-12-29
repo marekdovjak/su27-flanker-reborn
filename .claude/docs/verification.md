@@ -1586,9 +1586,21 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
   to 0.8, the controls 0.7 to 2.2), 58 to 138 draws. The most draws found: 215 in `PINPOINT.TRK`'s cockpit with the camera's
   picture on the radar's screen, 164 to 261 with the head turned to the mirrors.
 
-  **On the 808**, measured the same day (B's build, 45 to 50 s of each; the phone was locked, where the display holds every
-  second picture back for some 500 ms, so a trial build drew each picture into a texture and did not show it: what the
-  program and the chip can do, not yet what the lit screen shows):
+  **On the 808**, its screen lit and unlocked, measured the same day (B's build as it is installed, which waits for the
+  display; 35 to 55 s of each; the first 5 s, with the start's picture of some 200 ms, left out):
+
+  | Flight | Pictures a second shown, by 5 s | The orders, a picture | The chip after them |
+  |---|---|---|---|
+  | `AIR1.TRK`, the cockpit by day | 31 to 32 | 11 to 16 ms (the longest 15 to 115) | 19 to 27 ms |
+  | `T_FTOFF.MIS`, on the runway, the touch controls | 32 | 16 (23 to 28) | 25 to 30 |
+  | the same, the head turned to the mirrors | 31 | 20 (30 to 32) | 26 to 32 |
+  | the same, the outside view | 32 | 9 (11 to 15) | 15 to 21 |
+  | `PINPOINT.TRK`, by night, the camera's picture on the radar's screen at the end | 31 to 32 | 15 to 23 (19 to 55) | 19 to 26 |
+
+  The menu's live scene there: 45 pictures in 2.5 s, 15 ms each, the longest 17 and 25 in two runs.
+
+  **On the same phone locked** (45 to 50 s of each) the display holds every second picture back for some 500 ms, so a trial
+  build drew each picture into a texture and did not show it: what the program and the chip can do without the display:
 
   | Flight | Pictures a second, by 5 s | The orders, a picture | The chip after them |
   |---|---|---|---|
