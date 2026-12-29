@@ -314,7 +314,8 @@ only about a sixth of their corners lie on a corner of another piece. Four setti
   up to about 6 % lighter by it.
 - **What it costs**: a pixel of a hill two texture reads and the light; more bytes for a corner, since a shade between
   two is no whole number ("The corners packed"). On this PC's integrated chip little (`verification.md`
-  "Performance", the hills' relief); no phone or tablet is measured, so the levels of the graphics leave it alone.
+  "Performance", the hills' relief); an Android tablet's GPU takes 1.1 ms more for `fine` and 0.3 for
+  `smooth` and holds its 60 pictures a second (the same place), so the levels of the graphics leave it alone. No phone is measured.
 - Between off and another setting every region is made anew; between the others only the programs. Without its
   programs (a driver that refuses them) it is off and the log says so. The renderer's own default is off: Symbian's
   picture, the editor's map (`render-map.md`) and the radar's screen have none of it, but for the joined
@@ -528,7 +529,7 @@ here is how they are drawn and the multipliers.
 
 Off by default (`ModernRenderer::setGathering`, before the models are given); for a driver that takes its time over
 every draw: on in Symbian's player and on Android (`platform::drawsAreDear()`, given by `setUpModern`), where a tablet's GPU
-needs 5.4 ms a picture with it and 9.4 without; off on a PC, which only loses by it, and on the Mac, the iPad and the
+needs 6.2 ms a picture with it and 9.3 without; off on a PC, which only loses by it, and on the Mac, the iPad and the
 iPhone, where it is not measured (`verification.md` "The phones' ways of drawing on the tablet"). `--gathering on|off`
 (`app.md`) turns it for a comparison. In the smooth look the draws of the map cells' objects without states of their own (`ModelDraw::still`) are
 put into one list of triangles, the lines, the shadows and the faces seen through behind them (`GatheredObjects`), and
