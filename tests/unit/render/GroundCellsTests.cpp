@@ -159,7 +159,9 @@ TEST_CASE("modern ground in cells: the meshes that neither come nor go first, th
     view.farSets = false;
     std::vector<uint16_t> plain(cells.indexCount());
     const size_t all = cells.choose(view, plain);
-    for (const float whole : {0.0f, 12000.0f, 1.0e6f})
+    // 13 km from the eye: two of the cells ahead lie within it whole, their farthest middles 12,002 m away (10,240 and
+    // 6,144 m across the ground, 1,200 m down); the next ends at 14.5 km.
+    for (const float whole : {0.0f, 13000.0f, 1.0e6f})
     {
         CAPTURE(whole);
         view.meshWhole = whole;
