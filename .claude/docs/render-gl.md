@@ -173,4 +173,6 @@ this WSL), so both skip (`build.md` "Traps").
 - `glGetString(GL_EXTENSIONS)` is an error in desktop GL's core profile: `hasExtension` uses `getStringi` there.
 - A pattern by the window's pixels (classic smooth's stipple, `render-classic.md`) reads `gl_FragCoord` in `highp`
   where the fragment shader has it (`GL_FRAGMENT_PRECISION_HIGH`): `mediump`'s 10 bits of mantissa may round a pixel's
-  centre past 1024 into its neighbour, and the shader takes `floor` and `mod` of it.
+  centre past 1024 into its neighbour, and the shader takes `floor` and `mod` of it. The remainder is taken from the
+  pixel's middle and cut: some chips have 4 for the remainder of a multiple of 4 (`player.md` "What the E7's and the X7's
+  driver wants").

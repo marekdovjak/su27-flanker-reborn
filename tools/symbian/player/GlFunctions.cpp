@@ -380,6 +380,26 @@ const Named kFunctions[] = {{"glGetString", reinterpret_cast<void*>(&Text)},
 #undef NAMED
 } // namespace
 
+// By EGL_NOK_resource_profiling: pairs of a name and a value.
+bool ChipMemory(EGLDisplay display, unsigned& used, unsigned& all)
+{
+    typedef EGLBoolean (*Query)(EGLDisplay, EGLint, EGLint*, EGLint, EGLint*);
+    const EGLint kBoth = 3;       // EGL_PROF_QUERY_GLOBAL_BIT_NOK, EGL_PROF_QUERY_MEMORY_USAGE_BIT_NOK
+    const EGLint kTotal = 0x3070; // EGL_PROF_TOTAL_MEMORY_NOK
+    const EGLint kUsed = 0x3071;  // EGL_PROF_USED_MEMORY_NOK
+    static const Query query = reinterpret_cast<Query>(eglGetProcAddress("eglQueryProfilingDataNOK"));
+    EGLint data[128];
+    EGLint count = 0;
+    if (query == nullptr || !query(display, kBoth, data, 128, &count) || count < 4 || data[0] != kTotal ||
+        data[2] != kUsed)
+    {
+        return false;
+    }
+    all = static_cast<unsigned>(data[1]) / 1024;
+    used = static_cast<unsigned>(data[3]) / 1024;
+    return true;
+}
+
 void BindTarget(GLuint name)
 {
     BindFramebuffer(GL_FRAMEBUFFER, name);

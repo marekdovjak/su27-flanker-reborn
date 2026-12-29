@@ -202,32 +202,55 @@ TBool ScreenGl::Open(RWindow& window, const char*& failed)
     }
     if (made)
     {
-        failed = "no textures";
-        tiles_ = static_cast<TUint32*>(User::Alloc(kLayerWide * kTile * sizeof(TUint32)));
-        glGenTextures(3, textures_);
-        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-        Texture(textures_[0], GL_TEXTURE0);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_LUMINANCE, kPictureWidth, kPictureHeight, 0, GL_LUMINANCE, GL_UNSIGNED_BYTE,
-                     nullptr);
-        Texture(textures_[1], GL_TEXTURE1);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, 256, 1, 0, GL_RGB, GL_UNSIGNED_BYTE, nullptr);
-        Texture(textures_[2], GL_TEXTURE2);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, kLayerWide, kLayerHigh, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        failed = "OpenGL ES 2.0 failed";
         glUseProgram(pictureProgram_);
         glUniform1i(glGetUniformLocation(pictureProgram_, "u_picture"), 0);
         glUniform1i(glGetUniformLocation(pictureProgram_, "u_palette"), 1);
         glUseProgram(layerProgram_);
         glUniform1i(glGetUniformLocation(layerProgram_, "u_picture"), 2);
         OwnState();
-        made = tiles_ != nullptr && glGetError() == GL_NO_ERROR;
+        made = glGetError() == GL_NO_ERROR;
     }
     if (!made)
     {
         Close();
         return EFalse;
     }
-    paletteKnown_ = EFalse;
     ready_ = ETrue;
+    return ETrue;
+}
+
+// The textures of the 480 x 360 picture and the controls' layer, once: the modern look and the menu do without them,
+// and some phones' chips have little memory (player.md "The chip's memory").
+TBool ScreenGl::OpenPicture()
+{
+    if (tiles_ != nullptr)
+    {
+        return ETrue;
+    }
+    TUint32* const tiles = static_cast<TUint32*>(User::Alloc(kLayerWide * kTile * sizeof(TUint32)));
+    if (tiles == nullptr)
+    {
+        return EFalse;
+    }
+    glGenTextures(3, textures_);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    Texture(textures_[0], GL_TEXTURE0);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_LUMINANCE, kPictureWidth, kPictureHeight, 0, GL_LUMINANCE, GL_UNSIGNED_BYTE,
+                 nullptr);
+    Texture(textures_[1], GL_TEXTURE1);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, 256, 1, 0, GL_RGB, GL_UNSIGNED_BYTE, nullptr);
+    Texture(textures_[2], GL_TEXTURE2);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, kLayerWide, kLayerHigh, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    paletteKnown_ = EFalse;
+    if (glGetError() != GL_NO_ERROR)
+    {
+        glDeleteTextures(3, textures_);
+        textures_[0] = textures_[1] = textures_[2] = 0;
+        User::Free(tiles);
+        return EFalse;
+    }
+    tiles_ = tiles;
     return ETrue;
 }
 
@@ -262,10 +285,10 @@ void ScreenGl::OwnState()
     }
 }
 
-// The texture of the landscape screen's size that a page is drawn into and what shows it, once.
-TBool ScreenGl::OpenTarget(const char*& failed)
+// What shows a page or a flight's picture, once.
+TBool ScreenGl::OpenShown(const char*& failed)
 {
-    if (page_ != 0)
+    if (pageProgram_ != 0)
     {
         return ETrue;
     }
@@ -277,6 +300,20 @@ TBool ScreenGl::OpenTarget(const char*& failed)
     }
     glUseProgram(pageProgram_);
     glUniform1i(glGetUniformLocation(pageProgram_, "u_picture"), 3);
+    return ETrue;
+}
+
+// The texture of the landscape screen's size that a page is drawn into, unless it is there.
+TBool ScreenGl::OpenTarget(const char*& failed)
+{
+    if (page_ != 0)
+    {
+        return ETrue;
+    }
+    if (!OpenShown(failed))
+    {
+        return EFalse;
+    }
     failed = "no picture for the page";
     glGenTextures(1, &page_);
     glGenFramebuffers(1, &pageTarget_);
@@ -285,6 +322,17 @@ TBool ScreenGl::OpenTarget(const char*& failed)
     const TBool whole = MakeTarget(page_);
     platform::BindTarget(0);
     return whole;
+}
+
+void ScreenGl::CloseTarget()
+{
+    if (page_ != 0)
+    {
+        glDeleteFramebuffers(1, &pageTarget_);
+        glDeleteTextures(1, &page_);
+        page_ = 0;
+        pageTarget_ = 0;
+    }
 }
 
 TBool ScreenGl::OpenPage(TAny* memory, const char*& failed)
@@ -420,7 +468,7 @@ TBool ScreenGl::DrawScene(TAny* scene)
 TBool ScreenGl::DrawPage(TAny* memory, const void* shapes, unsigned count, const PagePicture* picture, TAny* scene,
                          const char*& failed)
 {
-    if (painter_ == nullptr && !OpenPage(memory, failed))
+    if ((painter_ == nullptr && !OpenPage(memory, failed)) || !OpenTarget(failed)) // a flight had it given back
     {
         return EFalse;
     }
@@ -464,10 +512,11 @@ TBool ScreenGl::DrawPage(TAny* memory, const void* shapes, unsigned count, const
 
 TBool ScreenGl::DrawFlight(TAny* flight, const char*& failed)
 {
-    if (!OpenTarget(failed))
+    if (!OpenShown(failed))
     {
         return EFalse;
     }
+    CloseTarget(); // the menu's, made again when it comes back
     sceneDrawn_ = nullptr;
     failed = "no picture for the flight";
     if (sceneTarget_ == 0 && !MakeScene())
@@ -499,6 +548,7 @@ TBool ScreenGl::ShowFlight(Turn turn)
         glFinish();
         const unsigned long long drawn = Microseconds();
         flightShown_.chipUs = static_cast<unsigned>(drawn - from);
+        platform::ChipMemory(display_, flightShown_.memoryUsed, flightShown_.memoryAll);
         from = drawn;
     }
     const TBool shown = ShowPage(turn);
@@ -560,6 +610,7 @@ void ScreenGl::Close()
     surface_ = EGL_NO_SURFACE;
     pictureProgram_ = 0;
     layerProgram_ = 0;
+    textures_[0] = textures_[1] = textures_[2] = 0;
     pageProgram_ = 0;
     page_ = 0;
     pageTarget_ = 0;
@@ -576,6 +627,10 @@ void ScreenGl::Close()
 void ScreenGl::Take(const unsigned char* picture, const unsigned char* palette, const unsigned* layer,
                     unsigned short* changed)
 {
+    if (!OpenPicture())
+    {
+        return; // Show tells
+    }
     glActiveTexture(GL_TEXTURE0);
     glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, kPictureWidth, kPictureHeight, GL_LUMINANCE, GL_UNSIGNED_BYTE, picture);
     TBool same = paletteKnown_;
@@ -642,6 +697,10 @@ void ScreenGl::Rectangle(Turn turn, GLfloat halfWide, GLfloat halfHigh, TBool up
 
 TBool ScreenGl::Show(Turn turn, TBool controls)
 {
+    if (tiles_ == nullptr)
+    {
+        return EFalse;
+    }
     const GLfloat wide = static_cast<GLfloat>(turn == Turn::None ? width_ : height_);
     const GLfloat high = static_cast<GLfloat>(turn == Turn::None ? height_ : width_);
     glViewport(0, 0, width_, height_);

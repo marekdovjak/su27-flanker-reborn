@@ -758,6 +758,7 @@ TEST_CASE("modern objects: those of the game's map gathered into one draw are th
         renderers[i]->setTables(*tables);
         renderers[i]->setLook(modern::Look::Smooth);
         renderers[i]->setGroundCells(i == 2);
+        renderers[i]->setGroundPacked(i != 0);
         renderers[i]->setMapFiles(&blocks);
         renderers[i]->setGroundWhole(true);
         renderers[i]->setObjectSettings({4, 8, 3});

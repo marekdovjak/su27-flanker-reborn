@@ -252,6 +252,8 @@ bool ModernFlight::draw(unsigned long long (*microseconds)(), unsigned depthBits
     times_.shown += last.shownUs;
     times_.waited += last.chipUs != 0 ? 1 : 0;
     times_.chip += last.chipUs;
+    times_.memoryUsed = last.memoryUsed > times_.memoryUsed ? last.memoryUsed : times_.memoryUsed;
+    times_.memoryAll = last.memoryAll != 0 ? last.memoryAll : times_.memoryAll;
     const unsigned long long from = microseconds();
     drawsCounted = 0;
     render::modern::ModernRenderer& modern = drawing_->modern;

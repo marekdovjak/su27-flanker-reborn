@@ -9,7 +9,7 @@ look, drawn by the phone's graphics chip ("The modern look"), or in classic flat
 text file on the card may name a flight that begins at once instead of the menu ("What it plays"). No sound, no
 mission editor, no network game. Built with compilers A and B (`build.md` "Building for Symbian"),
 checked in EKA2L1 (below); on the phones the menu's start and classic flat's flights without a hand on them (2026-12-28:
-the E7, the 808, the X7), the rest by hand (Marek); the modern look's flight on no phone yet.
+the E7, the 808, the X7) and the modern look's (2026-12-29: the same three), the rest by hand (Marek).
 
 ## Scope
 
@@ -51,6 +51,8 @@ the window server's ways and the budgets (`architecture.md` "A window with EGL a
   script (`tests/unit/player/Phone.h`: the phone they run on).
 - `tools/symbian/touch/` — a program of its own that shows and logs the fingers and keys a phone tells ("The fingers'
   test").
+- `tools/symbian/shot/` — a program of its own that keeps a picture of the phone's screen ("A picture of the phone's
+  screen").
 - `tools/symbian/player/CMakeLists.txt`, `tools/symbian/player/symbian.toml` — compiler B's target and package (UID
   0xE527000F), on the phone "Su-27 Flanker Reborn" with the icon `icon.svg` (`build.md` "The icon"); compiler A's build is in `tests/symbian/build-gcc14.cmd` (UID 0xE527000E).
 - `tools/symbian/player/run-player.sh` — the check in EKA2L1: the pictures against the PC's, the pace, the back key;
@@ -308,7 +310,8 @@ What draws what, on every phone:
 - **The log**: `player.look=modern, drawn by the graphics chip` or `classic flat, drawn by the processor`; after each
   `player.pace=` and `player.played=`, a picture's average: `player.orders=` (the window's thread giving the chip its
   orders, the longest, and of what), `player.chip=` (the chip's own work after its orders, measured by `glFinish` at one
-  picture of many, and how long the showing took), `player.picture=` (the last one: the parts of the ground, the models, the
+  picture of many, how long the showing took, and the most of its memory all programs together used, where the phone
+  tells: EKA2L1 says 0), `player.picture=` (the last one: the parts of the ground, the models, the
   objects and all its draws); at the flight's end `player.drawn_with=` (the window's thread's heap with the renderer and
   after it is given back). `player.error=the flight cannot be drawn:` and why: the flight ends, for the processor never takes
   over by itself.
@@ -316,7 +319,7 @@ What draws what, on every phone:
 ### What the 808's driver wants
 
 **Measured** on the 808 (2026-12-29); what `GlFunctions.cpp`, `ScreenGl.cpp` and `ModernFlight.cpp` do for it. Each is the
-driver's, so the same may hold for the E7 and the X7 (not measured).
+driver's; whether each holds for the E7 and the X7 too is not measured.
 
 - **No question to the driver in a picture.** Asked what is bound or whether it blends, it waits until the chip has drawn all
   it was given, 8 to 10 ms a question. `GlFunctions.cpp` remembers the bound framebuffer and renderbuffer and the blending
@@ -330,9 +333,39 @@ driver's, so the same may hold for the E7 and the X7 (not measured).
 - **Few draws**: about 0.1 ms each, however small.
 - **Few corners, few changes of the target**: the chip draws in tiles; a corner thrown away costs as one that shows, and a
   target changed in the middle of a frame puts the frame away and takes it back.
-- **The pixels cost little.** The chip's memory is not the limit: a flight holds 62 of its 134 MB.
+- **The pixels cost little.** The chip's memory is not the limit: 62 of its 134 MB are used in a flight, by all programs
+  together.
 - **Without the focus** (the phone locked) every second `eglSwapBuffers` waits some 400 to 600 ms: about 2.5 pictures a
   second whatever is drawn. How many pictures a second a phone shows can be measured only unlocked.
+
+### What the E7's and the X7's driver wants
+
+**Measured** on both (2026-12-29); their chip is an older one than the 808's, the same in the two.
+
+- **Little memory**: the chip has 32 MB in all, about 8 of them the system's and the window server's. When it is full, OpenGL
+  fails (`GL_OUT_OF_MEMORY`) and the flight ends; near it every picture shown waits some 190 ms. So the ground's corners are
+  packed and the overlay's textures small (`render-modern.md` "The corners packed", "On a small graphics chip"), the textures
+  of classic flat's picture are made only for it, and the menu page's is given back while a flight is drawn (`ScreenGl`). The most
+  seen in a flight: 28 MB. `player.chip=` tells it.
+- **Few texture reads in a program.** Eight in one, four of them at places the others gave, came out wrong in four pixels
+  side by side here and there, always at the same places of the target (white dashes over the cockpit). Neither another order
+  of the reads nor doing without branches helped; two programs of two reads and of one do.
+- **The remainder of a multiple is not 0**: `mod(x, 4.0)` of a multiple of 4 comes out as 4, on the 808 too (a grid of
+  every fourth row and column in the sky). A pattern's row and column are taken from the pixel's middle and cut.
+- **The processor waits for the chip or its driver**: a picture takes 57 to 88 ms whatever is on it, so 12 to 17 pictures a second
+  (`verification.md` "Performance"), its orders 20 where nothing waits. What the time goes into is not known
+  (`.claude/plans/symbian-modern-plan.md` "The speed on the E7 and the X7"). A flight that is late never waits for its next
+  step.
+
+### What EKA2L1 wants
+
+**Measured** 2026-12-29; the phones showed neither.
+
+- A uniform set that the program does not have is an error there (`glGetError`), and the flight ends: ask for its place
+  first.
+- With a target of the overlay made anew at another size for each of the cockpit's pictures, the screen stood still at an
+  early picture while the flight and its log went on (the cause inside the emulator not known). Only the picture's comparison with the PC's
+  finds it (`run-player.sh`); `run-flight.sh` compares the traces alone.
 
 ### The first draws
 
@@ -345,7 +378,8 @@ drawn twice.
 **Verified** 2026-12-29 in EKA2L1 with both builds: the flight's 17 programs named, 10 drawn in a mission from the runway
 by day, 11 in a recording by night. **Verified** the same day on the 808 (B): recordings by day and by night, an attack on
 the ground with smoke and fire, a mission from the runway with the mirrors and with the touch controls: every kind of
-program of the flight linked and drawn to its end, no stop.
+program of the flight linked and drawn to its end, no stop; and on the E7 and the X7: a recording by day, one by night,
+a mission from the runway, no stop.
 
 ## Checking it
 
@@ -395,10 +429,11 @@ values with B, 960 and 760800 with A; classic flat's 1015, 868115 with B), about
 the clock: with a build beside it the emulator falls behind and the aircraft may be lost, or a press of `run-menu.sh`
 miss its page; then once more with nothing beside it.
 
-**The modern look on the 808** (B, 2026-12-29, the phone locked): the menu with its live background, recordings by day and by
-night, a mission from the runway, the head turned to the mirrors by a script's keys, twelve flights one after another; its
-pace: `verification.md` "Performance". Not seen there: the lit screen, a flight by a person's fingers. Not flown on the E7
-and the X7.
+**The modern look on the 808** (B, 2026-12-29): on its lit screen the menu with its live background, recordings by day and by
+night, a mission from the runway with the touch controls, the outside view and the head turned to the mirrors by a
+script's keys, each at 31 to 32 pictures a second (`verification.md` "Performance") and looked at in a picture of the
+screen ("A picture of the phone's screen"); locked, twelve flights one after another. Not done there: a flight by a
+person's fingers. Not flown on the E7 and the X7.
 
 Classic flat on the phones, 2026-12-26 on the E7: a
 take-off flown by a person's fingers, 31 touches, two at once, 1531 steps at 15.9 a second and about 7 pictures a
@@ -433,3 +468,12 @@ bar for each one down at once, and logs what the phone tells to `User\reborn-tou
 promises (`touch.device=`), each finger's number, place and event, each key's scan code, character and modifiers,
 `touch.most_at_once=`. It ends by the red or the menu key, else after three minutes. In EKA2L1 with the E7's firmware the
 device promises 8 fingers. The E7 tells two at once (**verified** in the player, 2026-12-26); the 808 is not tried yet.
+
+### A picture of the phone's screen
+
+`tools/symbian/shot/` (`build-clang.sh`, UID 0xE5270011, compiler B only) copies the screen as the window server gives it
+(`CWsScreenDevice::CopyScreenToBitmap`) to `User\screen.bmp` and ends; `User\screen.txt` says `ok` or what failed. It has no
+window, so what is on the screen stays there: with the player started by CODA (`coda.py run` with a short `--timeout`
+leaves it running), run it the same way, then `get` the file. It takes about two seconds. The chip's pictures are in
+it: **verified** on the 808 (2026-12-29) with the menu and with flights in the modern look. When the player is not on
+the screen, the picture is of what is there.

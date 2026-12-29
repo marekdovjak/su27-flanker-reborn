@@ -47,6 +47,8 @@ the RGB comparison (`frames.md` "frame-diff").
   slices, the backdrop's triangles in both looks, the sun's place.
 - `src/render/modern/ModernGround.h`, `src/render/modern/ModernGround.cpp` — the ground: the chunks wanted around the
   camera, built a little each picture and kept on the GPU, the dots near the camera, drawn in each depth's pass.
+- `src/render/modern/PackedCorners.h`, `src/render/modern/PackedCorners.cpp` — the ground's corners in the smallest types
+  that hold them ("The corners packed"; portable).
 - `src/render/modern/GroundCells.h`, `src/render/modern/GroundCells.cpp` — a region's triangles sorted into cells, the
   ranges a view may show (portable, no GL).
 - `src/render/modern/ModernRenderer.h`, `src/render/modern/ModernRenderer.cpp` — the renderer: its programs, the
@@ -84,6 +86,7 @@ the RGB comparison (`frames.md` "frame-diff").
 - `tests/unit/render/OverlayLayoutTests.cpp` — the overlay's mapping and the HUD's anchor (no context).
 - `tests/unit/render/StarsTests.cpp` — the stars' catalogue and strength, a lamp's sizes (no context).
 - `tests/unit/render/PictureFadeTests.cpp` — the fade's shares and the eye's history (no context).
+- `tests/unit/render/PackedCornersTests.cpp` — the corners packed and read back as the shader does (no context).
 - `tests/unit/render/GroundCellsTests.cpp` — the ground's cells: nothing seen is left out, the order kept (no context).
 - `tests/gl/ModernOverlayTests.cpp` — the HUD's angles and attitude, the overlay drawn.
 - `tests/unit/render/ModernObjectsTests.cpp`, `tests/unit/render/ModernObjectsGameTests.cpp` — the meshes and the
@@ -262,6 +265,18 @@ then throws away. A region has tens of thousands of them and a view shows about 
   builds the regions again.
 - The colours of the styles are in a texture of the palette, one for the view and one for the radar screen's look, so
   neither is sent again at every change between the two.
+
+### The corners packed
+
+A corner (`GroundVertex`) is 20 floats when it is built; on its way to the chip (`PackedCorners`, on every platform) each
+of its five vectors takes the smallest type that holds it, by what a part's corners have: whole numbers in bytes or 16 bits, a
+normal as shares in 16 bits, else floats; what the shader does not read is left out. The whole map takes 6.1 MB instead
+of 15.7.
+
+- **The places** at sea level are counted from their tile's centre in its level's steps (4 m, 1 m, a quarter of a metre), as the
+  map's files have them: a region is too wide for 16 bits in the finest. A mesh's that crosses the region's edge are counted
+  from the mesh's own centre in metres. The shader puts them back (`tiled`), so nothing is rounded.
+- Every number but a normal's stays exact; the pictures with and without (`ModernRenderer::setGroundPacked`) are the same.
 
 ## The objects
 
@@ -634,7 +649,8 @@ resolution, after the depth's passes; without a placed camera (no tables, no vie
 - **Texts and symbols** as outlines: each glyph (a font's character, a HUD symbol) traced once (`scene`'s
   `GlyphTracer`), its triangles drawn into a 2048 x 2048 atlas at up to 8 texels per pixel with a pixel's border,
   then its mipmaps made; a glyph drawn as a quad of its cell, sampled trilinearly. A symbol's hot spot at its place;
-  a text's characters at the font's width apart. The atlas starts again when full; when that happens within a picture,
+  a text's characters at the font's width apart. Each cell goes where it ends lowest over the cells there, so a tall narrow
+  glyph (the HUD's vertical scale) leaves its neighbours their room. The atlas starts again when full; when that happens within a picture,
   the picture's glyphs are all made again from the empty one, so none is missing. A glyph
   whose cell would take more than 512 x 512 texels has half as many a pixel (the helmet's sight and the HUD's widest
   marks 4): at 8 the HUD with the helmet's sight had no room in one atlas.
@@ -652,9 +668,12 @@ resolution, after the depth's passes; without a placed camera (no tables, no vie
   A picture that only moves (the attitude ball's tape) keeps its place among them and its indices, and is drawn into
   its target again at its unrounded row.
 - **On a small graphics chip** (`OverlaySettings`, given to `create`; `kSmallOverlay` for a phone of 640 x 360): an atlas of
-  1024 x 1024 with 4 texels a pixel, without mipmaps (made anew they would cost a picture some ms whenever a glyph
+  704 x 704 of 16 bits with 4 texels a pixel, the largest glyphs with fewer (`largestCell`), without mipmaps (made anew they would cost a picture some ms whenever a glyph
   comes; EKA2L1 makes none): a pixel is the mean of four places of it; no `smooth_pixels` program, which such a chip can refuse and which no target of
-  480 rows or fewer uses; a picture made smaller is the mean of the pixels it covers instead of the nearest. The
+  480 rows or fewer uses; a picture made smaller is the mean of the pixels it covers instead of the nearest, in two steps: first in its colours at
+  its own size, into one target kept for all of them, then made smaller by one read between the texels (all in one
+  program came out wrong on the E7 and the X7, a target made anew for each picture left EKA2L1's screen standing:
+  `player.md` "What the E7's and the X7's driver wants"). The
   defaults are what every other platform draws with.
 - **For a chip that draws in tiles** ("Before the picture itself", below).
 - **The instruments and the lamps** (`scene.md` "The instruments"; parts `Instrument`, `Lamp`): needles, bars, glyphs and

@@ -69,9 +69,12 @@ struct OverlaySettings
     // The atlas sampled through its mipmaps, all of them made again when a glyph comes; false: by the mean of four
     // places, right while the atlas has some 4 to 6 texels a pixel of the target.
     bool atlasMipmaps = true;
+    // The texels of a glyph's cell at most (a larger glyph at half as many a pixel, or a quarter): the HUD in every
+    // mode and the helmet's sight have room together.
+    int32_t largestCell = 512 * 512;
 };
 // A chip of a phone with a small screen: 640 x 360.
-inline constexpr OverlaySettings kSmallOverlay{1024, 4, false, true, false};
+inline constexpr OverlaySettings kSmallOverlay{704, 4, false, true, false, 32 * 1024};
 
 class ModernOverlay
 {
@@ -142,10 +145,6 @@ public:
         return report_;
     }
 
-    // The texels of a glyph's cell at most (a larger glyph at half as many a pixel, or a quarter): the HUD in every
-    // mode and the helmet's sight have room together.
-    static constexpr int32_t kLargestCell = 512 * 512;
-
 private:
     struct Cell
     {
@@ -201,6 +200,7 @@ private:
         gl::GLint pictureSize = -1;
         gl::GLint targetSize = -1;
         gl::GLint scale = -1; // not the plain one's
+        gl::GLint held = -1;  // the reduced one's alone
     };
     // The triangles gathered for one draw: lines and boxes, or glyphs of the atlas.
     enum class BatchKind : uint8_t
@@ -215,6 +215,8 @@ private:
     static constexpr size_t kMaxPictureBytes = static_cast<size_t>(4) << 20;
 
     bool makePictureProgram(PictureProgram& made, const char* fragment, char* log, size_t logSize);
+    void drawInto(const PictureProgram& program, const Kept& kept, gl::GLuint texture, float targetWidth,
+                  float targetHeight, const std::array<float, 16>& corners);
     void drawItem(const scene::OverlayItem& item, float shiftX, float shiftY);
     bool clipped(const scene::OverlayItem& item);
     float* gather(BatchKind kind, const scene::OverlayItem& item, size_t count);
@@ -279,21 +281,21 @@ private:
     PictureProgram plain_{};
     PictureProgram reduced_{};
     PictureProgram smooth_{};
+    gl::Target coloured_{}; // the picture being made smaller, in its colours
     gl::GLuint keptProgram_ = 0;
     gl::GLint keptSize_ = -1;
     gl::GLuint buffer_ = 0;
     gl::GLuint paletteTexture_ = 0;
 
-    // The atlas: a texture with its mipmaps, its framebuffer, the cells by a shelf packer.
+    // The atlas: a texture with its mipmaps, its framebuffer, the cells each as low as it goes.
     gl::GLuint atlas_ = 0;
     gl::GLuint atlasFramebuffer_ = 0;
     int32_t atlasSide_ = 0;
     uint32_t atlasStarts_ = 0; // how many times it was emptied
     std::array<Cell, kMaxCells> cells_{};
     size_t cellCount_ = 0;
-    int32_t shelfX_ = 0;
-    int32_t shelfY_ = 0;
-    int32_t shelfHeight_ = 0;
+    static constexpr int32_t kMaxColumns = 2048 / 4;
+    std::array<int32_t, kMaxColumns> filled_{}; // to which row each column of blocks is taken
     bool atlasChanged_ = false;
     scene::GlyphTracer* tracer_ = nullptr;
     scene::GlyphBitmap* glyph_ = nullptr;

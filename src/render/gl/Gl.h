@@ -127,6 +127,7 @@ inline constexpr GLenum kAlpha = 0x1906;
 inline constexpr GLenum kRgb = 0x1907;
 inline constexpr GLenum kRgba = 0x1908;
 inline constexpr GLenum kLuminance = 0x1909;
+inline constexpr GLenum kUnsignedShort4444 = 0x8033; // four bits each of RGBA
 inline constexpr GLenum kRgba8 = 0x8058; // renderbuffers: desktop, OpenGL ES 3, or ES 2.0 with OES_rgb8_rgba8
 inline constexpr GLenum kRgba4 = 0x8056;
 inline constexpr GLenum kDepthComponent16 = 0x81A5;
@@ -430,10 +431,10 @@ struct Target
 };
 
 // The target made (samples cut to Features::maxSamples; 0 or 1, or without the feature: not multisampled), with a
-// stencil when `stencil` asks and the driver has one. false when the framebuffer is not complete (what was made is
-// deleted).
+// stencil when `stencil` asks and the driver has one; without `depth` neither (a picture put together flat). false
+// when the framebuffer is not complete (what was made is deleted).
 bool makeTarget(const Functions& functions, Target& target, GLsizei width, GLsizei height, GLsizei samples = 0,
-                bool stencil = false);
+                bool stencil = false, bool depth = true);
 // A multisampled target's picture resolved into its texture, kFramebuffer bound to the texture's framebuffer
 // afterwards (to read it back); with a plain one only that binding.
 void resolveTarget(const Functions& functions, const Target& target);

@@ -123,6 +123,10 @@ void logModern(Io& io, ModernFlight& flight)
     Path chip;
     addTenths(chip, "player.chip=", t.chip, t.waited);
     addTenths(chip, " ms a picture, shown in ", t.shown, t.pictures);
+    if (t.memoryAll != 0)
+    {
+        chip.add(", its memory ").number(t.memoryUsed).add(" of ").number(t.memoryAll).add(" KB");
+    }
     log(io, chip.view());
     Path holds;
     holds.add("player.picture=");

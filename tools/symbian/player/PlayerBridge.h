@@ -79,11 +79,14 @@ struct PagePicture
 };
 
 // What was measured of a flight's picture after its orders: the picture shown, and the chip's own work when it was
-// waited for (0: it was not), in µs.
+// waited for (0: it was not), in µs; then also the chip's memory, everybody's use of it and all there is, in KB (0: the
+// phone does not tell).
 struct FlightShown
 {
     unsigned shownUs;
     unsigned chipUs;
+    unsigned memoryUsed;
+    unsigned memoryAll;
 };
 
 // What the Symbian part gives the flight's thread beside the bridge's Io; each function gets `context` first.

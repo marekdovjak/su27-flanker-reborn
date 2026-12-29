@@ -1586,9 +1586,33 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
   to 0.8, the controls 0.7 to 2.2), 58 to 138 draws. The most draws found: 215 in `PINPOINT.TRK`'s cockpit with the camera's
   picture on the radar's screen, 164 to 261 with the head turned to the mirrors.
 
-  **On the 808**, measured the same day (B's build, 45 to 50 s of each; the phone was locked, where the display holds every
-  second picture back for some 500 ms, so a trial build drew each picture into a texture and did not show it: what the
-  program and the chip can do, not yet what the lit screen shows):
+  **On the 808**, its screen lit and unlocked, measured the same day (B's build as it is installed, which waits for the
+  display; 35 to 55 s of each; the first 5 s, with the start's picture of some 200 ms, left out):
+
+  | Flight | Pictures a second shown, by 5 s | The orders, a picture | The chip after them |
+  |---|---|---|---|
+  | `AIR1.TRK`, the cockpit by day | 31 to 32 | 11 to 16 ms (the longest 15 to 115) | 19 to 27 ms |
+  | `T_FTOFF.MIS`, on the runway, the touch controls | 32 | 16 (23 to 28) | 25 to 30 |
+  | the same, the head turned to the mirrors | 31 | 20 (30 to 32) | 26 to 32 |
+  | the same, the outside view | 32 | 9 (11 to 15) | 15 to 21 |
+  | `PINPOINT.TRK`, by night, the camera's picture on the radar's screen at the end | 31 to 32 | 15 to 23 (19 to 55) | 19 to 26 |
+
+  The menu's live scene there: 45 pictures in 2.5 s, 15 ms each, the longest 17 and 25 in two runs.
+
+  **On the E7 and the X7**, lit and unlocked, measured the same day (B's build; 40 to 60 s of each; the simulation 16 steps
+  a second in all). The orders hold the driver's waits, most of them in the 2D's part; outside, where nothing waited, they were 20 ms:
+
+  | Flight | Pictures a second, E7 | X7 | The orders, a picture, E7 | X7 | The chip's memory used, of 32 MB |
+  |---|---|---|---|---|---|
+  | `AIR1.TRK`, the cockpit by day | 15 to 17 | 13 to 15 | 51 ms | 60 ms | 23 |
+  | `PINPOINT.TRK`, by night | 15 to 16 | 13 to 15 | 61 | 69 | 25 |
+  | `T_FTOFF.MIS`, on the runway, the touch controls | 13 | 12 | 69 | 80 | 23 |
+
+  The menu's live scene there: 45 pictures in 5.5 to 5.9 s once all is made, 23 ms of orders each, the longest 30; the
+  first 80, while it is made, 10.4 s, the longest 397 ms. Six flights one after another on the E7, five on the X7.
+
+  **On the same phone locked** (45 to 50 s of each) the display holds every second picture back for some 500 ms, so a trial
+  build drew each picture into a texture and did not show it: what the program and the chip can do without the display:
 
   | Flight | Pictures a second, by 5 s | The orders, a picture | The chip after them |
   |---|---|---|---|
