@@ -25,6 +25,10 @@
 # REBORN_EMU_TAP="X Y" (a tap at the screen's pixel) presses and lets go, then waits up to 20 s for
 # REBORN_EMU_KEY_UNTIL_E="FILE LINE" (the program's last line after it) and says whether it came (OUT_DIR/key.txt:
 # "ended" or "not ended").
+# The emulator's OpenGL is drawn by the PC's processor (Mesa's llvmpipe), so another program at the PC's graphics card
+# does not hold it up; REBORN_EMU_GL=card gives it the card. Its times are not a phone's either way.
+# REBORN_EMU_SVC=true logs each of the program's calls into the kernel (run.log grows by GBs with a program that draws
+# all the time).
 set -euo pipefail
 
 if [ $# -lt 5 ]; then
@@ -210,11 +214,14 @@ device: 0
 language: 1
 enable-gdb-stub: false
 gdb-port: 24689
-log-svc: true
+log-svc: ${REBORN_EMU_SVC:-false}
 CONFIG
 
 export EKA2L1_DATA_ROOT="$instance"
 [ "${REBORN_EMU_OFFSCREEN:-0}" = 1 ] && export QT_QPA_PLATFORM=offscreen
+if [ "${REBORN_EMU_GL:-processor}" != card ]; then
+    export LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe LP_NUM_THREADS="${LP_NUM_THREADS:-2}"
+fi
 cd "$run"
 echo "run folder: $run"
 drives_root="$instance/$(dirname "$c_drive")"

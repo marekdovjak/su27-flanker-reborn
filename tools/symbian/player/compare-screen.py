@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
 """The player's screen against the PC's picture of the same step (player.md "Checking it").
 
-    compare-screen.py SCREEN.png FRAME.bmp TURN [TOLERANCE]
+    compare-screen.py SCREEN.png FRAME.bmp TURN [TOLERANCE [SHARE]]
 
 SCREEN.png is the emulator's (or a phone's) whole screen as captured; FRAME.bmp the PC's frame of the same step drawn
-small as the player draws it (reborn-headless --pictures --small-pictures: an 8-bit BMP, 480 x 360, with its palette);
+small as the player draws it (reborn-headless --pictures --small-pictures: an 8-bit BMP, 480 x 360, with its palette),
+or in the modern look (reborn --pictures --renderer modern --size 640x360 --small-overlay: 24 bits a pixel);
 TURN how the player turned the picture on that screen (its log's "the picture turned": 0 none, 1 clockwise,
 2 anticlockwise). The frame is placed in the middle of the screen as turned and compared pixel by pixel with the
 capture (made smaller when it holds each pixel as a block): the screen's bars must be black, each channel of the
-picture within TOLERANCE (default 2: the display's own rounding). Prints the largest difference and how many pixels
-differ; ends with 0 when it passes, 1 when not, 2 on a wrong call. Standard library only (PNG read with zlib).
+picture within TOLERANCE (default 2: the display's own rounding) but for at most SHARE per cent of its pixels (default
+0; two graphics chips put the edges of the modern picture's triangles on other pixels). Prints the largest difference
+and how many pixels differ; ends with 0 when it passes, 1 when not, 2 on a wrong call. Standard library only (PNG read with zlib).
 """
 import struct
 import sys
@@ -67,7 +69,7 @@ def read_png(path):
 
 
 def read_frame(path):
-    """The frame's 480 x 360 colours (top down), each (r, g, b)."""
+    """The frame's 480 x 360 colours, or the modern picture's 640 x 360 (top down), each (r, g, b)."""
     data = open(path, "rb").read()
     if data[:2] != b"BM":
         raise ValueError(f"{path}: not a BMP")
@@ -75,8 +77,14 @@ def read_frame(path):
     header = struct.unpack_from("<I", data, 14)[0]
     width, height = struct.unpack_from("<ii", data, 18)
     bits = struct.unpack_from("<H", data, 28)[0]
+    if bits == 24 and width == 640 and abs(height) == 360:
+        stride = width * 3
+        rows = [data[offset + y * stride:offset + (y + 1) * stride] for y in range(360)]
+        if height > 0:
+            rows.reverse()
+        return [[(row[x + 2], row[x + 1], row[x]) for x in range(0, stride, 3)] for row in rows]
     if bits != 8 or width != 480 or abs(height) != 360:
-        raise ValueError(f"{path}: not a 480 x 360 8-bit picture")
+        raise ValueError(f"{path}: not a 480 x 360 8-bit picture nor a 640 x 360 one of 24 bits")
     palette = [(data[14 + header + i * 4 + 2], data[14 + header + i * 4 + 1], data[14 + header + i * 4])
                for i in range(256)]
     rows = [data[offset + y * 480:offset + (y + 1) * 480] for y in range(360)]
@@ -86,7 +94,7 @@ def read_frame(path):
 
 
 def main():
-    if len(sys.argv) not in (4, 5):
+    if len(sys.argv) not in (4, 5, 6):
         print(__doc__, file=sys.stderr)
         return 2
     width, height, screen = read_png(sys.argv[1])
@@ -100,12 +108,14 @@ def main():
         width, height = width // scale, height // scale
     picture = read_frame(sys.argv[2])
     turn = int(sys.argv[3])
-    tolerance = int(sys.argv[4]) if len(sys.argv) == 5 else 2
+    tolerance = int(sys.argv[4]) if len(sys.argv) > 4 else 2
+    share = float(sys.argv[5]) if len(sys.argv) > 5 else 0.0
+    across, down = len(picture[0]), len(picture)
     wide, high = (height, width) if turn else (width, height)
-    if wide < 480 or high < 360:
+    if wide < across or high < down:
         print(f"the screen {width} x {height} is smaller than the picture turned {turn}")
         return 1
-    left, top = (wide - 480) // 2, (high - 360) // 2
+    left, top = (wide - across) // 2, (high - down) // 2
 
     def place(x, y):  # the picture's pixel (x, y) on the screen, as ScreenPicture lays it
         if turn == 0:
@@ -117,8 +127,8 @@ def main():
     inside = set()
     largest = 0
     differing = 0
-    for y in range(360):
-        for x in range(480):
+    for y in range(down):
+        for x in range(across):
             sx, sy = place(x, y)
             inside.add((sx, sy))
             difference = max(abs(a - b) for a, b in zip(picture[y][x], screen[sy][sx]))
@@ -127,8 +137,8 @@ def main():
     bars = sum(1 for sy in range(height) for sx in range(width)
                if (sx, sy) not in inside and screen[sy][sx] != (0, 0, 0))
     print(f"the screen {width} x {height}, the picture turned {turn}: largest difference {largest}, "
-          f"{differing} of {480 * 360} pixels beyond {tolerance}, {bars} pixels of the bars not black")
-    return 0 if differing == 0 and bars == 0 else 1
+          f"{differing} of {across * down} pixels beyond {tolerance}, {bars} pixels of the bars not black")
+    return 0 if differing * 100 <= share * across * down and bars == 0 else 1
 
 
 if __name__ == "__main__":

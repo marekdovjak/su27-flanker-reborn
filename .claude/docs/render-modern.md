@@ -16,8 +16,15 @@ view's pixels whose colours agree (`verification.md` "The modern picture against
 OpenGL ES 2.0 against those of desktop GL 3.3 (`verification.md` "The modern picture in OpenGL ES 2.0"). Its parts
 without GL (the camera, the backdrop's geometry, the smooth motion, the overlay's layout, the models' meshes and the
 objects) are portable code built and tested on every platform, Symbian included; the parts that draw (the ground's
-cache, the objects' painter, the overlay, the renderer) only with the app (`build.md` "The libraries and their
-rules").
+cache, the objects' painter, the overlay, the renderer) with the app, and on Symbian for the menu's live scene
+(`build.md` "The libraries and their rules").
+
+**For a small graphics chip** (the Symbian phones' menu and flight, `player.md` "The live background", "The modern look")
+the renderer has these choices, all off elsewhere: `create`'s `Parts::Smooth` (the ground's and the objects' shaders without
+what only the flat look needs, `REBORN_SMOOTH_ALONE`) and `Parts::SmoothWorld` (the same without the overlay), the
+overlay's `kSmallOverlay` (below, "On a small graphics chip"), `setModelsAsNeeded` (below, "The meshes"), `setGroundBudget`
+(below, the ground's building), `setGathering` ("The objects gathered"), `setRange` (the nearest and the farthest the
+world is drawn, where a picture's own are known: fewer passes of the depth) and distances shorter than the settings offer.
 
 ## Scope
 
@@ -40,6 +47,8 @@ the RGB comparison (`frames.md` "frame-diff").
   slices, the backdrop's triangles in both looks, the sun's place.
 - `src/render/modern/ModernGround.h`, `src/render/modern/ModernGround.cpp` — the ground: the chunks wanted around the
   camera, built a little each picture and kept on the GPU, the dots near the camera, drawn in each depth's pass.
+- `src/render/modern/GroundCells.h`, `src/render/modern/GroundCells.cpp` — a region's triangles sorted into cells, the
+  ranges a view may show (portable, no GL).
 - `src/render/modern/ModernRenderer.h`, `src/render/modern/ModernRenderer.cpp` — the renderer: its programs, the
   tables, the sun's picture and the map's files given, the frames handed over, a picture drawn, a picture captured.
 - `tools/smooth-measure/` — the smooth motion measured on a recorded flight's steps (`verification.md`
@@ -54,6 +63,8 @@ the RGB comparison (`frames.md` "frame-diff").
   polygons cut into triangles, the lists, the levels, the colour entries, the decals' layers, the parts, the shadow.
 - `src/render/modern/ModernObjects.h`, `src/render/modern/ModernObjects.cpp` — a picture's objects: which are drawn,
   their level of detail, their parts posed, their colours resolved, the shadows and the marks (portable, no GL).
+- `src/render/modern/GatheredObjects.h`, `src/render/modern/GatheredObjects.cpp` — the map's objects that stand still put
+  into one list of triangles; no GL.
 - `src/render/modern/ObjectPainter.h`, `src/render/modern/ObjectPainter.cpp` — the meshes on the GPU, the models'
   and the marks' programs, the objects drawn in a depth pass.
 - `src/render/modern/Stars.h`, `src/render/modern/Stars.cpp` — the night sky's stars: the catalogue, how strongly they
@@ -73,6 +84,7 @@ the RGB comparison (`frames.md` "frame-diff").
 - `tests/unit/render/OverlayLayoutTests.cpp` — the overlay's mapping and the HUD's anchor (no context).
 - `tests/unit/render/StarsTests.cpp` — the stars' catalogue and strength, a lamp's sizes (no context).
 - `tests/unit/render/PictureFadeTests.cpp` — the fade's shares and the eye's history (no context).
+- `tests/unit/render/GroundCellsTests.cpp` — the ground's cells: nothing seen is left out, the order kept (no context).
 - `tests/gl/ModernOverlayTests.cpp` — the HUD's angles and attitude, the overlay drawn.
 - `tests/unit/render/ModernObjectsTests.cpp`, `tests/unit/render/ModernObjectsGameTests.cpp` — the meshes and the
   objects without GL (in `reborn_unit_tests` where the app's libraries are built), with the game every model and the
@@ -159,7 +171,7 @@ its 16 sub-blocks and their cells as triangles, metres from the region's centre)
   block read and added, each sub-block's and then its faces' rivals, the layers sorted, the upload); a step that reads
   a block or uploads, or finds the rivals among more than 300 faces, is heavy, and a picture does at most `kHeavySteps`
   (1) of them (the cheap steps, absent blocks, up to 256), and with
-  the renderer's clock (`setClock`) begins none past `kBuildBudgetUs` (0.5 ms) of the picture's building. A block is
+  the renderer's clock (`setClock`) begins none past `kBuildBudgetUs` (0.5 ms; `setGroundBudget`) of the picture's building. A block is
   read through `scene`'s `TerrainBlocks` from the flight's map files (`sim::MapFiles`, the classic renderer's, the
   library read once). `capture` builds all of it first. Measured on SCE 1.5's map: a chunk is made in at most 15 ms,
   about half of it the rivals'
@@ -171,10 +183,10 @@ its 16 sub-blocks and their cells as triangles, metres from the region's centre)
   altitude and the turn of a step's part.
 - **What a picture draws**, chosen per vertex by the vertex shader (a vertex left out goes beyond the far plane, its
   triangle with it):
-  - The tiles' polygons, points and style 1 dots (`GroundKind` 0 to 2) when their tile's centre is within the
+  - The tiles' polygons, points and style 1 dots (`GroundKind` -1 to 2) when their tile's centre is within the
     original's reach of its level (region, sub-block, cell: `scene`'s `groundReach`, the altitude's share and
-    distances) times the ground's distance; a style by the camera's flags (with `0x4` only style 8 filled, style 5
-    never), the points by `0x8`, the style 1 dots by `0x10` (`models.md` "The time of day").
+    distances) times the ground's distance; the polygons by the camera's flags (with `0x4` only those of kind -1,
+    style 8; style 5 makes none; the shader leaves the style's number unread: `player.md` "The live background"), the points by `0x8`, the style 1 dots by `0x10` (`models.md` "The time of day").
   - The meshes within the meshes' reach: the sub-blocks' reach times the ground's distance (so no mesh disappears
     while its ground is drawn; the original's own limit `0x4650` is not used). Near faces within `4000 m` beyond its
     radius and `5000 m` (both times the ground's distance), else the far set with the far style by `1750 m` steps,
@@ -234,13 +246,31 @@ its 16 sub-blocks and their cells as triangles, metres from the region's centre)
   numbers else), so it costs no uniform and no texture read.
 - **The models' shadows** are the objects' ("The objects").
 
+### The ground in cells
+
+Off by default (`ModernRenderer::setGroundCells`, before the map's files are given); for a chip that is slow over corners it
+then throws away. A region has tens of thousands of them and a view shows about a tenth.
+
+- When a region is built, the triangles of each part are sorted by where they lie (`GroundCells`, 8 x 8 cells of a
+  region), a range of indices with its box for each cell. Only triangles of one style change places among themselves, so
+  what lies over what stays the builder's.
+- For each pass a view's ranges are chosen by the view's six sides, the reach of their tiles' level and of the meshes, and
+  what the camera draws at all (dots, points, the far sets), and their indices are sent anew. A range that may show is
+  never left out: the picture is the same to the pixel.
+- In the smooth look **the contested faces** are drawn with the meshes' other faces, each corner carrying its face's
+  layer, instead of a draw a layer. The layers are made in the look the region was built in, so a change of the look
+  builds the regions again.
+- The colours of the styles are in a texture of the palette, one for the view and one for the radar screen's look, so
+  neither is sent again at every change between the two.
+
 ## The objects
 
 `ModernObjects::build` decides a picture's objects on the CPU (portable: it is tested without a context);
 `ObjectPainter` draws them. The original's rules are `render-classic.md` "The objects" and `models.md`; what differs
 here is how they are drawn and the multipliers.
 
-- **The meshes** (`ModelMeshes`, built once when the models are given, `ModernRenderer::setObjectModels`): every
+- **The meshes** (`ModelMeshes`, built once when the models are given, `ModernRenderer::setObjectModels`; with
+  `setModelsAsNeeded` one at each picture from the first that asks for it, and the objects drawn without it till then): every
   kind's model and the models nested in it (by their bytes' place: one mesh each), vertices in the model's units.
   Polygons are cut into triangles by ear clipping in the plane they face most (up to 128 corners, concave ones and
   corners repeated; a fan where the ears fail). Five lists: the faces, the detail faces (drawn where the level's flag
@@ -387,6 +417,32 @@ here is how they are drawn and the multipliers.
   `object-detail` keeps the cells' objects (0 to 3 or `game`). `ObjectsReport` counts what a picture drew. What they
   cost a tablet's graphics card, and the menu's three levels of them: `verification.md` "Performance", `menu.md` "The
   settings". They can be set between any two pictures (`setModernSettings`); nothing is made anew for them.
+
+### The objects gathered
+
+Off by default (`ModernRenderer::setGathering`, before the models are given); for a driver that takes its time over every
+draw. In the smooth look the draws of the map cells' objects without states of their own (`ModelDraw::still`) are put into
+one list of triangles, the lines and the shadows behind them (`GatheredObjects`), and drawn by one call each:
+
+- **What is gathered**: a draw that is the same as in the picture before (its model, level, place from the camera, colour
+  entries), when all but a few of such draws are the same. So while the camera moves nothing is gathered and each object is
+  drawn by itself. The few that changed (a turning aerial) are drawn by themselves until they have been the same in
+  `kRestPictures` pictures, else each of their turns would take the list apart.
+- **While the camera moves too**, with `setGathering(true, corners)` (the phones' flight): every draw of at most so many
+  corners, an object's of its own states too, the list made anew for each picture that is not the one before: over an
+  airfield some 450 to 770 draws become 8 to 70. A larger model stays a draw of its own, sooner taken by the driver than
+  counted by the processor. When at most `kFewMoving` draws changed (the aircraft stands, a few things move) all the others
+  are gathered whatever their size, the shadows too. The mirrors' and the radar screen's objects are gathered the same
+  way, each view for itself.
+- **Never gathered**: an object that fades, one with square lights, a marking drawn over the
+  faces that cover it, and what the list has no room for.
+- **The corners** are what the models' vertex shader would make of them, counted once by the processor: the place with the
+  layer's pull, the two shades, the pattern's share; faces that show their other side are left out. Whoever changes
+  `kModelVertex` changes `GatheredObjects::add` too.
+- **The light**: shaded again when it has changed by more than `kLightSlack`.
+- **Kept for it**: a copy of each mesh's vertices and indices, which else only the GPU has.
+
+`tests/gl/MapObjectsTests.cpp` compares the pictures with and without it at three places of the game's map.
 
 ## The night's lights
 
@@ -582,15 +638,25 @@ resolution, after the depth's passes; without a placed camera (no tables, no vie
   the picture's glyphs are all made again from the empty one, so none is missing. A glyph
   whose cell would take more than 512 x 512 texels has half as many a pixel (the helmet's sight and the HUD's widest
   marks 4): at 8 the HUD with the helmet's sight had no room in one atlas.
+- **One draw for neighbours alike**: the triangles of lines, boxes and glyphs are gathered and drawn when the next
+  item's kind, colour or clip is another, before a picture, the radar's screen or a mirror, and at the list's end, so
+  the order stays the list's (`OverlayReport::draws`: some 30 draws for the cockpit's 110 items).
 - **The cockpit's pictures** (`IMG`, their colours mapped in the cockpit's light): each drawn once into a kept target
   the size of its region on the window (the picture within its clip), through the frame's palette; enlarged, its
   edges smoothed by the shim's `smooth_pixels` shader (ported to GLSL ES 1.00: stairs of an edge made slopes, corners
-  kept, neighbours of nearly the same colour blended), at 640 x 480 or `PictureScaling::Nearest` the nearest pixel;
-  composited premultiplied. Up to 6 kept, by their bytes, light, place, clip, target size and palette; a picture the
+  kept, neighbours of nearly the same colour blended), at 640 x 480 or `PictureScaling::Nearest` the nearest pixel, by
+  a program of its own of two texture reads;
+  composited premultiplied. Up to 6 kept, by their bytes, light, place, clip, target size and the palette's colours they hold; a picture the
   list gives twice at the same place (the original draws a chosen one again) drawn once. In a window wider than 4:3
   the cockpit's pictures are drawn with their sides instead ("The cockpit's sides").
   A picture that only moves (the attitude ball's tape) keeps its place among them and its indices, and is drawn into
   its target again at its unrounded row.
+- **On a small graphics chip** (`OverlaySettings`, given to `create`; `kSmallOverlay` for a phone of 640 x 360): an atlas of
+  1024 x 1024 with 4 texels a pixel, without mipmaps (made anew they would cost a picture some ms whenever a glyph
+  comes; EKA2L1 makes none): a pixel is the mean of four places of it; no `smooth_pixels` program, which such a chip can refuse and which no target of
+  480 rows or fewer uses; a picture made smaller is the mean of the pixels it covers instead of the nearest. The
+  defaults are what every other platform draws with.
+- **For a chip that draws in tiles** ("Before the picture itself", below).
 - **The instruments and the lamps** (`scene.md` "The instruments"; parts `Instrument`, `Lamp`): needles, bars, glyphs and
   texts as above, at the frame's places (not moved with the HUD's anchor), from the latest step's values (the smooth
   motion does not turn a needle). A lamp, which classic draws as its box's pixels of the unlit colour recoloured, is
@@ -653,6 +719,24 @@ resolution, after the depth's passes; without a placed camera (no tables, no vie
   turn from its step pose to its pose at the moment (`attitudeAt`: the heading, pitch and bank of both poses' axes as
   the simulation takes them from its axes, their differences added); the nose the anchor is taken from is the
   subject's pose at the moment too.
+
+### Before the picture itself
+
+Off by default (`ModernRenderer::setApartFirst`): what is drawn into a picture of its own (the mirrors, the radar screen's
+camera picture, the cockpit's pictures, the glyphs of the atlas) is drawn before the frame's own target is cleared
+(`ModernOverlay::prepare`, which goes through the list as the drawing will), not where the list has it. A chip that draws
+in tiles puts the unfinished frame away and takes it back at every such change. The pixels are the same. With it:
+
+- **The radar screen's camera picture** is kept (`keepScreen`) and drawn again when the simulation's step, the screen's camera
+  or the palette is another; `setScreenSteps` keeps it for more steps.
+- **One blending for all the pictures** (`ObjectPainter::setCovering`): the objects are blended in the view as in the radar
+  screen's picture, whose alpha is read. Some drivers compile a shader anew for each blending (`player.md` "What the 808's
+  driver wants").
+- `setMirrorsInTurn` (apart from it, off by default): one mirror is drawn anew in a picture, in turn; the others are shown as
+  they were up to `kCockpitMirrors` pictures ago. One seen for the first time is drawn at once.
+
+**A kept cockpit's picture** is made again only when a colour it holds changed in the palette (`Kept::has`), on every platform:
+the night's palette moves other colours at almost every step.
 
 ## The map and the clock
 

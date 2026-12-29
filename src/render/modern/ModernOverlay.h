@@ -37,6 +37,7 @@ namespace reborn::render::modern
 struct OverlayReport
 {
     size_t items = 0;         // the list's items drawn (the world-bound parts' own items counted instead of theirs)
+    size_t draws = 0;         // the lines', the boxes' and the glyphs' draws (neighbours alike in one)
     size_t pictures = 0;      // the pictures drawn
     size_t picturesMade = 0;  // the pictures drawn anew into their kept picture (their inputs changed)
     size_t glyphsTraced = 0;  // glyphs traced into the atlas
@@ -54,6 +55,24 @@ enum class PictureScaling : uint8_t
     Nearest, // their pixels as squares
 };
 
+// What a small graphics chip draws the overlay with (the defaults: every other's).
+struct OverlaySettings
+{
+    // The atlas' side (texels) and how many times a glyph's pixel it holds at most (a power of two).
+    int32_t atlasSide = 2048;
+    int32_t atlasOversample = 8;
+    // The program that smooths the edges of enlarged pictures made: larger than some chips take, and of no use where
+    // no picture is enlarged (a target of at most 480 rows). Without it their pixels stay squares.
+    bool smoothEnlarged = true;
+    // A picture made smaller (a target of fewer than 480 rows) the mean of its pixels, not the nearest of them.
+    bool averageReduced = false;
+    // The atlas sampled through its mipmaps, all of them made again when a glyph comes; false: by the mean of four
+    // places, right while the atlas has some 4 to 6 texels a pixel of the target.
+    bool atlasMipmaps = true;
+};
+// A chip of a phone with a small screen: 640 x 360.
+inline constexpr OverlaySettings kSmallOverlay{1024, 4, false, true, false};
+
 class ModernOverlay
 {
 public:
@@ -63,7 +82,8 @@ public:
     ~ModernOverlay();
 
     // In the current context; false when its programs cannot be made (the driver's log in `log`).
-    bool create(const gl::Functions& functions, char* log, size_t logSize);
+    bool create(const gl::Functions& functions, char* log, size_t logSize,
+                const OverlaySettings& settings = OverlaySettings{});
     void destroy();
 
     void setPictureScaling(PictureScaling scaling)
@@ -79,10 +99,26 @@ public:
     public:
         virtual void drawScene() = 0;
         virtual void drawMirror(const scene::OverlayItem& item) = 0;
+        // Of prepare, for each marker and mirror the list will draw.
+        virtual void prepareScene() {}
+        virtual void prepareMirror(const scene::OverlayItem& item)
+        {
+            (void)item;
+        }
 
     protected:
         ~SceneDraw() = default;
     };
+
+    // Before the picture itself, its framebuffer bound: what the list needs drawn into pictures of its own (the glyphs,
+    // the cockpit's pictures, `scene`'s), so that draw changes the framebuffer no more. Not needed: draw makes what is
+    // missing.
+    void prepare(const scene::OverlayList& list, const scene::OverlayData& data, const data::FramePalette& palette,
+                 int32_t width, int32_t height, SceneDraw* scene = nullptr);
+
+    // Within draw (SceneDraw): a picture of one's own (its colours times its alpha) over what is drawn so far, at whole
+    // pixels of the target from its top left.
+    void show(gl::GLuint texture, int32_t left, int32_t top, int32_t width, int32_t height);
 
     // The list over the bound framebuffer's area of the size given (its viewport set), drawn with the frame's
     // palette; first the frame's part outside the view's rectangle (where the original's world is not drawn) black;
@@ -106,9 +142,6 @@ public:
         return report_;
     }
 
-    // The atlas' side (texels) and how many times a glyph's pixel it holds at most.
-    static constexpr int32_t kAtlasSide = 2048;
-    static constexpr int32_t kAtlasOversample = 8;
     // The texels of a glyph's cell at most (a larger glyph at half as many a pixel, or a quarter): the HUD in every
     // mode and the helmet's sight have room together.
     static constexpr int32_t kLargestCell = 512 * 512;
@@ -153,10 +186,27 @@ private:
         const uint8_t* indexBytes = nullptr; // the bytes, size and light the indices were made from
         size_t indexSize = 0;
         int32_t indexLight = 0;
+        std::array<bool, 256> has{}; // which indices are in it
         int32_t pictureWidth = 0;
         int32_t pictureHeight = 0;
         int32_t hotX = 0; // the picture's point drawn at its place (0, 0 for a picture of form 0)
         int32_t hotY = 0;
+    };
+    // Whether each colour the kept picture is made of is still the frame's (by night others change at every step).
+    bool sameColours(const Kept& kept) const;
+    // A program that draws a cockpit's picture into its kept picture.
+    struct PictureProgram
+    {
+        gl::GLuint program = 0;
+        gl::GLint pictureSize = -1;
+        gl::GLint targetSize = -1;
+        gl::GLint scale = -1; // not the plain one's
+    };
+    // The triangles gathered for one draw: lines and boxes, or glyphs of the atlas.
+    enum class BatchKind : uint8_t
+    {
+        Vectors,
+        Glyphs,
     };
     static constexpr size_t kMaxCells = 1024;
     static constexpr size_t kMaxKept = 6;
@@ -164,17 +214,30 @@ private:
     static constexpr size_t kMaxPicturePixels = static_cast<size_t>(1024) * 1024;
     static constexpr size_t kMaxPictureBytes = static_cast<size_t>(4) << 20;
 
+    bool makePictureProgram(PictureProgram& made, const char* fragment, char* log, size_t logSize);
     void drawItem(const scene::OverlayItem& item, float shiftX, float shiftY);
-    bool scissor(const scene::OverlayItem& item);
+    bool clipped(const scene::OverlayItem& item);
+    float* gather(BatchKind kind, const scene::OverlayItem& item, size_t count);
+    void flush();
     void drawLine(const scene::OverlayItem& item, float shiftX, float shiftY);
     void drawPolygon(const scene::OverlayItem& item);
     void drawTrapezoids(const scene::OverlayItem& item);
-    void drawVectors(const scene::OverlayItem& item, size_t floats);
     void drawText(const scene::OverlayItem& item, float shiftX, float shiftY);
     void drawSymbol(const scene::OverlayItem& item, float shiftX, float shiftY);
+    // The list's beginning, the same for prepare and draw; false: nothing of it can be drawn.
+    bool begin(const scene::OverlayList& list, const scene::OverlayData& data, const data::FramePalette& palette,
+               int32_t width, int32_t height);
+    void prepareGlyphs(const scene::OverlayItem& item);
+    void prepareItem(const scene::OverlayItem& item);
+    // Whether the cockpit's sides stand in place of the list's item.
+    static bool besides(const scene::CockpitRecord& cockpit, const scene::OverlayItem& item, size_t at)
+    {
+        return (item.kind == scene::OverlayKind::Picture && item.state.part == scene::OverlayPart::Cockpit) ||
+               (at >= cockpit.instrumentsStart && at < cockpit.instrumentsEnd);
+    }
+    Kept* keptOf(const scene::OverlayItem& item);
     void drawPicture(const scene::OverlayItem& item);
-    void quad(float left, float top, float right, float bottom, const Cell& cell);
-    void flushGlyphs(const scene::OverlayItem& item);
+    void quad(const scene::OverlayItem& item, float left, float top, float right, float bottom, const Cell& cell);
     const Cell* cell(const uint8_t* source, uint32_t code, std::span<const uint8_t> bytes,
                      const scene::OverlayItem* lamp = nullptr);
     const Cell* lampCell(const scene::OverlayItem& item);
@@ -188,13 +251,14 @@ private:
     void drawKept(const Kept& kept);
     void drawBackground();
     bool prepareSides(const scene::CockpitRecord& record);
-    void colour(uint8_t index);
     void restoreTarget();
     void updateMipmaps();
     void clearAtlas();
 
     const gl::Functions* gl_ = nullptr;
+    OverlaySettings settings_{};
     PictureScaling scaling_ = PictureScaling::Smooth;
+    bool begun_ = false;         // the list is prepared: draw begins with it
     SceneDraw* scene_ = nullptr; // what draws the radar screen's camera picture at the list's marker
     OverlayReport report_{};
     OverlayMapping mapping_{};
@@ -202,7 +266,6 @@ private:
     uint32_t frame_ = 0;
     int32_t lightNow_ = 0;      // the list's cockpit light
     gl::GLint framebuffer_ = 0; // the target's framebuffer, bound again after drawing off it
-    std::array<float, 4> rgba_{};
 
     gl::GLuint vectorProgram_ = 0;
     gl::GLint vectorSize_ = -1;
@@ -210,13 +273,12 @@ private:
     gl::GLuint glyphProgram_ = 0;
     gl::GLint glyphSize_ = -1;
     gl::GLint glyphColour_ = -1;
+    gl::GLint glyphSpread_ = -1; // without mipmaps alone
     gl::GLuint atlasProgram_ = 0;
     gl::GLint atlasSize_ = -1;
-    gl::GLuint pictureProgram_ = 0;
-    gl::GLint pictureSize_ = -1;
-    gl::GLint pictureScale_ = -1;
-    gl::GLint pictureTargetSize_ = -1;
-    gl::GLint pictureSmooth_ = -1;
+    PictureProgram plain_{};
+    PictureProgram reduced_{};
+    PictureProgram smooth_{};
     gl::GLuint keptProgram_ = 0;
     gl::GLint keptSize_ = -1;
     gl::GLuint buffer_ = 0;
@@ -225,7 +287,7 @@ private:
     // The atlas: a texture with its mipmaps, its framebuffer, the cells by a shelf packer.
     gl::GLuint atlas_ = 0;
     gl::GLuint atlasFramebuffer_ = 0;
-    int32_t atlasSide_ = kAtlasSide;
+    int32_t atlasSide_ = 0;
     uint32_t atlasStarts_ = 0; // how many times it was emptied
     std::array<Cell, kMaxCells> cells_{};
     size_t cellCount_ = 0;
@@ -255,7 +317,12 @@ private:
     uint8_t* pictureRgba_ = nullptr;
 
     std::array<float, kMaxVertices * 6> vertices_{};
-    size_t vertexCount_ = 0;
+    size_t vertexCount_ = 0; // gathered, not drawn yet: of batch_'s kind, within batchBox_, in batchColour_
+    BatchKind batch_ = BatchKind::Vectors;
+    std::array<int32_t, 4> batchBox_{};   // glScissor's
+    float batchSpread_ = 0.0f;            // the glyphs' (glyphSpread_)
+    uint8_t batchColour_ = 0;             // the frame's palette's
+    std::array<int32_t, 4> box_{};        // the item's now drawn
     scene::OverlayList* world_ = nullptr; // the HUD's world-bound parts made at this refresh
     scene::OverlayList* side_ = nullptr;  // the instruments as a window with the cockpit's sides shows them
     // The cockpit's front picture, whose pixels are the lamps' shapes; whether pictureIndices_ holds it now.

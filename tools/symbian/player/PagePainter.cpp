@@ -1,5 +1,6 @@
 // The menu's pages drawn by OpenGL ES 2.0 (.claude/docs/player.md "The menu"): render/ui's painter with the phone's
 // functions, for the window's thread (ScreenGl.cpp), which knows neither. Built as the portable libraries are.
+#include "LiveScene.h"
 #include "PlayerBridge.h"
 
 #include "render/gl/Gl.h"
@@ -54,6 +55,23 @@ void drawPage(void* painter, const void* shapes, unsigned first, unsigned count)
 {
     static_cast<PagePainter*>(painter)->painter.draw(
         std::span<const ui::Shape>(static_cast<const ui::Shape*>(shapes) + first, count), kScreenWidth, kScreenHeight);
+}
+
+bool drawScene(void* painter, void* scene, unsigned long long (*microseconds)(), unsigned depthBits,
+               unsigned stencilBits)
+{
+    return static_cast<LiveScene*>(scene)->draw(static_cast<PagePainter*>(painter)->functions, microseconds, depthBits,
+                                                stencilBits);
+}
+
+bool sceneMoved(const void* scene)
+{
+    return static_cast<const LiveScene*>(scene)->moved();
+}
+
+void endScene(void* scene)
+{
+    static_cast<LiveScene*>(scene)->giveBack();
 }
 
 } // namespace reborn::player

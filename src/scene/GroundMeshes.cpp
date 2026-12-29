@@ -564,7 +564,7 @@ void GroundChunkBuilder::addPolygon(const data::TerrainPolygon& polygon, int32_t
         v = GroundVertex{};
         v.x = offsetX + static_cast<float>(p.x) * unit;
         v.z = offsetZ + static_cast<float>(p.z) * unit;
-        v.kind = static_cast<float>(GroundKind::Polygon);
+        v.kind = static_cast<float>(style == kStyleAlwaysFilled ? GroundKind::FilledPolygon : GroundKind::Polygon);
         v.style = static_cast<float>(style);
         v.shade = v.colour = frameIndex(look->colour);
         v.colour2 = frameIndex(look->colour2);

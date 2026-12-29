@@ -81,6 +81,10 @@ float entryShade(const ShadeEntry& entry, float ambient, float sunLight, float f
 
 // A layer's pull towards the camera, a share of the distance.
 inline constexpr float kLayerShare = 1.0f / 2048.0f;
+// A shadow: so many layers over the ground, its frame index and its pattern.
+inline constexpr float kShadowLayers = 3.0f;
+inline constexpr float kShadowShade = 10.0f;
+inline constexpr float kShadowPattern = 8.0f;
 
 enum class ShadowMode : uint8_t
 {
@@ -97,6 +101,7 @@ struct ModelDraw
     uint16_t level = 0;
     uint8_t levelFlags = 0;
     ShadowMode shadow = ShadowMode::None;
+    bool still = false; // of a map cell's object without states of its own: GatheredObjects may take it
     float layers =
         0.0f; // drawn over what lies under it: a flat kind on the ground, a flat part (a marking) on its model
     std::array<Vec3, 3> axes{}; // the model's axes in the world (their lengths its scale), relative to the camera
@@ -223,6 +228,9 @@ public:
         }
         settings_ = settings;
     }
+    // The cells' objects read again at the next picture: models built as they are needed came (ObjectPainter's
+    // makeWaiting), which the cells read before left out.
+    void forgetCells();
     // The look the picture is drawn in (a smoke puff's shape).
     void setLook(Look look)
     {
@@ -291,6 +299,11 @@ public:
     {
         return {lamps_, lampCount_};
     }
+    // The direction to the sun the last build lit the objects by (a unit vector in the world).
+    const Vec3& sun() const
+    {
+        return sunWorld_;
+    }
     std::span<const ShadeEntry> entries() const
     {
         return {entries_.data(), entryCount_};
@@ -339,6 +352,7 @@ private:
         float lamps = 1.0f;   // the share of its glowing lamps' light (none at their reach's end)
         float layers = 0.0f;  // the layers it is drawn over what lies under it
         bool flatten = false; // its draws flattened into a shadow
+        bool still = false;   // ModelDraw's
         uint32_t under = 0;   // a flat part's: ModelDraw's
         uint32_t firstCover = 0;
         uint32_t coverCount = 0;
@@ -422,7 +436,6 @@ private:
                   const scene::ColourWords& colours, float share);
     // The frame index of a light point's colour word.
     uint8_t lightColour(uint16_t word, const scene::ColourWords& colours);
-    void forgetCells();
     float reachOf(const data::ObjectKind& type, int32_t mesh) const;
     bool inView(const ModernCamera& camera, const Vec3& centre, float radius, float& depth) const;
     // The original's own test of an object's sphere (classic's sphereInView): in its camera's scaled space, in front

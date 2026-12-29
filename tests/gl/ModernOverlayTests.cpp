@@ -143,8 +143,9 @@ struct Overlaid
     int32_t width = 640;
     int32_t height = 480;
 
-    bool make(reborn::render::gl::Functions& f)
+    bool make(reborn::render::gl::Functions& f, const modern::OverlaySettings& settings = modern::OverlaySettings{})
     {
+        renderer->setOverlaySettings(settings);
         std::array<char, 1024> log{};
         if (!renderer->create(f, log.data(), log.size()))
         {
@@ -455,7 +456,8 @@ TEST_CASE("modern overlay: the cockpit's sides in 16:9 and 21:9 continue the pan
         CHECK(report.sides);
         CHECK(report.sidePictures == 3);
         CHECK(report.pictures == 1);
-        // Kept: drawn again as it is; another palette draws the composed picture again, not composes it.
+        // Kept: drawn again as it is, and with another palette whose changed colour it has not; another colour of its
+        // own draws the composed picture again, not composes it.
         std::vector<uint8_t> first = sides.rgba;
         REQUIRE(sides.capture(width, 1080));
         CHECK(report.sides);
@@ -463,8 +465,17 @@ TEST_CASE("modern overlay: the cockpit's sides in 16:9 and 21:9 continue the pan
         CHECK(sides.rgba == first);
         sides.snapshot->palette[50] = data::Rgb{1, 2, 3};
         REQUIRE(sides.capture(width, 1080));
+        CHECK(report.picturesMade == 0);
+        CHECK(sides.rgba == first);
+        const data::Rgb own = sides.snapshot->palette[40];
+        sides.snapshot->palette[40] = data::Rgb{1, 2, 3};
+        REQUIRE(sides.capture(width, 1080));
         CHECK(report.picturesMade == 1);
         CHECK(report.sidePictures == 3);
+        CHECK(sides.rgba != first);
+        sides.snapshot->palette[40] = own;
+        REQUIRE(sides.capture(width, 1080));
+        CHECK(report.picturesMade == 1);
         CHECK(sides.rgba == first);
         // The three as one picture of the same columns drawn alone in the same wide clip.
         const std::vector<uint8_t> whole = edgePicture(-extra, 640 + 2 * extra);
@@ -546,6 +557,89 @@ TEST_CASE("modern overlay: a lamp recolours the panel's pixels where the pan has
         CHECK(is(at(110.0f, 223.0f), palette[40], 2));
         CHECK(is(at(110.0f, 310.0f), palette[40], 2)); // where it lies without the pan
     }
+}
+
+TEST_CASE("modern overlay: neighbours alike in one draw, another colour, clip or kind begins the next")
+{
+    reborn::render::gl::Functions* context = glTestContext();
+    REQUIRE(context != nullptr);
+    Overlaid drawn;
+    REQUIRE(drawn.make(*context));
+    drawn.snapshot->camera.rect.set(0, 0, 640, 480); // no black outside the view
+    scene::OverlayList& list = *drawn.list;
+    list.state().colour = 41;
+    list.line(200, 100, 260, 100);
+    list.line(200, 110, 260, 110);
+    list.rectangle(300, 100, 319, 120);
+    REQUIRE(drawn.capture(640, 480));
+    const modern::OverlayReport& report = drawn.renderer->overlayReport();
+    CHECK(report.items == 3);
+    CHECK(report.draws == 1);
+    list.state().colour = 40;
+    list.rectangle(310, 110, 329, 130); // over the last one: drawn after it
+    list.setClip(scene::OverlayClip{0, 0, 639, 199});
+    list.rectangle(400, 190, 419, 210); // its rows from 200 on cut
+    REQUIRE(drawn.capture(640, 480));
+    CHECK(report.items == 5);
+    CHECK(report.draws == 3);
+    const data::FramePalette palette = overlayPalette();
+    CHECK(is(drawn.pixel(305, 105), palette[41]));
+    CHECK(is(drawn.pixel(315, 115), palette[40]));
+    CHECK(is(drawn.pixel(410, 195), palette[40]));
+    CHECK_FALSE(is(drawn.pixel(410, 205), palette[40], 30));
+}
+
+TEST_CASE("modern overlay: a small chip's settings: a picture made smaller the mean of its pixels, the glyphs whole")
+{
+    reborn::render::gl::Functions* context = glTestContext();
+    REQUIRE(context != nullptr);
+    // A picture of 8 x 480 whose columns are 40 and 42 in turns: at three quarters each pixel of the target covers one
+    // and a third of its columns.
+    std::vector<uint8_t> stripes = {0x49, 0x01, 8, 0, 0xE0, 0x01, 0, 0, 0, 0, 0, 0};
+    for (size_t i = 0; i < size_t{8} * 480; ++i)
+    {
+        stripes.push_back(i % 2 == 0 ? 40 : 42);
+    }
+    std::array<uint8_t, 6 + 256 * 8> font{};
+    font[0] = 1;
+    font[2] = 8;
+    font[4] = 8;
+    for (size_t row = 1; row <= 6; ++row)
+    {
+        font[6 + 'A' * 8 + row] = 0x7E;
+    }
+    const data::FramePalette palette = overlayPalette();
+    const auto show = [&](Overlaid& drawn, const modern::OverlaySettings& settings)
+    {
+        REQUIRE(drawn.make(*context, settings));
+        scene::OverlayList& list = *drawn.list;
+        list.picture(stripes, 100, 0);
+        list.state().colour = 41;
+        list.setFont(scene::OverlayFont::Font8x8, font);
+        list.text(200, 200, std::array<char, 1>{'A'}, 1);
+        REQUIRE(drawn.capture(480, 360));
+        const modern::OverlayReport& report = drawn.renderer->overlayReport();
+        CHECK(report.pictures == 1);
+        CHECK(report.glyphsMissing == 0);
+        // The glyph's box: the frame's 201 .. 206, the target's 150.75 .. 155.25.
+        CHECK(is(drawn.pixel(152, 152), palette[41], 8));
+    };
+    Overlaid usual;
+    show(usual, {});
+    // The nearest: columns 0 and 3. (Pixel 76's middle lies on the edge of two columns: each driver takes its own.)
+    CHECK(is(usual.pixel(75, 100), palette[40]));
+    CHECK(is(usual.pixel(77, 100), palette[42]));
+    Overlaid small;
+    show(small, modern::kSmallOverlay);
+    const auto mixed = [&](int first, int second) // so many quarters of 40's colour and of 42's
+    {
+        const auto of = [&](int a, int b) { return static_cast<uint8_t>((a * first + b * second + 2) / 4); };
+        return data::Rgb{of(palette[40].r, palette[42].r), of(palette[40].g, palette[42].g),
+                         of(palette[40].b, palette[42].b)};
+    };
+    CHECK(is(small.pixel(75, 100), mixed(3, 1), 2)); // column 0 whole and a third of column 1
+    CHECK(is(small.pixel(76, 100), mixed(2, 2), 2)); // two thirds of each of columns 1 and 2
+    CHECK(is(small.pixel(77, 100), mixed(1, 3), 2)); // a third of column 2 and column 3 whole
 }
 
 TEST_CASE("modern overlay: a thick line drawn once over its whole width")

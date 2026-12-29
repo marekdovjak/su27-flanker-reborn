@@ -71,7 +71,8 @@ too): the path without them, for the tests.
 | `uint32Indices` | desktop GL, OpenGL ES 3, ES 2.0 with `OES_element_index_uint` | `kUnsignedInt` in `drawElements` |
 | `npotTextures` | desktop GL, OpenGL ES 3, ES 2.0 with `OES_texture_npot` | mipmaps and repeat on a texture of any size |
 | `packedDepthStencil` | desktop GL, OpenGL ES 3, ES 2.0 with `OES_packed_depth_stencil` | `kDepth24Stencil8` in a renderbuffer (a target's stencil where the driver takes none apart) |
-| `stencilApart` | everywhere but Apple's desktop OpenGL (also without the optional features) | none: `makeTarget` may try a stencil in a renderbuffer of its own first; a caller may turn it off for the packed form (`--packed-depth`, `app.md`) |
+| `depth24` | desktop GL, OpenGL ES 3, ES 2.0 with `OES_depth24` | `kDepthComponent24` in a renderbuffer (a target's depth where no stencil can be had beside it) |
+| `stencilApart` | everywhere but Apple's desktop OpenGL (also without the optional features) | none: `makeTarget` may try a stencil in a renderbuffer of its own first; a caller may turn it off for the packed form (`--packed-depth`, `app.md`; the player on Symbian, `player.md`) |
 
 ## Drawing with the layer
 
@@ -101,7 +102,7 @@ too): the path without them, for the tests.
   clamped) with a depth renderbuffer of 16 bits (`kDepthComponent16`, the only depth format of OpenGL ES 2.0) and,
   when asked (`makeTarget`'s `stencil`), a stencil of 8 bits: a renderbuffer of its own (`kStencilIndex8`) beside the
   depth where the framebuffer is complete so, else (a driver that takes them only together) one renderbuffer of both
-  (`kDepth24Stencil8`, 24 bits of depth) with `packedDepthStencil`, else none (`Target::depthBits`, `stencilBits`,
+  (`kDepth24Stencil8`, 24 bits of depth) with `packedDepthStencil`, else none and a depth of 24 bits alone with `depth24` (`Target::depthBits`, `stencilBits`,
   `stencil` say which; Intel's Windows driver takes them apart, AMD's (Radeon RX 6800, GL 3.3 core) only packed,
   2026-12-21; Apple's desktop driver (GL 4.1 over Metal, macOS 26, 2026-12-25) calls them apart complete and then ends
   the program at the first draw, so there only the packed form is tried: `stencilApart`); with

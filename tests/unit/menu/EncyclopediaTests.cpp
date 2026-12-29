@@ -249,6 +249,32 @@ TEST_CASE("encyclopedia: a file of the player's missing or damaged")
     CHECK(none.make().entries().empty());
 }
 
+TEST_CASE("encyclopedia: without SU27.EXE its page opens at the one group there is")
+{
+    Made told = some();
+    *told.objects = {};
+    const Encyclopedia& book = told.make();
+    for (const bool phone : {false, true})
+    {
+        CAPTURE(phone);
+        Program p(&book, phone ? ui::Area{760, 405, 1.0f} : ui::Area{1280, 720, 1.0f}, phone);
+        p.tap("encyclopedia");
+        CHECK_FALSE(p.says("Nothing found"));
+        CHECK(p.says(book.entries()[0].title.text()));
+        CHECK_FALSE(p.has("groups")); // nothing to choose from
+        if (!phone)
+        {
+            CHECK(p.menu->model().kind == book.kind(book.entries()[0], 0));
+            // A search that finds nothing still says so, and all is back after it.
+            p.tap("search-objects");
+            p.type("zzz");
+            CHECK(p.says("Nothing found"));
+            p.tap("clear-objects");
+            CHECK_FALSE(p.says("Nothing found"));
+        }
+    }
+}
+
 TEST_CASE("encyclopedia: opened from the first page, an object chosen, turned, brought nearer, left")
 {
     Made made = some();

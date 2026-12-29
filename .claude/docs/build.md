@@ -11,8 +11,10 @@ Mac, the unit tests and
 the headless simulation for Symbian; `tools/check.sh` runs them all. `render_classic`'s rasteriser and 3D pipeline are portable
 code built everywhere, its frame presenter only where `render_gl` is (`src/render/classic/CMakeLists.txt`: with `REBORN_BUILD_APP`;
 `render-classic.md`); so are `render_modern`'s parts without GL (its camera, the backdrop's geometry, the smooth
-motion, the overlay's layout, the models' meshes and the objects), its drawing only with the app
-(`src/render/modern/CMakeLists.txt`, `render-modern.md`). A Visual Studio solution generated
+motion, the overlay's layout, the models' meshes and the objects). What the modern renderer draws, the GL layer, the menu's pages and the touch
+controls are built with the app, for Symbian's player and with the tests, which hold that player's portable part
+(`REBORN_GL_PARTS`); without the app the platform is `src/platform/none/`, which has no graphics driver, so nothing is
+drawn there (`src/render/modern/CMakeLists.txt`, `render-modern.md`). A Visual Studio solution generated
 from CMake's model (`vs/`) builds the same targets on Windows for the IDE.
 
 ## Scope
@@ -207,7 +209,7 @@ with M8.
   project then sets `REBORN_SYMBIAN`, turns `REBORN_BUILD_APP` off, includes the SDK's `SymbianApp`, links each
   library with `Symbian::Runtime` (the SDK's libc++ headers and options) and builds `tests/symbian/` (in place of the
   doctest tests), `tools/symbian/headless/` and `tools/symbian/player/`. Of the application's libraries `ui` and `menu`
-  are built as everywhere, and `render/gl` and `render/ui` for the player; of `platform` only its interface's headers
+  are built as everywhere, and `render/gl`, `render/ui`, `render/modern` and `render/touch` for the player; of `platform` only its interface's headers
   (`render-gl.md` "The loader"). Each program is a folder of its own: `symbian_add_executable` takes
   every source below a folder with a `symbian.toml`. Its work folder is `~/reborn-build/unit-clang` (`UNIT_WORK`),
   emptied only when it carries the script's mark. The script takes the Windows folders out of WSL's `PATH` first: CMake's `find_program` looks
@@ -232,8 +234,12 @@ with M8.
   for comparisons and copies (`std::array ==`, `std::string_view ==`).
 - **The processor's instructions** (since 2026-12-28): ARM, not Thumb, of ARMv6, the phones' own processors (ARM11):
   the flight's drawing took a third less of the processor (`verification.md` "Performance"). No unaligned
-  access, no floating-point unit: the SDK's graphics part of B links only programs without either (`-mcpu` and `-mfpu`
-  refused), and the unit gave only about 4 %. The M0 programs (`tools/symbian/probe/`, `gles/`, ...) stay ARMv5T in
+  access. Floating-point numbers are counted by the compilers' routines, in the simulation everywhere (the unit gave the
+  flight only about 4 %), except in the libraries only the picture is made of (`scene`, `render_modern`: `PICTURE_FLOATS`
+  of `reborn_add_library`, `:compile` in `build-gcc14.cmd`): there the processor's unit counts them (VFPv2), four to six
+  times faster in EKA2L1 for the menu's live scene. They pass numbers in the integer registers as the rest does
+  (`softfp`), so the two may call each other and OpenGL. B's SDK refuses every option of that kind in a program with
+  OpenGL, therefore the options come from a file (`cmake/symbian-picture-floats.rsp`). The M0 programs (`tools/symbian/probe/`, `gles/`, ...) stay ARMv5T in
   Thumb. The player alone links the graphics chip's libraries (`libegl`, `libglesv2`).
 - **The program** (`tests/symbian/UnitTestsSymbian.cpp`; UIDs 0xE527000A for A, 0xE527000B for B): runs every case
   of the portable tests and writes `C:\Data\reborn-unit-<gcc14|clang>.txt` and the same into `E:\Data`: a
@@ -304,13 +310,12 @@ with M8.
   (`PlayerRun.cpp`, the flown mission's controls beside it), joined by `PlayerBridge.h` as the headless program's are;
   the portable part is also in `reborn_unit_tests` on the desktop. `run-flight.sh <gcc14|clang>` there flies a mission in
   EKA2L1 and replays it on the PC, `run-menu.sh <gcc14|clang>` uses the menu there (`player.md` "Checking it"); `tools/symbian/touch/build-clang.sh` builds the fingers' test (UID 0xE5270010). `tools/symbian/player/run-player.sh
-  <gcc14|clang>` (in WSL, `REBORN_GAME_DIR`) runs it twice in EKA2L1: the screen at a held step against
+  <gcc14|clang>` (in WSL, `REBORN_GAME_DIR`) runs it three times in EKA2L1: the screen at a held step against
   `reborn-headless`'s frame of that step scaled the same way (`compare-screen.py`), and the pace (reported only:
   EKA2L1 is slower than a phone). **Verified** 2026-12-21: both builds' screens equal the PC's frame at step 400 (no
   pixel off), the tap in the corner ends them; on the E7 B's build plays at 16.0 steps a second. EKA2L1 sometimes
-  holds the flight's thread for seconds to minutes around its fourth frame (not seen on the phone), and while the PC is
-  busy with a build it can stand still for good (no processor time taken): the same run passes on a PC with nothing
-  else to do, so no build beside it.
+  holds the flight's thread for seconds to minutes around its fourth frame (not seen on the phone), and it can stand still
+  for good (no processor time taken): the window system of WSL, not the player (`architecture.md` "EKA2L1"); run it again.
 
 ## Building for Android
 
@@ -759,7 +764,8 @@ spaces, 120 columns. Names: types `PascalCase`, functions and variables `camelCa
   `abort()` writes no message box, and the system's error boxes are off, so the program ends with the assert's text
   on stderr. A new program made with `add_executable` gets it by calling `reborn_compile_options` as the others do.
 - **A `std::array` field in a packed record** at an odd place: symbian-platform's Clang refuses it (`-Wunaligned-access`); a plain C array of the same type is accepted.
-- **A block above about 4 MB on Symbian B**: symbian-platform's runtime gives `new` from mimalloc, which in EKA2L1
+- **A block above about 4 MB on Symbian B** (not in the player, whose `Heap.cpp` replaces the runtime's `new` and
+  `delete` by the linker's `--wrap`): symbian-platform's runtime gives `new` from mimalloc, which in EKA2L1
   ends the thread with `KErrNoMemory` (exit -4, no report) for a block of 6 MB or more, `std::nothrow` too, though
   the thread's heap may grow to 64 MB; a block of 4 MB failed too (`new (std::nothrow)` gave null), and a second
   set of a few such blocks ended the thread. Measured 2026-12-23 in the unit program: at its start only 12 to 15

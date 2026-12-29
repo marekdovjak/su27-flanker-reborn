@@ -142,6 +142,8 @@
     <ClInclude Include="..\..\src\render\modern\LampGlow.h" />
     <ClInclude Include="..\..\src\render\modern\PictureFade.h" />
     <ClCompile Include="..\..\src\render\modern\PictureFade.cpp" />
+    <ClInclude Include="..\..\src\render\modern\GroundCells.h" />
+    <ClCompile Include="..\..\src\render\modern\GroundCells.cpp" />
     <ClInclude Include="..\..\src\render\modern\SmoothMotion.h" />
     <ClCompile Include="..\..\src\render\modern\SmoothMotion.cpp" />
     <ClInclude Include="..\..\src\render\modern\OverlayLayout.h" />
@@ -150,22 +152,16 @@
     <ClCompile Include="..\..\src\render\modern\ModelMeshes.cpp" />
     <ClInclude Include="..\..\src\render\modern\ModernObjects.h" />
     <ClCompile Include="..\..\src\render\modern\ModernObjects.cpp" />
+    <ClInclude Include="..\..\src\render\modern\GatheredObjects.h" />
+    <ClCompile Include="..\..\src\render\modern\GatheredObjects.cpp" />
     <ClInclude Include="..\..\src\render\modern\ModernRenderer.h" />
-    <ClCompile Include="..\..\src\render\modern\ModernRenderer.cpp">
-      <ExcludedFromBuild Condition="'$(Platform)'=='Win32'">true</ExcludedFromBuild>
-    </ClCompile>
+    <ClCompile Include="..\..\src\render\modern\ModernRenderer.cpp" />
     <ClInclude Include="..\..\src\render\modern\ModernOverlay.h" />
-    <ClCompile Include="..\..\src\render\modern\ModernOverlay.cpp">
-      <ExcludedFromBuild Condition="'$(Platform)'=='Win32'">true</ExcludedFromBuild>
-    </ClCompile>
+    <ClCompile Include="..\..\src\render\modern\ModernOverlay.cpp" />
     <ClInclude Include="..\..\src\render\modern\ModernGround.h" />
-    <ClCompile Include="..\..\src\render\modern\ModernGround.cpp">
-      <ExcludedFromBuild Condition="'$(Platform)'=='Win32'">true</ExcludedFromBuild>
-    </ClCompile>
+    <ClCompile Include="..\..\src\render\modern\ModernGround.cpp" />
     <ClInclude Include="..\..\src\render\modern\ObjectPainter.h" />
-    <ClCompile Include="..\..\src\render\modern\ObjectPainter.cpp">
-      <ExcludedFromBuild Condition="'$(Platform)'=='Win32'">true</ExcludedFromBuild>
-    </ClCompile>
+    <ClCompile Include="..\..\src\render\modern\ObjectPainter.cpp" />
     <None Include="..\..\src\render\modern\CMakeLists.txt" />
   </ItemGroup>
   <ItemGroup>

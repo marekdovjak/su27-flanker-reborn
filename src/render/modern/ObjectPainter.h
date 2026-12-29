@@ -7,6 +7,7 @@
 
 #include "data/PictureTables.h"
 #include "render/gl/Gl.h"
+#include "render/modern/GatheredObjects.h"
 #include "render/modern/ModelMeshes.h"
 #include "render/modern/ModernCamera.h"
 #include "render/modern/ModernObjects.h"
@@ -26,13 +27,16 @@ public:
     static constexpr size_t kMaxBuffers = ModelMeshes::kMaxMeshes;
 
     // In the current context; false when its programs cannot be made (the driver's log in `log`).
-    bool create(const gl::Functions& functions, char* log, size_t logSize);
+    // `defines`: ModernRenderer's kSmoothAlone or none.
+    bool create(const gl::Functions& functions, char* log, size_t logSize, const char* defines = "");
     void destroy();
 
     // The fill patterns (FSIM.LBB's).
     void setTables(const data::PictureTables& tables);
-    // Every kind's model built into meshes and buffers (none: the buffers freed).
-    void setModels(const scene::ObjectModels* models);
+    // Every kind's model built into meshes and buffers (none: the buffers freed); `asNeeded`: each only once it was
+    // asked for, by makeWaiting (ModelMeshes::buildAsNeeded).
+    void setModels(const scene::ObjectModels* models, bool asNeeded = false);
+    size_t makeWaiting(size_t most);
     const ModelMeshes& meshes() const
     {
         return meshes_;
@@ -44,6 +48,31 @@ public:
         float ambient = 0.0f;
         float sunLight = 0.0f;
     };
+    // The objects that stand still drawn together (GatheredObjects.h), before setModels; off (the default): each by
+    // itself. False when it cannot be had.
+    bool setGathering(bool on, uint32_t moving = 0);
+    // Once a picture, before its passes are drawn.
+    void gather(const ModernObjects& objects, const Light& light, Look look);
+    // The same for another view of the picture (a mirror's, the radar screen's), where the draws that change are
+    // gathered too; else each is drawn by itself.
+    void gatherView(const ModernObjects& objects, const Light& light, Look look)
+    {
+        if (gathered_.moving())
+        {
+            gather(objects, light, look);
+        }
+    }
+    // On: the target's alpha becomes how much of a pixel is covered, for a picture shown over another; off (the
+    // default): whatever the last thing drawn leaves. The colours are the same.
+    void setCovering(bool on)
+    {
+        covering_ = on;
+    }
+    // Once its passes are drawn: another view's objects are none of them.
+    void gatheredDrawn()
+    {
+        gathering_ = false;
+    }
     // The draws and marks within the pass, the palette's texture bound to unit 1. With `stencil` (the target has a
     // stencil buffer) the shadows darken each pixel once, wherever their triangles overlap, and a flat part is drawn
     // over the faces of its model that stand above it; the stencil is cleared.
@@ -69,13 +98,15 @@ private:
     // drawModel's halves: its mesh's buffers and its values set, and its lists drawn.
     void useModel(const ModernObjects& objects, const ModelDraw& draw);
     void drawLists(const ModelDraw& draw);
+    void drawGathered(GatheredObjects::Part part, const std::array<float, 16>& projection);
     void drawOverCovers(const ModernObjects& objects, const ModelDraw& draw);
     void drawLamps(const ModernObjects& objects, const ModernCamera& camera, const DepthPass& pass,
                    const std::array<float, 16>& projection);
 
     const gl::Functions* gl_ = nullptr;
     gl::GLuint program_ = 0;
-    gl::GLint model_ = -1, projection_ = -1, eye_ = -1, sun_ = -1, light_ = -1, entries_ = -1, patterns_ = -1;
+    gl::GLint model_ = -1, projection_ = -1, eye_ = -1, sun_ = -1, light_ = -1, entries_ = -1, patterns_ = -1,
+              shares_ = -1;
     gl::GLint pointSize_ = -1, shadowMode_ = -1, bias_ = -1, lookUniform_ = -1, side_ = -1, part_ = -1;
     gl::GLuint markProgram_ = 0;
     gl::GLint markProjection_ = -1;
@@ -85,7 +116,15 @@ private:
     gl::GLuint trailProgram_ = 0;
     gl::GLint trailProjection_ = -1, trailPatterns_ = -1, trailLook_ = -1;
     std::array<float, 4 * data::kFillPatterns> patternValues_{};
+    std::array<float, data::kFillPatterns> patternShares_{}; // the share of a pattern's pixels drawn
     ModelMeshes meshes_;
+    GatheredObjects gathered_;
+    bool gathering_ = false; // in the picture being drawn
+    bool covering_ = false;
+    gl::GLuint gatheredProgram_ = 0;
+    gl::GLint gatheredProjection_ = -1;
+    gl::GLuint gatheredVertices_ = 0;
+    gl::GLuint gatheredIndices_ = 0;
     std::array<Buffers, kMaxBuffers> buffers_{};
     size_t bufferCount_ = 0;
     std::array<float, 4 * 2048> markVertices_{};

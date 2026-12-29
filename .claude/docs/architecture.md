@@ -449,7 +449,8 @@ x64):
   the E7 with B, 1950 with A; 4400 and 3500 on the 808. The checksums match the PC's on both phones with both.
 - **Memory**: the E7 has 257 MB of RAM, 141 MB free; the 808 525 MB, 301 MB free. The EXE's heap is 1 MB at most
   with B and 2 MB with A (their defaults); a thread made with a 64 MB heap gets it all through `User::Alloc` (68 MB
-  in blocks). A's `operator new` takes from the thread's heap; B's (mimalloc) gives 16 MB at most, in any thread.
+  in blocks). A's `operator new` takes from the thread's heap; B's (mimalloc) gives 16 MB at most, in any thread
+  (the player replaces it by the thread's heap, `build.md` "Traps").
 - **Stack**: the main thread has 64 KB with both (B has no setting for it); a new thread gets 64 KB, 256 KB or 1 MB,
   not 4 MB (`KErrTooBig`). One step of 256 bodies stayed within the 512-byte reserve the probe leaves below its own
   frame: at most 0.9 KB of stack with A, 0.7 KB with B. The simulation can
@@ -552,6 +553,19 @@ breakpoints, from the console; Carbide is not needed.
   first frames take up to half a second. Two vertex arrays of the program's memory far from each other (one on the
   stack, one a constant) hang the emulator in the first `glDrawArrays`, on the phones they draw (2026-12-28): a
   vertex's values go side by side in one array.
+- **Its OpenGL ES 2.0 against a phone's** (2026-12-28 and 29, found by the player's modern look, `player.md`): it makes no
+  mipmaps (`glGenerateMipmap` does nothing); `glGetIntegerv` does not know `GL_RENDERBUFFER_BINDING` and `GL_SAMPLES`
+  (answered in `tools/symbian/player/GlFunctions.cpp`); a framebuffer with the stencil in a renderbuffer apart is called
+  complete and then nothing is drawn into it (`run.log`: "Framebuffer not complete! Reason 36061", then errors 1286); a
+  renderbuffer keeps the storage it was given first, so its depth, given anew, tests nothing; once a framebuffer with a
+  stencil has been deleted, a later one made without a stencil ends the emulator itself ("Segmentation fault", read in its
+  crash dump: a missing stencil's address taken). So a flight that showed the radar screen's camera picture
+  (`PINPOINT.TRK`) and then another flight ends it (2026-12-29): one such flight a run there, several on a phone.
+- **Its OpenGL is drawn by the PC's processor** (`run-in-emulator.sh`; `REBORN_EMU_GL=card`: by the card): with the card busy
+  its first picture took 25 s and more. **A run whose log stops**, or an installation that never ends, is often the
+  window system of WSL and not the program: Weston died (`/mnt/wslg/stderr.log`: "terminated with signal 11"), above all
+  in the first seconds after WSL has started, and every emulator then waits for it for good (2026-12-29). Run it again;
+  several runs in a row go better while some command keeps WSL awake.
 - **Off screen it runs nothing**: with `REBORN_EMU_OFFSCREEN=1` (Qt's offscreen platform) the emulator loads the
   program's libraries but never runs its first instruction, so no report and no log line come (**verified**
   2026-12-18 with the unit tests): the runner is used with the window on the desktop.

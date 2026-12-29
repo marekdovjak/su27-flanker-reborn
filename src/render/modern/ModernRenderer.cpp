@@ -124,6 +124,8 @@ constexpr GLenum kProgramPointSize = 0x8642;
 
 // The most sides of the sun's picture kept.
 constexpr int32_t kMaxSunSide = 256;
+// The shaders of the ground and the objects without what only the flat look needs.
+constexpr const char* kSmoothAlone = "#define REBORN_SMOOTH_ALONE\n";
 
 const void* offsetPointer(size_t bytes)
 {
@@ -132,7 +134,7 @@ const void* offsetPointer(size_t bytes)
 
 } // namespace
 
-bool ModernRenderer::create(const Functions& functions, char* log, size_t logSize)
+bool ModernRenderer::create(const Functions& functions, char* log, size_t logSize, Parts parts)
 {
     destroy();
     gl_ = &functions;
@@ -150,12 +152,13 @@ bool ModernRenderer::create(const Functions& functions, char* log, size_t logSiz
     starProgram_ =
         mirrorProgram_ == 0 ? 0 : makeProgram(f, kStarVertex, kStarFragment, kStarAttributes, 2, log, logSize);
     if (backdropProgram_ == 0 || sunProgram_ == 0 || mirrorProgram_ == 0 || starProgram_ == 0 ||
-        !overlay_.create(f, log, logSize))
+        (parts != Parts::SmoothWorld && !overlay_.create(f, log, logSize, overlaySettings_)))
     {
         destroy();
         return false;
     }
-    if (!ground_.create(f, log, logSize) || !painter_.create(f, log, logSize))
+    const char* const defines = parts == Parts::All ? "" : kSmoothAlone;
+    if (!ground_.create(f, log, logSize, defines) || !painter_.create(f, log, logSize, defines))
     {
         destroy();
         return false;
@@ -222,6 +225,8 @@ void ModernRenderer::destroy()
         target = Target{};
     }
     deleteTarget(f, scaled_);
+    deleteTarget(f, screen_.target);
+    screen_ = KeptScreen{};
     if (starProgram_ != 0)
     {
         f.deleteProgram(starProgram_);
@@ -263,7 +268,7 @@ void ModernRenderer::setTables(const data::PictureTables& tables)
 
 void ModernRenderer::setObjectModels(const scene::ObjectModels* models, sim::MapFiles* map)
 {
-    painter_.setModels(models);
+    painter_.setModels(models, modelsAsNeeded_);
     objects_.setModels(models, models != nullptr ? &painter_.meshes() : nullptr, &tables_);
     objects_.setMap(map);
 }
@@ -277,18 +282,26 @@ void ModernRenderer::setSunPicture(const SunPicture& picture)
     {
         return;
     }
-    std::array<uint8_t, static_cast<size_t>(kMaxSunSide) * kMaxSunSide * 4> rgba{};
-    for (size_t i = 0; i < pixels; ++i)
-    {
-        rgba[i * 4] = picture.indices[i];
-        rgba[i * 4 + 3] = picture.drawn[i] != 0 ? 255 : 0;
-    }
     const Functions& f = *gl_;
     f.activeTexture(kTexture0);
     f.bindTexture(kTexture2d, sunTexture_);
     f.pixelStorei(kUnpackAlignment, 4);
     f.texImage2D(kTexture2d, 0, static_cast<GLint>(kRgba), picture.width, picture.height, 0, kRgba, kUnsignedByte,
-                 rgba.data());
+                 nullptr);
+    // Row by row: the whole picture is more than a thread's stack has on Symbian.
+    const size_t wide = static_cast<size_t>(picture.width);
+    std::array<uint8_t, static_cast<size_t>(kMaxSunSide) * 4> row{};
+    for (size_t i = 0; i < pixels; ++i)
+    {
+        const size_t x = i % wide;
+        row[x * 4] = picture.indices[i];
+        row[x * 4 + 3] = picture.drawn[i] != 0 ? 255 : 0;
+        if (x + 1 == wide)
+        {
+            f.texSubImage2D(kTexture2d, 0, 0, static_cast<GLint>(i / wide), picture.width, 1, kRgba, kUnsignedByte,
+                            row.data());
+        }
+    }
     sunWidth_ = picture.width;
     sunHeight_ = picture.height;
     sunHotX_ = picture.hotX;
@@ -360,6 +373,29 @@ void ModernRenderer::drawPicture(const scene::FrameSnapshot& snapshot, int64_t s
         return;
     }
     const Functions& f = *gl_;
+    // The map and the clock: no world of their own here; their kept pictures (classic flat's) under the overlay.
+    const bool flatView = snapshot.view == scene::ViewKind::Map || snapshot.view == scene::ViewKind::Clock;
+    const data::Rgb sky = flatView ? data::Rgb{} : skyColour(snapshot);
+    overlay_.setBackground(flatView ? background_ : std::span<const uint8_t>(), backgroundVersion_);
+    ModernCamera camera;
+    const bool placed = !flatView && haveTables_ && snapshot.viewDrawn &&
+                        camera.place(motion_.camera(), CameraTarget{width, height, fieldOfView_, axis_});
+    if (placed)
+    {
+        if (motion_.cameraMade())
+        {
+            camera.refine(motion_.cameraPose());
+        }
+        report_.placed = true;
+        takeFade(snapshot, camera);
+    }
+    if (apartFirst_ && overlayReady())
+    {
+        startMirrors();
+        objects_.setLook(look_);
+        ScreenScene screen(*this, snapshot, width, height);
+        overlay_.prepare(*overlayList_, *overlayData_, snapshot.palette, width, height, &screen);
+    }
     f.viewport(0, 0, width, height);
     f.disable(kScissorTest);
     f.disable(kDepthTest);
@@ -367,33 +403,16 @@ void ModernRenderer::drawPicture(const scene::FrameSnapshot& snapshot, int64_t s
     f.disable(kBlend);
     f.colorMask(kTrue, kTrue, kTrue, kTrue);
     f.depthMask(kTrue);
-    // The map and the clock: no world of their own here; their kept pictures (classic flat's) under the overlay.
-    const bool flatView = snapshot.view == scene::ViewKind::Map || snapshot.view == scene::ViewKind::Clock;
-    const data::Rgb sky = flatView ? data::Rgb{} : skyColour(snapshot);
-    overlay_.setBackground(flatView ? background_ : std::span<const uint8_t>(), backgroundVersion_);
     f.clearColor(static_cast<GLfloat>(sky.r) / 255.0f, static_cast<GLfloat>(sky.g) / 255.0f,
                  static_cast<GLfloat>(sky.b) / 255.0f, 1.0f);
     clearDepth(f, 1.0f);
     f.clear(kColorBufferBit | kDepthBufferBit);
 
-    ModernCamera camera;
-    if (flatView)
-    {
-        drawOverlay(nullptr, snapshot, width, height);
-        return;
-    }
-    if (!haveTables_ || !snapshot.viewDrawn ||
-        !camera.place(motion_.camera(), CameraTarget{width, height, fieldOfView_, axis_}))
+    if (!placed)
     {
         drawOverlay(nullptr, snapshot, width, height); // the overlay without a world (its HUD where the list has it)
         return;
     }
-    if (motion_.cameraMade())
-    {
-        camera.refine(motion_.cameraPose());
-    }
-    report_.placed = true;
-    takeFade(snapshot, camera);
 
     if (renderScale_ < 100)
     {
@@ -511,10 +530,14 @@ void ModernRenderer::drawWorld(const ModernCamera& camera, const scene::FrameSna
     };
 
     // The objects of the picture, and the palette they are shaded through.
+    if (painter_.makeWaiting(1) != 0 && painter_.meshes().waiting() == 0)
+    {
+        objects_.forgetCells();
+    }
     objects_.setLook(look_);
     objects_.build(snapshot, camera, &motion_);
-    lap(report_.objectsUs);
     report_.objects = objects_.report();
+    report_.modelsWaiting = painter_.meshes().waiting();
     const bool objects = !objects_.empty();
     if (objects)
     {
@@ -523,11 +546,16 @@ void ModernRenderer::drawWorld(const ModernCamera& camera, const scene::FrameSna
     const sim::TimeOfDayState& day = motion_.report().smoothed ? motion_.timeOfDay() : snapshot.timeOfDay;
     const ObjectPainter::Light light{static_cast<float>(day.ambient), static_cast<float>(day.sunLight)};
 
+    if (objects)
+    {
+        painter_.gather(objects_, light, look_);
+    }
+    lap(report_.objectsUs);
     // The 3D world's depth passes, the farthest first, each with its own cleared depth: the ground, then the
     // objects.
     ground_.prepare(camera, motion_.camera(), snapshot, completeGround_);
     lap(report_.groundUs);
-    report_.depthPasses = depthPasses(kNear, kFar, depthBits, report_.passes);
+    report_.depthPasses = depthPasses(near_, far_, depthBits, report_.passes);
     for (size_t i = 0; i < report_.depthPasses; ++i)
     {
         f.clear(kDepthBufferBit);
@@ -535,8 +563,10 @@ void ModernRenderer::drawWorld(const ModernCamera& camera, const scene::FrameSna
         if (objects)
         {
             painter_.draw(objects_, camera, report_.passes[i], look_, light, paletteTexture_, stencilBits > 0);
+            report_.objectDraws += painter_.drawn();
         }
     }
+    painter_.gatheredDrawn();
     f.disable(kDepthTest);
     f.disable(kBlend);
     report_.ground = ground_.report();
@@ -546,6 +576,8 @@ void ModernRenderer::drawWorld(const ModernCamera& camera, const scene::FrameSna
 void ModernRenderer::startMirrors()
 {
     mirrorsDrawn_ = {};
+    screen_.shown = false;
+    ++mirrorPicture_;
     // The mirrors' pictures sampled as the picture they are shown in (the window's antialiasing; one sample in a
     // capture), cut to what the driver has.
     samples_ = 0;
@@ -589,6 +621,13 @@ bool ModernRenderer::drawMirror(const scene::FrameSnapshot& snapshot, size_t ind
             f.bindTexture(kTexture2d, 0);
         }
     }
+    else if (mirrorsInTurn_ && mirrorPicture_ % scene::kCockpitMirrors != index &&
+             mirrorPicture_ - mirrorAt_[index] <= scene::kCockpitMirrors)
+    {
+        mirrorsDrawn_[index] = true; // another's turn, and this one was drawn a moment ago
+        return true;
+    }
+    mirrorAt_[index] = mirrorPicture_;
     f.bindFramebuffer(kFramebuffer, target.framebuffer);
     drawMirrorWorld(snapshot, index, target);
     resolveTarget(f, target);
@@ -653,6 +692,10 @@ void ModernRenderer::drawMirrorWorld(const scene::FrameSnapshot& snapshot, size_
     const sim::TimeOfDayState& day = motion_.report().smoothed ? motion_.timeOfDay() : snapshot.timeOfDay;
     const ObjectPainter::Light light{static_cast<float>(day.ambient), static_cast<float>(day.sunLight)};
     ground_.prepare(camera, view, snapshot, completeGround_);
+    if (objects)
+    {
+        painter_.gatherView(objects_, light, look_);
+    }
     std::array<DepthPass, 4> passes{};
     const size_t count = depthPasses(kNear, kFar, target.depthBits, passes);
     f.enable(kDepthTest);
@@ -666,6 +709,7 @@ void ModernRenderer::drawMirrorWorld(const scene::FrameSnapshot& snapshot, size_
             painter_.draw(objects_, camera, passes[i], look_, light, paletteTexture_, target.stencilBits > 0);
         }
     }
+    painter_.gatheredDrawn();
     f.disable(kDepthTest);
     f.disable(kBlend);
 }
@@ -733,14 +777,22 @@ void ModernRenderer::showMirror(const scene::FrameSnapshot& snapshot, const scen
     }
 }
 
+bool ModernRenderer::overlayReady() const
+{
+    return overlayList_ != nullptr && overlayData_ != nullptr && overlayData_->loaded;
+}
+
 void ModernRenderer::drawOverlay(const ModernCamera* camera, const scene::FrameSnapshot& snapshot, int32_t width,
                                  int32_t height)
 {
-    if (overlayList_ == nullptr || overlayData_ == nullptr || !overlayData_->loaded)
+    if (!overlayReady())
     {
         return;
     }
-    startMirrors();
+    if (!apartFirst_)
+    {
+        startMirrors();
+    }
     // The HUD anchored where its aircraft's nose is projected, its attitude the step's moved by the aircraft's turn
     // to the picture's moment (none with the smooth motion off).
     const scene::HudRecord& hud = overlayList_->hud();
@@ -776,9 +828,22 @@ void ModernRenderer::drawOverlay(const ModernCamera* camera, const scene::FrameS
                   width, height, &screen);
 }
 
-// The radar screen's camera picture: the ground through the screen's own camera into its box on the target, at this
-// renderer's own detail (render-modern.md "The radar screen"). The depth is cleared for it and the viewport, the depth
-// test and the scissor are put back, so the overlay goes on where it left off.
+ModernRenderer::ScreenBox ModernRenderer::screenBox(int32_t width, int32_t height)
+{
+    // The overlay's own mapping.
+    const OverlayMapping mapping = overlayMapping(width, height);
+    const auto x = [&](int32_t at) { return static_cast<int32_t>(mapping.x(static_cast<float>(at)) + 0.5f); };
+    const auto y = [&](int32_t at) { return static_cast<int32_t>(mapping.y(static_cast<float>(at)) + 0.5f); };
+    ScreenBox box;
+    box.left = x(scene::kRadarScreenX - scene::kRadarScreenHalfX);
+    box.top = y(scene::kRadarScreenY - scene::kRadarScreenHalfY);
+    box.width = x(scene::kRadarScreenX + scene::kRadarScreenHalfX + 1) - box.left;
+    box.height = y(scene::kRadarScreenY + scene::kRadarScreenHalfY + 1) - box.top;
+    return box;
+}
+
+// The radar screen's camera picture where the overlay's marker stands (render-modern.md "The radar screen"): the kept
+// one, or drawn straight into its box on the target; the overlay goes on where it left off.
 void ModernRenderer::ScreenScene::drawScene()
 {
     ModernRenderer& r = owner_;
@@ -786,67 +851,110 @@ void ModernRenderer::ScreenScene::drawScene()
     {
         return;
     }
-    const gl::Functions& f = *r.gl_;
-    // The screen's box on the target (the overlay's own mapping), as whole pixels.
-    const OverlayMapping mapping = overlayMapping(width_, height_);
-    const int32_t left =
-        static_cast<int32_t>(mapping.x(static_cast<float>(scene::kRadarScreenX - scene::kRadarScreenHalfX)) + 0.5f);
-    const int32_t right =
-        static_cast<int32_t>(mapping.x(static_cast<float>(scene::kRadarScreenX + scene::kRadarScreenHalfX + 1)) + 0.5f);
-    const int32_t top =
-        static_cast<int32_t>(mapping.y(static_cast<float>(scene::kRadarScreenY - scene::kRadarScreenHalfY)) + 0.5f);
-    const int32_t bottom =
-        static_cast<int32_t>(mapping.y(static_cast<float>(scene::kRadarScreenY + scene::kRadarScreenHalfY + 1)) + 0.5f);
-    const int32_t boxWidth = right - left;
-    const int32_t boxHeight = bottom - top;
-    if (boxWidth <= 0 || boxHeight <= 0)
+    const ScreenBox box = screenBox(width_, height_);
+    if (r.screen_.shown)
+    {
+        r.overlay_.show(r.screen_.target.texture, box.left, box.top, box.width, box.height);
+        return;
+    }
+    r.drawScreenWorld(snapshot_, box.left, height_ - box.top - box.height, box.width, box.height, r.depthBits_);
+    r.gl_->viewport(0, 0, width_, height_);
+}
+
+void ModernRenderer::keepScreen(const scene::FrameSnapshot& snapshot, int32_t width, int32_t height)
+{
+    const ScreenBox box = screenBox(width, height);
+    if (gl_ == nullptr || !snapshot.screenDrawn || screen_.shown || samples_ > 0 || box.width <= 0 || box.height <= 0)
     {
         return;
     }
+    // The screen's camera moves with the steps of the simulation: between them the picture is the same.
+    KeptScreen& kept = screen_;
+    const core::fixed::Vector3i& at = snapshot.screenCamera.pose.position;
+    const bool sized = kept.target.width == box.width && kept.target.height == box.height;
+    const int32_t age = snapshot.timeSteps - kept.step;
+    const bool same =
+        age == 0 && kept.at.x == at.x && kept.at.y == at.y && kept.at.z == at.z && kept.palette == snapshot.palette;
+    if (kept.drawn && sized && (same || (age >= 0 && age < screenSteps_ && screenSteps_ > 1)))
+    {
+        kept.shown = true;
+        return;
+    }
+    kept.drawn = false;
+    const Functions& f = *gl_;
+    GLint framebuffer = 0;
+    f.getIntegerv(kFramebufferBinding, &framebuffer);
+    if (!sized && !makeTarget(f, kept.target, box.width, box.height, 0, true))
+    {
+        kept.target = Target{};
+        f.bindFramebuffer(kFramebuffer, static_cast<GLuint>(framebuffer));
+        return;
+    }
+    f.bindFramebuffer(kFramebuffer, kept.target.framebuffer);
+    f.disable(kScissorTest);
+    f.disable(kBlend);
+    f.clearColor(0.0f, 0.0f, 0.0f, 0.0f);
+    f.clear(kColorBufferBit);
+    drawScreenWorld(snapshot, 0, 0, box.width, box.height, kept.target.depthBits);
+    f.depthMask(kFalse);
+    f.bindFramebuffer(kFramebuffer, static_cast<GLuint>(framebuffer));
+    f.viewport(0, 0, width, height);
+    kept.drawn = kept.shown = true;
+    kept.step = snapshot.timeSteps;
+    kept.at = at;
+    kept.palette = snapshot.palette;
+}
+
+// The ground and the objects through the screen's own camera, at this renderer's own detail. The depth is cleared for
+// it, the depth test and the scissor are off after it.
+void ModernRenderer::drawScreenWorld(const scene::FrameSnapshot& snapshot, int32_t left, int32_t bottom, int32_t width,
+                                     int32_t height, int32_t depthBits)
+{
     ModernCamera camera;
-    if (!camera.place(snapshot_.screenCamera, CameraTarget{boxWidth, boxHeight, kFieldOfViewOriginal}))
+    if (width <= 0 || height <= 0 ||
+        !camera.place(snapshot.screenCamera, CameraTarget{width, height, kFieldOfViewOriginal}))
     {
         return;
     }
-    // Its own viewport and scissor over the box, its own depth.
-    f.viewport(left, height_ - bottom, boxWidth, boxHeight);
+    const Functions& f = *gl_;
+    f.viewport(left, bottom, width, height);
     f.enable(kScissorTest);
-    f.scissor(left, height_ - bottom, boxWidth, boxHeight);
+    f.scissor(left, bottom, width, height);
     f.enable(kDepthTest);
     f.depthFunc(kLequal);
-    r.ground_.setFade(Fade{});
-    r.ground_.setScreenLook(snapshot_.screenScope ? &r.tables_.scopeGroundStyles : &r.tables_.tvGroundStyles);
-    r.ground_.prepare(camera, snapshot_.screenCamera, snapshot_, true);
+    ground_.setFade(Fade{});
+    ground_.setScreenLook(snapshot.screenScope ? &tables_.scopeGroundStyles : &tables_.tvGroundStyles);
+    ground_.prepare(camera, snapshot.screenCamera, snapshot, true);
     // The cells' objects, which the original's terrain draws in its tree: through the screen's tables and light.
-    r.objects_.setScreen(&r.screenScene_);
-    r.objects_.build(snapshot_, camera);
-    r.objects_.setScreen(nullptr);
-    const bool objects = !r.objects_.draws().empty() || !r.objects_.marks().empty();
-    if (objects)
-    {
-        r.setPalette(snapshot_.palette);
-    }
+    objects_.setScreen(&screenScene_);
+    objects_.build(snapshot, camera);
+    objects_.setScreen(nullptr);
+    const bool objects = !objects_.draws().empty() || !objects_.marks().empty();
     const ObjectPainter::Light light{static_cast<float>(scene::kScreenAmbient),
                                      static_cast<float>(scene::kScreenSunLight)};
+    if (objects)
+    {
+        setPalette(snapshot.palette);
+        painter_.gatherView(objects_, light, look_);
+    }
     // The depth in the view's passes (the screen's camera looks at the ground from far: one pass would leave an
     // object on it behind the ground).
     std::array<DepthPass, 4> passes{};
-    const size_t count = depthPasses(kNear, kFar, r.depthBits_, passes);
+    const size_t count = depthPasses(kNear, kFar, depthBits, passes);
     for (size_t i = 0; i < count; ++i)
     {
         f.clear(kDepthBufferBit);
-        r.ground_.draw(camera, snapshot_, passes[i]);
+        ground_.draw(camera, snapshot, passes[i]);
         if (objects)
         {
-            r.painter_.draw(r.objects_, camera, passes[i], r.look_, light, r.paletteTexture_, false);
+            painter_.draw(objects_, camera, passes[i], look_, light, paletteTexture_, false);
         }
     }
-    r.ground_.setScreenLook(nullptr);
-    r.ground_.setFade(r.fade_, r.pictureUs_); // the mirrors' again
-    // Back to the overlay's own state.
+    painter_.gatheredDrawn();
+    ground_.setScreenLook(nullptr);
+    ground_.setFade(fade_, pictureUs_); // the view's again
     f.disable(kDepthTest);
     f.disable(kScissorTest);
-    f.viewport(0, 0, width_, height_);
 }
 
 void ModernRenderer::drawBackdrop(const ModernCamera& camera, const scene::ViewCamera& view,

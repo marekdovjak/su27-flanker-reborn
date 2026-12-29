@@ -21,8 +21,9 @@ namespace reborn::scene
 {
 
 // What a vertex of the ground is part of.
-enum class GroundKind : uint8_t
+enum class GroundKind : int8_t
 {
+    FilledPolygon = -1, // a polygon of the style that is filled also when the camera leaves the fills out
     Polygon = 0,     // a tile's polygon, at sea level
     StyleOneDot = 1, // a style 1 polygon's corner (its first half) drawn as a dot at night (the camera's flag 0x10)
     Point = 2,       // a points item's point (the camera's flag 8)

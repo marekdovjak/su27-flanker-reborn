@@ -309,6 +309,39 @@ TEST_CASE("settings pages: the game")
     CHECK(p.pages.settings().callsignName().empty());
 }
 
+TEST_CASE("settings pages: a device whose small graphics chip draws the modern picture alone")
+{
+    const ui::Area area{640, 360, 1.0f};
+    Pages p(area, true);
+    p.facts = {false, true, false, false, false, false, false, false, false};
+    p.facts.smallChip = true;
+    p.send({});
+    const auto has = [&p](std::string_view name)
+    {
+        ui::Box box;
+        return p.ui.find(name, box);
+    };
+    CHECK_FALSE(has("renderer"));
+    CHECK_FALSE(has("level"));
+    CHECK(has("mirrors"));
+    p.tap("tab-graphics");
+    for (const std::string_view name :
+         {"ground-distance", "object-distance", "detail", "render-scale", "night-lights", "detail-fade"})
+    {
+        CAPTURE(name);
+        ui::Box box;
+        REQUIRE(p.ui.find(name, box));
+        CHECK(box.right() <= p.ui.width());
+        CHECK(box.bottom() <= p.ui.height());
+    }
+    CHECK_FALSE(has("antialiasing"));
+    CHECK_FALSE(has("frame-limit"));
+    CHECK(p.tap("ground-distance", 0.1f) == "ground-distance,");
+    CHECK(p.pages.settings().groundDistance == 1);
+    CHECK(p.tap("defaults") == "ground-distance,object-distance,detail,render-scale,night-lights,detail-fade,");
+    CHECK(p.pages.settings().groundDistance == data::ProgramSettings{}.groundDistance);
+}
+
 TEST_CASE("settings pages: a device with classic flat alone, no sound and no other players")
 {
     for (const ui::Area& area : {ui::Area{1280, 720, 1.0f}, ui::Area{640, 360, 1.0f}})

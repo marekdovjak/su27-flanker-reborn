@@ -3,19 +3,20 @@
 ## Overview
 
 A small Symbian program (M8 of `.claude/plans/roadmap-plan.md`): it begins with the game's menu ("The menu"), plays a
-recording or flies a mission chosen there and comes back to it. The flight runs at the original's pace with classic
-flat's picture, landscape, on a 640 x 360 phone; the pilot flies by the fingers and by the E7's keyboard ("Flying"). A
+recording or flies a mission chosen there and comes back to it. The flight runs at the original's pace in the modern
+look, drawn by the phone's graphics chip ("The modern look"), or in classic flat, drawn by the processor, landscape, on a
+640 x 360 phone; the pilot flies by the fingers and by the E7's keyboard ("Flying"). A
 text file on the card may name a flight that begins at once instead of the menu ("What it plays"). No sound, no
 mission editor, no network game. Built with compilers A and B (`build.md` "Building for Symbian"),
-checked in EKA2L1 (below); on the phones the menu's start and flights without a hand on them (2026-12-28: the E7, the
-808, the X7), the rest by hand (Marek).
+checked in EKA2L1 (below); on the phones the menu's start and classic flat's flights without a hand on them (2026-12-28:
+the E7, the 808, the X7), the rest by hand (Marek); the modern look's flight on no phone yet.
 
 ## Scope
 
 Owns: the player's program (`tools/symbian/player/`), the Symbian code it shares with the headless program and the
 window test (`tools/symbian/shared/`), the player's file, its log, its check in the emulator. Does not own: the
-flight it runs (`sim.md` "A flight in a window", "The time loop"), the picture it draws (`render-classic.md` "A
-flight's pictures"; its size: "The small picture" there), the touch controls themselves (`touch.md`: their
+flight it runs (`sim.md` "A flight in a window", "The time loop"), the picture it draws (`render-modern.md`;
+`render-classic.md` "A flight's pictures", its size: "The small picture" there), the touch controls themselves (`touch.md`: their
 layout for a small phone, what each finger does), the menu's pages (`menu.md`), their elements and drawing (`ui.md`),
 the keys' effects (`sim.md` "The keys"), the builds (`build.md`),
 the window server's ways and the budgets (`architecture.md` "A window with EGL and OpenGL ES 2.0", "The budgets"), the M8 game
@@ -23,17 +24,22 @@ the window server's ways and the budgets (`architecture.md` "A window with EGL a
 
 ## Key Files
 
-- `tools/symbian/player/PlayerSymbian.cpp` — the Symbian part: the window, the two threads, the picture shown, the
+- `tools/symbian/player/PlayerSymbian.cpp` — the Symbian part: the window, the threads, the picture shown, the
   player's file, the log; the window's fingers and keys put into the flight's queue.
 - `tools/symbian/player/ScreenGl.h`/`.cpp` — the picture and the controls, or the menu's page, shown by the graphics chip
   (EGL, OpenGL ES 2.0).
+- `tools/symbian/player/ModernFlight.h`/`.cpp` — a flight's picture in the modern look: the modern renderer and the
+  controls given to the graphics chip, the phones' settings, what a picture took.
 - `tools/symbian/player/PlayerMenu.cpp` — the menu: its input, the files found and read, the flights from it.
 - `tools/symbian/player/PlayerFlight.h` — a flight as the menu asks for it, and what it leaves for the pages after it.
 - `tools/symbian/player/ModelBook.h`/`.cpp` — the encyclopedia's files read and its model drawn by classic flat.
+- `tools/symbian/player/LiveScene.h`/`.cpp` — the live scene behind the menu's pages: loaded, stepped, drawn by the
+  modern renderer.
+- `tools/symbian/player/Heap.cpp` — compiler B's `new` and `delete` taken from the thread's own heap.
 - `tools/symbian/player/PagePainter.cpp` — a page drawn by `render/ui`; `tools/symbian/player/GlFunctions.cpp` — the
   OpenGL functions given to the GL layer (`render-gl.md` "The loader").
 - `tools/symbian/player/PlayerRun.cpp` — the portable part: the line read, the flight run and paced, each picture
-  handed over (classic flat's small one).
+  handed over (the modern look's asked for, classic flat's small one shown).
 - `tools/symbian/player/PlayerBridge.h` — between the two parts, built-in types only.
 - `tools/symbian/player/PlayerControls.h`/`.cpp` — the controls of a mission flown or a recording watched: the fingers and keys taken, given to the
   flight before each frame.
@@ -60,8 +66,8 @@ the window server's ways and the budgets (`architecture.md` "A window with EGL a
 
 The first line of `E:\Data\Su27FlankerReborn\player.txt` that is not empty (`#` starts a comment), the file next to the
 game folder `Game\` (`architecture.md` "Data"), says what the program begins with. **Without the file, or without a line
-in it: the menu.** A line that begins with `-menu` is the menu too, with a word for the checks: `-trace <file>`, the
-trace of the first mission flown. The program started with `-menu` on its command line (`coda.py ... run
+in it: the menu.** A line that begins with `-menu` is the menu too, with words for the checks: `-trace <file>`, the
+trace of the first mission flown, and `-renderer classic`, the menu's flights in classic flat. The program started with `-menu` on its command line (`coda.py ... run
 reborn_player_clang.exe -menu`) shows the menu whatever the file says. When the menu cannot be shown (no OpenGL ES 2.0,
 no memory) the first track of `Game\MISSION\` by name is played (on the CD `AEROS_D.TRK`).
 
@@ -69,12 +75,14 @@ Any other line is a flight that begins at once and ends the program with it. It 
 `--play <name>`, or a flight's command line as the headless program takes it (`sim.md` "A flight run headless":
 `--play AIR1.TRK`, `--mission T_FREEF.MIS --controls-from <trace>`, `--steps`, `--seed`, ...; the game folder `Game\`
 unless `--game` names another; no `--pictures`). A `--mission` without `--controls-from`, `--keys`, `--joystick` and
-`--pacing steps` is flown by hand, and needs no `--steps`: the pilot ends it; everything else is only shown. Three words of the player's own:
+`--pacing steps` is flown by hand, and needs no `--steps`: the pilot ends it; everything else is only shown. Four words of the player's own:
 
 | Word | What it does |
 |---|---|
 | `--pacing original` | the default: the frames paced as the original paces its pictures (`sim.md` "The time loop": `FrameClock::pace` and `present`, at most 32 a second), the drawn poses predicted as the original predicts them for older files |
 | `--pacing steps` | a picture after each step at the step's moment (16 a second), the drawn poses not predicted: each picture the one the headless program and the reference frames draw at that step (for checking the picture) |
+| `--renderer modern` | the default: the modern look, by the graphics chip, with the settings of `User\reborn.ini` over the phones' own ("The modern look") |
+| `--renderer classic` | classic flat, by the processor |
 | `--hold <step>` | the first picture of that step or later stays on the screen, the flight stops there (`player.held=yes` in the log) |
 
 A track played to its end starts again (`player.again=`); with `--hold` it stays at its last picture. A flown mission
@@ -88,7 +96,7 @@ with `.head`. The head before the steps is the whole trace (`cat live.trace.head
 ## The menu
 
 The desktop's own menu (`menu.md`), its library and its pages for a phone, without what a phone has not here: no
-mission editor, no network game, no SHARE, no live background, and no search on a phone without a keyboard (the program
+mission editor, no network game, no SHARE, and no search on a phone without a keyboard (the program
 has none of its own to show). `player.keyboard=` in the log is what the phone says of itself: the E7 says nothing of its
 keyboard (error -5) and is known by its machine number (`HAL::EMachineUid`, `0x2002BF96`, read from the phone
 2026-12-28).
@@ -115,13 +123,52 @@ keyboard (error -5) and is known by its machine number (`HAL::EMachineUid`, `0x2
 - **A flight recorded** goes to `User\tracks\<mission>-<n>.TRK` as it is written, the way a trace does, and is offered on
   the page after the flight and in the recordings. A flight that writes a trace is not recorded.
 - **The encyclopedia** (`encyclopedia.md`): its files (the models, `TECH.DAT`, the names in `SU27.EXE`) lie in the
-  flight's memory while its page is open and are freed when it is left, so nothing else is read meanwhile. The modern
-  renderer is not on Symbian, so `ModelBook` draws the model by classic flat (`WorldView::objectsAlone`: the object over
+  flight's memory while its page is open and are freed when it is left, so nothing else is read meanwhile. `ModelBook`
+  draws the model by classic flat (`WorldView::objectsAlone`: the object over
   nothing, no sky, no ground) with noon's colours and a light from the viewer's upper left, at the finest level of detail.
   Its size is measured once from three looks far away: the kind's own radius in the game is what hits are looked for in,
   and a model may be many times larger or smaller. The picture is drawn again only when it is turned, and lies between the page's
   two layers (`PagePicture`), as on the desktop.
 - **The end**: QUIT, the red key, or the program sent to the background.
+
+### The live background
+
+The same scene as on the other platforms (Marek, 2026-12-28; `menu.md` "The live background": the aircraft on its
+runway at the device's time of day, live, by the modern renderer), its mission and camera from the same source
+(`scene/MenuScene`). What differs is where it runs and how much of it a phone draws:
+
+- **Loaded in a thread of its own** (`EPriorityLess`, its own heap and files) beside the menu, begun once the first page is
+  shown. The thread stays, asleep, with the scene's memory, until the scene ends: before every flight, which so has the
+  phone's memory for itself, and at the menu's end. After a flight it is loaded again.
+- **Stepped in the menu's thread, drawn in the window's** into a texture of its own with a depth buffer (24 bits where the
+  chip has them: with 16 the world takes twice as many passes). Every page is drawn over that texture, so a page that
+  follows the fingers costs no drawing of the scene; while they move it, the scene rests. The menu's thread waits while a
+  page is drawn, so the two never use the scene at once. The blocks of the map are read while it is drawn: what
+  `SymbianIo` allocates comes from the heap of the thread that opened it, whichever thread asks.
+- **The renderer** is made without its overlay and with the smooth look's shaders alone
+  (`ModernRenderer::Parts::SmoothWorld`, `render-modern.md`): the 808's chip refuses the program of the cockpit's pictures
+  ("Too many texture accesses"), the X7's has no memory for it (2026-12-28). The models are built one a picture, when they
+  are first seen (`setModelsAsNeeded`), the ground within a budget of its own; the distances are shorter than any level of
+  the page GRAPHICS (`LiveScene.cpp`'s constants).
+- **Fast enough by three things**, each measured on the 808 (2026-12-28; 153 to 176 ms a picture without them, about 20
+  with them, 14.5 pictures a second of the simulation's 16): the map's objects gathered into one draw
+  (`render-modern.md` "The objects gathered"; the driver takes about 0.1 ms a draw, however small, and there were 837),
+  the scene's own nearest and farthest distance (`kMenuSceneNearest`, one pass of the depth instead of two to four), and
+  the texture above. The pixels cost next to nothing there: a picture of 80 x 45 took as long.
+- **Trap: a vertex shader that stops the 808's chip for good.** The ground's shader compiled and linked, but its first draw,
+  of six indices, never ends when it reads the fourth number of `normalStyle` too (2026-12-28; why is not known). So the
+  shader leaves it, and what a style means for the drawing is in the kind (`GroundKind::FilledPolygon`). After such a stop
+  CODA still answers; with the program ended by its id the chip came back by itself within two to ten minutes, twice.
+- **What it draws with**: the sky's bands, the ground, the models, the gathered objects; at night the stars and the
+  airfield's lamps too. The sun, the marks and the smoke's and trails' program are made and linked but draw nothing in it
+  (counted on the desktop for this scene at 23:38 and 13:00, 2026-12-29; the 808 ran it at both times without an error).
+- **It comes in** over the calm picture as elsewhere, once the ground near the aircraft and the models are made.
+- **Off** with `menu-background = calm`; for the rest of the run after an error or when a picture takes too long on
+  average; and until the file is deleted when `User\live-scene.txt` says that two tries did not come to their end (a
+  graphics driver may stop the whole phone: the file is written before the scene's first picture and deleted once it has
+  been seen and measured, or was left in order).
+- **The log**: `player.scene_loaded=` (ms), `player.scene_seen=` (ms after, its parts), `player.scene_pictures=` (the
+  window's thread's time a picture and what of it went where), `player.scene=off:` and why.
 
 ## Flying
 
@@ -159,7 +206,8 @@ gives (its `EEventKey`), which on the E7 depends on Fn, and is let go by its sca
 
 ### The controls' picture
 
-The programs are built without the processor's floating-point unit, so `TouchLayer` draws `TouchControls::shapes` in
+In the modern look the graphics chip draws the controls, by `render/touch` as on the other platforms. With classic flat's
+picture the processor draws them, for its picture may have to be shown without the chip: the programs are built without the processor's floating-point unit, so `TouchLayer` draws `TouchControls::shapes` in
 whole numbers by the rule of `render/touch`'s shader into a layer of 640 x 360 (colours multiplied by their alpha). The
 layer is kept in tiles of 40 x 40: only the tiles of shapes that changed are drawn again (`takeDrawn` names them), and only
 those are given to the graphics chip, which lays the whole layer over the picture. Without the chip the tiles with
@@ -168,16 +216,21 @@ point).
 
 ## How it runs
 
-- **Two threads.** The flight's thread (256 KB of stack, a heap of up to 64 MB, as the headless program's:
+- **Its threads.** The program's main thread makes the window's thread and waits for it: a main thread's stack is small,
+  and making the modern renderer takes more. In what follows "the main thread" is the window's.
+- **The flight and the window.** The flight's thread (256 KB of stack, a heap of up to 64 MB, as the headless program's:
   `architecture.md` "The budgets") runs `sim`'s `FlightRun` frame by frame by the wall clock (the fast counter) with
-  `render/classic`'s `FlightPictures` drawing every picture, and puts each picture (8-bit, its
-  palette, its step) into the shared slot under a mutex, completing the main thread's request. The main thread owns the
+  `render/classic`'s `FlightPictures`, which in classic flat draws every picture and else only makes what is to be drawn. It
+  puts each picture (8-bit, its palette, its step; in the modern look only the request for one, "The modern look") into the
+  shared slot under a mutex, completing the main thread's request. The main thread owns the
   window and waits for the window server's events, the next picture and the flight thread's end at once; a picture
   is drawn from the slot as soon as it comes, the latest one only. The main thread runs a little above the flight's
-  (`EPriorityMore`): its work is short, and a picture ready is shown at once. Its stack is 64 KB: what draws a page
-  there (`render/ui`, the letters of `ui`, this program's own part) keeps no large array on it (the emulator does not
-  notice, `architecture.md` "EKA2L1").
-- **The picture**: classic flat draws it by the processor at the screen's 360 rows, 480 x 360 (`render-classic.md` "The
+  (`EPriorityMore`): its work is short, and a picture ready is shown at once. Its stack is 192 KB: what draws there
+  (`render/ui`, the letters of `ui`, `render/modern`) keeps no large array on it (the emulator does not notice an
+  overflow, `architecture.md` "EKA2L1").
+- **Memory**: `new` takes from the calling thread's heap, with compiler B by this program's own `Heap.cpp` (`build.md`
+  "Traps").
+- **Classic flat's picture**: the processor draws it at the screen's 360 rows, 480 x 360 (`render-classic.md` "The
   small picture"), and it is given to the graphics chip as a texture of indices (`ScreenGl`). The chip looks the
   colours up in the palette's texture, puts the picture in the middle pixel for pixel, black bars beside, lays the
   controls over it and turns both. So a picture is copied twice, into the shared slot and into the chip's texture. The
@@ -216,25 +269,107 @@ point).
   texts), `player.encyclopedia_read=` (ms); after each flight `player.flight_end=` with the heap's size and what of it is in use; at the
   program's end `player.thread=`, `player.exit=` (why), `player.end=ok`.
 
+## The modern look
+
+What draws what, on every phone:
+
+| The graphics chip (OpenGL ES 2.0) | The processor |
+|---|---|
+| the sky, the ground, the objects, the lights, the smoke: `render/modern` | which of them, where and how fine: the snapshot, the lists, the matrices |
+| the cockpit's pictures, the instruments, the HUD, the lamps, the status line | the numbers and lines they show (the 2D list) |
+| the touch controls: `render/touch` | the small objects' corners, put together into one draw (`render-modern.md` "The objects gathered") |
+| the scaling and the turning into the window | the map's picture (F10), as on every platform (classic flat's), once when it changes; the chip shows it |
+
+- **Two threads, nothing copied.** The flight's thread steps the simulation and makes the snapshot, the 2D list and the
+  controls' shapes; then it asks for the picture (`Screen::flight`) and waits. The window's thread, the only one that
+  speaks to the chip, gives it the orders of `ModernFlight::draw`, lets the flight's go on and only then shows the picture
+  (`eglSwapBuffers`), so the simulation works while the chip draws. The renderer's own memory is of the window's thread's
+  heap; `Screen::flightDrawn` gives it back before the flight's memory goes.
+- **The picture** is drawn into the texture the menu's live scene has (with its depth buffer) at 640 x 360 and shown
+  turned as a menu's page; `render-scale` makes the world inside it smaller, the cockpit and the controls stay sharp.
+- **For a small chip**: the shaders of the smooth look alone (`ModernRenderer::Parts::Smooth`), the overlay's small
+  settings (`render-modern.md` "On a small graphics chip": neighbours in one draw, the smoothing apart), the
+  small draws gathered, the models built as they are first seen, the ground in cells, whatever has a picture of its own
+  drawn before the frame, the mirrors in turn (one a picture), the camera's picture on the radar's screen every second
+  step (`render-modern.md` "The objects gathered", "The ground in cells", "Before the picture itself"). Why each:
+  "What the 808's driver wants".
+- **The settings** (`phoneSettings`, then `User\reborn.ini`; the menu's page GRAPHICS): the reach of the ground and of the
+  objects, the detail, the world's sharpness, the night's lights, the soft detail. The edges are never smoothed (Marek,
+  2026-12-28), and the page has no choice for it.
+- **The start**: the flight stands, its clock too, while the first pictures are drawn unseen, until every model in reach and
+  the ground near the camera are made, at most a few seconds (`player.made=`); the rest of the ground comes within a budget a
+  picture.
+- **`--pacing steps`** makes everything a picture wants before it, predicts nothing and lets nothing come softly: each
+  picture is the PC's modern one of the step (`--small-overlay`, `app.md`).
+- **The pace** is classic flat's ("How it runs"), at most a picture in 31 ms: the 30 a second Marek asked for.
+- **The log**: `player.look=modern, drawn by the graphics chip` or `classic flat, drawn by the processor`; after each
+  `player.pace=` and `player.played=`, a picture's average: `player.orders=` (the window's thread giving the chip its
+  orders, the longest, and of what), `player.chip=` (the chip's own work after its orders, measured by `glFinish` at one
+  picture of many, and how long the showing took), `player.picture=` (the last one: the parts of the ground, the models, the
+  objects and all its draws); at the flight's end `player.drawn_with=` (the window's thread's heap with the renderer and
+  after it is given back). `player.error=the flight cannot be drawn:` and why: the flight ends, for the processor never takes
+  over by itself.
+
+### What the 808's driver wants
+
+**Measured** on the 808 (2026-12-29); what `GlFunctions.cpp`, `ScreenGl.cpp` and `ModernFlight.cpp` do for it. Each is the
+driver's, so the same may hold for the E7 and the X7 (not measured).
+
+- **No question to the driver in a picture.** Asked what is bound or whether it blends, it waits until the chip has drawn all
+  it was given, 8 to 10 ms a question. `GlFunctions.cpp` remembers the bound framebuffer and renderbuffer and the blending
+  and answers for it; what is deleted is forgotten there.
+- **At most four forms of a program.** The driver keeps four compiled forms of each (by the blending, by triangles, lines or
+  points, by the target) and compiles a fifth anew at every use, about 45 ms each time. So the view and the radar's screen
+  share one blending.
+- **No array left on.** An array that is on is read for as many corners as are drawn, also when the program has no attribute
+  there. `ScreenGl`'s own rectangles come from the stack, so their two arrays are on only while they are drawn
+  (`Strip`): left on, the next flight's glyphs read past the stack's end and the program ends (KERN-EXEC 3).
+- **Few draws**: about 0.1 ms each, however small.
+- **Few corners, few changes of the target**: the chip draws in tiles; a corner thrown away costs as one that shows, and a
+  target changed in the middle of a frame puts the frame away and takes it back.
+- **The pixels cost little.** The chip's memory is not the limit: a flight holds 62 of its 134 MB.
+- **Without the focus** (the phone locked) every second `eglSwapBuffers` waits some 400 to 600 ms: about 2.5 pictures a
+  second whatever is drawn. How many pictures a second a phone shows can be measured only unlocked.
+
+### The first draws
+
+For a phone whose graphics driver may stop at a program that every other one takes ("The live background", the trap). With
+the file `User\first-draws.txt` on the card (an empty one will do) `GlFunctions.cpp` writes into it, each line on the card
+before the driver is asked: every program of the renderers before and after it is linked, then its first draw: six
+corners alone, waited for, then the whole. The last line so names the program the driver stopped at, by the names of its
+attributes. The menu's scene and every flight add their own lines at the file's end; without the file nothing is written and nothing
+drawn twice.
+**Verified** 2026-12-29 in EKA2L1 with both builds: the flight's 17 programs named, 10 drawn in a mission from the runway
+by day, 11 in a recording by night. **Verified** the same day on the 808 (B): recordings by day and by night, an attack on
+the ground with smoke and fire, a mission from the runway with the mirrors and with the touch controls: every kind of
+program of the flight linked and drawn to its end, no stop.
+
 ## Checking it
 
 `tools/symbian/player/run-player.sh <gcc14|clang>` (in WSL; `REBORN_GAME_DIR`, `reborn-headless` of the Linux GCC
-build) puts the game's libraries, the cockpit's pictures, `su27.ini` and the tracks on the emulator's drive E: and
-runs the player twice in EKA2L1 with the E7's firmware (`tools/symbian/emu/run-in-emulator.sh`, which captures the
+build, `reborn.exe` of the Windows Release build) puts the game's libraries, the cockpit's pictures, `su27.ini` and the tracks on the emulator's drive E: and
+runs the player three times in EKA2L1 with the E7's firmware (`tools/symbian/emu/run-in-emulator.sh`, which captures the
 screen and presses keys through the emulator's control socket):
 
-1. **The pictures**: `AIR1.TRK --pacing steps --hold 400`; at `player.held=yes` the screen is captured, then the top
+1. **Classic flat's pictures**: `AIR1.TRK --renderer classic --pacing steps --hold 400`; at `player.held=yes` the screen is captured, then the top
    right corner tapped (EKA2L1 0.1.0's control socket takes no keys: "Unknown emulator control operation"), and the
    player must end (`player.end=ok`). `reborn-headless` draws the PC's frame of the held step (`--pictures` with a
    manifest of that step and `--small-pictures`, the flight a few steps longer: the last step's picture is not drawn) and
    `compare-screen.py` places it as the log's turn says and compares: each channel within 2, the bars black. A capture
    that holds each of the phone's pixels as a block (the emulator's window
    on a scaled display) is made smaller first.
-2. **The pace**: `AIR1.TRK --hold 480` by the original's pacing; `player.played=` is reported, not required: how
+2. **The modern look's**: the same with `--renderer modern`, against the picture `reborn` makes of that step
+   (`--pictures --renderer modern --size 640x360 --small-overlay`, the phones' settings): each channel within 2 but for a
+   few pixels at the triangles' edges, where two drivers round apart (`REBORN_PLAYER_SHARE`). **Verified** 2026-12-29 with
+   B: of 230,400 pixels 0 to 13 differed in recordings and missions by day (the cockpit, the outside view, an attack on the
+   ground, the mirrors), up to 258 by night (the stars and the lamps, points the two drivers draw apart), and 11 to 53 with
+   the world at 60 per cent.
+3. **The pace**: `AIR1.TRK --hold 480` in the modern look by the original's pacing; `player.played=` is reported, not required: how
    fast EKA2L1 runs depends on the PC (2026-12-28: 16.05 steps and 32 pictures a second); then the tap again.
 
 `run-flight.sh` flies a mission (below). Results in `build/player/emulator/<tag>/`. The phones: the same package
-installed through CODA (`tools/symbian/coda`: `put` the game's files, the tracks and `player.txt`, `install`, `run`),
+installed through CODA (`tools/symbian/coda`: `put` the game's files with `SU27.EXE` for the names of objects, the
+tracks and `player.txt`, `install`, `run`),
 or started from the menu; the log read with `get`. On the E7 (B's build, `AEROS_S.TRK`, 2026-12-21): 16.0 steps a second from the
 first 5 s on, about 8 pictures a second. On the 808 (B's build, `AIR2.TRK`, 2026-12-21): 16.0 steps a second
 from the first 5 s on, about 14 pictures a second. Since 2026-12-28 both show 32 pictures a second, the most the
@@ -244,7 +379,7 @@ a picture that could not be scaled into the window.
 
 ### A flown mission
 
-`tools/symbian/player/run-flight.sh <gcc14|clang>` flies `T_FTOFF.MIS` in EKA2L1 by a script's finger
+`tools/symbian/player/run-flight.sh <gcc14|clang> [modern|classic]` flies `T_FTOFF.MIS` in EKA2L1 by a script's finger
 (`REBORN_EMU_GESTURES` of `run-in-emulator.sh`): the throttle to the afterburner, the stick pulled, the gear, the outside
 view and back, the gun, the menu's END FLIGHT, the screen captured on the way; then `reborn-headless` replays the phone's
 trace from its controls and `trace-diff` must find every step the same. It fails when the emulator took a gesture not at
@@ -252,8 +387,17 @@ all, the gun's rounds are whole at the end or the aircraft was lost. EKA2L1 0.1.
 moves (a finger let go at another place went there) and no keys: two fingers and the keyboard are checked by the unit
 tests and on the phones.
 
-**Verified** 2026-12-28 with both builds in EKA2L1: the picture shown by the graphics chip equal to the PC's small one
-in every pixel, the flown mission's values the same at every step (B's 869 steps, 635569 values). 2026-12-26 on the E7: a
+**Verified** 2026-12-29 in EKA2L1: the flown mission's values the PC's at every step (the modern look's 979 steps, 810179
+values with B, 960 and 760800 with A; classic flat's 1015, 868115 with B), about 32 pictures a second. The finger goes by
+the clock: with a build beside it the emulator falls behind and the aircraft may be lost, or a press of `run-menu.sh`
+miss its page; then once more with nothing beside it.
+
+**The modern look on the 808** (B, 2026-12-29, the phone locked): the menu with its live background, recordings by day and by
+night, a mission from the runway, the head turned to the mirrors by a script's keys, twelve flights one after another; its
+pace: `verification.md` "Performance". Not seen there: the lit screen, a flight by a person's fingers. Not flown on the E7
+and the X7.
+
+Classic flat on the phones, 2026-12-26 on the E7: a
 take-off flown by a person's fingers, 31 touches, two at once, 1531 steps at 15.9 a second and about 7 pictures a
 second, 613931 values the same as the PC's replay of its trace. At that rate it was slow and lagged to the hand; since 2026-12-28 it
 draws 32 pictures a second. Not tried by hand: the E7's keyboard, the gun on the phone, the 808.
@@ -264,7 +408,8 @@ draws 32 pictures a second. Not tried by hand: the E7's keyboard, the gun on the
 a briefing, a recording watched and ended, `T_FREEF.MIS` flown ten times one after another, each ended by its menu, the
 debriefing, the first page, QUIT. It fails unless every flight ended so, the tenth left no more memory in use than the
 first, the first flight's trace is the PC's of the same controls and the program ended by QUIT. The pages' captures stay in
-`build/player/emulator/<tag>/menu/`. **Verified** 2026-12-28 with both builds.
+`build/player/emulator/<tag>/menu/`. The flights are drawn in the modern look. **Verified** 2026-12-29 with both builds: the
+window's thread's heap 50 MB in each of the eleven flights, 0.1 MB after each.
 
 ### The tests
 
@@ -272,7 +417,8 @@ first, the first flight's trace is the PC's of the same controls and the program
 keys), `TouchLayerTests.cpp` (the layer against the shader's rule in floating point, the tiles drawn again, the turns)
 and, with the game, `PlayerFlightGameTests.cpp`: the player's portable part run on the desktop with a script of fingers
 (two at once) and keys as the window hands them over, a take-off and a flight by the keyboard, each trace replayed
-headless byte for byte; `PlayerMenuGameTests.cpp`: the menu used so, its list the desktop's of the same folder in the same
+headless byte for byte, the flight by the keyboard in both looks (`Phone.h`'s modern phone counts the pictures it is
+asked for and draws none); `PlayerMenuGameTests.cpp`: the menu used so, its list the desktop's of the same folder in the same
 order, ten flights that keep no memory, a recording watched and left, the settings kept and a flight recorded, the
 encyclopedia opened, turned by one and two fingers and left, every object's model drawn from four sides, none empty,
 none cut.

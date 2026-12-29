@@ -60,7 +60,7 @@ has a face to look at.
 - **One line for one thing**: kinds of the same title or the same name in a group are versions of it ("x 29" of the
   Su-27: itself, the display one twice and the regiment's 26 paints), gone through by − and +. A version without a text
   of its own has the thing's.
-- **Without `SU27.EXE`** what has a text is in one group, OBJECTS.
+- **Without `SU27.EXE`** what has a text is in one group, OBJECTS, and the page opens at it; the groups are not offered.
 - By the title, A to Z in any case of letters. The search goes through every group, the versions' names too.
 
 ## The page

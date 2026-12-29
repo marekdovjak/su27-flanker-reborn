@@ -43,6 +43,8 @@ struct DrawReport
     size_t backdropVertices = 0; // the backdrop's triangles' corners
     bool sunDrawn = false;       // the sun's picture drawn (some of it on the target)
     ObjectsReport objects{};     // the objects (M5 step 6)
+    size_t objectDraws = 0;      // the draws they took, in all of the depth's passes (setGathering)
+    size_t modelsWaiting = 0;    // built as needed (setModelsAsNeeded): the models wanted, not built yet
     size_t depthPasses = 0;      // the depth's passes, far to near
     std::array<DepthPass, 4> passes{};
     GroundReport ground{}; // the ground's chunks and building
@@ -78,8 +80,16 @@ public:
     ModernRenderer(const ModernRenderer&) = delete;
     ModernRenderer& operator=(const ModernRenderer&) = delete;
 
+    // What it draws: all, or the smooth look alone (a flight on a phone), whose programs a small graphics chip takes:
+    // the shaders without the flat look's part; or that look's world without the overlay (the menu's scene there).
+    enum class Parts : uint8_t
+    {
+        All,
+        Smooth,
+        SmoothWorld
+    };
     // In the current context; false when its programs cannot be made (the driver's log in `log`).
-    bool create(const gl::Functions& functions, char* log = nullptr, size_t logSize = 0);
+    bool create(const gl::Functions& functions, char* log = nullptr, size_t logSize = 0, Parts parts = Parts::All);
     // Frees what it made; the context must still be current.
     void destroy();
 
@@ -137,6 +147,61 @@ public:
     // The objects' kinds and models (built into meshes here, in the current context) and the map's files of the
     // cells' objects and the ground under the shadows; null: none. They must live while it draws.
     void setObjectModels(const scene::ObjectModels* models, sim::MapFiles* map);
+    // Before setObjectModels: the models built when a picture first wants them, one a picture, not all of them at once
+    // (seconds on a slow device); until then an object is not drawn (the report's modelsWaiting).
+    void setModelsAsNeeded(bool on)
+    {
+        modelsAsNeeded_ = on;
+    }
+    // The µs of a picture given to the ground's building (ModernGround::setBuildBudget).
+    void setGroundBudget(uint64_t us)
+    {
+        ground_.setBuildBudget(us);
+    }
+    // Before the picture itself, whatever is drawn into a picture of its own: the mirrors, the radar screen's camera
+    // picture (once a step of the simulation), the cockpit's pictures, the glyphs. For a chip that draws in tiles,
+    // which puts the picture away and takes it back for each; off (the default): each where the list has it, the
+    // screen's straight into the picture. The same pixels.
+    void setApartFirst(bool on)
+    {
+        apartFirst_ = on;
+        // In every picture, not only in the screen's, whose alpha is read: a chip whose shaders hold the blending has
+        // one shader for all of them then (a Nokia 808's driver keeps four of a program and makes a fifth anew each
+        // time, 45 ms).
+        painter_.setCovering(on);
+    }
+    // The mirrors drawn anew in turn, one a picture, the others seen as they were a picture or two ago, for a slow
+    // chip; off (the default): every one at every picture.
+    void setMirrorsInTurn(bool on)
+    {
+        mirrorsInTurn_ = on;
+    }
+    // With setApartFirst: the radar screen's camera picture stays for so many steps of the simulation, for a slow chip;
+    // 1 (the default): it is drawn at every step in which it is another one.
+    void setScreenSteps(int32_t steps)
+    {
+        screenSteps_ = steps;
+    }
+    // Before setMapFiles: of the ground's regions a picture sends the chip only the cells its view may show, for a chip
+    // slow over corners (GroundCells.h); off (the default): the whole regions, the same picture.
+    void setGroundCells(bool on)
+    {
+        ground_.setCells(on);
+    }
+    // Before setObjectModels: the map's objects drawn together while the camera stands still (GatheredObjects.h); off
+    // (the default): each by itself. `moving`: also while it moves, every draw of at most so many corners, put together
+    // anew for each picture.
+    void setGathering(bool on, uint32_t moving = 0)
+    {
+        painter_.setGathering(on, moving);
+    }
+    // The nearest and the farthest the 3D world is drawn from the camera, where a picture's own are known (the menu's
+    // scene): the fewer passes of the depth. kNear and kFar by default.
+    void setRange(float nearest, float farthest)
+    {
+        near_ = nearest;
+        far_ = farthest;
+    }
     void setObjectSettings(const ObjectSettings& settings)
     {
         objects_.setSettings(settings);
@@ -175,6 +240,11 @@ public:
     {
         overlayList_ = list;
         overlayData_ = data;
+    }
+    // Before create: what the overlay is drawn with (a small graphics chip's kSmallOverlay).
+    void setOverlaySettings(const OverlaySettings& settings)
+    {
+        overlaySettings_ = settings;
     }
     void setPictureScaling(PictureScaling scaling)
     {
@@ -266,6 +336,7 @@ private:
     void drawBackdrop(const ModernCamera& camera, const scene::ViewCamera& view, const scene::FrameSnapshot& snapshot);
     void drawStars(const ModernCamera& camera, const scene::FrameSnapshot& snapshot);
     void drawSun(const ModernCamera& camera, const scene::FrameSnapshot& snapshot);
+    bool overlayReady() const;
     void drawOverlay(const ModernCamera* camera, const scene::FrameSnapshot& snapshot, int32_t width, int32_t height);
     // The rear-view mirrors (render-modern.md "The overlay"): before the overlay, none drawn yet and the samples of
     // the picture they are shown in. A mirror's picture is made when its item is first drawn (drawMirror): the world
@@ -289,6 +360,18 @@ private:
         {
         }
         void drawScene() override;
+        void prepareScene() override
+        {
+            owner_.keepScreen(snapshot_, width_, height_);
+        }
+        void prepareMirror(const scene::OverlayItem& item) override
+        {
+            const size_t index = static_cast<size_t>(item.count);
+            if (index < owner_.mirrorsDrawn_.size() && !owner_.mirrorsDrawn_[index])
+            {
+                owner_.drawMirror(snapshot_, index, width_, height_);
+            }
+        }
         void drawMirror(const scene::OverlayItem& item) override
         {
             owner_.showMirror(snapshot_, item, width_, height_);
@@ -301,6 +384,21 @@ private:
         int32_t height_;
     };
     friend class ScreenScene;
+    // The screen's box on a target of the size given, in whole pixels.
+    struct ScreenBox
+    {
+        int32_t left = 0;
+        int32_t top = 0;
+        int32_t width = 0;
+        int32_t height = 0;
+    };
+    static ScreenBox screenBox(int32_t width, int32_t height);
+    // The screen's world into the bound framebuffer's part from (left, bottom), whose depth has so many bits.
+    void drawScreenWorld(const scene::FrameSnapshot& snapshot, int32_t left, int32_t bottom, int32_t width,
+                         int32_t height, int32_t depthBits);
+    // It drawn into its own picture (the alpha: how much of a pixel it covers) unless that is this step's; the overlay
+    // shows it at its box over what is there.
+    void keepScreen(const scene::FrameSnapshot& snapshot, int32_t width, int32_t height);
     void setPalette(const data::FramePalette& palette);
 
     const gl::Functions* gl_ = nullptr;
@@ -327,6 +425,7 @@ private:
     EyeHistory eyes_{};
     Fade fade_{}; // the picture's
 
+    bool modelsAsNeeded_ = false;
     bool nightLights_ = false;
     gl::GLuint starProgram_ = 0;
     gl::GLint starProjection_ = -1;
@@ -338,6 +437,22 @@ private:
     std::array<gl::GLint, scene::kCockpitMirrors> mirrorSamples_{}; // what each target was asked for
     gl::GLint samples_ = 0;                                         // the picture's the mirrors are shown in
     std::array<bool, scene::kCockpitMirrors> mirrorsDrawn_{};
+    bool mirrorsInTurn_ = false;
+    bool apartFirst_ = false;
+    // The radar screen's camera picture kept, and what it was drawn for.
+    struct KeptScreen
+    {
+        gl::Target target{};
+        bool shown = false; // in the picture being drawn
+        bool drawn = false;
+        int32_t step = 0;
+        core::fixed::Vector3i at{};
+        data::FramePalette palette{};
+    };
+    KeptScreen screen_{};
+    int32_t screenSteps_ = 1;
+    uint32_t mirrorPicture_ = 0;                              // the pictures so far
+    std::array<uint32_t, scene::kCockpitMirrors> mirrorAt_{}; // the one each mirror was drawn at
     gl::GLuint mirrorProgram_ = 0;
     gl::GLint mirrorSize_ = -1;
     gl::GLuint mirrorBuffer_ = 0;
@@ -361,12 +476,15 @@ private:
 
     ModernGround ground_;
     float axis_ = 0.0f;
+    float near_ = kNear;
+    float far_ = kFar;
     uint32_t renderScale_ = 100;
     gl::Target scaled_{};
     gl::GLint scaledSamples_ = 0; // what it was asked for
     bool completeGround_ = false; // a captured picture: the ground wanted made before it is drawn
     Clock clock_ = nullptr;
     ModernOverlay overlay_;
+    OverlaySettings overlaySettings_{};
     std::span<const uint8_t> background_; // the map's or the clock's kept picture (setBackground)
     uint32_t backgroundVersion_ = 0;
     const scene::OverlayList* overlayList_ = nullptr;

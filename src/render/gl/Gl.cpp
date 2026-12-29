@@ -51,8 +51,8 @@ void appendLog(char* log, size_t logSize, size_t& used, std::string_view text)
     log[used] = '\0';
 }
 
-GLuint compileShader(const Functions& gl, GLenum type, const char* header, const char* body, char* log, size_t logSize,
-                     size_t& used)
+GLuint compileShader(const Functions& gl, GLenum type, const char* header, const char* defines, const char* body,
+                     char* log, size_t logSize, size_t& used)
 {
     const GLuint shader = gl.createShader(type);
     if (shader == 0)
@@ -60,8 +60,8 @@ GLuint compileShader(const Functions& gl, GLenum type, const char* header, const
         appendLog(log, logSize, used, "no shader object");
         return 0;
     }
-    const GLchar* const sources[] = {header, body};
-    gl.shaderSource(shader, 2, sources, nullptr);
+    const GLchar* const sources[] = {header, defines, body};
+    gl.shaderSource(shader, 3, sources, nullptr);
     gl.compileShader(shader);
     GLint compiled = 0;
     gl.getShaderiv(shader, kCompileStatus, &compiled);
@@ -211,6 +211,7 @@ void loadOptional(Functions& f)
     features.uint32Indices = !f.es || es3 || hasExtension(f, "GL_OES_element_index_uint");
     features.npotTextures = !f.es || es3 || hasExtension(f, "GL_OES_texture_npot");
     features.packedDepthStencil = !f.es || es3 || hasExtension(f, "GL_OES_packed_depth_stencil");
+    features.depth24 = !f.es || es3 || hasExtension(f, "GL_OES_depth24");
 }
 } // namespace
 
@@ -405,49 +406,63 @@ bool attachDepth(const Functions& f, Target& target, bool stencil)
 {
     const GLsizei samples = target.samples;
     f.genRenderbuffers(1, &target.depth);
-    f.bindRenderbuffer(kRenderbuffer, target.depth);
-    storeRenderbuffer(f, samples, kDepthComponent16, target.width, target.height);
-    f.framebufferRenderbuffer(kFramebuffer, kDepthAttachment, kRenderbuffer, target.depth);
-    target.depthBits = 16;
-    if (stencil)
+    // Each form is stored only when it is tried: EKA2L1 keeps the first one a renderbuffer was given.
+    const auto store = [&](GLenum format, int32_t bits)
     {
-        if (f.features.stencilApart)
-        {
-            f.genRenderbuffers(1, &target.stencil);
-            f.bindRenderbuffer(kRenderbuffer, target.stencil);
-            storeRenderbuffer(f, samples, kStencilIndex8, target.width, target.height);
-            f.framebufferRenderbuffer(kFramebuffer, kStencilAttachment, kRenderbuffer, target.stencil);
-            target.stencilBits = 8;
-            if (f.checkFramebufferStatus(kFramebuffer) == kFramebufferComplete)
-            {
-                f.bindRenderbuffer(kRenderbuffer, f.windowRenderbuffer);
-                return true;
-            }
-            f.framebufferRenderbuffer(kFramebuffer, kStencilAttachment, kRenderbuffer, 0);
-            f.deleteRenderbuffers(1, &target.stencil);
-            target.stencil = 0;
-            target.stencilBits = 0;
-        }
-        if (f.features.packedDepthStencil)
-        {
-            f.bindRenderbuffer(kRenderbuffer, target.depth);
-            storeRenderbuffer(f, samples, kDepth24Stencil8, target.width, target.height);
-            f.framebufferRenderbuffer(kFramebuffer, kDepthAttachment, kRenderbuffer, target.depth);
-            f.framebufferRenderbuffer(kFramebuffer, kStencilAttachment, kRenderbuffer, target.depth);
-            if (f.checkFramebufferStatus(kFramebuffer) == kFramebufferComplete)
-            {
-                target.depthBits = 24;
-                target.stencilBits = 8;
-                f.bindRenderbuffer(kRenderbuffer, f.windowRenderbuffer);
-                return true;
-            }
-            f.framebufferRenderbuffer(kFramebuffer, kStencilAttachment, kRenderbuffer, 0);
-        }
-        // Without a stencil, as a target that asked none.
         f.bindRenderbuffer(kRenderbuffer, target.depth);
-        storeRenderbuffer(f, samples, kDepthComponent16, target.width, target.height);
+        storeRenderbuffer(f, samples, format, target.width, target.height);
         f.framebufferRenderbuffer(kFramebuffer, kDepthAttachment, kRenderbuffer, target.depth);
+        target.depthBits = bits;
+    };
+    const auto complete = [&]
+    {
+        if (f.checkFramebufferStatus(kFramebuffer) != kFramebufferComplete)
+        {
+            return false;
+        }
+        f.bindRenderbuffer(kRenderbuffer, f.windowRenderbuffer);
+        return true;
+    };
+    if (stencil && f.features.stencilApart)
+    {
+        store(kDepthComponent16, 16);
+        f.genRenderbuffers(1, &target.stencil);
+        f.bindRenderbuffer(kRenderbuffer, target.stencil);
+        storeRenderbuffer(f, samples, kStencilIndex8, target.width, target.height);
+        f.framebufferRenderbuffer(kFramebuffer, kStencilAttachment, kRenderbuffer, target.stencil);
+        target.stencilBits = 8;
+        if (complete())
+        {
+            return true;
+        }
+        f.framebufferRenderbuffer(kFramebuffer, kStencilAttachment, kRenderbuffer, 0);
+        f.deleteRenderbuffers(1, &target.stencil);
+        target.stencil = 0;
+        target.stencilBits = 0;
     }
+    if (stencil && f.features.packedDepthStencil)
+    {
+        store(kDepth24Stencil8, 24);
+        f.framebufferRenderbuffer(kFramebuffer, kStencilAttachment, kRenderbuffer, target.depth);
+        target.stencilBits = 8;
+        if (complete())
+        {
+            return true;
+        }
+        f.framebufferRenderbuffer(kFramebuffer, kStencilAttachment, kRenderbuffer, 0);
+        target.stencilBits = 0;
+    }
+    // Without the stencil asked for: the finer depth where the driver has it (fewer passes of the world), else as a
+    // target that asked none.
+    if (stencil && f.features.depth24)
+    {
+        store(kDepthComponent24, 24);
+        if (complete())
+        {
+            return true;
+        }
+    }
+    store(kDepthComponent16, 16);
     f.bindRenderbuffer(kRenderbuffer, f.windowRenderbuffer);
     return f.checkFramebufferStatus(kFramebuffer) == kFramebufferComplete;
 }
@@ -548,17 +563,17 @@ void deleteTarget(const Functions& f, Target& target)
 }
 
 GLuint makeProgram(const Functions& gl, const char* vertexShader, const char* fragmentShader,
-                   const char* const* attributes, size_t attributeCount, char* log, size_t logSize)
+                   const char* const* attributes, size_t attributeCount, char* log, size_t logSize, const char* defines)
 {
     size_t used = 0;
     appendLog(log, logSize, used, "");
-    const GLuint vertex =
-        compileShader(gl, kVertexShader, gl.es ? kEsVertexHeader : kCoreVertexHeader, vertexShader, log, logSize, used);
+    const GLuint vertex = compileShader(gl, kVertexShader, gl.es ? kEsVertexHeader : kCoreVertexHeader, defines,
+                                        vertexShader, log, logSize, used);
     if (vertex == 0)
     {
         return 0;
     }
-    const GLuint fragment = compileShader(gl, kFragmentShader, gl.es ? kEsFragmentHeader : kCoreFragmentHeader,
+    const GLuint fragment = compileShader(gl, kFragmentShader, gl.es ? kEsFragmentHeader : kCoreFragmentHeader, defines,
                                           fragmentShader, log, logSize, used);
     if (fragment == 0)
     {

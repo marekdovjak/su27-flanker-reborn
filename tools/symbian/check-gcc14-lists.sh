@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Checks that compiler A's build (tests/symbian/build-gcc14.cmd) compiles the same portable sources as CMake: its
 # lists of the libraries' sources against the .cpp files of the CMakeLists.txt of
-# src/{data,sim,scene,render/classic,render/modern,audio,ui,menu,render/gl,render/ui} (without the app's own, inside
+# src/{data,sim,scene,render/classic,render/modern,audio,ui,menu,render/gl,render/ui,render/touch} (without the app's own, inside
 # if(REBORN_BUILD_APP)), its list of the tests against compiler B's program (tests/symbian/CMakeLists.txt). Prints what
 # one side has and the other lacks; ends with 1 then.
 # Run by tools/check.sh before Symbian A's build (build.md "The local check").
@@ -12,7 +12,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 # CMake's portable sources: every NAME.cpp outside an if(REBORN_BUILD_APP) block, as src/DIR/NAME.
-for dir in data sim scene render/classic render/modern audio ui menu render/gl render/ui; do
+for dir in data sim scene render/classic render/modern audio ui menu render/gl render/ui render/touch; do
     awk '/^[[:space:]]*if\(REBORN_BUILD_APP\)/ { app = 1 } !app { print } /^[[:space:]]*endif\(\)/ { app = 0 }' \
         "src/$dir/CMakeLists.txt" | tr -d '\r' | grep -o '[A-Za-z0-9_]*\.cpp' | sed "s|^|src/$dir/|; s|\.cpp$||"
 done > "$tmp/cmake-lib"

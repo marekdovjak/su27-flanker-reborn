@@ -55,6 +55,10 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         {
             options.packedDepth = true;
         }
+        else if (argument == "--small-overlay") // for the tests, not in the usage
+        {
+            options.smallOverlay = true;
+        }
         else if (argument == "--gl")
         {
             std::string_view kind;
@@ -600,6 +604,11 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
     if (options.packedDepth && !(options.glPictures && options.renderer == "modern"))
     {
         error = "--packed-depth needs the modern pictures: --pictures <folder> --renderer modern";
+        return false;
+    }
+    if (options.smallOverlay && !(options.glPictures && options.renderer == "modern"))
+    {
+        error = "--small-overlay needs the modern pictures: --pictures <folder> --renderer modern";
         return false;
     }
     if (!options.look.empty() && (!flight || options.headless))

@@ -158,6 +158,19 @@ void EncyclopediaPage::choose(ui::Ui& ui, size_t entry)
     ui.toStart(kText);
 }
 
+void EncyclopediaPage::holdGroup(const Encyclopedia& book)
+{
+    for (const Encyclopedia::Entry& entry : book.entries())
+    {
+        if (entry.group == group_)
+        {
+            return;
+        }
+    }
+    group_ = book.entries()[0].group; // without SU27.EXE all is in one group, and not in the aircraft's
+    sorted_ = false;
+}
+
 void EncyclopediaPage::find(const Encyclopedia& book)
 {
     const std::string_view search(search_.data(), searchLength_);
@@ -430,6 +443,10 @@ bool EncyclopediaPage::build(ui::Ui& ui, const Encyclopedia* book, const Frame& 
             missed_ = true;
         }
         wanted_ = kNone;
+    }
+    if (there)
+    {
+        holdGroup(*book);
     }
     const bool alone = there && frame.phone && alone_ && entry_ < book->entries().size();
     if (frame.entered)

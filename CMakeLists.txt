@@ -52,15 +52,22 @@ add_subdirectory(src/audio)
 add_subdirectory(src/ui)
 add_subdirectory(src/menu)
 add_subdirectory(src/editor)
-if(REBORN_BUILD_APP OR REBORN_SYMBIAN)
-  # The GL layer needs the platform for its context's functions; on Symbian the program gives them itself (the
-  # player's menu: tools/symbian/player/).
+# What draws through GL: with the app, on Symbian for its player, and with the tests, which hold the player's portable
+# part (no context there: nothing is drawn).
+if(REBORN_BUILD_APP OR REBORN_SYMBIAN OR REBORN_BUILD_TESTS)
+  set(REBORN_GL_PARTS ON)
+else()
+  set(REBORN_GL_PARTS OFF)
+endif()
+if(REBORN_GL_PARTS)
+  # The GL layer needs the platform for its context's functions; on Symbian the program gives them itself (the player:
+  # tools/symbian/player/GlFunctions.cpp), without the app elsewhere there are none (src/platform/none/).
   add_subdirectory(src/platform)
   add_subdirectory(src/render/gl)
   add_subdirectory(src/render/ui)
+  add_subdirectory(src/render/touch)
 endif()
 if(REBORN_BUILD_APP)
-  add_subdirectory(src/render/touch)
   add_subdirectory(src/render/map)
   add_subdirectory(src/render/model)
 endif()

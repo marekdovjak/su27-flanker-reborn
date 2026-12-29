@@ -10,6 +10,7 @@
 #include "data/Palette.h"
 #include "data/PictureTables.h"
 #include "render/gl/Gl.h"
+#include "render/modern/GroundCells.h"
 #include "render/modern/ModernCamera.h"
 #include "render/modern/PictureFade.h"
 #include "render/modern/SkyBackdrop.h"
@@ -74,7 +75,8 @@ public:
     ModernGround& operator=(const ModernGround&) = delete;
     ~ModernGround();
 
-    bool create(const gl::Functions& functions, char* log, size_t logSize);
+    // `defines`: ModernRenderer's kSmoothAlone or none.
+    bool create(const gl::Functions& functions, char* log, size_t logSize, const char* defines = "");
     void destroy();
 
     void setTables(const data::PictureTables& tables);
@@ -94,14 +96,23 @@ public:
     void setMapFiles(sim::MapFiles* files);
     // The ground's distance: the original's reach times this (1 to 64).
     void setDistance(uint32_t multiplier);
-    void setLook(Look look)
-    {
-        look_ = look;
-    }
+    void setLook(Look look);
     // A clock of µs the building is timed by (the report's buildUs); null: not timed.
     void setClock(uint64_t (*clock)())
     {
         timer_ = clock;
+    }
+    // With a clock: no step of a picture's building begun past so many µs (kBuildBudgetUs unless told otherwise).
+    void setBuildBudget(uint64_t us)
+    {
+        buildBudgetUs_ = us;
+    }
+
+    // Before setMapFiles: the regions in cells, a picture sends the chip those its view may show (GroundCells.h); off
+    // (the default): whole regions, from the chip's own memory.
+    void setCells(bool on)
+    {
+        inCells_ = on;
     }
 
     // Before a picture's depth passes: the chunks around the camera chosen, built a little (`complete`: every one
@@ -132,15 +143,23 @@ private:
     uint16_t cameraFlags(const scene::FrameSnapshot& snapshot) const;
 
     const std::array<data::GroundStyleRecord, data::kGroundStyles>* styleColours_ = nullptr;
-    const std::array<data::GroundStyleRecord, data::kGroundStyles>* palettesStyles_ =
-        nullptr; // whose the texture holds
 
+    struct Chunk;
     struct Part
     {
         gl::GLuint vertices = 0;
-        gl::GLuint indices = 0;
+        gl::GLuint indices = 0;       // none: the part is in cells
+        GroundCells* cells = nullptr; // none: null
         int32_t count = 0;
         bool mesh = false;
+    };
+    // Of a pass drawn in cells: a part's indices in the list sent.
+    struct Chosen
+    {
+        const Chunk* chunk = nullptr;
+        const Part* part = nullptr;
+        size_t first = 0;
+        size_t count = 0;
     };
     // A chunk's contested faces (scene.md "The ground's meshes"): their part of the meshes, its indices put in the
     // order of the faces' layers seen from the picture's eye when it differs from the order they hold.
@@ -160,6 +179,8 @@ private:
         size_t layerCount = 0;
         bool fixed = false;     // the order held is the smooth look's, the same from everywhere
         uint32_t orderedAt = 0; // the picture they were last looked at
+        Vec3 low;               // their box (metres from the chunk's centre)
+        Vec3 high;
     };
     struct Chunk
     {
@@ -185,8 +206,12 @@ private:
     void upload(Chunk& chunk);
     // The contested faces' part made; false (nothing made) when it does not fit: they are drawn as the others then.
     bool uploadContested(Chunk& chunk, std::span<const uint32_t> indices, size_t vertexCount);
+    void layerContested();
     void orderContested(const Chunk& chunk, const core::fixed::Vector3i& eye);
     bool visible(const ModernCamera& camera, const Chunk& chunk, const DepthPass& pass) const;
+    GroundCells* cellsOf(std::span<const scene::GroundVertex> vertices, std::span<const uint16_t> indices, bool meshes);
+    GroundView viewOf(const ModernCamera& camera, const scene::FrameSnapshot& snapshot, const DepthPass& pass,
+                      const Chunk& chunk) const;
     core::fixed::Vector3i chunkCentre(const Chunk& chunk) const;
     void makeDots(const ModernCamera& camera, const scene::FrameSnapshot& snapshot);
     uint8_t underFirstDot(const ModernCamera& camera, const scene::FrameSnapshot& snapshot, int32_t z, int32_t x);
@@ -216,6 +241,7 @@ private:
     uint64_t madeUs_ = 0; // what a chunk finished now is given (Chunk::madeUs)
     GroundReport report_{};
     scene::GroundCounts made_{};
+    uint64_t buildBudgetUs_ = kBuildBudgetUs;
     uint32_t clock_ = 0; // the pictures prepared (a chunk's last use)
     uint64_t (*timer_)() = nullptr;
     uint32_t chunksMade_ = 0;
@@ -224,6 +250,14 @@ private:
     Chunk* building_ = nullptr; // the chunk being made, its next step
     int32_t buildStep_ = 0;
     Scratch* scratch_ = nullptr;
+
+    // The cells: the list of indices sent for a pass, room for a chunk's most.
+    static constexpr size_t kListIndices = scene::GroundChunkBuilder::kChunkIndices;
+    static constexpr size_t kMaxChosen = 256;
+    bool inCells_ = false;
+    uint16_t* list_ = nullptr;
+    std::array<gl::GLuint, 2> listBuffers_{}; // the list, a part it had no room for
+    std::array<Chosen, kMaxChosen> chosen_{};
 
     // This picture's numbers.
     scene::GroundReach reach_{};
@@ -245,15 +279,21 @@ private:
     gl::GLuint dotBuffer_ = 0;
     gl::GLuint dotIndices_ = 0;
     gl::GLuint seaBuffer_ = 0;
-    gl::GLuint paletteTexture_ = 0;
-    data::FramePalette palette_{};
-    bool paletteSet_ = false;
+    // The frame's palette in a texture: the view's, and the one with the screen's look (setScreenLook).
+    struct PaletteTexture
+    {
+        gl::GLuint texture = 0;
+        bool set = false;
+        const std::array<data::GroundStyleRecord, data::kGroundStyles>* styles = nullptr; // whose it holds
+        data::FramePalette palette{};
+    };
+    std::array<PaletteTexture, 2> palettes_{};
     struct Uniforms
     {
-        gl::GLint matrix = -1, offset = -1, reach = -1, meshes = -1, flags = -1, styleDrawn = -1, farStyles = -1,
-                  patternRows = -1, patternShare = -1, shades = -1, shadeBase = -1, sun = -1, light = -1, pixel = -1,
-                  horizon = -1, target = -1, hazeColour = -1, palette = -1, under = -1, lamps = -1, before = -1,
-                  reachBefore = -1, made = -1;
+        gl::GLint matrix = -1, offset = -1, reach = -1, meshes = -1, flags = -1, farStyles = -1, patternRows = -1,
+                  patternShare = -1, shades = -1, shadeBase = -1, sun = -1, light = -1, pixel = -1, horizon = -1,
+                  target = -1, hazeColour = -1, palette = -1, under = -1, lamps = -1, before = -1, reachBefore = -1,
+                  made = -1;
     } u_;
 };
 

@@ -47,18 +47,29 @@ public:
     TBool Show(Turn turn, TBool controls);
 
     // The menu's page drawn (ui's shapes) for ShowPage. `memory`: pagePainterBytes of it, the caller's as long as this
-    // is open, taken at the first page. EFalse with what failed in `failed`.
-    TBool DrawPage(TAny* memory, const void* shapes, unsigned count, const PagePicture* picture, const char*& failed);
-    // The page drawn last, turned, shown. EFalse: the chip lost it.
+    // is open, taken at the first page. `scene`: drawn under it (Screen::page). EFalse with what failed in `failed`.
+    TBool DrawPage(TAny* memory, const void* shapes, unsigned count, const PagePicture* picture, TAny* scene,
+                   const char*& failed);
+    // A flight's picture (a ModernFlight's) drawn for ShowPage: the chip has its orders when it returns. ShowFlight
+    // shows it, now and then waiting for the chip to measure its work.
+    TBool DrawFlight(TAny* flight, const char*& failed);
+    TBool ShowFlight(Turn turn);
+
+    // The page or the flight's picture drawn last, turned, shown. EFalse: the chip lost it.
     TBool ShowPage(Turn turn);
 
 private:
     void Between(const PagePicture& picture);
+    TBool MakeScene();
+    void MakeDepth();
+    TBool DrawScene(TAny* scene);
+    TBool OpenTarget(const char*& failed);
     TBool OpenPage(TAny* memory, const char*& failed);
     void OwnState();
     TBool MakeSurface(RWindow& window);
     GLuint Program(const char* fragment);
     void Rectangle(Turn turn, GLfloat halfWide, GLfloat halfHigh, TBool upsideDown = EFalse);
+    static void Strip(const GLfloat (&corners)[4][4]);
 
     EGLDisplay display_ = EGL_NO_DISPLAY;
     EGLConfig config_ = 0; // a number or a pointer, by the headers
@@ -71,6 +82,15 @@ private:
     GLuint between_ = 0; // the picture between a page's shapes
     GLuint page_ = 0;    // the menu's page: a texture and what draws into it
     GLuint pageTarget_ = 0;
+    GLuint onScreen_ = 0; // which of the two ShowPage shows
+    GLuint scene_ = 0;    // the scene under the page, or a flight's picture: the same, with a depth
+    GLuint sceneTarget_ = 0;
+    GLuint depth_ = 0;
+    TAny* sceneDrawn_ = nullptr; // whose picture it holds
+    TUint depthBits_ = 0;
+    TUint stencilBits_ = 0;
+    FlightShown flightShown_ = {}; // of the flight's picture shown last
+    TUint flightPictures_ = 0;
     TAny* painter_ = nullptr; // render/ui's, in the caller's memory
     char pageFailed_[160] = {};
     EGLint width_ = 0;

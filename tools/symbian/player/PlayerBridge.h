@@ -1,6 +1,7 @@
 // Between the player's Symbian part (PlayerSymbian.cpp: the window, the threads; ScreenGl.cpp) and its portable part
 // (PlayerRun.cpp: the flight, its pacing, the picture's scaling; PlayerMenu.cpp: the menu; PagePainter.cpp: its pages
-// drawn): built-in types only, as the shared bridge (tools/symbian/shared/Bridge.h).
+// drawn; LiveScene.cpp: the scene behind them): built-in types only, as the shared bridge
+// (tools/symbian/shared/Bridge.h).
 #pragma once
 
 #include "Bridge.h"
@@ -77,6 +78,14 @@ struct PagePicture
     bool fresh; // other pixels than the last time
 };
 
+// What was measured of a flight's picture after its orders: the picture shown, and the chip's own work when it was
+// waited for (0: it was not), in µs.
+struct FlightShown
+{
+    unsigned shownUs;
+    unsigned chipUs;
+};
+
 // What the Symbian part gives the flight's thread beside the bridge's Io; each function gets `context` first.
 struct Screen
 {
@@ -104,9 +113,9 @@ struct Screen
     // ---- for the menu
 
     // The menu's page (`count` of ui's shapes, for kScreenWidth x kScreenHeight pixels) in place of the picture: drawn
-    // when it returns, so that the shapes can be made anew. `picture`: null for none. False: it cannot be drawn, or the
-    // program is ending.
-    bool (*page)(void* context, const void* shapes, unsigned count, const PagePicture* picture);
+    // when it returns, so that the shapes can be made anew. `picture`: null for none. `scene`: what is drawn under it
+    // (a LiveScene), null for none. False: it cannot be drawn, or the program is ending.
+    bool (*page)(void* context, const void* shapes, unsigned count, const PagePicture* picture, void* scene);
     // Memory that stays until the program's end, aligned for any object; null when there is none.
     void* (*keep)(void* context, unsigned size);
     // A flight of the menu's is over: its memory freed (Io::release), the log's lines of it written.
@@ -115,6 +124,25 @@ struct Screen
     const char* userFolder;
     // The phone has a keyboard with letters.
     bool letters;
+    // The time of day in ms.
+    unsigned (*dayMs)(void* context);
+    // What the pages' scene is loaded by: `work` called on a thread of its own, quieter than this one, with an Io whose
+    // memory stays until sceneEnd. One at a time; false: it cannot be begun.
+    bool (*sceneBegin)(void* context, void (*work)(void* user, bridge::Io& io), void* user);
+    // `work` is done: what it made is this thread's to use.
+    bool (*sceneReady)(void* context);
+    // The scene over, or its work stopped where it is: what draws `scene` (null: nothing) given back by the window's
+    // thread (endScene), then its memory freed.
+    void (*sceneEnd)(void* context, void* scene);
+
+    // ---- for a flight in the modern look
+
+    // Its picture (a ModernFlight's) drawn by the graphics chip in the window's thread and shown. Returns when the
+    // chip has its orders, before it has drawn: what the picture is made of can then change. False: it cannot be drawn
+    // (the flight says why, or the chip lost the window), or the program is ending.
+    bool (*flight)(void* context, void* flight);
+    // What draws it given back by the window's thread, before the flight's memory goes.
+    void (*flightDrawn)(void* context, void* flight);
 };
 
 // The flight of the player's file (player.md: a line of a flight's command line, or only a track's file name; the
@@ -139,6 +167,20 @@ MenuEnding runMenu(bridge::Io& io, Screen& screen, const char* words, unsigned l
 unsigned pagePainterBytes();
 bool makePagePainter(void* memory, char* failed, unsigned size);
 void drawPage(void* painter, const void* shapes, unsigned first, unsigned count);
+// The pages' scene (Screen::page's) into the framebuffer bound, kScreenWidth x kScreenHeight pixels with so many bits
+// of depth and stencil, its times taken by a clock of µs; false: it cannot be drawn (the scene says why). What draws it
+// given back.
+bool drawScene(void* painter, void* scene, unsigned long long (*microseconds)(), unsigned depthBits,
+               unsigned stencilBits);
+// Whether the scene has another picture than the one drawn last.
+bool sceneMoved(const void* scene);
+void endScene(void* scene);
+
+// A flight's picture (Screen::flight's; ModernFlight.cpp) into the framebuffer bound, as drawScene; `last`: what was
+// measured of the one before. What draws it given back.
+bool drawFlight(void* flight, unsigned long long (*microseconds)(), unsigned depthBits, unsigned stencilBits,
+                const FlightShown& last);
+void endFlight(void* flight);
 
 // The picture's turns on the screen (render/classic's ScreenTurn).
 enum class Turn

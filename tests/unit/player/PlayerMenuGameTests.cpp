@@ -1,6 +1,7 @@
 // The Symbian player's menu on the desktop (with REBORN_GAME_DIR; without it the cases say so and pass): used by a
 // script of the phone's fingers, the list read as the desktop's window of the menu reads it, flights and a recording
 // one after another (.claude/docs/player.md "The menu", "The tests").
+#define _CRT_SECURE_NO_WARNINGS // before any standard header (Phone.h)
 #include "ModelBook.h"
 #include "Phone.h"
 
@@ -286,6 +287,81 @@ TEST_CASE("player menu game: the encyclopedia opened, its model turned, left for
     CHECK(count(phone, "player.flying=yes") == 1);
     CHECK(phone.pagePictures == 4); // the first, two turned, one turned and nearer
     CHECK(phone.blocks.empty());
+}
+
+TEST_CASE("player menu game: the live scene goes with the pages, not with a flight or the encyclopedia")
+{
+    if (!gameThere())
+    {
+        return;
+    }
+    Phone phone;
+    phone.scenes = true;
+    press(phone, 4000, kFly);
+    press(phone, 6000, kFlightMenu);
+    press(phone, 6500, kEndFlight);
+    press(phone, 8000, kToList);
+    press(phone, 9000, kBack);
+    press(phone, 10000, kEncyclopedia);
+    press(phone, 40000, kBack);
+    press(phone, 41000, kQuit);
+    const player::MenuEnding ending = phone.menu("");
+    INFO(phone.log());
+    CHECK(ending == player::MenuEnding::Quit);
+    CHECK(phone.scenesBegun == 2);
+    CHECK(phone.scene == nullptr);
+    CHECK(phone.sceneError.empty());
+    CHECK(count(phone, "player.scene_loaded=") == 2);
+    CHECK(count(phone, "player.scene=off") == 0);
+    CHECK(phone.scenePages > 100);
+    CHECK(phone.scenePages < phone.pages);
+    // Each at the device's time of day.
+    REQUIRE(phone.sceneTimes.size() == 2);
+    CHECK(phone.sceneTimes[0] >= int64_t{phone.dayMs});
+    CHECK(phone.sceneTimes[0] < int64_t{phone.dayMs} + 4000);
+    CHECK(phone.sceneTimes[1] > int64_t{phone.dayMs} + 6500);
+    CHECK(phone.sceneTimes[1] < int64_t{phone.dayMs} + 10000);
+    CHECK(phone.written.count("user\\live-scene.txt") == 0); // no try left open
+    CHECK(phone.blocks.empty());
+}
+
+TEST_CASE("player menu game: the live scene follows the device's clock when it is set")
+{
+    if (!gameThere())
+    {
+        return;
+    }
+    Phone phone;
+    phone.scenes = true;
+    phone.clockSetAt = 8000;
+    press(phone, 20000, kQuit);
+    CHECK(phone.menu("") == player::MenuEnding::Quit);
+    INFO(phone.log());
+    CHECK(phone.scenesBegun == 2);
+    REQUIRE(phone.sceneTimes.size() == 2);
+    CHECK(phone.sceneTimes[1] - phone.sceneTimes[0] > 60 * 60 * 1000);
+}
+
+TEST_CASE("player menu game: a live scene the device stopped with twice stays off")
+{
+    if (!gameThere())
+    {
+        return;
+    }
+    for (const char tries : {'1', '2'})
+    {
+        CAPTURE(tries);
+        Phone phone;
+        phone.scenes = true;
+        phone.written["user\\live-scene.txt"] = {static_cast<uint8_t>(tries)};
+        press(phone, 3000, kQuit);
+        CHECK(phone.menu("") == player::MenuEnding::Quit);
+        INFO(phone.log());
+        const bool on = tries == '1';
+        CHECK(phone.scenesBegun == (on ? 1 : 0));
+        CHECK(count(phone, "player.scene=off: the device stopped") == (on ? 0 : 1));
+        CHECK(phone.written.count("user\\live-scene.txt") == (on ? 0 : 1));
+    }
 }
 
 TEST_CASE("player menu game: the encyclopedia's models drawn by classic flat, none cut, none empty")

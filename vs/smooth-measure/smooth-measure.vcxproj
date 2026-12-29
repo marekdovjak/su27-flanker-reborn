@@ -176,10 +176,10 @@
     <ProjectReference Include="..\reborn_data\reborn_data.vcxproj">
       <Project>{3BC272BF-6FCF-5FAD-9FC0-EE8AF8B1B614}</Project>
     </ProjectReference>
-    <ProjectReference Include="..\reborn_platform\reborn_platform.vcxproj" Condition="'$(Platform)'=='x64'">
+    <ProjectReference Include="..\reborn_platform\reborn_platform.vcxproj">
       <Project>{0BB5F24E-33E2-5563-BEFC-67A8E06F566B}</Project>
     </ProjectReference>
-    <ProjectReference Include="..\reborn_render_gl\reborn_render_gl.vcxproj" Condition="'$(Platform)'=='x64'">
+    <ProjectReference Include="..\reborn_render_gl\reborn_render_gl.vcxproj">
       <Project>{5FB61B0E-8624-5A03-AE3E-7AA09BC15795}</Project>
     </ProjectReference>
     <ProjectReference Include="..\reborn_render_modern\reborn_render_modern.vcxproj">

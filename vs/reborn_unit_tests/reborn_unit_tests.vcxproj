@@ -333,6 +333,7 @@
     <ClCompile Include="..\..\tests\unit\scene\GroundMeshesTests.cpp" />
     <ClCompile Include="..\..\tests\unit\scene\CockpitSidesTests.cpp" />
     <ClCompile Include="..\..\tests\unit\scene\OutsideLookTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\scene\MenuSceneTests.cpp" />
     <ClCompile Include="..\..\tests\unit\scene\TouchControlsTests.cpp" />
     <ClCompile Include="..\..\tests\unit\scene\LateFlightTests.cpp" />
     <ClCompile Include="..\..\tests\unit\scene\GamepadControlsTests.cpp" />
@@ -384,6 +385,7 @@
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\render\StarsTests.cpp" />
     <ClCompile Include="..\..\tests\unit\render\PictureFadeTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\render\GroundCellsTests.cpp" />
     <ClCompile Include="..\..\tests\unit\player\PlayerKeysTests.cpp" />
     <ClCompile Include="..\..\tests\unit\player\TouchLayerTests.cpp" />
     <ClCompile Include="..\..\tests\unit\player\PlayerFlightGameTests.cpp">
@@ -403,6 +405,8 @@
     <ClCompile Include="..\..\tools\symbian\player\PlayerControls.cpp" />
     <ClCompile Include="..\..\tools\symbian\player\PlayerKeys.cpp" />
     <ClCompile Include="..\..\tools\symbian\player\TouchLayer.cpp" />
+    <ClCompile Include="..\..\tools\symbian\player\LiveScene.cpp" />
+    <ClCompile Include="..\..\tools\symbian\player\ModernFlight.cpp" />
     <ClCompile Include="..\..\tools\symbian\shared\FlightIo.cpp" />
     <ClCompile Include="..\..\src\app\VirtualJoystick.cpp" />
     <ClCompile Include="..\..\cmake\DebugReports.cpp" />
@@ -546,17 +550,20 @@
     <ProjectReference Include="..\reborn_net\reborn_net.vcxproj">
       <Project>{9FABD042-E16A-5478-A811-895286EFFDF5}</Project>
     </ProjectReference>
-    <ProjectReference Include="..\reborn_platform\reborn_platform.vcxproj" Condition="'$(Platform)'=='x64'">
+    <ProjectReference Include="..\reborn_platform\reborn_platform.vcxproj">
       <Project>{0BB5F24E-33E2-5563-BEFC-67A8E06F566B}</Project>
     </ProjectReference>
     <ProjectReference Include="..\reborn_render_classic\reborn_render_classic.vcxproj">
       <Project>{36F5E423-FEDF-5207-8F4D-603D53BEE13A}</Project>
     </ProjectReference>
-    <ProjectReference Include="..\reborn_render_gl\reborn_render_gl.vcxproj" Condition="'$(Platform)'=='x64'">
+    <ProjectReference Include="..\reborn_render_gl\reborn_render_gl.vcxproj">
       <Project>{5FB61B0E-8624-5A03-AE3E-7AA09BC15795}</Project>
     </ProjectReference>
     <ProjectReference Include="..\reborn_render_modern\reborn_render_modern.vcxproj">
       <Project>{0CF80A0A-2048-58A5-AE68-21A766F80B52}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\reborn_render_touch\reborn_render_touch.vcxproj">
+      <Project>{65E2C683-BB33-5914-AD87-58E356BCDE92}</Project>
     </ProjectReference>
     <ProjectReference Include="..\reborn_scene\reborn_scene.vcxproj">
       <Project>{34AB2970-AA5F-5329-99F3-DF75E18EEB37}</Project>

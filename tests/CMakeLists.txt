@@ -122,6 +122,7 @@ add_executable(reborn_unit_tests
   unit/scene/GroundMeshesTests.cpp
   unit/scene/CockpitSidesTests.cpp
   unit/scene/OutsideLookTests.cpp
+  unit/scene/MenuSceneTests.cpp
   unit/scene/TouchControlsTests.cpp
   unit/scene/LateFlightTests.cpp
   unit/scene/GamepadControlsTests.cpp
@@ -204,7 +205,7 @@ target_link_libraries(reborn_unit_tests PRIVATE reborn::core reborn::data reborn
 # reference frames), on every platform.
 target_sources(reborn_unit_tests PRIVATE unit/render/ModernCameraTests.cpp unit/render/SmoothMotionTests.cpp
   unit/render/OverlayLayoutTests.cpp unit/render/ModernObjectsTests.cpp unit/render/ModernObjectsGameTests.cpp
-  unit/render/StarsTests.cpp unit/render/PictureFadeTests.cpp)
+  unit/render/StarsTests.cpp unit/render/PictureFadeTests.cpp unit/render/GroundCellsTests.cpp)
 target_link_libraries(reborn_unit_tests PRIVATE reborn::render_modern)
 if(REBORN_GAME_DIR)
   set_property(SOURCE unit/render/ModernObjectsGameTests.cpp APPEND PROPERTY
@@ -220,9 +221,11 @@ set(player ${PROJECT_SOURCE_DIR}/tools/symbian/player)
 target_sources(reborn_unit_tests PRIVATE unit/player/PlayerKeysTests.cpp unit/player/TouchLayerTests.cpp
   unit/player/PlayerFlightGameTests.cpp unit/player/PlayerMenuGameTests.cpp unit/player/Phone.h
   ${player}/PlayerRun.cpp ${player}/PlayerMenu.cpp ${player}/ModelBook.cpp ${player}/PlayerControls.cpp
-  ${player}/PlayerKeys.cpp ${player}/TouchLayer.cpp
+  ${player}/PlayerKeys.cpp ${player}/TouchLayer.cpp ${player}/LiveScene.cpp
+  ${player}/ModernFlight.cpp
   ${PROJECT_SOURCE_DIR}/tools/symbian/shared/FlightIo.cpp ${PROJECT_SOURCE_DIR}/src/app/VirtualJoystick.cpp)
 target_include_directories(reborn_unit_tests PRIVATE ${player} ${PROJECT_SOURCE_DIR}/tools/symbian/shared)
+target_link_libraries(reborn_unit_tests PRIVATE reborn::render_touch)
 set_property(SOURCE ${player}/PlayerRun.cpp ${player}/PlayerMenu.cpp APPEND PROPERTY COMPILE_DEFINITIONS "REBORN_VERSION=\"${PROJECT_VERSION}\"")
 if(REBORN_GAME_DIR)
   set_property(SOURCE unit/player/PlayerFlightGameTests.cpp unit/player/PlayerMenuGameTests.cpp APPEND PROPERTY
@@ -990,6 +993,10 @@ if(REBORN_BUILD_APP)
     COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --packed-depth)
   set_tests_properties(app-packed-depth-window PROPERTIES
     PASS_REGULAR_EXPRESSION "--packed-depth needs the modern pictures")
+  add_test(NAME app-small-overlay-window
+    COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --small-overlay)
+  set_tests_properties(app-small-overlay-window PROPERTIES
+    PASS_REGULAR_EXPRESSION "--small-overlay needs the modern pictures")
   add_test(NAME app-look-wrong COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --look shaded)
   set_tests_properties(app-look-wrong PROPERTIES PASS_REGULAR_EXPRESSION "--look takes smooth or flat: shaded")
   add_test(NAME app-look-headless
