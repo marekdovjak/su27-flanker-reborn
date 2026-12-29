@@ -118,6 +118,11 @@ a distance) and the target's size:
   farthest first, the depth cleared before each. The window's depth bits are its own (`platform.md`); a capture's
   passes are 16 bits' (its target's depth has 16, or 24 where the driver packs it with the stencil; the picture may not
   depend on which, "The ground", the contested faces). The ground and then the objects are drawn in each (below).
+  **On a phone two passes share a depth of 24 bits** (`ModernRenderer::setDepthShared`, off by default): the farther one takes
+  the farther half of its range (`depthRange`), the nearer one the nearer half, and nothing is cleared between them. For a
+  chip that draws in tiles a clear in the middle of a picture ends all its tiles and begins them again (`player.md` "What
+  the E7's and the X7's driver wants"). It is an option for it moves pixels: on the PC (Iris Xe, 2026-12-29, six
+  flights with a depth of 24 bits) about one in ten thousand, one in 230 at most, all where faces of the map lie in one plane.
 
 ## The backdrop: the sky's and the ground's bands
 
@@ -146,7 +151,8 @@ The bands (`models.md` "The picture's tables") behind everything, without depth,
   - **smooth** (the default, `decisions.md` 2026-12-20): bands independent of the view. Above the horizon each sky
     band's colour (its two mixed by its pattern's share, `scene`'s `bandColour`) at its level, a gradient to the next,
     the first band's above; below the horizon each ground band's colour at its top (the bands the original skips as
-    thin merged into the next), a gradient down, the last band's below; the horizon itself sharp.
+    thin merged into the next), a gradient down, the last band's below; the horizon itself sharp. A program of its own,
+    a corner's colour alone: finding a pattern at every pixel is dear for a small chip.
 - The colours are the frame's palette after the picture's end: the time of day, the fade and the glare in it
   (`scene.md` "The palette"). The target is first cleared to the horizon's sky colour (`scene`'s `horizonSkyBand`).
 
@@ -184,8 +190,8 @@ its 16 sub-blocks and their cells as triangles, metres from the region's centre)
   picture's camera was placed from (`prepare`'s `view`: the smooth motion's at the picture's moment, never the
   snapshot's own), computed once a picture (`GroundReport::horizon`); with prediction the two would differ by the
   altitude and the turn of a step's part.
-- **What a picture draws**, chosen per vertex by the vertex shader (a vertex left out goes beyond the far plane, its
-  triangle with it):
+- **What a picture draws**, chosen per vertex by the vertex shaders ("The ground's programs"; a vertex left out goes
+  beyond the far plane, its triangle with it):
   - The tiles' polygons, points and style 1 dots (`GroundKind` -1 to 2) when their tile's centre is within the
     original's reach of its level (region, sub-block, cell: `scene`'s `groundReach`, the altitude's share and
     distances) times the ground's distance; the polygons by the camera's flags (with `0x4` only those of kind -1,
@@ -249,6 +255,23 @@ its 16 sub-blocks and their cells as triangles, metres from the region's centre)
   numbers else), so it costs no uniform and no texture read.
 - **The models' shadows** are the objects' ("The objects").
 
+### The ground's programs
+
+A small chip pays for all that a program holds at each corner and each pixel, and one with a `discard` anywhere in it
+looks at the depth only after the pixel's work (`player.md` "What the E7's and the X7's driver wants"). So each part of the
+ground has a program with what it needs and no more (`ModernGround::ProgramKind`):
+
+| Program | What it draws | `discard` |
+|---|---|---|
+| `Flat` | the flat look, all of it; not made for a picture of the smooth look alone (`Parts`) | the sea level above the horizon |
+| `Level`, `LevelPoints`, `LevelLamps` | the smooth look's sea level: without points, with them as squares, with them glowing | above the horizon; a lamp outside its circle |
+| `Meshes` | the meshes that neither come nor go, and the contested faces | none |
+| `MeshesCome` | those that may ("The fade") | in the pixels not theirs |
+| `Dots` | the dots near the camera | none |
+
+The smooth look's have the same numbers one by one, from texts they share; the vectors a program does not read are off while
+it draws. The sea past the map and the dots are the same in each depth pass and sent once a picture.
+
 ### The ground in cells
 
 Off by default (`ModernRenderer::setGroundCells`, before the map's files are given); for a chip that is slow over corners it
@@ -259,7 +282,8 @@ then throws away. A region has tens of thousands of them and a view shows about 
   what lies over what stays the builder's.
 - For each pass a view's ranges are chosen by the view's six sides, the reach of their tiles' level and of the meshes, and
   what the camera draws at all (dots, points, the far sets), and their indices are sent anew. A range that may show is
-  never left out: the picture is the same to the pixel.
+  never left out: the picture is the same to the pixel. Of the meshes the ranges that certainly neither come nor go are
+  first in the list (`GroundCells::chooseMeshes`), for the program without a `discard`.
 - In the smooth look **the contested faces** are drawn with the meshes' other faces, each corner carrying its face's
   layer, instead of a draw a layer. The layers are made in the look the region was built in, so a change of the look
   builds the regions again.
@@ -378,9 +402,11 @@ here is how they are drawn and the multipliers.
   patterns and shadows. **Each pixel a shadow covers is
   darkened once**, as classic's even pattern, wherever the shadows' triangles overlap (a model's faces, its parts
   flattened, two objects' shadows): with a stencil (the window's, `platform.md`; a capture's target's, `render-gl.md`)
-  the pass's first shadow clears it, every shadow fragment that passes the depth test (`LEQUAL`, no depth written)
-  marks its pixel and none passes a marked one; without a stencil the shadows write depth and test `LESS`, which keeps
-  most overlaps in one plane to once (their depths differ only by the rounding). The palette is the frame's (a texture; the frame index looked up in the shader).
+  every shadow fragment that passes the depth test (`LEQUAL`, no depth written)
+  marks its pixel and none passes one with this pass's mark; without a stencil the shadows write depth and test `LESS`, which keeps
+  most overlaps in one plane to once (their depths differ only by the rounding). **The marks** (the shadows' and the
+  covered markings') go up by one through all of a picture's passes from the target's clear, which clears its colour,
+  depth and stencil at once; the stencil is cleared in the middle of a picture only when its 255 marks run out. The palette is the frame's (a texture; the frame index looked up in the shader).
 - **The flight's cells** (M6a step 9): a cell the flight changed (the mission's ground objects, `scene.md` "The frame
   snapshot") is drawn from the snapshot instead of the map or the cache, all its objects, a unit's model with its
   state words (its antennae turned, its side's markings); the cache keeps the map's cells.
@@ -654,9 +680,11 @@ resolution, after the depth's passes; without a placed camera (no tables, no vie
   the picture's glyphs are all made again from the empty one, so none is missing. A glyph
   whose cell would take more than 512 x 512 texels has half as many a pixel (the helmet's sight and the HUD's widest
   marks 4): at 8 the HUD with the helmet's sight had no room in one atlas.
-- **One draw for neighbours alike**: the triangles of lines, boxes and glyphs are gathered and drawn when the next
-  item's kind, colour or clip is another, before a picture, the radar's screen or a mirror, and at the list's end, so
-  the order stays the list's (`OverlayReport::draws`: some 30 draws for the cockpit's 110 items).
+- **Gathered, sent once, drawn in few calls**: the corners of the lines, boxes, glyphs and kept pictures are gathered in one
+  store, each corner with its colour (and a glyph with how far its places lie apart), so neighbours of one kind, clip and
+  texture are one draw whatever their colours. All is sent at once when the list ends, before the radar screen's world or
+  a mirror is drawn straight into the target (`ModernOverlay::send`), or when the store is full, then drawn in the
+  list's order (`OverlayReport::draws`): a small chip's driver waits at every sending.
 - **The cockpit's pictures** (`IMG`, their colours mapped in the cockpit's light): each drawn once into a kept target
   the size of its region on the window (the picture within its clip), through the frame's palette; enlarged, its
   edges smoothed by the shim's `smooth_pixels` shader (ported to GLSL ES 1.00: stairs of an edge made slopes, corners
@@ -668,7 +696,7 @@ resolution, after the depth's passes; without a placed camera (no tables, no vie
   A picture that only moves (the attitude ball's tape) keeps its place among them and its indices, and is drawn into
   its target again at its unrounded row.
 - **On a small graphics chip** (`OverlaySettings`, given to `create`; `kSmallOverlay` for a phone of 640 x 360): an atlas of
-  704 x 704 of 16 bits with 4 texels a pixel, the largest glyphs with fewer (`largestCell`), without mipmaps (made anew they would cost a picture some ms whenever a glyph
+  704 x 704 of 16 bits (32 where the driver draws into no 16) with 4 texels a pixel, the largest glyphs with fewer (`largestCell`), without mipmaps (made anew they would cost a picture some ms whenever a glyph
   comes; EKA2L1 makes none): a pixel is the mean of four places of it; no `smooth_pixels` program, which such a chip can refuse and which no target of
   480 rows or fewer uses; a picture made smaller is the mean of the pixels it covers instead of the nearest, in two steps: first in its colours at
   its own size, into one target kept for all of them, then made smaller by one read between the texels (all in one
@@ -800,7 +828,7 @@ them. All of the instruments lie on the front picture; the side pictures have no
 
 `ModernRenderer::draw(snapshot, sinceStepUs, width, height)`: the smooth motion's refresh (its poses and camera; the
 snapshot's own when off or not handed over; every part of the picture, the backdrop, the sun, the ground, the objects
-and the HUD's anchor, from that one camera), the viewport, the clear, the camera placed from the smooth motion's (only
+and the HUD's anchor, from that one camera), the viewport, the clear (all the target has, at once), the camera placed from the smooth motion's (only
 the overlay without tables, a view or a projection: `DrawReport::placed`), the backdrop, the sun, the depth's passes
 (the ground in each, then the objects, built once at the smooth motion's poses: `motion().object(i)` of the
 snapshot's object i), the overlay; what it did in `report()` (the ground's: `GroundReport`, the chunks wanted,

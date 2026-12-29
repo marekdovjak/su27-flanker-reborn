@@ -559,7 +559,7 @@ TEST_CASE("modern overlay: a lamp recolours the panel's pixels where the pan has
     }
 }
 
-TEST_CASE("modern overlay: neighbours alike in one draw, another colour, clip or kind begins the next")
+TEST_CASE("modern overlay: neighbours alike in one draw whatever their colour, another clip or kind begins the next")
 {
     reborn::render::gl::Functions* context = glTestContext();
     REQUIRE(context != nullptr);
@@ -581,7 +581,7 @@ TEST_CASE("modern overlay: neighbours alike in one draw, another colour, clip or
     list.rectangle(400, 190, 419, 210); // its rows from 200 on cut
     REQUIRE(drawn.capture(640, 480));
     CHECK(report.items == 5);
-    CHECK(report.draws == 3);
+    CHECK(report.draws == 2);
     const data::FramePalette palette = overlayPalette();
     CHECK(is(drawn.pixel(305, 105), palette[41]));
     CHECK(is(drawn.pixel(315, 115), palette[40]));

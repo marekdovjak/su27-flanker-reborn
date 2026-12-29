@@ -14,7 +14,10 @@ const GLsizei kLayerWide = 640;
 const GLsizei kLayerHigh = 360;
 const GLsizei kTile = 40;
 const TInt kAcross = kLayerWide / kTile;
-const TUint kChipEvery = 64; // the flight's pictures of which one waits for the chip, to measure its work
+// The flight's pictures of which one waits for the chip, to measure its work: the 64th, then few, for each is a halt of
+// some 100 ms.
+const TUint kChipFirst = 64;
+const TUint kChipEvery = 2048;
 __ASSERT_COMPILE(kLayerTileRows == kLayerHigh / kTile && kAcross == 16);
 __ASSERT_COMPILE(kLayerPixels == static_cast<unsigned>(kLayerWide * kLayerHigh));
 
@@ -149,7 +152,8 @@ TBool ScreenGl::Open(RWindow& window, const char*& failed)
         display_ = EGL_NO_DISPLAY;
         return EFalse;
     }
-    // Eight bits a colour, no smoothing of edges, preferably without alpha and with the least depth.
+    // Eight bits a colour, no smoothing of edges, preferably without alpha and with a depth of 24 bits (and a stencil),
+    // so that a flight can be drawn straight into the window.
     const EGLint wanted[] = {EGL_SURFACE_TYPE,
                              EGL_WINDOW_BIT,
                              EGL_RENDERABLE_TYPE,
@@ -164,21 +168,27 @@ TBool ScreenGl::Open(RWindow& window, const char*& failed)
     EGLConfig configs[16];
     EGLint count = 0;
     EGLint least = KMaxTInt;
+    windowDepth_ = 0;
+    windowStencil_ = 0;
     if (eglChooseConfig(display_, wanted, configs, 16, &count))
     {
         for (EGLint i = 0; i < count; ++i)
         {
             EGLint alpha = 0;
             EGLint depth = 0;
+            EGLint stencil = 0;
             EGLint samples = 0;
             eglGetConfigAttrib(display_, configs[i], EGL_ALPHA_SIZE, &alpha);
             eglGetConfigAttrib(display_, configs[i], EGL_DEPTH_SIZE, &depth);
+            eglGetConfigAttrib(display_, configs[i], EGL_STENCIL_SIZE, &stencil);
             eglGetConfigAttrib(display_, configs[i], EGL_SAMPLES, &samples);
-            const EGLint cost = samples * 10000 + alpha * 100 + depth;
+            const EGLint cost = samples * 10000 + alpha * 100 + (depth >= 24 ? 0 : 64 - depth) + (stencil > 0 ? 0 : 1);
             if (cost < least)
             {
                 least = cost;
                 config_ = configs[i];
+                windowDepth_ = static_cast<TUint>(depth);
+                windowStencil_ = static_cast<TUint>(stencil);
             }
         }
     }
@@ -510,7 +520,7 @@ TBool ScreenGl::DrawPage(TAny* memory, const void* shapes, unsigned count, const
     return error == GL_NO_ERROR;
 }
 
-TBool ScreenGl::DrawFlight(TAny* flight, const char*& failed)
+TBool ScreenGl::DrawFlight(TAny* flight, Turn turn, const char*& failed)
 {
     if (!OpenShown(failed))
     {
@@ -519,18 +529,21 @@ TBool ScreenGl::DrawFlight(TAny* flight, const char*& failed)
     CloseTarget(); // the menu's, made again when it comes back
     sceneDrawn_ = nullptr;
     failed = "no picture for the flight";
-    if (sceneTarget_ == 0 && !MakeScene())
+    // Straight into the window where it lies as the picture does and has a depth; else through a texture shown turned.
+    straight_ = turn == Turn::None && width_ == kScreenWidth && height_ == kScreenHeight && windowDepth_ >= 24;
+    if (!straight_ && sceneTarget_ == 0 && !MakeScene())
     {
         return EFalse;
     }
-    platform::BindTarget(sceneTarget_);
+    platform::BindTarget(straight_ ? 0 : sceneTarget_);
     failed = "";
-    const TBool drawn = drawFlight(flight, &Microseconds, depthBits_, stencilBits_, flightShown_);
+    const TBool drawn = drawFlight(flight, &Microseconds, straight_ ? windowDepth_ : depthBits_,
+                                   straight_ ? windowStencil_ : stencilBits_, flightShown_);
     onScreen_ = scene_;
     platform::BindTarget(0);
     OwnState();
     // Asked for at the first pictures and at those the chip is waited for at: each time is a wait of its own.
-    const TBool asked = flightPictures_ < 8 || flightPictures_ % kChipEvery == 0;
+    const TBool asked = flightPictures_ < 8 || flightPictures_ % kChipEvery == kChipFirst - 1;
     const GLenum error = asked ? glGetError() : GL_NO_ERROR;
     if (error != GL_NO_ERROR)
     {
@@ -543,7 +556,7 @@ TBool ScreenGl::ShowFlight(Turn turn)
 {
     flightShown_ = FlightShown();
     unsigned long long from = Microseconds();
-    if (++flightPictures_ % kChipEvery == 0)
+    if (++flightPictures_ % kChipEvery == kChipFirst)
     {
         glFinish();
         const unsigned long long drawn = Microseconds();
@@ -551,7 +564,7 @@ TBool ScreenGl::ShowFlight(Turn turn)
         platform::ChipMemory(display_, flightShown_.memoryUsed, flightShown_.memoryAll);
         from = drawn;
     }
-    const TBool shown = ShowPage(turn);
+    const TBool shown = straight_ ? Swap() : ShowPage(turn);
     flightShown_.shownUs = static_cast<unsigned>(Microseconds() - from);
     return shown;
 }
@@ -569,6 +582,11 @@ TBool ScreenGl::ShowPage(Turn turn)
     Rectangle(turn, static_cast<GLfloat>(kScreenWidth) / wide, static_cast<GLfloat>(kScreenHeight) / high, ETrue);
     glBindTexture(GL_TEXTURE_2D, page_);
     glActiveTexture(GL_TEXTURE0);
+    return Swap();
+}
+
+TBool ScreenGl::Swap()
+{
     return eglSwapBuffers(display_, surface_) == EGL_TRUE;
 }
 

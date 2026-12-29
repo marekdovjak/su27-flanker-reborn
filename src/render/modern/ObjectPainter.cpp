@@ -369,7 +369,6 @@ bool ObjectPainter::create(const Functions& functions, char* log, size_t logSize
     lampProjection_ = f.getUniformLocation(lampProgram_, "projection");
     f.useProgram(lampProgram_);
     f.uniform1i(f.getUniformLocation(lampProgram_, "palette"), 1);
-    f.genBuffers(1, &markBuffer_);
     return true;
 }
 
@@ -397,12 +396,9 @@ void ObjectPainter::destroy()
     {
         f.deleteProgram(lampProgram_);
     }
-    if (markBuffer_ != 0)
-    {
-        f.deleteBuffers(1, &markBuffer_);
-    }
+    markStream_.destroy(f);
     setGathering(false);
-    program_ = markProgram_ = trailProgram_ = lampProgram_ = markBuffer_ = 0;
+    program_ = markProgram_ = trailProgram_ = lampProgram_ = 0;
     meshes_.clear();
     gl_ = nullptr;
 }
@@ -437,8 +433,6 @@ bool ObjectPainter::setGathering(bool on, uint32_t moving)
             f.useProgram(gatheredProgram_);
             f.uniform1i(f.getUniformLocation(gatheredProgram_, "palette"), 1);
             f.uniform2f(f.getUniformLocation(gatheredProgram_, "part"), 0.0f, 1.0f);
-            f.genBuffers(1, &gatheredVertices_);
-            f.genBuffers(1, &gatheredIndices_);
         }
     }
     if (!on || gatheredProgram_ == 0)
@@ -446,10 +440,10 @@ bool ObjectPainter::setGathering(bool on, uint32_t moving)
         if (gatheredProgram_ != 0)
         {
             f.deleteProgram(gatheredProgram_);
-            f.deleteBuffers(1, &gatheredVertices_);
-            f.deleteBuffers(1, &gatheredIndices_);
+            gatheredVertices_.destroy(f);
+            gatheredIndices_.destroy(f);
         }
-        gatheredProgram_ = gatheredVertices_ = gatheredIndices_ = 0;
+        gatheredProgram_ = 0;
         gathered_.close();
     }
     return gatheredProgram_ != 0;
@@ -463,12 +457,10 @@ void ObjectPainter::gather(const ModernObjects& objects, const Light& light, Loo
         return;
     }
     const Functions& f = *gl_;
-    f.bindBuffer(kArrayBuffer, gatheredVertices_);
-    f.bufferData(kArrayBuffer, static_cast<GLsizeiptr>(gathered_.vertices().size_bytes()), gathered_.vertices().data(),
-                 gathered_.moving() ? kDynamicDraw : kStaticDraw);
-    f.bindBuffer(kElementArrayBuffer, gatheredIndices_);
-    f.bufferData(kElementArrayBuffer, static_cast<GLsizeiptr>(gathered_.indices().size_bytes()),
-                 gathered_.indices().data(), gathered_.moving() ? kDynamicDraw : kStaticDraw);
+    gatheredVertices_.write(f, kArrayBuffer, static_cast<GLsizeiptr>(gathered_.vertices().size_bytes()),
+                            gathered_.vertices().data(), StreamBuffer::Data::Passes);
+    gatheredIndices_.write(f, kElementArrayBuffer, static_cast<GLsizeiptr>(gathered_.indices().size_bytes()),
+                           gathered_.indices().data(), StreamBuffer::Data::Passes);
     f.bindBuffer(kArrayBuffer, 0);
     f.bindBuffer(kElementArrayBuffer, 0);
 }
@@ -488,8 +480,8 @@ void ObjectPainter::drawGathered(GatheredObjects::Part part, const std::array<fl
     }
     f.useProgram(gatheredProgram_);
     f.uniformMatrix4fv(gatheredProjection_, 1, kFalse, projection.data());
-    f.bindBuffer(kArrayBuffer, gatheredVertices_);
-    f.bindBuffer(kElementArrayBuffer, gatheredIndices_);
+    gatheredVertices_.bind(f, kArrayBuffer);
+    gatheredIndices_.bind(f, kElementArrayBuffer);
     constexpr GLsizei kStride = static_cast<GLsizei>(sizeof(GatheredVertex));
     f.vertexAttribPointer(0, 3, kFloat, kFalse, kStride, nullptr);
     f.vertexAttribPointer(1, 3, kFloat, kFalse, kStride, offsetPointer(offsetof(GatheredVertex, shade)));
@@ -589,6 +581,20 @@ size_t ObjectPainter::makeWaiting(size_t most)
     return made;
 }
 
+// A mark no pixel of the target has yet: the marks of a picture go up from the one its clear left, so that the stencil
+// is cleared in the middle of it only when they run out (a small chip that draws in tiles begins them all again then).
+void ObjectPainter::nextStencilMark()
+{
+    gl_->stencilMask(0xFF);
+    if (stencilMark_ >= 0xFF)
+    {
+        gl_->clearStencil(0);
+        gl_->clear(kStencilBufferBit);
+        stencilMark_ = 0;
+    }
+    ++stencilMark_;
+}
+
 void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camera, const DepthPass& pass, Look look,
                          const Light& light, GLuint paletteTexture, bool stencil)
 {
@@ -639,7 +645,6 @@ void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camer
     partValue_ = 0xFFFFFFFFu;
     entriesFirst_ = 0xFFFFFFFFu;
     entriesCount_ = 0;
-    stencilMark_ = 0;
     // The models, then the shadows over the ground they lie on, each pixel darkened once: with a stencil, a pixel's
     // first shadow fragment marks it and no other of any shadow passes there (the shadows' triangles overlap where
     // the model's faces do, and in one plane their depths differ by the rounding); without, a strict depth test
@@ -653,11 +658,9 @@ void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camer
             if (shadows && stencil && !marking)
             {
                 marking = true;
-                f.stencilMask(0xFF);
-                f.clearStencil(0);
-                f.clear(kStencilBufferBit);
+                nextStencilMark();
                 f.enable(kStencilTest);
-                f.stencilFunc(kNotequal, 1, 0xFF);
+                f.stencilFunc(kNotequal, stencilMark_, 0xFF);
                 f.stencilOp(kKeep, kKeep, kReplace);
                 f.depthMask(kFalse);
             }
@@ -703,7 +706,6 @@ void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camer
     f.depthFunc(kLequal);
     f.useProgram(markProgram_);
     f.uniformMatrix4fv(markProjection_, 1, kFalse, projection.data());
-    f.bindBuffer(kArrayBuffer, markBuffer_);
     f.enableVertexAttribArray(0);
     f.enableVertexAttribArray(1);
     size_t count = 0;
@@ -713,9 +715,10 @@ void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camer
         {
             return;
         }
-        streamData(f, kArrayBuffer, static_cast<GLsizeiptr>(count * kMarkFloats * sizeof(float)), markVertices_.data());
-        f.vertexAttribPointer(0, 3, kFloat, kFalse, kMarkFloats * sizeof(float), nullptr);
-        f.vertexAttribPointer(1, 3, kFloat, kFalse, kMarkFloats * sizeof(float), offsetPointer(3 * sizeof(float)));
+        markStream_.write(f, kArrayBuffer, static_cast<GLsizeiptr>(count * kMarkFloats * sizeof(float)),
+                          markVertices_.data(), StreamBuffer::Data::Stays);
+        f.vertexAttribPointer(0, 3, kFloat, kFalse, kMarkFloats * sizeof(float), markStream_.at(0));
+        f.vertexAttribPointer(1, 3, kFloat, kFalse, kMarkFloats * sizeof(float), markStream_.at(3 * sizeof(float)));
         f.drawArrays(kPoints, 0, static_cast<GLsizei>(count));
         count = 0;
     };
@@ -759,11 +762,12 @@ void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camer
             {
                 return;
             }
-            streamData(f, kArrayBuffer, static_cast<GLsizeiptr>(vertices * kTrailFloats * sizeof(float)),
-                       markVertices_.data());
-            f.vertexAttribPointer(0, 3, kFloat, kFalse, kTrailFloats * sizeof(float), nullptr);
-            f.vertexAttribPointer(1, 3, kFloat, kFalse, kTrailFloats * sizeof(float), offsetPointer(3 * sizeof(float)));
-            f.vertexAttribPointer(2, 2, kFloat, kFalse, kTrailFloats * sizeof(float), offsetPointer(6 * sizeof(float)));
+            constexpr GLsizei kStride = static_cast<GLsizei>(kTrailFloats * sizeof(float));
+            markStream_.write(f, kArrayBuffer, static_cast<GLsizeiptr>(vertices * kTrailFloats * sizeof(float)),
+                              markVertices_.data(), StreamBuffer::Data::Stays);
+            f.vertexAttribPointer(0, 3, kFloat, kFalse, kStride, markStream_.at(0));
+            f.vertexAttribPointer(1, 3, kFloat, kFalse, kStride, markStream_.at(3 * sizeof(float)));
+            f.vertexAttribPointer(2, 2, kFloat, kFalse, kStride, markStream_.at(6 * sizeof(float)));
             f.drawArrays(kTriangles, 0, static_cast<GLsizei>(vertices));
             vertices = 0;
         };
@@ -815,9 +819,10 @@ void ObjectPainter::drawLamps(const ModernObjects& objects, const ModernCamera& 
             return;
         }
         constexpr GLsizei kStride = static_cast<GLsizei>(kLampFloats * sizeof(float));
-        streamData(f, kArrayBuffer, static_cast<GLsizeiptr>(count * kLampFloats * sizeof(float)), markVertices_.data());
-        f.vertexAttribPointer(0, 3, kFloat, kFalse, kStride, nullptr);
-        f.vertexAttribPointer(1, 3, kFloat, kFalse, kStride, offsetPointer(3 * sizeof(float)));
+        markStream_.write(f, kArrayBuffer, static_cast<GLsizeiptr>(count * kLampFloats * sizeof(float)),
+                          markVertices_.data(), StreamBuffer::Data::Stays);
+        f.vertexAttribPointer(0, 3, kFloat, kFalse, kStride, markStream_.at(0));
+        f.vertexAttribPointer(1, 3, kFloat, kFalse, kStride, markStream_.at(3 * sizeof(float)));
         f.drawArrays(kPoints, 0, static_cast<GLsizei>(count));
         count = 0;
     };
@@ -865,14 +870,7 @@ void ObjectPainter::drawOverCovers(const ModernObjects& objects, const ModelDraw
         return;
     }
     const Functions& f = *gl_;
-    f.stencilMask(0xFF);
-    if (stencilMark_ == 0 || stencilMark_ == 0xFF)
-    {
-        f.clearStencil(0);
-        f.clear(kStencilBufferBit);
-        stencilMark_ = 0;
-    }
-    ++stencilMark_;
+    nextStencilMark();
     f.enable(kStencilTest);
     f.stencilFunc(kAlways, stencilMark_, 0xFF);
     f.stencilOp(kKeep, kKeep, kReplace);

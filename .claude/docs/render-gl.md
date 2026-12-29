@@ -20,8 +20,8 @@ modern one's doc when it comes).
 ## Key Files
 
 - `src/render/gl/Gl.h`, `src/render/gl/Gl.cpp` — the types, constants, `REBORN_GL_REQUIRED_FUNCTIONS`, `Functions`,
-  `Features`, `load`, `contextString`, `hasExtension`, `clearDepth`, `depthRange`, `streamData`, `setSampling`,
-  `Target` with `makeTarget`, `resolveTarget`, `deleteTarget`, `makeProgram`.
+  `Features`, `load`, `contextString`, `hasExtension`, `clearDepth`, `depthRange`, `streamData`, `StreamBuffer`,
+  `setSampling`, `Target` with `makeTarget`, `resolveTarget`, `deleteTarget`, `makeProgram`.
 - `src/render/gl/MeshParts.h`, `src/render/gl/MeshParts.cpp` — `nextMeshPart`: a mesh's triangles in parts of at
   most 65,536 vertices.
 - `src/render/gl/CMakeLists.txt` — the target (`build.md`).
@@ -73,17 +73,24 @@ too): the path without them, for the tests.
 | `packedDepthStencil` | desktop GL, OpenGL ES 3, ES 2.0 with `OES_packed_depth_stencil` | `kDepth24Stencil8` in a renderbuffer (a target's stencil where the driver takes none apart) |
 | `depth24` | desktop GL, OpenGL ES 3, ES 2.0 with `OES_depth24` | `kDepthComponent24` in a renderbuffer (a target's depth where no stencil can be had beside it) |
 | `stencilApart` | everywhere but Apple's desktop OpenGL (also without the optional features) | none: `makeTarget` may try a stencil in a renderbuffer of its own first; a caller may turn it off for the packed form (`--packed-depth`, `app.md`; the player on Symbian, `player.md`) |
+| `programArrays` | OpenGL ES 2.0 (also without the optional features) | none: a draw may read the program's own memory, no buffer bound (desktop GL's core profile has only buffers) |
 
 ## Drawing with the layer
 
 - **Buffers and meshes**: `bufferData` with `kStaticDraw` for what is made once (a model, a block of the ground),
-  `streamData` for what is replaced every picture or so (it gives the old storage up first, so the driver need not wait
-  for draws that still read it, then `bufferSubData`). Indices are 16 bits (`kUnsignedShort`): OpenGL ES 2.0 has no
+  `StreamBuffer` for what a renderer writes anew for every picture, `streamData` for what is replaced now and then (it
+  gives the old storage up first, so the driver need not wait for draws that still read it, then `bufferSubData`). Indices are 16 bits (`kUnsignedShort`): OpenGL ES 2.0 has no
   others without `OES_element_index_uint`, so a mesh of more vertices is cut into parts by `nextMeshPart`: the
   triangles in their order (the order they are drawn in is kept across the parts), as many as have at most 65,536
   vertices together (a part's indices 0 to 65,535; ES 2.0 has no primitive restart, so 65,535 is an index like any
   other), each part with its own vertices (the mesh's index of each, in the order of first use) and its indices into
   them. It allocates nothing: the caller gives the spans, and a map of the mesh's vertices that it leaves as it was.
+- **`StreamBuffer`**: some buffers in turn, whose storage is made once and grows only when more comes, each picture's data
+  written into the one the chip has long finished with. A small driver takes new storage, or a write into what the chip
+  still reads, as a reason to wait for the chip (`player.md` "What the E7's and the X7's driver wants"). Where the
+  context has `programArrays` a few KB go into no buffer: the draw reads the caller's own memory (`Data::Stays`: the
+  caller keeps it as it is until that draw was given; `Data::Passes`: it does not, so it is always a buffer). What a draw
+  or an attribute gives as a place in it is `at(offset)`, right in both cases.
 - **Textures**: `texImage2D`/`texSubImage2D` of `kRgba` or of one channel (`singleChannelFormat`, below);
   `setSampling` sets the filter (`Nearest`, `Linear`, `Mipmaps`: linear within and between the levels, made by
   `generateMipmap`), the wrapping (`ClampToEdge`, `Repeat`) and the anisotropy when the feature is on (cut to its

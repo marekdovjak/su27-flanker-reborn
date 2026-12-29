@@ -122,6 +122,8 @@ public:
     // Within draw (SceneDraw): a picture of one's own (its colours times its alpha) over what is drawn so far, at whole
     // pixels of the target from its top left.
     void show(gl::GLuint texture, int32_t left, int32_t top, int32_t width, int32_t height);
+    // Within draw: what the items gave so far drawn, before something is drawn over it that is not this overlay's.
+    void send();
 
     // The list over the bound framebuffer's area of the size given (its viewport set), drawn with the frame's
     // palette; first the frame's part outside the view's rectangle (where the original's world is not drawn) black;
@@ -202,15 +204,29 @@ private:
         gl::GLint scale = -1; // not the plain one's
         gl::GLint held = -1;  // the reduced one's alone
     };
-    // The triangles gathered for one draw: lines and boxes, or glyphs of the atlas.
+    // What is gathered for one draw: triangles of lines and boxes, or of the atlas' glyphs, or a picture of its own (a
+    // strip of four corners).
     enum class BatchKind : uint8_t
     {
         Vectors,
         Glyphs,
+        Picture,
     };
+    // The numbers of a corner by the kind: its place; the vectors' place from the middle and half sizes, the others'
+    // texel; the colour and the glyphs' spread.
+    static constexpr std::array<size_t, 3> kNumbers{10, 8, 4};
+    struct Batch
+    {
+        BatchKind kind = BatchKind::Vectors;
+        std::array<int32_t, 4> box{}; // glScissor's (not a picture's)
+        gl::GLuint texture = 0;
+        uint32_t first = 0; // among the numbers
+        uint32_t count = 0; // corners
+    };
+    static constexpr size_t kMaxBatches = 128;
     static constexpr size_t kMaxCells = 1024;
     static constexpr size_t kMaxKept = 6;
-    static constexpr size_t kMaxVertices = 6 * 256;
+    static constexpr size_t kMaxNumbers = 6 * 256 * kNumbers[0];
     static constexpr size_t kMaxPicturePixels = static_cast<size_t>(1024) * 1024;
     static constexpr size_t kMaxPictureBytes = static_cast<size_t>(4) << 20;
 
@@ -219,8 +235,8 @@ private:
                   float targetHeight, const std::array<float, 16>& corners);
     void drawItem(const scene::OverlayItem& item, float shiftX, float shiftY);
     bool clipped(const scene::OverlayItem& item);
-    float* gather(BatchKind kind, const scene::OverlayItem& item, size_t count);
-    void flush();
+    float* gather(BatchKind kind, const std::array<int32_t, 4>& box, gl::GLuint texture, size_t count);
+    float* tint(float* out, const scene::OverlayItem& item, float spread) const;
     void drawLine(const scene::OverlayItem& item, float shiftX, float shiftY);
     void drawPolygon(const scene::OverlayItem& item);
     void drawTrapezoids(const scene::OverlayItem& item);
@@ -271,11 +287,8 @@ private:
 
     gl::GLuint vectorProgram_ = 0;
     gl::GLint vectorSize_ = -1;
-    gl::GLint vectorColour_ = -1;
     gl::GLuint glyphProgram_ = 0;
     gl::GLint glyphSize_ = -1;
-    gl::GLint glyphColour_ = -1;
-    gl::GLint glyphSpread_ = -1; // without mipmaps alone
     gl::GLuint atlasProgram_ = 0;
     gl::GLint atlasSize_ = -1;
     PictureProgram plain_{};
@@ -284,7 +297,8 @@ private:
     gl::Target coloured_{}; // the picture being made smaller, in its colours
     gl::GLuint keptProgram_ = 0;
     gl::GLint keptSize_ = -1;
-    gl::GLuint buffer_ = 0;
+    gl::GLuint buffer_ = 0;   // of what is drawn off the target
+    gl::StreamBuffer stream_; // of what send draws
     gl::GLuint paletteTexture_ = 0;
 
     // The atlas: a texture with its mipmaps, its framebuffer, the cells each as low as it goes.
@@ -318,12 +332,10 @@ private:
     uint8_t* pictureDrawn_ = nullptr;
     uint8_t* pictureRgba_ = nullptr;
 
-    std::array<float, kMaxVertices * 6> vertices_{};
-    size_t vertexCount_ = 0; // gathered, not drawn yet: of batch_'s kind, within batchBox_, in batchColour_
-    BatchKind batch_ = BatchKind::Vectors;
-    std::array<int32_t, 4> batchBox_{};   // glScissor's
-    float batchSpread_ = 0.0f;            // the glyphs' (glyphSpread_)
-    uint8_t batchColour_ = 0;             // the frame's palette's
+    std::array<float, kMaxNumbers> vertices_{}; // gathered, not drawn yet
+    size_t numberCount_ = 0;
+    std::array<Batch, kMaxBatches> batches_{};
+    size_t batchCount_ = 0;
     std::array<int32_t, 4> box_{};        // the item's now drawn
     scene::OverlayList* world_ = nullptr; // the HUD's world-bound parts made at this refresh
     scene::OverlayList* side_ = nullptr;  // the instruments as a window with the cockpit's sides shows them

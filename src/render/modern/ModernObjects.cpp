@@ -308,6 +308,12 @@ void ModernObjects::buildScene(const scene::FrameSnapshot& snapshot, const Moder
         return;
     }
     snapshot_ = &snapshot;
+    const std::array<float, 4> tangents{camera.tangentX(static_cast<float>(camera.width)), camera.tangentX(0.0f),
+                                        camera.tangentY(static_cast<float>(camera.height)), camera.tangentY(0.0f)};
+    for (size_t i = 0; i < sides_.size(); ++i)
+    {
+        sides_[i] = {tangents[i], squareRoot(1.0f + tangents[i] * tangents[i])};
+    }
     cameraAt_ = camera.position;
     camera_ = &camera;
     sim::TimeOfDayState t = smoothed ? motion->timeOfDay() : snapshot.timeOfDay;
@@ -417,17 +423,10 @@ bool ModernObjects::inView(const ModernCamera& camera, const Vec3& centre, float
     {
         return false;
     }
-    const auto outside = [&](float tangent, float across, bool positive)
-    {
-        // The side x = tangent * z (or y): the centre beyond it by more than the radius.
-        const float distance =
-            (positive ? across - tangent * c.z : tangent * c.z - across) / squareRoot(1.0f + tangent * tangent);
-        return distance > radius;
-    };
-    return !(outside(camera.tangentX(static_cast<float>(camera.width)), c.x, true) ||
-             outside(camera.tangentX(0.0f), c.x, false) ||
-             outside(camera.tangentY(static_cast<float>(camera.height)), c.y, true) ||
-             outside(camera.tangentY(0.0f), c.y, false));
+    // Beyond a side x = tangent * z (or y): the centre past it by more than the radius.
+    const auto outside = [&](const ViewSide& side, float distance) { return distance / side.length > radius; };
+    return !(outside(sides_[0], c.x - sides_[0].tangent * c.z) || outside(sides_[1], sides_[1].tangent * c.z - c.x) ||
+             outside(sides_[2], c.y - sides_[2].tangent * c.z) || outside(sides_[3], sides_[3].tangent * c.z - c.y));
 }
 
 namespace

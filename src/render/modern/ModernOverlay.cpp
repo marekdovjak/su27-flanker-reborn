@@ -27,66 +27,75 @@ namespace
 // The vectors: a rectangle around a line (or a polygon's box) with a pixel more on each side; each fragment's place
 // along and across it from its middle (the target's pixels) and its half sizes. The coverage of a pixel's box filter
 // on each axis, their product.
-constexpr const char* kVectorAttributes[] = {"position", "local", "extent"};
+constexpr const char* kVectorAttributes[] = {"position", "local", "extent", "tint"};
 constexpr const char* kVectorVertex = "attribute vec2 position;\n"
                                       "attribute vec2 local;\n"
                                       "attribute vec2 extent;\n"
+                                      "attribute vec4 tint;\n"
                                       "uniform vec2 size;\n"
                                       "varying vec2 along;\n"
                                       "varying vec2 halfSize;\n"
+                                      "varying vec3 colour;\n"
                                       "void main()\n"
                                       "{\n"
+                                      "    colour = tint.rgb;\n"
                                       "    along = local;\n"
                                       "    halfSize = extent;\n" REBORN_OVERLAY_POSITION "}\n";
 constexpr const char* kVectorFragment =
-    REBORN_OVERLAY_PRECISION "uniform vec4 colour;\n"
+    REBORN_OVERLAY_PRECISION "varying vec3 colour;\n"
                              "varying vec2 along;\n"
                              "varying vec2 halfSize;\n"
                              "void main()\n"
                              "{\n"
                              "    vec2 c = clamp(halfSize + 0.5 - abs(along), 0.0, 1.0);\n"
                              "    c = min(c, min(2.0 * halfSize, vec2(1.0)));\n"
-                             "    fragmentColour = vec4(colour.rgb, colour.a * c.x * c.y);\n"
+                             "    fragmentColour = vec4(colour, c.x * c.y);\n"
                              "}\n";
 
 // A glyph: its quad's texels of the atlas (its outline drawn white on black, sampled through its mipmaps).
-constexpr const char* kGlyphAttributes[] = {"position", "texel"};
+constexpr const char* kGlyphAttributes[] = {"position", "texel", "tint"};
 constexpr const char* kGlyphVertex = "attribute vec2 position;\n"
                                      "attribute vec2 texel;\n"
+                                     "attribute vec4 tint;\n"
                                      "uniform vec2 size;\n"
                                      "varying vec2 place;\n"
+                                     "varying vec3 colour;\n"
                                      "void main()\n"
                                      "{\n"
+                                     "    colour = tint.rgb;\n"
                                      "    place = texel;\n" REBORN_OVERLAY_POSITION "}\n";
 constexpr const char* kGlyphFragment = REBORN_OVERLAY_PRECISION "uniform sampler2D atlas;\n"
-                                                                "uniform vec4 colour;\n"
+                                                                "varying vec3 colour;\n"
                                                                 "varying vec2 place;\n"
                                                                 "void main()\n"
                                                                 "{\n"
                                                                 "    float a = texture2D(atlas, place).r;\n"
-                                                                "    fragmentColour = vec4(colour.rgb, colour.a * a);\n"
+                                                                "    fragmentColour = vec4(colour, a);\n"
                                                                 "}\n";
-// The same without mipmaps (OverlaySettings::atlasMipmaps off): the mean of four places, `spread` off the pixel's
+// The same without mipmaps (OverlaySettings::atlasMipmaps off): the mean of four places, `tint.w` off the pixel's
 // middle each way, each the mean of the two by two texels around it: some 4 to 6 texels a pixel in each direction. The
 // places come from the corners, not from the pixel's program: a small chip reads a texture ahead only at a varying as
 // it is.
 constexpr const char* kSpreadGlyphVertex = "attribute vec2 position;\n"
                                            "attribute vec2 texel;\n"
+                                           "attribute vec4 tint;\n"
                                            "uniform vec2 size;\n"
-                                           "uniform float spread;\n"
+                                           "varying vec3 colour;\n"
                                            "varying vec2 place1;\n"
                                            "varying vec2 place2;\n"
                                            "varying vec2 place3;\n"
                                            "varying vec2 place4;\n"
                                            "void main()\n"
                                            "{\n"
+                                           "    float spread = tint.w;\n"
+                                           "    colour = tint.rgb;\n"
                                            "    place1 = texel + vec2(spread, spread);\n"
                                            "    place2 = texel + vec2(-spread, spread);\n"
                                            "    place3 = texel + vec2(spread, -spread);\n"
                                            "    place4 = texel - vec2(spread, spread);\n" REBORN_OVERLAY_POSITION "}\n";
 constexpr const char* kSpreadGlyphFragment =
     REBORN_OVERLAY_PRECISION "uniform sampler2D atlas;\n"
-                             "uniform vec4 colour;\n"
+                             "varying vec3 colour;\n"
                              "varying vec2 place1;\n"
                              "varying vec2 place2;\n"
                              "varying vec2 place3;\n"
@@ -95,7 +104,7 @@ constexpr const char* kSpreadGlyphFragment =
                              "{\n"
                              "    float a = texture2D(atlas, place1).r + texture2D(atlas, place2).r +\n"
                              "              texture2D(atlas, place3).r + texture2D(atlas, place4).r;\n"
-                             "    fragmentColour = vec4(colour.rgb, colour.a * a * 0.25);\n"
+                             "    fragmentColour = vec4(colour, a * 0.25);\n"
                              "}\n";
 
 // The atlas' outlines: triangles in the atlas' texels, white.
@@ -145,22 +154,22 @@ constexpr const char* kPlainFragment = REBORN_OVERLAY_PRECISION REBORN_OVERLAY_P
                                                                                           "    fragmentColour = "
                                                                                           "at(floor(place));\n"
                                                                                           "}\n";
-// (From the picture in its colours, a texel of nothing around it, in the lower left corner of a texture of `held` texels,
-// its first row the last: the mean by one place between the texels.)
-constexpr const char* kReducedFragment =
-    REBORN_OVERLAY_PRECISION "uniform sampler2D picture;\n"
-                             "uniform vec2 pictureSize;\n"
-                             "uniform vec2 scale;\n"
-                             "uniform vec2 held;\n"
-                             "varying vec2 place;\n"
-                             "void main()\n"
-                             "{\n"
-                             "    vec2 first = place - 0.5 / scale;\n"
-                             "    vec2 p = floor(first + 0.001);\n"
-                             "    vec2 w = clamp((p + 1.0 - first) * scale, 0.0, 1.0);\n"
-                             "    vec2 between = p + 2.5 - w;\n"
-                             "    fragmentColour = texture2D(picture, vec2(between.x, pictureSize.y + 2.0 - between.y) / held);\n"
-                             "}\n";
+// (From the picture in its colours, a texel of nothing around it, in the lower left corner of a texture of `held`
+// texels, its first row the last: the mean by one place between the texels.)
+constexpr const char* kReducedFragment = REBORN_OVERLAY_PRECISION
+    "uniform sampler2D picture;\n"
+    "uniform vec2 pictureSize;\n"
+    "uniform vec2 scale;\n"
+    "uniform vec2 held;\n"
+    "varying vec2 place;\n"
+    "void main()\n"
+    "{\n"
+    "    vec2 first = place - 0.5 / scale;\n"
+    "    vec2 p = floor(first + 0.001);\n"
+    "    vec2 w = clamp((p + 1.0 - first) * scale, 0.0, 1.0);\n"
+    "    vec2 between = p + 2.5 - w;\n"
+    "    fragmentColour = texture2D(picture, vec2(between.x, pictureSize.y + 2.0 - between.y) / held);\n"
+    "}\n";
 constexpr const char* kSmoothFragment = REBORN_OVERLAY_PRECISION REBORN_OVERLAY_PICTURE_AT
     "uniform vec2 scale;\n"
     "float diff(vec4 a, vec4 b) { return dot(abs(a - b), vec4(0.299, 0.587, 0.114, 1.0)); }\n"
@@ -261,7 +270,13 @@ constexpr const char* kSmoothFragment = REBORN_OVERLAY_PRECISION REBORN_OVERLAY_
 
 // A kept picture onto the target: premultiplied.
 constexpr const char* kKeptAttributes[] = {"position", "texel"};
-constexpr const char* kKeptVertex = kGlyphVertex;
+constexpr const char* kKeptVertex = "attribute vec2 position;\n"
+                                    "attribute vec2 texel;\n"
+                                    "uniform vec2 size;\n"
+                                    "varying vec2 place;\n"
+                                    "void main()\n"
+                                    "{\n"
+                                    "    place = texel;\n" REBORN_OVERLAY_POSITION "}\n";
 constexpr const char* kKeptFragment = REBORN_OVERLAY_PRECISION "uniform sampler2D picture;\n"
                                                                "varying vec2 place;\n"
                                                                "void main()\n"
@@ -381,11 +396,11 @@ bool ModernOverlay::create(const Functions& functions, char* log, size_t logSize
     gl_ = &functions;
     settings_ = settings;
     const Functions& f = functions;
-    vectorProgram_ = makeProgram(f, kVectorVertex, kVectorFragment, kVectorAttributes, 3, log, logSize);
+    vectorProgram_ = makeProgram(f, kVectorVertex, kVectorFragment, kVectorAttributes, 4, log, logSize);
     glyphProgram_ = vectorProgram_ == 0 ? 0
                     : settings_.atlasMipmaps
-                        ? makeProgram(f, kGlyphVertex, kGlyphFragment, kGlyphAttributes, 2, log, logSize)
-                        : makeProgram(f, kSpreadGlyphVertex, kSpreadGlyphFragment, kGlyphAttributes, 2, log, logSize);
+                        ? makeProgram(f, kGlyphVertex, kGlyphFragment, kGlyphAttributes, 3, log, logSize)
+                        : makeProgram(f, kSpreadGlyphVertex, kSpreadGlyphFragment, kGlyphAttributes, 3, log, logSize);
     atlasProgram_ =
         glyphProgram_ == 0 ? 0 : makeProgram(f, kAtlasVertex, kAtlasFragment, kAtlasAttributes, 1, log, logSize);
     const bool pictures = atlasProgram_ != 0 && makePictureProgram(plain_, kPlainFragment, log, logSize) &&
@@ -398,10 +413,7 @@ bool ModernOverlay::create(const Functions& functions, char* log, size_t logSize
         return false;
     }
     vectorSize_ = f.getUniformLocation(vectorProgram_, "size");
-    vectorColour_ = f.getUniformLocation(vectorProgram_, "colour");
     glyphSize_ = f.getUniformLocation(glyphProgram_, "size");
-    glyphColour_ = f.getUniformLocation(glyphProgram_, "colour");
-    glyphSpread_ = f.getUniformLocation(glyphProgram_, "spread");
     atlasSize_ = f.getUniformLocation(atlasProgram_, "size");
     keptSize_ = f.getUniformLocation(keptProgram_, "size");
     f.useProgram(glyphProgram_);
@@ -421,16 +433,20 @@ bool ModernOverlay::create(const Functions& functions, char* log, size_t logSize
     atlasSide_ = largest > 0 && largest < settings_.atlasSide ? largest : settings_.atlasSide;
     f.genTextures(1, &atlas_);
     f.bindTexture(kTexture2d, atlas_);
-    // A texel is covered or not: four bits hold it as well as eight, but not the shares between of the mipmaps.
-    f.texImage2D(kTexture2d, 0, static_cast<GLint>(kRgba), atlasSide_, atlasSide_, 0, kRgba,
-                 settings_.atlasMipmaps ? kUnsignedByte : kUnsignedShort4444, nullptr);
     setSampling(f, settings_.atlasMipmaps ? Filter::Mipmaps : Filter::Linear, Wrap::ClampToEdge);
     f.genFramebuffers(1, &atlasFramebuffer_);
     GLint was = 0;
     f.getIntegerv(kFramebufferBinding, &was);
     f.bindFramebuffer(kFramebuffer, atlasFramebuffer_);
-    f.framebufferTexture2D(kFramebuffer, kColorAttachment0, kTexture2d, atlas_, 0);
-    const bool complete = f.checkFramebufferStatus(kFramebuffer) == kFramebufferComplete;
+    const auto drawnInto = [&](GLenum type)
+    {
+        f.texImage2D(kTexture2d, 0, static_cast<GLint>(kRgba), atlasSide_, atlasSide_, 0, kRgba, type, nullptr);
+        f.framebufferTexture2D(kFramebuffer, kColorAttachment0, kTexture2d, atlas_, 0);
+        return f.checkFramebufferStatus(kFramebuffer) == kFramebufferComplete;
+    };
+    // A texel is covered or not: four bits hold it as well as eight, but not the shares between of the mipmaps. A driver
+    // may refuse to draw into four bits (a Nokia 808's does).
+    const bool complete = (!settings_.atlasMipmaps && drawnInto(kUnsignedShort4444)) || drawnInto(kUnsignedByte);
     if (complete)
     {
         f.disable(kScissorTest);
@@ -486,6 +502,7 @@ void ModernOverlay::destroy()
     if (buffer_ != 0)
     {
         f.deleteBuffers(1, &buffer_);
+        stream_.destroy(f);
         buffer_ = 0;
     }
     for (GLuint* texture : {&paletteTexture_, &atlas_})
@@ -611,7 +628,7 @@ const ModernOverlay::Cell* ModernOverlay::cell(const uint8_t* source, uint32_t c
             return &cells_[i];
         }
     }
-    flush(); // the outline's triangles take the vertices' place
+    send(); // the outline's triangles take the vertices' place
     if (cellCount_ == kMaxCells)
     {
         // Full: the atlas begun again (the glyphs still wanted come back as they are drawn).
@@ -696,7 +713,7 @@ const ModernOverlay::Cell* ModernOverlay::cell(const uint8_t* source, uint32_t c
     while (at < triangles.size())
     {
         size_t n = 0;
-        for (; at < triangles.size() && n < kMaxVertices * 2; at += 2, n += 2)
+        for (; at < triangles.size() && n < vertices_.size() / 6 * 6; at += 2, n += 2)
         {
             vertices_[n] = ox + triangles[at] * k;
             vertices_[n + 1] = oy + triangles[at + 1] * k;
@@ -737,71 +754,118 @@ bool ModernOverlay::clipped(const scene::OverlayItem& item)
     return true;
 }
 
-// The next triangles are of that kind, within box_, in the item's colour: those gathered are drawn first when theirs
-// are others, or when `count` more vertices have no room.
-float* ModernOverlay::gather(BatchKind kind, const scene::OverlayItem& item, size_t count)
+// Room for `count` more corners of that kind within the box; its first number.
+float* ModernOverlay::gather(BatchKind kind, const std::array<int32_t, 4>& box, GLuint texture, size_t count)
 {
-    if (batch_ != kind || batchBox_ != box_ || batchColour_ != item.state.colour || vertexCount_ + count > kMaxVertices)
+    const size_t numbers = count * kNumbers[static_cast<size_t>(kind)];
+    if (numberCount_ + numbers > vertices_.size() || batchCount_ == batches_.size())
     {
-        flush();
-        batch_ = kind;
-        batchBox_ = box_;
-        batchColour_ = item.state.colour;
+        send();
     }
-    return vertices_.data() + vertexCount_ * (kind == BatchKind::Vectors ? 6 : 4);
+    Batch* last = batchCount_ == 0 ? nullptr : &batches_[batchCount_ - 1];
+    if (last == nullptr || last->kind != kind || last->box != box || last->texture != texture ||
+        kind == BatchKind::Picture)
+    {
+        last = &batches_[batchCount_++];
+        *last = {kind, box, texture, static_cast<uint32_t>(numberCount_), 0};
+    }
+    last->count += static_cast<uint32_t>(count);
+    float* const out = vertices_.data() + numberCount_;
+    numberCount_ += numbers;
+    return out;
 }
 
-// The triangles gathered drawn, in the items' order: neighbours alike in one draw, which costs a small graphics chip's
-// driver as much as one of them alone.
-void ModernOverlay::flush()
+// The item's colour at a corner, and what the glyphs' program reads besides (kSpreadGlyphVertex).
+float* ModernOverlay::tint(float* out, const scene::OverlayItem& item, float spread) const
 {
-    const size_t count = vertexCount_;
-    vertexCount_ = 0;
+    const data::Rgb c = palette_[item.state.colour];
+    *out++ = static_cast<float>(c.r) / 255.0f;
+    *out++ = static_cast<float>(c.g) / 255.0f;
+    *out++ = static_cast<float>(c.b) / 255.0f;
+    *out++ = spread;
+    return out;
+}
+
+// All that was gathered drawn, in the items' order: the corners sent at once, neighbours alike in one draw. A small
+// graphics chip's driver takes as long for each sending and each draw as for hundreds of their corners.
+void ModernOverlay::send()
+{
+    const size_t count = batchCount_;
+    const size_t numbers = numberCount_;
+    batchCount_ = numberCount_ = 0;
     if (count == 0)
     {
         return;
     }
-    const bool vectors = batch_ == BatchKind::Vectors;
-    if (!vectors)
+    const Functions& f = *gl_;
+    bool glyphs = false;
+    for (size_t i = 0; i < count; ++i)
+    {
+        glyphs = glyphs || batches_[i].kind == BatchKind::Glyphs;
+    }
+    if (glyphs)
     {
         updateMipmaps();
     }
-    const Functions& f = *gl_;
-    f.enable(kScissorTest);
-    f.scissor(batchBox_[0], batchBox_[1], batchBox_[2], batchBox_[3]);
-    f.useProgram(vectors ? vectorProgram_ : glyphProgram_);
-    f.uniform2f(vectors ? vectorSize_ : glyphSize_, static_cast<GLfloat>(mapping_.width),
-                static_cast<GLfloat>(mapping_.height));
-    const data::Rgb c = palette_[batchColour_];
-    f.uniform4f(vectors ? vectorColour_ : glyphColour_, static_cast<float>(c.r) / 255.0f,
-                static_cast<float>(c.g) / 255.0f, static_cast<float>(c.b) / 255.0f, 1.0f);
     f.enable(kBlend);
-    f.blendFunc(kSrcAlpha, kOneMinusSrcAlpha);
-    if (!vectors)
+    f.activeTexture(kTexture0);
+    stream_.write(f, kArrayBuffer, static_cast<GLsizeiptr>(numbers * sizeof(float)), vertices_.data(),
+                  StreamBuffer::Data::Passes);
+    const std::array<GLuint, 3> programs{vectorProgram_, glyphProgram_, keptProgram_};
+    const std::array<GLint, 3> sizes{vectorSize_, glyphSize_, keptSize_};
+    std::array<bool, 3> sized{};
+    GLuint arrays = 0; // on
+    for (size_t i = 0; i < count; ++i)
     {
-        f.activeTexture(kTexture0);
-        f.bindTexture(kTexture2d, atlas_);
-        if (glyphSpread_ >= 0)
+        const Batch& batch = batches_[i];
+        const size_t kind = static_cast<size_t>(batch.kind);
+        const bool picture = batch.kind == BatchKind::Picture;
+        if (picture)
         {
-            f.uniform1f(glyphSpread_, batchSpread_);
+            f.disable(kScissorTest);
+            f.blendFunc(kOne, kOneMinusSrcAlpha);
         }
+        else
+        {
+            f.enable(kScissorTest);
+            f.scissor(batch.box[0], batch.box[1], batch.box[2], batch.box[3]);
+            f.blendFunc(kSrcAlpha, kOneMinusSrcAlpha);
+        }
+        f.useProgram(programs[kind]);
+        if (!sized[kind])
+        {
+            sized[kind] = true;
+            f.uniform2f(sizes[kind], static_cast<GLfloat>(mapping_.width), static_cast<GLfloat>(mapping_.height));
+        }
+        if (batch.kind != BatchKind::Vectors)
+        {
+            f.bindTexture(kTexture2d, batch.texture);
+        }
+        // A corner's vectors: pairs, and but for the pictures the colour's four.
+        const GLsizei stride = static_cast<GLsizei>(kNumbers[kind] * sizeof(float));
+        const GLuint pairs = static_cast<GLuint>(picture ? kNumbers[kind] : kNumbers[kind] - 4) / 2;
+        const GLuint vectors = picture ? pairs : pairs + 1;
+        for (GLuint k = 0; k < vectors; ++k)
+        {
+            if (k >= arrays)
+            {
+                f.enableVertexAttribArray(k);
+            }
+            f.vertexAttribPointer(k, k < pairs ? 2 : 4, kFloat, kFalse, stride,
+                                  stream_.at((batch.first + k * 2) * sizeof(float)));
+        }
+        for (GLuint k = vectors; k < arrays; ++k)
+        {
+            f.disableVertexAttribArray(k);
+        }
+        arrays = vectors;
+        f.drawArrays(picture ? kTriangleStrip : kTriangles, 0, static_cast<GLsizei>(batch.count));
+        report_.draws += picture ? 0 : 1;
     }
-    // A vertex: its place, then (the vectors) its place from the middle and the half sizes, (the glyphs) its texel.
-    const GLuint attributes = vectors ? 3 : 2;
-    const GLsizei stride = static_cast<GLsizei>(attributes * 2 * sizeof(float));
-    f.bindBuffer(kArrayBuffer, buffer_);
-    streamData(f, kArrayBuffer, static_cast<GLsizeiptr>(count) * stride, vertices_.data());
-    for (GLuint i = 0; i < attributes; ++i)
+    for (GLuint k = 0; k < arrays; ++k)
     {
-        f.enableVertexAttribArray(i);
-        f.vertexAttribPointer(i, 2, kFloat, kFalse, stride, offsetPointer(i * 2 * sizeof(float)));
+        f.disableVertexAttribArray(k);
     }
-    f.drawArrays(kTriangles, 0, static_cast<GLsizei>(count));
-    for (GLuint i = 0; i < attributes; ++i)
-    {
-        f.disableVertexAttribArray(i);
-    }
-    ++report_.draws;
 }
 
 void ModernOverlay::drawItem(const scene::OverlayItem& item, float shiftX, float shiftY)
@@ -833,7 +897,6 @@ void ModernOverlay::drawItem(const scene::OverlayItem& item, float shiftX, float
         break;
     case scene::OverlayKind::Scene:
         // The radar screen's camera picture, over the items drawn so far and under those that follow.
-        flush();
         if (scene_ != nullptr)
         {
             scene_->drawScene();
@@ -841,7 +904,7 @@ void ModernOverlay::drawItem(const scene::OverlayItem& item, float shiftX, float
         break;
     case scene::OverlayKind::Mirror:
         // A mirror's picture, over the items drawn so far and under those that follow.
-        flush();
+        send();
         if (scene_ != nullptr)
         {
             scene_->drawMirror(item);
@@ -888,7 +951,7 @@ void ModernOverlay::drawLine(const scene::OverlayItem& item, float shiftX, float
     const float ec = across + 1.0f;
     const std::array<std::array<float, 2>, 6> corners = {
         {{-ea, -ec}, {ea, -ec}, {ea, ec}, {-ea, -ec}, {ea, ec}, {-ea, ec}}};
-    float* out = gather(BatchKind::Vectors, item, corners.size());
+    float* out = gather(BatchKind::Vectors, box_, 0, corners.size());
     for (const std::array<float, 2>& c : corners)
     {
         *out++ = mx + c[0] * dx - c[1] * dy;
@@ -897,8 +960,8 @@ void ModernOverlay::drawLine(const scene::OverlayItem& item, float shiftX, float
         *out++ = c[1];
         *out++ = along;
         *out++ = across;
+        out = tint(out, item, 0.0f);
     }
-    vertexCount_ += corners.size();
 }
 
 void ModernOverlay::drawPolygon(const scene::OverlayItem& item)
@@ -945,7 +1008,7 @@ void ModernOverlay::drawPolygon(const scene::OverlayItem& item)
     const float my = (top + bottom) * 0.5f;
     const std::array<std::array<float, 2>, 6> corners6 = {
         {{-1.0f, -1.0f}, {1.0f, -1.0f}, {1.0f, 1.0f}, {-1.0f, -1.0f}, {1.0f, 1.0f}, {-1.0f, 1.0f}}};
-    float* out = gather(BatchKind::Vectors, item, corners6.size());
+    float* out = gather(BatchKind::Vectors, box_, 0, corners6.size());
     for (const std::array<float, 2>& c : corners6)
     {
         const float ax = c[0] * (hx + 1.0f);
@@ -956,8 +1019,8 @@ void ModernOverlay::drawPolygon(const scene::OverlayItem& item)
         *out++ = ay;
         *out++ = hx;
         *out++ = hy;
+        out = tint(out, item, 0.0f);
     }
-    vertexCount_ += corners6.size();
 }
 
 void ModernOverlay::drawTrapezoids(const scene::OverlayItem& item)
@@ -1004,7 +1067,7 @@ void ModernOverlay::drawTrapezoids(const scene::OverlayItem& item)
                                                              {lt - leftBeyond, top},
                                                              {rb + rightBeyond, bottom},
                                                              {lb - leftBeyond, bottom}}};
-        float* out = gather(BatchKind::Vectors, item, places.size());
+        float* out = gather(BatchKind::Vectors, box_, 0, places.size());
         for (const std::array<float, 2>& p : places)
         {
             const float toLeft = lnx * (p[0] - lt) + lny * (p[1] - top);
@@ -1015,8 +1078,8 @@ void ModernOverlay::drawTrapezoids(const scene::OverlayItem& item)
             *out++ = 0.0f;
             *out++ = (toLeft + toRight) * 0.5f;
             *out++ = kWhole;
+            out = tint(out, item, 0.0f);
         }
-        vertexCount_ += places.size();
     }
 }
 
@@ -1037,20 +1100,15 @@ void ModernOverlay::quad(const scene::OverlayItem& item, float left, float top, 
     // A quarter of a pixel of the target in the atlas' texels, by the cell's own.
     const float spread =
         settings_.atlasMipmaps ? 0.0f : 0.25f * static_cast<float>(c.oversample) / (mapping_.scale * side);
-    if (spread != batchSpread_)
-    {
-        flush();
-        batchSpread_ = spread;
-    }
-    float* out = gather(BatchKind::Glyphs, item, corners.size());
+    float* out = gather(BatchKind::Glyphs, box_, atlas_, corners.size());
     for (const std::array<float, 4>& corner : corners)
     {
         for (const float v : corner)
         {
             *out++ = v;
         }
+        out = tint(out, item, spread);
     }
-    vertexCount_ += corners.size();
 }
 
 void ModernOverlay::drawText(const scene::OverlayItem& item, float shiftX, float shiftY)
@@ -1299,6 +1357,7 @@ void ModernOverlay::drawInto(const PictureProgram& program, const Kept& kept, GL
 bool ModernOverlay::render(Kept& kept, float px, float py, const scene::OverlayClip& clip)
 {
     const Functions& f = *gl_;
+    send(); // one gathered may show what its target held
     kept.width = kept.height = 0;
     const int32_t w = kept.pictureWidth;
     const int32_t h = kept.pictureHeight;
@@ -1458,7 +1517,7 @@ ModernOverlay::Kept* ModernOverlay::keptOf(const scene::OverlayItem& item)
 
 void ModernOverlay::drawPicture(const scene::OverlayItem& item)
 {
-    if (const Kept* const kept = keptOf(item))
+    if (const Kept* const kept = keptOf(item); kept != nullptr)
     {
         drawKept(*kept);
     }
@@ -1507,7 +1566,6 @@ void ModernOverlay::drawBackground()
 
 void ModernOverlay::drawKept(const Kept& kept)
 {
-    flush();
     if (kept.width == 0)
     {
         return;
@@ -1518,30 +1576,18 @@ void ModernOverlay::drawKept(const Kept& kept)
 
 void ModernOverlay::show(GLuint texture, int32_t fromLeft, int32_t fromTop, int32_t width, int32_t height)
 {
-    const Functions& f = *gl_;
     const float left = static_cast<float>(fromLeft);
     const float top = static_cast<float>(fromTop);
     const float right = left + static_cast<float>(width);
     const float bottom = top + static_cast<float>(height);
     // Its texture's rows from the bottom: the region's top is its last row.
-    const std::array<float, 16> quadVertices = {left, top,    0.0f, 1.0f, right, top,    1.0f, 1.0f,
-                                                left, bottom, 0.0f, 0.0f, right, bottom, 1.0f, 0.0f};
-    f.disable(kScissorTest);
-    f.enable(kBlend);
-    f.blendFunc(kOne, kOneMinusSrcAlpha);
-    f.useProgram(keptProgram_);
-    f.uniform2f(keptSize_, static_cast<GLfloat>(mapping_.width), static_cast<GLfloat>(mapping_.height));
-    f.activeTexture(kTexture0);
-    f.bindTexture(kTexture2d, texture);
-    f.bindBuffer(kArrayBuffer, buffer_);
-    streamData(f, kArrayBuffer, static_cast<GLsizeiptr>(sizeof quadVertices), quadVertices.data());
-    f.enableVertexAttribArray(0);
-    f.enableVertexAttribArray(1);
-    f.vertexAttribPointer(0, 2, kFloat, kFalse, 4 * sizeof(float), nullptr);
-    f.vertexAttribPointer(1, 2, kFloat, kFalse, 4 * sizeof(float), offsetPointer(2 * sizeof(float)));
-    f.drawArrays(kTriangleStrip, 0, 4);
-    f.disableVertexAttribArray(0);
-    f.disableVertexAttribArray(1);
+    const std::array<float, 16> corners = {left, top,    0.0f, 1.0f, right, top,    1.0f, 1.0f,
+                                           left, bottom, 0.0f, 0.0f, right, bottom, 1.0f, 0.0f};
+    float* out = gather(BatchKind::Picture, {}, texture, 4);
+    for (const float number : corners)
+    {
+        *out++ = number;
+    }
 }
 
 // The cockpit with its sides in a window wider than the frame (render-modern.md "The cockpit's sides"): the clip
@@ -1908,7 +1954,7 @@ void ModernOverlay::draw(const scene::OverlayList& list, const scene::OverlayDat
     }
     drawSides(list.count());
     worldParts(list.count(), true);
-    flush();
+    send();
     f.disable(kScissorTest);
     f.disable(kBlend);
     f.depthMask(kTrue);

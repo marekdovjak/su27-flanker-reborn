@@ -26,7 +26,7 @@ float numberAt(const uint8_t* at)
     return static_cast<float>(value);
 }
 
-// A corner's vectors as OpenGL gives them to the shader, the place as the shader makes it (kVertex of ModernGround).
+// A corner's vectors as OpenGL gives them to the shader, the place as the shader makes it (ModernGround.cpp).
 std::array<Vector, 5> readBack(const uint8_t* corner, const modern::PackedLayout& layout)
 {
     std::array<Vector, 5> read{};

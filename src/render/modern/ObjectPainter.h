@@ -75,9 +75,14 @@ public:
     }
     // The draws and marks within the pass, the palette's texture bound to unit 1. With `stencil` (the target has a
     // stencil buffer) the shadows darken each pixel once, wherever their triangles overlap, and a flat part is drawn
-    // over the faces of its model that stand above it; the stencil is cleared.
+    // over the faces of its model that stand above it, by marks in the stencil (stencilCleared).
     void draw(const ModernObjects& objects, const ModernCamera& camera, const DepthPass& pass, Look look,
               const Light& light, gl::GLuint paletteTexture, bool stencil);
+    // The target drawn into next was cleared with its stencil at 0 (else the first mark clears it).
+    void stencilCleared()
+    {
+        stencilMark_ = 0;
+    }
     // The draws made in the last pass's drawing (the tests).
     size_t drawn() const
     {
@@ -110,7 +115,7 @@ private:
     gl::GLint pointSize_ = -1, shadowMode_ = -1, bias_ = -1, lookUniform_ = -1, side_ = -1, part_ = -1;
     gl::GLuint markProgram_ = 0;
     gl::GLint markProjection_ = -1;
-    gl::GLuint markBuffer_ = 0;
+    gl::StreamBuffer markStream_;
     gl::GLuint lampProgram_ = 0;
     gl::GLint lampProjection_ = -1;
     gl::GLuint trailProgram_ = 0;
@@ -123,8 +128,8 @@ private:
     bool covering_ = false;
     gl::GLuint gatheredProgram_ = 0;
     gl::GLint gatheredProjection_ = -1;
-    gl::GLuint gatheredVertices_ = 0;
-    gl::GLuint gatheredIndices_ = 0;
+    gl::StreamBuffer gatheredVertices_;
+    gl::StreamBuffer gatheredIndices_;
     std::array<Buffers, kMaxBuffers> buffers_{};
     size_t bufferCount_ = 0;
     std::array<float, 4 * 2048> markVertices_{};
@@ -139,7 +144,8 @@ private:
     float pointValue_ = -1.0f;
     uint32_t entriesFirst_ = 0xFFFFFFFFu; // the colour entries given last (their range in the objects' entries)
     uint32_t entriesCount_ = 0;
-    int32_t stencilMark_ = 0; // the last flat part's mark in the pass's stencil (0: none yet, the stencil not cleared)
+    void nextStencilMark();
+    int32_t stencilMark_ = 0xFF; // the last mark in the target's stencil; the greatest: it is cleared before the next
 };
 
 } // namespace reborn::render::modern

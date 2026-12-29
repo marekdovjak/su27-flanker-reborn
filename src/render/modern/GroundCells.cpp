@@ -238,21 +238,57 @@ bool GroundCells::seen(const GroundView& view, const Range& range)
                     Vec3{range.high[0] * kStep, range.high[1] * kStep, range.high[2] * kStep});
 }
 
+// All its meshes' middles within `meshWhole` of the eye.
+bool GroundCells::whole(const GroundView& view, const Range& range)
+{
+    const auto away = [](float at, float low, float high)
+    {
+        const float from = at > low ? at - low : low - at;
+        const float to = at > high ? at - high : high - at;
+        return from > to ? from : to;
+    };
+    const float x = away(view.eye.x, range.centreLow[0] * kStep, range.centreHigh[0] * kStep);
+    const float y = away(view.eye.y, range.low[1] * kStep, range.high[1] * kStep);
+    const float z = away(view.eye.z, range.centreLow[1] * kStep, range.centreHigh[1] * kStep);
+    return view.meshWhole > 0.0f && x * x + y * y + z * z <= view.meshWhole * view.meshWhole;
+}
+
+size_t GroundCells::take(const Range& range, std::span<uint16_t> out, size_t count) const
+{
+    for (size_t i = 0; i < range.count; ++i)
+    {
+        out[count + i] = indices_[range.first + i];
+    }
+    return count + range.count;
+}
+
 size_t GroundCells::choose(const GroundView& view, std::span<uint16_t> out) const
 {
     size_t count = 0;
     for (size_t r = 0; r < rangeCount_; ++r)
     {
-        const Range& range = ranges_[r];
-        if (count + range.count > out.size() || !seen(view, range))
+        if (count + ranges_[r].count <= out.size() && seen(view, ranges_[r]))
         {
-            continue;
+            count = take(ranges_[r], out, count);
         }
-        for (size_t i = 0; i < range.count; ++i)
+    }
+    return count;
+}
+
+size_t GroundCells::chooseMeshes(const GroundView& view, std::span<uint16_t> out, size_t& whole) const
+{
+    size_t count = 0;
+    for (const bool wholes : {true, false})
+    {
+        for (size_t r = 0; r < rangeCount_; ++r)
         {
-            out[count + i] = indices_[range.first + i];
+            const Range& range = ranges_[r];
+            if (GroundCells::whole(view, range) == wholes && count + range.count <= out.size() && seen(view, range))
+            {
+                count = take(range, out, count);
+            }
         }
-        count += range.count;
+        whole = wholes ? count : whole;
     }
     return count;
 }

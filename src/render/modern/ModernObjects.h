@@ -505,6 +505,13 @@ private:
     // The picture's.
     const scene::FrameSnapshot* snapshot_ = nullptr;
     const ModernCamera* camera_ = nullptr;
+    // The view's right, left, lower and upper side: its tangent, the length of (1, tangent) (inView).
+    struct ViewSide
+    {
+        float tangent = 0.0f;
+        float length = 1.0f;
+    };
+    std::array<ViewSide, 4> sides_{};
     uint32_t rootKind_ = 0; // the object being drawn (the level choices)
     bool rootCell_ = false;
     int32_t rootLod_ = 0;

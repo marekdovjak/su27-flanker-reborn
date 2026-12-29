@@ -766,6 +766,75 @@ GLuint textureProgram(gl::Functions& f, const char* fragment)
 }
 } // namespace
 
+TEST_CASE("GL: what is written anew for every picture: a little, more, less again; kept by the caller or not")
+{
+    REQUIRE_CONTEXT();
+    using Data = gl::StreamBuffer::Data;
+    Scene scene(f);
+    gl::StreamBuffer corners;
+    gl::StreamBuffer indices;
+    // A strip of columns, the last draws' colour in all of them: from what fits the program's own memory to what does
+    // not.
+    struct Case
+    {
+        int columns;
+        Data what;
+    };
+    int picture = 0;
+    for (const Case& c : {Case{1, Data::Stays}, Case{60, Data::Stays}, Case{2, Data::Passes}, Case{64, Data::Passes},
+                          Case{3, Data::Stays}, Case{64, Data::Stays}, Case{1, Data::Passes}})
+    {
+        CAPTURE(picture);
+        const float red = static_cast<float>(++picture) / 10.0f;
+        std::vector<Vertex> v;
+        std::vector<uint16_t> order{0, 0, 0}; // a triangle of nothing: the draw begins past it
+        for (int i = 0; i < c.columns; ++i)
+        {
+            const float x0 = -1.0f + 2.0f * static_cast<float>(i) / static_cast<float>(c.columns);
+            const float x1 = -1.0f + 2.0f * static_cast<float>(i + 1) / static_cast<float>(c.columns);
+            const auto at = static_cast<uint16_t>(v.size());
+            for (const auto& [x, y] : {std::pair{x0, -1.0f}, {x1, -1.0f}, {x1, 1.0f}, {x0, 1.0f}})
+            {
+                v.push_back({x, y, 0.0f, red, 0.0f, 1.0f, 1.0f});
+            }
+            for (const int k : {0, 1, 2, 0, 2, 3})
+            {
+                order.push_back(static_cast<uint16_t>(at + k));
+            }
+        }
+        f.clearColor(0.0f, 1.0f, 0.0f, 1.0f);
+        f.clear(gl::kColorBufferBit | gl::kDepthBufferBit);
+        corners.write(f, gl::kArrayBuffer, static_cast<GLsizeiptr>(v.size() * sizeof(Vertex)), v.data(), c.what);
+        indices.write(f, gl::kElementArrayBuffer, static_cast<GLsizeiptr>(order.size() * sizeof(uint16_t)),
+                      order.data(), c.what);
+        if (c.what == Data::Passes)
+        {
+            v.assign(v.size(), Vertex{});
+            order.assign(order.size(), 0);
+        }
+        f.bindBuffer(gl::kArrayBuffer, scene.buffer);
+        f.bindBuffer(gl::kElementArrayBuffer, 0);
+        corners.bind(f, gl::kArrayBuffer);
+        indices.bind(f, gl::kElementArrayBuffer);
+        f.vertexAttribPointer(0, 3, gl::kFloat, gl::kFalse, sizeof(Vertex), corners.at(0));
+        f.vertexAttribPointer(1, 4, gl::kFloat, gl::kFalse, sizeof(Vertex), corners.at(3 * sizeof(float)));
+        f.enableVertexAttribArray(0);
+        f.enableVertexAttribArray(1);
+        f.drawElements(gl::kTriangles, static_cast<gl::GLsizei>(order.size() - 3), gl::kUnsignedShort,
+                       indices.at(3 * sizeof(uint16_t)));
+        CHECK_NO_GL_ERROR();
+        for (const int x : {0, 7, 31, 32, 63})
+        {
+            CAPTURE(x);
+            CHECK(within1(scene.read(x, 32), Rgba{static_cast<int>(red * 255.0f + 0.5f), 0, 255, 255}));
+        }
+    }
+    corners.destroy(f);
+    indices.destroy(f);
+    f.bindBuffer(gl::kElementArrayBuffer, 0);
+    CHECK_NO_GL_ERROR();
+}
+
 TEST_CASE("GL: textures: RGBA, nearest, sub-images, clamp and repeat")
 {
     REQUIRE_CONTEXT();

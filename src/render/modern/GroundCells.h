@@ -29,6 +29,7 @@ struct GroundView
     Vec3 eye;
     std::array<float, 3> reach{}; // how far a tile's centre may be, by the levels 0, 2 and 4
     float meshReach = 0.0f;       // and a mesh's
+    float meshWhole = 0.0f;       // a mesh's no farther than this is neither coming nor going (0: any may be)
     bool dots = true;             // the style 1 polygons' corners
     bool points = true;
     bool farSets = true; // the meshes' far and low faces (the flat look's)
@@ -63,6 +64,9 @@ public:
     // The indices of the ranges `view` may show, in the order they are drawn, written into `out` (indexCount() of them
     // fit always); how many.
     size_t choose(const GroundView& view, std::span<uint16_t> out) const;
+    // The same of the meshes', whose order is the depth's: those that are neither coming nor going first; `whole`: how
+    // many of the indices are theirs.
+    size_t chooseMeshes(const GroundView& view, std::span<uint16_t> out, size_t& whole) const;
     size_t indexCount() const
     {
         return indexCount_;
@@ -95,6 +99,8 @@ private:
         uint8_t level = 0; // 0, 1, 2: the tile's level 0, 2, 4
     };
     static bool seen(const GroundView& view, const Range& range);
+    static bool whole(const GroundView& view, const Range& range);
+    size_t take(const Range& range, std::span<uint16_t> out, size_t count) const;
 
     uint16_t* indices_ = nullptr;
     Range* ranges_ = nullptr;

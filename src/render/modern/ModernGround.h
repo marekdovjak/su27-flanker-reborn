@@ -76,8 +76,8 @@ public:
     ModernGround& operator=(const ModernGround&) = delete;
     ~ModernGround();
 
-    // `defines`: ModernRenderer's kSmoothAlone or none.
-    bool create(const gl::Functions& functions, char* log, size_t logSize, const char* defines = "");
+    // `smoothAlone`: without what only the flat look needs.
+    bool create(const gl::Functions& functions, char* log, size_t logSize, bool smoothAlone = false);
     void destroy();
 
     void setTables(const data::PictureTables& tables);
@@ -169,6 +169,7 @@ private:
         const Part* part = nullptr;
         size_t first = 0;
         size_t count = 0;
+        size_t whole = 0; // the meshes' first ones, neither coming nor going
     };
     // A chunk's contested faces (scene.md "The ground's meshes"): their part of the meshes, its indices put in the
     // order of the faces' layers seen from the picture's eye when it differs from the order they hold.
@@ -226,10 +227,25 @@ private:
     void makeDots(const ModernCamera& camera, const scene::FrameSnapshot& snapshot);
     uint8_t underFirstDot(const ModernCamera& camera, const scene::FrameSnapshot& snapshot, int32_t z, int32_t x);
     void takeHorizon(const ModernCamera& camera, const scene::ViewCamera& view, const scene::FrameSnapshot& snapshot);
-    void setUniforms(const ModernCamera& camera, const scene::FrameSnapshot& snapshot, const DepthPass& pass);
+    // The programs (render-modern.md "The ground's programs"): the flat look's, and the smooth look's, each for a part.
+    enum class ProgramKind : uint8_t
+    {
+        Flat,
+        Level,       // the ground at sea level, no points on it
+        LevelPoints, // with its points
+        LevelLamps,  // with its points glowing
+        Meshes,      // those neither coming nor going
+        MeshesCome,
+        Dots // the ones near the camera
+    };
+    static constexpr size_t kPrograms = 7;
+    struct Uniforms;
+    void use(ProgramKind kind, const ModernCamera& camera, const scene::FrameSnapshot& snapshot, const DepthPass& pass);
+    void setUniforms(const Uniforms& u, const ModernCamera& camera, const scene::FrameSnapshot& snapshot);
     // The picture's points are glowing lamps (at night, in the smooth look; never on the radar screen).
     bool glowing(const scene::FrameSnapshot& snapshot) const;
     void attributes(gl::GLuint buffer, const PackedLayout& layout);
+    void attributes(const PackedLayout& layout, const gl::StreamBuffer* stream);
     // Corners into the buffer bound, packed over themselves; how they lie in it.
     PackedLayout store(std::span<scene::GroundVertex> corners);
     bool fades() const
@@ -269,7 +285,8 @@ private:
     bool inCells_ = false;
     bool packs_ = true;
     uint16_t* list_ = nullptr;
-    std::array<gl::GLuint, 2> listBuffers_{}; // the list, a part it had no room for
+    gl::StreamBuffer listStream_;    // the list
+    gl::StreamBuffer ownListStream_; // of a part it had no room for
     std::array<Chosen, kMaxChosen> chosen_{};
 
     // This picture's numbers.
@@ -288,10 +305,11 @@ private:
     core::fixed::Vector3i seaEye_{};
     data::Rgb haze_{}; // the smooth look's haze colour (the ground's at the horizon)
 
-    gl::GLuint program_ = 0;
-    gl::GLuint dotBuffer_ = 0;
+    gl::StreamBuffer dotStream_;
     gl::GLuint dotIndices_ = 0;
-    gl::GLuint seaBuffer_ = 0;
+    gl::StreamBuffer seaStream_;
+    bool seaSent_ = false; // this picture's
+    bool dotsSent_ = false;
     // The frame's palette in a texture: the view's, and the one with the screen's look (setScreenLook).
     struct PaletteTexture
     {
@@ -307,7 +325,18 @@ private:
                   patternShare = -1, shades = -1, shadeBase = -1, sun = -1, light = -1, pixel = -1, horizon = -1,
                   target = -1, hazeColour = -1, palette = -1, under = -1, lamps = -1, before = -1, reachBefore = -1,
                   made = -1, tiled = -1;
-    } u_;
+    };
+    struct Program
+    {
+        void findUniforms(const gl::Functions& f);
+        gl::GLuint id = 0;
+        Uniforms u{};
+        uint8_t reads = 0;   // the corner's vectors it reads, a bit for each
+        uint32_t setFor = 0; // the prepared picture (clock_) whose numbers it has
+    };
+    std::array<Program, kPrograms> programs_{};
+    const Program* used_ = nullptr;
+    uint8_t arrays_ = 0; // the arrays on, a bit for each
 };
 
 } // namespace reborn::render::modern

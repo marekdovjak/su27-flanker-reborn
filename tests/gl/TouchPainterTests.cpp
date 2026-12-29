@@ -196,6 +196,47 @@ TEST_CASE("touch painter: an iPad's controls where the layout has them, more of 
     CHECK(a.read() == after);
 }
 
+TEST_CASE("touch painter: shapes that stand still, move, change, are fewer, in another area")
+{
+    if (glTestContext() == nullptr)
+    {
+        return;
+    }
+    // Two draws' shapes and a few more: a wall of small boxes.
+    std::vector<scene::TouchShape> shapes;
+    for (int i = 0; i < 150; ++i)
+    {
+        shapes.push_back(shape(5.0f + 10.0f * static_cast<float>(i % 20), 5.0f + 10.0f * static_cast<float>(i / 20),
+                               3.0f, 3.0f, 0.0f));
+    }
+    Area kept(200, 100);
+    const auto same = [&](int width, int height)
+    {
+        // What the painter that has drawn before draws is what a new one does.
+        Area fresh(200, 100);
+        fresh.painter->draw(shapes, width, height);
+        const std::vector<uint8_t> wanted = fresh.read();
+        kept.f.bindFramebuffer(gl::kFramebuffer, kept.target.framebuffer);
+        kept.fill(0.0f, 0.0f, 0.0f);
+        kept.painter->draw(shapes, width, height);
+        CHECK(kept.sum(wanted, 0) > 100.0);
+        CHECK(kept.read() == wanted);
+    };
+    same(200, 100);
+    same(200, 100);
+    shapes[70].x += 4.0f; // of the second draw
+    same(200, 100);
+    shapes[2].fill = {0.5f, 0.0f, 1.0f, 0.5f};
+    shapes[149].border = 1.0f;
+    shapes[149].line = {1.0f, 0.0f, 0.0f, 1.0f};
+    same(200, 100);
+    same(100, 100);
+    shapes.resize(65);
+    same(200, 100);
+    shapes.resize(64);
+    same(200, 100);
+}
+
 TEST_CASE("touch painter: the picture drawn after it is the same")
 {
     if (glTestContext() == nullptr)

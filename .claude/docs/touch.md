@@ -131,11 +131,15 @@ instead. With Ctrl the arrows are the trims, the game's own. The keyboard's othe
 
 ## The picture
 
-One draw over the finished picture of any renderer, at the window's resolution, after the report key's picture is read
+Drawn over the finished picture of any renderer, at the window's resolution, after the report key's picture is read
 back (a report shows the game's picture alone). `TouchControls::shapes` gives boxes with rounded corners, circles and
 strokes with a fill and a border; the painter's shader finds each pixel's distance to the edge, whose fraction is the
 pixel's share: smooth edges without multisampling and without a texture, in OpenGL ES 2.0 and GL 3.3. The painter leaves
 blending and the attribute arrays off, as the renderers do.
+
+The shapes go in a few draws of so many each, in their order. Each draw's shapes stay in a buffer of its own and are sent again
+only when one of them or the area is another (`TouchPainter::Kept`): most of the controls stand still from picture to
+picture, and a small chip's driver waits at every sending (`player.md` "What the E7's and the X7's driver wants").
 
 ### The labels
 

@@ -18,8 +18,9 @@ _Last updated: 2026-12-29_
 - 6 on the E7 and the X7 (2026-12-29): every program drawn, no stop; the chip's 32 MB held (the ground's corners packed,
   smaller textures), the cockpit's and the sky's faults corrected; 12 to 16 pictures a second (`player.md` "What the E7's
   and the X7's driver wants").
-- Open: 30 pictures a second on the E7 and the X7 (step 7: what is known, what was never tried);
-  the HUD's vertical scale and the horizon's line as lines, not from the atlas (Marek's idea); a flight by fingers on the
+- 7 (2026-12-29): the cause measured ("The speed on the E7 and the X7"), the picture's own work and its sending cut:
+  31 to 32 pictures a second on the E7 and the X7, the pacing's most (`verification.md` "Performance").
+- Open: more than 32 pictures a second (step 8); the HUD's vertical scale and the horizon's line as lines, not from the atlas (Marek's idea); a flight by fingers on the
   three phones, the E7's keyboard, the mirrors on the E7 and the X7; the 808 with the corrected sky.
 
 ## What holds for all steps
@@ -89,6 +90,9 @@ Why the driver stops is not known, so on another phone each program is first dra
 7. **30 pictures a second on the E7 and the X7** (Marek, 2026-12-29: 13 are choppy). "The speed on the E7 and the X7", below:
    first the trials that say what a picture's time goes into, then the change. *Check*: the same three flights on both phones,
    unlocked; the 808's and every other platform's picture as it is.
+8. **As many pictures as the phones can draw** (Marek, 2026-12-29: no upper limit, but no complicated code for a percent):
+   pictures between two frames of the simulation by the smooth motion, as in a window; then what of a picture's time is left
+   to save. What gives the same picture goes to every platform. *Check*: as 7.
 
 ## The speed on the E7 and the X7
 
@@ -110,36 +114,62 @@ what one picture costs. Two depth passes in all.
 (The view in a line is the one at its end; an interval may hold two.) The menu's live scene: 45 pictures in 5.5 to 5.9 s,
 some 125 ms each, with 23 ms of orders. The number of corners a picture draws is not in the log: put it there.
 
-### What that proves, and what not
+### The trials (2026-12-29, the picture of `AIR1` at step 60 standing, no pacing, 30 pictures each)
 
-- **The processor stands and waits in the driver.** The night's cockpit takes 44 to 53 ms in the 2D's orders on the unlocked X7, and
-  5 ms on the same phone locked, with the same build, where the display gives the chip time to finish. With nothing waited
-  for (outside, the best 5 s) all the orders are 20 ms. So 30 a second would fit the processor, with little to spare.
-- **The chip still has work when the orders end**, 24 ms and more at every sample.
-- **A picture costs nearly the same whatever is on it**: 24 draws outside or 46 with the cockpit, 2 objects or 103. So neither
-  the cockpit nor the objects are the main cost; something every picture has is.
-- **Classic flat's 30 a second there do not contradict it**: its world is the processor's, the chip shows one finished
-  480 x 360 picture. They prove that the window, the swap and one full-screen rectangle fit into 31 ms.
-- **Not proved**: that the chip itself needs 60 ms for this picture. The driver may as well make the two wait for each other (a
-  buffer written anew while the chip reads it, a target changed), or a picture that misses its moment may wait for the next
-  one. 63 ms is close to a step's 62.5; the X7's 67 to 88 speak against a plain lock to the steps.
+The cockpit by day, 46 draws, 17,226 corners. Milliseconds from picture to picture; the middle one where two values are
+given as "average (middle)". An average holds one to three pictures of over 100 ms right after a change of the trial. Some of
+these pictures stood partly in the outside view (its bench began before the cockpit's), so only values beside each other compare.
 
-### Tried, and what it changed
+| Trial | E7 | X7 |
+|---|---|---|
+| The picture as it was | 65 to 67 (62) | 72 to 78 (63 to 76) |
+| Nothing drawn, shown | 17 (the display's 60 Hz) | 20 |
+| Nothing drawn, not shown, `glFinish` | 8 | 10 |
+| The cockpit alone (the sky under it) | 25 | 26 |
+| The cockpit alone, the sky in one colour a corner | 17 | |
+| The world alone | 44 (47) | 51 (48) |
+| No ground; no sky; no objects | 43; 58; 61 | 50; ; |
+| The world's corners without its pixels (16 x 16 cut out) | 38 (36) | 50 (47) |
+| The world's upper half alone | 48 (48) | 52 (49) |
+| The depth not cleared between the passes | 55 | 62 |
+| The sky without its pattern | 58 (51) | |
+| The same, the depth not cleared between | 41 (42) | |
+| The ground's pixels in one colour | | 62 (52) |
+| The same, the depth not cleared between | | 49 (48) |
+| The world at half its sides (one more target) | 47 | |
+| Straight into the window, no texture | 64 (69 beside it) | 81 (79 beside it) |
+| The same, the depth not cleared between | 51 | 56 |
+| **All four: the sky's and the ground's simple pixels, no clear between, straight** | **45 (37)** | **41 (33)** |
+| The same through the texture | 41 (41) | 46 (47) |
+| Uploads in one call; 12 buffers in turn | | 82; 71 |
+| Not swapped; the strip left out; the depth thrown away at the end | | 75; 70; 83 |
+| The window in the display's own orientation | 67 | 79 |
 
-For memory and for a right picture; **nothing was tried for the speed on these two phones**. The corners packed: 15.7 to
-6.1 MB; before it the chip was full and each showing waited some 190 ms, so there is no fair speed of before. The cockpit's
-pictures made smaller in two steps, then through one target: no difference seen. The ground's cells, the gathered draws and the
-pictures drawn apart first were chosen by measurements on the 808 alone.
+### The cause
 
-### Never tried: first these, one variant on each phone at once
+- **The chip works the whole time**: some 55 to 65 ms a picture. Without any pacing the time is the same, and the swap returns
+  in 1 ms: neither the frame clock, nor the threads, nor the display holds it.
+- **What the chip does for nothing**: the sky's program finds the flat look's pattern at each pixel, also in the smooth look where
+  every bit is set (about 10 ms); the depth is cleared twice in the middle of a picture, and a chip that draws in tiles then
+  ends its tiles and begins again (about 10 ms, more on the X7); the picture goes through a texture (5 to 14 ms); one long
+  program places every kind of the ground's corners (about 11 ms for the world's corners).
+- **The driver waits for the chip at every sending** (`glBufferData`, `glBufferSubData`; 42 of 57 ms of orders on the E7), and the
+  chip then stands until it is given more: a dozen sendings a picture, whatever their size, 8 to 10 ms more.
 
-1. **An empty picture** (clear and show): what the target, the showing and the pacing cost by themselves.
-2. **Fewer pixels**: `render-scale` 50. Much faster: pixels; not: corners, targets or waits.
-3. **The world alone, the cockpit alone**, the ground alone, the sky alone.
-4. **Straight into the window** instead of a texture that one more full-screen rectangle shows turned.
-5. **Other formats**: the scene's texture and the window in 16 bits (both have 8 bits a channel), the depth in 16 bits or none.
-6. **Corners against pixels**: the ground's reach and detail at their least, with the same pixels.
-7. **The driver's waits**: the 2D's buffer sent anew at each draw (`streamData`): one buffer a picture, or several in turn.
+### After
 
-Guesses, for after that: the ground and the sky drawn under the cockpit that covers them; the sea level's ground in layers over
-one another; a simpler program for the ground's pixels.
+The three flights on both phones, unlocked, from picture to picture by 5 s (the first 5 s, with the start's picture, 38 ms; in
+`PINPOINT` 45 to 47):
+
+| Flight | E7 before | E7 after | X7 before | X7 after |
+|---|---|---|---|---|
+| `AIR1.TRK` | 58 to 68 ms | 31.4 to 34.5 | 65 to 76 | 31.4 to 35.2 |
+| `PINPOINT.TRK` | 65 to 70 | 31.4 to 32.2 | 69 to 84 | 31.5 to 32.0 |
+| `T_FTOFF.MIS`, the touch controls | 73 to 77 | 31.4 to 32.1 | 85 to 88 | 31.5 to 33.1 |
+
+31 ms is the pacing's own. The bench's picture (`AIR1`, no pacing) went from 62 and 76 ms to 21 to 24.
+
+### Left
+
+- Not tried: 16 bits a pixel, a depth of 16 bits. Measured and not done: the world left out under the opaque cockpit (2.5 ms).
+- The menu's live scene (some 125 ms a picture on both) sends its shapes and corners the old way (`UiPainter`).

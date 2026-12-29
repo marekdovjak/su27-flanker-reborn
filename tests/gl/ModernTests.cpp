@@ -844,6 +844,56 @@ TEST_CASE("modern objects: a shadow darkens each pixel it covers once, where its
     MESSAGE("shadowed pixels: " << once << " once, " << other << " otherwise");
     CHECK(once > 2000);
     CHECK(other == 0);
+
+    // As on a phone: a depth of 24 bits shared by two passes with no clear between them gives the picture of the same
+    // target taken for one of 16 bits, whose four passes each clear it. Behind the object a row of others, far off.
+    kind.drawDistance = 30000;
+    for (int i = 1; i <= 8; ++i)
+    {
+        snap.objects[i] = o;
+        snap.objects[i].id = static_cast<uint16_t>(1 + i);
+        snap.objects[i].drawn.position = {500 * i, -15000, 400};
+    }
+    snap.objectCount = 9;
+    namespace gl = reborn::render::gl;
+    const bool apart = context->features.stencilApart;
+    context->features.stencilApart = false;
+    gl::Target window;
+    const bool haveWindow = gl::makeTarget(*context, window, 640, 480, 0, true);
+    context->features.stencilApart = apart;
+    REQUIRE(haveWindow);
+    if (window.depthBits >= 24)
+    {
+        std::array<std::vector<uint8_t>, 2> pictures;
+        for (const bool shared : {true, false})
+        {
+            context->bindFramebuffer(gl::kFramebuffer, window.framebuffer);
+            drawn.renderer->setDepthShared(shared);
+            drawn.renderer->setDepthBits(shared ? 24 : 16);
+            drawn.renderer->setStencilBits(window.stencilBits);
+            drawn.renderer->draw(snap, 0, 640, 480);
+            CHECK(drawn.renderer->report().depthPasses == (shared ? 2 : 4));
+            CHECK(drawn.renderer->report().objects.listObjects == 9);
+            std::vector<uint8_t>& rgba = pictures[shared ? 0 : 1];
+            rgba.resize(size_t{640} * 480 * 4);
+            context->pixelStorei(gl::kPackAlignment, 4);
+            context->readPixels(0, 0, 640, 480, gl::kRgba, gl::kUnsignedByte, rgba.data());
+        }
+        size_t apartPixels = 0;
+        size_t drawnPixels = 0;
+        for (size_t i = 0; i < pictures[0].size(); i += 4)
+        {
+            const bool alike = pictures[0][i] == pictures[1][i] && pictures[0][i + 1] == pictures[1][i + 1] &&
+                               pictures[0][i + 2] == pictures[1][i + 2];
+            apartPixels += alike ? 0 : 1;
+            drawnPixels += pictures[0][i] != lit[i] ? 1 : 0;
+        }
+        MESSAGE("two passes in one depth: " << apartPixels << " pixels apart, " << drawnPixels << " drawn");
+        CHECK(apartPixels == 0);
+        CHECK(drawnPixels > 2000);
+    }
+    gl::deleteTarget(*context, window);
+    context->bindFramebuffer(gl::kFramebuffer, context->windowFramebuffer);
     drawn.renderer->setObjectModels(nullptr, nullptr);
 }
 

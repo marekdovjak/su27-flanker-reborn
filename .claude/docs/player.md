@@ -290,10 +290,12 @@ What draws what, on every phone:
   speaks to the chip, gives it the orders of `ModernFlight::draw`, lets the flight's go on and only then shows the picture
   (`eglSwapBuffers`), so the simulation works while the chip draws. The renderer's own memory is of the window's thread's
   heap; `Screen::flightDrawn` gives it back before the flight's memory goes.
-- **The picture** is drawn into the texture the menu's live scene has (with its depth buffer) at 640 x 360 and shown
-  turned as a menu's page; `render-scale` makes the world inside it smaller, the cockpit and the controls stay sharp.
+- **The picture** is 640 x 360. Where the phone's window lies as the picture does and has a depth of 24 bits (the E7, the X7
+  and the 808 held across: `ScreenGl::Open` asks for such a window), it is drawn **straight into the window**; else (EKA2L1's
+  window stands upright) into the texture the menu's live scene has, with its depth buffer, and shown turned as a menu's
+  page. `render-scale` makes the world inside it smaller, the cockpit and the controls stay sharp.
 - **For a small chip**: the shaders of the smooth look alone (`ModernRenderer::Parts::Smooth`), the overlay's small
-  settings (`render-modern.md` "On a small graphics chip": neighbours in one draw, the smoothing apart), the
+  settings (`render-modern.md` "On a small graphics chip": the smoothing apart), the
   small draws gathered, the models built as they are first seen, the ground in cells, whatever has a picture of its own
   drawn before the frame, the mirrors in turn (one a picture), the camera's picture on the radar's screen every second
   step (`render-modern.md` "The objects gathered", "The ground in cells", "Before the picture itself"). Why each:
@@ -309,8 +311,8 @@ What draws what, on every phone:
 - **The pace** is classic flat's ("How it runs"), at most a picture in 31 ms: the 30 a second Marek asked for.
 - **The log**: `player.look=modern, drawn by the graphics chip` or `classic flat, drawn by the processor`; after each
   `player.pace=` and `player.played=`, a picture's average: `player.orders=` (the window's thread giving the chip its
-  orders, the longest, and of what), `player.chip=` (the chip's own work after its orders, measured by `glFinish` at one
-  picture of many, how long the showing took, and the most of its memory all programs together used, where the phone
+  orders, the longest, and of what), `player.chip=` (the chip's own work after its orders, measured by `glFinish` at the
+  64th picture and then at very few, for each is a halt of some 100 ms; how long the showing took, and the most of its memory all programs together used, where the phone
   tells: EKA2L1 says 0), `player.picture=` (the last one: the parts of the ground, the models, the
   objects and all its draws); at the flight's end `player.drawn_with=` (the window's thread's heap with the renderer and
   after it is given back). `player.error=the flight cannot be drawn:` and why: the flight ends, for the processor never takes
@@ -333,6 +335,8 @@ driver's; whether each holds for the E7 and the X7 too is not measured.
 - **Few draws**: about 0.1 ms each, however small.
 - **Few corners, few changes of the target**: the chip draws in tiles; a corner thrown away costs as one that shows, and a
   target changed in the middle of a frame puts the frame away and takes it back.
+- **No drawing into 16 bits a pixel**: a texture of `GL_UNSIGNED_SHORT_4_4_4_4` is refused as a target
+  (`GL_FRAMEBUFFER_UNSUPPORTED`; the E7 and the X7 take it), so the letters' atlas has 32 bits there (`ModernOverlay::create`).
 - **The pixels cost little.** The chip's memory is not the limit: 62 of its 134 MB are used in a flight, by all programs
   together.
 - **Without the focus** (the phone locked) every second `eglSwapBuffers` waits some 400 to 600 ms: about 2.5 pictures a
@@ -340,7 +344,9 @@ driver's; whether each holds for the E7 and the X7 too is not measured.
 
 ### What the E7's and the X7's driver wants
 
-**Measured** on both (2026-12-29); their chip is an older one than the 808's, the same in the two.
+**Measured** on both (2026-12-29; the trials: `.claude/plans/symbian-modern-plan.md` "The speed on the E7 and the X7"); their
+chip is an older one than the 808's, the same in the two. What it does for a picture is the limit there, about 25 ms of the
+31 the pacing gives (`verification.md` "Performance"). A flight that is late never waits for its next step.
 
 - **Little memory**: the chip has 32 MB in all, about 8 of them the system's and the window server's. When it is full, OpenGL
   fails (`GL_OUT_OF_MEMORY`) and the flight ends; near it every picture shown waits some 190 ms. So the ground's corners are
@@ -352,10 +358,21 @@ driver's; whether each holds for the E7 and the X7 too is not measured.
   of the reads nor doing without branches helped; two programs of two reads and of one do.
 - **The remainder of a multiple is not 0**: `mod(x, 4.0)` of a multiple of 4 comes out as 4, on the 808 too (a grid of
   every fourth row and column in the sky). A pattern's row and column are taken from the pixel's middle and cut.
-- **The processor waits for the chip or its driver**: a picture takes 57 to 88 ms whatever is on it, so 12 to 17 pictures a second
-  (`verification.md` "Performance"), its orders 20 where nothing waits. What the time goes into is not known
-  (`.claude/plans/symbian-modern-plan.md` "The speed on the E7 and the X7"). A flight that is late never waits for its next
-  step.
+- **Nothing sent to the chip that need not be.** The driver waits for the chip at a sending (`glBufferData`, or
+  `glBufferSubData` into what the chip still reads), whatever its size: a dozen of them, 54 KB, were 8 to 10 ms of a
+  picture. Best is a little (some KB) read by the draw from the program's own memory, more into standing buffers in turn
+  (`render-gl.md` "Drawing with the layer", `StreamBuffer`); all from the program's memory is as quick for the chip and
+  6 ms dearer for the processor. So the overlay is sent as one, the sea and the dots once a picture, the touch controls
+  only when they change (`touch.md` "The picture"). Kept textures and buffers never cost anything.
+- **No clear in the middle of a picture**, of the depth or of the stencil: some 10 ms each on the X7, less on the E7. The chip
+  draws in tiles, and a clear ends them all and begins again (`render-modern.md` "The camera", "The objects").
+- **Straight into the window**: the way through a texture of the picture's own size is 5 to 14 ms.
+- **Short programs, a `discard` only where something is cut**: the pattern of the flat look found at every pixel of the smooth
+  sky was 10 ms, one long program for all of the ground 11 ms (`render-modern.md` "The ground's programs").
+- **The processor is not the limit**: 2 to 7 ms of its time wasted in the flight's thread did not lengthen a picture on either
+  phone; the window's thread waits so much less for the chip.
+- **A halt costs more than its time**: `glFinish` and `glGetError` wait for all the chip was given, so both are asked at the
+  first pictures and then very seldom.
 
 ### What EKA2L1 wants
 

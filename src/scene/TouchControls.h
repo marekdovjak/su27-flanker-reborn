@@ -229,6 +229,8 @@ struct TouchShape
     float border = 0.0f;
     std::array<float, 4> fill{}; // red, green, blue, alpha (not multiplied)
     std::array<float, 4> line{};
+
+    bool operator==(const TouchShape&) const = default;
 };
 
 class TouchControls

@@ -7,6 +7,7 @@
 
 #include "core/Types.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 
@@ -329,6 +330,8 @@ struct Features
     // Apple's desktop OpenGL (4.1 over Metal), which calls such a framebuffer complete and ends the program at the
     // first draw into it; a test may turn it off (every target then as on the drivers that take only the packed form).
     bool stencilApart = false;
+    // Draws from the program's own memory, no buffer bound: OpenGL ES 2.0 (desktop GL's core has only buffers).
+    bool programArrays = false;
 };
 
 struct Functions
@@ -396,6 +399,39 @@ void depthRange(const Functions& functions, GLfloat nearValue, GLfloat farValue)
 // A buffer's data streamed anew (a buffer drawn once or a few times, then replaced): the old storage given up first
 // so the driver need not wait for draws that still read it. The buffer is bound to `target` by the caller.
 void streamData(const Functions& functions, GLenum target, GLsizeiptr size, const void* data);
+
+// Corners or indices written anew for every picture. A small graphics chip's driver may take a glBufferData, or a write
+// into what the chip still reads, as a reason to wait until the chip has drawn all it was given. So these are several
+// buffers in turn whose storage stays, and where the context lets the draws read the program's own memory
+// (Features::programArrays) a little of it goes into no buffer at all.
+class StreamBuffer
+{
+public:
+    enum class Data : uint8_t
+    {
+        Stays,  // where it is until the last draw that reads it was given
+        Passes, // to be taken over at once, or read by many draws
+    };
+    // Bound to `target` with the data in it.
+    void write(const Functions& functions, GLenum target, GLsizeiptr size, const void* data, Data what);
+    // Bound again with what was written last.
+    void bind(const Functions& functions, GLenum target) const;
+    // What a draw or an attribute gives as the place of the byte `offset` of it while it is bound.
+    const void* at(size_t offset) const
+    {
+        return own_ != nullptr ? own_ + offset : reinterpret_cast<const void*>(offset);
+    }
+    void destroy(const Functions& functions);
+
+private:
+    static constexpr size_t kBuffers = 3;            // the picture shown, the one the chip draws, the one put together
+    static constexpr GLsizeiptr kMostOwn = 8 * 1024; // more of the program's memory costs the driver more than a buffer
+
+    std::array<GLuint, kBuffers> names_{};
+    std::array<GLsizeiptr, kBuffers> sizes_{};
+    size_t now_ = 0;
+    const char* own_ = nullptr;
+};
 
 // The sampling of the texture bound to kTexture2d.
 enum class Filter : uint8_t

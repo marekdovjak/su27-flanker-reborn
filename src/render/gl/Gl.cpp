@@ -212,6 +212,7 @@ void loadOptional(Functions& f)
     features.npotTextures = !f.es || es3 || hasExtension(f, "GL_OES_texture_npot");
     features.packedDepthStencil = !f.es || es3 || hasExtension(f, "GL_OES_packed_depth_stencil");
     features.depth24 = !f.es || es3 || hasExtension(f, "GL_OES_depth24");
+    features.programArrays = f.es && !es3;
 }
 } // namespace
 
@@ -363,6 +364,40 @@ void streamData(const Functions& f, GLenum target, GLsizeiptr size, const void* 
 {
     f.bufferData(target, size, nullptr, kStreamDraw);
     f.bufferSubData(target, 0, size, data);
+}
+
+void StreamBuffer::write(const Functions& f, GLenum target, GLsizeiptr size, const void* data, Data what)
+{
+    if (what == Data::Stays && size <= kMostOwn && f.features.programArrays)
+    {
+        own_ = static_cast<const char*>(data);
+        f.bindBuffer(target, 0);
+        return;
+    }
+    own_ = nullptr;
+    now_ = (now_ + 1) % kBuffers;
+    if (names_[now_] == 0)
+    {
+        f.genBuffers(1, &names_[now_]);
+    }
+    f.bindBuffer(target, names_[now_]);
+    if (sizes_[now_] < size)
+    {
+        sizes_[now_] = size + size / 4; // the next pictures' may be a little more
+        f.bufferData(target, sizes_[now_], nullptr, kDynamicDraw);
+    }
+    f.bufferSubData(target, 0, size, data);
+}
+
+void StreamBuffer::bind(const Functions& f, GLenum target) const
+{
+    f.bindBuffer(target, own_ != nullptr ? 0 : names_[now_]);
+}
+
+void StreamBuffer::destroy(const Functions& f)
+{
+    f.deleteBuffers(static_cast<GLsizei>(kBuffers), names_.data());
+    *this = StreamBuffer{};
 }
 
 void setSampling(const Functions& f, Filter filter, Wrap wrap, GLfloat anisotropy)

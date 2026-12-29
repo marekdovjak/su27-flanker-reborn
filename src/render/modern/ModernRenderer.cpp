@@ -56,6 +56,26 @@ constexpr const char* kBackdropFragment = REBORN_FRAGMENT_PRECISION
     "    fragmentColour = vec4(mix(shade2, shade, bit), 1.0);\n"
     "}\n";
 
+// The smooth look's: a corner's colour alone (every bit of its rows is set). The pattern above is a third of a
+// picture's time on a small graphics chip, for nothing here.
+constexpr const char* kSmoothBackdropAttributes[] = {"position", "colour"};
+constexpr const char* kSmoothBackdropVertex =
+    "attribute vec2 position;\n"
+    "attribute vec3 colour;\n"
+    "uniform vec2 size;\n"
+    "varying vec3 shade;\n"
+    "void main()\n"
+    "{\n"
+    "    shade = colour;\n"
+    "    gl_Position = vec4(position.x * 2.0 / size.x - 1.0, 1.0 - position.y "
+    "* 2.0 / size.y, 0.0, 1.0);\n"
+    "}\n";
+constexpr const char* kSmoothBackdropFragment = REBORN_FRAGMENT_PRECISION "varying vec3 shade;\n"
+                                                                          "void main()\n"
+                                                                          "{\n"
+                                                                          "    fragmentColour = vec4(shade, 1.0);\n"
+                                                                          "}\n";
+
 // The sun: a quad in the target's pixels; its texture's red the frame index (index / 255), alpha 0 in a gap; the
 // colour from the frame's palette (256 x 1), as the frame presenter reads it.
 constexpr const char* kSunAttributes[] = {"position", "texel"};
@@ -125,7 +145,7 @@ constexpr GLenum kProgramPointSize = 0x8642;
 
 // The most sides of the sun's picture kept.
 constexpr int32_t kMaxSunSide = 256;
-// The shaders of the ground and the objects without what only the flat look needs.
+// The objects' shaders without what only the flat look needs.
 constexpr const char* kSmoothAlone = "#define REBORN_SMOOTH_ALONE\n";
 
 const void* offsetPointer(size_t bytes)
@@ -147,24 +167,30 @@ bool ModernRenderer::create(const Functions& functions, char* log, size_t logSiz
         logSize = sizeof ownLog;
     }
     backdropProgram_ = makeProgram(f, kBackdropVertex, kBackdropFragment, kBackdropAttributes, 4, log, logSize);
-    sunProgram_ = backdropProgram_ == 0 ? 0 : makeProgram(f, kSunVertex, kSunFragment, kSunAttributes, 2, log, logSize);
+    smoothBackdropProgram_ = backdropProgram_ == 0 ? 0
+                                                   : makeProgram(f, kSmoothBackdropVertex, kSmoothBackdropFragment,
+                                                                 kSmoothBackdropAttributes, 2, log, logSize);
+    sunProgram_ =
+        smoothBackdropProgram_ == 0 ? 0 : makeProgram(f, kSunVertex, kSunFragment, kSunAttributes, 2, log, logSize);
     mirrorProgram_ =
         sunProgram_ == 0 ? 0 : makeProgram(f, kSunVertex, kMirrorFragment, kMirrorAttributes, 2, log, logSize);
     starProgram_ =
         mirrorProgram_ == 0 ? 0 : makeProgram(f, kStarVertex, kStarFragment, kStarAttributes, 2, log, logSize);
-    if (backdropProgram_ == 0 || sunProgram_ == 0 || mirrorProgram_ == 0 || starProgram_ == 0 ||
+    if (sunProgram_ == 0 || mirrorProgram_ == 0 || starProgram_ == 0 ||
         (parts != Parts::SmoothWorld && !overlay_.create(f, log, logSize, overlaySettings_)))
     {
         destroy();
         return false;
     }
-    const char* const defines = parts == Parts::All ? "" : kSmoothAlone;
-    if (!ground_.create(f, log, logSize, defines) || !painter_.create(f, log, logSize, defines))
+    const bool smoothAlone = parts != Parts::All;
+    if (!ground_.create(f, log, logSize, smoothAlone) ||
+        !painter_.create(f, log, logSize, smoothAlone ? kSmoothAlone : ""))
     {
         destroy();
         return false;
     }
     backdropSize_ = f.getUniformLocation(backdropProgram_, "size");
+    smoothBackdropSize_ = f.getUniformLocation(smoothBackdropProgram_, "size");
     sunSize_ = f.getUniformLocation(sunProgram_, "size");
     f.useProgram(sunProgram_);
     f.uniform1i(f.getUniformLocation(sunProgram_, "picture"), 0);
@@ -182,9 +208,6 @@ bool ModernRenderer::create(const Functions& functions, char* log, size_t logSiz
         f.bufferData(kArrayBuffer, static_cast<GLsizeiptr>(sizeof stars), stars.data(), kStaticDraw);
         f.bindBuffer(kArrayBuffer, 0);
     }
-    f.genBuffers(1, &backdropBuffer_);
-    f.genBuffers(1, &sunBuffer_);
-    f.genBuffers(1, &mirrorBuffer_);
     f.genTextures(1, &sunTexture_);
     f.genTextures(1, &paletteTexture_);
     f.activeTexture(kTexture0 + 1);
@@ -208,9 +231,13 @@ void ModernRenderer::destroy()
     objects_.setModels(nullptr, nullptr, nullptr);
     ground_.destroy();
     overlay_.destroy();
-    if (backdropProgram_ != 0)
+    for (GLuint* program : {&backdropProgram_, &smoothBackdropProgram_})
     {
-        f.deleteProgram(backdropProgram_);
+        if (*program != 0)
+        {
+            f.deleteProgram(*program);
+            *program = 0;
+        }
     }
     if (sunProgram_ != 0)
     {
@@ -233,7 +260,11 @@ void ModernRenderer::destroy()
         f.deleteProgram(starProgram_);
         starProgram_ = 0;
     }
-    for (GLuint* buffer : {&backdropBuffer_, &sunBuffer_, &mirrorBuffer_, &starBuffer_})
+    for (StreamBuffer* stream : {&backdropStream_, &sunStream_, &mirrorStream_})
+    {
+        stream->destroy(f);
+    }
+    for (GLuint* buffer : {&starBuffer_})
     {
         if (*buffer != 0)
         {
@@ -247,8 +278,8 @@ void ModernRenderer::destroy()
             f.deleteTextures(1, texture);
         }
     }
-    backdropProgram_ = sunProgram_ = backdropBuffer_ = sunBuffer_ = sunTexture_ = paletteTexture_ = 0;
-    mirrorProgram_ = mirrorBuffer_ = starBuffer_ = 0;
+    sunProgram_ = sunTexture_ = paletteTexture_ = 0;
+    mirrorProgram_ = starBuffer_ = 0;
     mirrorSamples_ = {};
     sunWidth_ = sunHeight_ = 0;
     gl_ = nullptr;
@@ -407,7 +438,7 @@ void ModernRenderer::drawPicture(const scene::FrameSnapshot& snapshot, int64_t s
     f.clearColor(static_cast<GLfloat>(sky.r) / 255.0f, static_cast<GLfloat>(sky.g) / 255.0f,
                  static_cast<GLfloat>(sky.b) / 255.0f, 1.0f);
     clearDepth(f, 1.0f);
-    f.clear(kColorBufferBit | kDepthBufferBit);
+    clearTarget(stencilBits_);
 
     if (!placed)
     {
@@ -429,7 +460,7 @@ void ModernRenderer::drawPicture(const scene::FrameSnapshot& snapshot, int64_t s
             {
                 smaller.refine(motion_.cameraPose());
             }
-            f.clear(kColorBufferBit | kDepthBufferBit);
+            clearTarget(scaled_.stencilBits);
             drawWorld(smaller, snapshot, scaled_.depthBits, scaled_.stencilBits);
             showScaled(static_cast<GLuint>(framebuffer), width, height);
         }
@@ -497,12 +528,12 @@ void ModernRenderer::showScaled(GLuint framebuffer, int32_t width, int32_t heigh
     f.uniform2f(mirrorSize_, w, h);
     f.activeTexture(kTexture0);
     f.bindTexture(kTexture2d, scaled_.texture);
-    f.bindBuffer(kArrayBuffer, mirrorBuffer_);
-    streamData(f, kArrayBuffer, static_cast<GLsizeiptr>(sizeof(corners)), corners.data());
+    mirrorStream_.write(f, kArrayBuffer, static_cast<GLsizeiptr>(sizeof(corners)), corners.data(),
+                        StreamBuffer::Data::Stays);
     f.enableVertexAttribArray(0);
     f.enableVertexAttribArray(1);
-    f.vertexAttribPointer(0, 2, kFloat, kFalse, 4 * sizeof(GLfloat), nullptr);
-    f.vertexAttribPointer(1, 2, kFloat, kFalse, 4 * sizeof(GLfloat), offsetPointer(2 * sizeof(GLfloat)));
+    f.vertexAttribPointer(0, 2, kFloat, kFalse, 4 * sizeof(GLfloat), mirrorStream_.at(0));
+    f.vertexAttribPointer(1, 2, kFloat, kFalse, 4 * sizeof(GLfloat), mirrorStream_.at(2 * sizeof(GLfloat)));
     f.drawArrays(kTriangles, 0, 6);
     f.disableVertexAttribArray(0);
     f.disableVertexAttribArray(1);
@@ -559,7 +590,7 @@ void ModernRenderer::drawWorld(const ModernCamera& camera, const scene::FrameSna
     report_.depthPasses = depthPasses(near_, far_, depthBits, report_.passes);
     for (size_t i = 0; i < report_.depthPasses; ++i)
     {
-        f.clear(kDepthBufferBit);
+        startPass(i, report_.depthPasses, depthBits, true);
         ground_.draw(camera, snapshot, report_.passes[i]);
         if (objects)
         {
@@ -567,11 +598,51 @@ void ModernRenderer::drawWorld(const ModernCamera& camera, const scene::FrameSna
             report_.objectDraws += painter_.drawn();
         }
     }
+    endPasses(report_.depthPasses, depthBits);
     painter_.gatheredDrawn();
     f.disable(kDepthTest);
     f.disable(kBlend);
     report_.ground = ground_.report();
     lap(report_.passesUs);
+}
+
+// The target a world is drawn into next cleared, all of it at once.
+void ModernRenderer::clearTarget(int32_t stencilBits)
+{
+    GLbitfield what = kColorBufferBit | kDepthBufferBit;
+    if (stencilBits > 0)
+    {
+        gl_->stencilMask(0xFF);
+        gl_->clearStencil(0);
+        what |= kStencilBufferBit;
+        painter_.stencilCleared();
+    }
+    gl_->clear(what);
+}
+
+// Every pass begins with the farthest depth: the first one has it where the target was cleared just before. Two that
+// share the depth (setDepthShared) have a half of its range each, the farther pass the farther half; else it is cleared
+// for each.
+void ModernRenderer::startPass(size_t pass, size_t passes, int32_t depthBits, bool cleared)
+{
+    const bool shared = sharesDepth(passes, depthBits);
+    if (shared)
+    {
+        depthRange(*gl_, pass == 0 ? 0.5f : 0.0f, pass == 0 ? 1.0f : 0.5f);
+    }
+    if (pass == 0 ? !cleared : !shared)
+    {
+        gl_->depthMask(kTrue);
+        gl_->clear(kDepthBufferBit);
+    }
+}
+
+void ModernRenderer::endPasses(size_t passes, int32_t depthBits)
+{
+    if (sharesDepth(passes, depthBits))
+    {
+        depthRange(*gl_, 0.0f, 1.0f);
+    }
 }
 
 void ModernRenderer::startMirrors()
@@ -660,7 +731,7 @@ void ModernRenderer::drawMirrorWorld(const scene::FrameSnapshot& snapshot, size_
     f.clearColor(static_cast<GLfloat>(sky.r) / 255.0f, static_cast<GLfloat>(sky.g) / 255.0f,
                  static_cast<GLfloat>(sky.b) / 255.0f, 1.0f);
     clearDepth(f, 1.0f);
-    f.clear(kColorBufferBit | kDepthBufferBit);
+    clearTarget(target.stencilBits);
     // Its camera: the snapshot's, moved with the player's pose of the moment when the poses are smoothed.
     scene::ViewCamera view = m.camera;
     ModernCamera camera;
@@ -703,13 +774,14 @@ void ModernRenderer::drawMirrorWorld(const scene::FrameSnapshot& snapshot, size_
     f.depthFunc(kLequal);
     for (size_t i = 0; i < count; ++i)
     {
-        f.clear(kDepthBufferBit);
+        startPass(i, count, target.depthBits, true);
         ground_.draw(camera, snapshot, passes[i]);
         if (objects)
         {
             painter_.draw(objects_, camera, passes[i], look_, light, paletteTexture_, target.stencilBits > 0);
         }
     }
+    endPasses(count, target.depthBits);
     painter_.gatheredDrawn();
     f.disable(kDepthTest);
     f.disable(kBlend);
@@ -763,12 +835,12 @@ void ModernRenderer::showMirror(const scene::FrameSnapshot& snapshot, const scen
     f.uniform2f(mirrorSize_, static_cast<GLfloat>(width), static_cast<GLfloat>(height));
     f.activeTexture(kTexture0);
     f.bindTexture(kTexture2d, mirrorTargets_[index].texture);
-    f.bindBuffer(kArrayBuffer, mirrorBuffer_);
-    streamData(f, kArrayBuffer, static_cast<GLsizeiptr>(n * sizeof(GLfloat)), mirrorQuads_.data());
+    mirrorStream_.write(f, kArrayBuffer, static_cast<GLsizeiptr>(n * sizeof(GLfloat)), mirrorQuads_.data(),
+                        StreamBuffer::Data::Stays);
     f.enableVertexAttribArray(0);
     f.enableVertexAttribArray(1);
-    f.vertexAttribPointer(0, 2, kFloat, kFalse, 4 * sizeof(GLfloat), nullptr);
-    f.vertexAttribPointer(1, 2, kFloat, kFalse, 4 * sizeof(GLfloat), offsetPointer(2 * sizeof(GLfloat)));
+    f.vertexAttribPointer(0, 2, kFloat, kFalse, 4 * sizeof(GLfloat), mirrorStream_.at(0));
+    f.vertexAttribPointer(1, 2, kFloat, kFalse, 4 * sizeof(GLfloat), mirrorStream_.at(2 * sizeof(GLfloat)));
     f.drawArrays(kTriangles, 0, static_cast<GLsizei>(n / 4));
     f.disableVertexAttribArray(0);
     f.disableVertexAttribArray(1);
@@ -858,6 +930,7 @@ void ModernRenderer::ScreenScene::drawScene()
         r.overlay_.show(r.screen_.target.texture, box.left, box.top, box.width, box.height);
         return;
     }
+    r.overlay_.send();
     r.drawScreenWorld(snapshot_, box.left, height_ - box.top - box.height, box.width, box.height, r.depthBits_);
     r.gl_->viewport(0, 0, width_, height_);
 }
@@ -944,13 +1017,14 @@ void ModernRenderer::drawScreenWorld(const scene::FrameSnapshot& snapshot, int32
     const size_t count = depthPasses(kNear, kFar, depthBits, passes);
     for (size_t i = 0; i < count; ++i)
     {
-        f.clear(kDepthBufferBit);
+        startPass(i, count, depthBits, false);
         ground_.draw(camera, snapshot, passes[i]);
         if (objects)
         {
             painter_.draw(objects_, camera, passes[i], look_, light, paletteTexture_, false);
         }
     }
+    endPasses(count, depthBits);
     painter_.gatheredDrawn();
     ground_.setScreenLook(nullptr);
     ground_.setFade(fade_, pictureUs_); // the view's again
@@ -968,20 +1042,25 @@ void ModernRenderer::drawBackdrop(const ModernCamera& camera, const scene::ViewC
         return;
     }
     const Functions& f = *gl_;
-    f.useProgram(backdropProgram_);
-    f.uniform2f(backdropSize_, static_cast<GLfloat>(camera.width), static_cast<GLfloat>(camera.height));
-    f.bindBuffer(kArrayBuffer, backdropBuffer_);
-    streamData(f, kArrayBuffer, static_cast<GLsizeiptr>(count * sizeof(BackdropVertex)), backdrop_.data());
+    const bool smooth = look_ == Look::Smooth;
+    f.useProgram(smooth ? smoothBackdropProgram_ : backdropProgram_);
+    f.uniform2f(smooth ? smoothBackdropSize_ : backdropSize_, static_cast<GLfloat>(camera.width),
+                static_cast<GLfloat>(camera.height));
+    backdropStream_.write(f, kArrayBuffer, static_cast<GLsizeiptr>(count * sizeof(BackdropVertex)), backdrop_.data(),
+                          StreamBuffer::Data::Stays);
     const GLsizei stride = static_cast<GLsizei>(sizeof(BackdropVertex));
     const auto attribute = [&](GLuint index, GLint size, size_t offset)
     {
         f.enableVertexAttribArray(index);
-        f.vertexAttribPointer(index, size, kFloat, kFalse, stride, offsetPointer(offset));
+        f.vertexAttribPointer(index, size, kFloat, kFalse, stride, backdropStream_.at(offset));
     };
     attribute(0, 2, offsetof(BackdropVertex, x));
     attribute(1, 3, offsetof(BackdropVertex, colour));
-    attribute(2, 3, offsetof(BackdropVertex, colour2));
-    attribute(3, 4, offsetof(BackdropVertex, rows));
+    if (!smooth)
+    {
+        attribute(2, 3, offsetof(BackdropVertex, colour2));
+        attribute(3, 4, offsetof(BackdropVertex, rows));
+    }
     f.drawArrays(kTriangles, 0, static_cast<GLsizei>(count));
     for (GLuint i = 0; i < 4; ++i)
     {
@@ -1059,12 +1138,11 @@ void ModernRenderer::drawSun(const ModernCamera& camera, const scene::FrameSnaps
     f.bindTexture(kTexture2d, paletteTexture_);
     f.activeTexture(kTexture0);
     f.bindTexture(kTexture2d, sunTexture_);
-    f.bindBuffer(kArrayBuffer, sunBuffer_);
-    streamData(f, kArrayBuffer, static_cast<GLsizeiptr>(sizeof quad), quad.data());
+    sunStream_.write(f, kArrayBuffer, static_cast<GLsizeiptr>(sizeof quad), quad.data(), StreamBuffer::Data::Stays);
     f.enableVertexAttribArray(0);
     f.enableVertexAttribArray(1);
-    f.vertexAttribPointer(0, 2, kFloat, kFalse, 4 * sizeof(GLfloat), nullptr);
-    f.vertexAttribPointer(1, 2, kFloat, kFalse, 4 * sizeof(GLfloat), offsetPointer(2 * sizeof(GLfloat)));
+    f.vertexAttribPointer(0, 2, kFloat, kFalse, 4 * sizeof(GLfloat), sunStream_.at(0));
+    f.vertexAttribPointer(1, 2, kFloat, kFalse, 4 * sizeof(GLfloat), sunStream_.at(2 * sizeof(GLfloat)));
     f.drawArrays(kTriangleStrip, 0, 4);
     f.disableVertexAttribArray(0);
     f.disableVertexAttribArray(1);

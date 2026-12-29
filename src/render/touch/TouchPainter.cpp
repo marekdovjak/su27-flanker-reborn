@@ -63,7 +63,6 @@ bool TouchPainter::create(const Functions& functions, char* log, size_t logSize)
         return false;
     }
     gl_ = &functions;
-    gl_->genBuffers(1, &vertices_);
     gl_->genBuffers(1, &indices_);
     static_assert(kBatch * 4 <= 0x10000);
     std::array<uint16_t, kBatch * 6> indices{};
@@ -87,13 +86,54 @@ void TouchPainter::destroy()
     {
         return;
     }
-    gl_->deleteBuffers(1, &vertices_);
+    more_.destroy(*gl_);
+    for (Kept& kept : kept_)
+    {
+        kept.stream.destroy(*gl_);
+        kept.count = 0;
+    }
     gl_->deleteBuffers(1, &indices_);
     gl_->deleteProgram(program_);
-    vertices_ = 0;
     indices_ = 0;
     program_ = 0;
     gl_ = nullptr;
+}
+
+// The shapes' corners into the buffer.
+void TouchPainter::put(StreamBuffer& stream, std::span<const scene::TouchShape> shapes, int32_t width, int32_t height)
+{
+    const float perX = 2.0f / static_cast<float>(width);
+    const float perY = 2.0f / static_cast<float>(height);
+    float* out = batch_.data();
+    for (const scene::TouchShape& s : shapes)
+    {
+        for (int32_t corner = 0; corner < 4; ++corner)
+        {
+            // A pixel more all round for the edge's share.
+            const float along = (s.halfLong + 1.0f) * ((corner & 1) != 0 ? 1.0f : -1.0f);
+            const float aside = (s.halfThick + 1.0f) * ((corner & 2) != 0 ? 1.0f : -1.0f);
+            const float x = s.x + along * s.alongX - aside * s.alongY;
+            const float y = s.y + along * s.alongY + aside * s.alongX;
+            *out++ = x * perX - 1.0f;
+            *out++ = 1.0f - y * perY;
+            *out++ = along;
+            *out++ = aside;
+            *out++ = s.halfLong;
+            *out++ = s.halfThick;
+            *out++ = s.corner;
+            *out++ = s.border;
+            for (const float v : s.fill)
+            {
+                *out++ = v;
+            }
+            for (const float v : s.line)
+            {
+                *out++ = v;
+            }
+        }
+    }
+    stream.write(*gl_, kArrayBuffer, static_cast<GLsizeiptr>(shapes.size() * 4 * kFloats * sizeof(float)),
+                 batch_.data(), StreamBuffer::Data::Passes);
 }
 
 void TouchPainter::draw(std::span<const scene::TouchShape> shapes, int32_t width, int32_t height)
@@ -113,47 +153,38 @@ void TouchPainter::draw(std::span<const scene::TouchShape> shapes, int32_t width
     f.blendEquation(kFuncAdd);
     f.blendFunc(kOne, kOneMinusSrcAlpha); // the shader's colours are multiplied by their alpha
     f.useProgram(program_);
-    f.bindBuffer(kArrayBuffer, vertices_);
     f.bindBuffer(kElementArrayBuffer, indices_);
-    const float perX = 2.0f / static_cast<float>(width);
-    const float perY = 2.0f / static_cast<float>(height);
     for (size_t first = 0; first < shapes.size(); first += kBatch)
     {
         const size_t count = shapes.size() - first < kBatch ? shapes.size() - first : kBatch;
-        float* out = batch_.data();
-        for (const scene::TouchShape& s : shapes.subspan(first, count))
+        const std::span<const scene::TouchShape> now = shapes.subspan(first, count);
+        Kept* const kept = first / kBatch < kKept ? &kept_[first / kBatch] : nullptr;
+        StreamBuffer& stream = kept != nullptr ? kept->stream : more_;
+        bool same = kept != nullptr && kept->count == count && kept->width == width && kept->height == height;
+        for (size_t i = 0; same && i < count; ++i)
         {
-            for (int32_t corner = 0; corner < 4; ++corner)
+            same = kept->shapes[i] == now[i];
+        }
+        if (!same)
+        {
+            put(stream, now, width, height);
+        }
+        stream.bind(f, kArrayBuffer);
+        if (kept != nullptr && !same)
+        {
+            kept->width = width;
+            kept->height = height;
+            kept->count = count;
+            for (size_t i = 0; i < count; ++i)
             {
-                // A pixel more all round for the edge's share.
-                const float along = (s.halfLong + 1.0f) * ((corner & 1) != 0 ? 1.0f : -1.0f);
-                const float aside = (s.halfThick + 1.0f) * ((corner & 2) != 0 ? 1.0f : -1.0f);
-                const float x = s.x + along * s.alongX - aside * s.alongY;
-                const float y = s.y + along * s.alongY + aside * s.alongX;
-                *out++ = x * perX - 1.0f;
-                *out++ = 1.0f - y * perY;
-                *out++ = along;
-                *out++ = aside;
-                *out++ = s.halfLong;
-                *out++ = s.halfThick;
-                *out++ = s.corner;
-                *out++ = s.border;
-                for (const float v : s.fill)
-                {
-                    *out++ = v;
-                }
-                for (const float v : s.line)
-                {
-                    *out++ = v;
-                }
+                kept->shapes[i] = now[i];
             }
         }
-        streamData(f, kArrayBuffer, static_cast<GLsizeiptr>(count * 4 * kFloats * sizeof(float)), batch_.data());
         size_t offset = 0;
         for (GLuint i = 0; i < kAttributeCount; ++i)
         {
             f.vertexAttribPointer(i, kSizes[i], kFloat, kFalse, kFloats * sizeof(float),
-                                  reinterpret_cast<const void*>(offset * sizeof(float)));
+                                  stream.at(offset * sizeof(float)));
             f.enableVertexAttribArray(i);
             offset += static_cast<size_t>(kSizes[i]);
         }

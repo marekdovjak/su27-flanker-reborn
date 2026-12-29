@@ -28,60 +28,55 @@ namespace
 // The ground's vertex (scene's GroundVertex) as five vectors.
 constexpr const char* kAttributes[] = {"place", "normalStyle", "colours", "centre", "corner"};
 
-// Which vertices this picture draws (the tiles' reach, the camera's flags, the meshes' sets by the distance, the
-// meshes' skirts in the smooth look only), the colours: the smooth look's meshes by their shade through the palette's
-// part in `shades`, lit by the sun; the rest by their frame indices (looked up by the fragments). A vertex left out
-// goes beyond the far plane with its triangle.
-constexpr const char* kVertex =
-    "attribute vec4 place;\n" // metres from the chunk's centre (x, y up, z), or as `tiled` says; the kind
-    // The normal; w, a polygon's style, is not read here: with it read too the graphics chip of a Nokia 808 stops for
-    // good at the first draw (player.md "The live background"). What a style means for the drawing is in the kind.
-    "attribute vec4 normalStyle;\n"
-    "attribute vec4 colours;\n" // the shade, the colour, the second colour (frame indices), the pattern
-    "attribute vec4 centre;\n"  // the tile's centre and level, or the mesh's centre and radius (metres)
-    "attribute vec4 corner;\n"  // a dot's corner and side (the original's pixels)
+// The programs, each with what its part of the ground needs and no more: a small graphics chip pays for all that a
+// program holds at every corner and every pixel, and for a `discard` anywhere in it by looking at the depth late
+// (render-modern.md "The ground's programs"). A vertex left out (past the reach, or by the camera's flags) goes beyond
+// the far plane with its triangle. Their vectors and numbers:
+//   place        metres from the chunk's centre (x, y up, z), or as `tiled` says; the kind
+//   normalStyle  the normal; w, a polygon's style, is not read here: with it read too the graphics chip of a Nokia 808
+//                stops for good at the first draw (player.md "The live background"). What a style means for the drawing
+//                is in the kind.
+//   colours      the shade, the colour, the second colour (frame indices), the pattern
+//   centre       the tile's centre and level, or the mesh's centre and radius (metres)
+//   corner       a dot's corner and side (the original's pixels); a contested face's corner: how far under (x)
+//   tiled        1: the places from `centre` in its level's steps (PackedCorners.h)
+//   offset       the chunk's centre from the camera (world units)
+//   reach        the tiles' reach at levels 0, 2 and 4, the meshes' (metres)
+//   meshes       flat: near within the radius plus x and at most y; the far styles' step; 1: the far set. Smooth: the
+//                far styles' colours begin at x, one more by each z
+//   flags        the points, the style 1 dots, the polygons filled
+//   farStyles    flat: the two colours and the pattern; smooth: the colour seen (RGB)
+//   light        the ambient, the sun's light, the light of the ground at sea level
+//   under        how far under its rivals a contested face is drawn: a share of the distance (the depth of a point so
+//                much farther, its place on the target kept)
+//   pixel        clip units per pixel across and up, the target's pixels per the original's
+//   lamps        the points' glow: its radius' pixels times the distance, least, most; km^-2
+//   before       the eye's way since the fade's beginning (world units); 1: a fade, 0: none
+//   reachBefore  the reach then
+//   made         how much of the region shows
+//   horizon      the elevation at the target's pixel (from its top left), the horizon's level
+//   target       its height, the haze's start and end (km)
+
+// The flat look, all of it: the two colours chosen per pixel by the 4 x 4 pattern in the target's pixels.
+constexpr const char* kFlatVertex =
+    "attribute vec4 place;\n"
+    "attribute vec4 colours;\n"
+    "attribute vec4 centre;\n"
+    "attribute vec4 corner;\n"
     "uniform mat4 matrix;\n"
-    "uniform float tiled;\n" // 1: the places from `centre` in its level's steps (PackedCorners.h)
-    "uniform vec3 offset;\n" // the chunk's centre from the camera (world units)
-    "uniform vec4 reach;\n"  // the tiles' reach at levels 0, 2 and 4, the meshes' (metres)
-    "uniform vec4 meshes;\n" // flat: near within the radius plus x and at most y; the far styles' step; 1: the far
-                             // set. Smooth: the far styles' colours begin at x, one more by each z
-    "uniform vec4 flags;\n"  // the smooth look, the points, the style 1 dots, the polygons filled
-    "uniform vec3 farStyles[9];\n" // flat: the two colours and the pattern; smooth: the colour seen (RGB)
-    "#ifndef REBORN_SMOOTH_ALONE\n"
+    "uniform float tiled;\n"
+    "uniform vec3 offset;\n"
+    "uniform vec4 reach;\n"
+    "uniform vec4 meshes;\n"
+    "uniform vec3 flags;\n"
+    "uniform vec3 farStyles[9];\n"
     "uniform vec4 patternRows[18];\n"
+    "uniform float under;\n"
+    "uniform vec3 pixel;\n"
+    "varying vec3 indices;\n" // the colour, the second, 1: cut at the horizon
     "varying vec4 rows;\n"
-    "#endif\n"
-    "uniform float patternShare[18];\n"
-    "uniform vec3 shades[32];\n"
-    "uniform float shadeBase;\n"
-    "uniform vec3 sun;\n"
-    "uniform vec3 light;\n"  // the ambient, the sun's light, the light of the ground at sea level
-    "uniform float under;\n" // how far under its rivals a contested face is drawn: a share of the distance
-    "uniform vec3 pixel;\n"  // clip units per pixel across and up, the target's pixels per the original's
-    "uniform vec4 lamps;\n"  // the points' glow: its radius' pixels times the distance (0: none), least, most; km^-2
-    "varying vec3 relative;\n"
-    "varying vec4 indices;\n" // the colour, the second, the pattern's share, 1: cut at the horizon
-    "varying vec4 shaded;\n"
-    "uniform vec4 before;\n"      // the eye's way since the fade's beginning (world units); 1: a fade, 0: none
-    "uniform vec4 reachBefore;\n" // the reach then
-    "uniform float made;\n"       // how much of the region shows
-    "varying vec3 lamp;\n"        // a glowing point's place from its middle, its light's share (0: no such point)
-    "varying float part;\n"       // how much of the face shows while it comes or goes
-    "float shown(float reachNow, float reachThen, vec3 place)\n" // PictureFade.h's fadeShare
-    "{\n"
-    "    float now = reachNow - length(place) / 32.0;\n"
-    "    float then = reachThen - length(place + before.xyz) / 32.0;\n"
-    "    if ((now >= 0.0) == (then >= 0.0))\n"
-    "    {\n"
-    "        return now >= 0.0 ? 1.0 : 0.0;\n"
-    "    }\n"
-    "    return clamp(max(now, then) / abs(now - then), 0.0, 1.0);\n"
-    "}\n"
     "void main()\n"
     "{\n"
-    "    lamp = vec3(0.0);\n"
-    "    part = made;\n"
     "    float kind = place.w;\n"
     "    vec3 spot = place.xyz;\n"
     "    if (tiled > 0.5)\n"
@@ -90,58 +85,32 @@ constexpr const char* kVertex =
     "        spot = centre.xyz + spot * metres;\n"
     "    }\n"
     "    vec3 rel = offset + spot * 32.0;\n"
-    "    relative = rel / 32000.0;\n"
     "    bool keep = true;\n"
     "    vec3 look = colours.yzw;\n"
-    "    shaded = vec4(0.0);\n"
     "    if (kind < 2.5)\n"
     "    {\n"
     "        float d = length(offset + vec3(centre.x, 0.0, centre.z) * 32.0) / 32.0;\n"
-    "        float most = centre.w < 1.0 ? reach.x : (centre.w < 3.0 ? reach.y : reach.z);\n"
-    "        keep = d <= most;\n"
-    "        if (before.w > 0.5)\n"
-    "        {\n"
-    "            float mostThen = centre.w < 1.0 ? reachBefore.x : (centre.w < 3.0 ? reachBefore.y : reachBefore.z);\n"
-    "            part = min(part, shown(most, mostThen, offset + vec3(centre.x, 0.0, centre.z) * 32.0));\n"
-    "            keep = part > 0.0;\n"
-    "        }\n"
+    "        keep = d <= (centre.w < 1.0 ? reach.x : (centre.w < 3.0 ? reach.y : reach.z));\n"
     "        if (kind < 0.5)\n"
     "        {\n"
-    "            keep = keep && (flags.w > 0.5 || kind < -0.5);\n"
-    "        }\n"
-    "        else if (kind < 1.5)\n"
-    "        {\n"
-    "            keep = keep && flags.z > 0.5;\n"
+    "            keep = keep && (flags.z > 0.5 || kind < -0.5);\n"
     "        }\n"
     "        else\n"
     "        {\n"
-    "            keep = keep && flags.y > 0.5;\n"
-    "        }\n"
-    "        if (kind > 0.5 && lamps.x > 0.0)\n"
-    "        {\n"
-    "            float away = dot(relative, relative) * lamps.w;\n"
-    "            lamp = vec3(corner.xy, part * clamp((1.0 - d / most) * 5.0, 0.0, 1.0) / (1.0 + away));\n"
+    "            keep = keep && (kind < 1.5 ? flags.y : flags.x) > 0.5;\n"
     "        }\n"
     "    }\n"
     "    else if (kind < 5.5 || kind > 6.5)\n"
     "    {\n"
     "        float d = length(offset + centre.xyz * 32.0) / 32.0;\n"
-    "        keep = d <= reach.w;\n"
-    "        if (before.w > 0.5)\n"
+    "        float beyond = d - centre.w - meshes.x;\n"
+    "        keep = d <= reach.w && kind < 6.5;\n"
+    "        if (beyond < 0.0 && d <= meshes.y)\n"
     "        {\n"
-    "            part = min(part, shown(reach.w, reachBefore.w, offset + centre.xyz * 32.0));\n"
-    "            keep = part > 0.0;\n"
-    "        }\n"
-    "        keep = keep && (kind < 6.5 || flags.x > 0.5);\n"
-    "#ifndef REBORN_SMOOTH_ALONE\n"
-    "        bool near = flags.x > 0.5 || (d - centre.w - meshes.x < 0.0 && d <= meshes.y);\n"
-    "        if (near)\n"
-    "        {\n"
-    "            keep = keep && (kind < 3.5 || kind > 6.5);\n"
+    "            keep = keep && kind < 3.5;\n"
     "        }\n"
     "        else if (meshes.w > 0.5)\n"
     "        {\n"
-    "            float beyond = d - centre.w - meshes.x;\n"
     "            float steps = beyond >= 8.0 * meshes.z ? 7.0 : (beyond < 0.0 ? -floor(-beyond / meshes.z) : "
     "floor(beyond / meshes.z));\n"
     "            keep = keep && kind > 3.5;\n"
@@ -152,39 +121,16 @@ constexpr const char* kVertex =
     "            keep = keep && kind > 4.5;\n"
     "            look = farStyles[0];\n"
     "        }\n"
-    "#else\n"
-    "        keep = keep && (kind < 3.5 || kind > 6.5);\n"
-    "#endif\n"
-    "        if (flags.x > 0.5)\n"
-    "        {\n"
-    "            float lit = light.x + light.y * max(dot(normalStyle.xyz, sun), 0.0);\n"
-    "            float factor = clamp(lit / max(light.z, 0.001), 0.5, 1.5);\n"
-    "            vec3 own = shades[int(clamp(colours.x - shadeBase, 0.0, 31.0) + 0.5)];\n"
-    "            float steps = clamp((length(rel) / 32.0 - meshes.x) / meshes.z, 0.0, 8.0);\n"
-    "            own = mix(steps < 1.0 ? own : farStyles[int(steps)], farStyles[int(min(steps + 1.0, 8.0))], "
-    "fract(steps));\n"
-    "            shaded = vec4(own * factor, 1.0);\n"
-    "        }\n"
     "    }\n"
-    "    int pattern = int(look.z + 0.5);\n"
-    "#ifndef REBORN_SMOOTH_ALONE\n"
-    "    rows = patternRows[pattern];\n"
-    "#endif\n"
-    "    indices = vec4(look.x, look.y, patternShare[pattern], kind < 0.5 ? 1.0 : 0.0);\n"
+    "    rows = patternRows[int(look.z + 0.5)];\n"
+    "    indices = vec3(look.xy, kind < 0.5 ? 1.0 : 0.0);\n"
     "    gl_Position = matrix * vec4(rel, 1.0);\n"
-    // The depth of a point so much farther, the place on the target kept: the layer's drawn (`under`), or a contested
-    // corner's own, where no dot has its corner (the ground in cells).
     "    float below = kind > 2.5 && corner.z <= 0.0 ? corner.x : 0.0;\n"
     "    gl_Position.z -= matrix[3].z * (under + below);\n"
     "    if (corner.z > 0.0)\n"
     "    {\n"
     "        keep = keep && gl_Position.w > 0.0;\n"
-    "        float side = corner.z * pixel.z * 0.5;\n"
-    "        if (lamp.z > 0.0)\n"
-    "        {\n"
-    "            side = clamp(lamps.x / gl_Position.w, lamps.y, lamps.z);\n"
-    "        }\n"
-    "        gl_Position.xy += corner.xy * side * pixel.xy * gl_Position.w;\n"
+    "        gl_Position.xy += corner.xy * (corner.z * pixel.z * 0.5) * pixel.xy * gl_Position.w;\n"
     "    }\n"
     "    if (!keep)\n"
     "    {\n"
@@ -192,23 +138,150 @@ constexpr const char* kVertex =
     "    }\n"
     "}\n";
 
-// The colours: the smooth look's shade, the two colours mixed by the pattern's share, or (flat) chosen per pixel by
-// the 4 x 4 pattern in the target's pixels; the haze to the horizon's colour; the ground at sea level not above the
-// horizon (the original's sky is drawn over it there).
-constexpr const char* kFragment = REBORN_FRAGMENT_PRECISION
+// The ground at sea level not above the horizon: the original's sky is drawn over it there.
+constexpr const char* kFlatFragment = REBORN_FRAGMENT_PRECISION
     "uniform sampler2D palette;\n"
-    "uniform vec4 horizon;\n" // the elevation at the target's pixel (from its top left), the horizon's level
-    "uniform vec4 target;\n"  // its height, the smooth look, the haze's start and end (km)
+    "uniform vec4 horizon;\n"
+    "uniform vec3 target;\n"
+    "varying vec3 indices;\n"
+    "varying vec4 rows;\n"
+    "void main()\n"
+    "{\n"
+    "    if (indices.z > 0.5 && horizon.x + horizon.y * gl_FragCoord.x + horizon.z * (target.x - gl_FragCoord.y) > "
+    "horizon.w)\n"
+    "    {\n"
+    "        discard;\n"
+    "    }\n"
+    "    vec3 a = texture2D(palette, vec2((floor(indices.x + 0.5) + 0.5) / 256.0, 0.5)).rgb;\n"
+    "    vec3 b = texture2D(palette, vec2((floor(indices.y + 0.5) + 0.5) / 256.0, 0.5)).rgb;\n"
+    "    float column = floor(mod(floor(gl_FragCoord.x) + 0.5, 4.0));\n"
+    "    float row = floor(mod(target.x - 0.5 - floor(gl_FragCoord.y), 4.0));\n"
+    "    float bits = floor(dot(rows, vec4(equal(vec4(row), vec4(0.0, 1.0, 2.0, 3.0)))) + 0.5);\n"
+    "    fragmentColour = vec4(mix(b, a, mod(floor((bits + 0.5) / exp2(column)), 2.0)), 1.0);\n"
+    "}\n";
+
+// The smooth look: what comes or goes (PictureFade.h's fadeShare), `part` of it seen.
+#define REBORN_GROUND_COMES                                                                                            \
+    "uniform vec4 before;\n"                                                                                           \
+    "uniform vec4 reachBefore;\n"                                                                                      \
+    "uniform float made;\n"                                                                                            \
+    "varying float part;\n"                                                                                            \
+    "float shown(float reachNow, float reachThen, vec3 place)\n"                                                       \
+    "{\n"                                                                                                              \
+    "    float now = reachNow - length(place) / 32.0;\n"                                                               \
+    "    float then = reachThen - length(place + before.xyz) / 32.0;\n"                                                \
+    "    if ((now >= 0.0) == (then >= 0.0))\n"                                                                         \
+    "    {\n"                                                                                                          \
+    "        return now >= 0.0 ? 1.0 : 0.0;\n"                                                                         \
+    "    }\n"                                                                                                          \
+    "    return clamp(max(now, then) / abs(now - then), 0.0, 1.0);\n"                                                  \
+    "}\n"
+// Its ground at sea level, by day with its points (REBORN_POINTS), by night with them glowing (REBORN_LAMPS). The two
+// colours' places in the palette are the same at all of a face's corners; `share` of the pixels has the first.
+constexpr const char* kLevelVertex =
+    "attribute vec4 place;\n"
+    "attribute vec4 colours;\n"
+    "attribute vec4 centre;\n"
+    "uniform mat4 matrix;\n"
+    "uniform float tiled;\n"
+    "uniform vec3 offset;\n"
+    "uniform vec4 reach;\n"
+    "uniform vec3 flags;\n"
+    "uniform float patternShare[18];\n"
+    "varying vec3 relative;\n"
+    "varying vec2 first;\n"
+    "varying vec2 second;\n"
+    "varying float share;\n"
+    "#ifdef REBORN_POINTS\n"
+    "attribute vec4 corner;\n"
+    "uniform vec3 pixel;\n"
+    "varying float point;\n"
+    "#endif\n"
+    "#ifdef REBORN_LAMPS\n"
+    "attribute vec4 corner;\n"
+    "uniform vec3 pixel;\n"
+    "uniform vec4 lamps;\n"
+    "varying vec3 lamp;\n"
+    "#endif\n" REBORN_GROUND_COMES "void main()\n"
+    "{\n"
+    "    vec3 spot = place.xyz;\n"
+    "    if (tiled > 0.5)\n"
+    "    {\n"
+    "        spot = centre.xyz + spot * (centre.w < 1.0 ? 4.0 : (centre.w < 3.0 ? 1.0 : 0.25));\n"
+    "    }\n"
+    "    vec3 rel = offset + spot * 32.0;\n"
+    "    relative = rel / 32000.0;\n"
+    "    float d = length(offset + vec3(centre.x, 0.0, centre.z) * 32.0) / 32.0;\n"
+    "    float most = centre.w < 1.0 ? reach.x : (centre.w < 3.0 ? reach.y : reach.z);\n"
+    "    bool keep = d <= most;\n"
+    "    part = made;\n"
+    "    if (before.w > 0.5)\n"
+    "    {\n"
+    "        float mostThen = centre.w < 1.0 ? reachBefore.x : (centre.w < 3.0 ? reachBefore.y : reachBefore.z);\n"
+    "        part = min(part, shown(most, mostThen, offset + vec3(centre.x, 0.0, centre.z) * 32.0));\n"
+    "        keep = part > 0.0;\n"
+    "    }\n"
+    "    first = vec2((floor(colours.y + 0.5) + 0.5) / 256.0, 0.5);\n"
+    "    second = vec2((floor(colours.z + 0.5) + 0.5) / 256.0, 0.5);\n"
+    "    share = patternShare[int(colours.w + 0.5)];\n"
+    "    gl_Position = matrix * vec4(rel, 1.0);\n"
+    "#ifdef REBORN_LAMPS\n"
+    "    lamp = vec3(0.0);\n"
+    "    if (place.w > 0.5)\n"
+    "    {\n"
+    "        keep = keep && (place.w < 1.5 ? flags.y : flags.x) > 0.5 && gl_Position.w > 0.0;\n"
+    "        float away = dot(relative, relative) * lamps.w;\n"
+    "        lamp = vec3(corner.xy, part * clamp((1.0 - d / most) * 5.0, 0.0, 1.0) / (1.0 + away));\n"
+    "        float side = clamp(lamps.x / gl_Position.w, lamps.y, lamps.z);\n"
+    "        gl_Position.xy += corner.xy * side * pixel.xy * gl_Position.w;\n"
+    "    }\n"
+    "    else\n"
+    "    {\n"
+    "        keep = keep && (flags.z > 0.5 || place.w < -0.5);\n"
+    "    }\n"
+    "#elif defined(REBORN_POINTS)\n"
+    "    point = place.w > 0.5 ? 1.0 : 0.0;\n"
+    "    if (place.w > 0.5)\n"
+    "    {\n"
+    "        keep = keep && (place.w < 1.5 ? flags.y : flags.x) > 0.5 && gl_Position.w > 0.0;\n"
+    "        gl_Position.xy += corner.xy * (corner.z * pixel.z * 0.5) * pixel.xy * gl_Position.w;\n"
+    "    }\n"
+    "    else\n"
+    "    {\n"
+    "        keep = keep && (flags.z > 0.5 || place.w < -0.5);\n"
+    "    }\n"
+    "#else\n"
+    "    keep = keep && place.w < 0.5 && (flags.z > 0.5 || place.w < -0.5);\n"
+    "#endif\n"
+    "    if (!keep)\n"
+    "    {\n"
+    "        gl_Position = vec4(0.0, 0.0, 2.0, 1.0);\n"
+    "    }\n"
+    "}\n";
+#define REBORN_GROUND_HAZE                                                                                             \
+    "    float t = clamp((length(relative) - target.y) / (target.z - target.y), 0.0, 1.0);\n"                          \
+    "    fragmentColour = vec4(mix(c, hazeColour, t * t * (3.0 - 2.0 * t)), 1.0);\n"
+constexpr const char* kLevelFragment = REBORN_FRAGMENT_PRECISION
+    "uniform sampler2D palette;\n"
+    "uniform vec4 horizon;\n"
+    "uniform vec3 target;\n"
     "uniform vec3 hazeColour;\n"
     "varying vec3 relative;\n"
-    "varying vec4 indices;\n"
-    "#ifndef REBORN_SMOOTH_ALONE\n"
-    "varying vec4 rows;\n"
-    "#endif\n"
-    "varying vec4 shaded;\n"
+    "varying vec2 first;\n"
+    "varying vec2 second;\n"
+    "varying float share;\n"
     "varying float part;\n"
-    "varying vec3 lamp;\n" REBORN_LAMP_GLOW REBORN_FADE_NOISE "void main()\n"
+    "#ifdef REBORN_LAMPS\n"
+    "varying vec3 lamp;\n" REBORN_LAMP_GLOW "#endif\n"
+    "#ifdef REBORN_POINTS\n"
+    "varying float point;\n"
+    "#else\n"
+    "const float point = 0.0;\n"
+    "#endif\n"
+    "void main()\n"
     "{\n"
+    "    vec3 c = texture2D(palette, first).rgb;\n"
+    "#ifdef REBORN_LAMPS\n"
     "    if (lamp.z > 0.0)\n"
     "    {\n"
     "        float away = length(lamp.xy);\n"
@@ -216,59 +289,121 @@ constexpr const char* kFragment = REBORN_FRAGMENT_PRECISION
     "        {\n"
     "            discard;\n"
     "        }\n"
-    "        vec3 own = texture2D(palette, vec2((floor(indices.x + 0.5) + 0.5) / 256.0, 0.5)).rgb;\n"
-    "        fragmentColour = lampGlow(own, away, lamp.z);\n"
+    "        fragmentColour = lampGlow(c, away, lamp.z);\n"
     "        return;\n"
     "    }\n"
-    "    if (indices.w > 0.5 && horizon.x + horizon.y * gl_FragCoord.x + horizon.z * (target.x - gl_FragCoord.y) > "
+    "#endif\n"
+    "    if (point < 0.5 && horizon.x + horizon.y * gl_FragCoord.x + horizon.z * (target.x - gl_FragCoord.y) > "
     "horizon.w)\n"
     "    {\n"
     "        discard;\n"
     "    }\n"
-    "    float alpha = 1.0;\n"
-    "    if (part < 0.996)\n"
-    "    {\n"
-    // Coming or going: a mesh's face in its share of the pixels (it has depth), the ground at sea level see-through.
-    "        if (shaded.w > 0.5)\n"
-    "        {\n"
-    "            if (fadeNoise() >= part)\n"
-    "            {\n"
-    "                discard;\n"
-    "            }\n"
-    "        }\n"
-    "        else\n"
-    "        {\n"
-    "            alpha = part;\n"
-    "        }\n"
-    "    }\n"
-    "    vec3 c;\n"
-    "    if (shaded.w > 0.5)\n"
-    "    {\n"
-    "        c = shaded.rgb;\n"
-    "    }\n"
-    "    else\n"
-    "    {\n"
-    "        vec3 a = texture2D(palette, vec2((floor(indices.x + 0.5) + 0.5) / 256.0, 0.5)).rgb;\n"
-    "        vec3 b = texture2D(palette, vec2((floor(indices.y + 0.5) + 0.5) / 256.0, 0.5)).rgb;\n"
-    "        c = mix(b, a, indices.z);\n"
-    "#ifndef REBORN_SMOOTH_ALONE\n"
-    "        if (target.y < 0.5)\n"
-    "        {\n"
-    "            float column = floor(mod(floor(gl_FragCoord.x) + 0.5, 4.0));\n"
-    "            float row = floor(mod(target.x - 0.5 - floor(gl_FragCoord.y), 4.0));\n"
-    "            float bits = floor(dot(rows, vec4(equal(vec4(row), vec4(0.0, 1.0, 2.0, 3.0)))) + 0.5);\n"
-    "            c = mix(b, a, mod(floor((bits + 0.5) / exp2(column)), 2.0));\n"
-    "        }\n"
-    "#endif\n"
-    "    }\n"
-    "    if (target.y > 0.5)\n"
-    "    {\n"
-    "        float t = clamp((length(relative) - target.z) / (target.w - target.z), 0.0, 1.0);\n"
-    "        c = mix(c, hazeColour, t * t * (3.0 - 2.0 * t));\n"
-    "    }\n"
-    "    fragmentColour = vec4(c, alpha);\n"
+    "    c = mix(texture2D(palette, second).rgb, c, share);\n" REBORN_GROUND_HAZE
+    "    fragmentColour.a = part < 0.996 ? part : 1.0;\n"
     "}\n";
+// The meshes over it, near and far alike, the contested faces with them.
+constexpr const char* kMeshVertex =
+    "attribute vec4 place;\n"
+    "attribute vec4 normalStyle;\n"
+    "attribute vec4 colours;\n"
+    "attribute vec4 centre;\n"
+    "attribute vec4 corner;\n"
+    "uniform mat4 matrix;\n"
+    "uniform float tiled;\n"
+    "uniform vec3 offset;\n"
+    "uniform vec4 reach;\n"
+    "uniform vec4 meshes;\n"
+    "uniform vec3 farStyles[9];\n"
+    "uniform vec3 shades[32];\n"
+    "uniform float shadeBase;\n"
+    "uniform vec3 sun;\n"
+    "uniform vec3 light;\n"
+    "uniform float under;\n"
+    "varying vec3 relative;\n"
+    "varying vec3 shaded;\n" REBORN_GROUND_COMES "void main()\n"
+    "{\n"
+    "    vec3 spot = place.xyz;\n"
+    "    if (tiled > 0.5)\n"
+    "    {\n"
+    "        spot = centre.xyz + spot;\n"
+    "    }\n"
+    "    vec3 rel = offset + spot * 32.0;\n"
+    "    relative = rel / 32000.0;\n"
+    "    float lit = light.x + light.y * max(dot(normalStyle.xyz, sun), 0.0);\n"
+    "    float factor = clamp(lit / max(light.z, 0.001), 0.5, 1.5);\n"
+    "    vec3 own = shades[int(clamp(colours.x - shadeBase, 0.0, 31.0) + 0.5)];\n"
+    "    float steps = clamp((length(rel) / 32.0 - meshes.x) / meshes.z, 0.0, 8.0);\n"
+    "    own = mix(steps < 1.0 ? own : farStyles[int(steps)], farStyles[int(min(steps + 1.0, 8.0))], fract(steps));\n"
+    "    shaded = own * factor;\n"
+    "    gl_Position = matrix * vec4(rel, 1.0);\n"
+    "    gl_Position.z -= matrix[3].z * (under + corner.x);\n"
+    "    float d = length(offset + centre.xyz * 32.0) / 32.0;\n"
+    "    bool keep = d <= reach.w;\n"
+    "    part = made;\n"
+    "    if (before.w > 0.5)\n"
+    "    {\n"
+    "        part = min(part, shown(reach.w, reachBefore.w, offset + centre.xyz * 32.0));\n"
+    "        keep = part > 0.0;\n"
+    "    }\n"
+    "    if (!keep || (place.w > 3.5 && place.w < 6.5))\n"
+    "    {\n"
+    "        gl_Position = vec4(0.0, 0.0, 2.0, 1.0);\n"
+    "    }\n"
+    "}\n";
+constexpr const char* kMeshFragment = REBORN_FRAGMENT_PRECISION "uniform vec3 target;\n"
+                                                                "uniform vec3 hazeColour;\n"
+                                                                "varying vec3 relative;\n"
+                                                                "varying vec3 shaded;\n"
+                                                                "void main()\n"
+                                                                "{\n"
+                                                                "    vec3 c = shaded;\n" REBORN_GROUND_HAZE "}\n";
+// Those that come or go: each in its share of the pixels.
+constexpr const char* kMeshComesFragment =
+    REBORN_FRAGMENT_PRECISION "uniform vec3 target;\n"
+                              "uniform vec3 hazeColour;\n"
+                              "varying vec3 relative;\n"
+                              "varying vec3 shaded;\n"
+                              "varying float part;\n" REBORN_FADE_NOISE "void main()\n"
+                              "{\n"
+                              "    if (part < 0.996 && fadeNoise() >= part)\n"
+                              "    {\n"
+                              "        discard;\n"
+                              "    }\n"
+                              "    vec3 c = shaded;\n" REBORN_GROUND_HAZE "}\n";
 
+// The dots near the camera (kind 6): a square of so many of the original's pixels.
+constexpr const char* kDotVertex = "attribute vec4 place;\n"
+                                   "attribute vec4 colours;\n"
+                                   "attribute vec4 corner;\n"
+                                   "uniform mat4 matrix;\n"
+                                   "uniform vec3 offset;\n"
+                                   "uniform vec3 pixel;\n"
+                                   "varying vec3 relative;\n"
+                                   "varying vec2 first;\n"
+                                   "void main()\n"
+                                   "{\n"
+                                   "    vec3 rel = offset + place.xyz * 32.0;\n"
+                                   "    relative = rel / 32000.0;\n"
+                                   "    first = vec2((floor(colours.y + 0.5) + 0.5) / 256.0, 0.5);\n"
+                                   "    gl_Position = matrix * vec4(rel, 1.0);\n"
+                                   "    float side = corner.z * pixel.z * 0.5;\n"
+                                   "    gl_Position.xy += corner.xy * side * pixel.xy * gl_Position.w;\n"
+                                   "    if (gl_Position.w <= 0.0)\n"
+                                   "    {\n"
+                                   "        gl_Position = vec4(0.0, 0.0, 2.0, 1.0);\n"
+                                   "    }\n"
+                                   "}\n";
+constexpr const char* kDotFragment =
+    REBORN_FRAGMENT_PRECISION "uniform sampler2D palette;\n"
+                              "uniform vec3 target;\n"
+                              "uniform vec3 hazeColour;\n"
+                              "varying vec3 relative;\n"
+                              "varying vec2 first;\n"
+                              "void main()\n"
+                              "{\n"
+                              "    vec3 c = texture2D(palette, first).rgb;\n" REBORN_GROUND_HAZE "}\n";
+
+#undef REBORN_GROUND_HAZE
 #undef REBORN_FRAGMENT_PRECISION
 
 // The camera's flags the ground reads (the time of day's windows, models.md).
@@ -370,16 +505,68 @@ ModernGround::~ModernGround()
     delete scratch_;
 }
 
-bool ModernGround::create(const Functions& functions, char* log, size_t logSize, const char* defines)
+void ModernGround::Program::findUniforms(const Functions& f)
+{
+    const auto at = [&](const char* name) { return f.getUniformLocation(id, name); };
+    u.matrix = at("matrix");
+    u.offset = at("offset");
+    u.reach = at("reach");
+    u.meshes = at("meshes");
+    u.flags = at("flags");
+    u.farStyles = at("farStyles");
+    u.patternRows = at("patternRows");
+    u.patternShare = at("patternShare");
+    u.shades = at("shades");
+    u.shadeBase = at("shadeBase");
+    u.sun = at("sun");
+    u.light = at("light");
+    u.lamps = at("lamps");
+    u.before = at("before");
+    u.reachBefore = at("reachBefore");
+    u.made = at("made");
+    u.pixel = at("pixel");
+    u.under = at("under");
+    u.tiled = at("tiled");
+    u.horizon = at("horizon");
+    u.target = at("target");
+    u.hazeColour = at("hazeColour");
+    u.palette = at("palette");
+}
+
+bool ModernGround::create(const Functions& functions, char* log, size_t logSize, bool smoothAlone)
 {
     destroy();
     gl_ = &functions;
     const Functions& f = functions;
-    program_ = makeProgram(f, kVertex, kFragment, kAttributes, 5, log, logSize, defines);
-    if (program_ == 0)
+    struct Text
     {
-        gl_ = nullptr;
-        return false;
+        const char* vertex;
+        const char* fragment;
+        const char* defines;
+        uint8_t reads; // the vectors it reads, a bit for each
+    };
+    const std::array<Text, kPrograms> texts{{{kFlatVertex, kFlatFragment, "", 0x1D},
+                                             {kLevelVertex, kLevelFragment, "", 0x0D},
+                                             {kLevelVertex, kLevelFragment, "#define REBORN_POINTS\n", 0x1D},
+                                             {kLevelVertex, kLevelFragment, "#define REBORN_LAMPS\n", 0x1D},
+                                             {kMeshVertex, kMeshFragment, "", 0x1F},
+                                             {kMeshVertex, kMeshComesFragment, "", 0x1F},
+                                             {kDotVertex, kDotFragment, "", 0x15}}};
+    for (size_t i = 0; i < kPrograms; ++i)
+    {
+        if (smoothAlone && i == static_cast<size_t>(ProgramKind::Flat))
+        {
+            continue;
+        }
+        Program& program = programs_[i];
+        program.id = makeProgram(f, texts[i].vertex, texts[i].fragment, kAttributes, 5, log, logSize, texts[i].defines);
+        if (program.id == 0)
+        {
+            destroy();
+            return false;
+        }
+        program.findUniforms(f);
+        program.reads = texts[i].reads;
     }
     if (scratch_ == nullptr)
     {
@@ -394,33 +581,7 @@ bool ModernGround::create(const Functions& functions, char* log, size_t logSize,
     {
         scratch_->builder.setTables(tables_);
     }
-    const auto at = [&](const char* name) { return f.getUniformLocation(program_, name); };
-    u_.matrix = at("matrix");
-    u_.offset = at("offset");
-    u_.reach = at("reach");
-    u_.meshes = at("meshes");
-    u_.flags = at("flags");
-    u_.farStyles = at("farStyles");
-    u_.patternRows = at("patternRows");
-    u_.patternShare = at("patternShare");
-    u_.shades = at("shades");
-    u_.shadeBase = at("shadeBase");
-    u_.sun = at("sun");
-    u_.light = at("light");
-    u_.lamps = at("lamps");
-    u_.before = at("before");
-    u_.reachBefore = at("reachBefore");
-    u_.made = at("made");
-    u_.pixel = at("pixel");
-    u_.under = at("under");
-    u_.tiled = at("tiled");
-    u_.horizon = at("horizon");
-    u_.target = at("target");
-    u_.hazeColour = at("hazeColour");
-    u_.palette = at("palette");
-    f.genBuffers(1, &dotBuffer_);
     f.genBuffers(1, &dotIndices_);
-    f.genBuffers(1, &seaBuffer_);
     f.activeTexture(kTexture0);
     for (PaletteTexture& own : palettes_)
     {
@@ -455,11 +616,18 @@ void ModernGround::destroy()
             freeChunk(chunk);
         }
         const Functions& f = *gl_;
-        if (program_ != 0)
+        for (const Program& program : programs_)
         {
-            f.deleteProgram(program_);
+            if (program.id != 0)
+            {
+                f.deleteProgram(program.id);
+            }
         }
-        for (GLuint* buffer : {&dotBuffer_, &dotIndices_, &seaBuffer_, &listBuffers_[0], &listBuffers_[1]})
+        for (StreamBuffer* stream : {&dotStream_, &seaStream_, &listStream_, &ownListStream_})
+        {
+            stream->destroy(*gl_);
+        }
+        for (GLuint* buffer : {&dotIndices_})
         {
             if (*buffer != 0)
             {
@@ -474,9 +642,9 @@ void ModernGround::destroy()
             }
         }
     }
-    program_ = dotBuffer_ = dotIndices_ = seaBuffer_ = 0;
+    programs_ = {};
+    dotIndices_ = 0;
     palettes_ = {};
-    listBuffers_ = {};
     delete[] list_;
     list_ = nullptr;
     seaVertices_ = 0;
@@ -763,7 +931,6 @@ GroundCells* ModernGround::cellsOf(std::span<const scene::GroundVertex> vertices
     if (list_ == nullptr)
     {
         list_ = new (std::nothrow) uint16_t[kListIndices];
-        gl_->genBuffers(2, listBuffers_.data());
     }
     if (list_ == nullptr || indices.size() > kListIndices)
     {
@@ -934,6 +1101,7 @@ void ModernGround::prepare(const ModernCamera& camera, const scene::ViewCamera& 
     report_.chunksMade = made;
     drawnCount_ = 0;
     dotVertices_ = 0;
+    seaSent_ = dotsSent_ = false;
     shownAny_ = {};
     if (gl_ == nullptr || !haveTables_)
     {
@@ -1256,20 +1424,32 @@ PackedLayout ModernGround::store(std::span<scene::GroundVertex> corners)
 
 void ModernGround::attributes(GLuint buffer, const PackedLayout& layout)
 {
+    gl_->bindBuffer(kArrayBuffer, buffer);
+    attributes(layout, nullptr);
+}
+
+// Of the buffer bound, or the stream's.
+void ModernGround::attributes(const PackedLayout& layout, const StreamBuffer* stream)
+{
     using Type = PackedVector::Type;
     const Functions& f = *gl_;
-    f.uniform1f(u_.tiled, layout.tiled ? 1.0f : 0.0f);
-    f.bindBuffer(kArrayBuffer, buffer);
+    if (used_->u.tiled >= 0)
+    {
+        f.uniform1f(used_->u.tiled, layout.tiled ? 1.0f : 0.0f);
+    }
     for (GLuint i = 0; i < layout.vectors.size(); ++i)
     {
+        if ((used_->reads & (1u << i)) == 0)
+        {
+            continue;
+        }
         const PackedVector& vector = layout.vectors[i];
         const GLenum type = vector.type == Type::Byte           ? kByte
                             : vector.type == Type::UnsignedByte ? kUnsignedByte
                             : vector.type == Type::Float        ? kFloat
                                                                 : kShort;
-        f.enableVertexAttribArray(i);
         f.vertexAttribPointer(i, vector.count, type, vector.type == Type::Share ? kTrue : kFalse, layout.stride,
-                              offsetPointer(vector.offset));
+                              stream != nullptr ? stream->at(vector.offset) : offsetPointer(vector.offset));
     }
 }
 
@@ -1278,12 +1458,66 @@ bool ModernGround::glowing(const scene::FrameSnapshot& snapshot) const
     return lampsOn_ && look_ == Look::Smooth && (cameraFlags(snapshot) & (kFlagPoints | kFlagStyleOneDots)) != 0;
 }
 
-void ModernGround::setUniforms(const ModernCamera& camera, const scene::FrameSnapshot& snapshot, const DepthPass& pass)
+void ModernGround::use(ProgramKind kind, const ModernCamera& camera, const scene::FrameSnapshot& snapshot,
+                       const DepthPass& pass)
 {
     const Functions& f = *gl_;
+    Program& program = programs_[static_cast<size_t>(kind)];
+    used_ = &program;
+    f.useProgram(program.id);
+    // Its vectors' arrays and no other: a driver reads each that is on.
+    for (GLuint i = 0; i < 5; ++i)
+    {
+        const uint8_t bit = static_cast<uint8_t>(1u << i);
+        if (((arrays_ ^ program.reads) & bit) != 0)
+        {
+            if ((program.reads & bit) != 0)
+            {
+                f.enableVertexAttribArray(i);
+            }
+            else
+            {
+                f.disableVertexAttribArray(i);
+            }
+        }
+    }
+    arrays_ = program.reads;
     std::array<float, 16> matrix{};
     camera.matrix(pass.nearPlane, pass.farPlane, matrix);
-    f.uniformMatrix4fv(u_.matrix, 1, kFalse, matrix.data());
+    f.uniformMatrix4fv(program.u.matrix, 1, kFalse, matrix.data());
+    if (program.setFor == clock_)
+    {
+        return; // the rest is the same in every pass of a prepared picture
+    }
+    program.setFor = clock_;
+    setUniforms(program.u, camera, snapshot);
+}
+
+// A program's numbers for a prepared picture; those it does not have left out (EKA2L1 takes no value for them).
+void ModernGround::setUniforms(const Uniforms& u, const ModernCamera& camera, const scene::FrameSnapshot& snapshot)
+{
+    const Functions& f = *gl_;
+    const auto send1 = [&](GLint place, float x)
+    {
+        if (place >= 0)
+        {
+            f.uniform1f(place, x);
+        }
+    };
+    const auto send3 = [&](GLint place, float x, float y, float z)
+    {
+        if (place >= 0)
+        {
+            f.uniform3f(place, x, y, z);
+        }
+    };
+    const auto send4 = [&](GLint place, float x, float y, float z, float w)
+    {
+        if (place >= 0)
+        {
+            f.uniform4f(place, x, y, z, w);
+        }
+    };
     const float m = static_cast<float>(multiplier_);
     const bool smooth = look_ == Look::Smooth;
     const uint16_t flags = cameraFlags(snapshot);
@@ -1292,12 +1526,12 @@ void ModernGround::setUniforms(const ModernCamera& camera, const scene::FrameSna
         const float r = m * reach_.metres[level];
         return r < kMostReach ? r : kMostReach;
     };
-    f.uniform4f(u_.reach, capped(0), capped(2), capped(4), meshReach_);
+    send4(u.reach, capped(0), capped(2), capped(4), meshReach_);
     const float farSet = (flags & kFlagMeshesFar) != 0 ? 1.0f : 0.0f;
-    f.uniform4f(u_.meshes, smooth ? kMeshNearMost : m * kMeshNear, m * kMeshNearMost,
-                smooth ? kMeshFarStep : m * kMeshFarStep, farSet);
-    f.uniform4f(u_.flags, smooth ? 1.0f : 0.0f, (flags & kFlagPoints) != 0 ? 1.0f : 0.0f,
-                (flags & kFlagStyleOneDots) != 0 ? 1.0f : 0.0f, (flags & kFlagUnfilled) != 0 ? 0.0f : 1.0f);
+    send4(u.meshes, smooth ? kMeshNearMost : m * kMeshNear, m * kMeshNearMost, smooth ? kMeshFarStep : m * kMeshFarStep,
+          farSet);
+    send3(u.flags, (flags & kFlagPoints) != 0 ? 1.0f : 0.0f, (flags & kFlagStyleOneDots) != 0 ? 1.0f : 0.0f,
+          (flags & kFlagUnfilled) != 0 ? 0.0f : 1.0f);
     std::array<float, 4 * 18> rows{};
     std::array<float, 18> share{};
     for (size_t p = 0; p < 18; ++p)
@@ -1315,11 +1549,14 @@ void ModernGround::setUniforms(const ModernCamera& camera, const scene::FrameSna
         }
         share[p] = static_cast<float>(set) / 16.0f;
     }
-    if (u_.patternRows >= 0) // the flat look's: EKA2L1 takes no value for a place that is not there
+    if (u.patternRows >= 0) // the flat look's
     {
-        f.uniform4fv(u_.patternRows, 18, rows.data());
+        f.uniform4fv(u.patternRows, 18, rows.data());
     }
-    f.uniform1fv(u_.patternShare, 18, share.data());
+    if (u.patternShare >= 0)
+    {
+        f.uniform1fv(u.patternShare, 18, share.data());
+    }
 
     // The meshes' far styles: their colours and pattern, or (smooth) the colour these are seen as, not much lighter
     // than the ground at the horizon.
@@ -1348,7 +1585,10 @@ void ModernGround::setUniforms(const ModernCamera& camera, const scene::FrameSna
         far[3 * s + 1] = static_cast<float>(b);
         far[3 * s + 2] = static_cast<float>(pattern);
     }
-    f.uniform3fv(u_.farStyles, static_cast<GLsizei>(kMeshFarStyles), far.data());
+    if (u.farStyles >= 0)
+    {
+        f.uniform3fv(u.farStyles, static_cast<GLsizei>(kMeshFarStyles), far.data());
+    }
 
     // The meshes' shades: the palette from the lowest of the near styles' colours.
     int32_t base = 255;
@@ -1365,8 +1605,11 @@ void ModernGround::setUniforms(const ModernCamera& camera, const scene::FrameSna
         shades[3 * i + 1] = rgb.g / 255.0f;
         shades[3 * i + 2] = rgb.b / 255.0f;
     }
-    f.uniform3fv(u_.shades, 32, shades.data());
-    f.uniform1f(u_.shadeBase, static_cast<float>(base));
+    if (u.shades >= 0)
+    {
+        f.uniform3fv(u.shades, 32, shades.data());
+    }
+    send1(u.shadeBase, static_cast<float>(base));
     const core::fixed::Vector3s& s = snapshot.timeOfDay.sunDirection;
     Vec3 sun{s.x / 16384.0f, s.y / 16384.0f, s.z / 16384.0f};
     const float length = squareRoot(dot(sun, sun));
@@ -1374,25 +1617,24 @@ void ModernGround::setUniforms(const ModernCamera& camera, const scene::FrameSna
     {
         sun = Vec3{sun.x / length, sun.y / length, sun.z / length};
     }
-    f.uniform3f(u_.sun, sun.x, sun.y, sun.z);
+    send3(u.sun, sun.x, sun.y, sun.z);
     const float ambient = snapshot.timeOfDay.ambient / 16384.0f;
     const float light = snapshot.timeOfDay.sunLight / 16384.0f;
-    f.uniform3f(u_.light, ambient, light, ambient + light * (sun.y > 0.0f ? sun.y : 0.0f));
-    f.uniform3f(u_.pixel, 2.0f / static_cast<float>(camera.width), 2.0f / static_cast<float>(camera.height),
-                camera.scale);
+    send3(u.light, ambient, light, ambient + light * (sun.y > 0.0f ? sun.y : 0.0f));
+    send3(u.pixel, 2.0f / static_cast<float>(camera.width), 2.0f / static_cast<float>(camera.height), camera.scale);
     const SkyElevation& elevation = report_.horizon;
-    f.uniform4f(u_.horizon, elevation.at, elevation.perX, elevation.perY,
-                elevation.ok ? static_cast<float>(horizonLevel(tables_)) : 1.0e9f);
+    send4(u.horizon, elevation.at, elevation.perX, elevation.perY,
+          elevation.ok ? static_cast<float>(horizonLevel(tables_)) : 1.0e9f);
     const float hazeEnd = meshReach_ / 1000.0f;
-    f.uniform4f(u_.target, static_cast<float>(camera.height), smooth ? 1.0f : 0.0f, 0.15f * hazeEnd, hazeEnd);
-    f.uniform3f(u_.hazeColour, haze_.r / 255.0f, haze_.g / 255.0f, haze_.b / 255.0f);
+    send3(u.target, static_cast<float>(camera.height), 0.15f * hazeEnd, hazeEnd);
+    send3(u.hazeColour, haze_.r / 255.0f, haze_.g / 255.0f, haze_.b / 255.0f);
     const LampRadii radii = lampRadii(camera.scale);
     const float halfKm = kLampHalfLight / 32000.0f;
-    f.uniform4f(u_.lamps, glowing(snapshot) ? kLampGlow * camera.pixelsY : 0.0f, radii.least, radii.most,
-                1.0f / (halfKm * halfKm));
+    send4(u.lamps, glowing(snapshot) ? kLampGlow * camera.pixelsY : 0.0f, radii.least, radii.most,
+          1.0f / (halfKm * halfKm));
     const bool fading = fades();
     const Vec3 way = fading ? fade_.moved : Vec3{};
-    f.uniform4f(u_.before, way.x, way.y, way.z, fading ? 1.0f : 0.0f);
+    send4(u.before, way.x, way.y, way.z, fading ? 1.0f : 0.0f);
     if (fading)
     {
         // The levels' reaches go with the eye's height.
@@ -1402,11 +1644,14 @@ void ModernGround::setUniforms(const ModernCamera& camera, const scene::FrameSna
             const float r = m * then.metres[level];
             return r < kMostReach ? r : kMostReach;
         };
-        f.uniform4f(u_.reachBefore, cappedThen(0), cappedThen(2), cappedThen(4), cappedThen(2));
+        send4(u.reachBefore, cappedThen(0), cappedThen(2), cappedThen(4), cappedThen(2));
     }
-    f.uniform1f(u_.made, 1.0f);
-    f.uniform1i(u_.palette, 0);
-    f.uniform1f(u_.under, 0.0f);
+    send1(u.made, 1.0f);
+    if (u.palette >= 0)
+    {
+        f.uniform1i(u.palette, 0);
+    }
+    send1(u.under, 0.0f);
 }
 
 // What a pass of this picture may show of a chunk: the numbers setUniforms gives the shader, for the cells.
@@ -1438,6 +1683,12 @@ GroundView ModernGround::viewOf(const ModernCamera& camera, const scene::FrameSn
     view.dots = (flags & kFlagStyleOneDots) != 0;
     view.points = (flags & kFlagPoints) != 0;
     view.farSets = look_ != Look::Smooth;
+    // A mesh within both reaches by more than the eye moved shows all of itself.
+    if (shareOf(chunk) >= 1.0f)
+    {
+        const float before = m * then.metres[2] < kMostReach ? m * then.metres[2] : kMostReach;
+        view.meshWhole = (meshReach_ < before ? meshReach_ : before) - moved - 2.0f;
+    }
     return view;
 }
 
@@ -1458,7 +1709,6 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
         return;
     }
     const Functions& f = *gl_;
-    f.useProgram(program_);
     PaletteTexture& own = palettes_[styleColours_ != nullptr ? 1 : 0];
     if (!own.set || !(own.palette == snapshot.palette) || styleColours_ != own.styles)
     {
@@ -1495,7 +1745,15 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
     }
     f.activeTexture(kTexture0);
     f.bindTexture(kTexture2d, own.texture);
-    setUniforms(camera, snapshot, pass);
+    // The programs of this picture.
+    const bool smooth = look_ == Look::Smooth;
+    const bool points = (cameraFlags(snapshot) & (kFlagPoints | kFlagStyleOneDots)) != 0;
+    const ProgramKind level = !smooth             ? ProgramKind::Flat
+                              : !points           ? ProgramKind::Level
+                              : glowing(snapshot) ? ProgramKind::LevelLamps
+                                                  : ProgramKind::LevelPoints;
+    const ProgramKind meshes = smooth ? ProgramKind::Meshes : ProgramKind::Flat;
+    use(level, camera, snapshot, pass);
 
     std::array<bool, (2 * kMaxRings + 1) * (2 * kMaxRings + 1)> shown{};
     for (size_t i = 0; i < drawnCount_; ++i)
@@ -1505,10 +1763,10 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
     const auto place = [&](const Chunk& chunk)
     {
         const Vec3 offset = camera.relative(chunkCentre(chunk));
-        f.uniform3f(u_.offset, offset.x, offset.y, offset.z);
-        if (fades())
+        f.uniform3f(used_->u.offset, offset.x, offset.y, offset.z);
+        if (fades() && used_->u.made >= 0)
         {
-            f.uniform1f(u_.made, shareOf(chunk));
+            f.uniform1f(used_->u.made, shareOf(chunk));
         }
     };
     // The parts in cells: what the view may show of them goes into the list, the sea level's and the meshes' at once.
@@ -1516,12 +1774,10 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
     size_t chosen = 0;
     size_t sent = 0; // of the chosen, drawn
     size_t listed = 0;
+    bool ownLists = false; // written over the list
     std::array<bool, (2 * kMaxRings + 1) * (2 * kMaxRings + 1)> contestedShown = shown;
-    const auto send = [&](GLuint buffer, size_t indices)
-    {
-        f.bindBuffer(kElementArrayBuffer, buffer);
-        streamData(f, kElementArrayBuffer, static_cast<GLsizeiptr>(indices * sizeof(uint16_t)), list_);
-    };
+    const auto send = [&](StreamBuffer& stream, size_t indices, StreamBuffer::Data what)
+    { stream.write(f, kElementArrayBuffer, static_cast<GLsizeiptr>(indices * sizeof(uint16_t)), list_, what); };
     if (inCells_)
     {
         for (size_t i = 0; i < drawnCount_; ++i)
@@ -1539,19 +1795,29 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
                 if (part.cells == nullptr || (part.mesh && !meshesDrawn) || chosen == chosen_.size() ||
                     listed + part.cells->indexCount() > kListIndices)
                 {
+                    ownLists = ownLists || part.cells != nullptr;
                     continue; // one the list has no room for: by itself, when it is drawn
                 }
-                const size_t count = part.cells->choose(view, {list_ + listed, kListIndices - listed});
-                chosen_[chosen++] = {&chunk, &part, listed, count};
+                const std::span<uint16_t> room{list_ + listed, kListIndices - listed};
+                size_t whole = 0;
+                const size_t count =
+                    part.mesh ? part.cells->chooseMeshes(view, room, whole) : part.cells->choose(view, room);
+                chosen_[chosen++] = {&chunk, &part, listed, count, fades() ? whole : count};
                 listed += count;
             }
         }
         if (listed != 0)
         {
-            send(listBuffers_[0], listed);
+            send(listStream_, listed, ownLists ? StreamBuffer::Data::Passes : StreamBuffer::Data::Stays);
         }
     }
-    const auto drawParts = [&](bool meshes)
+    enum class Which : uint8_t
+    {
+        Level,
+        Meshes,    // neither coming nor going
+        MeshesCome // or not known to be so
+    };
+    const auto drawParts = [&](Which which)
     {
         sent = 0;
         for (size_t i = 0; i < drawnCount_; ++i)
@@ -1568,12 +1834,23 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
                 size_t first = 0;
                 size_t count = static_cast<size_t>(part.count);
                 const bool listedPart = sent < chosen && chosen_[sent].part == &part;
+                size_t whole = fades() ? 0 : count;
                 if (listedPart)
                 {
                     first = chosen_[sent].first;
-                    count = chosen_[sent++].count;
+                    count = chosen_[sent].count;
+                    whole = chosen_[sent++].whole;
                 }
-                if (part.mesh != meshes || count == 0)
+                if (which == Which::Meshes)
+                {
+                    count = whole;
+                }
+                else if (which == Which::MeshesCome)
+                {
+                    first += whole;
+                    count -= whole;
+                }
+                if (part.mesh != (which != Which::Level) || count == 0)
                 {
                     continue;
                 }
@@ -1583,21 +1860,25 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
                     place(chunk);
                 }
                 attributes(part.vertices, part.layout);
+                const StreamBuffer* stream = nullptr;
                 if (part.cells == nullptr)
                 {
                     f.bindBuffer(kElementArrayBuffer, part.indices);
                 }
                 else if (listedPart)
                 {
-                    f.bindBuffer(kElementArrayBuffer, listBuffers_[0]);
+                    stream = &listStream_;
+                    stream->bind(f, kElementArrayBuffer);
                 }
                 else // the list, sent already, had no room for it: a list of its own
                 {
                     count = part.cells->choose(viewOf(camera, snapshot, pass, chunk), {list_, kListIndices});
-                    send(listBuffers_[1], count);
+                    stream = &ownListStream_;
+                    send(ownListStream_, count, StreamBuffer::Data::Passes);
                 }
+                const size_t from = first * sizeof(uint16_t);
                 f.drawElements(kTriangles, static_cast<GLsizei>(count), kUnsignedShort,
-                               offsetPointer(first * sizeof(uint16_t)));
+                               stream != nullptr ? stream->at(from) : offsetPointer(from));
             }
         }
     };
@@ -1608,10 +1889,15 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
     if (seaVertices_ > 0)
     {
         const Vec3 offset = camera.relative({seaEye_.x, 0, seaEye_.z});
-        f.uniform3f(u_.offset, offset.x, offset.y, offset.z);
-        f.bindBuffer(kArrayBuffer, seaBuffer_);
-        streamData(f, kArrayBuffer, static_cast<GLsizeiptr>(seaVertices_ * sizeof(scene::GroundVertex)), sea_.data());
-        attributes(seaBuffer_, plainCorners());
+        f.uniform3f(used_->u.offset, offset.x, offset.y, offset.z);
+        if (!seaSent_)
+        {
+            seaSent_ = true;
+            seaStream_.write(f, kArrayBuffer, static_cast<GLsizeiptr>(seaVertices_ * sizeof(scene::GroundVertex)),
+                             sea_.data(), StreamBuffer::Data::Stays);
+        }
+        seaStream_.bind(f, kArrayBuffer);
+        attributes(plainCorners(), &seaStream_);
         f.bindBuffer(kElementArrayBuffer, dotIndices_);
         f.drawElements(kTriangles, static_cast<GLsizei>(seaVertices_ / 4 * 6), kUnsignedShort, nullptr);
     }
@@ -1622,14 +1908,14 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
         f.enable(kBlend);
         f.blendFunc(kSrcAlpha, kOneMinusSrcAlpha);
     }
-    drawParts(false);
+    drawParts(Which::Level);
     if (blends)
     {
         f.disable(kBlend);
     }
     if (fades())
     {
-        f.uniform1f(u_.made, 1.0f); // the dots
+        f.uniform1f(used_->u.made, 1.0f); // the next pass' sea and the dots
     }
     for (size_t i = 0; i < drawnCount_; ++i)
     {
@@ -1641,10 +1927,19 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
     }
     if (dotVertices_ > 0)
     {
-        f.uniform3f(u_.offset, 0.0f, 0.0f, 0.0f);
-        f.bindBuffer(kArrayBuffer, dotBuffer_);
-        streamData(f, kArrayBuffer, static_cast<GLsizeiptr>(dotVertices_ * sizeof(scene::GroundVertex)), dots_.data());
-        attributes(dotBuffer_, plainCorners());
+        if (smooth)
+        {
+            use(ProgramKind::Dots, camera, snapshot, pass);
+        }
+        f.uniform3f(used_->u.offset, 0.0f, 0.0f, 0.0f);
+        if (!dotsSent_)
+        {
+            dotsSent_ = true;
+            dotStream_.write(f, kArrayBuffer, static_cast<GLsizeiptr>(dotVertices_ * sizeof(scene::GroundVertex)),
+                             dots_.data(), StreamBuffer::Data::Stays);
+        }
+        dotStream_.bind(f, kArrayBuffer);
+        attributes(plainCorners(), &dotStream_);
         f.bindBuffer(kElementArrayBuffer, dotIndices_);
         f.drawElements(kTriangles, static_cast<GLsizei>(dotVertices_ / 4 * 6), kUnsignedShort, nullptr);
     }
@@ -1654,7 +1949,16 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
         f.enable(kDepthTest);
         f.depthFunc(kLess);
         f.depthMask(kTrue);
-        drawParts(true);
+        if (used_ != &programs_[static_cast<size_t>(meshes)])
+        {
+            use(meshes, camera, snapshot, pass);
+        }
+        drawParts(Which::Meshes);
+        if (fades())
+        {
+            use(ProgramKind::MeshesCome, camera, snapshot, pass);
+            drawParts(Which::MeshesCome);
+        }
         // The faces that lie in almost one plane with others, the topmost first, each layer under the one before.
         for (size_t i = 0; i < drawnCount_; ++i)
         {
@@ -1674,18 +1978,22 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
             int32_t first = 0;
             for (size_t layer = 0; layer < contested->layerCount; ++layer)
             {
-                f.uniform1f(u_.under, static_cast<float>(layer) * kLayerShare);
+                f.uniform1f(used_->u.under, static_cast<float>(layer) * kLayerShare);
                 f.drawElements(kTriangles, contested->ends[layer] - first, kUnsignedShort,
                                offsetPointer(static_cast<size_t>(first) * sizeof(uint16_t)));
                 first = contested->ends[layer];
             }
         }
-        f.uniform1f(u_.under, 0.0f);
+        f.uniform1f(used_->u.under, 0.0f);
     }
     for (GLuint i = 0; i < 5; ++i)
     {
-        f.disableVertexAttribArray(i);
+        if ((arrays_ & (1u << i)) != 0)
+        {
+            f.disableVertexAttribArray(i);
+        }
     }
+    arrays_ = 0;
     f.disable(kDepthTest);
     f.depthMask(kTrue);
 }

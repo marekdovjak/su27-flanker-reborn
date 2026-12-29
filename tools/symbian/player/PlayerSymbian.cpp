@@ -1021,7 +1021,7 @@ private:
     void DrawFlight(TAny* flown)
     {
         const char* failed = "no graphics chip";
-        const TBool drawn = gl_.Ready() && !chipLost_ && gl_.DrawFlight(flown, failed);
+        const TBool drawn = gl_.Ready() && !chipLost_ && gl_.DrawFlight(flown, turn_, failed);
         if (!drawn && failed[0] != '\0')
         {
             FlightFailed(failed);
@@ -1031,8 +1031,9 @@ private:
         {
             return;
         }
-        pageShown_ = gl_.ShowFlight(turn_);
-        chipLost_ = !pageShown_;
+        const TBool shown = gl_.ShowFlight(turn_);
+        pageShown_ = shown && !gl_.Straight();
+        chipLost_ = !shown;
         if (chipLost_)
         {
             FlightFailed("the chip lost the window");

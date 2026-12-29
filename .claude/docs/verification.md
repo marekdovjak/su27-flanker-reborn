@@ -1599,14 +1599,17 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
 
   The menu's live scene there: 45 pictures in 2.5 s, 15 ms each, the longest 17 and 25 in two runs.
 
-  **On the E7 and the X7**, lit and unlocked, measured the same day (B's build; 40 to 60 s of each; the simulation 16 steps
-  a second in all). The orders hold the driver's waits, most of them in the 2D's part; outside, where nothing waited, they were 20 ms:
+  **On the E7 and the X7**, lit and unlocked, measured the same day (B's build; 40 s of each; the simulation 16 steps a
+  second in all), the time from picture to picture by 5 s, the first 5 s (38 to 47 ms, with the start's picture) left out:
 
-  | Flight | Pictures a second, E7 | X7 | The orders, a picture, E7 | X7 | The chip's memory used, of 32 MB |
-  |---|---|---|---|---|---|
-  | `AIR1.TRK`, the cockpit by day | 15 to 17 | 13 to 15 | 51 ms | 60 ms | 23 |
-  | `PINPOINT.TRK`, by night | 15 to 16 | 13 to 15 | 61 | 69 | 25 |
-  | `T_FTOFF.MIS`, on the runway, the touch controls | 13 | 12 | 69 | 80 | 23 |
+  | Flight | E7 | X7 |
+  |---|---|---|
+  | `AIR1.TRK`, the cockpit by day | 31.4 to 34.5 ms | 31.4 to 35.2 |
+  | `PINPOINT.TRK`, by night | 31.4 to 32.2 | 31.5 to 32.0 |
+  | `T_FTOFF.MIS`, on the runway, the touch controls | 31.4 to 32.1 | 31.5 to 33.1 |
+
+  It was 58 to 88 ms with the picture's corners sent at a dozen places, the depth cleared between the passes and one program for
+  every kind of ground (`player.md` "What the E7's and the X7's driver wants"; the trials: `symbian-modern-plan.md`).
 
   The menu's live scene there: 45 pictures in 5.5 to 5.9 s once all is made, 23 ms of orders each, the longest 30; the
   first 80, while it is made, 10.4 s, the longest 397 ms. Six flights one after another on the E7, five on the X7.

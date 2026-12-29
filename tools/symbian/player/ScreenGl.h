@@ -50,10 +50,16 @@ public:
     // is open, taken at the first page. `scene`: drawn under it (Screen::page). EFalse with what failed in `failed`.
     TBool DrawPage(TAny* memory, const void* shapes, unsigned count, const PagePicture* picture, TAny* scene,
                    const char*& failed);
-    // A flight's picture (a ModernFlight's) drawn for ShowPage: the chip has its orders when it returns. ShowFlight
+    // A flight's picture (a ModernFlight's) drawn, straight into the window where that lies as the picture does, else
+    // into the scene's texture for ShowPage: the chip has its orders when it returns. ShowFlight
     // shows it, now and then waiting for the chip to measure its work.
-    TBool DrawFlight(TAny* flight, const char*& failed);
+    TBool DrawFlight(TAny* flight, Turn turn, const char*& failed);
     TBool ShowFlight(Turn turn);
+    // The flight's picture drawn last went straight into the window: ShowPage has none to show again.
+    TBool Straight() const
+    {
+        return straight_;
+    }
 
     // The page or the flight's picture drawn last, turned, shown. EFalse: the chip lost it.
     TBool ShowPage(Turn turn);
@@ -61,6 +67,7 @@ public:
 private:
     void Between(const PagePicture& picture);
     TBool MakeScene();
+    TBool Swap();
     void MakeDepth();
     TBool DrawScene(TAny* scene);
     TBool OpenPicture();
@@ -92,6 +99,9 @@ private:
     TAny* sceneDrawn_ = nullptr; // whose picture it holds
     TUint depthBits_ = 0;
     TUint stencilBits_ = 0;
+    TUint windowDepth_ = 0; // the window's own
+    TUint windowStencil_ = 0;
+    TBool straight_ = EFalse;
     FlightShown flightShown_ = {}; // of the flight's picture shown last
     TUint flightPictures_ = 0;
     TAny* painter_ = nullptr; // render/ui's, in the caller's memory

@@ -146,6 +146,49 @@ TEST_CASE("modern ground in cells: a view gets all it may show, the styles in th
     }
 }
 
+TEST_CASE("modern ground in cells: the meshes that neither come nor go first, the others after them, none twice")
+{
+    const modern::ModernCamera camera = cameraOver();
+    const modern::Vec3 offset{0.0f, -1200.0f * 32.0f, 0.0f};
+    const Region region = regionOf(6, 1500, true);
+    modern::GroundCells cells;
+    REQUIRE(cells.make(region.vertices, region.indices, true));
+    modern::GroundView view = modern::groundView(camera, {8.0f, 400000.0f * 32.0f}, offset, 2.0f);
+    view.reach = {90000.0f, 40000.0f, 20000.0f};
+    view.meshReach = 20000.0f;
+    view.farSets = false;
+    std::vector<uint16_t> plain(cells.indexCount());
+    const size_t all = cells.choose(view, plain);
+    for (const float whole : {0.0f, 12000.0f, 1.0e6f})
+    {
+        CAPTURE(whole);
+        view.meshWhole = whole;
+        std::vector<uint16_t> out(cells.indexCount());
+        size_t first = 0;
+        const size_t count = cells.chooseMeshes(view, out, first);
+        CHECK(count == all); // the same ones
+        CHECK((first == 0) == (whole == 0.0f));
+        CHECK((first == count) == (whole == 1.0e6f));
+        std::vector<bool> sent(region.indices.size() / 3);
+        for (size_t i = 0; i < count; i += 3)
+        {
+            const scene::GroundVertex& v = region.vertices[out[i]];
+            CHECK_FALSE(sent[static_cast<size_t>(v.spare)]);
+            sent[static_cast<size_t>(v.spare)] = true;
+            if (i < first)
+            {
+                const float x = v.centreX;
+                const float z = v.centreZ;
+                CHECK(x * x + z * z <= whole * whole);
+            }
+        }
+        for (size_t i = 0; i < all; i += 3)
+        {
+            CHECK(sent[static_cast<size_t>(region.vertices[plain[i]].spare)]);
+        }
+    }
+}
+
 TEST_CASE("modern ground in cells: a list without room for a range is left without it, no part none")
 {
     const Region region = regionOf(2, 200, false);
