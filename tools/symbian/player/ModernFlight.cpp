@@ -222,6 +222,8 @@ bool ModernFlight::make(unsigned long long (*microseconds)())
     objects.cellDetail = settings_.objectDetail == data::ProgramSettings::kObjectDetailGame ? pictures_.objectDetail()
                                                                                             : settings_.objectDetail;
     modern.setObjectSettings(objects);
+    modern.setMirrorsInTurn(!alike_);
+    modern.setGroundCells(true); // the phones' chip is slow over corners
     modern.setMapFiles(pictures_.mapFiles());
     modern.setModelsAsNeeded(!alike_);
     modern.setGathering(true, kSmallDraw); // the phones' driver takes long over every draw

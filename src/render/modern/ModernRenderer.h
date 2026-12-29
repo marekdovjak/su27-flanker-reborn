@@ -158,6 +158,18 @@ public:
     {
         ground_.setBuildBudget(us);
     }
+    // The mirrors drawn anew in turn, one a picture, the others seen as they were a picture or two ago, for a slow
+    // chip; off (the default): every one at every picture.
+    void setMirrorsInTurn(bool on)
+    {
+        mirrorsInTurn_ = on;
+    }
+    // Before setMapFiles: of the ground's regions a picture sends the chip only the cells its view may show, for a chip
+    // slow over corners (GroundCells.h); off (the default): the whole regions, the same picture.
+    void setGroundCells(bool on)
+    {
+        ground_.setCells(on);
+    }
     // Before setObjectModels: the map's objects drawn together while the camera stands still (GatheredObjects.h); off
     // (the default): each by itself. `moving`: also while it moves, every draw of at most so many corners, put together
     // anew for each picture.
@@ -379,6 +391,9 @@ private:
     std::array<gl::GLint, scene::kCockpitMirrors> mirrorSamples_{}; // what each target was asked for
     gl::GLint samples_ = 0;                                         // the picture's the mirrors are shown in
     std::array<bool, scene::kCockpitMirrors> mirrorsDrawn_{};
+    bool mirrorsInTurn_ = false;
+    uint32_t mirrorPicture_ = 0;                              // the pictures so far
+    std::array<uint32_t, scene::kCockpitMirrors> mirrorAt_{}; // the one each mirror was drawn at
     gl::GLuint mirrorProgram_ = 0;
     gl::GLint mirrorSize_ = -1;
     gl::GLuint mirrorBuffer_ = 0;

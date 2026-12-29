@@ -2,6 +2,8 @@
 // platform for them by their names (platform::glProcAddress): eglGetProcAddress gives only the extensions' here. The
 // names are those of REBORN_GL_REQUIRED_FUNCTIONS (Gl.h); one that is missing is named by the layer's load. The SDK's
 // headers: a Symbian part of the player (player.md "The menu").
+#include "GlFunctions.h"
+
 #include <e32std.h>
 #include <f32file.h>
 
@@ -33,8 +35,46 @@ void BindRenderbuffer(GLenum target, GLuint name)
     glBindRenderbuffer(target, name);
     gRenderbuffer = name;
 }
+// What is bound and whether it blends, kept here: asked for these the driver of a Nokia 808 waits until the chip has
+// drawn all it was given (8 to 10 ms a question).
+GLuint gFramebuffer = 0;
+TBool gBlend = EFalse;
+void BindFramebuffer(GLenum target, GLuint name)
+{
+    glBindFramebuffer(target, name);
+    gFramebuffer = name;
+}
+void DeleteFramebuffers(GLsizei count, const GLuint* names)
+{
+    glDeleteFramebuffers(count, names);
+    for (GLsizei i = 0; i < count; ++i)
+    {
+        gFramebuffer = names[i] == gFramebuffer ? 0 : gFramebuffer; // as the driver's own then
+    }
+}
+void Enable(GLenum what)
+{
+    glEnable(what);
+    gBlend = what == GL_BLEND ? ETrue : gBlend;
+}
+void Disable(GLenum what)
+{
+    glDisable(what);
+    gBlend = what == GL_BLEND ? EFalse : gBlend;
+}
+
 void GetIntegerv(GLenum what, GLint* values)
 {
+    if (what == GL_FRAMEBUFFER_BINDING)
+    {
+        *values = static_cast<GLint>(gFramebuffer);
+        return;
+    }
+    if (what == GL_BLEND)
+    {
+        *values = gBlend ? 1 : 0;
+        return;
+    }
     if (what == GL_RENDERBUFFER_BINDING)
     {
         *values = static_cast<GLint>(gRenderbuffer);
@@ -244,8 +284,8 @@ const Named kFunctions[] = {{"glGetString", reinterpret_cast<void*>(&Text)},
                             NAMED(glGetError),
                             {"glGetIntegerv", reinterpret_cast<void*>(&GetIntegerv)},
                             NAMED(glGetFloatv),
-                            NAMED(glEnable),
-                            NAMED(glDisable),
+                            {"glEnable", reinterpret_cast<void*>(&Enable)},
+                            {"glDisable", reinterpret_cast<void*>(&Disable)},
                             NAMED(glFinish),
                             NAMED(glFlush),
                             NAMED(glViewport),
@@ -317,8 +357,8 @@ const Named kFunctions[] = {{"glGetString", reinterpret_cast<void*>(&Text)},
                             NAMED(glUniformMatrix3fv),
                             NAMED(glUniformMatrix4fv),
                             NAMED(glGenFramebuffers),
-                            NAMED(glDeleteFramebuffers),
-                            NAMED(glBindFramebuffer),
+                            {"glDeleteFramebuffers", reinterpret_cast<void*>(&DeleteFramebuffers)},
+                            {"glBindFramebuffer", reinterpret_cast<void*>(&BindFramebuffer)},
                             NAMED(glFramebufferTexture2D),
                             NAMED(glFramebufferRenderbuffer),
                             NAMED(glCheckFramebufferStatus),
@@ -330,6 +370,11 @@ const Named kFunctions[] = {{"glGetString", reinterpret_cast<void*>(&Text)},
                             NAMED(glDepthRangef)};
 #undef NAMED
 } // namespace
+
+void BindTarget(GLuint name)
+{
+    BindFramebuffer(GL_FRAMEBUFFER, name);
+}
 
 void* glProcAddress(const char* name)
 {

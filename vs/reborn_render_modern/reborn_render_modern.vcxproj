@@ -142,6 +142,8 @@
     <ClInclude Include="..\..\src\render\modern\LampGlow.h" />
     <ClInclude Include="..\..\src\render\modern\PictureFade.h" />
     <ClCompile Include="..\..\src\render\modern\PictureFade.cpp" />
+    <ClInclude Include="..\..\src\render\modern\GroundCells.h" />
+    <ClCompile Include="..\..\src\render\modern\GroundCells.cpp" />
     <ClInclude Include="..\..\src\render\modern\SmoothMotion.h" />
     <ClCompile Include="..\..\src\render\modern\SmoothMotion.cpp" />
     <ClInclude Include="..\..\src\render\modern\OverlayLayout.h" />

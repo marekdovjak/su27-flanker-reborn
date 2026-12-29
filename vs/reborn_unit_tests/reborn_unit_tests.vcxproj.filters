@@ -486,6 +486,9 @@
     <ClCompile Include="..\..\tests\unit\render\PictureFadeTests.cpp">
       <Filter>tests\unit\render</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\render\GroundCellsTests.cpp">
+      <Filter>tests\unit\render</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\player\PlayerKeysTests.cpp">
       <Filter>tests\unit\player</Filter>
     </ClCompile>

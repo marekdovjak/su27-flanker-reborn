@@ -134,6 +134,7 @@ bool ModernPictures::open(const Options& options, const data::ProgramSettings& s
     modern_ = std::make_unique<render::modern::ModernRenderer>();
     if (options.smallOverlay)
     {
+        modern_->setGroundCells(true);
         modern_->setOverlaySettings(render::modern::kSmallOverlay);
     }
     std::array<char, 1024> log{};

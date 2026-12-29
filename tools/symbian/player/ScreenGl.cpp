@@ -1,5 +1,7 @@
 #include "ScreenGl.h"
 
+#include "GlFunctions.h"
+
 #include <e32base.h>
 #include <hal.h>
 
@@ -192,6 +194,7 @@ TBool ScreenGl::Open(RWindow& window, const char*& failed)
     }
     if (made)
     {
+        platform::BindTarget(0); // a new context's
         failed = "the shaders failed";
         pictureProgram_ = Program(kPicture);
         layerProgram_ = Program(kLayer);
@@ -265,10 +268,10 @@ TBool ScreenGl::OpenTarget(const char*& failed)
     failed = "no picture for the page";
     glGenTextures(1, &page_);
     glGenFramebuffers(1, &pageTarget_);
-    glBindFramebuffer(GL_FRAMEBUFFER, pageTarget_);
+    platform::BindTarget(pageTarget_);
     Texture(page_, GL_TEXTURE3);
     const TBool whole = MakeTarget(page_);
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    platform::BindTarget(0);
     return whole;
 }
 
@@ -374,7 +377,7 @@ TBool ScreenGl::MakeScene()
 {
     glGenTextures(1, &scene_);
     glGenFramebuffers(1, &sceneTarget_);
-    glBindFramebuffer(GL_FRAMEBUFFER, sceneTarget_);
+    platform::BindTarget(sceneTarget_);
     Texture(scene_, GL_TEXTURE3);
     const TBool made = MakeTarget(scene_);
     MakeDepth();
@@ -395,7 +398,7 @@ TBool ScreenGl::DrawScene(TAny* scene)
     {
         return EFalse;
     }
-    glBindFramebuffer(GL_FRAMEBUFFER, sceneTarget_);
+    platform::BindTarget(sceneTarget_);
     if (!drawScene(painter_, scene, &Microseconds, depthBits_, stencilBits_))
     {
         return EFalse;
@@ -413,7 +416,7 @@ TBool ScreenGl::DrawPage(TAny* memory, const void* shapes, unsigned count, const
     }
     // A scene that cannot be drawn says so itself; the page is drawn all the same.
     const TBool sceneUnder = scene != nullptr && DrawScene(scene);
-    glBindFramebuffer(GL_FRAMEBUFFER, pageTarget_);
+    platform::BindTarget(pageTarget_);
     onScreen_ = page_;
     if (sceneUnder)
     {
@@ -437,7 +440,7 @@ TBool ScreenGl::DrawPage(TAny* memory, const void* shapes, unsigned count, const
         Between(*picture);
         drawPage(painter_, shapes, under, count - under);
     }
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    platform::BindTarget(0);
     OwnState();
     const GLenum error = glGetError();
     failed = error == GL_OUT_OF_MEMORY                   ? "OpenGL ES 2.0 has no memory"
@@ -461,11 +464,11 @@ TBool ScreenGl::DrawFlight(TAny* flight, const char*& failed)
     {
         return EFalse;
     }
-    glBindFramebuffer(GL_FRAMEBUFFER, sceneTarget_);
+    platform::BindTarget(sceneTarget_);
     failed = "";
     const TBool drawn = drawFlight(flight, &Microseconds, depthBits_, stencilBits_, flightShown_);
     onScreen_ = scene_;
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    platform::BindTarget(0);
     OwnState();
     // Asked for at the first pictures and at those the chip is waited for at: each time is a wait of its own.
     const TBool asked = flightPictures_ < 8 || flightPictures_ % kChipEvery == 0;

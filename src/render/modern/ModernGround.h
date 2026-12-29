@@ -10,6 +10,7 @@
 #include "data/Palette.h"
 #include "data/PictureTables.h"
 #include "render/gl/Gl.h"
+#include "render/modern/GroundCells.h"
 #include "render/modern/ModernCamera.h"
 #include "render/modern/PictureFade.h"
 #include "render/modern/SkyBackdrop.h"
@@ -95,10 +96,7 @@ public:
     void setMapFiles(sim::MapFiles* files);
     // The ground's distance: the original's reach times this (1 to 64).
     void setDistance(uint32_t multiplier);
-    void setLook(Look look)
-    {
-        look_ = look;
-    }
+    void setLook(Look look);
     // A clock of µs the building is timed by (the report's buildUs); null: not timed.
     void setClock(uint64_t (*clock)())
     {
@@ -108,6 +106,13 @@ public:
     void setBuildBudget(uint64_t us)
     {
         buildBudgetUs_ = us;
+    }
+
+    // Before setMapFiles: the regions in cells, a picture sends the chip those its view may show (GroundCells.h); off
+    // (the default): whole regions, from the chip's own memory.
+    void setCells(bool on)
+    {
+        inCells_ = on;
     }
 
     // Before a picture's depth passes: the chunks around the camera chosen, built a little (`complete`: every one
@@ -141,12 +146,22 @@ private:
     const std::array<data::GroundStyleRecord, data::kGroundStyles>* palettesStyles_ =
         nullptr; // whose the texture holds
 
+    struct Chunk;
     struct Part
     {
         gl::GLuint vertices = 0;
-        gl::GLuint indices = 0;
+        gl::GLuint indices = 0;       // none: the part is in cells
+        GroundCells* cells = nullptr; // none: null
         int32_t count = 0;
         bool mesh = false;
+    };
+    // Of a pass drawn in cells: a part's indices in the list sent.
+    struct Chosen
+    {
+        const Chunk* chunk = nullptr;
+        const Part* part = nullptr;
+        size_t first = 0;
+        size_t count = 0;
     };
     // A chunk's contested faces (scene.md "The ground's meshes"): their part of the meshes, its indices put in the
     // order of the faces' layers seen from the picture's eye when it differs from the order they hold.
@@ -166,6 +181,8 @@ private:
         size_t layerCount = 0;
         bool fixed = false;     // the order held is the smooth look's, the same from everywhere
         uint32_t orderedAt = 0; // the picture they were last looked at
+        Vec3 low;               // their box (metres from the chunk's centre)
+        Vec3 high;
     };
     struct Chunk
     {
@@ -191,8 +208,12 @@ private:
     void upload(Chunk& chunk);
     // The contested faces' part made; false (nothing made) when it does not fit: they are drawn as the others then.
     bool uploadContested(Chunk& chunk, std::span<const uint32_t> indices, size_t vertexCount);
+    void layerContested();
     void orderContested(const Chunk& chunk, const core::fixed::Vector3i& eye);
     bool visible(const ModernCamera& camera, const Chunk& chunk, const DepthPass& pass) const;
+    GroundCells* cellsOf(std::span<const scene::GroundVertex> vertices, std::span<const uint16_t> indices, bool meshes);
+    GroundView viewOf(const ModernCamera& camera, const scene::FrameSnapshot& snapshot, const DepthPass& pass,
+                      const Chunk& chunk) const;
     core::fixed::Vector3i chunkCentre(const Chunk& chunk) const;
     void makeDots(const ModernCamera& camera, const scene::FrameSnapshot& snapshot);
     uint8_t underFirstDot(const ModernCamera& camera, const scene::FrameSnapshot& snapshot, int32_t z, int32_t x);
@@ -231,6 +252,14 @@ private:
     Chunk* building_ = nullptr; // the chunk being made, its next step
     int32_t buildStep_ = 0;
     Scratch* scratch_ = nullptr;
+
+    // The cells: the list of indices sent for a pass, room for a chunk's most.
+    static constexpr size_t kListIndices = scene::GroundChunkBuilder::kChunkIndices;
+    static constexpr size_t kMaxChosen = 256;
+    bool inCells_ = false;
+    uint16_t* list_ = nullptr;
+    std::array<gl::GLuint, 2> listBuffers_{}; // the list, a part it had no room for
+    std::array<Chosen, kMaxChosen> chosen_{};
 
     // This picture's numbers.
     scene::GroundReach reach_{};

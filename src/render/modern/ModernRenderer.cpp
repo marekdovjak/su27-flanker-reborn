@@ -568,6 +568,7 @@ void ModernRenderer::drawWorld(const ModernCamera& camera, const scene::FrameSna
 void ModernRenderer::startMirrors()
 {
     mirrorsDrawn_ = {};
+    ++mirrorPicture_;
     // The mirrors' pictures sampled as the picture they are shown in (the window's antialiasing; one sample in a
     // capture), cut to what the driver has.
     samples_ = 0;
@@ -611,6 +612,13 @@ bool ModernRenderer::drawMirror(const scene::FrameSnapshot& snapshot, size_t ind
             f.bindTexture(kTexture2d, 0);
         }
     }
+    else if (mirrorsInTurn_ && mirrorPicture_ % scene::kCockpitMirrors != index &&
+             mirrorPicture_ - mirrorAt_[index] <= scene::kCockpitMirrors)
+    {
+        mirrorsDrawn_[index] = true; // another's turn, and this one was drawn a moment ago
+        return true;
+    }
+    mirrorAt_[index] = mirrorPicture_;
     f.bindFramebuffer(kFramebuffer, target.framebuffer);
     drawMirrorWorld(snapshot, index, target);
     resolveTarget(f, target);

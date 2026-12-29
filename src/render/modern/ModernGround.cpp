@@ -165,7 +165,10 @@ constexpr const char* kVertex =
     "#endif\n"
     "    indices = vec4(look.x, look.y, patternShare[pattern], kind < 0.5 ? 1.0 : 0.0);\n"
     "    gl_Position = matrix * vec4(rel, 1.0);\n"
-    "    gl_Position.z -= matrix[3].z * under;\n" // the depth of a point so much farther, the place on the target kept
+    // The depth of a point so much farther, the place on the target kept: the layer's drawn (`under`), or a contested
+    // corner's own, where no dot has its corner (the ground in cells).
+    "    float below = kind > 2.5 && corner.z <= 0.0 ? corner.x : 0.0;\n"
+    "    gl_Position.z -= matrix[3].z * (under + below);\n"
     "    if (corner.z > 0.0)\n"
     "    {\n"
     "        keep = keep && gl_Position.w > 0.0;\n"
@@ -445,7 +448,7 @@ void ModernGround::destroy()
         {
             f.deleteProgram(program_);
         }
-        for (GLuint* buffer : {&dotBuffer_, &dotIndices_, &seaBuffer_})
+        for (GLuint* buffer : {&dotBuffer_, &dotIndices_, &seaBuffer_, &listBuffers_[0], &listBuffers_[1]})
         {
             if (*buffer != 0)
             {
@@ -458,6 +461,9 @@ void ModernGround::destroy()
         }
     }
     program_ = dotBuffer_ = dotIndices_ = seaBuffer_ = paletteTexture_ = 0;
+    listBuffers_ = {};
+    delete[] list_;
+    list_ = nullptr;
     seaVertices_ = 0;
     building_ = nullptr;
     gl_ = nullptr;
@@ -497,6 +503,18 @@ void ModernGround::setDistance(uint32_t multiplier)
     multiplier_ = multiplier < 1 ? 1 : (multiplier > 64 ? 64 : multiplier);
 }
 
+void ModernGround::setLook(Look look)
+{
+    if (inCells_ && look != look_) // the cells' contested faces lie as the look they were made in has them
+    {
+        for (Chunk& chunk : chunks_)
+        {
+            freeChunk(chunk);
+        }
+    }
+    look_ = look;
+}
+
 void ModernGround::freeChunk(Chunk& chunk)
 {
     if (gl_ != nullptr)
@@ -504,7 +522,10 @@ void ModernGround::freeChunk(Chunk& chunk)
         for (size_t i = 0; i < chunk.partCount; ++i)
         {
             gl_->deleteBuffers(1, &chunk.parts[i].vertices);
-            gl_->deleteBuffers(1, &chunk.parts[i].indices);
+            if (chunk.parts[i].indices != 0)
+            {
+                gl_->deleteBuffers(1, &chunk.parts[i].indices);
+            }
         }
         if (chunk.contested != nullptr)
         {
@@ -513,6 +534,10 @@ void ModernGround::freeChunk(Chunk& chunk)
         }
     }
     delete chunk.contested;
+    for (size_t i = 0; i < chunk.partCount; ++i)
+    {
+        delete chunk.parts[i].cells;
+    }
     if (building_ == &chunk)
     {
         building_ = nullptr;
@@ -663,8 +688,12 @@ void ModernGround::upload(Chunk& chunk)
         scratch_->vertexMap[i] = kNoPartVertex;
     }
     std::span<const uint32_t> all(scratch_->indices.data(), builder.indexCount());
-    if (builder.contestedIndexCount() > 0 &&
-        uploadContested(chunk, all.last(builder.contestedIndexCount()), vertexCount))
+    if (inCells_ && look_ == Look::Smooth && builder.contestedIndexCount() > 0)
+    {
+        layerContested();
+    }
+    else if (builder.contestedIndexCount() > 0 &&
+             uploadContested(chunk, all.last(builder.contestedIndexCount()), vertexCount))
     {
         all = all.first(all.size() - builder.contestedIndexCount());
     }
@@ -690,15 +719,77 @@ void ModernGround::upload(Chunk& chunk)
             made.mesh = range == 1;
             made.count = static_cast<int32_t>(3 * part.triangleCount);
             f.genBuffers(1, &made.vertices);
-            f.genBuffers(1, &made.indices);
             f.bindBuffer(kArrayBuffer, made.vertices);
             f.bufferData(kArrayBuffer, static_cast<GLsizeiptr>(part.vertexCount * sizeof(scene::GroundVertex)),
                          scratch_->partData.data(), kStaticDraw);
+            made.cells = cellsOf({scratch_->partData.data(), part.vertexCount},
+                                 {scratch_->partIndices.data(), 3 * part.triangleCount}, made.mesh);
+            if (made.cells != nullptr)
+            {
+                first += part.triangleCount;
+                continue;
+            }
+            f.genBuffers(1, &made.indices);
             f.bindBuffer(kElementArrayBuffer, made.indices);
             f.bufferData(kElementArrayBuffer, static_cast<GLsizeiptr>(3 * part.triangleCount * sizeof(uint16_t)),
                          scratch_->partIndices.data(), kStaticDraw);
             first += part.triangleCount;
         }
+    }
+}
+
+// A part's triangles in cells; null when they are off or there is no memory (the part is then drawn whole).
+GroundCells* ModernGround::cellsOf(std::span<const scene::GroundVertex> vertices, std::span<const uint16_t> indices,
+                                   bool meshes)
+{
+    if (!inCells_)
+    {
+        return nullptr;
+    }
+    if (list_ == nullptr)
+    {
+        list_ = new (std::nothrow) uint16_t[kListIndices];
+        gl_->genBuffers(2, listBuffers_.data());
+    }
+    if (list_ == nullptr || indices.size() > kListIndices)
+    {
+        return nullptr;
+    }
+    GroundCells* cells = new (std::nothrow) GroundCells;
+    if (cells != nullptr && !cells->make(vertices, indices, meshes))
+    {
+        delete cells;
+        cells = nullptr;
+    }
+    return cells;
+}
+
+// The ground in cells: the chunk's contested faces drawn with its others, each corner with its face's layer (the smooth
+// look's are the same from everywhere), the topmost layer's first.
+void ModernGround::layerContested()
+{
+    const scene::GroundChunkBuilder& builder = scratch_->builder;
+    const std::span<const scene::ContestedFace> faces = builder.contested();
+    const std::span<uint32_t> indices(scratch_->indices.data() + builder.indexCount() - builder.contestedIndexCount(),
+                                      builder.contestedIndexCount());
+    const uint32_t used = scene::contestedLayers(faces, builder.rivals(), nullptr, scratch_->keys, scratch_->layers);
+    size_t written = 0;
+    for (size_t layer = 0; layer < used; ++layer)
+    {
+        for (size_t i = 0; i < faces.size(); ++i)
+        {
+            for (size_t k = 0; scratch_->layers[i] == layer && k < faces[i].indexCount; ++k)
+            {
+                const uint32_t corner = indices[faces[i].firstIndex + k];
+                scratch_->vertices[corner].cornerX =
+                    static_cast<float>(layer < kMaxLayers ? layer : kMaxLayers - 1) * kLayerShare;
+                scratch_->sorted[written++] = corner;
+            }
+        }
+    }
+    for (size_t i = 0; i < written; ++i)
+    {
+        indices[i] = scratch_->sorted[i];
     }
 }
 
@@ -743,7 +834,13 @@ bool ModernGround::uploadContested(Chunk& chunk, std::span<const uint32_t> indic
     }
     for (size_t i = 0; i < part.vertexCount; ++i)
     {
-        scratch_->partData[i] = scratch_->vertices[scratch_->partVertices[i]];
+        const scene::GroundVertex& v = scratch_->vertices[scratch_->partVertices[i]];
+        scratch_->partData[i] = v;
+        const Vec3 at{v.x, v.y, v.z};
+        const auto lower = [](float a, float b) { return a < b ? a : b; };
+        made->low = i == 0 ? at : Vec3{lower(made->low.x, v.x), lower(made->low.y, v.y), lower(made->low.z, v.z)};
+        made->high =
+            i == 0 ? at : Vec3{-lower(-made->high.x, -v.x), -lower(-made->high.y, -v.y), -lower(-made->high.z, -v.z)};
     }
     f.genBuffers(1, &made->vertices);
     f.genBuffers(1, &made->indices);
@@ -1284,6 +1381,38 @@ void ModernGround::setUniforms(const ModernCamera& camera, const scene::FrameSna
     f.uniform1f(u_.under, 0.0f);
 }
 
+// What a pass of this picture may show of a chunk: the numbers setUniforms gives the shader, for the cells.
+GroundView ModernGround::viewOf(const ModernCamera& camera, const scene::FrameSnapshot& snapshot, const DepthPass& pass,
+                                const Chunk& chunk) const
+{
+    // A dot is drawn around its place: a lamp's glow, a square of a few of the original's pixels.
+    const float glow = glowing(snapshot) ? lampRadii(camera.scale).most : 0.0f;
+    const float square = 4.0f * camera.scale;
+    GroundView view =
+        groundView(camera, pass, camera.relative(chunkCentre(chunk)), 2.0f + (glow > square ? glow : square));
+    const float m = static_cast<float>(multiplier_);
+    // While it fades, what the eye saw where it was comes along: the farther of the two reaches.
+    const float moved = fades() ? squareRoot(dot(fade_.moved, fade_.moved)) / 32.0f : 0.0f;
+    const scene::GroundReach then =
+        fades() ? scene::groundReach(camera.position.y - static_cast<int32_t>(fade_.moved.y)) : reach_;
+    const auto farther = [&](float now, float before)
+    {
+        const float a = now < kMostReach ? now : kMostReach;
+        const float b = (before < kMostReach ? before : kMostReach) + moved;
+        return (a > b ? a : b) + 1.0f; // a metre, for what the floats lose
+    };
+    for (size_t level = 0; level < view.reach.size(); ++level)
+    {
+        view.reach[level] = farther(m * reach_.metres[2 * level], m * then.metres[2 * level]);
+    }
+    view.meshReach = farther(meshReach_, m * then.metres[2]);
+    const uint16_t flags = cameraFlags(snapshot);
+    view.dots = (flags & kFlagStyleOneDots) != 0;
+    view.points = (flags & kFlagPoints) != 0;
+    view.farSets = look_ != Look::Smooth;
+    return view;
+}
+
 float ModernGround::shareOf(const Chunk& chunk) const
 {
     if (!fades() || chunk.madeUs == 0 || fadeNowUs_ < chunk.madeUs)
@@ -1344,8 +1473,58 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
     {
         shown[i] = visible(camera, *drawn_[i], pass);
     }
+    const auto place = [&](const Chunk& chunk)
+    {
+        const Vec3 offset = camera.relative(chunkCentre(chunk));
+        f.uniform3f(u_.offset, offset.x, offset.y, offset.z);
+        if (fades())
+        {
+            f.uniform1f(u_.made, shareOf(chunk));
+        }
+    };
+    // The parts in cells: what the view may show of them goes into the list, the sea level's and the meshes' at once.
+    const bool meshesDrawn = (cameraFlags(snapshot) & kFlagMeshes) != 0;
+    size_t chosen = 0;
+    size_t sent = 0; // of the chosen, drawn
+    size_t listed = 0;
+    std::array<bool, (2 * kMaxRings + 1) * (2 * kMaxRings + 1)> contestedShown = shown;
+    const auto send = [&](GLuint buffer, size_t indices)
+    {
+        f.bindBuffer(kElementArrayBuffer, buffer);
+        streamData(f, kElementArrayBuffer, static_cast<GLsizeiptr>(indices * sizeof(uint16_t)), list_);
+    };
+    if (inCells_)
+    {
+        for (size_t i = 0; i < drawnCount_; ++i)
+        {
+            const Chunk& chunk = *drawn_[i];
+            if (!shown[i])
+            {
+                continue;
+            }
+            const GroundView view = viewOf(camera, snapshot, pass, chunk);
+            contestedShown[i] = chunk.contested != nullptr && view.box(chunk.contested->low, chunk.contested->high);
+            for (size_t p = 0; p < chunk.partCount; ++p)
+            {
+                const Part& part = chunk.parts[p];
+                if (part.cells == nullptr || (part.mesh && !meshesDrawn) || chosen == chosen_.size() ||
+                    listed + part.cells->indexCount() > kListIndices)
+                {
+                    continue; // one the list has no room for: by itself, when it is drawn
+                }
+                const size_t count = part.cells->choose(view, {list_ + listed, kListIndices - listed});
+                chosen_[chosen++] = {&chunk, &part, listed, count};
+                listed += count;
+            }
+        }
+        if (listed != 0)
+        {
+            send(listBuffers_[0], listed);
+        }
+    }
     const auto drawParts = [&](bool meshes)
     {
+        sent = 0;
         for (size_t i = 0; i < drawnCount_; ++i)
         {
             if (!shown[i])
@@ -1353,21 +1532,43 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
                 continue;
             }
             const Chunk& chunk = *drawn_[i];
-            const Vec3 offset = camera.relative(chunkCentre(chunk));
-            f.uniform3f(u_.offset, offset.x, offset.y, offset.z);
-            if (fades())
-            {
-                f.uniform1f(u_.made, shareOf(chunk));
-            }
+            bool placed = false;
             for (size_t p = 0; p < chunk.partCount; ++p)
             {
-                if (chunk.parts[p].mesh != meshes)
+                const Part& part = chunk.parts[p];
+                size_t first = 0;
+                size_t count = static_cast<size_t>(part.count);
+                const bool listedPart = sent < chosen && chosen_[sent].part == &part;
+                if (listedPart)
+                {
+                    first = chosen_[sent].first;
+                    count = chosen_[sent++].count;
+                }
+                if (part.mesh != meshes || count == 0)
                 {
                     continue;
                 }
-                attributes(chunk.parts[p].vertices);
-                f.bindBuffer(kElementArrayBuffer, chunk.parts[p].indices);
-                f.drawElements(kTriangles, chunk.parts[p].count, kUnsignedShort, nullptr);
+                if (!placed)
+                {
+                    placed = true;
+                    place(chunk);
+                }
+                attributes(part.vertices);
+                if (part.cells == nullptr)
+                {
+                    f.bindBuffer(kElementArrayBuffer, part.indices);
+                }
+                else if (listedPart)
+                {
+                    f.bindBuffer(kElementArrayBuffer, listBuffers_[0]);
+                }
+                else // the list, sent already, had no room for it: a list of its own
+                {
+                    count = part.cells->choose(viewOf(camera, snapshot, pass, chunk), {list_, kListIndices});
+                    send(listBuffers_[1], count);
+                }
+                f.drawElements(kTriangles, static_cast<GLsizei>(count), kUnsignedShort,
+                               offsetPointer(first * sizeof(uint16_t)));
             }
         }
     };
@@ -1419,7 +1620,7 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
         f.drawElements(kTriangles, static_cast<GLsizei>(dotVertices_ / 4 * 6), kUnsignedShort, nullptr);
     }
     // The meshes over it, with depth.
-    if ((cameraFlags(snapshot) & kFlagMeshes) != 0)
+    if (meshesDrawn)
     {
         f.enable(kDepthTest);
         f.depthFunc(kLess);
@@ -1428,7 +1629,7 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
         // The faces that lie in almost one plane with others, the topmost first, each layer under the one before.
         for (size_t i = 0; i < drawnCount_; ++i)
         {
-            Contested* contested = shown[i] ? drawn_[i]->contested : nullptr;
+            Contested* contested = contestedShown[i] ? drawn_[i]->contested : nullptr;
             if (contested == nullptr)
             {
                 continue;
@@ -1438,12 +1639,7 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
                 contested->orderedAt = clock_;
                 orderContested(*drawn_[i], camera.position);
             }
-            const Vec3 offset = camera.relative(chunkCentre(*drawn_[i]));
-            f.uniform3f(u_.offset, offset.x, offset.y, offset.z);
-            if (fades())
-            {
-                f.uniform1f(u_.made, shareOf(*drawn_[i]));
-            }
+            place(*drawn_[i]);
             attributes(contested->vertices);
             f.bindBuffer(kElementArrayBuffer, contested->indices);
             int32_t first = 0;
