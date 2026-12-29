@@ -74,5 +74,5 @@ letters lost parts, and the work for them was done for nothing.
    map and the clock. *Check*: every view beside today's one, shown to Marek.
 3. **Only in the player**: the other programs' pictures the same as before (the pictures' ratchet, the frames, the
    comparison with the original's routines).
-4. **Measured** on the E7: the flight's time of a picture before and after (19 ms before, `T_FTOFF.MIS`). More
+4. **Measured** on the E7, the making smaller alone too (about 4.7 ms a picture before its loop went by words, not measured since): the flight's time of a picture before and after (19 ms before, `T_FTOFF.MIS`). More
    pictures a second it cannot give: the original's pacing stops at 32.
