@@ -90,6 +90,21 @@
     <ClCompile Include="..\..\src\app\WindowFlight.cpp">
       <Filter>src\app</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\app\LoopClock.h">
+      <Filter>src\app</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\app\FlightGraphics.h">
+      <Filter>src\app</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\app\FlightGraphics.cpp">
+      <Filter>src\app</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\app\PageInput.h">
+      <Filter>src\app</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\app\PageInput.cpp">
+      <Filter>src\app</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\app\NumpadByAlt.h">
       <Filter>src\app</Filter>
     </ClInclude>

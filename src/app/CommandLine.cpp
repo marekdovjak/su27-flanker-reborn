@@ -374,7 +374,7 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
                  argument == "--press" || argument == "--frame-times" || argument == "--mouse" ||
                  argument == "--gamepad-script" || argument == "--debriefing" || argument == "--record" ||
                  argument == "--joystick" || argument == "--joystick-calibration" || argument == "--video" ||
-                 argument == "--video-sound")
+                 argument == "--video-sound" || argument == "--graphics-script")
         {
             std::string_view text;
             if (!value(text))
@@ -405,6 +405,7 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
                                   : argument == "--joystick-calibration" ? options.joystickCalibration
                                   : argument == "--video"                ? options.video
                                   : argument == "--video-sound"          ? options.videoSound
+                                  : argument == "--graphics-script"      ? options.graphicsScript
                                                                          : options.controlsFrom;
             target = text;
         }
@@ -623,6 +624,11 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         error =
             "--gamepad and --gamepad-script need a flight in the window: --play <track> or --mission <file> without "
             "--headless";
+        return false;
+    }
+    if (!options.graphicsScript.empty() && (!flight || options.headless || options.glPictures))
+    {
+        error = "--graphics-script needs a flight in the window: --play <track> or --mission <file> without --headless";
         return false;
     }
     if (!options.touch.empty() && (!flight || options.headless || options.glPictures))

@@ -89,6 +89,7 @@ constexpr ControlKey kKeys[] = {
     {TouchControl::HideSystems, 0, false, "hidesystems"},
     {TouchControl::EndFlight, 0, false, "endflight"},
     {TouchControl::Picture, 0, false, "picture"},
+    {TouchControl::Graphics, 0, false, "graphics"},
     {TouchControl::Sound, 0, false, "sound"},
     {TouchControl::Time, 0, false, "time"},
     {TouchControl::Eject, 0, false, "eject"},
@@ -250,7 +251,8 @@ bool TouchControls::shown(TouchControl control) const
     if (inMenu(control))
     {
         const bool flying = control != TouchControl::EndFlight && control != TouchControl::Picture &&
-                            control != TouchControl::Sound && control != TouchControl::Time;
+                            control != TouchControl::Graphics && control != TouchControl::Sound &&
+                            control != TouchControl::Time;
         return popup_ == Popup::Menu && (flight_.flies || !flying);
     }
     if (popupOf(control) == Popup::Views)
@@ -501,6 +503,10 @@ void TouchControls::chosen(TouchControl control)
         break;
     case TouchControl::Picture:
         act(TouchAction::Kind::NextPicture, 0);
+        break;
+    case TouchControl::Graphics:
+        popup_ = Popup::None;
+        act(TouchAction::Kind::Graphics, 0);
         break;
     case TouchControl::Sound:
         act(TouchAction::Kind::CtrlTap, sim::kKeyS);
@@ -887,6 +893,7 @@ void TouchKeys::add(const TouchAction& action)
         push(sim::kKeyCtrl, false);
         break;
     case TouchAction::Kind::NextPicture:
+    case TouchAction::Kind::Graphics:
         break;
     }
 }

@@ -455,7 +455,13 @@ void ModernRenderer::drawPicture(const scene::FrameSnapshot& snapshot, int64_t s
         return;
     }
 
-    if (renderScale_ < 100)
+    GLint bound = 0;
+    if (worldSamples_ != kWindowSamples)
+    {
+        f.getIntegerv(kSamples, &bound);
+    }
+    bool drawn = false;
+    if (renderScale_ < 100 || samplesFor(bound) != bound)
     {
         GLint framebuffer = 0;
         f.getIntegerv(kFramebufferBinding, &framebuffer);
@@ -472,15 +478,17 @@ void ModernRenderer::drawPicture(const scene::FrameSnapshot& snapshot, int64_t s
             clearTarget(scaled_.stencilBits);
             drawWorld(smaller, snapshot, scaled_.depthBits, scaled_.stencilBits);
             showScaled(static_cast<GLuint>(framebuffer), width, height);
+            drawn = true;
         }
         else
         {
             f.bindFramebuffer(kFramebuffer, static_cast<GLuint>(framebuffer));
             f.viewport(0, 0, width, height);
             renderScale_ = 100;
+            worldSamples_ = kWindowSamples;
         }
     }
-    if (renderScale_ >= 100)
+    if (!drawn)
     {
         drawWorld(camera, snapshot, depthBits_, stencilBits_, covered);
     }
@@ -494,12 +502,24 @@ void ModernRenderer::drawPicture(const scene::FrameSnapshot& snapshot, int64_t s
     }
 }
 
+GLint ModernRenderer::samplesFor(GLint bound) const
+{
+    // A capture has none, whatever the window and the world have.
+    if (worldSamples_ == kWindowSamples || completeGround_ || !gl_->features.multisample)
+    {
+        return bound;
+    }
+    const GLint wanted = worldSamples_ > gl_->features.maxSamples ? gl_->features.maxSamples : worldSamples_;
+    return wanted <= 1 && bound <= 1 ? bound : wanted;
+}
+
 bool ModernRenderer::startScaled(int32_t width, int32_t height)
 {
-    // As many samples as the picture it is shown in.
+    // As many samples as the picture it is shown in, unless the world has its own.
     const Functions& f = *gl_;
     GLint samples = 0;
     f.getIntegerv(kSamples, &samples);
+    samples = samplesFor(samples);
     const int32_t w = scaledSide(width);
     const int32_t h = scaledSide(height);
     if (scaled_.width != w || scaled_.height != h || scaled_.texture == 0 || scaledSamples_ != samples)
@@ -677,8 +697,8 @@ void ModernRenderer::startMirrors()
     mirrorsDrawn_ = {};
     screen_.shown = false;
     ++mirrorPicture_;
-    // The mirrors' pictures sampled as the picture they are shown in (the window's antialiasing; one sample in a
-    // capture), cut to what the driver has.
+    // The picture's own samples (the window's antialiasing; one in a capture): the mirrors' pictures have as many, or
+    // the world's own.
     samples_ = 0;
     gl_->getIntegerv(kSamples, &samples_);
 }
@@ -703,10 +723,11 @@ bool ModernRenderer::drawMirror(const scene::FrameSnapshot& snapshot, size_t ind
     GLint framebuffer = 0;
     f.getIntegerv(kFramebufferBinding, &framebuffer);
     Target& target = mirrorTargets_[index];
-    if (target.width != w || target.height != h || target.texture == 0 || mirrorSamples_[index] != samples_)
+    const GLint samples = samplesFor(samples_);
+    if (target.width != w || target.height != h || target.texture == 0 || mirrorSamples_[index] != samples)
     {
-        mirrorSamples_[index] = samples_;
-        if (!makeTarget(f, target, w, h, samples_, true))
+        mirrorSamples_[index] = samples;
+        if (!makeTarget(f, target, w, h, samples, true))
         {
             target = Target{};
             f.bindFramebuffer(kFramebuffer, static_cast<GLuint>(framebuffer));

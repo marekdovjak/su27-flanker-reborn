@@ -1668,3 +1668,124 @@ TEST_CASE("modern ground: the hills' relief joins two pieces' light, finer looks
     CHECK(drawn.rgba == before);
     drawn.renderer->setMapFiles(nullptr);
 }
+
+TEST_CASE("modern ground: another relief of the hills in a flight: each piece drawn as it was until it is made anew")
+{
+    reborn::render::gl::Functions* context = glTestContext();
+    REQUIRE(context != nullptr);
+    const reborn::render::gl::Functions& f = *context;
+    ValleyMap map;
+    Drawn drawn;
+    REQUIRE(drawn.make(*context));
+    drawn.renderer->setMapFiles(&map);
+    drawn.renderer->setGroundDistance(64);
+    scene::FrameSnapshot& snapshot = *drawn.snapshot;
+    snapshot.camera = levelCamera(300 * 32);
+    snapshot.camera.pose.position.x = WallMap::kAcross * 32;
+    snapshot.camera.pose.position.z = WallMap::kAhead * 32;
+    REQUIRE(drawn.capture()); // everything made
+    REQUIRE(drawn.renderer->report().ground.chunksPending == 0);
+    const auto made = drawn.renderer->report().ground;
+
+    reborn::render::gl::Target target;
+    REQUIRE(reborn::render::gl::makeTarget(f, target, 320, 240, 0, true));
+    f.bindFramebuffer(reborn::render::gl::kFramebuffer, target.framebuffer);
+    uint32_t pictures = 0;
+    for (const modern::Relief relief : {modern::Relief::Smooth, modern::Relief::Off})
+    {
+        CAPTURE(static_cast<int>(relief));
+        REQUIRE(drawn.renderer->setRelief(relief));
+        drawn.renderer->draw(snapshot, 0, 320, 240);
+        CHECK(drawn.renderer->report().ground.chunksPending > 0);
+        CHECK(drawn.renderer->report().ground.chunksDrawn == made.chunksDrawn);
+        for (pictures = 1; drawn.renderer->report().ground.chunksPending > 0 && pictures < 2000; ++pictures)
+        {
+            drawn.renderer->draw(snapshot, 0, 320, 240);
+            CHECK(drawn.renderer->report().ground.chunksDrawn == made.chunksDrawn);
+        }
+        CHECK(pictures > 1); // a part at each picture
+        CHECK(pictures < 2000);
+        // Then nothing more is made; with a larger budget all of it takes fewer pictures.
+        const uint64_t all = drawn.renderer->report().ground.chunksMade;
+        drawn.renderer->draw(snapshot, 0, 320, 240);
+        CHECK(drawn.renderer->report().ground.chunksMade == all);
+    }
+    drawn.renderer->setGroundBudget(1000000, 1000);
+    REQUIRE(drawn.renderer->setRelief(modern::Relief::Smooth));
+    uint32_t fewer = 1;
+    drawn.renderer->draw(snapshot, 0, 320, 240);
+    for (; drawn.renderer->report().ground.chunksPending > 0 && fewer < 2000; ++fewer)
+    {
+        drawn.renderer->draw(snapshot, 0, 320, 240);
+    }
+    CHECK(fewer <= pictures);
+    f.bindFramebuffer(reborn::render::gl::kFramebuffer, f.windowFramebuffer);
+    reborn::render::gl::deleteTarget(f, target);
+    drawn.renderer->setMapFiles(nullptr);
+}
+
+TEST_CASE(
+    "modern: the world with samples of its own in a window that has none, the window's own when they are the same")
+{
+    namespace gl = reborn::render::gl;
+    reborn::render::gl::Functions* context = glTestContext();
+    REQUIRE(context != nullptr);
+    const gl::Functions& f = *context;
+    ValleyMap map;
+    Drawn drawn;
+    REQUIRE(drawn.make(*context));
+    drawn.renderer->setMapFiles(&map);
+    drawn.renderer->setGroundDistance(64);
+    scene::FrameSnapshot& snapshot = *drawn.snapshot;
+    snapshot.camera = levelCamera(300 * 32);
+    snapshot.camera.pose.position.x = WallMap::kAcross * 32;
+    snapshot.camera.pose.position.z = WallMap::kAhead * 32;
+    REQUIRE(drawn.capture());
+
+    const auto draw = [&](int32_t windowSamples)
+    {
+        gl::Target target;
+        REQUIRE(gl::makeTarget(f, target, 320, 240, windowSamples, true));
+        f.bindFramebuffer(gl::kFramebuffer, target.framebuffer);
+        drawn.renderer->setDepthBits(target.depthBits);
+        drawn.renderer->setStencilBits(target.stencilBits);
+        drawn.renderer->draw(snapshot, 0, 320, 240);
+        gl::resolveTarget(f, target);
+        std::vector<uint8_t> rgba(320 * 240 * 4);
+        f.pixelStorei(gl::kPackAlignment, 4);
+        f.readPixels(0, 0, 320, 240, gl::kRgba, gl::kUnsignedByte, rgba.data());
+        f.bindFramebuffer(gl::kFramebuffer, f.windowFramebuffer);
+        gl::deleteTarget(f, target);
+        return rgba;
+    };
+    const std::vector<uint8_t> plain = draw(0);
+    drawn.renderer->setWorldSamples(0);
+    CHECK(draw(0) == plain);
+    drawn.renderer->setWorldSamples(4);
+    if (!f.features.multisample || f.features.maxSamples < 4)
+    {
+        CHECK(draw(0) == plain);
+        MESSAGE("no multisampled framebuffers here: the world as the window");
+        return;
+    }
+    const std::vector<uint8_t> smooth = draw(0);
+    CHECK(smooth != plain);
+    // As close to a window of four samples as its own picture is, none of it lost.
+    drawn.renderer->setWorldSamples(modern::ModernRenderer::kWindowSamples);
+    const std::vector<uint8_t> window = draw(4);
+    const auto apart = [&window](const std::vector<uint8_t>& other)
+    {
+        size_t bytes = 0;
+        for (size_t i = 0; i < window.size(); ++i)
+        {
+            bytes += std::abs(int{window[i]} - int{other[i]}) > 2 ? 1 : 0;
+        }
+        return bytes;
+    };
+    CHECK(apart(smooth) * 10 < apart(plain));
+    // And a window of four samples with a world of none.
+    drawn.renderer->setWorldSamples(0);
+    const std::vector<uint8_t> rough = draw(4);
+    CHECK(rough != window);
+    drawn.renderer->setMapFiles(nullptr);
+}

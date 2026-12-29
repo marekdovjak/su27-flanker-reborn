@@ -113,6 +113,7 @@ The keys are the original's. The ones to try first:
 | Key | |
 |---|---|
 | F12 | the picture: modern, the original's, the original's with OpenGL |
+| U | the modern picture's settings, seen as you change them (the flight waits) |
 | F1, F2 | the cockpit, the aircraft from outside |
 | the mouse and its wheel in F2, or `,` `/` `;` `.` and `=` `-` | turn the outside view, nearer and farther (in the modern picture) |
 | F3 to F11 | the tower, the ground units, weapons, the chase view, ships, the map, the clock |

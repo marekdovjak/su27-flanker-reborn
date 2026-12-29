@@ -315,7 +315,9 @@ only about a sixth of their corners lie on a corner of another piece. Four setti
 - **What it costs**: a pixel of a hill two texture reads and the light; more bytes for a corner, since a shade between
   two is no whole number ("The corners packed"). On this PC's integrated chip little (`verification.md`
   "Performance", the hills' relief); no phone or tablet is measured, so the levels of the graphics leave it alone.
-- Between off and another setting every region is made anew; between the others only the programs. Without its
+- Between off and another setting every region is made anew, the nearest first and what is not made at all before it;
+  each is drawn as it was until it is, so the ground stays whole (`Chunk::again`). Between the others only the programs
+  change. Without its
   programs (a driver that refuses them) it is off and the log says so. The renderer's own default is off: Symbian's
   picture, the editor's map (`render-map.md`) and the radar's screen have none of it, but for the joined
   borders in the radar's.
@@ -627,6 +629,15 @@ This program's own addition (the setting `render-scale`, 25 to 100 % of the wind
 - **What it saves** (2026-12-26, this notebook's Intel Iris Xe, 2560 x 1440, 4 samples, `CAS_1` low over a town, 378
   pictures twice each; against 99, since a hidden window shades only the target of its own): the GPU's median from
   3.7 ms at 99 to 2.6 at 60 and 2.1 at 40, the CPU's from 5.3 to 4.1 and 3.5 (fewer pixels choose coarser levels).
+
+## The world's own samples
+
+`ModernRenderer::setWorldSamples`: the world drawn with another number of samples than the window has, for a change in
+a flight (`menu.md` "The graphics in a flight"), since a window's are settled when it opens. Where the two differ the
+world goes through the render scale's target at the window's size (at 100 % too), with so many samples, cut to what the
+driver has; the overlay over it keeps the window's. The same number as the window's is the picture of every other test
+(`kWindowSamples`, the default, asks nothing). Without multisampled framebuffers the window's stay.
+`setModernSettings` never calls it: a flight begins with a window of the settings' samples.
 
 ## Smooth motion
 
@@ -974,6 +985,9 @@ the same ratchets. The ground's triangles: `scene.md` "Tests". On a map written 
 at night, the same at the ground's distances 64 and 24, and in the flat look at 64 the near face's own.
 On another (a valley of two pieces in one colour) the hills' relief: a jump of the light at their border before, none after
 it, a slope uneven in `fine` and more in `strong`, none of it in the flat look, and off again every byte as at first.
+Switched between two pictures of a flight: the same regions drawn at every picture until each is made anew, then nothing
+more made. The world's own samples: as many as the window's the same picture to the byte, four in a target of none next to a
+target of four, a target of four with a world of none another picture.
 
 The render scale in `ModernTests.cpp`: at 100 the picture the same to the byte, at 50, 25 and below the least the world
 in its place (at most one colour in 50 off by more than 12), and 100 again the first one.

@@ -241,6 +241,10 @@ public:
     // height given back, cut at the box. Keys go by two of `lineHeight`; they come to it only when it scrolls.
     float beginScroll(std::string_view name, const Box& box, float content, float lineHeight);
     void endScroll();
+    // The same for a box of elements, at most one on a page: the keys go from element to element, and the box follows
+    // them (`around`: how much above and below an element is brought into view with it). An element is pressed only
+    // where it is seen, and a finger that drags the page over a slider leaves it as it was.
+    float beginElements(std::string_view name, const Box& box, float content, float around);
 
     // A long text in lines of the box's width, scrolled where it is higher.
     void longText(std::string_view name, const Box& box, std::string_view text, float size, float lineHeight,
@@ -313,6 +317,7 @@ private:
         Id id = 0;
         Box box;
         bool usable = true;
+        bool scrolled = false; // in the box of elements
     };
     struct Scroll
     {
@@ -334,6 +339,8 @@ private:
     // Pressed and let go on it, or by the keys.
     bool pressed(Id id, const Box& box);
     bool over(const Box& box) const;
+    // Whether the place is not cut away by the box of elements being built.
+    bool inView(float x, float y) const;
     // − and + at the ends of a number's box, and the box: -1 or 1 when one is pressed or goes on held. `each`: the
     // milliseconds between two, 0: fewer and fewer.
     int32_t ends(Id id, const Box& box, bool usable, uint64_t each);
@@ -345,9 +352,10 @@ private:
                 float opacity = 1.0f, Align align = Align::Left, float widest = 0.0f);
     Scroll& scrollOf(Id id);
     // The input's part in a scrolled box: the wheel, a finger that drags. Its place after it.
-    void scrollBy(Scroll& scroll, const Box& box, float content);
+    void scrollBy(Scroll& scroll, const Box& box, float content, bool elements = false);
     void scrollBar(const Scroll& scroll, const Box& box, float content);
     void moveFocus();
+    void follow(const Item& item);
     // The words kept for the clipboard; false: too many, or none.
     bool keepCopy(std::string_view words);
 
@@ -413,7 +421,17 @@ private:
         Box clipBefore;
         float content = 0.0f;
         bool usable = false;
+        bool elements = false;
     } scrolled_;
+    // The box of elements of the page being built.
+    struct
+    {
+        Id id = 0;
+        Box box;
+        float around = 0.0f;
+    } elements_;
+    // The pointer pressed on a slider moves it (a finger in a box of elements only once it goes along it).
+    bool slides_ = false;
 
     // What is turned: where the pointer was, and the one the keys turn.
     float turnedX_ = 0.0f;

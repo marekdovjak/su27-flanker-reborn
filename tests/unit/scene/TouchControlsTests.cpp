@@ -622,6 +622,10 @@ TEST_CASE("touch lists: the views, the menu, the ejection held")
     CHECK(f.tap(TouchControl::Menu));
     CHECK(f.tap(TouchControl::Picture));
     CHECK(f.only(Kind::NextPicture, 0));
+    CHECK(f.tap(TouchControl::Graphics)); // its page lies over the picture: the menu closes
+    CHECK(f.only(Kind::Graphics, 0));
+    CHECK_FALSE(f.controls.shown(TouchControl::Graphics));
+    CHECK(f.tap(TouchControl::Menu));
     CHECK(f.tap(TouchControl::Sound));
     CHECK(f.only(Kind::CtrlTap, sim::kKeyS));
     CHECK(f.tap(TouchControl::Time));
@@ -761,6 +765,7 @@ TEST_CASE("touch controls hidden by another device, back at a touch; a track's")
     CHECK_FALSE(f.controls.down(1, ring.x, ring.y));
     CHECK(f.tap(TouchControl::Menu));
     CHECK(f.controls.shown(TouchControl::Picture));
+    CHECK(f.controls.shown(TouchControl::Graphics));
     CHECK_FALSE(f.controls.shown(TouchControl::Eject));
     CHECK_FALSE(f.controls.shown(TouchControl::Jammer));
 }

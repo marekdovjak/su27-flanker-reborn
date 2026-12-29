@@ -108,6 +108,7 @@ void Ui::begin(const Input& input, uint64_t milliseconds)
     typing_ = false;
     entered_ = 0;
     list_.id = 0;
+    elements_ = {};
     using Kind = Input::Kind;
     switch (input.kind)
     {
@@ -128,6 +129,7 @@ void Ui::begin(const Input& input, uint64_t milliseconds)
             held_ = 0;
             dragged_ = 0;
             bar_ = 0;
+            slides_ = false;
             heldSince_ = now_;
             repeated_ = 0;
             keys_ = false;
@@ -188,7 +190,12 @@ bool Ui::back()
 
 bool Ui::over(const Box& box) const
 {
-    return box.contains(x_, y_);
+    return box.contains(x_, y_) && inView(x_, y_);
+}
+
+bool Ui::inView(float x, float y) const
+{
+    return !scrolled_.elements || scrolled_.box.contains(x, y);
 }
 
 bool Ui::add(Id id, const Box& box, bool usable)
@@ -196,7 +203,7 @@ bool Ui::add(Id id, const Box& box, bool usable)
     usable = usable && enabled_;
     if (itemCount_ < items_.size())
     {
-        items_[itemCount_++] = {id, box, usable};
+        items_[itemCount_++] = {id, box, usable, scrolled_.elements};
     }
     return usable;
 }
@@ -208,7 +215,7 @@ bool Ui::pressed(Id id, const Box& box)
     {
         return false;
     }
-    if (input_.kind == Kind::Down && box.contains(input_.x, input_.y))
+    if (input_.kind == Kind::Down && box.contains(input_.x, input_.y) && inView(input_.x, input_.y))
     {
         held_ = id;
         focus_ = id;
@@ -218,7 +225,7 @@ bool Ui::pressed(Id id, const Box& box)
     if (input_.kind == Kind::Up && held_ == id)
     {
         used_ = true;
-        return box.contains(input_.x, input_.y);
+        return box.contains(input_.x, input_.y) && inView(input_.x, input_.y);
     }
     if (input_.kind == Kind::Press && focus_ == id)
     {
@@ -444,8 +451,12 @@ bool Ui::slider(std::string_view name, const Box& box, float& value, float step)
             used_ = true;
         }
         const bool down = input_.kind == Input::Kind::Down && !used_ && over(box);
-        pressed(id, box);
-        if (down || (held_ == id && input_.kind == Input::Kind::Move))
+        const bool tapped = pressed(id, box) && input_.kind == Input::Kind::Up && !slides_;
+        // Where the page scrolls, a finger put on it may be about to drag the page.
+        const bool waits = finger_ && scrolled_.elements && scrollOf(scrolled_.id).most > 0.0f;
+        const bool moves = held_ == id && input_.kind == Input::Kind::Move;
+        slides_ = (down && !waits) || (moves && away(x_ - downX_) > kDragFrom) || (slides_ && held_ == id);
+        if ((down && !waits) || (moves && slides_) || (tapped && waits))
         {
             const float steps = within((x_ - from) / wide, 0.0f, 1.0f) / step;
             value = within(static_cast<float>(static_cast<int32_t>(steps + 0.5f)) * step, 0.0f, 1.0f);
@@ -861,9 +872,11 @@ Ui::Scroll& Ui::scrollOf(Id id)
     return *oldest;
 }
 
-void Ui::scrollBy(Scroll& scroll, const Box& box, float content)
+void Ui::scrollBy(Scroll& scroll, const Box& box, float content, bool elements)
 {
     using Kind = Input::Kind;
+    // A slider under the finger is moved, not the page, when the finger goes along it.
+    const bool along = elements && held_ != 0 && (slides_ || away(x_ - downX_) > away(y_ - downY_));
     scroll.most = most(0.0f, content - box.h);
     const float passed =
         static_cast<float>(now_ > last_ ? least(static_cast<float>(now_ - last_), 100.0f) : 0.0f) / 1000.0f;
@@ -892,7 +905,7 @@ void Ui::scrollBy(Scroll& scroll, const Box& box, float content)
         }
         else if (input_.kind == Kind::Move && finger_ && box.contains(downX_, downY_))
         {
-            if (dragged_ == 0 && away(y_ - downY_) > kDragFrom)
+            if (dragged_ == 0 && away(y_ - downY_) > kDragFrom && !along)
             {
                 dragged_ = scroll.id;
                 held_ = 0;
@@ -1132,7 +1145,17 @@ float Ui::beginScroll(std::string_view name, const Box& box, float content, floa
         focus_ = id;
         used_ = true;
     }
-    scrolled_ = {id, box, canvas_.clip(box), content, usable};
+    scrolled_ = {id, box, canvas_.clip(box), content, usable, false};
+    return box.y - scroll.at;
+}
+
+float Ui::beginElements(std::string_view name, const Box& box, float content, float around)
+{
+    const Id id = idOf(name);
+    Scroll& scroll = scrollOf(id);
+    scrollBy(scroll, box, content, true);
+    scrolled_ = {id, box, canvas_.clip(box), content, false, true};
+    elements_ = {id, box, around};
     return box.y - scroll.at;
 }
 
@@ -1294,6 +1317,20 @@ bool Ui::find(std::string_view name, Box& place) const
     return false;
 }
 
+// The box of elements moved so that the element the keys came to is seen: from the next build on.
+void Ui::follow(const Item& item)
+{
+    if (!item.scrolled || elements_.id == 0)
+    {
+        return;
+    }
+    Scroll& scroll = scrollOf(elements_.id);
+    const float above = item.box.y - elements_.around - elements_.box.y;
+    const float below = item.box.bottom() + elements_.around - elements_.box.bottom();
+    scroll.speed = 0.0f;
+    scroll.at = within(scroll.at + (above < 0.0f ? above : below > 0.0f ? below : 0.0f), 0.0f, scroll.most);
+}
+
 void Ui::moveFocus()
 {
     size_t at = kNone;
@@ -1314,7 +1351,9 @@ void Ui::moveFocus()
     }
     if (at == kNone)
     {
-        focus_ = items_[input_.kind == Input::Kind::Previous ? last : first].id;
+        const Item& to = items_[input_.kind == Input::Kind::Previous ? last : first];
+        focus_ = to.id;
+        follow(to);
         return;
     }
     if (input_.kind != Input::Kind::Go)
@@ -1326,6 +1365,7 @@ void Ui::moveFocus()
             i = on ? (i + 1) % itemCount_ : (i + itemCount_ - 1) % itemCount_;
         } while (!items_[i].usable);
         focus_ = items_[i].id;
+        follow(items_[i]);
         return;
     }
     // The nearest that way: how far its edge is, and how far aside it lies.
@@ -1361,6 +1401,7 @@ void Ui::moveFocus()
     if (found != kNone)
     {
         focus_ = items_[found].id;
+        follow(items_[found]);
     }
 }
 

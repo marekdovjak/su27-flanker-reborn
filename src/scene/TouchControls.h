@@ -70,6 +70,7 @@ enum class TouchControl : uint8_t
     // The menu.
     EndFlight,
     Picture,
+    Graphics,
     Sound,
     Time,
     Jammer,
@@ -199,7 +200,8 @@ struct TouchFlight
 };
 
 // Something the controls ask of the program: a key of the game pressed, let go, or both at once (`place`: the scan
-// code, 0x100 an extended key's; with Ctrl held around it), or the picture's next mode (F12's).
+// code, 0x100 an extended key's; with Ctrl held around it), the picture's next mode (F12's), or the page of the
+// graphics over the picture.
 struct TouchAction
 {
     enum class Kind : uint8_t
@@ -209,6 +211,7 @@ struct TouchAction
         Tap,
         CtrlTap,
         NextPicture,
+        Graphics,
     };
     Kind kind = Kind::Tap;
     uint16_t place = 0;

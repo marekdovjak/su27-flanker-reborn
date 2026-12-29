@@ -25,7 +25,9 @@ the elements and their letters (`ui.md`), the encyclopedia, whose page and list 
 - `src/app/LiveBackground.h`, `src/app/LiveBackground.cpp` — the aircraft on its runway behind the pages.
 - `src/app/LastHost.h`, `src/app/LastHost.cpp` — the host joined last, this computer's own address.
 - `src/app/LastMission.h`, `src/app/LastMission.cpp` — the mission flown last, kept in a file.
-- `src/app/MenuScript.h`, `src/app/MenuScript.cpp` — `--menu-script`'s lines read.
+- `src/app/MenuScript.h`, `src/app/MenuScript.cpp` — `--menu-script`'s and `--graphics-script`'s lines read.
+- `src/app/FlightGraphics.h`, `src/app/FlightGraphics.cpp` — the page GRAPHICS over a flight's picture ("The graphics in
+  a flight"); `src/app/PageInput.h`, `src/app/PageInput.cpp` (`ui.md` "The input").
 - `src/app/MissionFolders.h`, `src/app/MissionFolders.cpp` — the folders walked and the files read for the list.
 - `tests/unit/menu/MissionListTests.cpp` — the list on made entries; every platform.
 - `tests/unit/menu/MenuTests.cpp` — the pages used by made input, on made entries; every platform, Symbian too.
@@ -180,7 +182,8 @@ bytes in memory, which gives the common Su-27, and its side is 0 once it is load
 
 `SettingsPages` changes a copy of the settings as the file has them (`loadFileSettings`, never with the command line's
 options) and names what changed; the application writes those lines alone and at once (`keepSettings`, `app.md` "The
-settings"), a slider's when it is let go. They hold from the next flight on, which each page says; the full screen is
+settings"), a slider's when it is let go. They hold from the next flight on, which each page says (those of Graphics can be
+changed in a flight too, below, and that page says how); the full screen is
 also the menu's own at once, and what the live background shows of them is seen behind the page at the next picture
 (`LiveBackground::setSettings`). The smooth edges need the window made anew, so they come with the flight. A setting
 that cannot be written says why.
@@ -222,6 +225,29 @@ that cannot be written says why.
   missions are its own. One that is not the game is named with what is missing, the old one stays.
 - **The callsign** that cannot be one (`data::isCallsign`) is not kept, the last good one stays. A flight takes
   `--callsign`, else this one, else the game's own (`playerCallsign`).
+
+## The graphics in a flight
+
+The page GRAPHICS opens over a flight's picture too, at the window's left side, half seen through, with the world
+beside it, so that each change is seen as it is made. The rows are the menu's own (`SettingsPages::graphics`, built by
+`buildOverFlight`): a row that comes to the page is there in a flight by itself. They stand in one column in a box that
+scrolls where the window is too low for all of them; the page's button of the defaults and CLOSE stay in their place.
+
+- **Opened** by U on a keyboard and by GRAPHICS in the touch controls' menu (`touch.md`), in a track played too. **U**
+  because neither the game nor this program has it, it lies at the same place on a Slovak and a German keyboard (Y does
+  not), farther from Space, which fires, than N, the other free letter, and a Mac needs no Fn for it. A gamepad opens
+  nothing: every button of it is the flight's (`gamepad.md`). **Closed** by U, Escape, Android's "back", the pad's East or
+  CLOSE. Not with `--video`.
+- **Used** by the mouse, a finger, the keys and a gamepad as in the menu. The flight gets nothing of them: a key
+  pressed on the page is the page's until it is let go; one held since before it is let go in the flight when the finger
+  lifts; the pad lies untouched for the flight meanwhile (`FlightGamepad::setAside`). F12 and the report key work on.
+- **The flight waits** (`app.md` "The graphics in a flight") and the page says so; the players of a network game share
+  the time, so there it goes on.
+- **A change holds from the next picture on** and is written into `reborn.ini` as from the menu, a slider's when it is
+  let go. An option of the command line above the file's stays until its row is changed. **The smooth edges** too,
+  though a window's samples are settled when it opens: the world is then drawn with its own (`render-modern.md` "The world's own
+  samples"); where the driver cannot, the row says "from the next flight on".
+- **Over a classic picture** (F12) the page says that the settings are the modern picture's and has a button that shows it.
 
 ## The window
 
@@ -278,7 +304,12 @@ the menu comes even with `--hidden-window` or `--frames` (which each flight then
 - `write`: a text of 8,000 letters in a field over the whole window (`ui.md` "Fields of text"), to be tried by hand with
   a long `pause` after it.
 
-With it `--callsign` and `--net-address` are taken too: for a network game started from the menu, and for the sharing,
+`--graphics-script <file>` (for the tests) uses the page of the graphics in a flight by the same
+words, those of a page alone (`tap`, `finger`, `key` with `u` and `f12` too, `expect`, `lacks`, `until`, `pause`, `shot`: the flight's
+picture with the page over it), a line at each refresh from the page's opening; a page opened again goes on with the next
+line, and past the last one it is closed.
+
+With `--menu-script` `--callsign` and `--net-address` are taken too: for a network game started from the menu, and for the sharing,
 which a script's menu has only with `--net-address`.
 
 Past its last line the program ends with 0. A line that cannot be done is logged with the page's words, exit 1.
@@ -320,6 +351,9 @@ other lines of `reborn.ini` the same byte for byte, the next flight in the pictu
 `app-window-share-kept`, `app-window-share-refused`: files shared between two menus; `app-window-received-kept`,
 `app-window-received-refused`: files the system gives (`sharing.md` "Tests").
 
-`settings pages: ...` in `reborn_unit_tests`: each control of the settings. `mission list: ...` there too, `missions'
+`settings pages: ...` in `reborn_unit_tests`: each control of the settings, the page over a flight too (every row by the
+keys alone at five sizes, what closes it, a classic picture). `app-window-graphics-keys`, `app-window-graphics-touch`: the page opened
+twice in a flight and used by a script: the picture behind it another at once and the same again, `reborn.ini`, the trace and the
+track the same as without it. `mission list: ...` there too, `missions'
 folders: ...` in `reborn_gl_tests`. With `REBORN_GAME_DIR` the
 second also reads the game's own folder and prints how long the finding, the reading and one showing take.

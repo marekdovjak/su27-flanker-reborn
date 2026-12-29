@@ -209,6 +209,10 @@ void FlightTouch::takeActions()
         {
             ++switches_;
         }
+        else if (actions[i].kind == scene::TouchAction::Kind::Graphics)
+        {
+            graphics_ = true;
+        }
         else
         {
             keys_.add(actions[i]);

@@ -313,6 +313,9 @@ This program's own:
 
   F12               the picture: modern, classic flat (the original's), classic
                     smooth (the original's with OpenGL)
+  U                 the modern picture's settings over the flight: each change
+                    is seen at once. The flight waits meanwhile (not with
+                    other players). U again or Escape closes them
 @end
 @if windows
   Alt+Enter         fullscreen or a window
@@ -371,8 +374,9 @@ The stick is under your right thumb, everything else under the left one.
 - The view's button: a tap for the aircraft from outside and back, held for the
   list of all views, the map and the clock. Outside one finger turns the view,
   two zoom it.
-- The menu: END FLIGHT, PICTURE (modern, classic flat, classic smooth), SOUND,
-  TIME (faster), JAMMER, EJECT (hold it two seconds).
+- The menu: END FLIGHT, PICTURE (modern, classic flat, classic smooth),
+  GRAPHICS (the modern picture's settings over the flight, each change seen at
+  once), SOUND, TIME (faster), JAMMER, EJECT (hold it two seconds).
 
 A keyboard flies it too, by the original's keys: see the README of the package
 for Windows.
@@ -417,7 +421,8 @@ next flight on.
             motion is not smooth), the field of view
   GRAPHICS  each part of that level by itself: how far the ground and the
             objects reach, the detail of the models, smooth edges; the lights
-            at night, a limit of pictures a second
+            at night, a limit of pictures a second. This page opens in a
+            flight too
   SOUND     modern, the original's or off; the volume
   CONTROLS  the gamepad, the joystick, the outside view by the mouse
   GAME      the folder of your game, your callsign, the recording of flights,

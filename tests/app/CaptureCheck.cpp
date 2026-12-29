@@ -7,6 +7,7 @@
 //   reborn_capture_check --near <one.png> <other.png>
 //   reborn_capture_check --report <modern.png> <width> <height> <classic.png> <frame.bmp>
 //   reborn_capture_check --unmarked <menu.bmp>
+//   reborn_capture_check --beside <x> <one.bmp> <other.bmp>
 // Its own readers, independent of the program's writers: the BMP a 24-bit BI_RGB file, the bottom row first; the PNG
 // 8-bit RGB in stored deflate blocks (what the program writes), its CRCs and Adler-32 checked.
 #define _CRT_SECURE_NO_WARNINGS // std::fopen, as the other platforms have it
@@ -338,8 +339,40 @@ int checkUnmarked(const char* path)
     return blue <= kMostBlue ? 0 : 1;
 }
 
+// Two pictures from the column `from` on, beside what lies over their left side: 0 the same, 3 another in at least
+// `kLeastOther` pixels, 1 neither (or not read).
+int checkBeside(const char* from, const char* one, const char* other)
+{
+    constexpr size_t kLeastOther = 1000;
+    const std::optional<std::vector<uint8_t>> a = readFile(one);
+    const std::optional<std::vector<uint8_t>> b = readFile(other);
+    if (!a || !b || a->size() != b->size() || a->size() < 54 || get16(*a, 28) != 24 ||
+        !std::equal(a->begin(), a->begin() + 54, b->begin()))
+    {
+        std::fprintf(stderr, "%s, %s: not two BMPs of 24 bits and one size\n", one, other);
+        return 1;
+    }
+    const size_t start = get32(*a, 10);
+    const size_t width = get32(*a, 18);
+    const size_t stride = (width * 3 + 3) / 4 * 4;
+    size_t differ = 0;
+    for (size_t row = start; row + stride <= a->size(); row += stride)
+    {
+        for (size_t x = static_cast<size_t>(std::atoi(from)); x < width; ++x)
+        {
+            differ += std::memcmp(a->data() + row + x * 3, b->data() + row + x * 3, 3) != 0 ? 1 : 0;
+        }
+    }
+    std::printf("%zu pixels differ from the column %s on\n", differ, from);
+    return differ == 0 ? 0 : differ >= kLeastOther ? 3 : 1;
+}
+
 int main(int argc, char** argv)
 {
+    if (argc == 5 && std::string(argv[1]) == "--beside")
+    {
+        return checkBeside(argv[2], argv[3], argv[4]);
+    }
     if (argc == 3 && std::string(argv[1]) == "--unmarked")
     {
         return checkUnmarked(argv[2]);
@@ -358,7 +391,8 @@ int main(int argc, char** argv)
                              "       reborn_capture_check --frame <frame.bmp> <capture.bmp>\n"
                              "       reborn_capture_check --report <modern.png> <width> <height> <classic.png> "
                              "<frame.bmp>\n"
-                             "       reborn_capture_check --unmarked <menu.bmp>\n");
+                             "       reborn_capture_check --unmarked <menu.bmp>\n"
+                             "       reborn_capture_check --beside <x> <one.bmp> <other.bmp>\n");
         return 2;
     }
     const std::string game = argv[1];

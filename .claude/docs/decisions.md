@@ -146,6 +146,7 @@ None.
 | 2026-12-29 | **The hills in three strengths, chosen on the page GRAPHICS** (Marek, after the pictures of the trial on `modern/relief`): the soft, the medium and the strong one all go into the game, with today's picture beside them; the default, soft or medium, he picks after trying them in flight. Until then nothing of it is in `main`. |
 | 2026-12-29 | **The hills into `main`** (Marek, after seeing them on his iPad Pro): he likes them. The default stays `fine`, what he saw there; he named no other. |
 | 2026-12-29 | **Android's package for Marek's tablet alone for now** (Marek): not given to others and in no shop, so it stays signed by the tests' key and no key for a release is made. That key comes before the first package for others (`build.md` "The key of Android's package"). |
+| 2026-12-29 | **The graphics' settings in a flight, seen as they change** (Marek): "nastavenia grafiky by mohli byt aj pocas letu pristupne ... Bolo by fajn vidiet live zmeny v nastaveniach". The small choices made without him (`menu.md` "The graphics in a flight"): the key U; the page at the left, the world beside it; the flight waits, but not a network game's; a gamepad uses the page and does not open it; the smooth edges changed at once too. |
 
 ## Waiting for Marek
 

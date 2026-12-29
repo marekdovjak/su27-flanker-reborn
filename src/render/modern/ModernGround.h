@@ -100,7 +100,8 @@ public:
     void setDistance(uint32_t multiplier);
     void setLook(Look look);
     // The relief of the hills in the smooth look (render-modern.md "The hills' relief"; off is the default). Between
-    // off and another the chunks are made anew. False (`log` filled) when it cannot be drawn: it is off then.
+    // off and another the chunks are made anew, each drawn as it was until it is. False (`log` filled) when it cannot
+    // be drawn: it is off then.
     bool setRelief(Relief relief, char* log = nullptr, size_t logSize = 0);
     Relief relief() const
     {
@@ -111,10 +112,12 @@ public:
     {
         timer_ = clock;
     }
-    // With a clock: no step of a picture's building begun past so many µs (kBuildBudgetUs unless told otherwise).
-    void setBuildBudget(uint64_t us)
+    // With a clock: no step of a picture's building begun past so many µs (kBuildBudgetUs unless told otherwise), nor
+    // after so many of the heavy ones.
+    void setBuildBudget(uint64_t us, uint32_t heavySteps = kHeavySteps)
     {
         buildBudgetUs_ = us;
+        heavySteps_ = heavySteps;
     }
 
     // Before setMapFiles: the regions in cells, a picture sends the chip those its view may show (GroundCells.h); off
@@ -206,11 +209,13 @@ private:
     {
         bool used = false;
         bool built = false;
+        bool again = false; // built for the relief of before: drawn so until it is made anew
         bool present = false;
         uint16_t z = 0;
         uint16_t x = 0;
         uint32_t lastUse = 0;
         bool wanted = false;
+        float distance = 0.0f; // from the eye, m: the nearest is built first
         float highest = 0.0f;
         uint64_t madeUs = 0; // when it was made while fading (0: made before a picture)
         std::array<Part, kMaxParts> parts{};
@@ -223,6 +228,7 @@ private:
     Chunk* find(uint16_t z, uint16_t x);
     Chunk* take(uint16_t z, uint16_t x);
     void freeChunk(Chunk& chunk);
+    void freeParts(Chunk& chunk);
     int32_t buildStep(); // 0 idle, 1 a block absent, 2 a block read or a chunk uploaded
     bool lookBeside(const Chunk& chunk);
     size_t joinHills();
@@ -287,6 +293,7 @@ private:
     GroundReport report_{};
     scene::GroundCounts made_{};
     uint64_t buildBudgetUs_ = kBuildBudgetUs;
+    uint32_t heavySteps_ = kHeavySteps;
     uint32_t clock_ = 0; // the pictures prepared (a chunk's last use)
     uint64_t (*timer_)() = nullptr;
     uint32_t chunksMade_ = 0;

@@ -133,6 +133,14 @@ public:
         renderScale_ = percent < kRenderScaleLeast ? kRenderScaleLeast : (percent > 100 ? 100 : percent);
     }
     static constexpr uint32_t kRenderScaleLeast = 25;
+    // The world drawn with so many samples whatever the window has (0: none), for a change in a flight: the window's
+    // are settled when it opens. Through a picture of its own where the two differ and the driver has multisampled
+    // framebuffers; the overlay over it with the window's.
+    void setWorldSamples(int32_t samples)
+    {
+        worldSamples_ = samples;
+    }
+    static constexpr int32_t kWindowSamples = -1; // as many as the window (the default)
     // How far right of its own place the view's axis lies, in the target's pixels (the menu's background: the aircraft
     // beside the buttons); 0 in a flight.
     void setAxis(float pixels)
@@ -153,10 +161,11 @@ public:
     {
         modelsAsNeeded_ = on;
     }
-    // The µs of a picture given to the ground's building (ModernGround::setBuildBudget).
-    void setGroundBudget(uint64_t us)
+    // The µs of a picture given to the ground's building and the most of its heavy steps
+    // (ModernGround::setBuildBudget).
+    void setGroundBudget(uint64_t us, uint32_t heavySteps = ModernGround::kHeavySteps)
     {
-        ground_.setBuildBudget(us);
+        ground_.setBuildBudget(us, heavySteps);
     }
     // Before the picture itself, whatever is drawn into a picture of its own: the mirrors, the radar screen's camera
     // picture (once a step of the simulation), the cockpit's pictures, the glyphs; and nothing of the world where the
@@ -338,6 +347,8 @@ private:
     bool startScaled(int32_t width, int32_t height);
     // It brought to the whole of the target, the framebuffer bound before.
     void showScaled(gl::GLuint framebuffer, int32_t width, int32_t height);
+    // The samples the world is drawn with into a framebuffer bound with `bound` of them.
+    gl::GLint samplesFor(gl::GLint bound) const;
     int32_t scaledSide(int32_t pixels) const
     {
         const int32_t side = (pixels * static_cast<int32_t>(renderScale_) + 50) / 100;
@@ -500,6 +511,7 @@ private:
     uint32_t renderScale_ = 100;
     gl::Target scaled_{};
     gl::GLint scaledSamples_ = 0; // what it was asked for
+    int32_t worldSamples_ = kWindowSamples;
     bool completeGround_ = false; // a captured picture: the ground wanted made before it is drawn
     Clock clock_ = nullptr;
     ModernOverlay overlay_;

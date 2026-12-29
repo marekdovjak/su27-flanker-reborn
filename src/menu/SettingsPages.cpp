@@ -33,6 +33,13 @@ constexpr std::array<std::string_view, 5> kControlsNames{"touch", "gamepad", "jo
                                                          "outside-mouse"};
 constexpr std::array<std::string_view, 4> kGameNames{"callsign", "record", "sharing", "editor-map"};
 constexpr std::array<std::string_view, 1> kGameAloneNames{"record"}; // without other players
+
+// Over a flight: a row's height (its name above its control) and a switch's.
+constexpr float kOverLeastRow = 64.0f;
+constexpr float kOverLeastFingerRow = 74.0f;
+constexpr float kOverMostRow = 84.0f;
+constexpr float kOverName = 23.0f;
+constexpr float kOverSwitch = 46.0f;
 } // namespace
 
 void SettingsPages::setSoundVolume(uint32_t percent)
@@ -120,6 +127,21 @@ Box SettingsPages::row(ui::Ui& ui, std::string_view name, std::string_view note,
 
 Box SettingsPages::closeRow(ui::Ui& ui, std::string_view name, std::string_view note, float wide)
 {
+    if (over_)
+    {
+        // The name and its note share the line above the control; a switch is pressed by the whole of its line.
+        const bool isSwitch = wide > 0.0f;
+        const Box line{panel_.x, y_, panel_.w - (isSwitch ? 68.0f : 0.0f), isSwitch ? ui::Ui::kFinger : 20.0f};
+        const float base = line.y + (isSwitch ? 27.0f : 16.0f);
+        const float named = ui.label(line.x, base, name, 16.0f, Weight::Strong, 1.0f, Align::Left, line.w);
+        ui.label(line.right(), base, note, 13.0f, Weight::Regular, 0.8f, Align::Right, line.w - named - 12.0f);
+        ++(isSwitch ? switches_ : rows_);
+        const float tall = isSwitch ? kOverSwitch : overTall_;
+        const float room = overTall_ - kOverName - 8.0f;
+        const Box control{line.x, y_ + kOverName, panel_.w, room < ui::Ui::kFinger ? room : ui::Ui::kFinger};
+        y_ += tall;
+        return isSwitch ? Box{panel_.x, line.y, panel_.w, line.h} : control;
+    }
     if (large_)
     {
         // Two columns of three: a control under its name, a switch beside it.
@@ -201,7 +223,8 @@ void SettingsPages::number(ui::Ui& ui, std::string_view name, std::string_view t
     Words<48> own;
     if (chosen == values.size())
     {
-        own.add("your own number, ").number(setting).add("\u00D7, in reborn.ini");
+        own.add(over_ ? "your own, " : "your own number, ").number(setting).add("\u00D7");
+        own.add(over_ ? "" : ", in reborn.ini");
         note = own.text();
     }
     if (ui.choice(name, closeRow(ui, title, note), texts, chosen))
@@ -211,16 +234,101 @@ void SettingsPages::number(ui::Ui& ui, std::string_view name, std::string_view t
     }
 }
 
-bool SettingsPages::build(ui::Ui& ui, const SettingsFacts& facts, std::string_view folder, bool phone)
+void SettingsPages::dropTaken()
 {
-    phone_ = phone;
-    large_ = phone && ui.largeLetters();
-    smallChip_ = facts.smallChip;
     if (takenCount_ != 0)
     {
         changedCount_ = 0;
         takenCount_ = 0;
     }
+}
+
+SettingsPages::OverAnswer SettingsPages::buildOverFlight(ui::Ui& ui, const SettingsFacts& facts,
+                                                         const OverFlight& flight, bool phone)
+{
+    phone_ = phone;
+    large_ = false;
+    smallChip_ = facts.smallChip;
+    tab_ = Tab::Graphics;
+    dropTaken();
+    OverAnswer answer = OverAnswer::Nothing;
+
+    const float edge = phone_ ? 8.0f : 16.0f;
+    const float inside = phone_ ? 12.0f : 16.0f;
+    const Box page{edge, edge, phone_ ? 350.0f : 400.0f, ui.height() - 2.0f * edge};
+    ui.panel(page, 0.72f);
+    const float left = page.x + inside;
+    const float right = page.right() - inside;
+    const float head = page.y + (phone_ ? 6.0f : 12.0f);
+
+    // Under the head what a classic picture has to say, at the bottom (on a phone in the head) the defaults' button.
+    constexpr float kButton = ui::Ui::kFinger;
+    float top = head + kButton + (phone_ ? 6.0f : 12.0f);
+    const float classic = top;
+    top += flight.modern ? 0.0f : 20.0f + kButton + 14.0f;
+    const float bottom = page.bottom() - (phone_ ? 6.0f : 12.0f + kButton + 12.0f);
+
+    // The rows first: the keys come to them first.
+    const Box view{page.x + 4.0f, top, page.w - 8.0f, bottom - top};
+    const float least = facts.touch ? kOverLeastFingerRow : kOverLeastRow;
+    const float each = rows_ == 0 || !over_
+                           ? least
+                           : (view.h - 1.0f - kOverSwitch * static_cast<float>(switches_)) / static_cast<float>(rows_);
+    overTall_ = each < least ? least : each > kOverMostRow ? kOverMostRow : each;
+    over_ = true;
+    edgesNow_ = flight.edgesNow;
+    y_ = ui.beginElements("graphics-rows", view, overAll_, 34.0f);
+    const float from = y_;
+    panel_ = {left, 0.0f, right - left, 0.0f};
+    rows_ = 0;
+    switches_ = 0;
+    graphics(ui, facts);
+    ui.endScroll();
+    overAll_ = y_ - from;
+
+    if (!flight.modern)
+    {
+        ui.label(left, classic + 14.0f, "These settings are the modern picture's", 14.0f, Weight::Strong, 1.0f,
+                 Align::Left, right - left);
+        ButtonLook look;
+        look.size = 14.0f;
+        look.kind = ButtonKind::Go;
+        if (ui.button("show-modern", {left, classic + 24.0f, right - left, kButton}, "SHOW THE MODERN PICTURE", look))
+        {
+            answer = OverAnswer::ShowModern;
+        }
+    }
+    ButtonLook look;
+    look.size = 14.0f;
+    const float wide = phone_ ? 104.0f : right - left;
+    const Box back = phone_ ? Box{right - 84.0f - 8.0f - wide, head, wide, kButton}
+                            : Box{left, page.bottom() - 12.0f - kButton, wide, kButton};
+    if (ui.button("defaults", back, phone_ ? "DEFAULTS" : "BACK TO THE DEFAULTS", look))
+    {
+        defaults(facts);
+    }
+    const float close = phone_ ? 84.0f : 96.0f;
+    if (ui.button("close", {right - close, head, close, kButton}, "CLOSE", look) || ui.back())
+    {
+        answer = OverAnswer::Close;
+    }
+    const float widest = (phone_ ? back.x : right - close) - left - 10.0f;
+    ui.label(left, head + 19.0f, "GRAPHICS", phone_ ? 17.0f : 20.0f, Weight::Strong, 1.0f, Align::Left, widest);
+    ui.label(left, head + 38.0f,
+             !flight.kept   ? "Not kept: see the log"
+             : flight.waits ? "The flight waits"
+                            : "The flight goes on",
+             13.0f, Weight::Regular, 0.8f, Align::Left, widest);
+    return answer;
+}
+
+bool SettingsPages::build(ui::Ui& ui, const SettingsFacts& facts, std::string_view folder, bool phone)
+{
+    phone_ = phone;
+    large_ = phone && ui.largeLetters();
+    smallChip_ = facts.smallChip;
+    over_ = false;
+    dropTaken();
     const float top = phone_ ? 68.0f : 92.0f;
     const float edge = phone_ ? 12.0f : 24.0f;
     const Box tabs = phone_ ? Box{edge, top, large_ ? 150.0f : 130.0f, 52.0f} : Box{edge, top, 220.0f, 58.0f};
@@ -280,8 +388,13 @@ bool SettingsPages::build(ui::Ui& ui, const SettingsFacts& facts, std::string_vi
     {
         defaults(facts);
     }
+    const bool inFlight = tab_ == Tab::Graphics && !smallChip_; // buildOverFlight
     ui.label(phone_ ? button.x - 14.0f : panel_.right() - 26.0f, phone_ ? 39.0f : panel_.bottom() - 42.0f,
-             "Holds from the next flight on", phone_ ? 14.0f : 15.0f, Weight::Regular, 0.75f, Align::Right);
+             !inFlight      ? "Holds from the next flight on"
+             : !facts.touch ? "Holds from the next flight on; in flight press U"
+             : phone_       ? "In flight too: its menu, GRAPHICS"
+                            : "Holds from the next flight on; in flight: its menu, GRAPHICS",
+             phone_ ? 14.0f : 15.0f, Weight::Regular, 0.75f, Align::Right);
     return choose;
 }
 
@@ -433,7 +546,9 @@ void SettingsPages::graphics(ui::Ui& ui, const SettingsFacts& facts)
     // Times the original's. What each costs: verification.md "Performance".
     constexpr std::array<uint32_t, 4> kGround{1, 4, 16, 64};
     constexpr std::array<std::string_view, 4> kGroundTexts{"1\u00D7", "4\u00D7", "16\u00D7", "64\u00D7"};
-    const auto either = [this](std::string_view note, std::string_view shorter) { return large_ ? shorter : note; };
+    const auto either = [this](std::string_view note, std::string_view shorter)
+    { return large_ || over_ ? shorter : note; };
+    const auto beside = [this](std::string_view note, std::string_view shorter) { return over_ ? shorter : note; };
     // The switches stand two in a row.
     const auto half = [&](std::string_view note, std::string_view shorter)
     { return facts.smallChip ? either(note, shorter) : shorter; };
@@ -451,8 +566,10 @@ void SettingsPages::graphics(ui::Ui& ui, const SettingsFacts& facts)
     {
         constexpr std::array<std::string_view, 4> kReliefs{"OFF", "SMOOTH", "FINE", "STRONG"};
         size_t chosen = static_cast<size_t>(settings_.hillRelief);
-        if (ui.choice("hill-relief", closeRow(ui, "Relief of the hills", "their light; gullies and ridges: slower"),
-                      kReliefs, chosen, 13.0f))
+        if (ui.choice(
+                "hill-relief",
+                closeRow(ui, "Relief of the hills", beside("their light; gullies and ridges: slower", "finer: slower")),
+                kReliefs, chosen, 13.0f))
         {
             settings_.hillRelief = static_cast<data::HillReliefSetting>(chosen);
             changed("hill-relief");
@@ -462,8 +579,9 @@ void SettingsPages::graphics(ui::Ui& ui, const SettingsFacts& facts)
     constexpr std::array<std::string_view, 5> kEdges{"OFF", "2\u00D7", "4\u00D7", "8\u00D7", "16\u00D7"};
     if (!facts.smallChip)
     {
-        number(ui, "antialiasing", "Smooth edges", "no jagged lines; more: slower", kSamples, kEdges,
-               settings_.antialiasing);
+        number(ui, "antialiasing", "Smooth edges",
+               beside("no jagged lines; more: slower", edgesNow_ ? "more: slower" : "from the next flight on"),
+               kSamples, kEdges, settings_.antialiasing);
     }
     constexpr float kLeastScale = static_cast<float>(data::ProgramSettings::kLeastRenderScale);
     const Box scale =
@@ -476,7 +594,8 @@ void SettingsPages::graphics(ui::Ui& ui, const SettingsFacts& facts)
     }
     Words<8> percent;
     percent.number(settings_.renderScale).add(" %");
-    ui.label(scale.right(), scale.y + 32.0f, percent.text(), 15.0f, Weight::Strong, 1.0f, Align::Right);
+    ui.label(scale.right(), over_ ? scale.y + scale.h / 2.0f + 5.0f : scale.y + 32.0f, percent.text(), 15.0f,
+             Weight::Strong, 1.0f, Align::Right);
     if (ui.toggle(
             "night-lights",
             closeRow(ui, "Night lights", half("small round lamps, and stars; cost little", "lamps and stars"), 160.0f),
@@ -496,7 +615,8 @@ void SettingsPages::graphics(ui::Ui& ui, const SettingsFacts& facts)
     }
     // The right end is one step past the highest limit: none.
     constexpr float kRange = static_cast<float>(kMostLimit + 1 - kLeastLimit);
-    const Box limit = closeRow(ui, "Pictures a second", "fewer: less heat, a longer battery");
+    const Box limit =
+        closeRow(ui, "Pictures a second", beside("fewer: less heat, a longer battery", "fewer: less heat"));
     const uint32_t set = settings_.frameLimit;
     const uint32_t shown = set == 0 || set > kMostLimit ? kMostLimit + 1 : set < kLeastLimit ? kLeastLimit : set;
     float value = static_cast<float>(shown - kLeastLimit) / kRange;
@@ -515,7 +635,8 @@ void SettingsPages::graphics(ui::Ui& ui, const SettingsFacts& facts)
     {
         words.number(settings_.frameLimit);
     }
-    ui.label(limit.right(), limit.y + 32.0f, words.text(), 15.0f, Weight::Strong, 1.0f, Align::Right);
+    ui.label(limit.right(), over_ ? limit.y + limit.h / 2.0f + 5.0f : limit.y + 32.0f, words.text(), 15.0f,
+             Weight::Strong, 1.0f, Align::Right);
 }
 
 void SettingsPages::sound(ui::Ui& ui)
