@@ -32,7 +32,8 @@ for file in FSIM.LBB SHPLIB.LBB MAP.LBB MAP0.LBB FS.LBB SW00.IMG SW01.IMG SW02.I
     [ -f "$game/$file" ] && cp "$game/$file" "$base/Game/"
 done
 cp "$game/MISSION/T_FTOFF.MIS" "$base/Game/MISSION/"
-printf '%s\n' "--mission T_FTOFF.MIS --renderer $look --seed 1234 --split 0" \
+# The sound's thread and stream run, but nothing is heard of them here.
+printf '%s\n' "--mission T_FTOFF.MIS --renderer $look --seed 1234 --split 0 --sound-volume 0" \
     '--trace E:\Data\Su27FlankerReborn\User\live.trace' | tr '\n' ' ' > "$base/player.txt"
 
 # The picture's places (640 x 360, landscape) on the emulator's screen (360 x 640: the picture turned clockwise).
@@ -87,10 +88,11 @@ REBORN_EMU_PUT_E="$stage" REBORN_EMU_GET_E="Data/Su27FlankerReborn/User" \
     status=1
 report="$out/reborn-player-$tag.txt"
 [ -f "$report" ] || { echo "$tag flight: no log" >&2; exit 1; }
-grep -E '^player\.(flight|look|screen|controls|made|first_picture|played|orders|chip|picture|input|trace|flight_end|drawn_with|exit|error|thread)=' "$report" |
+grep -E '^player\.(flight|look|screen|controls|made|first_picture|played|orders|chip|picture|input|sound|sound_end|trace|flight_end|drawn_with|exit|error|thread)=' "$report" |
     sed "s/^/$tag flight: /" || true
 [ "$(cat "$out/key.txt" 2>/dev/null)" = ended ] || { echo "$tag flight: not ended by its menu" >&2; status=1; }
 [ "$(cat "$out/gestures.txt" 2>/dev/null)" = "all made" ] || { echo "$tag flight: not every gesture made" >&2; status=1; }
+grep -q '^player\.sound_end=opened 1 times' "$report" || { echo "$tag flight: the sound's stream did not open" >&2; status=1; }
 if [ -s "$out/live.trace.head" ] && [ -s "$out/live.trace" ]; then
     cat "$out/live.trace.head" "$out/live.trace" > "$out/phone.trace"
     timeout 120 "$headless" --game "$game" --mission T_FTOFF.MIS --seed 1234 --split 0 --controls-from "$out/phone.trace" \

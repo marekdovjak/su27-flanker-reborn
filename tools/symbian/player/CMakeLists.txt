@@ -16,6 +16,9 @@ symbian_add_executable(reborn_player_clang
   ${CMAKE_CURRENT_SOURCE_DIR}/ModernFlight.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/Heap.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/PlayerControls.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/PlayerSound.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/SoundStream.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/SoundSpeaker.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/PlayerKeys.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/HandScript.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/TouchLayer.cpp
@@ -30,10 +33,15 @@ target_compile_definitions(reborn_player_clang PRIVATE REBORN_PLAYER_TAG="clang"
 target_compile_options(reborn_player_clang PRIVATE -ffp-contract=off)
 target_link_libraries(reborn_player_clang PRIVATE reborn::core reborn::data reborn::sim reborn::scene
   reborn::render_classic reborn::render_modern reborn::menu reborn::ui reborn::render_gl reborn::render_ui
-  reborn::render_touch
+  reborn::render_touch reborn::audio
   Symbian::EUser Symbian::CxxAbi Symbian::Hal Symbian::WindowServer
-  Symbian::EGL Symbian::GLES2
+  Symbian::EGL Symbian::GLES2 Symbian::AudioStream Symbian::RemConCore Symbian::RemConInterfaceBase
   "${SYMBIAN_SDK_PREFIX}/proxies/efsrv/efsrv.dso" "${SYMBIAN_SDK_PREFIX}/proxies/fbscli/fbscli.dso")
+# The one source whose calls into the system leave: with tables to unwind it, and every thread begun ready for a leave
+# (the SDK's startup does it under this name). Not symbian_enable_native_leaves, whose TRAP needs what the system of the
+# E7, the X7, the N8 and the E6 has not (SoundSpeaker.h).
+set_property(SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/SoundSpeaker.cpp APPEND PROPERTY COMPILE_OPTIONS -fexceptions)
+target_compile_definitions(reborn_player_clang PRIVATE SYMBIAN_NATIVE_LEAVES=1)
 # Every `new` and `delete` of the program through Heap.cpp's.
 foreach(name _Znwj _Znaj _ZnwjRKSt9nothrow_t _ZnajRKSt9nothrow_t _ZdlPv _ZdaPv _ZdlPvj _ZdaPvj _ZdlPvRKSt9nothrow_t
     _ZdaPvRKSt9nothrow_t)

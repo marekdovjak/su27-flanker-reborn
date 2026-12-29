@@ -86,8 +86,8 @@ on four inches with the 4:3 picture in the middle, so the controls are fewer and
 lie in the black bars of 80 pixels beside it. The left bar: the menu, GEAR, GUN, the throttle; the right one: the view,
 the pause, the master modes' button; the left hand over the picture: FIRE, WPN, DECOY, LOCK, TARGET, the rudder; the
 right hand: the stick alone. On the E6 (640 x 480, no bars) the same columns lie over the picture and what is at the bottom
-stays at the bottom. The menu holds the rest in three columns (END FLIGHT, TIME, JAMMER, EJECT; FLAPS, AIR
-BRAKE, WHEELS; AUTOPILOT, RADAR, EOS) and neither PICTURE nor SOUND, which that player has not.
+stays at the bottom. The menu holds the rest in three columns (END FLIGHT, SOUND, TIME, JAMMER, EJECT; FLAPS, AIR
+BRAKE, WHEELS; AUTOPILOT, RADAR, EOS) and not PICTURE, which that player has not.
 `TouchLayout::firstInMenu` says from which of the systems on a phone's layout has them in its menu.
 
 ## What the fingers do

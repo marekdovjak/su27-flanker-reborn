@@ -148,6 +148,20 @@ struct Screen
     bool (*flight)(void* context, void* flight);
     // What draws it given back by the window's thread, before the flight's memory goes.
     void (*flightDrawn)(void* context, void* flight);
+
+    // ---- a flight's sound (null: none)
+
+    // A stream of one channel of 16-bit samples, so many a second, from a thread of its own; false: it cannot be begun.
+    // Its end tells the log how it went.
+    bool (*soundOpen)(void* context, unsigned rate);
+    void (*soundClose)(void* context);
+    void (*soundPut)(void* context, const short* samples, unsigned count);
+    // The samples put and not played yet, those of them dropped, and how often there were none when they were wanted.
+    unsigned (*soundQueued)(void* context);
+    void (*soundClear)(void* context);
+    unsigned (*soundGaps)(void* context);
+    // The phone's volume keys pressed since this was asked last: up less down.
+    int (*soundSteps)(void* context);
 };
 
 // The flight of the player's file (player.md: a line of a flight's command line, or only a track's file name; the

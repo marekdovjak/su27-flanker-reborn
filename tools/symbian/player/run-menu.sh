@@ -29,6 +29,8 @@ for file in FSIM.LBB SHPLIB.LBB MAP.LBB MAP0.LBB FS.LBB SW00.IMG SW01.IMG SW02.I
     SW07.IMG su27.ini SU27.EXE; do
     [ -f "$game/$file" ] && cp "$game/$file" "$base/Game/"
 done
+mkdir -p "$base/User"
+printf '%s\n' "settings-version = 2" "sound-volume = 0" > "$base/User/reborn.ini" # as ever, but not heard here
 cp "$game/MISSION/T_FREEF.MIS" "$game/MISSION/T_FTOFF.MIS" "$game/MISSION/AEROS_D.TRK" "$base/Game/MISSION/"
 printf '%s\n' '-menu -trace E:\Data\Su27FlankerReborn\User\menu.trace' > "$base/player.txt"
 

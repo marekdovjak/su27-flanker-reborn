@@ -100,7 +100,7 @@ endfunction()
 # this project it uses (each must be allowed above) and to other targets (third-party code). A library without
 # sources yet is an interface target with the same rules; it becomes a static library with its first source.
 # PICTURE_FLOATS: on Symbian its floating-point numbers are counted by the processor's own unit, not by the runtime's
-# routines (build.md "The processor's instructions"): for what only the picture is made of, never the simulation.
+# routines (build.md "The processor's instructions"): for what only the picture or the sound is made of, never the simulation.
 function(reborn_add_library name)
   cmake_parse_arguments(arg "PICTURE_FLOATS" "" "DEPENDS;LIBRARIES;SOURCES" ${ARGN})
   if(NOT name IN_LIST REBORN_LIBRARIES)

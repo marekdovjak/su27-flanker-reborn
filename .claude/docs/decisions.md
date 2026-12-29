@@ -138,6 +138,7 @@ None.
 | 2026-12-29 | **The original's pace of pictures on Symbian** (Marek): "lockni fps na symbianoch na tych 31 ci na kolko je stavany ten povodny engine. Bez dopocitavania medzi": at most a picture in 31 ms, 32 a second, the smooth motion off there; the other platforms keep it. |
 | 2026-12-29 | **Larger letters in the menu on Symbian** (Marek; then "mozno este trosku vacsie, tie displeje su malinke"): the smallest text 19 pixels high, the usual one 21, on 640 x 360 (`ui.md`). |
 | 2026-12-29 | **A connected keyboard on Symbian** (Marek): "myslim ze cez usb ju moze mat kazdy symbian": every phone takes a whole keyboard, its keys the PC's by their places; the search appears with the first letter typed. |
+| 2026-12-29 | **The phone's volume keys** (Marek): "este by to mohlo reagovat na volume tlacitka": they change the flight's volume on Symbian, and it stays for the next flight. |
 | 2026-12-29 | **The E6's whole display** (made without Marek): the menu and the modern picture on all its 480 rows, not 360 in the middle: its display is the smallest, and the original's picture is 4:3. |
 | 2026-12-29 | **The next work on Symbian** (Marek): larger letters in the menu, the keyboard on the E7 and the E6, the sound, the outside view turned smoothly by the fingers with the pinch; the game tried on the N8, the E6 and the 701 too. |
 

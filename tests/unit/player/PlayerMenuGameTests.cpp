@@ -229,6 +229,34 @@ TEST_CASE("player menu game: the settings are kept in the file, the flight recor
     CHECK(phone.blocks.empty());
 }
 
+TEST_CASE("player menu game: the volume set by the phone's keys in a flight is kept in the file")
+{
+    if (!gameThere())
+    {
+        return;
+    }
+    Phone phone;
+    phone.sounds = true;
+    const std::string own = "settings-version = 2\n# mine\nsound-volume = 30\nrenderer = modern\n";
+    phone.written["user\\reborn.ini"].assign(own.begin(), own.end());
+    press(phone, 20000, kFly);
+    phone.volumeKeys = {{22000, -1}, {22200, -1}};
+    press(phone, 23000, kFlightMenu);
+    press(phone, 23500, kEndFlight);
+    press(phone, 45000, kToList);
+    press(phone, 46000, kBack);
+    press(phone, 47000, kQuit);
+    const player::MenuEnding ending = phone.menu("");
+    INFO(phone.log());
+    CHECK(ending == player::MenuEnding::Quit);
+    CHECK(phone.soundsOpened == 1);
+    CHECK_FALSE(phone.soundOpen);
+    CHECK(count(phone, "player.volume=16 %, by the phone's keys") == 1);
+    const std::vector<uint8_t>& kept = phone.written["user\\reborn.ini"];
+    CHECK(std::string(kept.begin(), kept.end()) ==
+          "settings-version = 2\n# mine\nsound-volume = 16\nrenderer = modern\n");
+}
+
 TEST_CASE("player menu game: without a file the settings' defaults are written")
 {
     if (!gameThere())

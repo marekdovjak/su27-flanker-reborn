@@ -162,7 +162,7 @@ or 32-bit float at the rate given, which the system converts to its device and p
 `queuedBytes` the bytes put and not yet taken by the device, `clear` drops them, `setGain` its volume (SDL's stream
 gain, so the samples made stay as they are), `gaps` how often the device wanted samples that were not there, each a
 silence heard, however long it lasts (SDL asks before it takes, on the device's thread; samples dropped by `clear` are
-no gap). **Planned**: Symbian's output (M8).
+no gap). The Symbian player has a stream of its own (`player.md` "The sound").
 
 On the iPad and the iPhone the sound's session is SDL's own (`SDL_HINT_AUDIO_CATEGORY` not set, SDL 3.4.22): playback, so
 it is heard with the silent switch on too, beside the player's music, which the system turns down meanwhile; a call or

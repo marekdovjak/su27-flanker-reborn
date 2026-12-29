@@ -34,6 +34,15 @@ constexpr std::array<std::string_view, 4> kGameNames{"callsign", "record", "shar
 constexpr std::array<std::string_view, 1> kGameAloneNames{"record"}; // without other players
 } // namespace
 
+void SettingsPages::setSoundVolume(uint32_t percent)
+{
+    if (percent != settings_.soundVolume)
+    {
+        settings_.soundVolume = percent;
+        changed("sound-volume");
+    }
+}
+
 void SettingsPages::setSettings(const data::ProgramSettings& settings)
 {
     settings_ = settings;

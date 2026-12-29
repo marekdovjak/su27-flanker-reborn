@@ -13,7 +13,7 @@ brake, the drag chute, the touchdown), the sound key's cycle, in a flight in the
 and M6d the weapons', the decoys', the explosions' and the crash's. The original has no sound for the wingmen's radio
 (shown only, `scene.md` "The radio's boxes") nor for the ground units' and the AI aircraft's fire: its queue is fed by
 the player's flight model, fire control and commands and by the explosions alone (**read** 2026-12-23), so their hits
-are heard as anyone's. Not yet: Symbian's output (M8).
+are heard as anyone's. On Symbian the same styles play into the player's own stream (`player.md` "The sound").
 
 ## Scope
 

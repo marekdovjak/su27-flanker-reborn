@@ -3,6 +3,7 @@
 // test's own; its trace then replayed headless from the controls in its head: the same, byte for byte
 // (.claude/docs/player.md "Flying", "Tests").
 #include "Phone.h"
+#include "PlayerSound.h"
 
 #include "data/Trace.h"
 #include "render/classic/FlightPictures.h"
@@ -265,6 +266,93 @@ TEST_CASE("player flight game: flown by the keyboard, replayed the same")
         CHECK(moments.back().rounds < 150);
         CHECK(moments.back().step < 230); // Ctrl+Q before the step limit
     }
+}
+
+TEST_CASE("player sound: the phone's volume keys step from nothing to the whole and stay there")
+{
+    CHECK(player::volumeAfter(100, 1) == 100);
+    CHECK(player::volumeAfter(100, -1) == 63);
+    CHECK(player::volumeAfter(63, -1) == 40);
+    CHECK(player::volumeAfter(50, 1) == 63);
+    CHECK(player::volumeAfter(50, -1) == 40);
+    CHECK(player::volumeAfter(100, -20) == 0);
+    CHECK(player::volumeAfter(0, -1) == 0);
+    CHECK(player::volumeAfter(0, 1) == 4);
+    CHECK(player::volumeAfter(0, 20) == 100);
+    CHECK(player::volumeAfter(100, 0) == 100);
+}
+
+TEST_CASE("player flight game: heard in both styles at the volume asked for, the flight the same")
+{
+    if (!gameThere())
+    {
+        return;
+    }
+    const auto flown = [](Phone& phone, const std::string& words)
+    {
+        phone.sounds = true;
+        phone.key(3000, 5000, 0x05, ' '); // fire: the gun's sound
+        const player::Ending ending =
+            phone.fly("--mission T_FREEF.MIS --seed 1234 --split 0 --steps 160 --trace live.trace " + words);
+        INFO(phone.log());
+        CHECK(ending == player::Ending::Ended);
+        CHECK_FALSE(phone.soundOpen);
+    };
+    const auto loudest = [](const Phone& phone)
+    {
+        int most = 0;
+        for (const int16_t sample : phone.samples)
+        {
+            most = std::max(most, std::abs(static_cast<int>(sample)));
+        }
+        return most;
+    };
+    Phone silent;
+    flown(silent, "--sound off");
+    CHECK(silent.soundsOpened == 0);
+    CHECK(silent.samples.empty());
+    Phone whole;
+    flown(whole, "--sound modern --sound-volume 100");
+    CHECK(whole.soundsOpened == 1);
+    CHECK(whole.soundRate == 22050);
+    CHECK(whole.soundGaps == 0);
+    CHECK(whole.samples.size() > 22050 * 8); // ten seconds of the flight
+    CHECK(loudest(whole) > 3000);
+    Phone half;
+    flown(half, "--sound modern --sound-volume 50");
+    REQUIRE(half.samples.size() == whole.samples.size());
+    bool halved = true;
+    for (size_t i = 0; i < half.samples.size(); ++i)
+    {
+        halved = halved && std::abs(whole.samples[i] - 2 * half.samples[i]) <= 2;
+    }
+    CHECK(halved);
+    Phone original;
+    flown(original, "--sound original");
+    CHECK(original.soundRate == 11025);
+    CHECK(original.samples.size() > 11025 * 8);
+    CHECK(loudest(original) > 3000);
+    // The phone's volume keys: two steps quieter from the third second on.
+    Phone pressed;
+    pressed.volumeKeys = {{3000, -1}, {3200, -1}};
+    flown(pressed, "--sound modern --sound-volume 100");
+    REQUIRE(pressed.samples.size() == whole.samples.size());
+    const size_t from = pressed.samples.size() / 2;
+    bool same = true;
+    for (size_t i = 0; i < 22050; ++i)
+    {
+        same = same && pressed.samples[i] == whole.samples[i];
+    }
+    CHECK(same);
+    bool quieter = true;
+    for (size_t i = from; i < pressed.samples.size(); ++i)
+    {
+        quieter = quieter && std::abs(pressed.samples[i] - whole.samples[i] * 40 / 100) <= 2;
+    }
+    CHECK(quieter);
+    // What is heard moves nothing of the flight.
+    CHECK(silent.trace == whole.trace);
+    CHECK(silent.trace == original.trace);
 }
 
 TEST_CASE("player flight game: the outside view turned by one finger and brought nearer by two")

@@ -10,6 +10,7 @@
 #include "sim/HeadlessFlight.h"
 
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string_view>
 
@@ -27,12 +28,14 @@ struct FlightOrder
     bool sideColours = false; // the sides' markings in colours
     // What the modern picture draws (ground-distance to render-scale); null: classic flat's.
     const data::ProgramSettings* modern = nullptr;
-    data::FlightNotes* notes = nullptr; // what the debriefing's page needs beside the file
+    const data::ProgramSettings* sound = nullptr; // how it is heard; null: not
+    data::FlightNotes* notes = nullptr;           // what the debriefing's page needs beside the file
 };
 
 struct FlightNews
 {
     bool began = false;                  // its first picture was shown
+    std::optional<uint32_t> soundVolume; // set by the phone's keys in the flight, %
     std::span<const uint8_t> debriefing; // debrf.tmp as the original writes it, in the flight's memory
 };
 

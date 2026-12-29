@@ -124,7 +124,7 @@ else
 fi
 
 # 3. The pace.
-run pace "AIR1.TRK --hold $pace_step"
+run pace "AIR1.TRK --hold $pace_step --sound-volume 0"
 out="$repo/build/player/emulator/$tag/pace"
 rate=$(sed -n 's/^player\.played=.*pictures, \([0-9.]*\) steps a second$/\1/p' "$out/reborn-player-$tag.txt" 2>/dev/null |
     tail -1 || true)

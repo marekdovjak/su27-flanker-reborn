@@ -411,6 +411,7 @@
     <ClCompile Include="..\..\tools\symbian\player\TouchLayer.cpp" />
     <ClCompile Include="..\..\tools\symbian\player\LiveScene.cpp" />
     <ClCompile Include="..\..\tools\symbian\player\ModernFlight.cpp" />
+    <ClCompile Include="..\..\tools\symbian\player\PlayerSound.cpp" />
     <ClCompile Include="..\..\tools\symbian\shared\FlightIo.cpp" />
     <ClCompile Include="..\..\src\app\VirtualJoystick.cpp" />
     <ClCompile Include="..\..\cmake\DebugReports.cpp" />

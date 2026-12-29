@@ -200,7 +200,7 @@ public:
         facts.settings.editor = false;
         facts.settings.modern = false;
         facts.settings.smallChip = !classic_;
-        facts.settings.sound = false;
+        facts.settings.sound = screen_.soundOpen != nullptr;
         facts.settings.controls = false;
         facts.settings.network = false;
         facts.editor = false;
@@ -1226,6 +1226,7 @@ private:
                                                                          : sim::MirrorsUse::On;
         order.sideColours = settings.sideMarks == data::SideMarksSetting::Colours;
         order.modern = classic_ ? nullptr : &settings;
+        order.sound = &settings;
         Path record;
         if (!track)
         {
@@ -1263,6 +1264,11 @@ private:
             menu_.setFlown(flown_);
         }
         screen_.flightOver(screen_.context, ending);
+        if (news.soundVolume)
+        {
+            menu_.settings().setSoundVolume(*news.soundVolume);
+            keepSettings();
+        }
         if (ending == Ending::Stopped)
         {
             return false;

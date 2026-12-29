@@ -7,7 +7,7 @@ recording or flies a mission chosen there and comes back to it. The flight runs 
 look, drawn by the phone's graphics chip ("The modern look"), or in classic flat, drawn by the processor, landscape, on the
 whole display: 640 x 360, on the E6 640 x 480 ("The display's rows"); the pilot flies by the fingers and by a keyboard, the
 E7's and the E6's own or one connected ("Flying"). A
-text file on the card may name a flight that begins at once instead of the menu ("What it plays"). No sound, no
+text file on the card may name a flight that begins at once instead of the menu ("What it plays"). The flight is heard ("The sound"). No
 mission editor, no network game. Built with compilers A and B (`build.md` "Building for Symbian"),
 checked in EKA2L1 (below); on the phones the menu's start and classic flat's flights without a hand on them (2026-12-28:
 the E7, the 808, the X7) and the modern look's (2026-12-29: the same three), the rest by hand (Marek).
@@ -45,6 +45,9 @@ the window server's ways and the budgets (`architecture.md` "A window with EGL a
 - `tools/symbian/player/PlayerControls.h`/`.cpp` — the controls of a mission flown or a recording watched: the fingers and keys taken, given to the
   flight before each frame.
 - `tools/symbian/player/PlayerKeys.h`/`.cpp` — the phone's keyboard as the game's keys.
+- `tools/symbian/player/PlayerSound.h`/`.cpp` — a flight's sound: the game's sounds read, `audio`'s styles fed, the volume;
+  `tools/symbian/player/SoundStream.h`/`.cpp`, `tools/symbian/player/SoundSpeaker.h`/`.cpp` — the ring of samples, the
+  thread behind it with the system's stream and the phone's volume keys ("The sound").
 - `tools/symbian/player/HandScript.h`/`.cpp` — a script's hand for the checks ("A script's hand").
 - `tools/symbian/player/TouchLayer.h`/`.cpp` — the controls' picture drawn by the processor, in whole numbers.
 - `src/app/VirtualJoystick.h`/`.cpp` — the virtual joystick as the flight's (`touch.md` "The virtual joystick"), built
@@ -288,6 +291,34 @@ point).
   `player.debriefing=`, `player.recorded=` (the recording's file, or `failed`), `player.encyclopedia=` (its objects and
   texts), `player.encyclopedia_read=` (ms); after each flight `player.flight_end=` with the heap's size and what of it is in use; at the
   program's end `player.thread=`, `player.exit=` (why), `player.end=ok`.
+
+## The sound
+
+The game's own sounds by the two styles of the other platforms (`audio.md`), the modern one by default.
+
+- **From the flight's thread** (`PlayerSound`): after each frame of the simulation `audio::FlightSound` makes samples for
+  100 ms ahead (more than on a computer: the pictures come 31 ms apart and one may take long), 22,050 a second in the modern
+  style (twice the game's own rate, a line between two samples), 11,025 in the original's. They are made 16 bits at the volume
+  and put into a ring. `src/audio` counts by the processor's floating-point unit (`build.md` "The processor's
+  instructions").
+- **To the system from a thread of its own** (`SoundStream`, `SoundSpeaker`; its heap apart, its priority above the flight's):
+  `CMdaAudioOutputStream` takes parts of 512 samples, two waiting; with none in the ring it gets silence, so it never stands.
+  A stream lost (a call, another program's sound) is asked for again every half second while the flight lasts; one that never
+  opens is given up after twenty tries, and the flight is silent.
+- **The phone's volume keys** come through the remote control's interface (`CRemConCoreApiTarget`), not as keys of the window.
+  A press is one of eight steps from nothing to the whole, about 4 dB each, held it goes on; the volume is `sound-volume` of the
+  settings, and what a flight from the menu left is kept in `User\reborn.ini`. The page SOUND shows it.
+- **SOUND** in the controls' menu is the game's sound key (`audio.md` "The original style").
+- **In the player's line**: `--sound off|original|modern`, `--sound-volume <0..100>`; with `--pacing steps` there is none.
+- **In the log**: `player.sound=` (the style, the rate, the sounds found), `player.sound_end=` (how often the stream was
+  opened, the samples given, the gaps, the system's last error, the volume keys' interface's), `player.volume=`.
+- **Trap: a TRAP of compiler B's SDK.** `symbian_enable_native_leaves` links functions of `drtaeabi.dll` that the 808 and the
+  701 have and the E7, the X7, the N8 and the E6 have not: a program with one TRAP does not start there at all ("Failed to
+  create the process", `KErrNotSupported`; **verified** 2026-12-29 by a program with nothing else). So nothing here catches a
+  leave: every call that may leave is made under the thread's active scheduler, whose own trap gives the error to
+  `Speaker::Failed`. For that `SoundSpeaker.cpp` alone is built with exceptions (tables to unwind it, no destructor, no
+  `new`), and the target has `SYMBIAN_NATIVE_LEAVES`, by which the SDK's startup makes every thread ready for a leave; without
+  it a leave ends the thread with KERN-EXEC 3 even where the system would catch it.
 
 ## The modern look
 

@@ -223,10 +223,10 @@ target_sources(reborn_unit_tests PRIVATE unit/player/PlayerKeysTests.cpp unit/pl
   unit/player/PlayerFlightGameTests.cpp unit/player/PlayerMenuGameTests.cpp unit/player/Phone.h
   ${player}/PlayerRun.cpp ${player}/PlayerMenu.cpp ${player}/ModelBook.cpp ${player}/PlayerControls.cpp
   ${player}/PlayerKeys.cpp ${player}/HandScript.cpp ${player}/TouchLayer.cpp ${player}/LiveScene.cpp
-  ${player}/ModernFlight.cpp
+  ${player}/ModernFlight.cpp ${player}/PlayerSound.cpp
   ${PROJECT_SOURCE_DIR}/tools/symbian/shared/FlightIo.cpp ${PROJECT_SOURCE_DIR}/src/app/VirtualJoystick.cpp)
 target_include_directories(reborn_unit_tests PRIVATE ${player} ${PROJECT_SOURCE_DIR}/tools/symbian/shared)
-target_link_libraries(reborn_unit_tests PRIVATE reborn::render_touch)
+target_link_libraries(reborn_unit_tests PRIVATE reborn::render_touch reborn::audio)
 set_property(SOURCE ${player}/PlayerRun.cpp ${player}/PlayerMenu.cpp APPEND PROPERTY COMPILE_DEFINITIONS "REBORN_VERSION=\"${PROJECT_VERSION}\"")
 if(REBORN_GAME_DIR)
   set_property(SOURCE unit/player/PlayerFlightGameTests.cpp unit/player/PlayerMenuGameTests.cpp APPEND PROPERTY

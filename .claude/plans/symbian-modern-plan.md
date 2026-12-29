@@ -31,7 +31,8 @@ _Last updated: 2026-12-29_
   other platforms; the game on the N8, the E6 and the 701 with no driver's stop, 28 to 46 pictures a second on the first two
   (`verification.md` "Performance"; the 701 locked, not measured).
 - 11 (2026-12-29): larger letters in the menu, the pictures at the original's pace, the E6's whole display, the keyboards of the
-  E7 and the E6 and one connected (`player.md` "The keyboard"). Next: the sound.
+  E7 and the E6 and one connected (`player.md` "The keyboard").
+- 12 (2026-12-29): the sound and the phone's volume keys (`player.md` "The sound").
 - Open: the HUD's vertical scale and the horizon's line as lines, not from the atlas (Marek's idea); a flight by fingers on the
   three phones, the phones' keyboards by hand, the mirrors on the E7 and the X7; the 808 with the corrected sky.
 

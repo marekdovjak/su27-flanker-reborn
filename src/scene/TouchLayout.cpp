@@ -31,9 +31,9 @@ constexpr TouchControl kSystemsRight[] = {TouchControl::HideSystems, TouchContro
                                           TouchControl::AirBrake};
 constexpr TouchControl kSystemsPhone[] = {TouchControl::WheelBrakes, TouchControl::Autopilot, TouchControl::Radar,
                                           TouchControl::Eos};
-// The small phone's menu: no other picture and no sound there.
-constexpr TouchControl kMenuPocket[] = {TouchControl::EndFlight, TouchControl::Time, TouchControl::Jammer,
-                                        TouchControl::Eject};
+// The small phone's menu: no other picture there.
+constexpr TouchControl kMenuPocket[] = {TouchControl::EndFlight, TouchControl::Sound, TouchControl::Time,
+                                        TouchControl::Jammer, TouchControl::Eject};
 constexpr TouchControl kSystemsPocket[] = {TouchControl::Flaps, TouchControl::AirBrake, TouchControl::WheelBrakes};
 constexpr TouchControl kSensorsPocket[] = {TouchControl::Autopilot, TouchControl::Radar, TouchControl::Eos};
 constexpr TouchControl kMasterModes[] = {TouchControl::Navigation, TouchControl::LongRange, TouchControl::CloseCombat,
@@ -283,7 +283,7 @@ void TouchLayout::pocket(double wide, double high)
     constexpr double kPitch = 52.0;
     constexpr double kTop = 8.0;
     const double first = kEdge + kBar + 10.0;
-    column(kMenuPocket, 4, first, kTop, kWide, kHigh, kPitch);
+    column(kMenuPocket, 5, first, kTop, kWide, kHigh, kPitch);
     column(kSystemsPocket, 3, first + kWide + 4.0, kTop, kWide, kHigh, kPitch);
     column(kSensorsPocket, 3, first + 2.0 * (kWide + 4.0), kTop, kWide, kHigh, kPitch);
     const double last = right - kBar - 10.0;

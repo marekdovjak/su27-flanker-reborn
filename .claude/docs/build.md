@@ -235,7 +235,7 @@ with M8.
 - **The processor's instructions** (since 2026-12-28): ARM, not Thumb, of ARMv6, the phones' own processors (ARM11):
   the flight's drawing took a third less of the processor (`verification.md` "Performance"). No unaligned
   access. Floating-point numbers are counted by the compilers' routines, in the simulation everywhere (the unit gave the
-  flight only about 4 %), except in the libraries only the picture is made of (`scene`, `render_modern`: `PICTURE_FLOATS`
+  flight only about 4 %), except in the libraries only the picture or the sound is made of (`scene`, `render_modern`, `audio`: `PICTURE_FLOATS`
   of `reborn_add_library`, `:compile` in `build-gcc14.cmd`): there the processor's unit counts them (VFPv2), four to six
   times faster in EKA2L1 for the menu's live scene. They pass numbers in the integer registers as the rest does
   (`softfp`), so the two may call each other and OpenGL. B's SDK refuses every option of that kind in a program with
@@ -765,6 +765,7 @@ spaces, 120 columns. Names: types `PascalCase`, functions and variables `camelCa
   `abort()` writes no message box, and the system's error boxes are off, so the program ends with the assert's text
   on stderr. A new program made with `add_executable` gets it by calling `reborn_compile_options` as the others do.
 - **A `std::array` field in a packed record** at an odd place: symbian-platform's Clang refuses it (`-Wunaligned-access`); a plain C array of the same type is accepted.
+- **A program built by B with a TRAP does not start on the E7, the X7, the N8 and the E6**: `player.md` "The sound", its trap.
 - **A block above about 4 MB on Symbian B** (not in the player, whose `Heap.cpp` replaces the runtime's `new` and
   `delete` by the linker's `--wrap`): symbian-platform's runtime gives `new` from mimalloc, which in EKA2L1
   ends the thread with `KErrNoMemory` (exit -4, no report) for a block of 6 MB or more, `std::nothrow` too, though

@@ -98,6 +98,26 @@ struct Phone
     uint32_t clockSetAt = 0;              // the day's time an hour later from then; 0: never
     std::vector<int64_t> sceneTimes;      // of each scene, at its first page
     std::string sceneError;
+    // The sound's stream (off: the phone has none): what was put, played by the clock, and the times it ran dry.
+    bool sounds = false;
+    bool soundOpen = false;
+    uint32_t soundRate = 0;
+    uint32_t soundsOpened = 0;
+    std::vector<int16_t> samples;
+    size_t soundPlayed = 0;
+    uint32_t soundSince = 0; // the clock when soundPlayed was right
+    unsigned soundGaps = 0;
+    std::vector<std::pair<uint32_t, int>> volumeKeys; // by the ms since the start: 1 up, -1 down
+    size_t volumeGiven = 0;
+
+    void playSound()
+    {
+        const size_t due = static_cast<size_t>(now - soundSince) * soundRate / 1000;
+        const size_t waiting = samples.size() - soundPlayed;
+        soundGaps += due > waiting && waiting > 0 ? 1 : 0;
+        soundPlayed += std::min(due, waiting);
+        soundSince = now;
+    }
 
     static Phone& of(void* context)
     {
@@ -284,6 +304,42 @@ struct Phone
         };
         screen.sceneReady = [](void* c) { return of(c).scene != nullptr; };
         screen.sceneEnd = [](void* c, void*) { of(c).scene.reset(); };
+        if (sounds)
+        {
+            screen.soundOpen = [](void* c, unsigned rate)
+            {
+                Phone& p = of(c);
+                p.soundOpen = true;
+                p.soundRate = rate;
+                p.soundSince = p.now;
+                ++p.soundsOpened;
+                return true;
+            };
+            screen.soundClose = [](void* c) { of(c).soundOpen = false; };
+            screen.soundPut = [](void* c, const short* samples, unsigned count)
+            {
+                of(c).playSound();
+                of(c).samples.insert(of(c).samples.end(), samples, samples + count);
+            };
+            screen.soundQueued = [](void* c)
+            {
+                of(c).playSound();
+                return static_cast<unsigned>(of(c).samples.size() - of(c).soundPlayed);
+            };
+            screen.soundClear = [](void* c) { of(c).soundPlayed = of(c).samples.size(); };
+            screen.soundGaps = [](void* c) { return of(c).soundGaps; };
+            screen.soundSteps = [](void* c)
+            {
+                Phone& p = of(c);
+                int steps = 0;
+                for (; p.volumeGiven < p.volumeKeys.size() && p.volumeKeys[p.volumeGiven].first + 1000 <= p.now;
+                     ++p.volumeGiven)
+                {
+                    steps += p.volumeKeys[p.volumeGiven].second;
+                }
+                return steps;
+            };
+        }
         if (modern)
         {
             screen.flight = [](void* c, void* flight)

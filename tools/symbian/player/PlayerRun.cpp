@@ -9,6 +9,7 @@
 #include "ModernFlight.h"
 #include "PlayerControls.h"
 #include "PlayerFlight.h"
+#include "PlayerSound.h"
 #include "TouchLayer.h"
 #include "render/classic/FlightPictures.h"
 #include "render/classic/ScreenPicture.h"
@@ -21,6 +22,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <new>
+#include <optional>
 #include <span>
 #include <string_view>
 
@@ -45,6 +47,9 @@ struct PlayerWords
     bool hold = false;        // --hold <step>
     uint32_t holdStep = 0;
     bool modern = true; // --renderer classic: not
+    // --sound off|original|modern and --sound-volume <percent>, over the settings'
+    std::optional<data::SoundSetting> sound;
+    std::optional<uint32_t> volume;
 };
 
 bool readNumber(std::string_view text, uint32_t& value)
@@ -519,6 +524,26 @@ Ending playFlight(bridge::Io& io, Screen& screen, const char* text, unsigned len
         }
         words.modern = value == "modern";
     }
+    if (line.take("--sound", value))
+    {
+        data::SoundSetting style{};
+        if (!data::soundSettingOf(value, style))
+        {
+            log(io, "--sound takes off, original or modern");
+            return Ending::Failed;
+        }
+        words.sound = style;
+    }
+    if (line.take("--sound-volume", value))
+    {
+        uint32_t percent = 0;
+        if (!readNumber(value, percent) || percent > 100)
+        {
+            log(io, "--sound-volume takes 0 to 100");
+            return Ending::Failed;
+        }
+        words.volume = percent;
+    }
     // A mission without a script is flown by hand; a track, a scripted flight and the steps' pacing are only shown.
     asked.flown = line.has("--mission") && !line.has("--controls-from") && !line.has("--keys") &&
                   !line.has("--joystick") && !words.stepsPacing;
@@ -678,11 +703,38 @@ Ending run(Io& io, Screen& screen, const Asked& asked)
         run.finish();
         return Ending::Failed;
     }
+    data::ProgramSettings own;
+    if (asked.order == nullptr)
+    {
+        own = modernSettings(io, screen);
+        own.sound = words.sound ? *words.sound : words.stepsPacing ? data::SoundSetting::Off : own.sound;
+        own.soundVolume = words.volume ? *words.volume : own.soundVolume;
+    }
+    // The sound's thread and memory go before the flight's memory does, however it ends.
+    struct Heard
+    {
+        PlayerSound* sound = nullptr;
+        ~Heard()
+        {
+            if (sound != nullptr)
+            {
+                sound->~PlayerSound();
+            }
+        }
+    } heard;
+    if (const data::ProgramSettings* const settings = asked.order != nullptr ? asked.order->sound : &own;
+        settings != nullptr)
+    {
+        if (const std::span<uint8_t> memory = host.memory(sizeof(PlayerSound)); !memory.empty())
+        {
+            heard.sound = new (memory.data()) PlayerSound(io, screen);
+            heard.sound->start(*settings, files, run.world());
+        }
+    }
     ModernFlight* drawing = nullptr;
     if (modern)
     {
-        const data::ProgramSettings settings =
-            asked.order != nullptr ? *asked.order->modern : modernSettings(io, screen);
+        const data::ProgramSettings& settings = asked.order != nullptr ? *asked.order->modern : own;
         const std::span<uint8_t> memory = host.memory(sizeof(ModernFlight));
         if (memory.empty())
         {
@@ -757,6 +809,10 @@ Ending run(Io& io, Screen& screen, const Asked& asked)
             clock.setLevel(0);
             flying = run.windowFrame(player.now());
             wait = modern ? 0 : clock.present(player.now());
+        }
+        if (heard.sound != nullptr)
+        {
+            heard.sound->frame(run.world());
         }
         if (touched)
         {
@@ -877,6 +933,14 @@ Ending run(Io& io, Screen& screen, const Asked& asked)
         if (wait > 0)
         {
             screen.sleep(screen.context, wait);
+        }
+    }
+    if (heard.sound != nullptr)
+    {
+        heard.sound->end();
+        if (asked.news != nullptr)
+        {
+            asked.news->soundVolume = heard.sound->volumeSet();
         }
     }
     logPace(io, "player.played=", player.now() - measuredFrom, run.stepsDone() - stepsBefore, player.shown());

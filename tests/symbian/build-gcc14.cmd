@@ -97,7 +97,7 @@ for %%f in (tests\unit\TestRunner tests\unit\BuildTests tests\unit\core\X86Tests
 set LIST=%WORK%\headless.rsp
 call :compile headless\HeadlessRun || exit /b 1
 set LIST=%WORK%\player.rsp
-for %%f in (player\PlayerRun player\PlayerMenu player\ModelBook player\PagePainter player\LiveScene player\ModernFlight player\PlayerControls player\PlayerKeys player\HandScript player\TouchLayer src\app\VirtualJoystick) do (
+for %%f in (player\PlayerRun player\PlayerMenu player\ModelBook player\PagePainter player\LiveScene player\ModernFlight player\PlayerControls player\PlayerSound player\PlayerKeys player\HandScript player\TouchLayer src\app\VirtualJoystick) do (
     call :compile %%f || exit /b 1
 )
 set LIST=%WORK%\shared.rsp
@@ -114,6 +114,10 @@ if not "%errorlevel%"=="0" (echo compiling the player's Symbian part failed & ex
 if not "%errorlevel%"=="0" (echo compiling the player's picture by the graphics chip failed & exit /b 1)
 %CXX% -fexceptions -D__SUPPORT_CPP_EXCEPTIONS__ %PREINC% %SYSINC% -c "%WORK%\player\GlFunctions.cpp" -o "%WORK%\obj\GlFunctions.o"
 if not "%errorlevel%"=="0" (echo compiling the player's OpenGL functions failed & exit /b 1)
+%CXX% -fexceptions -D__SUPPORT_CPP_EXCEPTIONS__ %PREINC% %SYSINC% -c "%WORK%\player\SoundStream.cpp" -o "%WORK%\obj\SoundStream.o"
+if not "%errorlevel%"=="0" (echo compiling the player's sound failed & exit /b 1)
+%CXX% -fexceptions -D__SUPPORT_CPP_EXCEPTIONS__ %PREINC% %SYSINC% -c "%WORK%\player\SoundSpeaker.cpp" -o "%WORK%\obj\SoundSpeaker.o"
+if not "%errorlevel%"=="0" (echo compiling the player's sound's thread failed & exit /b 1)
 %CXX% -fexceptions -D__SUPPORT_CPP_EXCEPTIONS__ %PREINC% %SYSINC% -c "%WORK%\shared\SymbianIo.cpp" -o "%WORK%\obj\SymbianIo.o"
 if not "%errorlevel%"=="0" (echo compiling the shared Symbian part failed & exit /b 1)
 %CXX% -fexceptions -D__SUPPORT_CPP_EXCEPTIONS__ %PREINC% %SYSINC% -c "%WORK%\shared\AppWindow.cpp" -o "%WORK%\obj\AppWindow.o"
@@ -127,8 +131,8 @@ call :program reborn_unit_gcc14 0xE527000A "Reborn unit tests %TAG%" "%WORK%\obj
 set PORTOBJ="@%WORK%\lib.rsp" "@%WORK%\shared.rsp" "@%WORK%\headless.rsp" "%WORK%\obj\SymbianIo.o"
 set MORELIBS=%E%/release/armv5/lib/hal.dso
 call :program reborn_headless_gcc14 0xE527000C "Reborn headless %TAG%" "%WORK%\obj\HeadlessSymbian.o" || exit /b 1
-set PORTOBJ="@%WORK%\lib.rsp" "@%WORK%\shared.rsp" "@%WORK%\player.rsp" "@%WORK%\gl.rsp" "%WORK%\obj\ScreenGl.o" "%WORK%\obj\GlFunctions.o" "%WORK%\obj\SymbianIo.o" "%WORK%\obj\AppWindow.o"
-set MORELIBS=%E%/release/armv5/lib/hal.dso %E%/release/armv5/lib/ws32.dso %E%/release/armv5/lib/fbscli.dso %E%/release/armv5/lib/apgrfx.dso %E%/release/armv5/lib/libegl.dso %E%/release/armv5/lib/libglesv2.dso
+set PORTOBJ="@%WORK%\lib.rsp" "@%WORK%\shared.rsp" "@%WORK%\player.rsp" "@%WORK%\gl.rsp" "%WORK%\obj\ScreenGl.o" "%WORK%\obj\GlFunctions.o" "%WORK%\obj\SoundStream.o" "%WORK%\obj\SoundSpeaker.o" "%WORK%\obj\SymbianIo.o" "%WORK%\obj\AppWindow.o"
+set MORELIBS=%E%/release/armv5/lib/hal.dso %E%/release/armv5/lib/ws32.dso %E%/release/armv5/lib/fbscli.dso %E%/release/armv5/lib/apgrfx.dso %E%/release/armv5/lib/libegl.dso %E%/release/armv5/lib/libglesv2.dso %E%/release/armv5/lib/mediaclientaudiostream.dso %E%/release/armv5/lib/remconcoreapi.dso %E%/release/armv5/lib/remconinterfacebase.dso
 call :program reborn_player_gcc14 0xE527000E "Reborn player %TAG%" "%WORK%\obj\PlayerSymbian.o" || exit /b 1
 exit /b 0
 
@@ -138,10 +142,11 @@ rem file (forward slashes: GCC reads a backslash there as an escape).
 set FILE=%1
 set OBJ=%WORK%\obj\%FILE:\=_%.o
 rem What only the picture is made of counts by the processor's floating-point unit (cmake\RebornLibraries.cmake,
-rem PICTURE_FLOATS: src\scene and src\render\modern).
+rem PICTURE_FLOATS: src\scene, src\render\modern and src\audio).
 set FLOATS=
 if "%FILE:~0,10%"=="src\scene\" set FLOATS=-mfpu=vfpv2 -mfloat-abi=softfp
 if "%FILE:~0,18%"=="src\render\modern\" set FLOATS=-mfpu=vfpv2 -mfloat-abi=softfp
+if "%FILE:~0,10%"=="src\audio\" set FLOATS=-mfpu=vfpv2 -mfloat-abi=softfp
 %PORTABLE% %FLOATS% -c "%WORK%\%FILE%.cpp" -o "%OBJ%"
 if not "%errorlevel%"=="0" (echo compiling %FILE% failed & exit /b 1)
 set OBJF=%OBJ:\=/%

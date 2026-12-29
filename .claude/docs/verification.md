@@ -1648,6 +1648,10 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
   on each. The 701 is as quick as the 808. The E6 on its whole display (640 x 480, the third more pixels; both tables above
   are with 640 x 360 in its middle): `T_FTOFF.MIS` with the touch controls 31.1 to 32.1, by keys 28.5 to 32.3.
 
+  **With the sound** (B's build, 2026-12-29, `AIR1.TRK`, 20 s): the flight's thread's work a picture on the E7 12.9 to 13.5 ms
+  without it, 15.4 to 16.3 in the modern style, 14.3 to 15.1 in the original's; the pictures a second the same, 30.6 to 32.3
+  (without it 30.9 to 32.5). `T_FREEF.MIS`, 20 s, on the six phones: two to four gaps in all, one stream opened, no error.
+
   The menu's live scene on the E7 and the X7: 45 pictures in 3.7 s once all is made, 82 ms from one to the next, 20 ms of orders each, the
   longest 21; the first 80, while it is made, 8.4 to 9.1 s, the longest 380 ms. Six flights one after another on the E7, five on the X7.
 

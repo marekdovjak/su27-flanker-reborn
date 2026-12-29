@@ -47,6 +47,8 @@ public:
     {
         return settings_;
     }
+    // The sound's volume, %, as a flight left it (the phone's keys): changed as on its page.
+    void setSoundVolume(uint32_t percent);
     // The settings changed since the last call, by their names in the file; good until the next build.
     std::span<const std::string_view> takeChanged();
 

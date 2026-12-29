@@ -17,6 +17,7 @@
 #include "AppWindow.h"
 #include "PlayerBridge.h"
 #include "ScreenGl.h"
+#include "SoundStream.h"
 #include "SymbianIo.h"
 
 #include <e32base.h>
@@ -145,6 +146,7 @@ struct Flight
     TBool timerMade = EFalse;
     RBuf8 handText; // the checks' script and its reader (PlayerBridge.h); none without the file
     TAny* hand = nullptr;
+    reborn::player::SoundStream sound;
 };
 
 // A wait of the flight's thread through its own timer (User::After waited a minute and more now and then in EKA2L1).
@@ -661,17 +663,97 @@ TBool FirstTrack(Flight& flight, RBuf8& line)
     return first.Length() > 0 && line.Create(first) == KErrNone;
 }
 
+// --- a flight's sound (SoundStream.h)
+
+bool ScreenSoundOpen(void* context, unsigned rate)
+{
+    Flight& flight = *static_cast<Flight*>(context);
+    const TInt error = flight.sound.Open(static_cast<TInt>(rate));
+    if (error != KErrNone)
+    {
+        TBuf8<48> line;
+        line.Format(_L8("player.sound_error=%d"), error);
+        LogLine(flight.io, line);
+    }
+    return error == KErrNone;
+}
+
+void ScreenSoundClose(void* context)
+{
+    Flight& flight = *static_cast<Flight*>(context);
+    if (!flight.sound.IsOpen())
+    {
+        return;
+    }
+    TBuf8<160> line;
+    line.Format(_L8("player.sound_end=opened %d times, %d samples, %d gaps, the last error %d, the volume keys' %d"),
+                flight.sound.Opened(), flight.sound.Given(), flight.sound.Gaps(), flight.sound.Error(),
+                flight.sound.KeysError());
+    const TInt ended = flight.sound.Close();
+    if (ended != KErrNone)
+    {
+        line.AppendFormat(_L8(", its thread ended by itself %d"), ended);
+    }
+    LogLine(flight.io, line);
+}
+
+void ScreenSoundPut(void* context, const short* samples, unsigned count)
+{
+    static_cast<Flight*>(context)->sound.Put(samples, static_cast<TInt>(count));
+}
+
+unsigned ScreenSoundQueued(void* context)
+{
+    return static_cast<unsigned>(static_cast<Flight*>(context)->sound.Queued());
+}
+
+void ScreenSoundClear(void* context)
+{
+    static_cast<Flight*>(context)->sound.Clear();
+}
+
+unsigned ScreenSoundGaps(void* context)
+{
+    return static_cast<unsigned>(static_cast<Flight*>(context)->sound.Gaps());
+}
+
+int ScreenSoundSteps(void* context)
+{
+    return static_cast<Flight*>(context)->sound.Steps();
+}
+
 TInt PlayFlights(Flight& flight)
 {
     Shared& shared = *flight.shared;
     reborn::bridge::Io& io = flight.bridge;
-    reborn::player::Screen screen{
-        &flight,           &ScreenShow,       &ScreenStopping,    &ScreenMilliseconds,
-        &ScreenSleep,      &ScreenHands,      &ScreenInput,       reinterpret_cast<unsigned*>(shared.layer),
-        &ScreenLock,       &ScreenUnlock,     &ScreenPage,        &ScreenKeep,
-        &ScreenFlightOver, kUserFolder,       HasLetters(flight), &ScreenDayMs,
-        &ScreenSceneBegin, &ScreenSceneReady, &ScreenSceneEnd,    &ScreenFlight,
-        &ScreenFlightDrawn};
+    reborn::player::Screen screen{&flight,
+                                  &ScreenShow,
+                                  &ScreenStopping,
+                                  &ScreenMilliseconds,
+                                  &ScreenSleep,
+                                  &ScreenHands,
+                                  &ScreenInput,
+                                  reinterpret_cast<unsigned*>(shared.layer),
+                                  &ScreenLock,
+                                  &ScreenUnlock,
+                                  &ScreenPage,
+                                  &ScreenKeep,
+                                  &ScreenFlightOver,
+                                  kUserFolder,
+                                  HasLetters(flight),
+                                  &ScreenDayMs,
+                                  &ScreenSceneBegin,
+                                  &ScreenSceneReady,
+                                  &ScreenSceneEnd,
+                                  &ScreenFlight,
+                                  &ScreenFlightDrawn,
+                                  &ScreenSoundOpen,
+                                  &ScreenSoundClose,
+                                  &ScreenSoundPut,
+                                  &ScreenSoundQueued,
+                                  &ScreenSoundClear,
+                                  &ScreenSoundGaps,
+                                  &ScreenSoundSteps};
     RBuf8 line;
     const TBool named = !MenuOrdered() && PlayerLine(flight, line);
     const TBool asked = named && line.Left(KMenuWord().Length()) == KMenuWord;

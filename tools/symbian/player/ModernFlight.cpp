@@ -64,6 +64,10 @@ data::ProgramSettings phoneSettings()
     settings.detailFade = false;
     // The original's pictures alone, at most 32 a second, none made between them (Marek, 2026-12-29).
     settings.smooth = data::SmoothSetting::Off;
+    // The pictures come farther apart than on the other platforms and the samples are made after each; between two of
+    // the game's own samples a line is as good as a curve at twice their rate.
+    settings.soundLatency = 100;
+    settings.soundInterpolation = data::SoundInterpolation::Linear;
     return settings;
 }
 
