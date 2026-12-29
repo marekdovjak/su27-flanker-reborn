@@ -141,13 +141,10 @@ None.
 | 2026-12-29 | **The phone's volume keys** (Marek): "este by to mohlo reagovat na volume tlacitka": they change the flight's volume on Symbian, and it stays for the next flight. |
 | 2026-12-29 | **The E6's whole display** (made without Marek): the menu and the modern picture on all its 480 rows, not 360 in the middle: its display is the smallest, and the original's picture is 4:3. |
 | 2026-12-29 | **The next work on Symbian** (Marek): larger letters in the menu, the keyboard on the E7 and the E6, the sound, the outside view turned smoothly by the fingers with the pinch; the game tried on the N8, the E6 and the 701 too. |
-<<<<<<< HEAD
 | 2026-12-29 | **The order of the next work** (Marek): Android, then the release with its package; meanwhile he tries by hand what waits for him; then the sea and the relief, the joystick's modern devices, the box in the editor, Android's Visual Studio solution (`roadmap-plan.md` "Now"). |
 | 2026-12-29 | **The hills before the sea, and only by his yes** (Marek): the relief (E1) goes first, since he is more likely to like it; nothing of it comes into `main` until he has seen how it looks and agreed. |
 | 2026-12-29 | **The hills in three strengths, chosen on the page GRAPHICS** (Marek, after the pictures of the trial on `modern/relief`): the soft, the medium and the strong one all go into the game, with today's picture beside them; the default, soft or medium, he picks after trying them in flight. Until then nothing of it is in `main`. |
-=======
 | 2026-12-29 | **Android's package for Marek's tablet alone for now** (Marek): not given to others and in no shop, so it stays signed by the tests' key and no key for a release is made. That key comes before the first package for others (`build.md` "The key of Android's package"). |
->>>>>>> android/finish
 
 ## Waiting for Marek
 
