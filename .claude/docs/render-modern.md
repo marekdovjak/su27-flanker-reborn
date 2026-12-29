@@ -313,8 +313,8 @@ only about a sixth of their corners lie on a corner of another piece. Four setti
   toward the sun and what is brighter than flat ground held back, so that the relief reads in the shade too. The hills are
   up to about 6 % lighter by it.
 - **What it costs**: a pixel of a hill two texture reads and the light; more bytes for a corner, since a shade between
-  two is no whole number ("The corners packed"). Its speed is not measured yet (`verification.md` "Performance"), so
-  the levels of the graphics leave it alone.
+  two is no whole number ("The corners packed"). On this PC's integrated chip little (`verification.md`
+  "Performance", the hills' relief); no phone or tablet is measured, so the levels of the graphics leave it alone.
 - Between off and another setting every region is made anew; between the others only the programs. Without its
   programs (a driver that refuses them) it is off and the log says so. The renderer's own default is off: Symbian's
   picture, the editor's map (`render-map.md`) and the radar's screen have none of it, but for the joined
