@@ -1584,8 +1584,23 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
   the counts say something of a phone. `T_FTOFF.MIS` flown for a minute: 1956 pictures (32 a second), 16.0 steps a
   second; a picture's orders 3.5 to 8.9 ms on average (the objects 0.4 to 5.7 of them, the ground about 0.5, the 2D 0.2
   to 0.8, the controls 0.7 to 2.2), 58 to 138 draws. The most draws found: 215 in `PINPOINT.TRK`'s cockpit with the camera's
-  picture on the radar's screen, 164 to 261 with the head turned to the mirrors. The 808's driver takes about 0.1 ms a
-  draw (`player.md` "The live background"), so by estimate 6 to 14 ms of a picture's 31 there, 16 to 26 with the mirrors.
+  picture on the radar's screen, 164 to 261 with the head turned to the mirrors.
+
+  **On the 808**, measured the same day (B's build, 45 to 50 s of each; the phone was locked, where the display holds every
+  second picture back for some 500 ms, so a trial build drew each picture into a texture and did not show it: what the
+  program and the chip can do, not yet what the lit screen shows):
+
+  | Flight | Pictures a second, by 5 s | The orders, a picture | The chip after them |
+  |---|---|---|---|
+  | `AIR1.TRK`, the cockpit by day | 31 to 32 | 15 ms (the longest 25) | 25 ms |
+  | `T_FTOFF.MIS`, on the runway, the touch controls | 32 | 16 (31) | 27 |
+  | the same, the head turned to the mirrors | 31 to 32 | 21 (32) | 39 |
+  | `PINPOINT.TRK`, by night, the camera's picture on the radar's screen at the end | 32, the last 10 s 30 | 25 (49) | 29 |
+
+  The chip works while the processor makes the next picture, so its time is not added to the orders'; it is counted from
+  the orders' end to the end of all it had, at one picture of many. 32 is the pacing's most. Before the ground's cells, the
+  pictures drawn apart first, the kept answers and the one blending (`player.md` "What the 808's driver wants") a picture took
+  53 to 57 ms one after another, and the night fell to 16 a second.
 - **M6a, measured** 2026-12-22 on the 808 (the E7 did not answer that night: to be measured, then M6a's gate's "the
   worst step on the E7" decided) by the headless program's `--time` (`run-flights.sh`), builds A and B. The reference
   flights to their gate steps (one run each; the slowest step, the average, in ms):

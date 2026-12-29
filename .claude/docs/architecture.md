@@ -557,7 +557,10 @@ breakpoints, from the console; Carbide is not needed.
   mipmaps (`glGenerateMipmap` does nothing); `glGetIntegerv` does not know `GL_RENDERBUFFER_BINDING` and `GL_SAMPLES`
   (answered in `tools/symbian/player/GlFunctions.cpp`); a framebuffer with the stencil in a renderbuffer apart is called
   complete and then nothing is drawn into it (`run.log`: "Framebuffer not complete! Reason 36061", then errors 1286); a
-  renderbuffer keeps the storage it was given first, so its depth, given anew, tests nothing.
+  renderbuffer keeps the storage it was given first, so its depth, given anew, tests nothing; once a framebuffer with a
+  stencil has been deleted, a later one made without a stencil ends the emulator itself ("Segmentation fault", read in its
+  crash dump: a missing stencil's address taken). So a flight that showed the radar screen's camera picture
+  (`PINPOINT.TRK`) and then another flight ends it (2026-12-29): one such flight a run there, several on a phone.
 - **Its OpenGL is drawn by the PC's processor** (`run-in-emulator.sh`; `REBORN_EMU_GL=card`: by the card): with the card busy
   its first picture took 25 s and more. **A run whose log stops**, or an installation that never ends, is often the
   window system of WSL and not the program: Weston died (`/mnt/wslg/stderr.log`: "terminated with signal 11"), above all

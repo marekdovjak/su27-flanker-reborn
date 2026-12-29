@@ -13,7 +13,10 @@ _Last updated: 2026-12-29_
   modern ones (`player.md` "The modern look", "Checking it"). The map's page stays classic flat's picture, as everywhere.
 - 3 to 5 (2026-12-29): the controls, the menu's flights, the phones' own page GRAPHICS, a picture's times in the log; the
   modern look is the default, `--renderer classic` in `player.txt` the other.
-- Open: 6, the phones: how many pictures a second, whether their drivers take every program.
+- 6 on the 808 (2026-12-29): every program drawn, no stop; 30 to 32 pictures a second by a trial build that does not wait
+  for the display (`verification.md` "Performance", `player.md` "What the 808's driver wants"). The phone was locked, so
+  what its lit screen shows is not measured.
+- Open: the 808 unlocked (the pictures a second, a flight by fingers); 6 on the E7 (its keyboard too) and the X7.
 
 ## What holds for all steps
 
@@ -24,8 +27,7 @@ _Last updated: 2026-12-29_
 - **Symbian never bends the engine**: an option with the old behaviour as its default is fine; every other platform's
   picture stays the same to the pixel (`reborn_gl_tests`, the pictures of `reborn`, before and after).
 - **The simulation is not touched**: the traces stay the same.
-- **Only EKA2L1** until the cause of the chip's hang on the real phones is known (`symbian-menu-plan.md`'s session looks
-  for it); its times are not the phones'.
+- **EKA2L1's times are not the phones'**, and a build goes to a phone only after it has run there.
 - **All GL in the window's thread** (its context is current there), the simulation in the flight's thread.
 
 ## The design
@@ -42,26 +44,27 @@ _Last updated: 2026-12-29_
   smooths them large is never used there. A program without it, made for all; the large one only when a picture is
   drawn larger than its own size.
 
-## The programs a phone's driver has not seen
+## The programs a phone's driver has seen
 
-The 808's chip stops for good at one thing found so far: the ground's vertex shader reading the fourth number of
+The 808's chip stops for good at one thing found: the ground's vertex shader reading the fourth number of
 `normalStyle` beside its other attributes (`player.md` "The live background"; taken out in 7aba343, which this branch has).
-Reads of a uniform array by a number the shader works out are not it: the menu's scene draws there with them. Read
-through on 2026-12-29, the shaders as Symbian builds them (`REBORN_SMOOTH_ALONE`):
+Reads of a uniform array by a number the shader works out are not it: the menu's scene draws there with them. The
+shaders as Symbian builds them (`REBORN_SMOOTH_ALONE`), all drawn on the 808 on 2026-12-29; the E7 and the X7 have drawn
+the menu's alone:
 
 | Program (its attributes) | A uniform array read by a worked-out number | Fourth numbers of attributes | Drawn on the 808 |
 |---|---|---|---|
-| the ground (`place normalStyle colours centre corner`) | `farStyles`, `shades`, `patternShare` | `place`, `centre` | in the menu's scene |
-| the models (`position normal plane colours extra`) | `entries`, `shares` | `plane`, `colours` | in the menu's scene |
-| the gathered objects (`position shades`) | none | none | in the menu's scene |
-| the sky's bands (`position colour colour2 rows`) | none | `rows` | in the menu's scene |
-| the stars (`direction kind`), the lamps and the marks (`position info`), the smoke (`position info across`) | none (the smoke's `patterns` are the flat look's alone) | none | not yet known |
-| the sun and the mirrors (`position texel`) | none | none | no |
-| the overlay: lines (`position local extent`), glyphs (`position texel`), the atlas's (`position`), the cockpit's pictures plain and made smaller (`position spot`), the pictures kept (`position texel`) | none | none | no |
-| the touch controls (`position place edge fill line`) | none | `place`, `fill`, `line`, handed on whole | no |
+| the ground (`place normalStyle colours centre corner`) | `farStyles`, `shades`, `patternShare` | `place`, `centre` | yes |
+| the models (`position normal plane colours extra`) | `entries`, `shares` | `plane`, `colours` | yes |
+| the gathered objects (`position shades`) | none | none | yes |
+| the sky's bands (`position colour colour2 rows`) | none | `rows` | yes |
+| the stars (`direction kind`), the lamps and the marks (`position info`), the smoke (`position info across`) | none (the smoke's `patterns` are the flat look's alone) | none | yes |
+| the sun and the mirrors (`position texel`) | none | none | yes |
+| the overlay: lines (`position local extent`), glyphs (`position texel`), the atlas's (`position`), the cockpit's pictures plain and made smaller (`position spot`), the pictures kept (`position texel`) | none | none | yes |
+| the touch controls (`position place edge fill line`) | none | `place`, `fill`, `line`, handed on whole | yes |
 
-So no shader of the flight needs a change for what is known. Why the driver stops is not known, so each program is
-first drawn on the phone with `User\first-draws.txt` on the card (`player.md` "The first draws").
+Why the driver stops is not known, so on another phone each program is first drawn with `User\first-draws.txt` on the card
+(`player.md` "The first draws").
 
 ## Steps
 
@@ -75,8 +78,8 @@ first drawn on the phone with `User\first-draws.txt` on the card (`player.md` "T
 4. **The phones' own settings**: the render scale, the reach, the detail; no smoothing of edges (Marek). The time of a
    picture in its parts in the log, on the processor and on the chip. The aim: 30 pictures a second.
 5. **The modern look by default**, classic flat by a word of `player.txt`. *Check*: both compilers, the whole suite.
-6. **On the phones** when their hang is solved: the 808 first (its driver is the strictest), then the E7 and the X7.
-   *Check*: first with `User\first-draws.txt` on the card ("The programs a phone's driver has not seen"): a recording by
+6. **On the phones**: the 808 (its driver is the strictest; done but for the lit screen), then the E7 and the X7.
+   *Check*: first with `User\first-draws.txt` on the card ("The programs a phone's driver has seen"): a recording by
    day, one by night, a mission; then without it a recording, a mission; in the log `player.orders=`, `player.chip=`, `player.picture=` and
    the pictures a second in `player.played=`; the head turned to the mirrors (the most draws); a flight after a flight.
-   Short of 30 a second: the mirrors off, a shorter reach, then the draws of the 2D.
+   Short of 30 a second: a shorter reach, the detail, then the mirrors.

@@ -289,7 +289,10 @@ What draws what, on every phone:
   turned as a menu's page; `render-scale` makes the world inside it smaller, the cockpit and the controls stay sharp.
 - **For a small chip**: the shaders of the smooth look alone (`ModernRenderer::Parts::Smooth`), the overlay's small
   settings (`render-modern.md` "On a small graphics chip": neighbours in one draw, the smoothing apart), the
-  small draws gathered, the models built as they are first seen.
+  small draws gathered, the models built as they are first seen, the ground in cells, whatever has a picture of its own
+  drawn before the frame, the mirrors in turn (one a picture), the camera's picture on the radar's screen every second
+  step (`render-modern.md` "The objects gathered", "The ground in cells", "Before the picture itself"). Why each:
+  "What the 808's driver wants".
 - **The settings** (`phoneSettings`, then `User\reborn.ini`; the menu's page GRAPHICS): the reach of the ground and of the
   objects, the detail, the world's sharpness, the night's lights, the soft detail. The edges are never smoothed (Marek,
   2026-12-28), and the page has no choice for it.
@@ -307,6 +310,27 @@ What draws what, on every phone:
   after it is given back). `player.error=the flight cannot be drawn:` and why: the flight ends, for the processor never takes
   over by itself.
 
+### What the 808's driver wants
+
+**Measured** on the 808 (2026-12-29); what `GlFunctions.cpp`, `ScreenGl.cpp` and `ModernFlight.cpp` do for it. Each is the
+driver's, so the same may hold for the E7 and the X7 (not measured).
+
+- **No question to the driver in a picture.** Asked what is bound or whether it blends, it waits until the chip has drawn all
+  it was given, 8 to 10 ms a question. `GlFunctions.cpp` remembers the bound framebuffer and renderbuffer and the blending
+  and answers for it; what is deleted is forgotten there.
+- **At most four forms of a program.** The driver keeps four compiled forms of each (by the blending, by triangles, lines or
+  points, by the target) and compiles a fifth anew at every use, about 45 ms each time. So the view and the radar's screen
+  share one blending.
+- **No array left on.** An array that is on is read for as many corners as are drawn, also when the program has no attribute
+  there. `ScreenGl`'s own rectangles come from the stack, so their two arrays are on only while they are drawn
+  (`Strip`): left on, the next flight's glyphs read past the stack's end and the program ends (KERN-EXEC 3).
+- **Few draws**: about 0.1 ms each, however small.
+- **Few corners, few changes of the target**: the chip draws in tiles; a corner thrown away costs as one that shows, and a
+  target changed in the middle of a frame puts the frame away and takes it back.
+- **The pixels cost little.** The chip's memory is not the limit: a flight holds 62 of its 134 MB.
+- **Without the focus** (the phone locked) every second `eglSwapBuffers` waits some 400 to 600 ms: about 2.5 pictures a
+  second whatever is drawn. How many pictures a second a phone shows can be measured only unlocked.
+
 ### The first draws
 
 For a phone whose graphics driver may stop at a program that every other one takes ("The live background", the trap). With
@@ -316,7 +340,9 @@ corners alone, waited for, then the whole. The last line so names the program th
 attributes. The menu's scene and every flight add their own lines at the file's end; without the file nothing is written and nothing
 drawn twice.
 **Verified** 2026-12-29 in EKA2L1 with both builds: the flight's 17 programs named, 10 drawn in a mission from the runway
-by day, 11 in a recording by night.
+by day, 11 in a recording by night. **Verified** the same day on the 808 (B): recordings by day and by night, an attack on
+the ground with smoke and fire, a mission from the runway with the mirrors and with the touch controls: every kind of
+program of the flight linked and drawn to its end, no stop.
 
 ## Checking it
 
@@ -335,8 +361,9 @@ screen and presses keys through the emulator's control socket):
 2. **The modern look's**: the same with `--renderer modern`, against the picture `reborn` makes of that step
    (`--pictures --renderer modern --size 640x360 --small-overlay`, the phones' settings): each channel within 2 but for a
    few pixels at the triangles' edges, where two drivers round apart (`REBORN_PLAYER_SHARE`). **Verified** 2026-12-29 with
-   B: of 230,400 pixels 0 to 233 differed in nine recordings and missions (the cockpit by day and by night, the outside
-   views, smoke and fire, the radar's screen with its camera, the mirrors), and 11 to 53 with the world at 60 per cent.
+   B: of 230,400 pixels 0 to 13 differed in recordings and missions by day (the cockpit, the outside view, an attack on the
+   ground, the mirrors), up to 258 by night (the stars and the lamps, points the two drivers draw apart), and 11 to 53 with
+   the world at 60 per cent.
 3. **The pace**: `AIR1.TRK --hold 480` in the modern look by the original's pacing; `player.played=` is reported, not required: how
    fast EKA2L1 runs depends on the PC (2026-12-28: 16.05 steps and 32 pictures a second); then the tap again.
 
@@ -363,8 +390,14 @@ tests and on the phones.
 **Verified** 2026-12-29 in EKA2L1: the flown mission's values the PC's at every step (the modern look's 979 steps, 810179
 values with B, 960 and 760800 with A; classic flat's 1015, 868115 with B), about 32 pictures a second. The finger goes by
 the clock: with a build beside it the emulator falls behind and the aircraft may be lost, or a press of `run-menu.sh`
-miss its page; then once more with nothing beside it. The modern look has not flown on a phone
-yet. Classic flat on the phones, 2026-12-26 on the E7: a
+miss its page; then once more with nothing beside it.
+
+**The modern look on the 808** (B, 2026-12-29, the phone locked): the menu with its live background, recordings by day and by
+night, a mission from the runway, the head turned to the mirrors by a script's keys, twelve flights one after another; its
+pace: `verification.md` "Performance". Not seen there: the lit screen, a flight by a person's fingers. Not flown on the E7
+and the X7.
+
+Classic flat on the phones, 2026-12-26 on the E7: a
 take-off flown by a person's fingers, 31 touches, two at once, 1531 steps at 15.9 a second and about 7 pictures a
 second, 613931 values the same as the PC's replay of its trace. At that rate it was slow and lagged to the hand; since 2026-12-28 it
 draws 32 pictures a second. Not tried by hand: the E7's keyboard, the gun on the phone, the 808.
