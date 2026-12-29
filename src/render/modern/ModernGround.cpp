@@ -33,7 +33,7 @@ constexpr const char* kAttributes[] = {"place", "normalStyle", "colours", "centr
 // part in `shades`, lit by the sun; the rest by their frame indices (looked up by the fragments). A vertex left out
 // goes beyond the far plane with its triangle.
 constexpr const char* kVertex =
-    "attribute vec4 place;\n" // metres from the chunk's centre (x, y up, z); the kind
+    "attribute vec4 place;\n" // metres from the chunk's centre (x, y up, z), or as `tiled` says; the kind
     // The normal; w, a polygon's style, is not read here: with it read too the graphics chip of a Nokia 808 stops for
     // good at the first draw (player.md "The live background"). What a style means for the drawing is in the kind.
     "attribute vec4 normalStyle;\n"
@@ -41,6 +41,7 @@ constexpr const char* kVertex =
     "attribute vec4 centre;\n"  // the tile's centre and level, or the mesh's centre and radius (metres)
     "attribute vec4 corner;\n"  // a dot's corner and side (the original's pixels)
     "uniform mat4 matrix;\n"
+    "uniform float tiled;\n" // 1: the places from `centre` in its level's steps (PackedCorners.h)
     "uniform vec3 offset;\n" // the chunk's centre from the camera (world units)
     "uniform vec4 reach;\n"  // the tiles' reach at levels 0, 2 and 4, the meshes' (metres)
     "uniform vec4 meshes;\n" // flat: near within the radius plus x and at most y; the far styles' step; 1: the far
@@ -82,7 +83,13 @@ constexpr const char* kVertex =
     "    lamp = vec3(0.0);\n"
     "    part = made;\n"
     "    float kind = place.w;\n"
-    "    vec3 rel = offset + place.xyz * 32.0;\n"
+    "    vec3 spot = place.xyz;\n"
+    "    if (tiled > 0.5)\n"
+    "    {\n"
+    "        float metres = kind > 2.5 ? 1.0 : (centre.w < 1.0 ? 4.0 : (centre.w < 3.0 ? 1.0 : 0.25));\n"
+    "        spot = centre.xyz + spot * metres;\n"
+    "    }\n"
+    "    vec3 rel = offset + spot * 32.0;\n"
     "    relative = rel / 32000.0;\n"
     "    bool keep = true;\n"
     "    vec3 look = colours.yzw;\n"
@@ -247,8 +254,8 @@ constexpr const char* kFragment = REBORN_FRAGMENT_PRECISION
     "#ifndef REBORN_SMOOTH_ALONE\n"
     "        if (target.y < 0.5)\n"
     "        {\n"
-    "            float column = mod(floor(gl_FragCoord.x), 4.0);\n"
-    "            float row = mod(target.x - 1.0 - floor(gl_FragCoord.y), 4.0);\n"
+    "            float column = floor(mod(floor(gl_FragCoord.x) + 0.5, 4.0));\n"
+    "            float row = floor(mod(target.x - 0.5 - floor(gl_FragCoord.y), 4.0));\n"
     "            float bits = floor(dot(rows, vec4(equal(vec4(row), vec4(0.0, 1.0, 2.0, 3.0)))) + 0.5);\n"
     "            c = mix(b, a, mod(floor((bits + 0.5) / exp2(column)), 2.0));\n"
     "        }\n"
@@ -406,6 +413,7 @@ bool ModernGround::create(const Functions& functions, char* log, size_t logSize,
     u_.made = at("made");
     u_.pixel = at("pixel");
     u_.under = at("under");
+    u_.tiled = at("tiled");
     u_.horizon = at("horizon");
     u_.target = at("target");
     u_.hazeColour = at("hazeColour");
@@ -725,12 +733,11 @@ void ModernGround::upload(Chunk& chunk)
             Part& made = chunk.parts[chunk.partCount++];
             made.mesh = range == 1;
             made.count = static_cast<int32_t>(3 * part.triangleCount);
-            f.genBuffers(1, &made.vertices);
-            f.bindBuffer(kArrayBuffer, made.vertices);
-            f.bufferData(kArrayBuffer, static_cast<GLsizeiptr>(part.vertexCount * sizeof(scene::GroundVertex)),
-                         scratch_->partData.data(), kStaticDraw);
             made.cells = cellsOf({scratch_->partData.data(), part.vertexCount},
                                  {scratch_->partIndices.data(), 3 * part.triangleCount}, made.mesh);
+            f.genBuffers(1, &made.vertices);
+            f.bindBuffer(kArrayBuffer, made.vertices);
+            made.layout = store({scratch_->partData.data(), part.vertexCount});
             if (made.cells != nullptr)
             {
                 first += part.triangleCount;
@@ -852,8 +859,7 @@ bool ModernGround::uploadContested(Chunk& chunk, std::span<const uint32_t> indic
     f.genBuffers(1, &made->vertices);
     f.genBuffers(1, &made->indices);
     f.bindBuffer(kArrayBuffer, made->vertices);
-    f.bufferData(kArrayBuffer, static_cast<GLsizeiptr>(part.vertexCount * sizeof(scene::GroundVertex)),
-                 scratch_->partData.data(), kStaticDraw);
+    made->layout = store({scratch_->partData.data(), part.vertexCount});
     chunk.contested = made;
     return true;
 }
@@ -1240,15 +1246,30 @@ void ModernGround::makeDots(const ModernCamera& camera, const scene::FrameSnapsh
     }
 }
 
-void ModernGround::attributes(GLuint buffer)
+PackedLayout ModernGround::store(std::span<scene::GroundVertex> corners)
 {
+    const PackedLayout layout = packs_ ? packedCorners(corners) : plainCorners();
+    const size_t bytes = packs_ ? packCorners(corners, layout) : corners.size_bytes();
+    gl_->bufferData(kArrayBuffer, static_cast<GLsizeiptr>(bytes), corners.data(), kStaticDraw);
+    return layout;
+}
+
+void ModernGround::attributes(GLuint buffer, const PackedLayout& layout)
+{
+    using Type = PackedVector::Type;
     const Functions& f = *gl_;
+    f.uniform1f(u_.tiled, layout.tiled ? 1.0f : 0.0f);
     f.bindBuffer(kArrayBuffer, buffer);
-    for (GLuint i = 0; i < 5; ++i)
+    for (GLuint i = 0; i < layout.vectors.size(); ++i)
     {
+        const PackedVector& vector = layout.vectors[i];
+        const GLenum type = vector.type == Type::Byte           ? kByte
+                            : vector.type == Type::UnsignedByte ? kUnsignedByte
+                            : vector.type == Type::Float        ? kFloat
+                                                                : kShort;
         f.enableVertexAttribArray(i);
-        f.vertexAttribPointer(i, 4, kFloat, kFalse, static_cast<GLsizei>(sizeof(scene::GroundVertex)),
-                              offsetPointer(i * 4 * sizeof(float)));
+        f.vertexAttribPointer(i, vector.count, type, vector.type == Type::Share ? kTrue : kFalse, layout.stride,
+                              offsetPointer(vector.offset));
     }
 }
 
@@ -1561,7 +1582,7 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
                     placed = true;
                     place(chunk);
                 }
-                attributes(part.vertices);
+                attributes(part.vertices, part.layout);
                 if (part.cells == nullptr)
                 {
                     f.bindBuffer(kElementArrayBuffer, part.indices);
@@ -1590,7 +1611,7 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
         f.uniform3f(u_.offset, offset.x, offset.y, offset.z);
         f.bindBuffer(kArrayBuffer, seaBuffer_);
         streamData(f, kArrayBuffer, static_cast<GLsizeiptr>(seaVertices_ * sizeof(scene::GroundVertex)), sea_.data());
-        attributes(seaBuffer_);
+        attributes(seaBuffer_, plainCorners());
         f.bindBuffer(kElementArrayBuffer, dotIndices_);
         f.drawElements(kTriangles, static_cast<GLsizei>(seaVertices_ / 4 * 6), kUnsignedShort, nullptr);
     }
@@ -1623,7 +1644,7 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
         f.uniform3f(u_.offset, 0.0f, 0.0f, 0.0f);
         f.bindBuffer(kArrayBuffer, dotBuffer_);
         streamData(f, kArrayBuffer, static_cast<GLsizeiptr>(dotVertices_ * sizeof(scene::GroundVertex)), dots_.data());
-        attributes(dotBuffer_);
+        attributes(dotBuffer_, plainCorners());
         f.bindBuffer(kElementArrayBuffer, dotIndices_);
         f.drawElements(kTriangles, static_cast<GLsizei>(dotVertices_ / 4 * 6), kUnsignedShort, nullptr);
     }
@@ -1648,7 +1669,7 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
                 orderContested(*drawn_[i], camera.position);
             }
             place(*drawn_[i]);
-            attributes(contested->vertices);
+            attributes(contested->vertices, contested->layout);
             f.bindBuffer(kElementArrayBuffer, contested->indices);
             int32_t first = 0;
             for (size_t layer = 0; layer < contested->layerCount; ++layer)

@@ -48,8 +48,9 @@ constexpr const char* kBackdropFragment = REBORN_FRAGMENT_PRECISION
     "varying vec4 pattern;\n"
     "void main()\n"
     "{\n"
-    "    float column = mod(floor(gl_FragCoord.x), 4.0);\n"
-    "    float row = mod(size.y - 1.0 - floor(gl_FragCoord.y), 4.0);\n"
+    // From the pixels' middles: the graphics chips of Nokia's phones have 4 for the remainder of a multiple of 4.
+    "    float column = floor(mod(floor(gl_FragCoord.x) + 0.5, 4.0));\n"
+    "    float row = floor(mod(size.y - 0.5 - floor(gl_FragCoord.y), 4.0));\n"
     "    float bits = floor(dot(pattern, vec4(equal(vec4(row), vec4(0.0, 1.0, 2.0, 3.0)))) + 0.5);\n"
     "    float bit = mod(floor((bits + 0.5) / exp2(column)), 2.0);\n"
     "    fragmentColour = vec4(mix(shade2, shade, bit), 1.0);\n"

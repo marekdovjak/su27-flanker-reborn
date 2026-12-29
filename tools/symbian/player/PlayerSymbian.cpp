@@ -345,7 +345,13 @@ bool ScreenPage(void* context, const void* shapes, unsigned count, const reborn:
 
 bool ScreenFlight(void* context, void* flown)
 {
-    return Ask(*static_cast<Flight*>(context), nullptr, 0, nullptr, nullptr, nullptr, flown);
+    Flight& flight = *static_cast<Flight*>(context);
+    // Here too: a flight the phone does not keep up with never waits for its next step.
+    if (FlightMs(flight) - flight.lastLog >= kLogEveryMs)
+    {
+        FlushLog(flight);
+    }
+    return Ask(flight, nullptr, 0, nullptr, nullptr, nullptr, flown);
 }
 
 void ScreenFlightDrawn(void* context, void* flown)

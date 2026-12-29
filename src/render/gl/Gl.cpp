@@ -468,7 +468,8 @@ bool attachDepth(const Functions& f, Target& target, bool stencil)
 }
 } // namespace
 
-bool makeTarget(const Functions& f, Target& target, GLsizei width, GLsizei height, GLsizei samples, bool stencil)
+bool makeTarget(const Functions& f, Target& target, GLsizei width, GLsizei height, GLsizei samples, bool stencil,
+                bool depth)
 {
     deleteTarget(f, target);
     target.width = width;
@@ -507,7 +508,8 @@ bool makeTarget(const Functions& f, Target& target, GLsizei width, GLsizei heigh
         f.renderbufferStorageMultisample(kRenderbuffer, target.samples, kRgba8, width, height);
         f.framebufferRenderbuffer(kFramebuffer, kColorAttachment0, kRenderbuffer, target.colour);
     }
-    complete = complete && attachDepth(f, target, stencil);
+    complete = complete && (depth ? attachDepth(f, target, stencil)
+                                  : f.checkFramebufferStatus(kFramebuffer) == kFramebufferComplete);
     if (!complete)
     {
         f.bindFramebuffer(kFramebuffer, f.windowFramebuffer);

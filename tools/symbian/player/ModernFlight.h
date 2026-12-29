@@ -47,6 +47,8 @@ public:
         uint64_t shown = 0;
         uint32_t waited = 0;
         uint64_t chip = 0;
+        uint32_t memoryUsed = 0; // the chip's, in KB: the most, and all there is (FlightShown)
+        uint32_t memoryAll = 0;
     };
 
     // `alike`: each picture as a PC's of the same step (the checks'): everything in reach made before it, nothing

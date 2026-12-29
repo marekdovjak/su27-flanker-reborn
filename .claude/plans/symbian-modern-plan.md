@@ -15,7 +15,12 @@ _Last updated: 2026-12-29_
   modern look is the default, `--renderer classic` in `player.txt` the other.
 - 6 on the 808 (2026-12-29): every program drawn, no stop; 31 to 32 pictures a second on its lit screen
   (`verification.md` "Performance", `player.md` "What the 808's driver wants"), its screen looked at in pictures.
-- Open: a flight by fingers on the 808; 6 on the E7 (its keyboard too) and the X7.
+- 6 on the E7 and the X7 (2026-12-29): every program drawn, no stop; the chip's 32 MB held (the ground's corners packed,
+  smaller textures), the cockpit's and the sky's faults corrected; 12 to 16 pictures a second (`player.md` "What the E7's
+  and the X7's driver wants").
+- Open: 30 pictures a second on the E7 and the X7 (the chip is the limit: first what of a picture costs it the most);
+  the HUD's vertical scale and the horizon's line as lines, not from the atlas (Marek's idea); a flight by fingers on the
+  three phones, the E7's keyboard, the mirrors on the E7 and the X7; the 808 with the corrected sky.
 
 ## What holds for all steps
 

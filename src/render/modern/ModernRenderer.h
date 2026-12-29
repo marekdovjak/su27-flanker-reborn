@@ -188,6 +188,11 @@ public:
     {
         ground_.setCells(on);
     }
+    // Before setMapFiles: false: the ground's corners not packed (ModernGround::setPacked), for a comparison.
+    void setGroundPacked(bool on)
+    {
+        ground_.setPacked(on);
+    }
     // Before setObjectModels: the map's objects drawn together while the camera stands still (GatheredObjects.h); off
     // (the default): each by itself. `moving`: also while it moves, every draw of at most so many corners, put together
     // anew for each picture.

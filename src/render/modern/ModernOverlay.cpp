@@ -145,17 +145,21 @@ constexpr const char* kPlainFragment = REBORN_OVERLAY_PRECISION REBORN_OVERLAY_P
                                                                                           "    fragmentColour = "
                                                                                           "at(floor(place));\n"
                                                                                           "}\n";
-constexpr const char* kReducedFragment = REBORN_OVERLAY_PRECISION REBORN_OVERLAY_PICTURE_AT
-    "uniform vec2 scale;\n"
-    "void main()\n"
-    "{\n"
-    "    vec2 first = place - 0.5 / scale;\n"
-    "    vec2 p = floor(first + 0.001);\n"
-    "    vec2 w = clamp((p + 1.0 - first) * scale, 0.0, 1.0);\n"
-    "    vec4 above = mix(at(p + vec2(1.0, 0.0)), at(p), w.x);\n"
-    "    vec4 below = mix(at(p + 1.0), at(p + vec2(0.0, 1.0)), w.x);\n"
-    "    fragmentColour = mix(below, above, w.y);\n"
-    "}\n";
+// (From the picture in its colours, a texel of nothing around it, its first row the last: the mean by one place between
+// the texels.)
+constexpr const char* kReducedFragment =
+    REBORN_OVERLAY_PRECISION "uniform sampler2D picture;\n"
+                             "uniform vec2 pictureSize;\n"
+                             "uniform vec2 scale;\n"
+                             "varying vec2 place;\n"
+                             "void main()\n"
+                             "{\n"
+                             "    vec2 first = place - 0.5 / scale;\n"
+                             "    vec2 p = floor(first + 0.001);\n"
+                             "    vec2 w = clamp((p + 1.0 - first) * scale, 0.0, 1.0);\n"
+                             "    vec2 between = (p + 2.5 - w) / (pictureSize + 2.0);\n"
+                             "    fragmentColour = texture2D(picture, vec2(between.x, 1.0 - between.y));\n"
+                             "}\n";
 constexpr const char* kSmoothFragment = REBORN_OVERLAY_PRECISION REBORN_OVERLAY_PICTURE_AT
     "uniform vec2 scale;\n"
     "float diff(vec4 a, vec4 b) { return dot(abs(a - b), vec4(0.299, 0.587, 0.114, 1.0)); }\n"
@@ -361,7 +365,11 @@ bool ModernOverlay::makePictureProgram(PictureProgram& made, const char* fragmen
     made.scale = f.getUniformLocation(made.program, "scale");
     f.useProgram(made.program);
     f.uniform1i(f.getUniformLocation(made.program, "picture"), 0);
-    f.uniform1i(f.getUniformLocation(made.program, "palette"), 1);
+    const GLint palette = f.getUniformLocation(made.program, "palette");
+    if (palette >= 0) // none where the picture is in its colours; EKA2L1 takes a uniform that is not there for an error
+    {
+        f.uniform1i(palette, 1);
+    }
     return true;
 }
 
@@ -411,7 +419,9 @@ bool ModernOverlay::create(const Functions& functions, char* log, size_t logSize
     atlasSide_ = largest > 0 && largest < settings_.atlasSide ? largest : settings_.atlasSide;
     f.genTextures(1, &atlas_);
     f.bindTexture(kTexture2d, atlas_);
-    f.texImage2D(kTexture2d, 0, static_cast<GLint>(kRgba), atlasSide_, atlasSide_, 0, kRgba, kUnsignedByte, nullptr);
+    // A texel is covered or not: four bits hold it as well as eight, but not the shares between of the mipmaps.
+    f.texImage2D(kTexture2d, 0, static_cast<GLint>(kRgba), atlasSide_, atlasSide_, 0, kRgba,
+                 settings_.atlasMipmaps ? kUnsignedByte : kUnsignedShort4444, nullptr);
     setSampling(f, settings_.atlasMipmaps ? Filter::Mipmaps : Filter::Linear, Wrap::ClampToEdge);
     f.genFramebuffers(1, &atlasFramebuffer_);
     GLint was = 0;
@@ -451,7 +461,7 @@ bool ModernOverlay::create(const Functions& functions, char* log, size_t logSize
     }
     cellCount_ = 0;
     frame_ = 0; // the palette's texture is filled at the first list
-    shelfX_ = shelfY_ = shelfHeight_ = 0;
+    filled_.fill(0);
     return true;
 }
 
@@ -498,6 +508,7 @@ void ModernOverlay::destroy()
         }
         kept = Kept{};
     }
+    deleteTarget(f, coloured_);
     deleteTarget(f, backdrop_.target);
     if (backdrop_.indices != 0)
     {
@@ -530,7 +541,7 @@ void ModernOverlay::clearAtlas()
     const Functions& f = *gl_;
     ++atlasStarts_;
     cellCount_ = 0;
-    shelfX_ = shelfY_ = shelfHeight_ = 0;
+    filled_.fill(0);
     f.bindFramebuffer(kFramebuffer, atlasFramebuffer_);
     f.disable(kScissorTest);
     f.clearColor(0.0f, 0.0f, 0.0f, 0.0f);
@@ -557,20 +568,34 @@ bool ModernOverlay::place(Cell& c)
     const int32_t block = settings_.atlasOversample;
     const int32_t w = ((c.width + 2) * c.oversample + block - 1) / block * block;
     const int32_t h = ((c.height + 2) * c.oversample + block - 1) / block * block;
-    if (shelfX_ + w > atlasSide_)
+    // Where it ends lowest over what is there: a tall narrow glyph leaves its neighbours their room.
+    const int32_t blocks = atlasSide_ / block < kMaxColumns ? atlasSide_ / block : kMaxColumns;
+    const int32_t across = w / block;
+    int32_t best = -1;
+    int32_t lowest = atlasSide_ - h + 1;
+    for (int32_t first = 0; first + across <= blocks; ++first)
     {
-        shelfX_ = 0;
-        shelfY_ += shelfHeight_;
-        shelfHeight_ = 0;
+        int32_t y = 0;
+        for (int32_t i = first; i < first + across; ++i)
+        {
+            y = filled_[static_cast<size_t>(i)] > y ? filled_[static_cast<size_t>(i)] : y;
+        }
+        if (y < lowest)
+        {
+            lowest = y;
+            best = first;
+        }
     }
-    if (shelfY_ + h > atlasSide_ || w > atlasSide_)
+    if (best < 0)
     {
         return false;
     }
-    c.x = shelfX_;
-    c.y = shelfY_;
-    shelfX_ += w;
-    shelfHeight_ = h > shelfHeight_ ? h : shelfHeight_;
+    c.x = best * block;
+    c.y = lowest;
+    for (int32_t i = best; i < best + across; ++i)
+    {
+        filled_[static_cast<size_t>(i)] = lowest + h;
+    }
     return true;
 }
 
@@ -624,7 +649,8 @@ const ModernOverlay::Cell* ModernOverlay::cell(const uint8_t* source, uint32_t c
     c->oversample = settings_.atlasOversample;
     c->oversample = across < c->oversample ? across : c->oversample;
     c->oversample = down < c->oversample ? down : c->oversample;
-    while (c->oversample > 1 && (c->width + 2) * (c->height + 2) * c->oversample * c->oversample > kLargestCell)
+    while (c->oversample > 1 &&
+           (c->width + 2) * (c->height + 2) * c->oversample * c->oversample > settings_.largestCell)
     {
         c->oversample /= 2;
     }
@@ -1236,6 +1262,34 @@ void ModernOverlay::upload(Kept& kept, const uint8_t* indices, const uint8_t* dr
     setSampling(f, Filter::Nearest, Wrap::ClampToEdge);
 }
 
+// The picture by one of its programs into the target bound: `corners` (the target's pixel and the picture's, from the
+// top left) from `texture`.
+void ModernOverlay::drawInto(const PictureProgram& program, const Kept& kept, GLuint texture, float targetWidth,
+                             float targetHeight, const std::array<float, 16>& corners)
+{
+    const Functions& f = *gl_;
+    f.useProgram(program.program);
+    f.uniform2f(program.targetSize, targetWidth, targetHeight);
+    f.uniform2f(program.pictureSize, static_cast<GLfloat>(kept.pictureWidth), static_cast<GLfloat>(kept.pictureHeight));
+    if (program.scale >= 0)
+    {
+        f.uniform2f(program.scale, mapping_.scale, mapping_.scale);
+    }
+    f.activeTexture(kTexture0 + 1);
+    f.bindTexture(kTexture2d, paletteTexture_);
+    f.activeTexture(kTexture0);
+    f.bindTexture(kTexture2d, texture);
+    f.bindBuffer(kArrayBuffer, buffer_);
+    streamData(f, kArrayBuffer, static_cast<GLsizeiptr>(sizeof corners), corners.data());
+    f.enableVertexAttribArray(0);
+    f.enableVertexAttribArray(1);
+    f.vertexAttribPointer(0, 2, kFloat, kFalse, 4 * sizeof(float), nullptr);
+    f.vertexAttribPointer(1, 2, kFloat, kFalse, 4 * sizeof(float), offsetPointer(2 * sizeof(float)));
+    f.drawArrays(kTriangleStrip, 0, 4);
+    f.disableVertexAttribArray(0);
+    f.disableVertexAttribArray(1);
+}
+
 bool ModernOverlay::render(Kept& kept, float px, float py, const scene::OverlayClip& clip)
 {
     const Functions& f = *gl_;
@@ -1268,7 +1322,7 @@ bool ModernOverlay::render(Kept& kept, float px, float py, const scene::OverlayC
     const int32_t rh = bottom - top;
     if (kept.target.texture == 0 || kept.target.width != rw || kept.target.height != rh)
     {
-        if (!makeTarget(f, kept.target, rw, rh))
+        if (!makeTarget(f, kept.target, rw, rh, 0, false, false))
         {
             restoreTarget();
             return false;
@@ -1302,26 +1356,32 @@ bool ModernOverlay::render(Kept& kept, float px, float py, const scene::OverlayC
     const PictureProgram& program = smooth && s > 1.001f && smooth_.program != 0                 ? smooth_
                                     : smooth && s < 0.999f && s >= 0.5f && reduced_.program != 0 ? reduced_
                                                                                                  : plain_;
-    f.useProgram(program.program);
-    f.uniform2f(program.targetSize, fw, fh);
-    f.uniform2f(program.pictureSize, static_cast<GLfloat>(w), static_cast<GLfloat>(h));
-    if (program.scale >= 0)
+    if (&program == &reduced_)
     {
-        f.uniform2f(program.scale, s, s);
+        // First in its colours at its own size: with four pixels and their colours read in one program the graphics
+        // chip of a Nokia E7 or X7 reads wrong ones here and there.
+        const float cw = static_cast<float>(w + 2);
+        const float ch = static_cast<float>(h + 2);
+        const std::array<float, 16> whole = {0.0f, 0.0f, -1.0f, -1.0f,     cw, 0.0f, cw - 1.0f, -1.0f,
+                                             0.0f, ch,   -1.0f, ch - 1.0f, cw, ch,   cw - 1.0f, ch - 1.0f};
+        if (coloured_.width != w + 2 || coloured_.height != h + 2)
+        {
+            if (!makeTarget(f, coloured_, w + 2, h + 2, 0, false, false))
+            {
+                restoreTarget();
+                return false;
+            }
+            f.bindTexture(kTexture2d, coloured_.texture);
+            setSampling(f, Filter::Linear, Wrap::ClampToEdge);
+        }
+        f.bindFramebuffer(kFramebuffer, coloured_.framebuffer);
+        f.viewport(0, 0, w + 2, h + 2);
+        f.clear(kColorBufferBit);
+        drawInto(plain_, kept, kept.indices, cw, ch, whole);
+        f.bindFramebuffer(kFramebuffer, kept.target.framebuffer);
+        f.viewport(0, 0, rw, rh);
     }
-    f.activeTexture(kTexture0 + 1);
-    f.bindTexture(kTexture2d, paletteTexture_);
-    f.activeTexture(kTexture0);
-    f.bindTexture(kTexture2d, kept.indices);
-    f.bindBuffer(kArrayBuffer, buffer_);
-    streamData(f, kArrayBuffer, static_cast<GLsizeiptr>(sizeof quadVertices), quadVertices.data());
-    f.enableVertexAttribArray(0);
-    f.enableVertexAttribArray(1);
-    f.vertexAttribPointer(0, 2, kFloat, kFalse, 4 * sizeof(float), nullptr);
-    f.vertexAttribPointer(1, 2, kFloat, kFalse, 4 * sizeof(float), offsetPointer(2 * sizeof(float)));
-    f.drawArrays(kTriangleStrip, 0, 4);
-    f.disableVertexAttribArray(0);
-    f.disableVertexAttribArray(1);
+    drawInto(program, kept, &program == &reduced_ ? coloured_.texture : kept.indices, fw, fh, quadVertices);
     resolveTarget(f, kept.target);
     restoreTarget();
     ++report_.picturesMade;

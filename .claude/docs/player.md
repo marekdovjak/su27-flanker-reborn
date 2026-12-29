@@ -9,7 +9,7 @@ look, drawn by the phone's graphics chip ("The modern look"), or in classic flat
 text file on the card may name a flight that begins at once instead of the menu ("What it plays"). No sound, no
 mission editor, no network game. Built with compilers A and B (`build.md` "Building for Symbian"),
 checked in EKA2L1 (below); on the phones the menu's start and classic flat's flights without a hand on them (2026-12-28:
-the E7, the 808, the X7), the rest by hand (Marek); the modern look's flight on no phone yet.
+the E7, the 808, the X7) and the modern look's (2026-12-29: the same three), the rest by hand (Marek).
 
 ## Scope
 
@@ -310,7 +310,8 @@ What draws what, on every phone:
 - **The log**: `player.look=modern, drawn by the graphics chip` or `classic flat, drawn by the processor`; after each
   `player.pace=` and `player.played=`, a picture's average: `player.orders=` (the window's thread giving the chip its
   orders, the longest, and of what), `player.chip=` (the chip's own work after its orders, measured by `glFinish` at one
-  picture of many, and how long the showing took), `player.picture=` (the last one: the parts of the ground, the models, the
+  picture of many, how long the showing took, and the most of its memory all programs together used, where the phone
+  tells: EKA2L1 says 0), `player.picture=` (the last one: the parts of the ground, the models, the
   objects and all its draws); at the flight's end `player.drawn_with=` (the window's thread's heap with the renderer and
   after it is given back). `player.error=the flight cannot be drawn:` and why: the flight ends, for the processor never takes
   over by itself.
@@ -318,7 +319,7 @@ What draws what, on every phone:
 ### What the 808's driver wants
 
 **Measured** on the 808 (2026-12-29); what `GlFunctions.cpp`, `ScreenGl.cpp` and `ModernFlight.cpp` do for it. Each is the
-driver's, so the same may hold for the E7 and the X7 (not measured).
+driver's; whether each holds for the E7 and the X7 too is not measured.
 
 - **No question to the driver in a picture.** Asked what is bound or whether it blends, it waits until the chip has drawn all
   it was given, 8 to 10 ms a question. `GlFunctions.cpp` remembers the bound framebuffer and renderbuffer and the blending
@@ -332,9 +333,27 @@ driver's, so the same may hold for the E7 and the X7 (not measured).
 - **Few draws**: about 0.1 ms each, however small.
 - **Few corners, few changes of the target**: the chip draws in tiles; a corner thrown away costs as one that shows, and a
   target changed in the middle of a frame puts the frame away and takes it back.
-- **The pixels cost little.** The chip's memory is not the limit: a flight holds 62 of its 134 MB.
+- **The pixels cost little.** The chip's memory is not the limit: 62 of its 134 MB are used in a flight, by all programs
+  together.
 - **Without the focus** (the phone locked) every second `eglSwapBuffers` waits some 400 to 600 ms: about 2.5 pictures a
   second whatever is drawn. How many pictures a second a phone shows can be measured only unlocked.
+
+### What the E7's and the X7's driver wants
+
+**Measured** on both (2026-12-29); their chip is an older one than the 808's, the same in the two.
+
+- **Little memory**: the chip has 32 MB in all, about 8 of them the system's and the window server's. When it is full, OpenGL
+  fails (`GL_OUT_OF_MEMORY`) and the flight ends; near it every picture shown waits some 190 ms. So the ground's corners are
+  packed and the overlay's textures small (`render-modern.md` "The corners packed", "On a small graphics chip"), the textures
+  of classic flat's picture are made only for it, and the menu page's is given back while a flight is drawn (`ScreenGl`). The most
+  seen in a flight: 28 MB. `player.chip=` tells it.
+- **Few texture reads in a program.** Eight in one, four of them at places the others gave, came out wrong in four pixels
+  side by side here and there, always at the same places of the target (white dashes over the cockpit). Neither another order
+  of the reads nor doing without branches helped; two programs of two reads and of one do.
+- **The remainder of a multiple is not 0**: `mod(x, 4.0)` of a multiple of 4 comes out as 4, on the 808 too (a grid of
+  every fourth row and column in the sky). A pattern's row and column are taken from the pixel's middle and cut.
+- **The chip is the limit**: some 60 to 70 ms a picture, so 12 to 16 pictures a second (`verification.md` "Performance"); a
+  flight that is late never waits for its next step.
 
 ### The first draws
 
@@ -347,7 +366,8 @@ drawn twice.
 **Verified** 2026-12-29 in EKA2L1 with both builds: the flight's 17 programs named, 10 drawn in a mission from the runway
 by day, 11 in a recording by night. **Verified** the same day on the 808 (B): recordings by day and by night, an attack on
 the ground with smoke and fire, a mission from the runway with the mirrors and with the touch controls: every kind of
-program of the flight linked and drawn to its end, no stop.
+program of the flight linked and drawn to its end, no stop; and on the E7 and the X7: a recording by day, one by night,
+a mission from the runway, no stop.
 
 ## Checking it
 

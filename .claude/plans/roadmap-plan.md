@@ -109,8 +109,8 @@ then the last line's.
   - **Next, in a session of its own (Marek, 2026-12-28)**: `symbian-menu-plan.md`: first the game's menu on the phones,
     then the picture drawn at their own 480 x 360 at once.
   - **The flight in the modern look by the graphics chip** (Marek, 2026-12-28): built and the player's default
-    (2026-12-29), drawn on the 808 at 31 to 32 pictures a second on its lit screen; a flight by fingers there, the E7 and
-    the X7 are left (`symbian-modern-plan.md`, step 6).
+    (2026-12-29), drawn on the 808 at 31 to 32 pictures a second on its lit screen, on the E7 and the X7 at 12 to 16; their
+    speed and a flight by fingers are left (`symbian-modern-plan.md`).
 - **M9: the start menu and the mission editor**: its own plan `m9-editor-plan.md`. Marek, 2026-12-25: what comes up when
   the game starts and where a flight is started from, on every device, and a flight ends there; then a whole mission
   editor, on Windows, the Mac and the iPad only, made for fingers too. In the original both are one window (`SU27.EXE`).

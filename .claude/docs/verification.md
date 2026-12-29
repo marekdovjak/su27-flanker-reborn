@@ -1599,6 +1599,18 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
 
   The menu's live scene there: 45 pictures in 2.5 s, 15 ms each, the longest 17 and 25 in two runs.
 
+  **On the E7 and the X7**, lit and unlocked, measured the same day (B's build; 40 to 60 s of each; the simulation 16 steps
+  a second in all). The orders hold the waits for the chip, most of them in the 2D's part; without a wait they are 20 ms:
+
+  | Flight | Pictures a second, E7 | X7 | The orders, a picture, E7 | X7 | The chip's memory used, of 32 MB |
+  |---|---|---|---|---|---|
+  | `AIR1.TRK`, the cockpit by day | 15 to 17 | 13 to 15 | 51 ms | 60 ms | 23 |
+  | `PINPOINT.TRK`, by night | 15 to 16 | 13 to 15 | 61 | 69 | 25 |
+  | `T_FTOFF.MIS`, on the runway, the touch controls | 13 | 12 | 69 | 80 | 23 |
+
+  The menu's live scene there: 45 pictures in 5.5 to 5.9 s once all is made, 23 ms of orders each, the longest 30; the
+  first 80, while it is made, 10.4 s, the longest 397 ms. Six flights one after another on the E7, five on the X7.
+
   **On the same phone locked** (45 to 50 s of each) the display holds every second picture back for some 500 ms, so a trial
   build drew each picture into a texture and did not show it: what the program and the chip can do without the display:
 

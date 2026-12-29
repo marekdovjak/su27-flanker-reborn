@@ -12,6 +12,7 @@
 #include "render/gl/Gl.h"
 #include "render/modern/GroundCells.h"
 #include "render/modern/ModernCamera.h"
+#include "render/modern/PackedCorners.h"
 #include "render/modern/PictureFade.h"
 #include "render/modern/SkyBackdrop.h"
 #include "scene/GroundMeshes.h"
@@ -115,6 +116,13 @@ public:
         inCells_ = on;
     }
 
+    // Before setMapFiles: the regions' corners in the smallest types that hold them (PackedCorners.h; the default), or
+    // as they are made: the same picture from twice the chip's memory, for a comparison.
+    void setPacked(bool on)
+    {
+        packs_ = on;
+    }
+
     // Before a picture's depth passes: the chunks around the camera chosen, built a little (`complete`: every one
     // wanted, before the picture), the dots near the camera made, the horizon's cut and haze taken from `view` (the
     // view's camera `camera` was placed from: the smooth motion's at the picture's moment, the backdrop's).
@@ -148,6 +156,7 @@ private:
     struct Part
     {
         gl::GLuint vertices = 0;
+        PackedLayout layout{};        // how they lie in it
         gl::GLuint indices = 0;       // none: the part is in cells
         GroundCells* cells = nullptr; // none: null
         int32_t count = 0;
@@ -174,6 +183,7 @@ private:
         uint8_t* layers = nullptr;  // each face's in the order held
         uint16_t* source = nullptr; // the part's indices, a face's together
         gl::GLuint vertices = 0;
+        PackedLayout layout{};
         gl::GLuint indices = 0;
         std::array<int32_t, kMaxLayers> ends{}; // the indices up to each layer's end
         size_t layerCount = 0;
@@ -219,7 +229,9 @@ private:
     void setUniforms(const ModernCamera& camera, const scene::FrameSnapshot& snapshot, const DepthPass& pass);
     // The picture's points are glowing lamps (at night, in the smooth look; never on the radar screen).
     bool glowing(const scene::FrameSnapshot& snapshot) const;
-    void attributes(gl::GLuint buffer);
+    void attributes(gl::GLuint buffer, const PackedLayout& layout);
+    // Corners into the buffer bound, packed over themselves; how they lie in it.
+    PackedLayout store(std::span<scene::GroundVertex> corners);
     bool fades() const
     {
         return fade_.on && look_ == Look::Smooth;
@@ -255,6 +267,7 @@ private:
     static constexpr size_t kListIndices = scene::GroundChunkBuilder::kChunkIndices;
     static constexpr size_t kMaxChosen = 256;
     bool inCells_ = false;
+    bool packs_ = true;
     uint16_t* list_ = nullptr;
     std::array<gl::GLuint, 2> listBuffers_{}; // the list, a part it had no room for
     std::array<Chosen, kMaxChosen> chosen_{};
@@ -293,7 +306,7 @@ private:
         gl::GLint matrix = -1, offset = -1, reach = -1, meshes = -1, flags = -1, farStyles = -1, patternRows = -1,
                   patternShare = -1, shades = -1, shadeBase = -1, sun = -1, light = -1, pixel = -1, horizon = -1,
                   target = -1, hazeColour = -1, palette = -1, under = -1, lamps = -1, before = -1, reachBefore = -1,
-                  made = -1;
+                  made = -1, tiled = -1;
     } u_;
 };
 

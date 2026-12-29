@@ -63,7 +63,10 @@ private:
     TBool MakeScene();
     void MakeDepth();
     TBool DrawScene(TAny* scene);
+    TBool OpenPicture();
+    TBool OpenShown(const char*& failed);
     TBool OpenTarget(const char*& failed);
+    void CloseTarget();
     TBool OpenPage(TAny* memory, const char*& failed);
     void OwnState();
     TBool MakeSurface(RWindow& window);
@@ -77,10 +80,10 @@ private:
     EGLSurface surface_ = EGL_NO_SURFACE;
     GLuint pictureProgram_ = 0;
     GLuint layerProgram_ = 0;
-    GLuint textures_[3] = {}; // the picture, its palette, the controls' layer
+    GLuint textures_[3] = {}; // the picture, its palette, the controls' layer: made for the first picture
     GLuint pageProgram_ = 0;
     GLuint between_ = 0; // the picture between a page's shapes
-    GLuint page_ = 0;    // the menu's page: a texture and what draws into it
+    GLuint page_ = 0;    // the menu's page: a texture and what draws into it, not while a flight is drawn
     GLuint pageTarget_ = 0;
     GLuint onScreen_ = 0; // which of the two ShowPage shows
     GLuint scene_ = 0;    // the scene under the page, or a flight's picture: the same, with a depth
