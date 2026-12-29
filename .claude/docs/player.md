@@ -154,7 +154,10 @@ runway at the device's time of day, live, by the modern renderer), its mission a
   with them, 14.5 pictures a second of the simulation's 16): the map's objects gathered into one draw
   (`render-modern.md` "The objects gathered"; the driver takes about 0.1 ms a draw, however small, and there were 837),
   the scene's own nearest and farthest distance (`kMenuSceneNearest`, one pass of the depth instead of two to four), and
-  the texture above. The pixels cost next to nothing there: a picture of 80 x 45 took as long.
+  the texture above. The pixels cost next to nothing there: a picture of 80 x 45 took as long. On 2026-12-29, with the
+  gathered objects kept together while an aerial turns and the ground in cells (the build of the modern flight's branch,
+  cb8233d; the phone locked, so only the work a picture counts): 15 ms a picture, the longest 16 to 18 in two runs, where it
+  had been 111; while the scene still loads, up to 140.
 - **Trap: a vertex shader that stops the 808's chip for good.** The ground's shader compiled and linked, but its first draw,
   of six indices, never ends when it reads the fourth number of `normalStyle` too (2026-12-28; why is not known). So the
   shader leaves it, and what a style means for the drawing is in the kind (`GroundKind::FilledPolygon`). After such a stop
