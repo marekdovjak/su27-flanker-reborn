@@ -1600,7 +1600,7 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
   The menu's live scene there: 45 pictures in 2.5 s, 15 ms each, the longest 17 and 25 in two runs.
 
   **On the E7 and the X7**, lit and unlocked, measured the same day (B's build; 40 to 60 s of each; the simulation 16 steps
-  a second in all). The orders hold the waits for the chip, most of them in the 2D's part; without a wait they are 20 ms:
+  a second in all). The orders hold the driver's waits, most of them in the 2D's part; outside, where nothing waited, they were 20 ms:
 
   | Flight | Pictures a second, E7 | X7 | The orders, a picture, E7 | X7 | The chip's memory used, of 32 MB |
   |---|---|---|---|---|---|

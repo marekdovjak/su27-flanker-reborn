@@ -352,8 +352,10 @@ driver's; whether each holds for the E7 and the X7 too is not measured.
   of the reads nor doing without branches helped; two programs of two reads and of one do.
 - **The remainder of a multiple is not 0**: `mod(x, 4.0)` of a multiple of 4 comes out as 4, on the 808 too (a grid of
   every fourth row and column in the sky). A pattern's row and column are taken from the pixel's middle and cut.
-- **The chip is the limit**: some 60 to 70 ms a picture, so 12 to 16 pictures a second (`verification.md` "Performance"); a
-  flight that is late never waits for its next step.
+- **The processor waits for the chip or its driver**: a picture takes 57 to 88 ms whatever is on it, so 12 to 17 pictures a second
+  (`verification.md` "Performance"), its orders 20 where nothing waits. What the time goes into is not known
+  (`.claude/plans/symbian-modern-plan.md` "The speed on the E7 and the X7"). A flight that is late never waits for its next
+  step.
 
 ### What EKA2L1 wants
 
