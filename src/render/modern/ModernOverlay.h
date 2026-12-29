@@ -200,6 +200,7 @@ private:
         gl::GLint pictureSize = -1;
         gl::GLint targetSize = -1;
         gl::GLint scale = -1; // not the plain one's
+        gl::GLint held = -1;  // the reduced one's alone
     };
     // The triangles gathered for one draw: lines and boxes, or glyphs of the atlas.
     enum class BatchKind : uint8_t
@@ -280,7 +281,7 @@ private:
     PictureProgram plain_{};
     PictureProgram reduced_{};
     PictureProgram smooth_{};
-    gl::Target coloured_{}; // the picture made smaller last, in its colours
+    gl::Target coloured_{}; // the picture being made smaller, in its colours
     gl::GLuint keptProgram_ = 0;
     gl::GLint keptSize_ = -1;
     gl::GLuint buffer_ = 0;

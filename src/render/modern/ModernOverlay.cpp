@@ -145,20 +145,21 @@ constexpr const char* kPlainFragment = REBORN_OVERLAY_PRECISION REBORN_OVERLAY_P
                                                                                           "    fragmentColour = "
                                                                                           "at(floor(place));\n"
                                                                                           "}\n";
-// (From the picture in its colours, a texel of nothing around it, its first row the last: the mean by one place between
-// the texels.)
+// (From the picture in its colours, a texel of nothing around it, in the lower left corner of a texture of `held` texels,
+// its first row the last: the mean by one place between the texels.)
 constexpr const char* kReducedFragment =
     REBORN_OVERLAY_PRECISION "uniform sampler2D picture;\n"
                              "uniform vec2 pictureSize;\n"
                              "uniform vec2 scale;\n"
+                             "uniform vec2 held;\n"
                              "varying vec2 place;\n"
                              "void main()\n"
                              "{\n"
                              "    vec2 first = place - 0.5 / scale;\n"
                              "    vec2 p = floor(first + 0.001);\n"
                              "    vec2 w = clamp((p + 1.0 - first) * scale, 0.0, 1.0);\n"
-                             "    vec2 between = (p + 2.5 - w) / (pictureSize + 2.0);\n"
-                             "    fragmentColour = texture2D(picture, vec2(between.x, 1.0 - between.y));\n"
+                             "    vec2 between = p + 2.5 - w;\n"
+                             "    fragmentColour = texture2D(picture, vec2(between.x, pictureSize.y + 2.0 - between.y) / held);\n"
                              "}\n";
 constexpr const char* kSmoothFragment = REBORN_OVERLAY_PRECISION REBORN_OVERLAY_PICTURE_AT
     "uniform vec2 scale;\n"
@@ -363,6 +364,7 @@ bool ModernOverlay::makePictureProgram(PictureProgram& made, const char* fragmen
     made.pictureSize = f.getUniformLocation(made.program, "pictureSize");
     made.targetSize = f.getUniformLocation(made.program, "size");
     made.scale = f.getUniformLocation(made.program, "scale");
+    made.held = f.getUniformLocation(made.program, "held");
     f.useProgram(made.program);
     f.uniform1i(f.getUniformLocation(made.program, "picture"), 0);
     const GLint palette = f.getUniformLocation(made.program, "palette");
@@ -1275,6 +1277,10 @@ void ModernOverlay::drawInto(const PictureProgram& program, const Kept& kept, GL
     {
         f.uniform2f(program.scale, mapping_.scale, mapping_.scale);
     }
+    if (program.held >= 0)
+    {
+        f.uniform2f(program.held, static_cast<GLfloat>(coloured_.width), static_cast<GLfloat>(coloured_.height));
+    }
     f.activeTexture(kTexture0 + 1);
     f.bindTexture(kTexture2d, paletteTexture_);
     f.activeTexture(kTexture0);
@@ -1364,9 +1370,11 @@ bool ModernOverlay::render(Kept& kept, float px, float py, const scene::OverlayC
         const float ch = static_cast<float>(h + 2);
         const std::array<float, 16> whole = {0.0f, 0.0f, -1.0f, -1.0f,     cw, 0.0f, cw - 1.0f, -1.0f,
                                              0.0f, ch,   -1.0f, ch - 1.0f, cw, ch,   cw - 1.0f, ch - 1.0f};
-        if (coloured_.width != w + 2 || coloured_.height != h + 2)
+        if (coloured_.width < w + 2 || coloured_.height < h + 2) // one for all of them, grown when one has no room
         {
-            if (!makeTarget(f, coloured_, w + 2, h + 2, 0, false, false))
+            const int32_t wide = coloured_.width < w + 2 ? w + 2 : coloured_.width;
+            const int32_t high = coloured_.height < h + 2 ? h + 2 : coloured_.height;
+            if (!makeTarget(f, coloured_, wide, high, 0, false, false))
             {
                 restoreTarget();
                 return false;

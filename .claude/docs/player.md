@@ -355,6 +355,16 @@ driver's; whether each holds for the E7 and the X7 too is not measured.
 - **The chip is the limit**: some 60 to 70 ms a picture, so 12 to 16 pictures a second (`verification.md` "Performance"); a
   flight that is late never waits for its next step.
 
+### What EKA2L1 wants
+
+**Measured** 2026-12-29; the phones showed neither.
+
+- A uniform set that the program does not have is an error there (`glGetError`), and the flight ends: ask for its place
+  first.
+- With a target of the overlay made anew at another size for each of the cockpit's pictures, the screen stood still at an
+  early picture while the flight and its log went on (the cause inside the emulator not known). Only the picture's comparison with the PC's
+  finds it (`run-player.sh`); `run-flight.sh` compares the traces alone.
+
 ### The first draws
 
 For a phone whose graphics driver may stop at a program that every other one takes ("The live background", the trap). With

@@ -671,7 +671,8 @@ resolution, after the depth's passes; without a placed camera (no tables, no vie
   704 x 704 of 16 bits with 4 texels a pixel, the largest glyphs with fewer (`largestCell`), without mipmaps (made anew they would cost a picture some ms whenever a glyph
   comes; EKA2L1 makes none): a pixel is the mean of four places of it; no `smooth_pixels` program, which such a chip can refuse and which no target of
   480 rows or fewer uses; a picture made smaller is the mean of the pixels it covers instead of the nearest, in two steps: first in its colours at
-  its own size, then made smaller by one read between the texels (all in one program came out wrong on the E7 and the X7:
+  its own size, into one target kept for all of them, then made smaller by one read between the texels (all in one
+  program came out wrong on the E7 and the X7, a target made anew for each picture left EKA2L1's screen standing:
   `player.md` "What the E7's and the X7's driver wants"). The
   defaults are what every other platform draws with.
 - **For a chip that draws in tiles** ("Before the picture itself", below).
