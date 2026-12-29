@@ -3,7 +3,7 @@
 
     python -I tools/android/package.py --manifest AndroidManifest.xml --java FOLDER [--java FOLDER]... [--res FOLDER]...
         --lib x86_64=libmain.so [--lib arm64-v8a=libmain.so]... --work FOLDER --out NAME.apk
-        [--min 24] [--target 35] [--version-code N] [--version-name TEXT] [--key FILE] [--strip] [--debuggable]
+        [--assets FOLDER] [--min 24] [--target 35] [--version-code N] [--version-name TEXT] [--key FILE] [--strip] [--debuggable]
 
 The steps: aapt2 compiles the resources and links them with the manifest, javac and d8 make classes.dex of the Java
 sources, the libraries go in uncompressed and aligned to a page of 16 KB (zipalign -P 16), apksigner signs. The key is
@@ -43,6 +43,7 @@ def main():
     parser.add_argument("--manifest", required=True, type=pathlib.Path)
     parser.add_argument("--java", action="append", default=[], type=pathlib.Path)
     parser.add_argument("--res", action="append", default=[], type=pathlib.Path)
+    parser.add_argument("--assets", type=pathlib.Path, help="its files as they are, under assets/")
     parser.add_argument("--lib", action="append", default=[], metavar="ABI=FILE")
     parser.add_argument("--work", required=True, type=pathlib.Path)
     parser.add_argument("--out", required=True, type=pathlib.Path)
@@ -78,7 +79,8 @@ def main():
     unaligned = work / "unaligned.apk"
     run(tools / ("aapt2" + exe), "link", "-I", android, "--manifest", args.manifest, "--java", work / "gen",
         "--min-sdk-version", args.min, "--target-sdk-version", args.target, "--version-code", args.version_code,
-        "--version-name", args.version_name, *(["--debug-mode"] if args.debuggable else []), "-o", unaligned,
+        "--version-name", args.version_name, *(["--debug-mode"] if args.debuggable else []),
+        *(["-A", args.assets] if args.assets else []), "-o", unaligned,
         *compiled)
 
     # The Java sources: SDL's, the program's own, and the resources' numbers (R.java).

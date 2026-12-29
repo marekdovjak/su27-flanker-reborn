@@ -9,7 +9,7 @@ checked; what is learned goes into `.claude/docs` (`platform.md`, `build.md`, `a
 what is done gets one or two lines here.
 
 ## Status
-_Last updated: 2026-12-27_
+_Last updated: 2026-12-29_
 
 - **Step 1 done** (2026-12-26): SDL's `testgles2` draws on a virtual tablet with Android 15, from a package the SDK's
   own tools put together (`build.md` "Building for Android"); SDL 3.4.22 builds with the NDK r30 without a warning.
@@ -33,8 +33,12 @@ _Last updated: 2026-12-27_
   headless (`gamepad.md` "The tests"). A real pad: step 8, if Marek has one by hand.
 - **Step 8, in part** (2026-12-27): installed on Marek's tablet, a HONOR Pad 9 (Adreno 710, 2560 x 1600), flown by Marek
   and measured; Android begins at the graphics' level Medium, which holds 60 there (`verification.md` "Performance",
-  `app.md` "The settings"), and the menu has each part of it by itself. Left: the blackout's pictures, which cost
-  the tablet 60 ms a step (`render-modern.md` "Traps"); a real pad.
+  `app.md` "The settings"), and the menu has each part of it by itself. The blackout's
+  pictures, 60 ms a step there, take half the time or less on the notebook's cards since 2026-12-29 (`verification.md` "The hitches in a
+  hard pull"). Left: that measured on the tablet; a real pad.
+- **Step 9 done but for the key** (2026-12-29): `tools/package-android.sh` makes the player's `.apk` and its readme; in the
+  emulator installed by taps, the game copied, updated over an older one, then over a change of the key, all kept (`build.md`
+  "The package"). Left: Marek's key (`decisions.md` "Waiting for Marek"), then the package over the tests' one on his tablet.
 
 ## What is there already
 

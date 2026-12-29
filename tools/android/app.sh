@@ -26,6 +26,11 @@
 #                                                     application and shared to it in the system's own window: not
 #                                                     running, running, in a flight; kept, refused, a wrong one (on
 #                                                     the virtual tablet, after check)
+#   tools/android/app.sh check-player GAME_FOLDER PACKAGE.apk NEWER.apk...   packages installed as a player does, by taps on
+#                                                     the .apk in the emulator's Download: the first one anew (what is
+#                                                     there is removed), the game copied, then each next one over it:
+#                                                     the game, the settings and a mission stay as they were
+# REBORN_APP_ASSETS, REBORN_APP_PACKAGE: a folder of files the package carries, another place for it (package-android.sh).
 # REBORN_APP_CONFIG: Release (default) or Debug. REBORN_ANDROID_KEY: the key of a package for a player, with
 # REBORN_ANDROID_KEY_PASSWORD; without it the package is one for tests: open to a debugger, and the only one that takes
 # a command line.
@@ -38,7 +43,7 @@ jobs=${REBORN_JOBS:-4}
 config=${REBORN_APP_CONFIG:-Release}
 name=io.github.marekdovjak.su27flankerreborn
 work=build/android/app
-package=$work/flanker-reborn.apk
+package=${REBORN_APP_PACKAGE:-$work/flanker-reborn.apk}
 
 build() {
     local abis=("$@") abi preset libraries=() source main options=()
@@ -65,6 +70,7 @@ build() {
     local version test=()
     version=$(sed -n 's/^CMAKE_PROJECT_VERSION:STATIC=//p' "build/$preset/CMakeCache.txt" | tr -d '\r')
     [ -n "${REBORN_ANDROID_KEY:-}" ] || test=(--debuggable)
+    [ -z "${REBORN_APP_ASSETS:-}" ] || test+=(--assets "$REBORN_APP_ASSETS")
     python -I tools/android/package.py --manifest src/app/android/AndroidManifest.xml \
         --java "$source/android-project/app/src/main/java" --java src/app/android/java --res src/app/android/res \
         "${libraries[@]}" --strip "${test[@]}" --version-name "$version" \
@@ -468,7 +474,82 @@ check_received() {
     echo "missions and a recording opened and shared are asked about and kept, in a flight after it, a wrong one told: $out"
 }
 
+# Where a text of several lines ends with $1, a link of its own there.
+last_line() {
+    device shell "uiautomator dump /sdcard/reborn-ui.xml > /dev/null 2>&1; cat /sdcard/reborn-ui.xml; rm -f /sdcard/reborn-ui.xml" \
+        | tr -d '\r' | sed 's/>/>\n/g' \
+        | sed -nE "s/.*text=\"[^\"]*$1\".* bounds=\"\[([0-9]+),[0-9]+\]\[([0-9]+),([0-9]+)\]\".*/\1 \2 \3/p" | head -1 \
+        | awk '{ print int(($1 + $2) / 2), $3 - 20 }'
+}
+# A package tapped in the system's own window for files, then the installer's button ($2). The first time the system
+# asks whether that window may install.
+tap_package() {
+    local file=/sdcard/Download/$(basename "$1") at
+    device push "$1" "$file" > /dev/null 2>&1
+    device shell "content call --method scan_file --uri content://media --arg $file" > /dev/null
+    device shell "am force-stop com.google.android.documentsui; am force-stop com.android.documentsui"
+    device shell am start -W -a android.intent.action.VIEW_DOWNLOADS > /dev/null
+    tap "$(basename "$1")" 20 || fail "the system's window does not show $(basename "$1")"
+    tap "(Package installer)" 3 || true
+    if tap "(Settings|SETTINGS)" 5; then
+        tap "Allow from this source" 10 || fail "installing cannot be allowed"
+        for _ in 1 2 3 4 5; do # a slow device loses the first one
+            sleep 1
+            shown "Allow from this source" || break
+            device shell input keyevent BACK
+        done
+    fi
+    tap "$2" 20 || fail "the installer does not offer \"$2\": $(texts | tr '\n' ';')"
+    # Google's Play Protect does not know it: installed as it is, never sent to Google by a check.
+    for _ in $(seq 1 20); do
+        shown "(Done|DONE)" && break
+        at=$(last_line "Install without scanning")
+        if [ -n "$at" ]; then device shell input tap $at; else tap "More details" 1 || true; fi
+        sleep 1
+    done
+    tap "(Done|DONE)" 20 || fail "not installed: $(texts | tr '\n' ';')"
+    device shell rm -f "$file"
+}
+
+check_player() {
+    local game=${1:?the game\'s folder} first=${2:?the package} files=/sdcard/Android/data/$name/files out=$work/check
+    local test=/sdcard/Download/RebornCheck before after process
+    shift 2
+    case "$serial" in emulator-*) ;; *) fail "it removes the application: for the emulator alone" ;; esac
+    mkdir -p "$out"
+    device uninstall "$name" > /dev/null 2>&1 || true
+    device shell "rm -rf $files"
+    device push -z zstd --sync "$(cygpath -m "$game")/." "$test/Whole/" | tail -1
+    tap_package "$first" "(Install|INSTALL)"
+    start
+    choose Whole
+    until_ 100 said "Found Su-27" 1 || fail "the game copied is not found"
+    until_ 60 said "live background: seen" 1 || fail "no menu"
+    device shell "am force-stop $name; rm -rf $test"
+    # What a player leaves there: a setting changed, a mission of their own.
+    device shell "cd $files/Reborn && echo 'callsign = CHECKED' >> reborn.ini && mkdir -p missions && cp ../Game/MISSION/AIR1.MIS missions/MINE.MIS"
+    for package in "$@"; do
+        before=$(sums "$files")
+        tap_package "$package" "(Update|UPDATE)"
+        after=$(sums "$files")
+        [ "$before" = "$after" ] || fail "$(basename "$package") changed what was there"
+        start
+        until_ 60 said "live background: seen" 1 || fail "no menu after $(basename "$package")"
+        [ "$(lines "Found Su-27")" = 1 ] || fail "the game is not found after $(basename "$package")"
+        sleep 1
+        device exec-out screencap -p > "$out/player.png"
+        device shell "am force-stop $name; grep -q '^callsign = CHECKED' $files/Reborn/reborn.ini" || fail "the setting is lost"
+        echo "$(basename "$package"): an update, everything as it was"
+    done
+    # A player's package takes no command line, as any application may start it.
+    start --view > /dev/null
+    until_ 60 said "live background: seen" 1 || fail "a command line is taken"
+    device shell am force-stop "$name"
+    echo "installed by taps, the game and the settings kept over $# updates: $out"
+}
+
 case "${1:-}" in
+check-player) shift; check_player "$@" ;;
 check-received) shift; check_received "$@" ;;
 check) shift; check "$@" ;;
 check-copy) shift; check_copy "$@" ;;
