@@ -5,7 +5,7 @@
 A small Symbian program (M8 of `.claude/plans/roadmap-plan.md`): it begins with the game's menu ("The menu"), plays a
 recording or flies a mission chosen there and comes back to it. The flight runs at the original's pace in the modern
 look, drawn by the phone's graphics chip ("The modern look"), or in classic flat, drawn by the processor, landscape, on a
-640 x 360 phone; the pilot flies by the fingers and by the E7's keyboard ("Flying"). A
+640 x 360 phone (on the E6's 640 x 480 in the middle); the pilot flies by the fingers and by the E7's keyboard ("Flying"). A
 text file on the card may name a flight that begins at once instead of the menu ("What it plays"). No sound, no
 mission editor, no network game. Built with compilers A and B (`build.md` "Building for Symbian"),
 checked in EKA2L1 (below); on the phones the menu's start and classic flat's flights without a hand on them (2026-12-28:
@@ -44,6 +44,7 @@ the window server's ways and the budgets (`architecture.md` "A window with EGL a
 - `tools/symbian/player/PlayerControls.h`/`.cpp` — the controls of a mission flown or a recording watched: the fingers and keys taken, given to the
   flight before each frame.
 - `tools/symbian/player/PlayerKeys.h`/`.cpp` — the phone's keyboard as the game's keys.
+- `tools/symbian/player/HandScript.h`/`.cpp` — a script's hand for the checks ("A script's hand").
 - `tools/symbian/player/TouchLayer.h`/`.cpp` — the controls' picture drawn by the processor, in whole numbers.
 - `src/app/VirtualJoystick.h`/`.cpp` — the virtual joystick as the flight's (`touch.md` "The virtual joystick"), built
   into the player from its place.
@@ -187,8 +188,13 @@ its next frame. A screen's change lets go of everything.
 
 - **The fingers**: the window asks for every finger (`RWindowBase::EnableAdvancedPointers` before it is activated); each
   event's `TAdvancedPointerEvent::PointerNumber` says whose it is. With only one finger told the flight still flies: the
-  throttle stays where it is left, then the same finger takes the stick. In an outside view a finger the controls do not
-  take turns the camera by the numpad's steps, one every 40 pixels.
+  throttle stays where it is left, then the same finger takes the stick.
+- **The outside view's camera** is the other platforms' (`scene.md` "The outside view by the mouse and touch"): the fingers
+  the controls do not take go to `TouchGestures`, one turns the camera (`OutsideLookControl::drag`), two bring it nearer or
+  farther (`pinch`), in shares of the picture's height. The fingers are taken before every picture, those between two of
+  the simulation's too, and each picture is drawn with the look of its own moment, eased (`ModernFlight::turnCamera`): the
+  camera moves at the pictures' rate, not at the simulation's. The numpad's steps (Shift with an arrow) come eased by
+  `OutsideFollow`, held keys by the clock (`CameraKeysHeld`). With `--pacing steps` nothing is eased.
 - **In a flown mission** the corner's tap and Backspace do not end the flight: both are the pilot's.
 - **A key hides the controls** but for the menu's button, unless a finger is down; the next finger shows them.
 
@@ -270,7 +276,8 @@ point).
   step, the drawing, the picture handed over), `player.key=`, `player.key_down=`, `player.tap=`, `player.focus=`, `player.held_step=`,
   `player.held=yes`, `player.again=`; of a flown mission `player.controls=` (whether its joystick is read and the controls
   drawn), `player.flying=yes` after the first picture, `player.input=` (the fingers, the most at once, the keys),
-  `player.trace=`; of the menu `player.menu=yes` once its first page is shown, `player.keyboard=`, `player.files=` (how
+  `player.outside=` (how far the outside view was turned, up and brought near when the flight ended), `player.trace=`;
+  of a script's hand `player.hand=` and `player.hand_picture=` ("A script's hand"); of the menu `player.menu=yes` once its first page is shown, `player.keyboard=`, `player.files=` (how
   many are in the list), `player.lines_read=` (ms), `player.left=yes` (a flight ended by a key),
   `player.debriefing=`, `player.recorded=` (the recording's file, or `failed`), `player.encyclopedia=` (its objects and
   texts), `player.encyclopedia_read=` (ms); after each flight `player.flight_end=` with the heap's size and what of it is in use; at the
@@ -304,8 +311,9 @@ What draws what, on every phone:
   wants". What gives the same picture is on everywhere: whatever has a picture of its own drawn before the frame, nothing
   drawn under the cockpit.
 - **The settings** (`phoneSettings`, then `User\reborn.ini`; the menu's page GRAPHICS): the reach of the ground and of the
-  objects, the detail, the world's sharpness, the night's lights, the soft detail. The edges are never smoothed (Marek,
-  2026-12-28), and the page has no choice for it.
+  objects, the detail, the world's sharpness, the night's lights, the soft detail. By default each is the least the page
+  offers but for the sharpness, which is whole (Marek, 2026-12-29); more is the player's choice there. The edges are never
+  smoothed (Marek, 2026-12-28), and the page has no choice for it.
 - **The start**: the flight stands, its clock too, while the first pictures are drawn unseen, until every model in reach and
   the ground near the camera are made, at most a few seconds (`player.made=`); the rest of the ground comes within a budget a
   picture.
@@ -391,8 +399,10 @@ chip is an older one than the 808's, the same in the two. What it does for a pic
 
 ### What EKA2L1 wants
 
-**Measured** 2026-12-29; the phones showed neither.
+**Measured** 2026-12-29; the phones showed none of it.
 
+- In the first minutes after WSL has started, a flight's first picture came after almost two minutes with the emulator idle
+  (twice); then never. A run that stands at `player.controls=yes`: once more.
 - A uniform set that the program does not have is an error there (`glGetError`), and the flight ends: ask for its place
   first.
 - With a target of the overlay made anew at another size for each of the cockpit's pictures, the screen stood still at an
@@ -408,7 +418,8 @@ corners alone, waited for, then the whole. The last line so names the program th
 attributes. The menu's scene and every flight add their own lines at the file's end; without the file nothing is written and nothing
 drawn twice.
 **Verified** 2026-12-29 in EKA2L1 with both builds: the flight's 17 programs named, 10 drawn in a mission from the runway
-by day, 11 in a recording by night. **Verified** the same day on the 808 (B): recordings by day and by night, an attack on
+by day, 11 in a recording by night. **Verified** the same day on the N8, the E6 and the 701 (a recording by day; on the first
+two one by night, a mission from the runway and the outside view too), no stop. **Verified** the same day on the 808 (B): recordings by day and by night, an attack on
 the ground with smoke and fire, a mission from the runway with the mirrors and with the touch controls: every kind of
 program of the flight linked and drawn to its end, no stop; and on the E7 and the X7: a recording by day, one by night,
 a mission from the runway, no stop.
@@ -461,6 +472,10 @@ values with B, 946 and 813650 with A; classic flat's 1015, 868115 with B), about
 the clock: with a build beside it the emulator falls behind and the aircraft may be lost, or a press of `run-menu.sh`
 miss its page; then once more with nothing beside it.
 
+**On the N8, the E6 and the E7** (B, 2026-12-29), by a script's hand ("A script's hand"), lit: recordings by day and by night, a
+mission from the runway with the touch controls (the throttle, the stick), the outside view turned by one finger and brought
+nearer by two; looked at in pictures of the screens, the outside view the PC's of the same step.
+
 **The modern look on the 808** (B, 2026-12-29): on its lit screen the menu with its live background, recordings by day and by
 night, a mission from the runway with the touch controls, the outside view and the head turned to the mirrors by a
 script's keys, each at 31 to 32 pictures a second (`verification.md` "Performance") and looked at in a picture of the
@@ -484,14 +499,32 @@ window's thread's heap 50 MB in each of the eleven flights, 0.1 MB after each.
 ### The tests
 
 `tests/unit/player/` (in `reborn_unit_tests`): `PlayerKeysTests.cpp` (the key events of the E7's kind as the game's
-keys), `TouchLayerTests.cpp` (the layer against the shader's rule in floating point, the tiles drawn again, the turns)
+keys), `HandScriptTests.cpp` (a script's lines and their times), `TouchLayerTests.cpp` (the layer against the shader's rule in floating point, the tiles drawn again, the turns)
 and, with the game, `PlayerFlightGameTests.cpp`: the player's portable part run on the desktop with a script of fingers
 (two at once) and keys as the window hands them over, a take-off and a flight by the keyboard, each trace replayed
-headless byte for byte, the flight by the keyboard in both looks (`Phone.h`'s modern phone counts the pictures it is
+headless byte for byte, the outside view turned by one finger and brought nearer by two, the flight by the keyboard in both looks (`Phone.h`'s modern phone counts the pictures it is
 asked for and draws none); `PlayerMenuGameTests.cpp`: the menu used so, its list the desktop's of the same folder in the same
 order, ten flights that keep no memory, a recording watched and left, the settings kept and a flight recorded, the
 encyclopedia opened, turned by one and two fingers and left, every object's model drawn from four sides, none empty,
 none cut.
+
+### A script's hand
+
+For a check on a phone without a person's fingers, and for two fingers at once in EKA2L1 (a track named in `player.txt` takes no
+fingers, so nothing of it): with the file
+`E:\Data\Su27FlankerReborn\hand.txt` the player's window takes its lines as fingers and keys, after its own events and the
+same way (`HandScript`, `PlayerSymbian.cpp`). Never left on a phone. A command a line, `#` starts a comment:
+
+| Line | What it does |
+|---|---|
+| `menu`, `flight` | the times of the lines after it count from the menu's being there, or from a flight's, before it is loaded (on the phones up to 6 s until its first moving picture) |
+| `MS tap X Y` | a finger down at X Y of the picture and up again |
+| `MS finger N X Y TOX TOY FOR` | finger N down, moved evenly for FOR ms, up; two that overlap are a pinch |
+| `MS key SCAN CODE [MODIFIERS [FOR]]` | a key down and up after FOR ms: its scan code, its character's code, the modifiers' bits; a number, `0x..` or `'u'` |
+| `MS picture NAME` | the program of "A picture of the phone's screen" started, the picture in `User\NAME.bmp` |
+| `MS leave` | the player ended as by the red key |
+
+The log: `player.hand=` (how many commands, the first wrong line or 0), `player.hand_picture=` (each picture asked for).
 
 ### The fingers' test
 
@@ -504,7 +537,8 @@ device promises 8 fingers. The E7 tells two at once (**verified** in the player,
 ### A picture of the phone's screen
 
 `tools/symbian/shot/` (`build-clang.sh`, UID 0xE5270011, compiler B only) copies the screen as the window server gives it
-(`CWsScreenDevice::CopyScreenToBitmap`) to `User\screen.bmp` and ends; `User\screen.txt` says `ok` or what failed. It has no
+(`CWsScreenDevice::CopyScreenToBitmap`) to `User\screen.bmp` (with a name on its command line to `User\<name>.bmp`) and
+ends; `User\screen.txt` says `ok` or what failed. It has no
 window, so what is on the screen stays there: with the player started by CODA (`coda.py run` with a short `--timeout`
 leaves it running), run it the same way, then `get` the file. It takes about two seconds. The chip's pictures are in
 it: **verified** on the 808 (2026-12-29) with the menu and with flights in the modern look. When the player is not on

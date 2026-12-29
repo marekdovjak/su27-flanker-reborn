@@ -1,7 +1,8 @@
 // A picture of a phone's screen as the window server gives it (.claude/docs/player.md "A picture of the phone's
 // screen"): no window of its own, so what is on the screen stays there. One picture into
 //   E:\Data\Su27FlankerReborn\User\screen.bmp
-// (24 bits, rows from the bottom), then its end; what failed goes into screen.txt beside it. No leaves.
+// (24 bits, rows from the bottom; the program's command line names another file instead of `screen`), then its end; what
+// failed goes into screen.txt beside it. No leaves.
 #include <e32base.h>
 #include <e32std.h>
 #include <f32file.h>
@@ -10,7 +11,9 @@
 
 namespace
 {
-_LIT(KPicture, "E:\\Data\\Su27FlankerReborn\\User\\screen.bmp");
+_LIT(KFolder, "E:\\Data\\Su27FlankerReborn\\User\\");
+_LIT(KPicture, "screen");
+_LIT(KExtension, ".bmp");
 _LIT(KReport, "E:\\Data\\Su27FlankerReborn\\User\\screen.txt");
 const TInt kHeadBytes = 54;
 
@@ -97,7 +100,16 @@ TInt Take(RWsSession& ws, RFs& fs, const char*& what)
     if (error == KErrNone)
     {
         what = "ok";
-        WriteAll(fs, KPicture, file);
+        TBuf<32> name;
+        if (User::CommandLineLength() <= name.MaxLength())
+        {
+            User::CommandLine(name);
+            name.TrimAll();
+        }
+        TFileName path(KFolder);
+        path.Append(name.Length() > 0 ? static_cast<const TDesC&>(name) : static_cast<const TDesC&>(KPicture()));
+        path.Append(KExtension);
+        WriteAll(fs, path, file);
     }
     file.Close();
     delete bitmap;

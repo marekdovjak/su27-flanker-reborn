@@ -114,7 +114,10 @@ them, the VM below; the official toolchain (GCCE 4.4, Carbide) lives in the same
    `python -I tools/symbian/coda/usb_bridge.py COM3` left running (the number of "Nokia ... USB Serial Port" in the
    Device Manager), and 127.0.0.1:1534 as the address everywhere below (`architecture.md` "Running on the phone
    without hands: CODA").
-2. **Self-signed packages**: both phones need ROMPatcher with the InstallServer patch on (on the 808 it also lets the
+   Which phone answers: `coda.py <address>:1534 call SymbianOSData getHalInfo '["EMachineUid"]'` gives 0x2002BF96 on the E7,
+   0x20029A6F on the X7, 0x2003AB64 on the 808, 0x20029A73 on the N8, 0x20023767 on the E6, 0x2002BF94 on the 701 (read
+   2026-12-29).
+2. **Self-signed packages**: each phone needs ROMPatcher with the InstallServer patch on (on the 808 it also lets the
    unsigned debuggable packages of B install). A phone that restarted (an empty battery) has it off until ROMPatcher
    applies it again: set the patch to apply at start, or the install fails with "Certificate is invalid or expired".
 3. **The display lock** at its longest (5 minutes): a locked phone gives the program no focus (the window tests stop).

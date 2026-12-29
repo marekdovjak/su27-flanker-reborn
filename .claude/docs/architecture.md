@@ -209,7 +209,7 @@ builds the game; A, GCC 14.2 with the Belle SDK, is the second build that keeps 
 - **The SDK's emulator** (WINSCW, CodeWarrior's x86 compiler) can run only C++03-level code. EKA2L1, an emulator of
   Symbian that runs the real ARM build, is the other way to run without a phone (its support of Belle-era apps is
   partial).
-- **The phones**: E7 (keyboard), N8, 808 PureView, X7 and others; all Anna/Belle, 640x360.
+- **The phones**: E7 (keyboard), N8, 808 PureView, X7, 701, all Anna/Belle, 640x360, and E6 (keyboard), 640x480.
 
 #### The official toolchain in its VM (M0 step 1)
 

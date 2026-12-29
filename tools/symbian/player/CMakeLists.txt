@@ -17,6 +17,7 @@ symbian_add_executable(reborn_player_clang
   ${CMAKE_CURRENT_SOURCE_DIR}/Heap.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/PlayerControls.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/PlayerKeys.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/HandScript.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/TouchLayer.cpp
   ${PROJECT_SOURCE_DIR}/src/app/VirtualJoystick.cpp
   ${shared}/SymbianIo.cpp

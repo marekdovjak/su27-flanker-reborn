@@ -267,6 +267,41 @@ TEST_CASE("player flight game: flown by the keyboard, replayed the same")
     }
 }
 
+TEST_CASE("player flight game: the outside view turned by one finger and brought nearer by two")
+{
+    if (!gameThere())
+    {
+        return;
+    }
+    for (const bool modern : {false, true})
+    {
+        CAPTURE(modern);
+        const uint32_t late = modern ? 6100 : 0;
+        Phone phone;
+        phone.modern = modern;
+        phone.key(1000, 1100, 'U', 'u'); // in the modern look while the flight still stands, its models being made
+        // A quarter of the picture's height across and an eighth down, a finger left of the stick; then two of them
+        // apart from 60 pixels to 120.
+        phone.finger(late + 2000, Input::Kind::FingerDown, 0, 260, 60);
+        phone.drag(late + 2040, late + 2500, 0, 260, 60, 350, 105);
+        phone.finger(late + 2540, Input::Kind::FingerUp, 0, 350, 105);
+        phone.finger(late + 3000, Input::Kind::FingerDown, 0, 290, 80);
+        phone.finger(late + 3020, Input::Kind::FingerDown, 1, 350, 80);
+        phone.drag(late + 3040, late + 3400, 0, 290, 80, 260, 80);
+        phone.drag(late + 3410, late + 3700, 1, 350, 80, 380, 80);
+        phone.finger(late + 3740, Input::Kind::FingerUp, 1, 380, 80);
+        phone.finger(late + 3760, Input::Kind::FingerUp, 0, 260, 80);
+        phone.key(late + 5000, late + 5100, 'Q', 17, 0xA0); // Ctrl+Q
+        CHECK(phone.fly("--mission T_FREEF.MIS --seed 1234 --split 0 --trace live.trace") == player::Ending::Ended);
+        const std::string log = phone.log();
+        INFO(log);
+        CHECK(log.find("player.outside=turned 45 degrees, up 22, at 50 % of its distance") != std::string::npos);
+        bool same = false;
+        const std::vector<Moment> moments = replayed(phone, "T_FREEF.MIS", same);
+        CHECK(same);
+    }
+}
+
 TEST_CASE("player flight game: a track is only shown, its fingers and keys nobody's")
 {
     if (!gameThere())

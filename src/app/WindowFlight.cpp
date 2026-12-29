@@ -411,21 +411,6 @@ std::vector<platform::Event> mouseEvents(const MouseEntry& entry, int32_t width,
     return events;
 }
 
-scene::OutsideLookSettings outsideLookSettings(const data::ProgramSettings& settings)
-{
-    scene::OutsideLookSettings look;
-    look.turnDegrees = settings.outsideTurn;
-    look.invert = settings.outsideInvert == data::InvertSetting::Across ? scene::LookInvert::Across
-                  : settings.outsideInvert == data::InvertSetting::Up   ? scene::LookInvert::Up
-                  : settings.outsideInvert == data::InvertSetting::Both ? scene::LookInvert::Both
-                                                                        : scene::LookInvert::None;
-    look.wheelPercent = settings.outsideWheel;
-    look.nearestPercent = settings.outsideNearest;
-    look.farthestPercent = settings.outsideFarthest;
-    look.easeMs = settings.outsideEase;
-    return look;
-}
-
 // The window's picture as drawn (the bound framebuffer, the bottom row first) read back; empty when it cannot be.
 std::vector<uint8_t> readWindowPicture(const render::gl::Functions& f, int32_t width, int32_t height)
 {
@@ -974,7 +959,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
     // flat's); the views take the target at each frame (classic flat follows the frames), the modern picture the look
     // eased at each refresh. Nothing of it reaches the simulation.
     scene::OutsideLookControl look;
-    look.setSettings(outsideLookSettings(settings));
+    look.setSettings(scene::outsideLookSettings(settings));
     // The numpad's own steps in the modern picture: the camera shown follows them evenly at each refresh, and a key
     // held is given again at the frames, not by the keyboard's repeat (scene.md "The numpad's steps followed").
     scene::OutsideFollow follow;

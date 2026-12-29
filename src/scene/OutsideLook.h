@@ -16,6 +16,11 @@
 #include <cstddef>
 #include <cstdint>
 
+namespace reborn::data
+{
+struct ProgramSettings;
+}
+
 namespace reborn::scene
 {
 
@@ -55,6 +60,9 @@ struct OutsideLookSettings
     uint32_t farthestPercent = 1000; // to so many
     uint32_t easeMs = 60;            // the look shown follows the target by this time constant (0: at once)
 };
+
+// Those of the player's settings.
+OutsideLookSettings outsideLookSettings(const data::ProgramSettings& settings);
 
 // The look's target, moved by the gestures, and the look shown, eased after it.
 class OutsideLookControl

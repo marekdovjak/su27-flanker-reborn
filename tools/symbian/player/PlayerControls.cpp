@@ -13,12 +13,6 @@
 namespace reborn::player
 {
 
-namespace
-{
-// An outside view's camera turns by a numpad's step so many pixels of the finger's way.
-constexpr double kTurnStep = 40.0;
-} // namespace
-
 bool startsInAir(std::span<const uint8_t> file)
 {
     // As the player's aircraft is placed (sim.md "The player's aircraft"): lower than this it stands on the ground.
@@ -65,18 +59,6 @@ void PlayerControls::setUp(sim::FlightSetup& setup) const
     setup.joystickUse = sim::JoystickUse::On;
 }
 
-PlayerControls::Free* PlayerControls::freeFinger(int32_t finger)
-{
-    for (Free& f : free_)
-    {
-        if (f.used && f.finger == finger)
-        {
-            return &f;
-        }
-    }
-    return nullptr;
-}
-
 void PlayerControls::press(uint16_t place, bool pressed)
 {
     keys_.add({pressed ? scene::TouchAction::Kind::Press : scene::TouchAction::Kind::Release, place});
@@ -87,39 +69,21 @@ void PlayerControls::tap(uint16_t place)
     keys_.add({scene::TouchAction::Kind::Tap, place});
 }
 
-void PlayerControls::turnView(Free& free, double x, double y)
+void PlayerControls::moveFinger(uint64_t finger, double x, double y)
 {
-    // Only the cameras round an object: the map's and the clock's fingers do nothing.
-    if (view_ == scene::ViewKind::Cockpit || view_ == scene::ViewKind::Map || view_ == scene::ViewKind::Clock)
+    if (controls_.move(finger, x, y))
     {
         return;
     }
-    for (; x - free.x >= kTurnStep; free.x += kTurnStep)
+    const scene::TouchGestures::Gesture gesture = free_.move(finger, x, y);
+    // Only the cameras round an object: the map's and the clock's fingers do nothing.
+    if (turns_ && gesture.drag)
     {
-        tap(sim::kKeyNum4);
+        look_.drag(gesture.dx / TouchLayer::kHeight, gesture.dy / TouchLayer::kHeight);
     }
-    for (; free.x - x >= kTurnStep; free.x -= kTurnStep)
+    if (turns_ && gesture.pinch)
     {
-        tap(sim::kKeyNum6);
-    }
-    for (; y - free.y >= kTurnStep; free.y += kTurnStep)
-    {
-        tap(sim::kKeyNum8);
-    }
-    for (; free.y - y >= kTurnStep; free.y -= kTurnStep)
-    {
-        tap(sim::kKeyNum2);
-    }
-}
-
-void PlayerControls::moveFinger(int32_t finger, double x, double y)
-{
-    if (!controls_.move(static_cast<uint64_t>(finger), x, y))
-    {
-        if (Free* free = freeFinger(finger))
-        {
-            turnView(*free, x, y);
-        }
+        look_.pinch(gesture.ratio);
     }
 }
 
@@ -153,6 +117,21 @@ void PlayerControls::key(const GameKey& key)
     {
         return;
     }
+    if (scene::CameraKeysHeld::cameraKey(key.place))
+    {
+        if (!key.pressed)
+        {
+            cameraKeys_.released(key.place);
+        }
+        else if (!cameraKeys_.held(key.place))
+        {
+            cameraKeys_.pressed(key.place);
+        }
+        else if (evenKeys_ && turns_)
+        {
+            return; // the keyboard's repeat: the frames give it again
+        }
+    }
     if (key.ctrl && key.pressed)
     {
         press(sim::kKeyCtrl, true);
@@ -185,33 +164,26 @@ void PlayerControls::take(const Input& input)
                 now += down ? 1u : 0u;
             }
             atOnce_ = now > atOnce_ ? now : atOnce_;
-            Free* free = freeFinger(input.finger);
-            if (free != nullptr)
-            {
-                free->used = false; // its letting go was never told
-            }
+            free_.up(id); // its letting go was never told
             if (!controls_.down(id, x, y))
             {
-                free_[static_cast<size_t>(input.finger)] = {true, input.finger, x, y};
+                free_.down(id, x, y);
             }
         }
         break;
     case Input::Kind::FingerMove:
         if (known)
         {
-            moveFinger(input.finger, x, y);
+            moveFinger(id, x, y);
         }
         break;
     case Input::Kind::FingerUp:
         if (known)
         {
-            moveFinger(input.finger, x, y); // where it was let go is its last move
+            moveFinger(id, x, y); // where it was let go is its last move
             down_[static_cast<size_t>(input.finger)] = false;
             controls_.up(id);
-            if (Free* free = freeFinger(input.finger))
-            {
-                free->used = false;
-            }
+            free_.up(id);
         }
         break;
     case Input::Kind::KeyDown:
@@ -226,7 +198,8 @@ void PlayerControls::take(const Input& input)
     case Input::Kind::Lost:
         // The window left, or the screen turned: every finger and key let go.
         down_ = {};
-        free_ = {};
+        free_.clear();
+        cameraKeys_.clear();
         phone_.clear();
         controls_.clear();
         keys_.clear();
@@ -239,24 +212,32 @@ void PlayerControls::take(const Input& input)
     {
         key(given[i]);
     }
+}
+
+// The keys that name a view by what is shown: only the frame knows it.
+void PlayerControls::chooseView(scene::ViewKind shown)
+{
     switch (phone_.wish())
     {
     case ViewWish::Outside:
-        tap(view_ == scene::ViewKind::Cockpit ? sim::kKeyF2 : sim::kKeyF1);
+        // (None: before the first picture, and a flight begins in the cockpit.)
+        tap(shown == scene::ViewKind::Cockpit || shown == scene::ViewKind::None ? sim::kKeyF2 : sim::kKeyF1);
         break;
     case ViewWish::Map:
-        tap(view_ == scene::ViewKind::Map ? sim::kKeyF1 : sim::kKeyF10);
+        tap(shown == scene::ViewKind::Map ? sim::kKeyF1 : sim::kKeyF10);
         break;
     case ViewWish::None:
         break;
     }
 }
 
-void PlayerControls::frame(sim::FlightRun& run, scene::ViewKind view, const scene::OverlayList* overlay, uint32_t ms)
+void PlayerControls::frame(sim::FlightRun& run, scene::ViewKind view, bool placed, const scene::OverlayList* overlay,
+                           uint32_t ms)
 {
     const sim::World& world = run.world();
     const sim::PlayerAircraft& player = world.player;
-    view_ = view;
+    turns_ = placed;
+    chooseView(view);
     scene::TouchFlight flight;
     flight.view = view;
     flight.flies = flies_;
@@ -285,16 +266,36 @@ void PlayerControls::frame(sim::FlightRun& run, scene::ViewKind view, const scen
 
     std::array<scene::TouchKeys::Given, scene::TouchKeys::kPending> given{};
     const size_t count = keys_.take(world.clock, world.frameClock.speed == 0, given);
-    for (size_t i = 0; i < count; ++i)
+    const auto give = [&](uint16_t place, bool pressed)
     {
         std::array<uint8_t, 2> codes{};
-        const size_t made =
-            given[i].pressed ? window_.pressed(given[i].place, codes) : window_.released(given[i].place, codes);
+        const size_t made = pressed ? window_.pressed(place, codes) : window_.released(place, codes);
         for (size_t k = 0; k < made; ++k)
         {
             run.windowKey(codes[k]);
         }
-        keysGiven_ += given[i].pressed ? 1 : 0;
+        keysGiven_ += pressed ? 1 : 0;
+    };
+    bool viewChosen = false; // a held key given again with it would reach the other view
+    for (size_t i = 0; i < count; ++i)
+    {
+        const uint16_t place = given[i].place;
+        const bool view = (place >= sim::kKeyF1 && place <= sim::kKeyF10) || place == sim::kKeyF11;
+        viewChosen = viewChosen || (given[i].pressed && view);
+    }
+    heldUs_ += uint64_t{ms} * 1000;
+    std::array<scene::CameraKeysHeld::Again, scene::CameraKeysHeld::kKeys> again{};
+    const size_t held = cameraKeys_.frame(heldUs_, evenKeys_ && turns_ && !viewChosen, again);
+    for (size_t i = 0; i < held; ++i)
+    {
+        for (uint32_t n = 0; n < again[i].times; ++n)
+        {
+            give(again[i].place, true);
+        }
+    }
+    for (size_t i = 0; i < count; ++i)
+    {
+        give(given[i].place, given[i].pressed);
     }
     if (flies_)
     {

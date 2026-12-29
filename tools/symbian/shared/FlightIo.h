@@ -30,6 +30,7 @@ struct Path
     Path& folder(std::string_view folder);
     // A number's decimal digits.
     Path& number(uint32_t value);
+    Path& signedNumber(int32_t value);
     std::string_view view() const
     {
         return std::string_view(text.data(), length);

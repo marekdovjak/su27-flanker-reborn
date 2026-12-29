@@ -219,10 +219,10 @@ endif()
 # The Symbian player's portable part (tools/symbian/player/, player.md): its keyboard, its controls' picture and whole
 # flights flown by a script of the phone's fingers and keys.
 set(player ${PROJECT_SOURCE_DIR}/tools/symbian/player)
-target_sources(reborn_unit_tests PRIVATE unit/player/PlayerKeysTests.cpp unit/player/TouchLayerTests.cpp
+target_sources(reborn_unit_tests PRIVATE unit/player/PlayerKeysTests.cpp unit/player/HandScriptTests.cpp unit/player/TouchLayerTests.cpp
   unit/player/PlayerFlightGameTests.cpp unit/player/PlayerMenuGameTests.cpp unit/player/Phone.h
   ${player}/PlayerRun.cpp ${player}/PlayerMenu.cpp ${player}/ModelBook.cpp ${player}/PlayerControls.cpp
-  ${player}/PlayerKeys.cpp ${player}/TouchLayer.cpp ${player}/LiveScene.cpp
+  ${player}/PlayerKeys.cpp ${player}/HandScript.cpp ${player}/TouchLayer.cpp ${player}/LiveScene.cpp
   ${player}/ModernFlight.cpp
   ${PROJECT_SOURCE_DIR}/tools/symbian/shared/FlightIo.cpp ${PROJECT_SOURCE_DIR}/src/app/VirtualJoystick.cpp)
 target_include_directories(reborn_unit_tests PRIVATE ${player} ${PROJECT_SOURCE_DIR}/tools/symbian/shared)

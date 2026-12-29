@@ -7,6 +7,7 @@
 #include "PlayerBridge.h"
 #include "PlayerKeys.h"
 
+#include "scene/OutsideLook.h"
 #include "scene/TouchControls.h"
 #include "sim/HeadlessFlight.h"
 #include "sim/Keys.h"
@@ -36,7 +37,20 @@ public:
     // A finger or a key of the window, in its order.
     void take(const Input& input);
     // Before a frame: what the flight shows now and the ms since the last frame, then the keys and the stick given.
-    void frame(sim::FlightRun& run, scene::ViewKind view, const scene::OverlayList* overlay, uint32_t ms);
+    // `placed`: the view is one whose camera turns round an object (its snapshot's camera.outside.placed).
+    void frame(sim::FlightRun& run, scene::ViewKind view, bool placed, const scene::OverlayList* overlay, uint32_t ms);
+    // The outside view by the fingers the controls did not take and by the held keys (scene.md "The outside view by the
+    // mouse and touch"), as reborn's window turns it. `even`: the modern look's camera follows the numpad's steps, so
+    // a held key's come by the clock and not by the keyboard's repeat.
+    void setLook(const scene::OutsideLookSettings& settings, bool even)
+    {
+        look_.setSettings(settings);
+        evenKeys_ = even && settings.easeMs != 0;
+    }
+    scene::OutsideLookControl& look()
+    {
+        return look_;
+    }
 
     // What is drawn of the controls, back to front.
     std::span<const scene::TouchShape> shapes();
@@ -65,31 +79,25 @@ public:
     }
 
 private:
-    // A finger the controls did not take: over an outside view it turns the camera.
-    struct Free
-    {
-        bool used = false;
-        int32_t finger = 0;
-        double x = 0.0;
-        double y = 0.0;
-    };
-
     void key(const GameKey& key);
     void press(uint16_t place, bool pressed);
     void tap(uint16_t place);
-    void turnView(Free& free, double x, double y);
-    void moveFinger(int32_t finger, double x, double y);
+    void chooseView(scene::ViewKind shown);
+    void moveFinger(uint64_t finger, double x, double y);
     void takeActions();
-    Free* freeFinger(int32_t finger);
 
     scene::TouchControls controls_;
     scene::TouchKeys keys_;
     PlayerKeys phone_;
     sim::WindowKeys window_;
-    scene::ViewKind view_ = scene::ViewKind::Cockpit;
     bool flies_ = true;
     std::array<bool, scene::TouchControls::kFingers> down_{};
-    std::array<Free, scene::TouchControls::kFingers> free_{};
+    scene::TouchGestures free_; // the fingers the controls did not take
+    scene::OutsideLookControl look_;
+    scene::CameraKeysHeld cameraKeys_;
+    bool evenKeys_ = false;
+    bool turns_ = false; // the view shown has a camera round an object
+    uint64_t heldUs_ = 0; // the held keys' clock
     std::array<scene::TouchShape, scene::TouchControls::kMostShapes> shapes_{};
     uint32_t fingers_ = 0;
     uint32_t atOnce_ = 0;

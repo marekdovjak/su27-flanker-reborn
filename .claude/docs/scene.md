@@ -440,6 +440,8 @@ camera round its object, the wheel or two fingers' pinch bring it nearer or fart
 work as before. Picture-only: the simulation reads none of it (it reads only the cockpit's look angles, `sim.md` "What
 the simulation reads from the picture"); the independence tests' `mouse` ways prove it (`verification.md`).
 
+The player on Symbian takes its fingers by the same code (`player.md` "Flying").
+
 **Where it lives.** The mouse's turn and distance are the picture's own input, kept apart from the original's state:
 `OutsideLook` (`OutsideLook.h`), a heading and a pitch in the original's angles (`0x4000` a turn) added to the outside
 view's and a factor on its distance; none (0, 0, 1) is the original's camera exactly. The window gives the look's
@@ -464,7 +466,8 @@ holds unchanged with the look none (it keeps the eye only above 1 m over the sea
 it into a hill, as in the original), and the look never takes the eye into the ground, unless the camera stands as
 high as the original raises it (80 degrees) and the ground is higher still.
 
-**The gestures** (`OutsideLookControl`, `TouchGestures`; the settings `outside-*`, `app.md` "The settings"): a drag
+**The gestures** (`OutsideLookControl`, `TouchGestures`; the settings `outside-*`, `app.md` "The settings", taken by
+`outsideLookSettings`): a drag
 across the window's height turns by `outside-turn` degrees (180); to the right the heading grows (the camera to the
 left round its object and the view to the right, as numpad 4: the object turned as if held), down the pitch grows
 (the camera higher, as numpad 8), each way inverted by `outside-invert`. A notch of the wheel away from the player

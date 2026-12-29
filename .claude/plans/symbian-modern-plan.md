@@ -27,6 +27,10 @@ _Last updated: 2026-12-29_
   wants"), a hill drawn over the aircraft on the E7 and the X7 (`render-modern.md` "The camera"), and on every platform the
   vapour over the wings that cut a hole into the aircraft (`render-modern.md` "The objects"). The depth drawn between the
   passes costs the E7 and the X7 2 to 4 ms a picture against the one they shared: 34 to 38 pictures a second.
+- 10 (2026-12-29): the least detail by default (Marek), the outside view turned and brought nearer by the fingers as on the
+  other platforms; the game on the N8, the E6 and the 701 with no driver's stop, 28 to 46 pictures a second on the first two
+  (`verification.md` "Performance"; the 701 locked, not measured). Next: larger letters in the menu, the keyboard on the E7 and
+  the E6, the sound.
 - Open: the HUD's vertical scale and the horizon's line as lines, not from the atlas (Marek's idea); a flight by fingers on the
   three phones, the E7's keyboard, the mirrors on the E7 and the X7; the 808 with the corrected sky.
 

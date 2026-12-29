@@ -1,5 +1,7 @@
 #include "scene/OutsideLook.h"
 
+#include "data/ProgramSettings.h"
+
 namespace reborn::scene
 {
 
@@ -162,6 +164,21 @@ double angleDifference(double to, double from)
 }
 
 // ---- The look's target and the look shown ----
+
+OutsideLookSettings outsideLookSettings(const data::ProgramSettings& settings)
+{
+    OutsideLookSettings look;
+    look.turnDegrees = settings.outsideTurn;
+    look.invert = settings.outsideInvert == data::InvertSetting::Across ? LookInvert::Across
+                  : settings.outsideInvert == data::InvertSetting::Up   ? LookInvert::Up
+                  : settings.outsideInvert == data::InvertSetting::Both ? LookInvert::Both
+                                                                        : LookInvert::None;
+    look.wheelPercent = settings.outsideWheel;
+    look.nearestPercent = settings.outsideNearest;
+    look.farthestPercent = settings.outsideFarthest;
+    look.easeMs = settings.outsideEase;
+    return look;
+}
 
 void OutsideLookControl::setSettings(const OutsideLookSettings& settings)
 {

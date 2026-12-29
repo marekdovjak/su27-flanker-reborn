@@ -159,6 +159,32 @@ public:
     {
     }
 
+    // The controls of the flight: the fingers and keys are theirs.
+    void setHands(PlayerControls& controls)
+    {
+        hands_ = &controls;
+    }
+
+    // The fingers and keys that came: before each frame, and between two of them before each picture, so that the
+    // outside view follows the fingers at every picture.
+    void takeInputs()
+    {
+        if (hands_ == nullptr)
+        {
+            return;
+        }
+        for (Input input{}; screen_.input(screen_.context, &input);)
+        {
+            left_ = left_ || input.kind == Input::Kind::Leave;
+            hands_->take(input);
+        }
+    }
+    // A key asked to leave the flight.
+    bool left() const
+    {
+        return left_;
+    }
+
     // The controls drawn over the pictures from now on: by the graphics chip, or into the screen's layer.
     bool drawControls(PlayerControls& controls, TouchLayer& layer)
     {
@@ -239,6 +265,7 @@ public:
             {
                 return true;
             }
+            takeInputs();
             modern_->again(static_cast<int64_t>(lateMs + (moment - at)) * 1000, static_cast<uint64_t>(moment) * 1000);
             ++shown_;
             if (!screen_.flight(screen_.context, modern_))
@@ -318,8 +345,10 @@ private:
     Screen& screen_;
     render::classic::FlightPictures& pictures_;
     ModernFlight* modern_ = nullptr;
-    PlayerControls* controls_ = nullptr;
+    PlayerControls* hands_ = nullptr;    // taken from the fingers and keys
+    PlayerControls* controls_ = nullptr; // drawn: the same
     TouchLayer* layer_ = nullptr;
+    bool left_ = false;
     uint32_t shown_ = 0;
     uint32_t frames_ = 0; // the simulation's, of the modern look
     uint32_t stood_ = 0;  // ms
@@ -652,6 +681,8 @@ Ending run(Io& io, Screen& screen, const Asked& asked)
     ModernFlight* drawing = nullptr;
     if (modern)
     {
+        const data::ProgramSettings settings =
+            asked.order != nullptr ? *asked.order->modern : modernSettings(io, screen);
         const std::span<uint8_t> memory = host.memory(sizeof(ModernFlight));
         if (memory.empty())
         {
@@ -659,13 +690,17 @@ Ending run(Io& io, Screen& screen, const Asked& asked)
             run.finish();
             return Ending::Failed;
         }
-        drawing = new (memory.data())
-            ModernFlight(pictures, host, asked.order != nullptr ? *asked.order->modern : modernSettings(io, screen),
-                         words.stepsPacing);
+        drawing = new (memory.data()) ModernFlight(pictures, host, settings, words.stepsPacing);
+        if (touched)
+        {
+            hands->setLook(scene::outsideLookSettings(settings), !words.stepsPacing);
+            drawing->setLook(&hands->look());
+        }
     }
     Player player(io, screen, pictures, drawing);
     if (touched)
     {
+        player.setHands(*hands);
         log(io, !player.drawControls(*hands, *layer) ? "player.controls=not drawn"
                 : !flown                             ? "player.controls=to watch"
                 : run.joystickReads()                ? "player.controls=yes"
@@ -688,21 +723,18 @@ Ending run(Io& io, Screen& screen, const Asked& asked)
         }
         if (touched)
         {
-            bool left = false;
-            for (Input input{}; screen.input(screen.context, &input);)
-            {
-                left = left || input.kind == Input::Kind::Leave;
-                hands->take(input);
-            }
-            if (left)
+            player.takeInputs();
+            if (player.left())
             {
                 log(io, "player.left=yes");
                 ending = Ending::Ended;
                 break;
             }
             const uint32_t at = player.now();
-            hands->frame(run, pictures.snapshot().view, pictures.overlay(), at - inputAt);
+            const scene::FrameSnapshot& latest = pictures.snapshot();
+            hands->frame(run, latest.view, latest.camera.outside.placed, pictures.overlay(), at - inputAt);
             inputAt = at;
+            pictures.setOutsideLook(hands->look().target()); // read back below as the views limited it
         }
         bool flying = false;
         uint32_t wait = 0;
@@ -725,6 +757,10 @@ Ending run(Io& io, Screen& screen, const Asked& asked)
             clock.setLevel(0);
             flying = run.windowFrame(player.now());
             wait = modern ? 0 : clock.present(player.now());
+        }
+        if (touched)
+        {
+            hands->look().limitTo(pictures.outsideLook());
         }
         bool drawn = player.show(lateMs, workFrom);
         if (modern && !words.stepsPacing)
@@ -862,6 +898,19 @@ Ending run(Io& io, Screen& screen, const Asked& asked)
             .number(hands->keysGiven())
             .add(" keys given");
         log(io, input.view());
+        const scene::OutsideLook& turned = hands->look().target();
+        if (!turned.none())
+        {
+            Path look;
+            look.add("player.outside=turned ")
+                .signedNumber(static_cast<int32_t>(turned.heading * 360.0 / scene::kAngleTurn))
+                .add(" degrees, up ")
+                .signedNumber(static_cast<int32_t>(turned.pitch * 360.0 / scene::kAngleTurn))
+                .add(", at ")
+                .number(static_cast<uint32_t>(turned.zoom * 100.0 + 0.5))
+                .add(" % of its distance");
+            log(io, look.view());
+        }
     }
     const sim::FlightOutcome outcome = run.finish();
     if (tracing)

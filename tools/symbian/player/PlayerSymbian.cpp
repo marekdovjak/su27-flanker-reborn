@@ -15,6 +15,7 @@
 // The log: User\reborn-player-<tag>.txt (and RDebug), written every 5 s and at the end. No leaves but the task list's
 // name under a TRAP (compiler A): the same file builds with compiler A (E32Main) and B (main()).
 #include "AppWindow.h"
+#include "HandScript.h"
 #include "PlayerBridge.h"
 #include "ScreenGl.h"
 #include "SymbianIo.h"
@@ -54,6 +55,8 @@ const char kTestFolder[] = "E:\\Data\\Su27FlankerReborn\\Test\\";
 const char kUserFolder[] = "E:\\Data\\Su27FlankerReborn\\User\\";
 _LIT8(KMenuWord, "-menu");
 _LIT(KPlayerFile, "E:\\Data\\Su27FlankerReborn\\player.txt");
+_LIT(KHandFile, "E:\\Data\\Su27FlankerReborn\\hand.txt");
+_LIT(KShotProgram, "reborn_shot_clang.exe"); // tools/symbian/shot, when it is on the phone
 _LIT(KLogFile, "E:\\Data\\Su27FlankerReborn\\User\\reborn-player-" REBORN_PLAYER_TAG ".txt");
 _LIT(KThreadName, "reborn-player-flight");
 _LIT(KWindowThreadName, "reborn-player-window");
@@ -136,6 +139,8 @@ struct Flight
     TUint32 lastLog = 0;
     RTimer timer;
     TBool timerMade = EFalse;
+    RBuf8 handText;                             // the checks' script and its reader; none without the file
+    reborn::player::HandScript* hand = nullptr; // (HandScript.h)
 };
 
 // A wait of the flight's thread through its own timer (User::After waited a minute and more now and then in EKA2L1).
@@ -262,10 +267,73 @@ void ScreenHands(void* context, reborn::player::Hands whose)
     shared.lock.Signal();
 }
 
+// The checks' script: what it gives now beside the window's own fingers and keys; its pictures of the screen are taken
+// by a program of their own.
+bool HandInput(Flight& flight, reborn::player::Hands hands, reborn::player::Input* input)
+{
+    typedef reborn::player::HandScript::Given Given;
+    for (;;)
+    {
+        const Given given = flight.hand->next(hands, FlightMs(flight), *input);
+        if (given != Given::Picture)
+        {
+            return given == Given::Event;
+        }
+        TBuf<reborn::player::HandScript::kMostName> name;
+        name.Copy(TPtrC8(reinterpret_cast<const TUint8*>(flight.hand->name().data()),
+                         static_cast<TInt>(flight.hand->name().size())));
+        RProcess shot;
+        const TInt error = shot.Create(KShotProgram, name);
+        if (error == KErrNone)
+        {
+            shot.Resume();
+            shot.Close();
+        }
+        TBuf8<96> line;
+        line.Format(_L8("player.hand_picture="));
+        line.Append(name);
+        line.AppendFormat(_L8(", error %d"), error);
+        LogLine(flight.io, line);
+    }
+}
+
+// The script read; without its file nothing of it is there.
+void OpenHand(Flight& flight)
+{
+    RFile file;
+    TInt size = 0;
+    if (file.Open(flight.io.fs, KHandFile, EFileRead | EFileShareReadersOnly) == KErrNone)
+    {
+        if (file.Size(size) == KErrNone && size > 0 && flight.handText.Create(size) == KErrNone &&
+            file.Read(flight.handText, size) == KErrNone)
+        {
+            flight.hand = new reborn::player::HandScript;
+        }
+        file.Close();
+    }
+    if (flight.hand != nullptr)
+    {
+        const TUint wrong = flight.hand->open(std::string_view(reinterpret_cast<const char*>(flight.handText.Ptr()),
+                                                               static_cast<size_t>(flight.handText.Length())));
+        TBuf8<64> line;
+        line.Format(_L8("player.hand=%d commands, wrong line %u"), static_cast<TInt>(flight.hand->count()), wrong);
+        LogLine(flight.io, line);
+    }
+}
+
+void CloseHand(Flight& flight)
+{
+    delete flight.hand;
+    flight.hand = nullptr;
+    flight.handText.Close();
+}
+
 bool ScreenInput(void* context, reborn::player::Input* input)
 {
-    Shared& shared = *static_cast<Flight*>(context)->shared;
+    Flight& flight = *static_cast<Flight*>(context);
+    Shared& shared = *flight.shared;
     shared.lock.Wait();
+    const reborn::player::Hands hands = shared.hands;
     const TBool any = shared.inputCount > 0;
     if (any)
     {
@@ -277,7 +345,7 @@ bool ScreenInput(void* context, reborn::player::Input* input)
         }
     }
     shared.lock.Signal();
-    return any;
+    return any || (flight.hand != nullptr && HandInput(flight, hands, input));
 }
 
 void ScreenLock(void* context)
@@ -681,7 +749,9 @@ TInt FlightThread(TAny* any)
         flight.bridge = MakeIo(flight.io, kGameFolder, kTestFolder);
         flight.timerMade = flight.timer.CreateLocal() == KErrNone;
         flight.lastLog = FlightMs(flight);
+        OpenHand(flight);
         result = PlayFlights(flight);
+        CloseHand(flight);
         if (flight.timerMade)
         {
             flight.timer.Close();

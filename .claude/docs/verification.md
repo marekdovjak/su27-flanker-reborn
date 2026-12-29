@@ -1622,14 +1622,27 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
   | `PINPOINT.TRK`, by night | 27.0 to 28.3 | 27.7 to 29.3 | 18.9 to 20.8 | 19.0 to 19.5 | 16.2 to 16.3 |
   | `T_FTOFF.MIS`, on the runway, the touch controls | 28.9 | 28.7 | 26.4 | 26.2 | 16.3 to 16.4 |
 
-  (The least detail: `ground-distance`, `object-distance` and `detail` at 1 in the phone's `reborn.ini`; else the player's own
-  settings. The 808 at its display's rate.) So 34 to 38 pictures a second on the E7 and the X7, 38 to 53 with the least detail,
+  (The least detail: `ground-distance`, `object-distance` and `detail` at 1, the phones' default since that evening; else 4, 2 and
+  3. The 808 at its display's rate.) So 34 to 38 pictures a second on the E7 and the X7, 38 to 53 with the least detail,
   60 on the 808, more than the simulation's 32 frames: those between them are the smooth motion's (`player.md` "The
   modern look", the pace). 58 to 88 ms with the picture's corners sent at a dozen places, the depth cleared between the passes and
   one program for every kind of ground (`player.md` "What the E7's and the X7's driver wants"; the trials:
   `symbian-modern-plan.md`).
 
-  The menu's live scene there: 45 pictures in 3.7 s once all is made, 82 ms from one to the next, 20 ms of orders each, the
+  **On the N8 and the E6**, lit and unlocked, with the phones' default, the least detail (B's build, the same day; the same chip
+  and memory as the E7's; the E6's display is 640 x 480, the picture in its middle), by 5 s after the first 5 s:
+
+  | Flight | N8 | E6 | E7 |
+  |---|---|---|---|
+  | `AIR1.TRK`, by day | 23.8 to 28.3 ms | 27.9 to 31.9 | (above) |
+  | `PINPOINT.TRK`, by night | 21.6 to 24.0 | 25.0 to 27.6 | 18.9 to 22.6 |
+  | `T_FTOFF.MIS`, on the runway, the touch controls | 28.5 to 30.7 | 32.1 to 35.6 | 26.2 to 26.9 |
+  | `T_FREEF.MIS`, the outside view turned and brought nearer | 23.4 to 23.9 | 27.1 to 27.2 | 20.1 to 22.6 |
+
+  So 32 to 46 pictures a second on the N8, 28 to 40 on the E6. The first picture comes after 1.5 s on the E7, 1.5 to 3.9 on the
+  others.
+
+  The menu's live scene on the E7 and the X7: 45 pictures in 3.7 s once all is made, 82 ms from one to the next, 20 ms of orders each, the
   longest 21; the first 80, while it is made, 8.4 to 9.1 s, the longest 380 ms. Six flights one after another on the E7, five on the X7.
 
   **On the same phone locked** (45 to 50 s of each) the display holds every second picture back for some 500 ms, so a trial

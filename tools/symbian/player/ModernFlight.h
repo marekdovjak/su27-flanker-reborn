@@ -10,6 +10,7 @@
 #include "PlayerBridge.h"
 #include "data/ProgramSettings.h"
 #include "render/classic/FlightPictures.h"
+#include "scene/OutsideLook.h"
 #include "scene/TouchControls.h"
 #include "sim/HeadlessFlight.h"
 
@@ -22,8 +23,8 @@
 namespace reborn::player
 {
 
-// The modern picture's settings on these phones until the player's own (User\reborn.ini) say otherwise: as far and as
-// fine as the graphics chip and the memory have room for.
+// The modern picture's settings on these phones until the player's own (User\reborn.ini) say otherwise: the least detail,
+// for the most pictures a second.
 data::ProgramSettings phoneSettings();
 
 // The window's clock (PlayerBridge.h) as the renderer takes one: the two types are not the same everywhere.
@@ -61,10 +62,11 @@ public:
     // A frame ran: its picture is drawn next, `sinceStepUs` after its step's moment, at `nowUs` of the clock.
     void take(int64_t sinceStepUs, uint64_t nowUs);
     // The same frame's picture again, at a later moment.
-    void again(int64_t sinceStepUs, uint64_t nowUs)
+    void again(int64_t sinceStepUs, uint64_t nowUs);
+    // The outside view turned by the fingers from now on: the look stays the caller's, eased here picture by picture.
+    void setLook(scene::OutsideLookControl* look)
     {
-        sinceStepUs_ = sinceStepUs;
-        nowUs_ = nowUs;
+        look_ = look;
     }
     // A later picture of the same frame is another one: the smooth motion is on.
     bool moves() const
@@ -102,6 +104,7 @@ private:
     struct Drawing;
 
     bool make(unsigned long long (*microseconds)());
+    void turnCamera(uint64_t nowUs);
     void takeSun();
     void fail(std::string_view a, std::string_view b = {});
 
@@ -112,7 +115,11 @@ private:
     std::span<const scene::TouchShape> shapes_;
     int64_t sinceStepUs_ = 0;
     uint64_t nowUs_ = 0;
-    bool fresh_ = false; // a frame the smooth motion has not been given yet
+    scene::OutsideLookControl* look_ = nullptr;
+    scene::OutsideFollow follow_; // the numpad's steps followed
+    scene::OutsideLag lag_;
+    uint64_t turnedUs_ = 0; // the outside view's camera moved on to here
+    bool fresh_ = false;    // a frame the smooth motion has not been given yet
     bool whole_ = false;
     uint32_t draws_ = 0; // of the picture drawn last
     bool sunTaken_ = false;

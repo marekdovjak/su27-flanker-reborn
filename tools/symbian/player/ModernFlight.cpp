@@ -54,11 +54,14 @@ uint64_t (*rendererClock(unsigned long long (*microseconds)()))()
 data::ProgramSettings phoneSettings()
 {
     data::ProgramSettings settings;
-    settings.groundDistance = 4;
-    settings.objectDistance = 2;
-    settings.detail = 3; // three times the original's: more is not seen at 640 x 360, and the chip is slow over corners
+    // The least of the menu's page GRAPHICS but for the world's sharpness, which is no detail (Marek, 2026-12-29).
+    settings.groundDistance = 1;
+    settings.objectDistance = 1;
+    settings.detail = 1;
     settings.objectDetail = 3;
     settings.antialiasing = 0;
+    settings.nightLights = false;
+    settings.detailFade = false;
     return settings;
 }
 
@@ -74,6 +77,7 @@ ModernFlight::ModernFlight(render::classic::FlightPictures& pictures, sim::Fligh
                            const data::ProgramSettings& settings, bool alike)
     : pictures_(pictures), host_(host), settings_(settings), alike_(alike)
 {
+    follow_.setEaseMs(settings.outsideEase);
 }
 
 void ModernFlight::fail(std::string_view a, std::string_view b)
@@ -98,13 +102,44 @@ void ModernFlight::fail(std::string_view a, std::string_view b)
 void ModernFlight::take(int64_t sinceStepUs, uint64_t nowUs)
 {
     sinceStepUs_ = alike_ ? 0 : sinceStepUs;
-    nowUs_ = nowUs;
+    turnCamera(nowUs);
     fresh_ = true;
     if (!sunTaken_)
     {
         sunTaken_ = true;
         takeSun();
     }
+}
+
+void ModernFlight::again(int64_t sinceStepUs, uint64_t nowUs)
+{
+    sinceStepUs_ = sinceStepUs;
+    turnCamera(nowUs);
+}
+
+// The picture's moment, and the outside view's camera on to it: the fingers' look eased, the numpad's steps followed, as
+// reborn's window does at each refresh.
+void ModernFlight::turnCamera(uint64_t nowUs)
+{
+    const double since = turnedUs_ != 0 && nowUs > turnedUs_ ? static_cast<double>(nowUs - turnedUs_) : 0.0;
+    turnedUs_ = nowUs;
+    nowUs_ = nowUs;
+    if (alike_)
+    {
+        return;
+    }
+    if (look_ != nullptr)
+    {
+        look_->ease(since);
+    }
+    const scene::FrameSnapshot& latest = pictures_.snapshot();
+    if (!latest.viewDrawn)
+    {
+        follow_.forget();
+        lag_ = {};
+        return;
+    }
+    lag_ = follow_.follow(static_cast<uint32_t>(latest.view), latest.camera.subject.id, latest.camera.outside, since);
 }
 
 // The sun's picture: its frame indices and where they are drawn (a picture of runs has gaps), at its hot spot.
@@ -266,7 +301,7 @@ bool ModernFlight::draw(unsigned long long (*microseconds)(), unsigned depthBits
     {
         modern.setPictureTime(nowUs_);
     }
-    modern.setOutsideLook(pictures_.outsideLook());
+    modern.setOutsideLook(look_ != nullptr && !alike_ ? look_->shown() : pictures_.outsideLook(), lag_);
     modern.setBackground(pictures_.background(), pictures_.backgroundVersion());
     modern.setDepthBits(static_cast<int32_t>(depthBits));
     modern.setStencilBits(static_cast<int32_t>(stencilBits));

@@ -498,6 +498,9 @@
     <ClCompile Include="..\..\tests\unit\player\PlayerKeysTests.cpp">
       <Filter>tests\unit\player</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\player\HandScriptTests.cpp">
+      <Filter>tests\unit\player</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\player\TouchLayerTests.cpp">
       <Filter>tests\unit\player</Filter>
     </ClCompile>
@@ -523,6 +526,9 @@
       <Filter>tools\symbian\player</Filter>
     </ClCompile>
     <ClCompile Include="..\..\tools\symbian\player\PlayerKeys.cpp">
+      <Filter>tools\symbian\player</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tools\symbian\player\HandScript.cpp">
       <Filter>tools\symbian\player</Filter>
     </ClCompile>
     <ClCompile Include="..\..\tools\symbian\player\TouchLayer.cpp">

@@ -42,6 +42,11 @@ Path& Path::number(uint32_t value)
     return *this;
 }
 
+Path& Path::signedNumber(int32_t value)
+{
+    return value < 0 ? add("-").number(0u - static_cast<uint32_t>(value)) : number(static_cast<uint32_t>(value));
+}
+
 void log(Io& io, std::string_view text)
 {
     io.log(io.context, text.data(), static_cast<unsigned>(text.size()));
