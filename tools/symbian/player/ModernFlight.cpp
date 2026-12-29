@@ -224,6 +224,7 @@ bool ModernFlight::make(unsigned long long (*microseconds)())
     modern.setObjectSettings(objects);
     modern.setApartFirst(true); // the phones' chip draws in tiles
     modern.setMirrorsInTurn(!alike_);
+    modern.setScreenSteps(alike_ ? 1 : 2);
     modern.setGroundCells(true); // the phones' chip is slow over corners
     modern.setMapFiles(pictures_.mapFiles());
     modern.setModelsAsNeeded(!alike_);

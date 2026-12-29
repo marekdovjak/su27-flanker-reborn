@@ -872,8 +872,10 @@ void ModernRenderer::keepScreen(const scene::FrameSnapshot& snapshot, int32_t wi
     KeptScreen& kept = screen_;
     const core::fixed::Vector3i& at = snapshot.screenCamera.pose.position;
     const bool sized = kept.target.width == box.width && kept.target.height == box.height;
-    if (kept.drawn && sized && kept.step == snapshot.timeSteps && kept.at.x == at.x && kept.at.y == at.y &&
-        kept.at.z == at.z && kept.palette == snapshot.palette)
+    const int32_t age = snapshot.timeSteps - kept.step;
+    const bool same =
+        age == 0 && kept.at.x == at.x && kept.at.y == at.y && kept.at.z == at.z && kept.palette == snapshot.palette;
+    if (kept.drawn && sized && (same || (age >= 0 && age < screenSteps_ && screenSteps_ > 1)))
     {
         kept.shown = true;
         return;

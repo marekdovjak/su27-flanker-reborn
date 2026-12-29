@@ -176,6 +176,12 @@ public:
     {
         mirrorsInTurn_ = on;
     }
+    // With setApartFirst: the radar screen's camera picture stays for so many steps of the simulation, for a slow chip;
+    // 1 (the default): it is drawn at every step in which it is another one.
+    void setScreenSteps(int32_t steps)
+    {
+        screenSteps_ = steps;
+    }
     // Before setMapFiles: of the ground's regions a picture sends the chip only the cells its view may show, for a chip
     // slow over corners (GroundCells.h); off (the default): the whole regions, the same picture.
     void setGroundCells(bool on)
@@ -444,6 +450,7 @@ private:
         data::FramePalette palette{};
     };
     KeptScreen screen_{};
+    int32_t screenSteps_ = 1;
     uint32_t mirrorPicture_ = 0;                              // the pictures so far
     std::array<uint32_t, scene::kCockpitMirrors> mirrorAt_{}; // the one each mirror was drawn at
     gl::GLuint mirrorProgram_ = 0;
