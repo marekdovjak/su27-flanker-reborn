@@ -106,12 +106,18 @@ private:
     static uint32_t upload(void* context, const ModelMesh& mesh, std::span<const MeshVertex> vertices,
                            const std::array<std::span<const uint16_t>, kMeshLists>& indices);
     void freeBuffers();
-    void drawModel(const ModernObjects& objects, const ModelDraw& draw);
+    // A model's lists that are not seen through, or the one that is.
+    enum class Lists : uint8_t
+    {
+        Whole,
+        Sheer
+    };
+    void drawModel(const ModernObjects& objects, const ModelDraw& draw, Lists lists);
     // drawModel's halves: its mesh's buffers and its values set, and its lists drawn.
     void useModel(const ModernObjects& objects, const ModelDraw& draw);
-    void drawLists(const ModelDraw& draw);
+    void drawLists(const ModelDraw& draw, Lists lists);
     void drawGathered(GatheredObjects::Part part, const std::array<float, 16>& projection);
-    void drawOverCovers(const ModernObjects& objects, const ModelDraw& draw);
+    void drawOverCovers(const ModernObjects& objects, const ModelDraw& draw, Lists lists);
     void drawLamps(const ModernObjects& objects, const ModernCamera& camera, const DepthPass& pass,
                    const std::array<float, 16>& projection);
 

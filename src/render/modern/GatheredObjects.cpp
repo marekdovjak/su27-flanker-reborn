@@ -124,7 +124,7 @@ bool GatheredObjects::small(const ModelDraw& draw, const ModelMeshes& meshes) co
         return mesh.indexCount[kListShadow] <= moving_;
     }
     const MeshLevel& level = meshes.level(mesh, draw.level);
-    uint32_t corners = level.ends[kListFaces];
+    uint32_t corners = level.ends[kListFaces] + level.ends[kListSheer];
     corners += (draw.levelFlags & data::kModelLevelDetail) != 0 ? level.ends[kListDetail] : 0;
     corners += (draw.levelFlags & data::kModelLevelLines) != 0 ? level.ends[kListLines] : 0;
     return corners <= moving_;
@@ -255,7 +255,7 @@ void GatheredObjects::make(const ModernObjects& objects, const ModelMeshes& mesh
     {
         room.held[i] = room.steady[i];
     }
-    for (const Part part : {kFaces, kLines, kShadows})
+    for (const Part part : {kFaces, kLines, kShadows, kSheer})
     {
         ranges_[part].first = static_cast<uint32_t>(indexCount_);
         for (size_t i = 0; i < draws.size(); ++i)
@@ -275,6 +275,10 @@ void GatheredObjects::make(const ModernObjects& objects, const ModelMeshes& mesh
                 fits = (d.levelFlags & data::kModelLevelLines) == 0 ||
                        add(objects, d, mesh, kListLines, level.ends[kListLines], patternShares);
             }
+            else if (part == kSheer)
+            {
+                fits = add(objects, d, mesh, kListSheer, level.ends[kListSheer], patternShares);
+            }
             else if (d.shadow == ShadowMode::List)
             {
                 fits = add(objects, d, mesh, kListShadow, mesh.indexCount[kListShadow], patternShares);
@@ -283,10 +287,12 @@ void GatheredObjects::make(const ModernObjects& objects, const ModelMeshes& mesh
             {
                 const size_t before = indexCount_;
                 fits = add(objects, d, mesh, kListFaces, level.ends[kListFaces], patternShares) &&
-                       (!detail || add(objects, d, mesh, kListDetail, level.ends[kListDetail], patternShares));
+                       (!detail || add(objects, d, mesh, kListDetail, level.ends[kListDetail], patternShares)) &&
+                       (!shadow || add(objects, d, mesh, kListSheer, level.ends[kListSheer], patternShares));
                 indexCount_ = fits ? indexCount_ : before;
             }
-            // The list is full: this one by itself, its faces drawn twice at worst when only its lines did not fit.
+            // The list is full: this one by itself, its faces drawn twice at worst when only its lines or its sheer
+            // ones did not fit.
             room.held[i] = fits;
         }
         ranges_[part].count = static_cast<uint32_t>(indexCount_) - ranges_[part].first;

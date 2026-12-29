@@ -171,13 +171,6 @@ public:
         // time, 45 ms).
         painter_.setCovering(on);
     }
-    // Two depth passes in a buffer of 24 bits share it, half of its range each, instead of clearing it between them: a
-    // chip that draws in tiles ends them all at a clear in the middle of a picture and begins again. Off (the default):
-    // cleared, each with all of the range; here and there a pixel is another one, where two faces lie in one plane.
-    void setDepthShared(bool on)
-    {
-        depthShared_ = on;
-    }
     // The mirrors drawn anew in turn, one a picture, the others seen as they were a picture or two ago, for a slow
     // chip; off (the default): every one at every picture.
     void setMirrorsInTurn(bool on)
@@ -408,14 +401,8 @@ private:
     static ScreenBox screenBox(int32_t width, int32_t height);
     void clearTarget(int32_t stencilBits);
     bool marks_ = true; // the picture before had marks in a stencil
-    // A depth pass begun: the farthest depth over the target; `cleared`: the target was cleared just before the first;
-    // `covered`: a pass that clears the depth has the cockpit's tiles in it again (ModernOverlay::cover).
-    void startPass(size_t pass, size_t passes, int32_t depthBits, bool cleared, bool covered = false);
-    void endPasses(size_t passes, int32_t depthBits);
-    bool sharesDepth(size_t passes, int32_t depthBits) const
-    {
-        return depthShared_ && passes == 2 && depthBits >= 24;
-    }
+    // The farthest depth over the whole viewport, for the next, nearer depth pass.
+    void forgetDepth();
     // The screen's world into the bound framebuffer's part from (left, bottom), whose depth has so many bits.
     void drawScreenWorld(const scene::FrameSnapshot& snapshot, int32_t left, int32_t bottom, int32_t width,
                          int32_t height, int32_t depthBits);
@@ -442,10 +429,10 @@ private:
     gl::GLuint smoothBackdropProgram_ = 0; // the smooth look's, without a pattern
     gl::GLint smoothBackdropSize_ = -1;
     gl::StreamBuffer backdropStream_;
+    gl::GLuint wholeBuffer_ = 0; // a viewport's four corners
     std::array<BackdropVertex, kMaxBackdropVertices> backdrop_{};
 
     bool fades_ = false;
-    bool depthShared_ = false;
     bool pictureTimed_ = false;
     uint64_t pictureUs_ = 0;
     EyeHistory eyes_{};

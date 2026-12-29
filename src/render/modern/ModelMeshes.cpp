@@ -339,7 +339,7 @@ int32_t ModelMeshes::add(const data::ModelShape& shape, UploadFunction upload, v
     mostVertices = mesh.vertexCount > mostVertices ? mesh.vertexCount : mostVertices;
     mostEntries = mesh.entryCount > mostEntries ? mesh.entryCount : mostEntries;
     vertices += mesh.vertexCount;
-    triangles += (counts[kListFaces] + counts[kListDetail]) / 3;
+    triangles += (counts[kListFaces] + counts[kListDetail] + counts[kListSheer]) / 3;
     if (upload != nullptr)
     {
         std::array<std::span<const uint16_t>, kMeshLists> lists;
@@ -642,7 +642,8 @@ MeshError ModelMeshes::buildOne(ModelMesh& mesh, MeshScratch& scratch, std::arra
                                   ? -1.0f
                                   : entryOf(record.secondColour, EntryUse::Flat);
                 base.pattern = static_cast<float>(record.pattern);
-                (void)polygon(face, kListFaces, face.cornerCount(), false, Vec3{}, base, &span);
+                (void)polygon(face, base.second < 0.0f ? kListSheer : kListFaces, face.cornerCount(), false, Vec3{},
+                              base, &span);
             }
             if (record.outlineColour != data::kModelColourNone)
             {
@@ -696,7 +697,7 @@ MeshError ModelMeshes::buildOne(ModelMesh& mesh, MeshScratch& scratch, std::arra
     for (int32_t f = 0; f < faceTotal; ++f)
     {
         FaceSpan& a = scratch_->faces[static_cast<size_t>(f)];
-        if (a.list != kListFaces && a.list != kListDetail)
+        if (!polygonList(a.list))
         {
             continue;
         }
@@ -704,7 +705,7 @@ MeshError ModelMeshes::buildOne(ModelMesh& mesh, MeshScratch& scratch, std::arra
         for (int32_t g = 0; g < f; ++g)
         {
             const FaceSpan& b = scratch_->faces[static_cast<size_t>(g)];
-            if ((b.list != kListFaces && b.list != kListDetail) || b.axis != a.axis)
+            if (!polygonList(b.list) || b.axis != a.axis)
             {
                 continue;
             }
@@ -760,7 +761,7 @@ MeshError ModelMeshes::buildOne(ModelMesh& mesh, MeshScratch& scratch, std::arra
         for (int32_t f = 0; f < faceTotal && onePlane; ++f)
         {
             const FaceSpan& a = scratch_->faces[static_cast<size_t>(f)];
-            if (a.list != kListFaces && a.list != kListDetail)
+            if (!polygonList(a.list))
             {
                 continue;
             }
@@ -784,7 +785,7 @@ MeshError ModelMeshes::buildOne(ModelMesh& mesh, MeshScratch& scratch, std::arra
             for (int32_t f = 0; f < faceTotal; ++f)
             {
                 const FaceSpan& a = scratch_->faces[static_cast<size_t>(f)];
-                for (uint32_t i = 0; (a.list == kListFaces || a.list == kListDetail) && i < a.corners; ++i)
+                for (uint32_t i = 0; polygonList(a.list) && i < a.corners; ++i)
                 {
                     const MeshVertex& v = scratch.vertices[a.firstVertex + i];
                     float at[2] = {};

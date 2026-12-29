@@ -191,6 +191,12 @@ bool ModernRenderer::create(const Functions& functions, char* log, size_t logSiz
     }
     backdropSize_ = f.getUniformLocation(backdropProgram_, "size");
     smoothBackdropSize_ = f.getUniformLocation(smoothBackdropProgram_, "size");
+    // Four corners of (0, 0) to (1, 1), each its place and a colour (none is written).
+    constexpr std::array<GLfloat, 20> kWhole{0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                                             0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f};
+    f.genBuffers(1, &wholeBuffer_);
+    f.bindBuffer(kArrayBuffer, wholeBuffer_);
+    f.bufferData(kArrayBuffer, sizeof kWhole, kWhole.data(), kStaticDraw);
     sunSize_ = f.getUniformLocation(sunProgram_, "size");
     f.useProgram(sunProgram_);
     f.uniform1i(f.getUniformLocation(sunProgram_, "picture"), 0);
@@ -264,7 +270,7 @@ void ModernRenderer::destroy()
     {
         stream->destroy(f);
     }
-    for (GLuint* buffer : {&starBuffer_})
+    for (GLuint* buffer : {&starBuffer_, &wholeBuffer_})
     {
         if (*buffer != 0)
         {
@@ -604,7 +610,14 @@ void ModernRenderer::drawWorld(const ModernCamera& camera, const scene::FrameSna
     report_.depthPasses = depthPasses(near_, far_, depthBits, report_.passes);
     for (size_t i = 0; i < report_.depthPasses; ++i)
     {
-        startPass(i, report_.depthPasses, depthBits, true, covered);
+        if (i > 0)
+        {
+            forgetDepth();
+            if (covered)
+            {
+                overlay_.cover();
+            }
+        }
         ground_.draw(camera, snapshot, report_.passes[i], covered);
         if (objects)
         {
@@ -612,7 +625,6 @@ void ModernRenderer::drawWorld(const ModernCamera& camera, const scene::FrameSna
             report_.objectDraws += painter_.drawn();
         }
     }
-    endPasses(report_.depthPasses, depthBits);
     painter_.gatheredDrawn();
     f.disable(kDepthTest);
     f.disable(kBlend);
@@ -636,33 +648,28 @@ void ModernRenderer::clearTarget(int32_t stencilBits)
     gl_->clear(what);
 }
 
-// Every pass begins with the farthest depth: the first one has it where the target was cleared just before. Two that
-// share the depth (setDepthShared) have a half of its range each, the farther pass the farther half; else it is cleared
-// for each.
-void ModernRenderer::startPass(size_t pass, size_t passes, int32_t depthBits, bool cleared, bool covered)
+// Drawn, not cleared: a chip that draws in tiles ends them all at a clear in the middle of a picture and begins again.
+void ModernRenderer::forgetDepth()
 {
-    const bool shared = sharesDepth(passes, depthBits);
-    if (shared)
-    {
-        depthRange(*gl_, pass == 0 ? 0.5f : 0.0f, pass == 0 ? 1.0f : 0.5f);
-    }
-    if (pass == 0 ? !cleared : !shared)
-    {
-        gl_->depthMask(kTrue);
-        gl_->clear(kDepthBufferBit);
-        if (covered)
-        {
-            overlay_.cover();
-        }
-    }
-}
-
-void ModernRenderer::endPasses(size_t passes, int32_t depthBits)
-{
-    if (sharesDepth(passes, depthBits))
-    {
-        depthRange(*gl_, 0.0f, 1.0f);
-    }
+    const Functions& f = *gl_;
+    f.colorMask(kFalse, kFalse, kFalse, kFalse);
+    f.disable(kBlend);
+    f.enable(kDepthTest);
+    f.depthFunc(kAlways);
+    f.depthMask(kTrue);
+    depthRange(f, 1.0f, 1.0f);
+    f.useProgram(smoothBackdropProgram_);
+    f.uniform2f(smoothBackdropSize_, 1.0f, 1.0f);
+    f.bindBuffer(kArrayBuffer, wholeBuffer_);
+    f.enableVertexAttribArray(0);
+    f.enableVertexAttribArray(1);
+    f.vertexAttribPointer(0, 2, kFloat, kFalse, 5 * sizeof(GLfloat), nullptr);
+    f.vertexAttribPointer(1, 3, kFloat, kFalse, 5 * sizeof(GLfloat), offsetPointer(2 * sizeof(GLfloat)));
+    f.drawArrays(kTriangleStrip, 0, 4);
+    f.disableVertexAttribArray(0);
+    f.disableVertexAttribArray(1);
+    depthRange(f, 0.0f, 1.0f);
+    f.colorMask(kTrue, kTrue, kTrue, kTrue);
 }
 
 void ModernRenderer::startMirrors()
@@ -794,14 +801,16 @@ void ModernRenderer::drawMirrorWorld(const scene::FrameSnapshot& snapshot, size_
     f.depthFunc(kLequal);
     for (size_t i = 0; i < count; ++i)
     {
-        startPass(i, count, target.depthBits, true);
+        if (i > 0)
+        {
+            forgetDepth();
+        }
         ground_.draw(camera, snapshot, passes[i]);
         if (objects)
         {
             painter_.draw(objects_, camera, passes[i], look_, light, paletteTexture_, target.stencilBits > 0);
         }
     }
-    endPasses(count, target.depthBits);
     painter_.gatheredDrawn();
     f.disable(kDepthTest);
     f.disable(kBlend);
@@ -1035,16 +1044,20 @@ void ModernRenderer::drawScreenWorld(const scene::FrameSnapshot& snapshot, int32
     // object on it behind the ground).
     std::array<DepthPass, 4> passes{};
     const size_t count = depthPasses(kNear, kFar, depthBits, passes);
+    f.depthMask(kTrue);
+    f.clear(kDepthBufferBit);
     for (size_t i = 0; i < count; ++i)
     {
-        startPass(i, count, depthBits, false);
+        if (i > 0)
+        {
+            forgetDepth();
+        }
         ground_.draw(camera, snapshot, passes[i]);
         if (objects)
         {
             painter_.draw(objects_, camera, passes[i], look_, light, paletteTexture_, false);
         }
     }
-    endPasses(count, depthBits);
     painter_.gatheredDrawn();
     ground_.setScreenLook(nullptr);
     ground_.setFade(fade_, pictureUs_); // the view's again

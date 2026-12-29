@@ -216,8 +216,7 @@ bool LiveScene::makeRenderer(const render::gl::Functions& gl, unsigned long long
     modern_->setMapFiles(pictures_->mapFiles());
     modern_->setRange(scene::kMenuSceneNearest, scene::kMenuSceneFarthest);
     modern_->setModelsAsNeeded(true);
-    modern_->setGathering(true);   // the phones' driver takes long over every draw
-    modern_->setDepthShared(true); // and their chip draws in tiles
+    modern_->setGathering(true); // the phones' driver takes long over every draw
     modern_->setObjectModels(pictures_->objectModels(), pictures_->mapFiles());
     modern_->setOverlay(nullptr, nullptr); // no status line, no instruments
     setSun();

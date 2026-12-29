@@ -41,13 +41,20 @@ static_assert(sizeof(MeshVertex) == 16 * sizeof(float));
 // The lists of a mesh's indices (16-bit, into its vertices).
 enum MeshList : uint8_t
 {
-    kListFaces,  // the polygons (kinds 2 and 3) as triangles
+    kListFaces,  // the polygons (kinds 2 and 3) as triangles, but the sheer ones
     kListDetail, // the polygons of kind 4, at the levels with the detail flag
     kListLines,  // the lines (kinds 0 and 1) and the patterned faces' outlines as segments, at the levels with lines
     kListLights, // the light points (kind 6), drawn at night
     kListShadow, // the shadow's polygons as triangles
+    kListSheer,  // the patterned faces whose clear bits are clear (kind 3): seen through, drawn after all that is not
     kMeshLists,
 };
+
+// Whether a list holds the model's own polygons, whatever level or sort.
+constexpr bool polygonList(uint8_t list)
+{
+    return list == kListFaces || list == kListDetail || list == kListSheer;
+}
 
 // How a colour word is drawn: a polygon's (lit by its normal when the word and the level say so), flat (a patterned
 // face's, a line's), or a light point's.

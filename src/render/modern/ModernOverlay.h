@@ -68,6 +68,10 @@ struct OverlaySettings
     bool smoothEnlarged = true;
     // A picture made smaller (a target of fewer than 480 rows) the mean of its pixels, not the nearest of them.
     bool averageReduced = false;
+    // That mean in two draws, first the picture in its colours: with four pixels and their colours read in one program
+    // the graphics chip of a Nokia E7 or X7 reads wrong ones here and there. Only where the driver draws into four bits
+    // a channel too (create).
+    bool reducedInTwo = false;
     // The atlas sampled through its mipmaps, all of them made again when a glyph comes; false: by the mean of four
     // places, right while the atlas has some 4 to 6 texels a pixel of the target.
     bool atlasMipmaps = true;
@@ -76,7 +80,7 @@ struct OverlaySettings
     int32_t largestCell = 512 * 512;
 };
 // A chip of a phone with a small screen: 640 x 360.
-inline constexpr OverlaySettings kSmallOverlay{704, 4, false, true, false, 32 * 1024};
+inline constexpr OverlaySettings kSmallOverlay{704, 4, false, true, true, false, 32 * 1024};
 
 class ModernOverlay
 {

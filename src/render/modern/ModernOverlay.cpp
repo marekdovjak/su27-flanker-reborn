@@ -154,9 +154,20 @@ constexpr const char* kPlainFragment = REBORN_OVERLAY_PRECISION REBORN_OVERLAY_P
                                                                                           "    fragmentColour = "
                                                                                           "at(floor(place));\n"
                                                                                           "}\n";
-// (From the picture in its colours, a texel of nothing around it, in the lower left corner of a texture of `held`
-// texels, its first row the last: the mean by one place between the texels.)
-constexpr const char* kReducedFragment = REBORN_OVERLAY_PRECISION
+constexpr const char* kReducedFragment = REBORN_OVERLAY_PRECISION REBORN_OVERLAY_PICTURE_AT
+    "uniform vec2 scale;\n"
+    "void main()\n"
+    "{\n"
+    "    vec2 first = place - 0.5 / scale;\n"
+    "    vec2 p = floor(first + 0.001);\n"
+    "    vec2 w = clamp((p + 1.0 - first) * scale, 0.0, 1.0);\n"
+    "    vec4 above = mix(at(p + vec2(1.0, 0.0)), at(p), w.x);\n"
+    "    vec4 below = mix(at(p + 1.0), at(p + vec2(0.0, 1.0)), w.x);\n"
+    "    fragmentColour = mix(below, above, w.y);\n"
+    "}\n";
+// The same mean from the picture in its colours (OverlaySettings::reducedInTwo), a texel of nothing around it, in the
+// lower left corner of a texture of `held` texels, its first row the last: by one place between the texels.
+constexpr const char* kReducedColoursFragment = REBORN_OVERLAY_PRECISION
     "uniform sampler2D picture;\n"
     "uniform vec2 pictureSize;\n"
     "uniform vec2 scale;\n"
@@ -404,7 +415,6 @@ bool ModernOverlay::create(const Functions& functions, char* log, size_t logSize
     atlasProgram_ =
         glyphProgram_ == 0 ? 0 : makeProgram(f, kAtlasVertex, kAtlasFragment, kAtlasAttributes, 1, log, logSize);
     const bool pictures = atlasProgram_ != 0 && makePictureProgram(plain_, kPlainFragment, log, logSize) &&
-                          (!settings_.averageReduced || makePictureProgram(reduced_, kReducedFragment, log, logSize)) &&
                           (!settings_.smoothEnlarged || makePictureProgram(smooth_, kSmoothFragment, log, logSize));
     keptProgram_ = !pictures ? 0 : makeProgram(f, kKeptVertex, kKeptFragment, kKeptAttributes, 2, log, logSize);
     if (keptProgram_ == 0)
@@ -445,8 +455,11 @@ bool ModernOverlay::create(const Functions& functions, char* log, size_t logSize
         return f.checkFramebufferStatus(kFramebuffer) == kFramebufferComplete;
     };
     // A texel is covered or not: four bits hold it as well as eight, but not the shares between of the mipmaps. A
-    // driver may refuse to draw into four bits (a Nokia 808's does).
-    const bool complete = (!settings_.atlasMipmaps && drawnInto(kUnsignedShort4444)) || drawnInto(kUnsignedByte);
+    // driver may refuse to draw into four bits: a Nokia 808's does, and by that it is told from the E7's and the X7's.
+    // Its chip stands still for good over a picture made smaller in two draws.
+    bool complete = !settings_.atlasMipmaps && drawnInto(kUnsignedShort4444);
+    settings_.reducedInTwo = settings_.reducedInTwo && complete;
+    complete = complete || drawnInto(kUnsignedByte);
     if (complete)
     {
         f.disable(kScissorTest);
@@ -458,7 +471,8 @@ bool ModernOverlay::create(const Functions& functions, char* log, size_t logSize
     {
         f.generateMipmap(kTexture2d);
     }
-    if (!complete)
+    const char* const reduced = settings_.reducedInTwo ? kReducedColoursFragment : kReducedFragment;
+    if (!complete || (settings_.averageReduced && !makePictureProgram(reduced_, reduced, log, logSize)))
     {
         destroy();
         return false;
@@ -1433,10 +1447,9 @@ bool ModernOverlay::render(Kept& kept, float px, float py, const scene::OverlayC
     const PictureProgram& program = smooth && s > 1.001f && smooth_.program != 0                 ? smooth_
                                     : smooth && s < 0.999f && s >= 0.5f && reduced_.program != 0 ? reduced_
                                                                                                  : plain_;
-    if (&program == &reduced_)
+    const bool inTwo = &program == &reduced_ && settings_.reducedInTwo;
+    if (inTwo) // first in its colours at its own size
     {
-        // First in its colours at its own size: with four pixels and their colours read in one program the graphics
-        // chip of a Nokia E7 or X7 reads wrong ones here and there.
         const float cw = static_cast<float>(w + 2);
         const float ch = static_cast<float>(h + 2);
         const std::array<float, 16> whole = {0.0f, 0.0f, -1.0f, -1.0f,     cw, 0.0f, cw - 1.0f, -1.0f,
@@ -1460,7 +1473,7 @@ bool ModernOverlay::render(Kept& kept, float px, float py, const scene::OverlayC
         f.bindFramebuffer(kFramebuffer, kept.target.framebuffer);
         f.viewport(0, 0, rw, rh);
     }
-    drawInto(program, kept, &program == &reduced_ ? coloured_.texture : kept.indices, fw, fh, quadVertices);
+    drawInto(program, kept, inTwo ? coloured_.texture : kept.indices, fw, fh, quadVertices);
     resolveTarget(f, kept.target);
     restoreTarget();
     makeTiles(kept, {placeLeft, placeTop, 1.0f / s}, moved);

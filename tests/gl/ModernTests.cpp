@@ -681,6 +681,30 @@ struct ShadowModel
         u16(faces[0]);
     }
 
+    // A smaller square over writeFace's, of the colour given in pattern 8, its clear bits clear.
+    void writeSheer(uint16_t colour)
+    {
+        size = 0;
+        constexpr std::array<std::array<int16_t, 3>, 4> vertices = {{
+            {-100, 50, -100},
+            {100, 50, -100},
+            {100, 50, 100},
+            {-100, 50, 100},
+        }};
+        const size_t root = head();
+        std::array<uint16_t, 1> faces{};
+        squares(root, vertices, faces);
+        const size_t face = faces[0] - data::kModelOffsetBase;
+        bytes[face] = 3;
+        set16(face + 5, colour);
+        set16(face + 7, 0xFFFF); // no second colour
+        set16(face + 9, 0xFFFF); // no outline
+        set16(face + 11, 8);
+        set16(root + 0x13, here());
+        u16(1);
+        u16(faces[0]);
+    }
+
     // A square facing up of the colour given; within a level's distance of 60 a smaller one of the second colour over
     // it.
     void writeLevels(uint16_t colour, uint16_t second)
@@ -845,8 +869,8 @@ TEST_CASE("modern objects: a shadow darkens each pixel it covers once, where its
     CHECK(once > 2000);
     CHECK(other == 0);
 
-    // As on a phone: a depth of 24 bits shared by two passes with no clear between them gives the picture of the same
-    // target taken for one of 16 bits, whose four passes each clear it. Behind the object a row of others, far off.
+    // As on a phone: two passes in a depth of 24 bits give the picture of the same target taken for one of 16 bits,
+    // with its four. Behind the object a row of others, far off.
     kind.drawDistance = 30000;
     for (int i = 1; i <= 8; ++i)
     {
@@ -865,16 +889,15 @@ TEST_CASE("modern objects: a shadow darkens each pixel it covers once, where its
     if (window.depthBits >= 24)
     {
         std::array<std::vector<uint8_t>, 2> pictures;
-        for (const bool shared : {true, false})
+        for (const bool two : {true, false})
         {
             context->bindFramebuffer(gl::kFramebuffer, window.framebuffer);
-            drawn.renderer->setDepthShared(shared);
-            drawn.renderer->setDepthBits(shared ? 24 : 16);
+            drawn.renderer->setDepthBits(two ? 24 : 16);
             drawn.renderer->setStencilBits(window.stencilBits);
             drawn.renderer->draw(snap, 0, 640, 480);
-            CHECK(drawn.renderer->report().depthPasses == (shared ? 2 : 4));
+            CHECK(drawn.renderer->report().depthPasses == (two ? 2 : 4));
             CHECK(drawn.renderer->report().objects.listObjects == 9);
-            std::vector<uint8_t>& rgba = pictures[shared ? 0 : 1];
+            std::vector<uint8_t>& rgba = pictures[two ? 0 : 1];
             rgba.resize(size_t{640} * 480 * 4);
             context->pixelStorei(gl::kPackAlignment, 4);
             context->readPixels(0, 0, 640, 480, gl::kRgba, gl::kUnsignedByte, rgba.data());
@@ -888,7 +911,7 @@ TEST_CASE("modern objects: a shadow darkens each pixel it covers once, where its
             apartPixels += alike ? 0 : 1;
             drawnPixels += pictures[0][i] != lit[i] ? 1 : 0;
         }
-        MESSAGE("two passes in one depth: " << apartPixels << " pixels apart, " << drawnPixels << " drawn");
+        MESSAGE("two passes and four: " << apartPixels << " pixels apart, " << drawnPixels << " drawn");
         CHECK(apartPixels == 0);
         CHECK(drawnPixels > 2000);
     }
@@ -978,6 +1001,83 @@ TEST_CASE("modern objects: a light point at night glows round, its colour in the
     REQUIRE(drawn.capture());
     CHECK(drawn.renderer->report().objects.lamps == 1);
     CHECK(same(drawn.pixel((left + right) / 2, (top + bottom) / 2), data::Rgb{10, 20, 30}, 1));
+    drawn.renderer->setObjectModels(nullptr, nullptr);
+}
+
+TEST_CASE("modern objects: a face seen through hides nothing that is drawn after its object")
+{
+    reborn::render::gl::Functions* context = glTestContext();
+    REQUIRE(context != nullptr);
+    Drawn drawn;
+    REQUIRE(drawn.make(*context));
+    drawn.renderer->setLook(modern::Look::Smooth);
+    data::PictureTables tables = bandTables();
+    tables.fillPatterns[8] = {0x05, 0x0A, 0x05, 0x0A, 0x05, 0x0A, 0x05, 0x0A}; // half its pixels
+    drawn.renderer->setTables(tables);
+    const auto made = std::make_unique<ShadowScene>();
+    ShadowScene& s = *made;
+    const auto under = std::make_unique<ShadowModel>();
+    s.model.writeSheer(0x0803);
+    under->writeFace(0x0F03);
+    for (uint32_t k = 0; k < 2; ++k)
+    {
+        const ShadowModel& model = k == 0 ? s.model : *under;
+        REQUIRE(s.models.models[ShadowScene::kKind + k].open(
+                    std::span<const uint8_t>(model.bytes.data(), model.size)) == data::ModelError::None);
+        s.models.present[ShadowScene::kKind + k] = true;
+        data::ObjectKind& kind = s.models.kinds[ShadowScene::kKind + k];
+        kind.hasShape = true;
+        kind.radius = 20;
+        kind.drawDistance = 3000;
+    }
+    s.models.trig = &s.trig;
+    drawn.renderer->setObjectModels(&s.models, nullptr);
+
+    // From above: the vapour over a wing, the wing the later object.
+    scene::FrameSnapshot& snap = *drawn.snapshot;
+    snap.view = scene::ViewKind::Outside;
+    snap.camera.pose.axes.axis[0] = {0x4000, 0, 0};
+    snap.camera.pose.axes.axis[1] = {0, 0, -0x4000};
+    snap.camera.pose.axes.axis[2] = {0, -0x4000, 0};
+    snap.camera.pose.position = {0, 40 * 32, 0};
+    snap.palette.fill(data::Rgb{0, 0, 90});
+    snap.palette[40] = snap.palette[41] = data::Rgb{200, 200, 200};
+    snap.palette[33] = snap.palette[34] = data::Rgb{240, 0, 0};
+    snap.timeOfDay.cameraFlags = 0;
+    snap.timeOfDay.ambient = 0x2000;
+    snap.objectCount = 2;
+    for (uint16_t i = 0; i < 2; ++i)
+    {
+        scene::DrawnObject& o = snap.objects[i];
+        o.id = static_cast<uint16_t>(1 + i);
+        o.kind = static_cast<uint16_t>(ShadowScene::kKind + i);
+        o.flags = 0;
+        o.drawn.axes = reborn::core::fixed::identityAxes();
+        o.drawn.position = {0, 0, 0};
+    }
+    for (const bool gathered : {false, true})
+    {
+        CAPTURE(gathered);
+        drawn.renderer->setGathering(gathered, 64);
+        REQUIRE(drawn.capture());
+        size_t both = 0;
+        size_t alone = 0;
+        size_t through = 0;
+        for (int y = 0; y < 480; ++y)
+        {
+            for (int x = 0; x < 640; ++x)
+            {
+                const Pixel p = drawn.pixel(x, y);
+                both += same(p, data::Rgb{220, 100, 100}, 3) ? 1 : 0;
+                alone += same(p, data::Rgb{200, 200, 200}, 3) ? 1 : 0;
+                through += same(p, data::Rgb{120, 0, 45}, 3) ? 1 : 0;
+            }
+        }
+        CHECK(both > 1000);
+        CHECK(alone > 2000);
+        CHECK(through == 0);
+    }
+    drawn.renderer->setGathering(false);
     drawn.renderer->setObjectModels(nullptr, nullptr);
 }
 

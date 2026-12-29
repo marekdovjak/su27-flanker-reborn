@@ -1612,17 +1612,19 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
   Most of it is the overlay prepared before the world and sent as one (1.0 to 1.9 ms of the CPU, 0.03 after). Not measured on the
   Mac, the iPad, the iPhone and Android.
 
-  **On the E7 and the X7**, lit and unlocked, measured the same day (B's build; 40 s of each; the simulation 16 steps a
+  **On the E7 and the X7**, lit and unlocked, measured the same day (B's build; 25 to 35 s of each; the simulation 16 steps a
   second in all), the time from picture to picture by 5 s, the first 10 s (26 to 43 ms with the start's picture, then 21 to 29)
   left out:
 
-  | Flight | E7 | X7 |
-  |---|---|---|
-  | `AIR1.TRK`, the cockpit by day | 20.8 to 24.9 ms | 20.8 to 26.0 |
-  | `PINPOINT.TRK`, by night | 22.8 to 25.8 | 23.9 to 26.5 |
-  | `T_FTOFF.MIS`, on the runway, the touch controls | 24.8 to 25.3 | 24.6 to 25.0 |
+  | Flight | E7 | X7 | E7, the least detail | X7, the least detail | 808 |
+  |---|---|---|---|---|---|
+  | `AIR1.TRK`, by day | 26.2 ms | 26.1 to 26.9 | 24.3 to 24.6 | 24.5 to 24.7 | 16.4 to 16.6 |
+  | `PINPOINT.TRK`, by night | 27.0 to 28.3 | 27.7 to 29.3 | 18.9 to 20.8 | 19.0 to 19.5 | 16.2 to 16.3 |
+  | `T_FTOFF.MIS`, on the runway, the touch controls | 28.9 | 28.7 | 26.4 | 26.2 | 16.3 to 16.4 |
 
-  So 38 to 48 pictures a second, more than the simulation's 32 frames: those between them are the smooth motion's (`player.md` "The
+  (The least detail: `ground-distance`, `object-distance` and `detail` at 1 in the phone's `reborn.ini`; else the player's own
+  settings. The 808 at its display's rate.) So 34 to 38 pictures a second on the E7 and the X7, 38 to 53 with the least detail,
+  60 on the 808, more than the simulation's 32 frames: those between them are the smooth motion's (`player.md` "The
   modern look", the pace). 58 to 88 ms with the picture's corners sent at a dozen places, the depth cleared between the passes and
   one program for every kind of ground (`player.md` "What the E7's and the X7's driver wants"; the trials:
   `symbian-modern-plan.md`).

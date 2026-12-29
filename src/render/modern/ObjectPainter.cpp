@@ -685,16 +685,37 @@ void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camer
                 continue;
             }
             mark();
-            drawModel(objects, d);
+            drawModel(objects, d, Lists::Whole);
             if (stencil && !shadows && d.coverCount > 0)
             {
-                drawOverCovers(objects, d);
+                drawOverCovers(objects, d, Lists::Whole);
             }
         }
         if (marking)
         {
             f.disable(kStencilTest);
             f.depthMask(kTrue);
+        }
+    }
+    // What is seen through (the vapour over a wing, an engine's flame) after all it may stand before: it writes its
+    // depth, so a wing drawn after it would be missing there.
+    f.depthFunc(kLequal);
+    if (gathering_)
+    {
+        drawGathered(GatheredObjects::kSheer, projection);
+    }
+    for (size_t i = 0; i < objects.draws().size(); ++i)
+    {
+        const ModelDraw& d = objects.draws()[i];
+        if (d.shadow != ShadowMode::None || d.depth + d.radius < pass.nearPlane || d.depth - d.radius > pass.farPlane ||
+            (gathering_ && gathered_.holds(i)) || meshes_.level(meshes_.mesh(d.mesh), d.level).ends[kListSheer] == 0)
+        {
+            continue;
+        }
+        drawModel(objects, d, Lists::Sheer);
+        if (stencil && d.coverCount > 0)
+        {
+            drawOverCovers(objects, d, Lists::Sheer);
         }
     }
     for (size_t i = 0; i < 5; ++i)
@@ -850,17 +871,17 @@ void ObjectPainter::drawLamps(const ModernObjects& objects, const ModernCamera& 
     f.depthMask(kTrue);
 }
 
-void ObjectPainter::drawModel(const ModernObjects& objects, const ModelDraw& d)
+void ObjectPainter::drawModel(const ModernObjects& objects, const ModelDraw& d, Lists lists)
 {
     if (meshes_.mesh(d.mesh).gpu < bufferCount_)
     {
         useModel(objects, d);
-        drawLists(d);
+        drawLists(d, lists);
         ++drawn_;
     }
 }
 
-void ObjectPainter::drawOverCovers(const ModernObjects& objects, const ModelDraw& d)
+void ObjectPainter::drawOverCovers(const ModernObjects& objects, const ModelDraw& d, Lists lists)
 {
     // The original draws a flat part after the faces it lies on, whatever stands above it by a little; here the depth
     // has hidden it there. Those faces again where they are what is seen (their own depth is the target's), marked in
@@ -889,7 +910,7 @@ void ObjectPainter::drawOverCovers(const ModernObjects& objects, const ModelDraw
     f.stencilOp(kKeep, kKeep, kKeep);
     f.depthFunc(kAlways);
     useModel(objects, d);
-    drawLists(d);
+    drawLists(d, lists);
     f.depthFunc(kLequal);
     f.depthMask(kTrue);
     f.disable(kStencilTest);
@@ -957,7 +978,7 @@ void ObjectPainter::useModel(const ModernObjects& objects, const ModelDraw& d)
     }
 }
 
-void ObjectPainter::drawLists(const ModelDraw& d)
+void ObjectPainter::drawLists(const ModelDraw& d, Lists lists)
 {
     const Functions& f = *gl_;
     const ModelMesh& mesh = meshes_.mesh(d.mesh);
@@ -974,6 +995,14 @@ void ObjectPainter::drawLists(const ModelDraw& d)
     if (d.shadow == ShadowMode::List)
     {
         list(kTriangles, kListShadow, mesh.indexCount[kListShadow]);
+        return;
+    }
+    if (lists == Lists::Sheer || d.shadow != ShadowMode::None)
+    {
+        list(kTriangles, kListSheer, level.ends[kListSheer]);
+    }
+    if (lists == Lists::Sheer)
+    {
         return;
     }
     list(kTriangles, kListFaces, level.ends[kListFaces]);

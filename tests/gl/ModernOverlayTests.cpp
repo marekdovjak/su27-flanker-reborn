@@ -705,17 +705,23 @@ TEST_CASE("modern overlay: a small chip's settings: a picture made smaller the m
     // The nearest: columns 0 and 3. (Pixel 76's middle lies on the edge of two columns: each driver takes its own.)
     CHECK(is(usual.pixel(75, 100), palette[40]));
     CHECK(is(usual.pixel(77, 100), palette[42]));
-    Overlaid small;
-    show(small, modern::kSmallOverlay);
     const auto mixed = [&](int first, int second) // so many quarters of 40's colour and of 42's
     {
         const auto of = [&](int a, int b) { return static_cast<uint8_t>((a * first + b * second + 2) / 4); };
         return data::Rgb{of(palette[40].r, palette[42].r), of(palette[40].g, palette[42].g),
                          of(palette[40].b, palette[42].b)};
     };
-    CHECK(is(small.pixel(75, 100), mixed(3, 1), 2)); // column 0 whole and a third of column 1
-    CHECK(is(small.pixel(76, 100), mixed(2, 2), 2)); // two thirds of each of columns 1 and 2
-    CHECK(is(small.pixel(77, 100), mixed(1, 3), 2)); // a third of column 2 and column 3 whole
+    for (const bool inTwo : {true, false}) // an E7's way, an 808's
+    {
+        CAPTURE(inTwo);
+        modern::OverlaySettings settings = modern::kSmallOverlay;
+        settings.reducedInTwo = inTwo;
+        Overlaid small;
+        show(small, settings);
+        CHECK(is(small.pixel(75, 100), mixed(3, 1), 2)); // column 0 whole and a third of column 1
+        CHECK(is(small.pixel(76, 100), mixed(2, 2), 2)); // two thirds of each of columns 1 and 2
+        CHECK(is(small.pixel(77, 100), mixed(1, 3), 2)); // a third of column 2 and column 3 whole
+    }
 }
 
 TEST_CASE("modern overlay: a thick line drawn once over its whole width")

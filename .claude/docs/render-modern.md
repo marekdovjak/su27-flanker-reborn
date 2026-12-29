@@ -23,7 +23,7 @@ cache, the objects' painter, the overlay, the renderer) with the app, and on Sym
 the renderer has these choices, all off elsewhere: `create`'s `Parts::Smooth` (the ground's and the objects' shaders without
 what only the flat look needs, `REBORN_SMOOTH_ALONE`) and `Parts::SmoothWorld` (the same without the overlay), the
 overlay's `kSmallOverlay` (below, "On a small graphics chip"), `setModelsAsNeeded` (below, "The meshes"), `setGroundBudget`
-(below, the ground's building), `setGathering` ("The objects gathered"), `setDepthShared` ("The camera"),
+(below, the ground's building), `setGathering` ("The objects gathered"),
 `setMirrorsInTurn` and `setScreenSteps` ("Before the picture itself"), `setGroundCells` ("The ground in cells"), `setRange` (the nearest and the farthest the
 world is drawn, where a picture's own are known: fewer passes of the depth) and distances shorter than the settings offer.
 
@@ -119,14 +119,17 @@ a distance) and the target's size:
   relative position to clip space: the projection above, the near plane to -1, the far one to 1.
 - **The depth's passes** (`depthPasses`): from 8 units to 400 km, more than one depth buffer holds at its bits. The
   range is split geometrically, each pass at most `2^bits / 1024` far over near (24 bits: 2 passes; 16 bits: 4), the
-  farthest first, the depth cleared before each. The window's depth bits are its own (`platform.md`); a capture's
-  passes are 16 bits' (its target's depth has 16, or 24 where the driver packs it with the stencil; the picture may not
-  depend on which, "The ground", the contested faces). The ground and then the objects are drawn in each (below).
-  **On a phone two passes share a depth of 24 bits** (`ModernRenderer::setDepthShared`, off by default): the farther one takes
-  the farther half of its range (`depthRange`), the nearer one the nearer half, and nothing is cleared between them. For a
-  chip that draws in tiles a clear in the middle of a picture ends all its tiles and begins them again (`player.md` "What
-  the E7's and the X7's driver wants"). It is an option for it moves pixels: on the PC (Iris Xe, 2026-12-29, six
-  flights with a depth of 24 bits) about one in ten thousand, one in 230 at most, all where faces of the map lie in one plane.
+  farthest first, each beginning with the farthest depth everywhere. The window's depth bits are its own
+  (`platform.md`); a capture's passes are 16 bits' (its target's depth has 16, or 24 where the driver packs it with the
+  stencil; the picture may not depend on which, "The ground", the contested faces). The ground and then the objects are
+  drawn in each (below).
+  **Between two passes the depth is drawn, not cleared** (`ModernRenderer::forgetDepth`): one rectangle over the
+  viewport at the farthest depth, without a colour. For a chip that draws in tiles a clear in the middle of a picture
+  ends all its tiles and begins them again (`player.md` "What the E7's and the X7's driver wants"). The same on every
+  platform: on the PC (2026-12-29, some 2,900 pictures of 25 sets) the pictures are what the clear gives, in no more
+  time. The passes do not share the depth's range out between them (`depthRange`): on the E7 and the X7 the ground of
+  the far pass then covered an aircraft near by, and that of the near one a hill farther off (as if the chip did not cut
+  at the ends of such a range).
 
 ## The backdrop: the sky's and the ground's bands
 
@@ -397,6 +400,10 @@ here is how they are drawn and the multipliers.
   marks in the stencil the pixels where they are what is seen, then the part once more over the marked pixels alone, its
   depth neither tested nor written. So whatever is nearer than the hull (the MiG-29's wing over its number) still hides
   it. Without a stencil (the radar screen's picture) the layers alone.
+- **The faces seen through** (patterned ones whose clear bits are clear: the vapour over a wing at a high angle of
+  attack, an engine's flame; `kListSheer`, a list of their own in each mesh) are drawn after every other face of every
+  object and after the shadows. They write their depth, so what stands behind them and came later would be missing
+  there: in the original's order, where the later is drawn over the earlier, the vapour's part comes before the wing.
 - **Light points** at night (the scene's slot 0): a pixel beyond the model's half size, else the dot symbols' sizes by
   the distance, times the target's scale; with the night's lights small round points instead ("The night's lights").
 - **Shadows** by day (the camera's flag 1): the model's shadow faces (and its shadow list's parts; a part without a
@@ -407,18 +414,19 @@ here is how they are drawn and the multipliers.
 - **The layers**: a decal's pull towards the camera, a small share of its distance per layer (the faces' decals, the
   planar parts, the ground's flat kinds, the shadows): the original draws them in order; here the depth decides.
 - **Drawing** (each depth pass after the ground, `ObjectPainter::draw`): the models with depth (`LEQUAL`), then the
-  shadows, then the marks, in the objects' order (a marking over its faces right after its own draw; a draw binds its
-  model's buffers and sets the shadow's, the layers' and the light points' values and its colour entries only when they differ from the draw before: a draw
-  whose resolved entries equal the draw's before shares their range in `entries()`); blending for the smooth look's
-  patterns and shadows. **Each pixel a shadow covers is
-  darkened once**, as classic's even pattern, wherever the shadows' triangles overlap (a model's faces, its parts
-  flattened, two objects' shadows): with a stencil (the window's, `platform.md`; a capture's target's, `render-gl.md`)
-  every shadow fragment that passes the depth test (`LEQUAL`, no depth written)
-  marks its pixel and none passes one with this pass's mark; without a stencil the shadows write depth and test `LESS`, which keeps
-  most overlaps in one plane to once (their depths differ only by the rounding). **The marks** (the shadows' and the
-  covered markings') go up by one through all of a picture's passes from the target's clear, which clears its colour,
-  depth and, when the picture before had marks, its stencil at once (by night there are none, and with four samples a pixel
-  clearing it is half a millisecond at 2560 x 1440 on a PC's card); else the first mark clears it, as when the 255 marks run out. The palette is the frame's (a texture; the frame index looked up in the shader).
+  shadows, then the faces seen through (below), then the marks, in the objects' order (a marking over its faces right
+  after its own draw; a draw binds its model's buffers and sets the shadow's, the layers' and the light points' values
+  and its colour entries only when they differ from the draw before: a draw whose resolved entries equal the draw's
+  before shares their range in `entries()`); blending for the smooth look's patterns and shadows. **Each pixel a shadow
+  covers is darkened once**, as classic's even pattern, wherever the shadows' triangles overlap (a model's faces, its
+  parts flattened, two objects' shadows): with a stencil (the window's, `platform.md`; a capture's target's,
+  `render-gl.md`) every shadow fragment that passes the depth test (`LEQUAL`, no depth written) marks its pixel and none
+  passes one with this pass's mark; without a stencil the shadows write depth and test `LESS`, which keeps most overlaps
+  in one plane to once (their depths differ only by the rounding). **The marks** (the shadows' and the covered
+  markings') go up by one through all of a picture's passes from the target's clear, which clears its colour, depth and,
+  when the picture before had marks, its stencil at once (by night there are none, and with four samples a pixel
+  clearing it is half a millisecond at 2560 x 1440 on a PC's card); else the first mark clears it, as when the 255 marks
+  run out. The palette is the frame's (a texture; the frame index looked up in the shader).
 - **The flight's cells** (M6a step 9): a cell the flight changed (the mission's ground objects, `scene.md` "The frame
   snapshot") is drawn from the snapshot instead of the map or the cache, all its objects, a unit's model with its
   state words (its antennae turned, its side's markings); the cache keeps the map's cells.
@@ -473,9 +481,10 @@ here is how they are drawn and the multipliers.
 
 ### The objects gathered
 
-Off by default (`ModernRenderer::setGathering`, before the models are given); for a driver that takes its time over every
-draw. In the smooth look the draws of the map cells' objects without states of their own (`ModelDraw::still`) are put into
-one list of triangles, the lines and the shadows behind them (`GatheredObjects`), and drawn by one call each:
+Off by default (`ModernRenderer::setGathering`, before the models are given); for a driver that takes its time over
+every draw. In the smooth look the draws of the map cells' objects without states of their own (`ModelDraw::still`) are
+put into one list of triangles, the lines, the shadows and the faces seen through behind them (`GatheredObjects`), and
+drawn by one call each:
 
 - **What is gathered**: a draw that is the same as in the picture before (its model, level, place from the camera, colour
   entries), when all but a few of such draws are the same. So while the camera moves nothing is gathered and each object is
@@ -707,14 +716,16 @@ resolution, after the depth's passes; without a placed camera (no tables, no vie
   the cockpit's pictures are drawn with their sides instead ("The cockpit's sides").
   A picture that only moves (the attitude ball's tape) keeps its place among them and its indices, and is drawn into
   its target again at its unrounded row.
-- **On a small graphics chip** (`OverlaySettings`, given to `create`; `kSmallOverlay` for a phone of 640 x 360): an atlas of
-  704 x 704 of 16 bits (32 where the driver draws into no 16) with 4 texels a pixel, the largest glyphs with fewer (`largestCell`), without mipmaps (made anew they would cost a picture some ms whenever a glyph
-  comes; EKA2L1 makes none): a pixel is the mean of four places of it; no `smooth_pixels` program, which such a chip can refuse and which no target of
-  480 rows or fewer uses; a picture made smaller is the mean of the pixels it covers instead of the nearest, in two steps: first in its colours at
-  its own size, into one target kept for all of them, then made smaller by one read between the texels (all in one
-  program came out wrong on the E7 and the X7, a target made anew for each picture left EKA2L1's screen standing:
-  `player.md` "What the E7's and the X7's driver wants"). The
-  defaults are what every other platform draws with.
+- **On a small graphics chip** (`OverlaySettings`, given to `create`; `kSmallOverlay` for a phone of 640 x 360): an
+  atlas of 704 x 704 of 16 bits (32 where the driver draws into no 16) with 4 texels a pixel, the largest glyphs with
+  fewer (`largestCell`), without mipmaps (made anew they would cost a picture some ms whenever a glyph comes; EKA2L1
+  makes none): a pixel is the mean of four places of it; no `smooth_pixels` program, which such a chip can refuse and
+  which no target of 480 rows or fewer uses; a picture made smaller is the mean of the pixels it covers instead of the
+  nearest, in two steps (`reducedInTwo`): first in its colours at its own size, into one target kept for all of them,
+  then made smaller by one read between the texels (all in one program came out wrong on the E7 and the X7, a target
+  made anew for each picture left EKA2L1's screen standing: `player.md` "What the E7's and the X7's driver wants").
+  **Where the driver draws into no 16 bits, it is all in one program**: that is the 808's, whose chip the two steps stop
+  for good (`player.md` "What the 808's driver wants"). The defaults are what every other platform draws with.
 - **For a chip that draws in tiles** ("Before the picture itself", below).
 - **The instruments and the lamps** (`scene.md` "The instruments"; parts `Instrument`, `Lamp`): needles, bars, glyphs and
   texts as above, at the frame's places (not moved with the HUD's anchor), from the latest step's values (the smooth
@@ -730,7 +741,7 @@ resolution, after the depth's passes; without a placed camera (no tables, no vie
   **Its camera's picture** is drawn where the list's marker stands (`OverlayKind::Scene`), between the items before it
   and those after: the overlay's drawing calls the renderer back (`ModernOverlay::SceneDraw`), which sets a viewport
   and a scissor over the screen's box on the target, places a camera on that box from the snapshot's screen camera
-  and draws the ground and the objects through it in the view's depth passes (each clearing the depth: the screen
+  and draws the ground and the objects through it in the view's depth passes (the screen
   looks at the ground from far, where one pass from near to far would hide an object in the ground), then puts the viewport, the depth test and the scissor
   back. The ground is this renderer's own, so the screen shows **more than the original's**: its smooth meshes and
   its reach and detail settings where classic has the original's coarse tiles. The look's colours come from the

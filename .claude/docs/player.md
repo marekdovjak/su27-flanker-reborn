@@ -298,9 +298,9 @@ What draws what, on every phone:
   page. `render-scale` makes the world inside it smaller, the cockpit and the controls stay sharp.
 - **For a small chip**: the shaders of the smooth look alone (`ModernRenderer::Parts::Smooth`), the overlay's small
   settings (`render-modern.md` "On a small graphics chip": the smoothing apart), the
-  small draws gathered, the models built as they are first seen, the ground in cells, the depth shared by its passes, the mirrors in turn (one a
+  small draws gathered, the models built as they are first seen, the ground in cells, the mirrors in turn (one a
   picture), the camera's picture on the radar's screen every second step (`render-modern.md` "The objects gathered", "The
-  ground in cells", "The camera", "Before the picture itself"). Why each: "What the 808's driver wants", "What the E7's and the X7's driver
+  ground in cells", "Before the picture itself"). Why each: "What the 808's driver wants", "What the E7's and the X7's driver
   wants". What gives the same picture is on everywhere: whatever has a picture of its own drawn before the frame, nothing
   drawn under the cockpit.
 - **The settings** (`phoneSettings`, then `User\reborn.ini`; the menu's page GRAPHICS): the reach of the ground and of the
@@ -343,6 +343,9 @@ driver's; whether each holds for the E7 and the X7 too is not measured.
   target changed in the middle of a frame puts the frame away and takes it back.
 - **No drawing into 16 bits a pixel**: a texture of `GL_UNSIGNED_SHORT_4_4_4_4` is refused as a target
   (`GL_FRAMEBUFFER_UNSUPPORTED`; the E7 and the X7 take it), so the letters' atlas has 32 bits there (`ModernOverlay::create`).
+- **The cockpit's pictures made smaller in one program.** In the two steps the E7 and the X7 need (below) they came out
+  garbled and the chip stood still for good at the first of them, the phone with it, until it was started again
+  (**measured** 2026-12-29, twice; why is not known). `ModernOverlay` tells the driver by the refused 16 bits.
 - **The pixels cost little.** The chip's memory is not the limit: 62 of its 134 MB are used in a flight, by all programs
   together.
 - **Without the focus** (the phone locked) every second `eglSwapBuffers` waits some 400 to 600 ms: about 2.5 pictures a
@@ -373,7 +376,11 @@ chip is an older one than the 808's, the same in the two. What it does for a pic
   memory with indices in a buffer are the worst of both, 9 to 13 ms (`render-gl.md` "Drawing with the layer").
 - **Nothing drawn that the cockpit hides** (`render-modern.md` "The cockpit's tiles"): 3 to 4 ms of a picture by day.
 - **No clear in the middle of a picture**, of the depth or of the stencil: some 10 ms each on the X7, less on the E7. The chip
-  draws in tiles, and a clear ends them all and begins again (`render-modern.md` "The camera", "The objects").
+  draws in tiles, and a clear ends them all and begins again. A rectangle drawn at the farthest depth does the same for
+  nothing (`render-modern.md` "The camera", "The objects").
+- **No part of the depth's range for a pass**: with `glDepthRangef` giving two passes a half each, a hill of the far
+  pass covered the aircraft and the ground of the near one a hill behind it, in whole faces (**measured** 2026-12-29;
+  gone with all of the range for each).
 - **Straight into the window**: the way through a texture of the picture's own size is 5 to 14 ms.
 - **Short programs, a `discard` only where something is cut**: the pattern of the flat look found at every pixel of the smooth
   sky was 10 ms, one long program for all of the ground 11 ms (`render-modern.md` "The ground's programs").

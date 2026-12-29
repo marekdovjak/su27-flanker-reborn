@@ -23,6 +23,10 @@ _Last updated: 2026-12-29_
 - 8 (2026-12-29): pictures between the simulation's frames, nothing drawn under the cockpit, the cells' objects tried sooner:
   38 to 48 pictures a second on both ("After"). What has a picture of its own first and the cockpit's tiles
   are on everywhere: on this PC the renderer's CPU time is about half (`verification.md` "Performance"), the pictures the same.
+- 9 (2026-12-29): three faults seen by Marek put right: the garbled cockpit that stopped the 808 (`player.md` "What the 808's driver
+  wants"), a hill drawn over the aircraft on the E7 and the X7 (`render-modern.md` "The camera"), and on every platform the
+  vapour over the wings that cut a hole into the aircraft (`render-modern.md` "The objects"). The depth drawn between the
+  passes costs the E7 and the X7 2 to 4 ms a picture against the one they shared: 34 to 38 pictures a second.
 - Open: the HUD's vertical scale and the horizon's line as lines, not from the atlas (Marek's idea); a flight by fingers on the
   three phones, the E7's keyboard, the mirrors on the E7 and the X7; the 808 with the corrected sky.
 
@@ -57,10 +61,9 @@ _Last updated: 2026-12-29_
 The 808's chip stops for good at one thing found: the ground's vertex shader reading the fourth number of
 `normalStyle` beside its other attributes (`player.md` "The live background"; taken out in 7aba343, which this branch has).
 Reads of a uniform array by a number the shader works out are not it: the menu's scene draws there with them. The
-shaders as Symbian builds them (`REBORN_SMOOTH_ALONE`), all drawn on the 808 on 2026-12-29; the E7 and the X7 have drawn
-the menu's alone:
+shaders as Symbian builds them (`REBORN_SMOOTH_ALONE`), all drawn on the 808, the E7 and the X7 on 2026-12-29:
 
-| Program (its attributes) | A uniform array read by a worked-out number | Fourth numbers of attributes | Drawn on the 808 |
+| Program (its attributes) | A uniform array read by a worked-out number | Fourth numbers of attributes | Drawn on all three |
 |---|---|---|---|
 | the ground (`place normalStyle colours centre corner`) | `farStyles`, `shades`, `patternShare` | `place`, `centre` | yes |
 | the models (`position normal plane colours extra`) | `entries`, `shares` | `plane`, `colours` | yes |
@@ -69,6 +72,7 @@ the menu's alone:
 | the stars (`direction kind`), the lamps and the marks (`position info`), the smoke (`position info across`) | none (the smoke's `patterns` are the flat look's alone) | none | yes |
 | the sun and the mirrors (`position texel`) | none | none | yes |
 | the overlay: lines (`position local extent`), glyphs (`position texel`), the atlas's (`position`), the cockpit's pictures plain and made smaller (`position spot`), the pictures kept (`position texel`) | none | none | yes |
+| the overlay: the cockpit's pictures' colours for the two steps (`position spot`) | none | none | E7 and X7 yes; **the 808's chip stopped for good at the two steps** |
 | the touch controls (`position place edge fill line`) | none | `place`, `fill`, `line`, handed on whole | yes |
 
 Why the driver stops is not known, so on another phone each program is first drawn with `User\first-draws.txt` on the card
@@ -170,6 +174,7 @@ out: the start's picture, and the second 5 s of `PINPOINT` 25 to 29 ms):
 | `PINPOINT.TRK` | 65 to 70 | 31.4 to 32.2 | 22.8 to 25.8 | 69 to 84 | 31.5 to 32.0 | 23.9 to 26.5 |
 | `T_FTOFF.MIS`, the touch controls | 73 to 77 | 31.4 to 32.1 | 24.8 to 25.3 | 85 to 88 | 31.5 to 33.1 | 24.6 to 25.0 |
 
+After step 9 (`verification.md` "Performance"): 26 to 29 ms, with the least detail 19 to 26; on the 808 16.2 to 16.6.
 31 ms in step 7 is the simulation's own pacing. The bench's picture (`AIR1`, no pacing; the display's least is 16.7 ms) on the E7 and
 the X7: 62 and 76 ms before, 21.2 and 20.9 after step 7, 17.6 and 18.2 after step 8. The processor's part on the X7: `PINPOINT` 18.7 to
 14.9 ms, `T_FTOFF` 18.3 to 17.1.
@@ -181,7 +186,7 @@ the X7: 62 and 76 ms before, 21.2 and 20.9 after step 7, 17.6 and 18.2 after ste
   comes (nothing).
 - What is left of a picture: the ground (7.5 ms of the chip on the runway), the lists of the cells' indices (5 ms of the processor by
   night, some 30,000 a picture), the models' parts over an airfield (4 ms).
-- Only on the phones, since the picture is another: the depth shared by the passes (`setDepthShared`, a pixel in 10,000), a
+- Only on the phones, since the picture is another: a
   mirror in turn, the radar screen's camera every second step, the small overlay, the ground in cells (some pixels a shade apart,
   nothing saved on a PC). Since the PC is slower with it: the objects
   gathered (`setGathering`: up to 0.8 ms more of the CPU, the GPU the same). Not measured on the iPad, the iPhone and Android.

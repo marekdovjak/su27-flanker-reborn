@@ -44,12 +44,13 @@ public:
     // With setMoving: more draws that changed than these cost the driver more than the whole list made anew.
     static constexpr size_t kFewMoving = 8;
 
-    // The parts of the list, in the order they are drawn: the faces, the lines, the shadows.
+    // The parts of the list, in the order they are drawn: the faces, the lines, the shadows, the faces seen through.
     enum Part : uint8_t
     {
         kFaces,
         kLines,
         kShadows,
+        kSheer,
         kParts
     };
     struct Range

@@ -412,9 +412,10 @@ TEST_CASE("modern objects: a model's mesh: its lists, levels, colour entries, de
     const int32_t index = meshes.kindMesh(kKind);
     REQUIRE(index == 1);
     const modern::ModelMesh& mesh = meshes.mesh(index);
-    // The square 2 triangles, the marking 1, the L 4; the smooth face 1; the line 1 segment, the outline 3; the
-    // lights 2; the shadow's square 2 triangles.
-    CHECK(mesh.indexCount[modern::kListFaces] == 21);
+    // The square 2 triangles, the L 4; the marking, seen through, 1; the smooth face 1; the line 1 segment, the
+    // outline 3; the lights 2; the shadow's square 2 triangles.
+    CHECK(mesh.indexCount[modern::kListFaces] == 18);
+    CHECK(mesh.indexCount[modern::kListSheer] == 3);
     CHECK(mesh.indexCount[modern::kListDetail] == 3);
     CHECK(mesh.indexCount[modern::kListLines] == 8);
     CHECK(mesh.indexCount[modern::kListLights] == 2);
@@ -425,12 +426,14 @@ TEST_CASE("modern objects: a model's mesh: its lists, levels, colour entries, de
     CHECK(mesh.hasLevels);
     const modern::MeshLevel& farLevel = meshes.level(mesh, 0);
     CHECK(farLevel.distance == 0x7FFF);
-    CHECK(farLevel.ends[modern::kListFaces] == 9);
+    CHECK(farLevel.ends[modern::kListFaces] == 6);
+    CHECK(farLevel.ends[modern::kListSheer] == 3);
     CHECK(farLevel.ends[modern::kListDetail] == 0);
     CHECK(farLevel.ends[modern::kListLines] == 8);
     CHECK(farLevel.ends[modern::kListLights] == 0);
     const modern::MeshLevel& nearest = meshes.level(mesh, 1);
-    CHECK(nearest.ends[modern::kListFaces] == 21);
+    CHECK(nearest.ends[modern::kListFaces] == 18);
+    CHECK(nearest.ends[modern::kListSheer] == 3);
     CHECK(nearest.ends[modern::kListLights] == 2);
     // The colour entries: each word once by its use.
     REQUIRE(mesh.entryCount == 8);

@@ -301,6 +301,7 @@ private:
         {
             triangles(modern::kListDetail);
         }
+        triangles(modern::kListSheer);
         if ((drawn.draw.levelFlags & data::kModelLevelLines) != 0)
         {
             Building& lines = lists[static_cast<size_t>(MapObjectList::Lines)];
