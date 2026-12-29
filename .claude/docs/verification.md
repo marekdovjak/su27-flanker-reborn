@@ -1958,14 +1958,41 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
   the objects gathered neither costs anything. With the objects' reach at 4 (the steps 30 to 149) the gathering brings 46.5
   pictures a second to 59.9 (the GPU 17.7 and 5.9 ms), at 8 26.5 to 35.6 (32.6 and 23.8 ms; more than half of the draws' time stays,
   likely as the list has no room for all of them: not looked into). On a PC the gathering
-  costs up to 0.8 ms of the processor and saves the GPU nothing. The iPad and the iPhone: not measured (`--gathering on|off`
-  is there for it). Since then the gathering is on for Android, and it takes an object's parts all together or none
+  costs up to 0.8 ms of the processor and saves the GPU nothing. The iPad and the iPhone: below. Since then the gathering is on for Android, and it takes an object's parts all together or none
   (`render-modern.md` "The objects gathered"); these times are from before that.
 
   With that rule and the hills' relief in the program (2026-12-29, the same flight, steps and settings, two runs each, 60 pictures a second,
   no refresh missed): the GPU 9.2 and 9.3 ms without the gathering, 6.2 and 6.2 with it, 5.4 and 5.4 with it and
   `hill-relief = off`; the processor 5.5 and 4.0. So the rule costs nothing and the hills 0.8 ms, which without the gathering do not show.
   The hard pull holds 59.2 pictures a second as before, the reach 4 59.9 (the GPU 6.7 ms).
+
+  **The gathering on the iPad and the iPhone** (2026-12-29, an iPad Pro with the M4, 2752 x 2064 at 120 Hz, and an iPhone 15 Plus with
+  the A16, 60 Hz; `CAS_1`, the steps 30 to 199, the ground 64, `hill-relief = fine`, `frame-limit = off`, two runs each way in turned order,
+  each number a run). Every run without a trace holds the display's rate either way: 120.0 on the iPad with no refresh missed, 59.6 to
+  60.1 on the iPhone with 0 to 5 missed, off and on alike. The processor is the ground's, the objects', the passes' and the overlay's median together:
+
+  | Device, the objects' reach, the detail | The processor, off | on | The GPU, off | on |
+  |---|---|---|---|---|
+  | iPhone, 2, 8 (Medium) | 3.3, 3.8 ms | 1.9, 1.9 ms | 3.05 ms | 2.91 ms |
+  | iPhone, its own settings (the program's for a touch device) | 2.9, 3.0 | 1.9, 2.0 | - | - |
+  | iPhone, 4, 8 | 5.9, 6.0 | 4.1, 4.1 | 4.43 | 4.32, 4.24 |
+  | iPhone, 8, 8 | 6.1, 6.1 | 6.0, 6.1 | 6.51 | 5.90 |
+  | iPad, 2, 8 (Medium) | 3.0, 3.1 | 2.3, 2.3 | 2.49, 2.48 | 2.34, 2.29 |
+  | iPad, 4, 8 | 3.0, 3.0 | 3.3, 3.3 | - | - |
+  | iPad, 8, 8 | 3.9, 3.9 | 3.7, 3.7 | - | - |
+  | iPad, 16, 16, smooth edges 2 | 5.2, 5.2 | 5.3, 5.4 | 6.06, 5.88 | 6.01 |
+
+  How far the numbers go. The driver has no timer queries, so the GPU's time is of Instruments' "Metal System Trace" (`xctrace` over
+  the network): the union of the game's vertex and fragment intervals divided by the pictures. The trace itself holds the GPU at its lowest
+  clock (the state "Minimum", induced), so off and on compare at one clock, but a flight's own times are others; each number is of 0.8 to
+  4.4 s, where the connection broke there is one run alone, and "-" is not measured at that clock. With the GPU's instrument alone the clock is
+  the system's: the iPhone at Medium 3.10 to 3.34 ms off and 2.84 to 2.90 on, but at the reach 4 and 8 from 2.8 to 6.3 ms in the same setting,
+  of no use for a comparison. The processor's clock is the system's too: at the reach 4 on the iPad the ground, the same work, took twice as long with
+  the gathering on (0.12 ms and 0.06), so that row says nothing against it; in the last row it took the same. Both devices stayed cool
+  (the thermal state Nominal in every trace).
+
+  So the iPhone gains 1 to 2 ms of the processor up to the reach 4 and loses nowhere: on. The iPad gains 0.7 ms of the processor and 0.2 of
+  the GPU at Medium, at the higher level the GPU gains nothing and the processor loses 0.2 ms: off. Neither shows more pictures by it.
 
   **The gathered objects' pictures** (2026-12-29, the notebook's Intel chip, `--pictures --renderer modern` with
   `--gathering off` and `on`, 1280 x 800, the ground 64, the detail 8, no smooth edges, the smooth look; 24 pictures of each
@@ -1989,6 +2016,11 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
   outside 181 / 2 pixels apart, up to 50 in a picture in the same patch of vapour (364 pixels part there without the gathering
   too); `PILOT_7`, by night on an airfield from outside, 109 pixels a picture by 1 of 255. `CAS_1` at 2560 x 1600 with the
   reach 4, five pictures: 7 / 4 single pixels. The draws fall from 456 to 11 a picture (`CAS_1`), at the reach 4 from 1,273 to 34.
+
+  The same on the iPad and the iPhone (Apple's OpenGL ES 2.0 over Metal, 23 pictures of a flight, 1280 x 800, the reach 2, the world and with the
+  overlay alike): `T_FTOFF` from the cockpit and `PINPOINT` by night the same to the last bit, `CAS_1` one pixel; `T_FTOFF` from outside
+  699 pixels on the iPad and 696 on the iPhone, at most 157 in a picture, on the arms of far lamp posts. None by more than 1 of 255. The draws fall
+  from 557 to 13 a picture (`CAS_1`) and from 663 to 33 (`T_FTOFF`).
 
   The picture with the cockpit (`--pictures`' `...-modern-overlay.bmp`; `...-modern.bmp` is the world alone and shows nothing of
   this) is the same but for the last bit of a few pixels: 37 pictures in OpenGL 3.3 and the same 37 in ES 2.0 on each card,

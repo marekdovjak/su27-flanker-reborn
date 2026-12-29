@@ -195,8 +195,8 @@ the X7: 62 and 76 ms before, 21.2 and 20.9 after step 7, 17.6 and 18.2 after ste
   mirror in turn, the radar screen's camera every second step, the small overlay, the ground in cells (some pixels a shade apart,
   nothing saved on a PC). Since the PC is slower with it: the objects
   gathered (`setGathering`: up to 0.8 ms more of the CPU, the GPU the same). On Marek's Android
-  tablet it takes the GPU's time from 9.4 to 5.4 ms (2026-12-29, `verification.md` "The phones' ways of drawing on the tablet"); on for Android since then; the iPad and the
-  iPhone are not measured. The same day an object's parts came all together or none into the list (`render-modern.md` "The objects
+  tablet it takes the GPU's time from 9.4 to 5.4 ms (2026-12-29, `verification.md` "The phones' ways of drawing on the tablet"); on for Android since then, and for the
+  iPhone, not for the iPad ("The gathering on the iPad and the iPhone" there). The same day an object's parts came all together or none into the list (`render-modern.md` "The objects
   gathered"), fewer draws and more corners from outside: not measured on the phones.
 - The menu's live scene: 82 ms a picture on both, 125 before step 7, where the simulation it shows makes one in 62.5. The page's
   shapes sent through standing buffers (`StreamBuffer` in `UiPainter`) changed nothing; what holds it is not measured.

@@ -528,9 +528,10 @@ here is how they are drawn and the multipliers.
 ### The objects gathered
 
 Off by default (`ModernRenderer::setGathering`, before the models are given); for a driver that takes its time over
-every draw: on in Symbian's player and on Android (`platform::drawsAreDear()`, given by `setUpModern`), where a tablet's GPU
-needs 6.2 ms a picture with it and 9.3 without; off on a PC, which only loses by it, and on the Mac, the iPad and the
-iPhone, where it is not measured (`verification.md` "The phones' ways of drawing on the tablet"). `--gathering on|off`
+every draw: on in Symbian's player, on Android and on the iPhone (`platform::drawsAreDear()`, given by `setUpModern`): a
+tablet's GPU needs 6.2 ms a picture with it and 9.3 without, an iPhone's processor 1.9 and 3.3 to 3.8. Off on a PC, which only
+loses by it, on the iPad, which gains little at Medium and loses a little at its higher level, and on the Mac, where it is not
+measured (`verification.md` "The phones' ways of drawing on the tablet", "The gathering on the iPad and the iPhone"). `--gathering on|off`
 (`app.md`) turns it for a comparison. In the smooth look the draws of the map cells' objects without states of their own (`ModelDraw::still`) are
 put into one list of triangles, the lines, the shadows and the faces seen through behind them (`GatheredObjects`), and
 drawn by one call each:

@@ -137,8 +137,8 @@ GlContext nativeContext();
 // Whether this platform's own device is flown by fingers: the iPad and the iPhone (and Android's).
 bool touchDevice();
 // Whether this platform's OpenGL drivers take so long over every draw that many small ones are better put together by
-// the processor into one: Android's, as measured on a tablet. Not a PC's, as measured there; the Mac, the iPad and the
-// iPhone are not measured (render-modern.md "The objects gathered").
+// the processor into one: Android's and the iPhone's, as measured on a tablet and a phone. Not a PC's nor the iPad's,
+// as measured there; the Mac is not measured (render-modern.md "The objects gathered").
 bool drawsAreDear();
 // What this device is, in words for another person: "Windows PC", "Mac", "iPad", "iPhone", "Android tablet", ...; never
 // its own name.

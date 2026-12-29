@@ -614,6 +614,8 @@ bool drawsAreDear()
 {
 #if defined(SDL_PLATFORM_ANDROID)
     return true;
+#elif defined(SDL_PLATFORM_IOS)
+    return !SDL_IsTablet();
 #else
     return false;
 #endif
