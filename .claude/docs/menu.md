@@ -188,7 +188,7 @@ that cannot be written says why.
 | Page | What |
 |---|---|
 | Picture | `renderer`; `fullscreen`; the level of the graphics; `field-of-view` (its slider in degrees, at 47 the setting's `original`) |
-| Graphics | `ground-distance` (1, 4, 16, 64); `object-distance` and `detail` (1, 2, 4, 8, 16); `antialiasing`; `render-scale` (its slider from 25 to 100 %); `night-lights`; `detail-fade`; `frame-limit` (its slider from 30 to 240 pictures a second, its right end no limit) |
+| Graphics | `ground-distance` (1, 4, 16, 64); `object-distance` and `detail` (1, 2, 4, 8, 16); `hill-relief` (off, smooth, fine, strong); `antialiasing`; `render-scale` (its slider from 25 to 100 %); `night-lights`; `detail-fade`; `frame-limit` (its slider from 30 to 240 pictures a second, its right end no limit) |
 | Sound | `sound`; `sound-volume` in steps of 5 % |
 | Controls | `touch`; `gamepad`; `joystick` and `joystick-invert`, an axis each; `outside-mouse` |
 | Game | the game's folder; `callsign`; `record`; `sharing` (at once, not from the next flight); `editor-map` |
@@ -207,14 +207,15 @@ that cannot be written says why.
   smooth edges cost the graphics card, the ground's reach and the models' detail (with a short reach) nearly nothing.
   So low has the original's reach of the objects and gives up nothing that would not make it faster. Each row of the
   page says in a few words what more of it costs.
-- **On a phone** the rows of Graphics stand in two columns, each control under its name and a switch beside its own at
-  the bottom of each column, so that nothing is scrolled; the button of the defaults lies in the row of the page's name on every page.
+- **On a phone** the rows of Graphics stand in two columns of four, each control under its name, the two switches
+  side by side in the last place, so that nothing is scrolled (elsewhere the two switches share a row); the button of the defaults lies in the row of the page's name on every page.
 - **What a device has not is not shown**: the full screen, the joystick and the game's folder on the iPad, the iPhone
   and Android, the touch controls on a computer, `editor-map` on a phone. A device with classic flat alone, no sound,
   no controls to choose or no network says so in `SettingsFacts` (`modern`, `sound`, `controls`, `network`): the pages
   with nothing left are not there, and Picture then holds the two choices of classic flat, `mirrors` and `side-marks`.
   A device that has the modern picture alone, by a small chip (`smallChip`: Symbian, `player.md` "The modern look"), has
-  the page Graphics besides, without the smooth edges and the pictures a second.
+  the page Graphics besides, without the relief of the hills (it keeps them as they are), the smooth edges and the
+  pictures a second, and its switches below each column.
 - **Back to the defaults** is the page's alone; the game's folder stays. They are the device's (`app.md` "The
   settings").
 - **The game's folder**: a chosen one is checked as at the start (`app.md` "The start") before it is kept; then the

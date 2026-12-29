@@ -164,6 +164,9 @@ public:
     void begin(uint16_t regionZ, uint16_t regionX, std::span<GroundVertex> vertices, std::span<uint32_t> indices);
     void addRegion(const data::MapRegion& region);
     void addSubBlock(uint16_t blockZ, uint16_t blockX, const data::MapSubBlock& subBlock);
+    // Of a sub-block of a region beside this one the meshes' near faces alone, without skirts or rivals: to see what
+    // this one's meshes meet at its border. After begin, instead of the region's own.
+    void addNeighbour(uint16_t blockZ, uint16_t blockX, const data::MapSubBlock& subBlock);
     // The rivals among the faces of the sub-block added last: a step of its own for who builds a little at a time (up
     // to about 1.4 ms for the largest), else done by the next one's adding or by finish. How many faces wait for it:
     void findRivals();
@@ -252,6 +255,7 @@ private:
     float highest_ = 0.0f;
     uint16_t regionZ_ = 0;
     uint16_t regionX_ = 0;
+    bool nearFacesAlone_ = false;                  // addNeighbour's
     std::array<uint8_t, 0x10000> triangleLayer_{}; // the sea level's triangles' layers, while the chunk is made
     std::array<Point2, kMaxCorners> points_{};
     std::array<uint16_t, kMaxCorners> ring_{};

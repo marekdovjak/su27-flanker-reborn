@@ -11,6 +11,26 @@
 namespace reborn::app
 {
 
+namespace
+{
+render::modern::Relief reliefOf(data::HillReliefSetting relief)
+{
+    using render::modern::Relief;
+    switch (relief)
+    {
+    case data::HillReliefSetting::Off:
+        return Relief::Off;
+    case data::HillReliefSetting::Smooth:
+        return Relief::Smooth;
+    case data::HillReliefSetting::Fine:
+        return Relief::Fine;
+    case data::HillReliefSetting::Strong:
+        return Relief::Strong;
+    }
+    return Relief::Off;
+}
+} // namespace
+
 void setModernSettings(render::modern::ModernRenderer& modern, const FlightPictures& pictures,
                        const data::ProgramSettings& settings)
 {
@@ -21,6 +41,11 @@ void setModernSettings(render::modern::ModernRenderer& modern, const FlightPictu
     modern.setFade(settings.detailFade);
     modern.setRenderScale(settings.renderScale);
     modern.setGroundDistance(settings.groundDistance);
+    std::array<char, 512> problem{};
+    if (!modern.setRelief(reliefOf(settings.hillRelief), problem.data(), problem.size()))
+    {
+        platform::log((std::string("The relief of the hills cannot be drawn: ") + problem.data()).c_str());
+    }
     // The objects' distance and detail; the cells' objects' detail the settings' or the game's.
     render::modern::ObjectSettings objects;
     objects.distance = settings.objectDistance;

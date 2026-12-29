@@ -7,6 +7,7 @@
 #include "data/Library.h"
 #include "data/PictureTables.h"
 #include "data/Trace.h"
+#include "render/modern/HillRelief.h"
 #include "scene/GroundMeshes.h"
 #include "scene/PictureLooks.h"
 #include "sim/Ground.h"
@@ -15,6 +16,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <map>
 #include <memory>
@@ -405,4 +407,119 @@ TEST_CASE("ground meshes game: the drawn surface under the references' player is
             worst, " m from sim's ground (whole metres); ", unseen, " where the original's own look sees no face");
     // Recorded 2026-12-20: T_FTOFF_CLIMB's climb over a plateau's top the original's look never finds.
     CHECK(unseen == 16);
+}
+
+TEST_CASE("ground meshes game: the hills' light and colour joined over the pieces' and the regions' borders")
+{
+    if (kGameDir == nullptr)
+    {
+        MESSAGE("skipped: no game folder (REBORN_GAME_DIR)");
+        return;
+    }
+    const std::optional<PictureTables> tables = gameTables();
+    REQUIRE(tables.has_value());
+    Maker maker(*tables);
+    auto seams = std::make_unique<render::modern::HillSeams>();
+    auto files = std::make_unique<LibraryMapFiles>();
+    REQUIRE(files->open(std::string(kGameDir) + "/" + std::string(kMapLibraryName)));
+    size_t mostPlaces = 0;
+    size_t mostNeighbours = 0;
+    double slowestMs = 0.0;
+    size_t borders = 0;  // near faces' corners within a metre of one of the next region's
+    double before = 0.0; // how far their normals are from one another, added up
+    double after = 0.0;
+    std::map<std::pair<int, int>, std::vector<scene::GroundVertex>> kept[2];
+    for (int z = -10; z < 10; ++z)
+    {
+        for (int x = -10; x < 10; ++x)
+        {
+            const uint16_t blockZ = static_cast<uint16_t>(z * 16);
+            const uint16_t blockX = static_cast<uint16_t>(x * 16);
+            seams->begin();
+            for (int s = 0; s < 36; ++s)
+            {
+                const int bz = 4 * (s % 6) - 4;
+                const int bx = 4 * (s / 6) - 4;
+                if (bz >= 0 && bz < 16 && bx >= 0 && bx < 16)
+                {
+                    continue;
+                }
+                const uint16_t nz = static_cast<uint16_t>(blockZ + bz);
+                const uint16_t nx = static_cast<uint16_t>(blockX + bx);
+                const std::span<const uint8_t> bytes = files->mapFile(mapFileName(nz, nx, MapLevel::SubBlock).view());
+                MapSubBlock sub;
+                if (bytes.empty() || sub.open(bytes) != MapError::None)
+                {
+                    continue;
+                }
+                maker.builder->begin(blockZ, blockX, maker.vertices, maker.indices);
+                maker.builder->addNeighbour(nz, nx, sub);
+                maker.builder->finish(maker.scratch);
+                CHECK(maker.builder->flatIndexCount() == 0);
+                CHECK(maker.builder->contestedIndexCount() == 0);
+                seams->addNeighbours({maker.vertices.data(), maker.builder->vertexCount()},
+                                     {maker.indices.data(), maker.builder->meshIndexCount()});
+            }
+            Chunk chunk = maker.make(*files, blockZ, blockX);
+            if (!chunk.present)
+            {
+                continue;
+            }
+            kept[0][{z, x}] = chunk.vertices;
+            const auto start = std::chrono::steady_clock::now();
+            std::vector<uint32_t> placeOf(chunk.vertices.size());
+            seams->findPlaces(chunk.vertices, placeOf);
+            seams->gather(chunk.vertices, std::span(chunk.indices).subspan(chunk.flat));
+            seams->apply(chunk.vertices, placeOf);
+            slowestMs = std::max(slowestMs, millisecondsSince(start));
+            CHECK_FALSE(seams->full());
+            mostPlaces = std::max(mostPlaces, seams->placeCount());
+            mostNeighbours = std::max(mostNeighbours, seams->neighbourCount());
+            kept[1][{z, x}] = chunk.vertices;
+        }
+    }
+    constexpr float kNear = static_cast<float>(scene::GroundKind::MeshNear);
+    for (const auto& [place, corners] : kept[0])
+    {
+        for (const auto& [dz, dx] : {std::pair{0, 1}, {1, 0}})
+        {
+            const auto beside = kept[0].find({place.first + dz, place.second + dx});
+            if (beside == kept[0].end())
+            {
+                continue;
+            }
+            const auto& mine = kept[1][place];
+            const auto& theirs = kept[1][beside->first];
+            for (size_t i = 0; i < corners.size(); ++i)
+            {
+                const scene::GroundVertex& a = corners[i];
+                if (a.kind != kNear || (dx != 0 ? a.x : a.z) < 30000.0f)
+                {
+                    continue;
+                }
+                for (size_t k = 0; k < beside->second.size(); ++k)
+                {
+                    const scene::GroundVertex& b = beside->second[k];
+                    if (b.kind != kNear || std::abs(b.x + 65536.0f * static_cast<float>(dx) - a.x) > 1.0f ||
+                        std::abs(b.z + 65536.0f * static_cast<float>(dz) - a.z) > 1.0f || std::abs(b.y - a.y) > 1.0f)
+                    {
+                        continue;
+                    }
+                    const auto apart = [](const scene::GroundVertex& m, const scene::GroundVertex& n)
+                    {
+                        return std::sqrt((m.nx - n.nx) * (m.nx - n.nx) + (m.ny - n.ny) * (m.ny - n.ny) +
+                                         (m.nz - n.nz) * (m.nz - n.nz));
+                    };
+                    ++borders;
+                    before += apart(a, b);
+                    after += apart(mine[i], theirs[k]);
+                }
+            }
+        }
+    }
+    MESSAGE(kept[0].size(), " regions, at most ", mostPlaces, " places and ", mostNeighbours,
+            " neighbours' triangles, the slowest ", slowestMs, " ms; ", borders, " corners at a region's border, ",
+            before / static_cast<double>(borders), " apart before, ", after / static_cast<double>(borders), " after");
+    CHECK(borders == 301);
+    CHECK(after < 0.1 * before); // recorded 2026-12-29: 0.213 and 0.018 a corner
 }

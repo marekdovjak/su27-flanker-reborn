@@ -23,6 +23,8 @@ public:
     // damaged. A pointer stays valid until kSubBlocks other sub-blocks (kRegions regions) were asked for.
     const data::MapRegion* region(uint16_t z, uint16_t x);
     const data::MapSubBlock* subBlock(uint16_t z, uint16_t x);
+    // Asked for now it is there at once, not read from the map.
+    bool holdsSubBlock(uint16_t z, uint16_t x) const;
 
     data::MapError error() const
     {

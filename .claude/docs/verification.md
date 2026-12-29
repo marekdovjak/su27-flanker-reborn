@@ -1983,3 +1983,19 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
 
   So the editor is no slower than `render-map.md` has it (1.2 to 2.7 and 2.4 to 4.7 ms) and the living menu costs the
   processor what `menu.md` has (2 to 4 ms a picture, about 16 pictures a second). Not measured on the iPad.
+- **The hills' relief** (2026-12-29, `render-modern.md`), on this notebook's integrated chip (Intel Iris Xe, driver
+  32.0.101.7085, GL 3.3), Release, a hidden window of 1920 x 1080, 4 samples, the display clock 60 Hz, the graphics'
+  defaults, 12:00, the outside view: 24 s among the hills at 950 m, at the end a slope over nearly the whole picture.
+  Two runs of each, the second in the other order; the GPU's median / 95th percentile, ms:
+
+  | `hill-relief` | in flight | a slope fills the view |
+  |---|---|---|
+  | `off` | 1.7 to 1.8 / 2.1 | 1.8 to 1.9 / 2.2 |
+  | `smooth` | 1.8 / 2.2 | 1.9 / 2.4 |
+  | `fine` | 2.0 / 2.4 | 2.2 / 2.7 |
+  | `strong` | 2.0 to 2.3 / 2.7 | 2.1 to 2.2 / 2.6 |
+
+  So `smooth` costs about 0.1 ms and the gullies 0.2 to 0.6; the processor's time is the same (0.7 to 1.0 ms at the
+  median) and building the ground takes no longer in one picture (at most 4.7 to 5.3 ms with it, 6.5 without) but goes on
+  over more of them. A hidden window's times compare the settings, they are not a fullscreen flight's. Not measured: a
+  phone, the tablet, the Mac, the other chip.

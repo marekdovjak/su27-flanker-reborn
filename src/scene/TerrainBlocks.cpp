@@ -13,6 +13,20 @@ const data::MapSubBlock* TerrainBlocks::subBlock(uint16_t z, uint16_t x)
     return find(subBlocks_, z, x, data::MapLevel::SubBlock);
 }
 
+bool TerrainBlocks::holdsSubBlock(uint16_t z, uint16_t x) const
+{
+    const uint16_t cornerZ = data::mapBlockCorner(z, data::MapLevel::SubBlock);
+    const uint16_t cornerX = data::mapBlockCorner(x, data::MapLevel::SubBlock);
+    for (const Kept<data::MapSubBlock>& entry : subBlocks_)
+    {
+        if (entry.used && entry.z == cornerZ && entry.x == cornerX)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 template <typename Block, size_t N>
 const Block* TerrainBlocks::find(std::array<Kept<Block>, N>& kept, uint16_t z, uint16_t x, data::MapLevel level)
 {
