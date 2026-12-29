@@ -482,7 +482,7 @@ here is how they are drawn and the multipliers.
 ### The objects gathered
 
 Off by default (`ModernRenderer::setGathering`, before the models are given); for a driver that takes its time over
-every draw. In the smooth look the draws of the map cells' objects without states of their own (`ModelDraw::still`) are
+every draw. An Android tablet's gains by it too, a PC's does not (`verification.md` "The phones' ways of drawing on the tablet"). In the smooth look the draws of the map cells' objects without states of their own (`ModelDraw::still`) are
 put into one list of triangles, the lines, the shadows and the faces seen through behind them (`GatheredObjects`), and
 drawn by one call each:
 

@@ -1933,8 +1933,32 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
 
   The slowest pictures left are at the pull's start (the steps 423 and 424). Before the pull (the steps 30 to 400) both
   versions hold 60 with no refresh missed, but the GPU's median is about 1 ms higher in the new one (8.4 and 9.5 ms in the steps 120
-  to 250, both runs alike), the overlay's processor time 0.3 ms instead of 1.0. Why the GPU takes longer is not looked into: there
-  is all the work of two days between the two, and the chip's clock cannot be read there.
+  to 250, both runs alike), the overlay's processor time 0.3 ms instead of 1.0. Why: the next paragraph.
+
+  **The phones' ways of drawing on the tablet** (2026-12-29, the same place, the steps 30 to 199 at Medium, 60 pictures a second in
+  every run with no refresh missed; switches of a trial, not in `main`; two runs where two numbers stand). The processor's time is
+  the ground's, the objects', the passes' and the overlay's together:
+
+  | Way | The GPU, median | The processor |
+  |---|---|---|
+  | `77ccb67`, two days before | 8.1, 8.2 ms | 6.6, 6.4 ms |
+  | `main` | 9.4, 9.4 | 5.4, 5.6 |
+  | the depth cleared between the passes, not drawn over (`forgetDepth`) | 8.8, 8.8 | 5.6, 5.6 |
+  | the ground's corners not packed (`setGroundPacked(false)`) | 8.5, 8.6 | 5.7, 5.6 |
+  | both of these | 8.1 | 5.4 |
+  | what is drawn apart left where the list has it (`setApartFirst(false)`) | 9.1 | 5.8 |
+  | nothing hidden under the cockpit's tiles | 9.3 | 5.5 |
+  | the ground in cells (`setGroundCells`) | 9.2, 9.2 | 5.5, 5.6 |
+  | the objects gathered while the camera stands (`setGathering(true)`) | 9.4 | 5.6 |
+  | **every draw of at most 300 corners gathered** (`setGathering(true, 300)`, the phones') | **5.4, 5.4** | **3.9, 3.9** |
+  | that and the ground in cells | 5.1 | 4.0 |
+  | that, the depth cleared and the corners not packed | 5.5 | 4.0 |
+
+  So the millisecond more is the depth drawn between the passes and the packed corners, both made for the phones' chips and on everywhere; with
+  the objects gathered neither costs anything. With the objects' reach at 4 (the steps 30 to 149) the gathering brings 46.5
+  pictures a second to 59.9 (the GPU 17.7 and 5.9 ms), at 8 26.5 to 35.6 (32.6 and 23.8 ms; more than half of the draws' time stays,
+  likely as the list has no room for all of them: not looked into). Whether the pictures are the same there was not compared; on a PC the gathering
+  costs up to 0.8 ms of the processor and saves the GPU nothing. The iPad and the iPhone: not measured.
 
   The picture with the cockpit (`--pictures`' `...-modern-overlay.bmp`; `...-modern.bmp` is the world alone and shows nothing of
   this) is the same but for the last bit of a few pixels: 37 pictures in OpenGL 3.3 and the same 37 in ES 2.0 on each card,
