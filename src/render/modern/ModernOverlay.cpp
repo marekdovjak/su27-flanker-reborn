@@ -1315,11 +1315,12 @@ bool ModernOverlay::render(Kept& kept, float px, float py, const scene::OverlayC
     return true;
 }
 
-void ModernOverlay::drawPicture(const scene::OverlayItem& item)
+// The item's picture at the target's scale, made now unless it is kept; null when it cannot be.
+ModernOverlay::Kept* ModernOverlay::keptOf(const scene::OverlayItem& item)
 {
     if (item.picture.empty())
     {
-        return;
+        return nullptr;
     }
     // A kept picture of the same inputs, else the oldest made again.
     Kept* found = nullptr;
@@ -1367,11 +1368,19 @@ void ModernOverlay::drawPicture(const scene::OverlayItem& item)
         if (!makeKept(*found, item))
         {
             found->used = false;
-            return;
+            return nullptr;
         }
     }
     found->lastFrame = frame_;
-    drawKept(*found);
+    return found;
+}
+
+void ModernOverlay::drawPicture(const scene::OverlayItem& item)
+{
+    if (const Kept* const kept = keptOf(item))
+    {
+        drawKept(*kept);
+    }
 }
 
 void ModernOverlay::drawBackground()
@@ -1423,11 +1432,16 @@ void ModernOverlay::drawKept(const Kept& kept)
         return;
     }
     ++report_.pictures;
+    show(kept.target.texture, kept.left, kept.top, kept.width, kept.height);
+}
+
+void ModernOverlay::show(GLuint texture, int32_t fromLeft, int32_t fromTop, int32_t width, int32_t height)
+{
     const Functions& f = *gl_;
-    const float left = static_cast<float>(kept.left);
-    const float top = static_cast<float>(kept.top);
-    const float right = left + static_cast<float>(kept.width);
-    const float bottom = top + static_cast<float>(kept.height);
+    const float left = static_cast<float>(fromLeft);
+    const float top = static_cast<float>(fromTop);
+    const float right = left + static_cast<float>(width);
+    const float bottom = top + static_cast<float>(height);
     // Its texture's rows from the bottom: the region's top is its last row.
     const std::array<float, 16> quadVertices = {left, top,    0.0f, 1.0f, right, top,    1.0f, 1.0f,
                                                 left, bottom, 0.0f, 0.0f, right, bottom, 1.0f, 0.0f};
@@ -1437,7 +1451,7 @@ void ModernOverlay::drawKept(const Kept& kept)
     f.useProgram(keptProgram_);
     f.uniform2f(keptSize_, static_cast<GLfloat>(mapping_.width), static_cast<GLfloat>(mapping_.height));
     f.activeTexture(kTexture0);
-    f.bindTexture(kTexture2d, kept.target.texture);
+    f.bindTexture(kTexture2d, texture);
     f.bindBuffer(kArrayBuffer, buffer_);
     streamData(f, kArrayBuffer, static_cast<GLsizeiptr>(sizeof quadVertices), quadVertices.data());
     f.enableVertexAttribArray(0);
@@ -1524,16 +1538,13 @@ bool ModernOverlay::prepareSides(const scene::CockpitRecord& record)
 
 // ---- the list ----
 
-void ModernOverlay::draw(const scene::OverlayList& list, const scene::OverlayData& data,
-                         const data::FramePalette& palette, const scene::ViewRect& view,
-                         const scene::HudAttitude& attitude, const HudShift& shift, bool anchored, int32_t width,
-                         int32_t height, SceneDraw* scene)
+bool ModernOverlay::begin(const scene::OverlayList& list, const scene::OverlayData& data,
+                          const data::FramePalette& palette, int32_t width, int32_t height)
 {
     report_ = OverlayReport{};
-    scene_ = scene;
     if (gl_ == nullptr || width <= 0 || height <= 0 || list.count() == 0)
     {
-        return;
+        return false;
     }
     const Functions& f = *gl_;
     ++frame_;
@@ -1558,6 +1569,108 @@ void ModernOverlay::draw(const scene::OverlayList& list, const scene::OverlayDat
         f.activeTexture(kTexture0);
     }
 
+    // The instruments for a window wider than 4:3; the lamps' picture (the bytes stay where they are from picture to
+    // picture, but may be another light's: expanded again when a new lamp is wanted).
+    const scene::CockpitRecord& cockpit = list.cockpit();
+    front_ = cockpit.drawn ? cockpit.pictures[0] : std::span<const uint8_t>();
+    frontExpanded_ = false;
+    side_->begin(scene::OverlayState{});
+    const bool wide = cockpit.drawn && mapping_.left >= 1.0f;
+    if (wide)
+    {
+        makeSideInstruments(cockpit, data);
+    }
+    return true;
+}
+
+void ModernOverlay::prepareGlyphs(const scene::OverlayItem& item)
+{
+    if (item.kind == scene::OverlayKind::Text)
+    {
+        const size_t count = textCount(item);
+        for (size_t i = 0; i < count; ++i)
+        {
+            cell(item.state.fontBytes.data(), static_cast<uint8_t>(item.text[i]), item.state.fontBytes);
+        }
+    }
+    else if (item.kind == scene::OverlayKind::Symbol && !item.symbol.empty())
+    {
+        cell(item.symbol.data(), kSymbolCode, item.symbol);
+    }
+    else if (item.kind == scene::OverlayKind::Polygon && item.state.part == scene::OverlayPart::Lamp)
+    {
+        lampCell(item);
+    }
+}
+
+void ModernOverlay::prepareItem(const scene::OverlayItem& item)
+{
+    if (item.kind == scene::OverlayKind::Picture)
+    {
+        keptOf(item);
+    }
+    else if (item.kind == scene::OverlayKind::Mirror && scene_ != nullptr)
+    {
+        scene_->prepareMirror(item);
+    }
+    else if (item.kind == scene::OverlayKind::Scene && scene_ != nullptr)
+    {
+        scene_->prepareScene();
+    }
+}
+
+void ModernOverlay::prepare(const scene::OverlayList& list, const scene::OverlayData& data,
+                            const data::FramePalette& palette, int32_t width, int32_t height, SceneDraw* scene)
+{
+    begun_ = begin(list, data, palette, width, height);
+    if (!begun_)
+    {
+        return;
+    }
+    scene_ = scene;
+    const Functions& f = *gl_;
+    f.disable(kDepthTest);
+    f.disable(kStencilTest);
+    f.disable(kCullFace);
+    f.depthMask(kFalse);
+    for (size_t i = 0; i < list.count(); ++i)
+    {
+        prepareGlyphs(list.item(i));
+    }
+    for (size_t i = 0; i < side_->count(); ++i)
+    {
+        prepareGlyphs(side_->item(i));
+    }
+    const scene::CockpitRecord& cockpit = list.cockpit();
+    const bool sides = prepareSides(cockpit);
+    for (size_t i = 0; i < list.count(); ++i)
+    {
+        if (!sides || !besides(cockpit, list.item(i), i))
+        {
+            prepareItem(list.item(i));
+        }
+    }
+    for (size_t i = 0; sides && i < side_->count(); ++i)
+    {
+        prepareItem(side_->item(i));
+    }
+    restoreTarget();
+    f.depthMask(kTrue);
+}
+
+void ModernOverlay::draw(const scene::OverlayList& list, const scene::OverlayData& data,
+                         const data::FramePalette& palette, const scene::ViewRect& view,
+                         const scene::HudAttitude& attitude, const HudShift& shift, bool anchored, int32_t width,
+                         int32_t height, SceneDraw* scene)
+{
+    if (!begun_ && !begin(list, data, palette, width, height))
+    {
+        return;
+    }
+    begun_ = false;
+    scene_ = scene;
+    const Functions& f = *gl_;
+
     // The HUD's world-bound parts at this attitude.
     const scene::HudRecord& hud = list.hud();
     world_->begin(scene::OverlayState{});
@@ -1570,51 +1683,23 @@ void ModernOverlay::draw(const scene::OverlayList& list, const scene::OverlayDat
     const float sx = report_.shift.x;
     const float sy = report_.shift.y;
 
-    // The instruments for a window wider than 4:3; the lamps' picture (the bytes stay where they are from picture to
-    // picture, but may be another light's: expanded again when a new lamp is wanted).
     const scene::CockpitRecord& cockpit = list.cockpit();
-    front_ = cockpit.drawn ? cockpit.pictures[0] : std::span<const uint8_t>();
-    frontExpanded_ = false;
-    side_->begin(scene::OverlayState{});
     const bool wide = cockpit.drawn && mapping_.left >= 1.0f;
-    if (wide)
-    {
-        makeSideInstruments(cockpit, data);
-    }
 
     // Every glyph the items draw in the atlas first, its mipmaps made once.
-    const auto prepare = [&](const scene::OverlayItem& item)
-    {
-        if (item.kind == scene::OverlayKind::Text)
-        {
-            const size_t count = textCount(item);
-            for (size_t i = 0; i < count; ++i)
-            {
-                cell(item.state.fontBytes.data(), static_cast<uint8_t>(item.text[i]), item.state.fontBytes);
-            }
-        }
-        else if (item.kind == scene::OverlayKind::Symbol && !item.symbol.empty())
-        {
-            cell(item.symbol.data(), kSymbolCode, item.symbol);
-        }
-        else if (item.kind == scene::OverlayKind::Polygon && item.state.part == scene::OverlayPart::Lamp)
-        {
-            lampCell(item);
-        }
-    };
     const auto prepareAll = [&]
     {
         for (size_t i = 0; i < list.count(); ++i)
         {
-            prepare(list.item(i));
+            prepareGlyphs(list.item(i));
         }
         for (size_t i = 0; i < world_->count(); ++i)
         {
-            prepare(world_->item(i));
+            prepareGlyphs(world_->item(i));
         }
         for (size_t i = 0; i < side_->count(); ++i)
         {
-            prepare(side_->item(i));
+            prepareGlyphs(side_->item(i));
         }
     };
     const uint32_t startsBefore = atlasStarts_;
@@ -1715,8 +1800,7 @@ void ModernOverlay::draw(const scene::OverlayList& list, const scene::OverlayDat
         {
             continue;
         }
-        if (sides && ((item.kind == scene::OverlayKind::Picture && item.state.part == scene::OverlayPart::Cockpit) ||
-                      (i >= cockpit.instrumentsStart && i < cockpit.instrumentsEnd)))
+        if (sides && besides(cockpit, item, i))
         {
             continue;
         }

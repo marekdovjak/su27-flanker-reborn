@@ -610,7 +610,14 @@ void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camer
     f.enable(kDepthTest);
     f.depthMask(kTrue);
     f.enable(kBlend);
-    f.blendFunc(kSrcAlpha, kOneMinusSrcAlpha);
+    if (covering_)
+    {
+        f.blendFuncSeparate(kSrcAlpha, kOneMinusSrcAlpha, kOne, kOneMinusSrcAlpha);
+    }
+    else
+    {
+        f.blendFunc(kSrcAlpha, kOneMinusSrcAlpha);
+    }
     f.disable(kCullFace);
 
     f.useProgram(program_);

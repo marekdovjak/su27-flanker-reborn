@@ -62,6 +62,12 @@ public:
             gather(objects, light, look);
         }
     }
+    // On: the target's alpha becomes how much of a pixel is covered, for a picture shown over another; off (the
+    // default): whatever the last thing drawn leaves.
+    void setCovering(bool on)
+    {
+        covering_ = on;
+    }
     // Once its passes are drawn: another view's objects are none of them.
     void gatheredDrawn()
     {
@@ -114,6 +120,7 @@ private:
     ModelMeshes meshes_;
     GatheredObjects gathered_;
     bool gathering_ = false; // in the picture being drawn
+    bool covering_ = false;
     gl::GLuint gatheredProgram_ = 0;
     gl::GLint gatheredProjection_ = -1;
     gl::GLuint gatheredVertices_ = 0;

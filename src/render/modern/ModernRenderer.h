@@ -158,6 +158,14 @@ public:
     {
         ground_.setBuildBudget(us);
     }
+    // Before the picture itself, whatever is drawn into a picture of its own: the mirrors, the radar screen's camera
+    // picture (once a step of the simulation), the cockpit's pictures, the glyphs. For a chip that draws in tiles,
+    // which puts the picture away and takes it back for each; off (the default): each where the list has it, the
+    // screen's straight into the picture. The same pixels.
+    void setApartFirst(bool on)
+    {
+        apartFirst_ = on;
+    }
     // The mirrors drawn anew in turn, one a picture, the others seen as they were a picture or two ago, for a slow
     // chip; off (the default): every one at every picture.
     void setMirrorsInTurn(bool on)
@@ -318,6 +326,7 @@ private:
     void drawBackdrop(const ModernCamera& camera, const scene::ViewCamera& view, const scene::FrameSnapshot& snapshot);
     void drawStars(const ModernCamera& camera, const scene::FrameSnapshot& snapshot);
     void drawSun(const ModernCamera& camera, const scene::FrameSnapshot& snapshot);
+    bool overlayReady() const;
     void drawOverlay(const ModernCamera* camera, const scene::FrameSnapshot& snapshot, int32_t width, int32_t height);
     // The rear-view mirrors (render-modern.md "The overlay"): before the overlay, none drawn yet and the samples of
     // the picture they are shown in. A mirror's picture is made when its item is first drawn (drawMirror): the world
@@ -341,6 +350,18 @@ private:
         {
         }
         void drawScene() override;
+        void prepareScene() override
+        {
+            owner_.keepScreen(snapshot_, width_, height_);
+        }
+        void prepareMirror(const scene::OverlayItem& item) override
+        {
+            const size_t index = static_cast<size_t>(item.count);
+            if (index < owner_.mirrorsDrawn_.size() && !owner_.mirrorsDrawn_[index])
+            {
+                owner_.drawMirror(snapshot_, index, width_, height_);
+            }
+        }
         void drawMirror(const scene::OverlayItem& item) override
         {
             owner_.showMirror(snapshot_, item, width_, height_);
@@ -353,6 +374,21 @@ private:
         int32_t height_;
     };
     friend class ScreenScene;
+    // The screen's box on a target of the size given, in whole pixels.
+    struct ScreenBox
+    {
+        int32_t left = 0;
+        int32_t top = 0;
+        int32_t width = 0;
+        int32_t height = 0;
+    };
+    static ScreenBox screenBox(int32_t width, int32_t height);
+    // The screen's world into the bound framebuffer's part from (left, bottom), whose depth has so many bits.
+    void drawScreenWorld(const scene::FrameSnapshot& snapshot, int32_t left, int32_t bottom, int32_t width,
+                         int32_t height, int32_t depthBits);
+    // It drawn into its own picture (the alpha: how much of a pixel it covers) unless that is this step's; the overlay
+    // shows it at its box over what is there.
+    void keepScreen(const scene::FrameSnapshot& snapshot, int32_t width, int32_t height);
     void setPalette(const data::FramePalette& palette);
 
     const gl::Functions* gl_ = nullptr;
@@ -392,6 +428,18 @@ private:
     gl::GLint samples_ = 0;                                         // the picture's the mirrors are shown in
     std::array<bool, scene::kCockpitMirrors> mirrorsDrawn_{};
     bool mirrorsInTurn_ = false;
+    bool apartFirst_ = false;
+    // The radar screen's camera picture kept, and what it was drawn for.
+    struct KeptScreen
+    {
+        gl::Target target{};
+        bool shown = false; // in the picture being drawn
+        bool drawn = false;
+        int32_t step = 0;
+        core::fixed::Vector3i at{};
+        data::FramePalette palette{};
+    };
+    KeptScreen screen_{};
     uint32_t mirrorPicture_ = 0;                              // the pictures so far
     std::array<uint32_t, scene::kCockpitMirrors> mirrorAt_{}; // the one each mirror was drawn at
     gl::GLuint mirrorProgram_ = 0;

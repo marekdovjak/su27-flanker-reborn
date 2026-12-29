@@ -166,16 +166,16 @@ bool GatheredObjects::gather(const ModernObjects& objects, const ModelMeshes& me
     }
     Room& room = *room_;
     const std::span<const ModelDraw> draws = objects.draws();
-    // The draws that may be gathered: those that stand still, with setMoving the small ones too. Which of them are not
-    // the last picture's? A few: they move by themselves, the others stay gathered. More: another view, everything
-    // begins anew (with setMoving the small ones are put together at once).
+    // The draws that may be gathered: those that stand still, with setMoving every one. Which of them are not the last
+    // picture's? A few: they move by themselves, the others stay gathered. More: another view, everything begins anew
+    // (with setMoving the small ones are put together at once).
     size_t looked = 0;
     size_t changed = 0;
     for (size_t i = 0; i < draws.size(); ++i)
     {
         const ModelDraw& d = draws[i];
         room.little[i] = small(d, meshes);
-        if (!d.still && !room.little[i])
+        if (!d.still && moving_ == 0)
         {
             continue;
         }
@@ -205,7 +205,7 @@ bool GatheredObjects::gather(const ModernObjects& objects, const ModelMeshes& me
     {
         const ModelDraw& d = draws[i];
         room.steady[i] = false;
-        if (!d.still && !room.little[i])
+        if (!d.still && moving_ == 0)
         {
             continue;
         }

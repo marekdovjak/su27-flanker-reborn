@@ -99,10 +99,26 @@ public:
     public:
         virtual void drawScene() = 0;
         virtual void drawMirror(const scene::OverlayItem& item) = 0;
+        // Of prepare, for each marker and mirror the list will draw.
+        virtual void prepareScene() {}
+        virtual void prepareMirror(const scene::OverlayItem& item)
+        {
+            (void)item;
+        }
 
     protected:
         ~SceneDraw() = default;
     };
+
+    // Before the picture itself, its framebuffer bound: what the list needs drawn into pictures of its own (the glyphs,
+    // the cockpit's pictures, `scene`'s), so that draw changes the framebuffer no more. Not needed: draw makes what is
+    // missing.
+    void prepare(const scene::OverlayList& list, const scene::OverlayData& data, const data::FramePalette& palette,
+                 int32_t width, int32_t height, SceneDraw* scene = nullptr);
+
+    // Within draw (SceneDraw): a picture of one's own (its colours times its alpha) over what is drawn so far, at whole
+    // pixels of the target from its top left.
+    void show(gl::GLuint texture, int32_t left, int32_t top, int32_t width, int32_t height);
 
     // The list over the bound framebuffer's area of the size given (its viewport set), drawn with the frame's
     // palette; first the frame's part outside the view's rectangle (where the original's world is not drawn) black;
@@ -205,6 +221,18 @@ private:
     void drawTrapezoids(const scene::OverlayItem& item);
     void drawText(const scene::OverlayItem& item, float shiftX, float shiftY);
     void drawSymbol(const scene::OverlayItem& item, float shiftX, float shiftY);
+    // The list's beginning, the same for prepare and draw; false: nothing of it can be drawn.
+    bool begin(const scene::OverlayList& list, const scene::OverlayData& data, const data::FramePalette& palette,
+               int32_t width, int32_t height);
+    void prepareGlyphs(const scene::OverlayItem& item);
+    void prepareItem(const scene::OverlayItem& item);
+    // Whether the cockpit's sides stand in place of the list's item.
+    static bool besides(const scene::CockpitRecord& cockpit, const scene::OverlayItem& item, size_t at)
+    {
+        return (item.kind == scene::OverlayKind::Picture && item.state.part == scene::OverlayPart::Cockpit) ||
+               (at >= cockpit.instrumentsStart && at < cockpit.instrumentsEnd);
+    }
+    Kept* keptOf(const scene::OverlayItem& item);
     void drawPicture(const scene::OverlayItem& item);
     void quad(const scene::OverlayItem& item, float left, float top, float right, float bottom, const Cell& cell);
     const Cell* cell(const uint8_t* source, uint32_t code, std::span<const uint8_t> bytes,
@@ -227,6 +255,7 @@ private:
     const gl::Functions* gl_ = nullptr;
     OverlaySettings settings_{};
     PictureScaling scaling_ = PictureScaling::Smooth;
+    bool begun_ = false;         // the list is prepared: draw begins with it
     SceneDraw* scene_ = nullptr; // what draws the radar screen's camera picture at the list's marker
     OverlayReport report_{};
     OverlayMapping mapping_{};
