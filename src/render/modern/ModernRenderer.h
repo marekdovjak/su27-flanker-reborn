@@ -230,6 +230,12 @@ public:
         fades_ = on;
         eyes_.clear();
     }
+    // The relief of the hills in the smooth look (render-modern.md "The hills' relief"); off (the default): each piece
+    // of the map lit by itself. False (`log` filled) when it cannot be drawn: it is off then.
+    bool setRelief(Relief relief, char* log = nullptr, size_t logSize = 0)
+    {
+        return ground_.setRelief(relief, log, logSize);
+    }
     void setPictureTime(uint64_t us)
     {
         pictureUs_ = us;

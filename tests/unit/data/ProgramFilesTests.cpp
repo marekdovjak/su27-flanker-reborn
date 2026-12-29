@@ -643,6 +643,23 @@ TEST_CASE("program settings: the soft change of detail on or off")
     CHECK_FALSE(settings.detailFade);
 }
 
+TEST_CASE("program settings: the relief of the hills in its four words")
+{
+    std::array<ProgramSettingsProblem, 1> problems{};
+    ProgramSettings settings;
+    for (const HillReliefSetting relief :
+         {HillReliefSetting::Off, HillReliefSetting::Smooth, HillReliefSetting::Fine, HillReliefSetting::Strong})
+    {
+        const std::string line = "hill-relief = " + std::string(hillReliefSettingName(relief));
+        CHECK(readProgramSettings(line, settings, problems) == 0);
+        CHECK(settings.hillRelief == relief);
+    }
+    // An unknown one is said and leaves the setting.
+    CHECK(readProgramSettings("hill-relief = high\n", settings, problems) == 1);
+    CHECK(problems[0].reason == std::string_view("hill-relief takes off, smooth, fine or strong"));
+    CHECK(settings.hillRelief == HillReliefSetting::Strong);
+}
+
 TEST_CASE("program settings: the levels of the graphics, and a device that begins at another one")
 {
     CHECK(graphicsLevelOf({}) == GraphicsLevel::High);
@@ -1043,6 +1060,7 @@ TEST_CASE("program settings: every setting written into the defaults' file and r
         "look = flat",
         "night-lights = off",
         "detail-fade = off",
+        "hill-relief = strong",
         "render-scale = 60",
         "field-of-view = 65",
         "classic-size = whole",

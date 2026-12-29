@@ -50,6 +50,8 @@ the RGB comparison (`frames.md` "frame-diff").
   camera, built a little each picture and kept on the GPU, the dots near the camera, drawn in each depth's pass.
 - `src/render/modern/PackedCorners.h`, `src/render/modern/PackedCorners.cpp` — the ground's corners in the smallest types
   that hold them ("The corners packed"; portable).
+- `src/render/modern/HillRelief.h`, `src/render/modern/HillRelief.cpp` — the hills' relief: the pieces' normals and
+  shades joined over their borders, the finer looks' tile ("The hills' relief"; portable, no GL).
 - `src/render/modern/GroundCells.h`, `src/render/modern/GroundCells.cpp` — a region's triangles sorted into cells, the
   ranges a view may show (portable, no GL).
 - `src/render/modern/ModernRenderer.h`, `src/render/modern/ModernRenderer.cpp` — the renderer: its programs, the
@@ -90,6 +92,7 @@ the RGB comparison (`frames.md` "frame-diff").
 - `tests/unit/render/StarsTests.cpp` — the stars' catalogue and strength, a lamp's sizes (no context).
 - `tests/unit/render/PictureFadeTests.cpp` — the fade's shares and the eye's history (no context).
 - `tests/unit/render/PackedCornersTests.cpp` — the corners packed and read back as the shader does (no context).
+- `tests/unit/render/HillReliefTests.cpp` — the hills' pieces joined, the relief's tile (no context).
 - `tests/unit/render/GroundCellsTests.cpp` — the ground's cells: nothing seen is left out, the order kept (no context).
 - `tests/unit/render/PictureTilesTests.cpp` — a picture's tiles (no context).
 - `tests/gl/ModernOverlayTests.cpp` — the HUD's angles and attitude, the overlay drawn.
@@ -275,9 +278,50 @@ ground has a program with what it needs and no more (`ModernGround::ProgramKind`
 | `Meshes` | the meshes that neither come nor go, and the contested faces | none |
 | `MeshesCome` | those that may ("The fade") | in the pixels not theirs |
 | `Dots` | the dots near the camera | none |
+| `Hills`, `HillsCome` | the two of the meshes with the hills' relief (below); made only while it is on | as theirs |
 
 The smooth look's have the same numbers one by one, from texts they share; the vectors a program does not read are off while
 it draws. The sea past the map and the dots are the same in each depth pass and sent once a picture.
+
+### The hills' relief
+
+This program's own addition (the setting `hill-relief`; only in the look `smooth`). The map's hills are pieces (a mesh each,
+834 in SCE 1.5), and each has normals and a colour by height of its own, so where two meet the light and the colour jump:
+only about a sixth of their corners lie on a corner of another piece. Four settings (`Relief`):
+
+| Setting | What |
+|---|---|
+| `off` | each piece by itself, lit at its corners, by the programs `Meshes` and `MeshesCome`: every pixel as without the relief |
+| `smooth` | the light and the colour go over the pieces' borders; lit at each pixel |
+| `fine` | the same, with gullies and ridges in the light and a little in the colour, half as strong as `strong` |
+| `strong` | the same at full strength |
+
+- **The borders** (`HillSeams`): each corner of a near face takes the normal and the shade of the triangles of other
+  pieces within 96 m, the nearest the most, together at most as much as its own. The shape and what lies over what
+  stay. A region's border is one as any: before a region is built, its 20 sub-blocks around are looked at
+  (`GroundChunkBuilder::addNeighbour`, near faces alone). On SCE 1.5's map the normals of the 301 corners at the
+  regions' borders are 0.21 apart before and 0.02 after (`GroundMeshesGameTests`).
+- **The building** gets 20 steps before the region's own (a block read each, most of them kept from the regions
+  beside) and up to about ten before its upload, `kJoinedAtOnce` indices each. Only a block really read
+  (`TerrainBlocks::holdsSubBlock`) and a slice over `kFewJoined` indices count as heavy steps, so the ground is whole
+  about as soon as without the relief (`app-window-renew` looks at it).
+- **Gullies and ridges**: a tile of 256 x 256 slopes and shades (`makeReliefTile`, made by numbers when the relief is
+  first on; nothing of it from the game or another source), laid from above twice, its sides 2.6 km and 620 m, whole
+  times in a region. It turns the normal; nothing of the ground moves. None at sea level (it grows to 120 m), a
+  third on gentle ground, all of it on a slope, and less again past 40 degrees.
+- **The light**: the sun's and the ambient of "The looks"; in `fine` and `strong` the ambient a fifth more
+  toward the sun and what is brighter than flat ground held back, so that the relief reads in the shade too. The hills are
+  up to about 6 % lighter by it.
+- **What it costs**: a pixel of a hill two texture reads and the light; more bytes for a corner, since a shade between
+  two is no whole number ("The corners packed"). On this PC's integrated chip little (`verification.md`
+  "Performance", the hills' relief); no phone or tablet is measured, so the levels of the graphics leave it alone.
+- Between off and another setting every region is made anew; between the others only the programs. Without its
+  programs (a driver that refuses them) it is off and the log says so. The renderer's own default is off: Symbian's
+  picture, the editor's map (`render-map.md`) and the radar's screen have none of it, but for the joined
+  borders in the radar's.
+- **Known**: down a steep slope seen from the ground the gullies are drawn out, since the tile is laid from above. Tried
+  2026-12-29 and left: taken from the slope's sides too they are not, but it doubles the texture reads and softens the
+  gullies everywhere, which is not the look chosen.
 
 ### The ground in cells
 
@@ -309,6 +353,7 @@ of 15.7.
 - **The places** at sea level are counted from their tile's centre in its level's steps (4 m, 1 m, a quarter of a metre), as the
   map's files have them: a region is too wide for 16 bits in the finest. A mesh's that crosses the region's edge are counted
   from the mesh's own centre in metres. The shader puts them back (`tiled`), so nothing is rounded.
+- With the hills' relief a mesh's shade is a share between two, so its colours are floats, 12 bytes more a corner.
 - Every number but a normal's stays exact; the pictures with and without (`ModernRenderer::setGroundPacked`) are the same.
 
 ## The objects
@@ -936,6 +981,8 @@ the original's reach (the user's settings with the distances at 1): the world's 
 the same ratchets. The ground's triangles: `scene.md` "Tests". On a map written there (three walls at 3, 9 and
 22 km), a far hill's colour in the smooth look: near, between two far styles, the last one, that one over dark ground
 at night, the same at the ground's distances 64 and 24, and in the flat look at 64 the near face's own.
+On another (a valley of two pieces in one colour) the hills' relief: a jump of the light at their border before, none after
+it, a slope uneven in `fine` and more in `strong`, none of it in the flat look, and off again every byte as at first.
 
 The render scale in `ModernTests.cpp`: at 100 the picture the same to the byte, at 50, 25 and below the least the world
 in its place (at most one colour in 50 off by more than 12), and 100 again the first one.

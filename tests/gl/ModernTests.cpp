@@ -21,7 +21,9 @@
 #include "sim/Ground.h"
 #include "unit/data/MapSample.h"
 
+#include <algorithm>
 #include <array>
+#include <cstdlib>
 #include <memory>
 #include <span>
 #include <string>
@@ -1589,5 +1591,134 @@ TEST_CASE("modern ground: a far hill's colour goes over the original's far style
         const Pixel p = drawn.pixel(static_cast<int>(x), static_cast<int>(y));
         CHECK_MESSAGE(same(p, palette[data::kGameColourBase + 0x40 + 9]), p.r, " ", p.g, " ", p.b);
     }
+    drawn.renderer->setMapFiles(nullptr);
+}
+
+namespace
+{
+
+// A map of one region written here: a valley that rises away from the camera, its two slopes a mesh each.
+struct ValleyMap final : reborn::sim::MapFiles
+{
+    static constexpr int32_t kNear = 3000; // metres from the camera
+    std::unique_ptr<reborn::test::MapBytes> region = std::make_unique<reborn::test::MapBytes>();
+    std::unique_ptr<reborn::test::MapBytes> subBlock = std::make_unique<reborn::test::MapBytes>();
+
+    ValleyMap()
+    {
+        region->u16(0);
+        region->endTile(region->beginTile(0));
+        subBlock->u16(0);
+        const reborn::test::MapBytes::TileMark tile = subBlock->beginTile(2);
+        for (const int32_t side : {-1, 1})
+        {
+            reborn::test::SampleMesh mesh;
+            const auto corner = [&](int32_t across, int32_t ahead)
+            {
+                mesh.vertex(static_cast<int16_t>(WallMap::kAhead + kNear + ahead - WallMap::kSubBlock / 2),
+                            static_cast<int16_t>(side * across), static_cast<int16_t>((6 * ahead + 4 * across) / 10));
+            };
+            corner(0, 0);
+            corner(1000, 0);
+            corner(1000, 1000);
+            corner(0, 1000);
+            mesh.face({-7973, static_cast<int16_t>(-5315 * side), 13288}, {0, 1, 2, 3});
+            subBlock->mesh(mesh);
+        }
+        subBlock->endTile(tile);
+        for (int item = 0; item < 32; ++item)
+        {
+            subBlock->absent();
+        }
+    }
+
+    std::span<const uint8_t> mapFile(std::string_view name) override
+    {
+        return name == data::mapFileName(0, 0, data::MapLevel::Region).view()     ? region->bytes()
+               : name == data::mapFileName(0, 0, data::MapLevel::SubBlock).view() ? subBlock->bytes()
+                                                                                  : std::span<const uint8_t>{};
+    }
+};
+
+} // namespace
+
+TEST_CASE("modern ground: the hills' relief joins two pieces' light, finer looks draw gullies, off is the picture as "
+          "it was")
+{
+    reborn::render::gl::Functions* context = glTestContext();
+    REQUIRE(context != nullptr);
+    ValleyMap map;
+    Drawn drawn;
+    REQUIRE(drawn.make(*context));
+    drawn.renderer->setTables(bandTables());
+    for (data::Rgb& entry : drawn.snapshot->palette)
+    {
+        entry = data::Rgb{120, 140, 100}; // the light alone makes the difference
+    }
+    drawn.renderer->setMapFiles(&map);
+    drawn.renderer->setGroundDistance(64);
+    scene::FrameSnapshot& snapshot = *drawn.snapshot;
+    snapshot.camera = levelCamera(300 * 32);
+    snapshot.camera.pose.position.x = WallMap::kAcross * 32;
+    snapshot.camera.pose.position.z = WallMap::kAhead * 32;
+    snapshot.timeOfDay.cameraFlags = 0x1000;
+    snapshot.timeOfDay.sunDirection = {0x2D41, 0x2D41, 0}; // from the right
+    snapshot.timeOfDay.sunLight = 0x3000;
+    snapshot.timeOfDay.ambient = 0x1000;
+    modern::ModernCamera camera;
+    REQUIRE(camera.place(snapshot.camera, modern::CameraTarget{640, 480, 0}));
+    // On a slope, so many metres across from the valley's bottom.
+    const auto greenAt = [&](int32_t across)
+    {
+        const int32_t high = 300 + 4 * (across < 0 ? -across : across) / 10;
+        float x = 0.0f;
+        float y = 0.0f;
+        REQUIRE(camera.project(camera.toCamera(camera.relative({(WallMap::kAcross + across) * 32, high * 32,
+                                                                (WallMap::kAhead + ValleyMap::kNear + 500) * 32})),
+                               x, y));
+        return static_cast<int>(drawn.pixel(static_cast<int>(x), static_cast<int>(y)).g);
+    };
+    const auto step = [&] { return std::abs(greenAt(-20) - greenAt(20)); };
+    // How uneven a slope is: the most two places 25 m apart differ.
+    const auto rough = [&]
+    {
+        int most = 0;
+        for (int32_t across = 150; across < 850; across += 25)
+        {
+            most = std::max(most, std::abs(greenAt(across) - greenAt(across + 25)));
+        }
+        return most;
+    };
+
+    REQUIRE(drawn.capture());
+    const auto before = drawn.rgba;
+    const int apart = step();
+    CHECK(apart > 30);
+    CHECK(rough() <= 1);
+
+    char log[512] = {};
+    REQUIRE_MESSAGE(drawn.renderer->setRelief(modern::Relief::Smooth, log, sizeof log), std::string(log));
+    REQUIRE(drawn.capture());
+    CHECK_MESSAGE(step() * 8 < apart, step(), " of ", apart);
+    CHECK(rough() <= 6); // the light goes over the whole piece: it has corners at its ends only
+
+    REQUIRE_MESSAGE(drawn.renderer->setRelief(modern::Relief::Fine, log, sizeof log), std::string(log));
+    REQUIRE(drawn.capture());
+    const int fine = rough();
+    CHECK(fine > 8);
+    REQUIRE(drawn.renderer->setRelief(modern::Relief::Strong));
+    REQUIRE(drawn.capture());
+    CHECK(rough() > fine);
+
+    // The flat look has none of it, and off again is every pixel as before.
+    drawn.renderer->setLook(modern::Look::Flat);
+    REQUIRE(drawn.capture());
+    const auto flat = drawn.rgba;
+    REQUIRE(drawn.renderer->setRelief(modern::Relief::Off));
+    REQUIRE(drawn.capture());
+    CHECK(drawn.rgba == flat);
+    drawn.renderer->setLook(modern::Look::Smooth);
+    REQUIRE(drawn.capture());
+    CHECK(drawn.rgba == before);
     drawn.renderer->setMapFiles(nullptr);
 }

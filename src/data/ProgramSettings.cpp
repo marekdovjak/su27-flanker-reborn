@@ -450,6 +450,36 @@ bool sideMarksSettingOf(std::string_view name, SideMarksSetting& marks)
     return false;
 }
 
+std::string_view hillReliefSettingName(HillReliefSetting relief)
+{
+    switch (relief)
+    {
+    case HillReliefSetting::Off:
+        return "off";
+    case HillReliefSetting::Smooth:
+        return "smooth";
+    case HillReliefSetting::Fine:
+        return "fine";
+    case HillReliefSetting::Strong:
+        return "strong";
+    }
+    return "off";
+}
+
+bool hillReliefSettingOf(std::string_view name, HillReliefSetting& relief)
+{
+    for (const HillReliefSetting value :
+         {HillReliefSetting::Off, HillReliefSetting::Smooth, HillReliefSetting::Fine, HillReliefSetting::Strong})
+    {
+        if (sameWord(name, hillReliefSettingName(value)))
+        {
+            relief = value;
+            return true;
+        }
+    }
+    return false;
+}
+
 bool joystickSettingOf(std::string_view name, JoystickSetting& joystick)
 {
     for (const JoystickSetting value : {JoystickSetting::Off, JoystickSetting::Game, JoystickSetting::On})
@@ -612,6 +642,13 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
             if (!ok)
             {
                 problem(lineNumber, "detail-fade takes on or off");
+            }
+        }
+        else if (sameWord(name, "hill-relief"))
+        {
+            if (!hillReliefSettingOf(value, settings.hillRelief))
+            {
+                problem(lineNumber, "hill-relief takes off, smooth, fine or strong");
             }
         }
         else if (sameWord(name, "render-scale"))
@@ -1018,7 +1055,7 @@ struct SettingLine
     std::string_view comment;
 };
 
-constexpr std::array<SettingLine, 41> kSettingLines = {{
+constexpr std::array<SettingLine, 42> kSettingLines = {{
     {"renderer", "# The picture at the start: modern, classic (classic flat, the original's software picture) or\n"
                  "# classic-smooth (the original's OpenGL picture). F12 cycles them.\n"},
     {"fullscreen", "\n# Borderless fullscreen at the start: on or off (Alt+Enter switches it).\n"},
@@ -1041,6 +1078,9 @@ constexpr std::array<SettingLine, 41> kSettingLines = {{
                      "stars) or off (the\n# original's square dots).\n"},
     {"detail-fade", "\n# The modern picture's detail in the smooth look: on (what comes nearer appears softly, over a "
                     "quarter of a\n# second) or off (at once, as the original's).\n"},
+    {"hill-relief", "\n# The light on the modern picture's hills in the smooth look: off (each piece of the map by "
+                    "itself, with edges\n# between them), smooth (over their borders), fine (gullies and ridges on the "
+                    "slopes too) or strong (deeper ones).\n"},
     {"render-scale", "\n# The modern picture's world drawn at so many percent of the window's width and height, 25 to "
                      "100 (less:\n# faster on a weak graphics card, less sharp; the cockpit and the HUD stay "
                      "sharp).\n"},
@@ -1127,6 +1167,10 @@ void addValue(Text& text, const ProgramSettings& settings, std::string_view name
     else if (name == "detail-fade")
     {
         text.add(settings.detailFade ? std::string_view("on") : std::string_view("off"));
+    }
+    else if (name == "hill-relief")
+    {
+        text.add(hillReliefSettingName(settings.hillRelief));
     }
     else if (name == "render-scale")
     {

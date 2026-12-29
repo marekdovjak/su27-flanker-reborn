@@ -115,6 +115,16 @@ enum class SideMarksSetting : uint8_t
     Colours
 };
 
+// How the modern picture's hills are lit in the smooth look (render-modern.md "The hills' relief"): each piece of the
+// map by itself, smoothly over the pieces' borders, with a fine relief on the slopes besides, or with a strong one.
+enum class HillReliefSetting : uint8_t
+{
+    Off,
+    Smooth,
+    Fine,
+    Strong
+};
+
 // Which ways of a drag of the outside view are turned round.
 enum class InvertSetting : uint8_t
 {
@@ -156,6 +166,7 @@ struct ProgramSettings
     LookSetting look = LookSetting::Smooth; // the modern picture's look
     bool nightLights = true;                // its small round lamps and its stars at night (the smooth look)
     bool detailFade = true;                 // its detail comes and goes softly, not at once (the smooth look)
+    HillReliefSetting hillRelief = HillReliefSetting::Fine; // the light on its hills (the smooth look)
     static constexpr uint32_t kLeastRenderScale = 25;
     uint32_t renderScale = 100; // its world drawn at so many percent of the window's width and height
     uint32_t fieldOfView = 0;   // the modern picture's vertical field of view in degrees; 0 the original's
@@ -309,6 +320,8 @@ std::string_view mirrorsSettingName(MirrorsSetting mirrors);
 bool mirrorsSettingOf(std::string_view name, MirrorsSetting& mirrors);
 std::string_view sideMarksSettingName(SideMarksSetting marks);
 bool sideMarksSettingOf(std::string_view name, SideMarksSetting& marks);
+std::string_view hillReliefSettingName(HillReliefSetting relief);
+bool hillReliefSettingOf(std::string_view name, HillReliefSetting& relief);
 
 // A setting's name the file knows (the command line takes `--<name> <value>` of the `outside-*` settings).
 bool isProgramSetting(std::string_view name);

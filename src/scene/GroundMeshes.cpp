@@ -449,6 +449,13 @@ void GroundChunkBuilder::addSubBlock(uint16_t blockZ, uint16_t blockX, const dat
     }
 }
 
+void GroundChunkBuilder::addNeighbour(uint16_t blockZ, uint16_t blockX, const data::MapSubBlock& subBlock)
+{
+    nearFacesAlone_ = true;
+    addSubBlock(blockZ, blockX, subBlock);
+    nearFacesAlone_ = false;
+}
+
 void GroundChunkBuilder::addTile(const data::TerrainTile& tile, int32_t level, float offsetZ, float offsetX,
                                  float unit)
 {
@@ -456,6 +463,10 @@ void GroundChunkBuilder::addTile(const data::TerrainTile& tile, int32_t level, f
     data::TerrainItem item;
     while (cursor.next(item))
     {
+        if (nearFacesAlone_ && item.classId != data::MapClass::Mesh)
+        {
+            continue;
+        }
         switch (item.classId)
         {
         case data::MapClass::Polygon:
@@ -613,11 +624,14 @@ void GroundChunkBuilder::addMesh(const data::TerrainMesh& mesh, float offsetZ, f
 
     // The normals at the vertices: each face's (its outline's, Newell's sum: twice its area long, turned to the side
     // of the face's own normal) added at its corners, then made unit; the near faces' and the far faces' apart.
-    for (int set = 0; set < 2; ++set)
+    for (int set = 0; set < (nearFacesAlone_ ? 1 : 2); ++set)
     {
         const int32_t from = set == 0 ? head.faceEndFar : 0;
         const int32_t to = set == 0 ? head.faceEnd : head.faceEndFar;
-        beginFaces(set == 0);
+        if (!nearFacesAlone_)
+        {
+            beginFaces(set == 0);
+        }
         for (size_t i = 0; i < 3 * vertexCount; ++i)
         {
             normals_[i] = 0.0f;
@@ -707,13 +721,16 @@ void GroundChunkBuilder::addMesh(const data::TerrainMesh& mesh, float offsetZ, f
             sorted.y = static_cast<int32_t>(near ? corner.y : centreY);
             sorted.z = static_cast<int32_t>(near ? corner.z : centreZ);
             sorted.more = near ? 0 : f + 1;
-            addFace(first, corners, triangles, sorted);
+            if (!nearFacesAlone_)
+            {
+                addFace(first, corners, triangles, sorted);
+            }
             for (size_t t = 0; t < triangles; ++t)
             {
                 meshTriangle(first + triangles_[t][0], first + triangles_[t][1], first + triangles_[t][2]);
             }
         }
-        if (set == 0)
+        if (set == 0 && !nearFacesAlone_)
         {
             addSkirts(mesh, shading, offsetZ, offsetX, centreX, centreY, centreZ);
         }
