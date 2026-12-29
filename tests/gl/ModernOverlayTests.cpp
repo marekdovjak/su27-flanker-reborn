@@ -456,7 +456,8 @@ TEST_CASE("modern overlay: the cockpit's sides in 16:9 and 21:9 continue the pan
         CHECK(report.sides);
         CHECK(report.sidePictures == 3);
         CHECK(report.pictures == 1);
-        // Kept: drawn again as it is; another palette draws the composed picture again, not composes it.
+        // Kept: drawn again as it is, and with another palette whose changed colour it has not; another colour of its
+        // own draws the composed picture again, not composes it.
         std::vector<uint8_t> first = sides.rgba;
         REQUIRE(sides.capture(width, 1080));
         CHECK(report.sides);
@@ -464,8 +465,17 @@ TEST_CASE("modern overlay: the cockpit's sides in 16:9 and 21:9 continue the pan
         CHECK(sides.rgba == first);
         sides.snapshot->palette[50] = data::Rgb{1, 2, 3};
         REQUIRE(sides.capture(width, 1080));
+        CHECK(report.picturesMade == 0);
+        CHECK(sides.rgba == first);
+        const data::Rgb own = sides.snapshot->palette[40];
+        sides.snapshot->palette[40] = data::Rgb{1, 2, 3};
+        REQUIRE(sides.capture(width, 1080));
         CHECK(report.picturesMade == 1);
         CHECK(report.sidePictures == 3);
+        CHECK(sides.rgba != first);
+        sides.snapshot->palette[40] = own;
+        REQUIRE(sides.capture(width, 1080));
+        CHECK(report.picturesMade == 1);
         CHECK(sides.rgba == first);
         // The three as one picture of the same columns drawn alone in the same wide clip.
         const std::vector<uint8_t> whole = edgePicture(-extra, 640 + 2 * extra);
