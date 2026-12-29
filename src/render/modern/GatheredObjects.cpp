@@ -214,7 +214,7 @@ bool GatheredObjects::gather(const ModernObjects& objects, const ModelMeshes& me
         const bool taken = few ? room.moved[looked] == 0 : room.little[i];
         ++looked;
         // One that fades, has square lights or a marking drawn over what covers it is drawn by itself.
-        if (taken && d.from == 0 && d.to == 255 && d.pointSize <= 0.0f && d.coverCount == 0 && d.entryCount > 0 &&
+        if (taken && d.from == 0 && d.to == 255 && d.pointSize <= 0.0f && d.coverCount == 0 &&
             mesh.gpu < room.meshes.size() && room.meshes[mesh.gpu].vertices != nullptr)
         {
             room.steady[i] = true;
