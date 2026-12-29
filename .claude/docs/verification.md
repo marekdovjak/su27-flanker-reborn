@@ -1908,7 +1908,24 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
   them 3 to 4 ms. It is the blackout by the player's g: the headless frames of those steps have the palette darker,
   those before and after them have not, and the cockpit's pictures are made again with each new palette
   (`render-modern.md` "Traps"). The same flight seen from outside (F2 before the pull), where no cockpit is drawn, has
-  no picture over 9 ms in those steps. So no level of the graphics takes it away.
+  no picture over 9 ms in those steps. So no level of the graphics takes it away. These are the numbers of the smoothing
+  in one draw. **In three draws** (`render-modern.md` "The edges in three draws"), 2026-12-29, on the notebook alone, the tablet
+  **not measured**: the same steps at Medium, `--hidden-window --size 2560x1600 --display-clock 60 --steps 500` (the kept
+  pictures are drawn whole in a hidden window too), the GPU's median of the first picture of a step in the pull, and over
+  that of the steps 300 to 415 before it:
+
+  | Card | one draw | three draws |
+  |---|---|---|
+  | Intel Iris Xe | 4.6 ms, 3.7 over | 2.0 ms, 1.1 over |
+  | NVIDIA RTX 3050 Ti | 2.3 ms, 2.0 over | 1.05 ms, 0.8 over |
+
+  In OpenGL ES 2.0, the tablet's, the same: 4.6 and 2.0 ms on Intel's, 2.4 and 1.1 ms on NVIDIA's.
+
+  The picture with the cockpit (`--pictures`' `...-modern-overlay.bmp`; `...-modern.bmp` is the world alone and shows nothing of
+  this) is the same but for the last bit of a few pixels: 37 pictures in OpenGL 3.3 and the same 37 in ES 2.0 on each card,
+  252 million pixels a card (`CAS_1` through the whole pull at 2560 x 1600 and three steps at 1280 x 720 and 1600 x 1200,
+  `PILOT_7` by night at 2556 x 1179, `AIR1` at 1920 x 1080, both with the mirrors): 4 pixels differ on Intel's card and 20
+  on NVIDIA's, each by 1 of 255.
 - **M9 step 19, the menu, the encyclopedia and the editor** (2026-12-27, the notebook: Intel Iris Xe, GL 3.3 core;
   Release of 0.4.1, nothing else compiling). Each page drawn 240 times in a row off the window, four samples a pixel,
   1.5 pixels a point at 1920 x 1080 and 2 at 2732 x 2048, every picture to its end (`glFinish`), three runs, by a
