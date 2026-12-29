@@ -21,10 +21,9 @@ _Last updated: 2026-12-28_
   before sent to Marek; about a tenth less work a picture (`verification.md` "Performance"). `render-classic.md` "The
   small picture".
 - The aircraft behind the menu's pages (Marek, 2026-12-28), live in 3D by the modern renderer on the graphics chip: done on
-  the 808, about 20 ms a picture. `player.md` "The live background". Left: the E7 and the X7 (not tried with it as it is
-  now; where a driver refuses it the menu goes on without it), a page moved by the finger over it on a phone, and on any
-  phone the gathered objects kept together while an aerial turns (2026-12-29: before, each of its turns cost two pictures
-  drawn object by object, likely the 808's longest of 111 ms).
+  the 808, about 15 ms a picture, the longest 16 to 18 (2026-12-29). `player.md` "The live background". Left: the E7 and
+  the X7 (not tried with it as it is now; where a driver refuses it the menu goes on without it), a page moved by the finger
+  over it on a phone, and the 808 with its screen unlocked (its pictures a second with this build).
 - Before it: the player shows 32 pictures a second on the E7 and the 808 and about 30 on the X7
   (`verification.md` "Performance"), its picture by the graphics chip (`tools/symbian/player/ScreenGl.cpp`).
 
