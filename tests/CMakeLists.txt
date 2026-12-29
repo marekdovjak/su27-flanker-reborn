@@ -998,6 +998,14 @@ if(REBORN_BUILD_APP)
     COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --small-overlay)
   set_tests_properties(app-small-overlay-window PROPERTIES
     PASS_REGULAR_EXPRESSION "--small-overlay needs the modern pictures")
+  add_test(NAME app-gathering-wrong
+    COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --gathering some)
+  set_tests_properties(app-gathering-wrong PROPERTIES
+    PASS_REGULAR_EXPRESSION "--gathering takes on or off: some")
+  add_test(NAME app-gathering-headless
+    COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --headless --steps 1 --gathering on)
+  set_tests_properties(app-gathering-headless PROPERTIES
+    PASS_REGULAR_EXPRESSION "--gathering needs a flight in the window or its modern pictures")
   add_test(NAME app-look-wrong COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --look shaded)
   set_tests_properties(app-look-wrong PROPERTIES PASS_REGULAR_EXPRESSION "--look takes smooth or flat: shaded")
   add_test(NAME app-look-headless

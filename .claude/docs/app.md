@@ -153,6 +153,9 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
   phone's small graphics chip (`render-modern.md` "On a small graphics chip") and the ground in cells ("The ground in cells");
   with `--size 640x360` the picture a
   Symbian phone must show (`player.md` "Checking it").
+- `--gathering on|off` (for the tests and measurements, not in `--help`; a flight in the window or its modern pictures, else
+  exit 2): the modern picture's small draws put together or each drawn by itself (`render-modern.md` "The objects gathered"),
+  whatever the platform has; with `--pictures` the log says how many draws the objects took.
 - `--frames <n>`: ends after n pictures (a flight's: its frames); for the tests and the agents. 0: no window at all
   after the check, but with `--capture` a hidden one whose GL context draws only the capture. With it a flight in the
   window does not pause when the window is left (a test's run must not hang on where the keyboard is).

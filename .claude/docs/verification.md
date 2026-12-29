@@ -1936,7 +1936,7 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
   to 250, both runs alike), the overlay's processor time 0.3 ms instead of 1.0. Why: the next paragraph.
 
   **The phones' ways of drawing on the tablet** (2026-12-29, the same place, the steps 30 to 199 at Medium, 60 pictures a second in
-  every run with no refresh missed; switches of a trial, not in `main`; two runs where two numbers stand). The processor's time is
+  every run with no refresh missed; switches of a trial, of which `main` has `--gathering` alone; two runs where two numbers stand). The processor's time is
   the ground's, the objects', the passes' and the overlay's together:
 
   | Way | The GPU, median | The processor |
@@ -1957,8 +1957,38 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
   So the millisecond more is the depth drawn between the passes and the packed corners, both made for the phones' chips and on everywhere; with
   the objects gathered neither costs anything. With the objects' reach at 4 (the steps 30 to 149) the gathering brings 46.5
   pictures a second to 59.9 (the GPU 17.7 and 5.9 ms), at 8 26.5 to 35.6 (32.6 and 23.8 ms; more than half of the draws' time stays,
-  likely as the list has no room for all of them: not looked into). Whether the pictures are the same there was not compared; on a PC the gathering
-  costs up to 0.8 ms of the processor and saves the GPU nothing. The iPad and the iPhone: not measured.
+  likely as the list has no room for all of them: not looked into). On a PC the gathering
+  costs up to 0.8 ms of the processor and saves the GPU nothing. The iPad and the iPhone: not measured (`--gathering on|off`
+  is there for it). Since then the gathering is on for Android, and it takes an object's parts all together or none
+  (`render-modern.md` "The objects gathered"); these times are from before that.
+
+  With that rule and the hills' relief in the program (2026-12-29, the same flight, steps and settings, two runs each, 60 pictures a second,
+  no refresh missed): the GPU 9.2 and 9.3 ms without the gathering, 6.2 and 6.2 with it, 5.4 and 5.4 with it and
+  `hill-relief = off`; the processor 5.5 and 4.0. So the rule costs nothing and the hills 0.8 ms, which without the gathering do not show.
+  The hard pull holds 59.2 pictures a second as before, the reach 4 59.9 (the GPU 6.7 ms).
+
+  **The gathered objects' pictures** (2026-12-29, the notebook's Intel chip, `--pictures --renderer modern` with
+  `--gathering off` and `on`, 1280 x 800, the ground 64, the detail 8, no smooth edges, the smooth look; 24 pictures of each
+  flight, the world alone and with the overlay, 25 million pixels each; ES 2.0 and OpenGL 3.3):
+
+  | Flight | The objects' draws a picture | Pixels apart, the world / with the overlay |
+  |---|---|---|
+  | `CAS_1`, the objects' reach 2 (ES 2.0) and 4 (GL 3.3) | 458 and 1,016, together 11 and 13 | 0 / 0 in both |
+  | `T_FTOFF`, a take-off, the cockpit, 2 (ES) and 4 (GL) | 296 and 827, together 17 | 16 / 15 in both |
+  | the same from outside, 2 (ES) | 134, together 17 | 215 / 5 |
+  | `PINPOINT`, by night, 2 (ES) and 4 (GL) | 55 and 158, together 6 and 10 | 5 / 11 and 3 / 9 |
+  | `SHIP1`, ships, 4 (ES) | 178, together 10 | 1 / 0 |
+  | `AIR6`, from outside, 2 (ES) and 4 (GL) | 182 and 420, together 21 and 23 | 0 / 0 in both |
+
+  Single pixels at the edges of far things, at most 4 in a picture, but for the take-off from outside: up to 55 in one patch of the
+  vapour over the wing's root, which lies over itself there, and whether a pixel of it is drawn once or twice hangs on
+  the last bit of its depth. It is so without the gathering too: the same picture with the overlay and without parts there in 498 pixels.
+
+  The same on Marek's tablet (the Adreno 710's driver, `--pictures` in the application, 23 pictures of a flight, 1280 x 800): `CAS_1`,
+  `T_FTOFF` from the cockpit and `PINPOINT` by night the same to the last bit, the world and with the overlay; `T_FTOFF` from
+  outside 181 / 2 pixels apart, up to 50 in a picture in the same patch of vapour (364 pixels part there without the gathering
+  too); `PILOT_7`, by night on an airfield from outside, 109 pixels a picture by 1 of 255. `CAS_1` at 2560 x 1600 with the
+  reach 4, five pictures: 7 / 4 single pixels. The draws fall from 456 to 11 a picture (`CAS_1`), at the reach 4 from 1,273 to 34.
 
   The picture with the cockpit (`--pictures`' `...-modern-overlay.bmp`; `...-modern.bmp` is the world alone and shows nothing of
   this) is the same but for the last bit of a few pixels: 37 pictures in OpenGL 3.3 and the same 37 in ES 2.0 on each card,
@@ -1998,4 +2028,10 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
   So `smooth` costs about 0.1 ms and the gullies 0.2 to 0.6; the processor's time is the same (0.7 to 1.0 ms at the
   median) and building the ground takes no longer in one picture (at most 4.7 to 5.3 ms with it, 6.5 without) but goes on
   over more of them. A hidden window's times compare the settings, they are not a fullscreen flight's. Not measured: a
-  phone, the tablet, the Mac, the other chip.
+  phone, the Mac, the other chip.
+
+  On Marek's Android tablet (2026-12-29, Adreno 710, 2560 x 1600, Medium, the small objects gathered, a mission over the hills from
+  2,200 m, the outside view, the steps 30 to 299, two runs of each in turned order; 60 pictures a second in all, no refresh
+  missed), the GPU's median / 95th percentile / worst, ms: `off` 9.2 / 9.6 / 9.8, `smooth` 9.5 / 10.1 / 10.2, `fine` 10.3 / 10.8 to 11.1 /
+  11.8, `strong` 10.2 / 10.8 / 11.9; the processor's time the same (1.3 to 1.4). So `fine` costs 1.1 ms of the 16.7 there and
+  stays in the tablet's level Medium. A slope that fills the view was not measured there.

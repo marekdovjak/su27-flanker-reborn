@@ -1178,6 +1178,60 @@ TEST_CASE("modern objects: a level of detail that comes in shows in its share of
     drawn.renderer->setObjectModels(nullptr, nullptr);
 }
 
+TEST_CASE("modern objects: the parts of an object gathered all together or each by itself")
+{
+    reborn::render::gl::Functions* context = glTestContext();
+    REQUIRE(context != nullptr);
+    Drawn drawn;
+    REQUIRE(drawn.make(*context));
+    drawn.renderer->setLook(modern::Look::Smooth);
+    scene::FrameSnapshot& snap = *drawn.snapshot;
+    snap.view = scene::ViewKind::Outside;
+    snap.camera.pose.axes.axis[0] = {0x4000, 0, 0};
+    snap.camera.pose.axes.axis[1] = {0, 0, -0x4000};
+    snap.camera.pose.axes.axis[2] = {0, -0x4000, 0};
+    snap.camera.pose.position = {0, 1000, 0};
+    snap.timeOfDay.cameraFlags = 0;
+    snap.timeOfDay.ambient = 0x2000;
+    snap.objectCount = 1;
+    scene::DrawnObject& o = snap.objects[0];
+    o.id = 1;
+    o.kind = ShadowScene::kKind;
+    o.flags = 0;
+    o.drawn.axes = reborn::core::fixed::identityAxes();
+    o.drawn.position = {0, 0, 0};
+    // A model of 12 corners with a part of 6.
+    const auto made = std::make_unique<ShadowScene>();
+    ShadowScene& s = *made;
+    s.model.writeMarking(-100);
+    REQUIRE(s.models.models[ShadowScene::kKind].open(std::span<const uint8_t>(s.model.bytes.data(), s.model.size)) ==
+            data::ModelError::None);
+    s.models.present[ShadowScene::kKind] = true;
+    s.models.trig = &s.trig;
+    data::ObjectKind& kind = s.models.kinds[ShadowScene::kKind];
+    kind.hasShape = true;
+    kind.radius = 20;
+    kind.drawDistance = 3000;
+    const auto draws = [&](uint32_t corners)
+    {
+        drawn.renderer->setObjectModels(nullptr, nullptr);
+        drawn.renderer->setGathering(corners != 0, corners);
+        drawn.renderer->setObjectModels(&s.models, nullptr);
+        REQUIRE(drawn.capture());
+        return drawn.renderer->report().objectDraws;
+    };
+    const size_t each = draws(0);
+    const std::vector<uint8_t> alone = drawn.rgba;
+    CHECK(each == 2);
+    // 18 corners in two draws: too many for 8 a draw, though the part alone is not; for 9 both of them are in the list,
+    // which is drawn once in each of the depth's passes.
+    CHECK(draws(8) == each);
+    CHECK(drawn.rgba == alone);
+    CHECK(draws(9) == drawn.renderer->report().depthPasses);
+    drawn.renderer->setGathering(false);
+    drawn.renderer->setObjectModels(nullptr, nullptr);
+}
+
 TEST_CASE("modern objects: a marking partly under the face it lies on is drawn whole, under a later face not")
 {
     reborn::render::gl::Functions* context = glTestContext();
