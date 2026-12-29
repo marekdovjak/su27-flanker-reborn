@@ -54,7 +54,7 @@ bool makePagePainter(void* memory, char* failed, unsigned size)
 void drawPage(void* painter, const void* shapes, unsigned first, unsigned count)
 {
     static_cast<PagePainter*>(painter)->painter.draw(
-        std::span<const ui::Shape>(static_cast<const ui::Shape*>(shapes) + first, count), kScreenWidth, kScreenHeight);
+        std::span<const ui::Shape>(static_cast<const ui::Shape*>(shapes) + first, count), kScreenWidth, screenHeight());
 }
 
 bool drawScene(void* painter, void* scene, unsigned long long (*microseconds)(), unsigned depthBits,

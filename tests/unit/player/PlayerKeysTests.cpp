@@ -90,6 +90,35 @@ TEST_CASE("player keys: Ctrl with a letter")
     CHECK(k.character('Q', 'q', kCtrl) == GameKey{sim::kKeyQ, true, true});
 }
 
+TEST_CASE("player keys: a whole keyboard's keys are the PC's by their places")
+{
+    Keyboard k;
+    CHECK(k.down(kScanF1) == GameKey{sim::kKeyF1, true, false});
+    CHECK(k.character(kScanF1, 0xF83B) == GameKey{});
+    CHECK(k.up(kScanF1) == GameKey{sim::kKeyF1, false, false});
+    CHECK(k.down(kScanF1 + 9) == GameKey{sim::kKeyF10, true, false});
+    CHECK(k.down(kScanF11) == GameKey{sim::kKeyF11, true, false});
+    CHECK(k.down(kScanF11 + 1) == GameKey{}); // F12: one picture only
+    CHECK(k.down(kScanTab) == GameKey{sim::kKeyTab, true, false});
+    CHECK(k.character(kScanTab, 9) == GameKey{});
+    CHECK(k.down(kScanPageUp) == GameKey{kExtended | 0x49, true, false});
+    CHECK(k.down(kScanGrave) == GameKey{sim::kKeyGrave, true, false});
+    CHECK(k.character(kScanGrave, '`') == GameKey{});
+    k.keys.clear();
+
+    // The numpad, whatever its characters are with NumLock and without.
+    CHECK(k.down(kScanNumSlash) == GameKey{kExtended | 0x35, true, false});
+    CHECK(k.down(kScanNumSlash + 1) == GameKey{sim::kKeyNumStar, true, false});
+    CHECK(k.down(kScanNumSlash + 2) == GameKey{sim::kKeyNumMinus, true, false});
+    CHECK(k.down(kScanNumSlash + 3) == GameKey{sim::kKeyNumPlus, true, false});
+    CHECK(k.character(kScanNumSlash + 3, '+', 0, true) == GameKey{}); // held: the throttle's own time
+    CHECK(k.down(kScanNumEnter + 4) == GameKey{sim::kKeyNum4, true, false});
+    CHECK(k.character(kScanNumEnter + 4, '4') == GameKey{});
+    CHECK(k.character(kScanNumEnter + 4, '4', 0, true) == GameKey{sim::kKeyNum4, true, false}); // the turn goes on
+    CHECK(k.down(kScanNumPeriod - 1) == GameKey{sim::kKeyNum0, true, false});
+    CHECK(k.down(kScanNumPeriod) == GameKey{sim::kKeyNumPeriod, true, false});
+}
+
 TEST_CASE("player keys: U and Y ask for a view, once")
 {
     Keyboard k;
@@ -106,12 +135,12 @@ TEST_CASE("player keys: more keys than it keeps are not taken, the forgotten one
 {
     Keyboard k;
     size_t taken = 0;
-    for (int32_t scan = 100; scan < 120; ++scan)
+    for (int32_t scan = 200; scan < 220; ++scan)
     {
         taken += k.character(scan, 'g').place != 0 ? 1u : 0u;
     }
     CHECK(taken == 12);
     k.keys.clear();
-    CHECK(k.up(100) == GameKey{});
-    CHECK(k.character(100, 'g') == GameKey{sim::kKeyG, true, false});
+    CHECK(k.up(200) == GameKey{});
+    CHECK(k.character(200, 'g') == GameKey{sim::kKeyG, true, false});
 }

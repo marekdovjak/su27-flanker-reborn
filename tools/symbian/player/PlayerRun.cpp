@@ -604,6 +604,9 @@ Ending run(Io& io, Screen& screen, const Asked& asked)
     // poses not predicted), so a picture is the PC's of the same step.
     setup.drawnPrediction = !words.stepsPacing;
 
+    // The modern look takes the 2D list in the original's 640 x 480 and draws it itself; classic flat's picture is
+    // then made only of the map and the clock.
+    const bool modern = words.modern && screen.flight != nullptr;
     PlayerControls* hands = nullptr;
     TouchLayer* layer = nullptr;
     if (touched)
@@ -615,7 +618,7 @@ Ending run(Io& io, Screen& screen, const Asked& asked)
             log(io, "No memory for the controls");
             return Ending::Failed;
         }
-        hands->start(startsInAir(file), flown);
+        hands->start(startsInAir(file), flown, modern ? screenHeight() : TouchLayer::kHeight);
         if (flown)
         {
             hands->setUp(setup);
@@ -658,9 +661,6 @@ Ending run(Io& io, Screen& screen, const Asked& asked)
         setup.notes = asked.order->notes;
     }
 
-    // The modern look takes the 2D list in the original's 640 x 480 and draws it itself; classic flat's picture is
-    // then made only of the map and the clock.
-    const bool modern = words.modern && screen.flight != nullptr;
     log(io,
         modern ? "player.look=modern, drawn by the graphics chip" : "player.look=classic flat, drawn by the processor");
     using Pictures = render::classic::FlightPictures;
@@ -955,6 +955,21 @@ Ending run(Io& io, Screen& screen, const Asked& asked)
     return ending;
 }
 } // namespace
+
+namespace
+{
+int screenRows = 360;
+} // namespace
+
+int screenHeight()
+{
+    return screenRows;
+}
+
+void setScreenHeight(int height)
+{
+    screenRows = height;
+}
 
 static_assert(kPictureWidth == render::classic::kSmallWidth && kPictureHeight == render::classic::kSmallHeight &&
               kPictureWidth == render::classic::kScreenPictureWidth &&

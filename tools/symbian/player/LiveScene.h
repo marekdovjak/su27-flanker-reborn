@@ -51,7 +51,7 @@ public:
     int64_t timeMs();
     // It has rested: its pictures go on from now, none is late.
     void rested();
-    // The aircraft's room in the page of kScreenWidth x kScreenHeight pixels.
+    // The aircraft's room in the page of kScreenWidth x screenHeight() pixels.
     void setRoom(float left, float right)
     {
         left_ = left;

@@ -307,9 +307,9 @@ bool ModernFlight::draw(unsigned long long (*microseconds)(), unsigned depthBits
     modern.setBackground(pictures_.background(), pictures_.backgroundVersion());
     modern.setDepthBits(static_cast<int32_t>(depthBits));
     modern.setStencilBits(static_cast<int32_t>(stencilBits));
-    modern.draw(snapshot, sinceStepUs_, kScreenWidth, kScreenHeight);
+    modern.draw(snapshot, sinceStepUs_, kScreenWidth, screenHeight());
     const unsigned long long world = microseconds();
-    drawing_->touch.draw(shapes_, kScreenWidth, kScreenHeight);
+    drawing_->touch.draw(shapes_, kScreenWidth, screenHeight());
     const unsigned long long end = microseconds();
     draws_ = drawsCounted;
 

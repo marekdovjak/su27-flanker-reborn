@@ -4,8 +4,9 @@
 
 A small Symbian program (M8 of `.claude/plans/roadmap-plan.md`): it begins with the game's menu ("The menu"), plays a
 recording or flies a mission chosen there and comes back to it. The flight runs at the original's pace in the modern
-look, drawn by the phone's graphics chip ("The modern look"), or in classic flat, drawn by the processor, landscape, on a
-640 x 360 phone (on the E6's 640 x 480 in the middle); the pilot flies by the fingers and by the E7's keyboard ("Flying"). A
+look, drawn by the phone's graphics chip ("The modern look"), or in classic flat, drawn by the processor, landscape, on the
+whole display: 640 x 360, on the E6 640 x 480 ("The display's rows"); the pilot flies by the fingers and by a keyboard, the
+E7's and the E6's own or one connected ("Flying"). A
 text file on the card may name a flight that begins at once instead of the menu ("What it plays"). No sound, no
 mission editor, no network game. Built with compilers A and B (`build.md` "Building for Symbian"),
 checked in EKA2L1 (below); on the phones the menu's start and classic flat's flights without a hand on them (2026-12-28:
@@ -100,13 +101,13 @@ with `.head`. The head before the steps is the whole trace (`cat live.trace.head
 
 The desktop's own menu (`menu.md`), its library and its pages for a phone, without what a phone has not here: no
 mission editor, no network game, no SHARE, and no search on a phone without a keyboard (the program
-has none of its own to show). `player.keyboard=` in the log is what the phone says of itself: the E7 says nothing of its
-keyboard (error -5) and is known by its machine number (`HAL::EMachineUid`, `0x2002BF96`, read from the phone
-2026-12-28).
+has none of its own to show) until a letter is typed on one connected. `player.keyboard=` in the log is what the phone says
+of itself: the E7 and the E6 say nothing of their keyboards (error -5) and are known by their machine numbers
+(`HAL::EMachineUid`, `0x2002BF96` and `0x20023767`, read from the phones 2026-12-28 and 2026-12-29).
 
 - **Where it runs**: in the flight's thread, so that a page and a flight never run at once and a page's files are read
   with the flight's memory. The page is made there (`ui`'s shapes) and drawn in the window's thread, which has the
-  OpenGL context: into a texture of 640 x 360, shown turned as the picture is. The menu's thread waits until its page is
+  OpenGL context: into a texture of the display's size, shown turned as the picture is. The menu's thread waits until its page is
   drawn. Its letters are larger than on any other device (`menu.md` "The phone").
 - **Its memory** (the list, the shapes, the debriefing's names, the painter: some megabytes) is taken once by
   `User::Alloc` and stays (`operator new` of compiler B is too small, `build.md`). Everything else is the flight's memory
@@ -114,8 +115,9 @@ keyboard (error -5) and is known by its machine number (`HAL::EMachineUid`, `0x2
 - **The files**: the game's folder and `User\missions`, `User\tracks` (`architecture.md` "Data"), the list and its order
   the desktop's (`menu.md` "The list of missions"). Their lines are read a part at a time between two looks at the
   fingers. The mission flown last is kept in `User\last-mission.txt` as on the desktop.
-- **The input**: the first finger is the pointer; a second one is looked at only on the encyclopedia's model. The keyboard's arrows move, Enter and Space
-  press, Backspace and Escape go back, letters go into the search.
+- **The input**: the first finger is the pointer; a second one is looked at only on the encyclopedia's model. The keyboard's arrows move, Enter,
+  Space and the middle of the E6's arrows press, Backspace and Escape go back, letters go into the search; Tab, Home, End,
+  Page Up and Page Down as on the desktop.
 - **A flight** is flown as any other ("Flying"); a recording has the buttons to watch it (`touch.md`: the view, the
   pause, the menu with END FLIGHT). Escape, the right soft key and, for a recording, Backspace end the flight and not
   the program. Then the page after it with the debriefing. The debriefing's names of objects come from the original's editor
@@ -200,19 +202,23 @@ its next frame. A screen's change lets go of everything.
 
 ### The keyboard
 
-The arrows, Space, Backspace and Enter act by their scan codes when they go down. Every other key acts by the character it
+A key that gives no letter or sign (the arrows, Space, Backspace, Enter, Tab, the F-keys, the numpad and what is above the
+arrows) acts by its scan code when it goes down. Every other key acts by the character it
 gives (its `EEventKey`), which on the E7 depends on Fn, and is let go by its scan code; so a digit written with Fn works.
+A keyboard connected (by USB where the phone takes one, by Bluetooth) comes the same way, with the scan codes of
+`e32keys.h`: its keys are the PC's by their places (`sim.md` "The window's keys").
 
 | Key | What it does |
 |---|---|
 | The arrows | the stick (down pulls the nose up); with Shift the view turned (numpad 4 6 8 2), repeated while held |
 | R, D | the throttle up, down while held |
 | Z, X | the rudder |
-| Space | fires; with Shift the look ahead (numpad 5) |
+| Space, the middle of the E6's arrows | fires; Space with Shift the look ahead (numpad 5) |
 | Backspace, Enter, N | the next weapon, the lock (Tab), the target (`` ` ``) |
 | U, Y | the outside view, the map; again: the cockpit |
 | 1 to 6 | the master modes |
 | `(` `)` | `[` `]`, the attack orders |
+| On a whole keyboard F1 to F8, F10, F11, Tab, `` ` ``, the numpad, Page Up and Page Down, Home, End, Insert, Delete | the game's own, as on a PC: the views, the lock, the target, the view turned and brought nearer, the throttle |
 | The other letters and signs, Ctrl with a letter | the game's own (G the gear, F the flaps, B the air brake, W the wheels, C the gun, I the radar, O the EOS, Q the decoys, S the pause, Ctrl+Q the end, Ctrl+E the ejection, ...) |
 
 ### The controls' picture
@@ -299,10 +305,14 @@ What draws what, on every phone:
   speaks to the chip, gives it the orders of `ModernFlight::draw`, lets the flight's go on and only then shows the picture
   (`eglSwapBuffers`), so the simulation works while the chip draws. The renderer's own memory is of the window's thread's
   heap; `Screen::flightDrawn` gives it back before the flight's memory goes.
-- **The picture** is 640 x 360. Where the phone's window lies as the picture does and has a depth of 24 bits (the E7, the X7
+- **The picture** is as large as the display, 640 x 360 or 640 x 480. Where the phone's window lies as the picture does and has a depth of 24 bits (the E7, the X7
   and the 808 held across: `ScreenGl::Open` asks for such a window), it is drawn **straight into the window**; else (EKA2L1's
   window stands upright) into the texture the menu's live scene has, with its depth buffer, and shown turned as a menu's
   page. `render-scale` makes the world inside it smaller, the cockpit and the controls stay sharp.
+- **The display's rows** (`screenHeight()`, `PlayerBridge.h`): 360, on the E6 480, told once before the first page or flight
+  by `HAL::EDisplayXPixels` and `EDisplayYPixels`. The menu's pages, the modern picture, the controls and the fingers use them
+  all; on the E6 the picture is then the original's own 4:3 with no bars beside it, so the left and the right column of the
+  controls lie over it. Classic flat's picture and its controls keep 360 rows in the middle.
 - **For a small chip**: the shaders of the smooth look alone (`ModernRenderer::Parts::Smooth`), the overlay's small
   settings (`render-modern.md` "On a small graphics chip": the smoothing apart), the
   small draws gathered, the models built as they are first seen, the ground in cells, the mirrors in turn (one a
@@ -478,6 +488,12 @@ miss its page; then once more with nothing beside it.
 mission from the runway with the touch controls (the throttle, the stick), the outside view turned by one finger and brought
 nearer by two; looked at in pictures of the screens, the outside view the PC's of the same step.
 
+**By keys alone on the E7 and the E6** (B, 2026-12-29), a script's: the first page left by the arrows and Enter into a flight, the
+aircraft pulled up by the arrows; a take-off with the throttle by R, the stick by the arrows, G and F, the views by U, F1 and
+F2, turned by Shift with an arrow and by the numpad's keys, the map by Y; the controls hidden but for the menu's button. What
+a script cannot say is which codes the phones' own keys and a connected keyboard send: the log has the first twenty
+(`player.key_down=`, `player.key=`) of a hand on them.
+
 **The modern look on the 808** (B, 2026-12-29): on its lit screen the menu with its live background, recordings by day and by
 night, a mission from the runway with the touch controls, the outside view and the head turned to the mirrors by a
 script's keys, each at 31 to 32 pictures a second (`verification.md` "Performance") and looked at in a picture of the
@@ -487,7 +503,7 @@ person's fingers. Not flown on the E7 and the X7.
 Classic flat on the phones, 2026-12-26 on the E7: a
 take-off flown by a person's fingers, 31 touches, two at once, 1531 steps at 15.9 a second and about 7 pictures a
 second, 613931 values the same as the PC's replay of its trace. At that rate it was slow and lagged to the hand; since 2026-12-28 it
-draws 32 pictures a second. Not tried by hand: the E7's keyboard, the gun on the phone, the 808.
+draws 32 pictures a second. Not tried by hand: the phones' keyboards, one connected, the gun on the phone, the 808.
 
 ### The menu
 
@@ -500,7 +516,7 @@ window's thread's heap 50 MB in each of the eleven flights, 0.1 MB after each.
 
 ### The tests
 
-`tests/unit/player/` (in `reborn_unit_tests`): `PlayerKeysTests.cpp` (the key events of the E7's kind as the game's
+`tests/unit/player/` (in `reborn_unit_tests`): `PlayerKeysTests.cpp` (the key events of the E7's kind and of a whole keyboard as the game's
 keys), `HandScriptTests.cpp` (a script's lines and their times), `TouchLayerTests.cpp` (the layer against the shader's rule in floating point, the tiles drawn again, the turns)
 and, with the game, `PlayerFlightGameTests.cpp`: the player's portable part run on the desktop with a script of fingers
 (two at once) and keys as the window hands them over, a take-off and a flight by the keyboard, each trace replayed

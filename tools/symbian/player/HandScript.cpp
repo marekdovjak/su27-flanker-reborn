@@ -1,5 +1,7 @@
 #include "HandScript.h"
 
+#include <new>
+
 namespace reborn::player
 {
 
@@ -169,9 +171,9 @@ HandScript::Given HandScript::next(Hands hands, uint32_t ms, Input& input)
     {
         if (!started_)
         {
-            const bool there = from_ < count_ && (commands_[from_].kind == Kind::Menu
-                                                      ? hands == Hands::Menu
-                                                      : hands == Hands::Flight || hands == Hands::Watch);
+            const bool there = from_ < count_ &&
+                               (commands_[from_].kind == Kind::Menu ? hands == Hands::Menu
+                                                                    : hands == Hands::Flight || hands == Hands::Watch);
             if (!there)
             {
                 return Given::Nothing;
@@ -276,6 +278,38 @@ HandScript::Given HandScript::give(Command& c, uint32_t since, Input& input)
         c.done = kAll;
         return Given::Nothing;
     }
+}
+
+unsigned handBytes()
+{
+    return static_cast<unsigned>(sizeof(HandScript));
+}
+
+unsigned makeHand(void* memory, const char* text, unsigned length, unsigned& count)
+{
+    HandScript* const hand = ::new (memory) HandScript;
+    const uint32_t wrong = hand->open({text, length});
+    count = static_cast<unsigned>(hand->count());
+    return static_cast<unsigned>(wrong);
+}
+
+HandGives handNext(void* hand, Hands hands, unsigned ms, Input* input, char (&name)[kHandName])
+{
+    static_assert(kHandName == HandScript::kMostName + 1);
+    HandScript& script = *static_cast<HandScript*>(hand);
+    const HandScript::Given given = script.next(hands, ms, *input);
+    if (given != HandScript::Given::Picture)
+    {
+        return given == HandScript::Given::Event ? HandGives::Event : HandGives::Nothing;
+    }
+    const std::string_view called = script.name();
+    size_t length = 0;
+    for (; length < called.size() && length < HandScript::kMostName; ++length)
+    {
+        name[length] = called[length];
+    }
+    name[length] = 0;
+    return HandGives::Picture;
 }
 
 } // namespace reborn::player

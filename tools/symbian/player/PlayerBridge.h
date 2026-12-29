@@ -43,9 +43,11 @@ enum class Hands
     Menu,
 };
 
-// The landscape screen the menu's pages are laid out for.
+// The landscape screen the menu's pages and the modern picture are laid out for: the display's own rows, 360 or the
+// E6's 480. The rows are told before the first page or flight and stay the same until the program ends.
 const int kScreenWidth = 640;
-const int kScreenHeight = 360;
+int screenHeight();
+void setScreenHeight(int height);
 
 // The tiles of the controls' layer (TouchLayer), and its pixels: 640 x 360 words.
 const unsigned kLayerTiles = 144;
@@ -70,7 +72,7 @@ enum class Ending
 struct PagePicture
 {
     const unsigned* pixels; // 0xAARRGGBB, the colours times their alpha
-    int x;                  // in the page of kScreenWidth x kScreenHeight pixels
+    int x;                  // in the page of kScreenWidth x screenHeight() pixels
     int y;
     int width;
     int height;
@@ -115,7 +117,7 @@ struct Screen
 
     // ---- for the menu
 
-    // The menu's page (`count` of ui's shapes, for kScreenWidth x kScreenHeight pixels) in place of the picture: drawn
+    // The menu's page (`count` of ui's shapes, for kScreenWidth x screenHeight() pixels) in place of the picture: drawn
     // when it returns, so that the shapes can be made anew. `picture`: null for none. `scene`: what is drawn under it
     // (a LiveScene), null for none. False: it cannot be drawn, or the program is ending.
     bool (*page)(void* context, const void* shapes, unsigned count, const PagePicture* picture, void* scene);
@@ -164,13 +166,27 @@ enum class MenuEnding
 // trace of the first mission flown (in the test folder when it names no drive).
 MenuEnding runMenu(bridge::Io& io, Screen& screen, const char* words, unsigned length);
 
+// A script's hand for the checks (HandScript.h), whose standard headers compiler A does not take beside Symbian's: made
+// in memory of so many bytes, aligned for any object, its text the caller's while it is used; `count`: its commands;
+// the number of the line that cannot be, 0: read.
+enum class HandGives
+{
+    Nothing,
+    Event,   // `input`
+    Picture, // of the screen, `name` (ending with a 0)
+};
+const unsigned kHandName = 33;
+unsigned handBytes();
+unsigned makeHand(void* memory, const char* text, unsigned length, unsigned& count);
+HandGives handNext(void* hand, Hands hands, unsigned ms, Input* input, char (&name)[kHandName]);
+
 // The pages' painter (PagePainter.cpp), in the window's thread with its OpenGL ES 2.0 context current: made in memory
 // of so many bytes that lives as long as the pages are drawn, false with the reason in `failed` (ended by a 0); a
 // page's `count` shapes from the `first` on drawn into the framebuffer bound.
 unsigned pagePainterBytes();
 bool makePagePainter(void* memory, char* failed, unsigned size);
 void drawPage(void* painter, const void* shapes, unsigned first, unsigned count);
-// The pages' scene (Screen::page's) into the framebuffer bound, kScreenWidth x kScreenHeight pixels with so many bits
+// The pages' scene (Screen::page's) into the framebuffer bound, kScreenWidth x screenHeight() pixels with so many bits
 // of depth and stencil, its times taken by a clock of µs; false: it cannot be drawn (the scene says why). What draws it
 // given back.
 bool drawScene(void* painter, void* scene, unsigned long long (*microseconds)(), unsigned depthBits,

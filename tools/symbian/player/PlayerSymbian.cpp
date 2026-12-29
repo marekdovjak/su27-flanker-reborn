@@ -15,7 +15,6 @@
 // The log: User\reborn-player-<tag>.txt (and RDebug), written every 5 s and at the end. No leaves but the task list's
 // name under a TRAP (compiler A): the same file builds with compiler A (E32Main) and B (main()).
 #include "AppWindow.h"
-#include "HandScript.h"
 #include "PlayerBridge.h"
 #include "ScreenGl.h"
 #include "SymbianIo.h"
@@ -40,7 +39,12 @@
 __ASSERT_COMPILE(EStdKeyBackspace == 0x01 && EStdKeyEnter == 0x03 && EStdKeySpace == 0x05);
 __ASSERT_COMPILE(EStdKeyLeftArrow == 0x0E && EStdKeyRightArrow == 0x0F && EStdKeyUpArrow == 0x10 &&
                  EStdKeyDownArrow == 0x11);
-__ASSERT_COMPILE(EStdKeyEscape == 0x04 && EStdKeyDevice1 == 0xA5);
+__ASSERT_COMPILE(EStdKeyEscape == 0x04 && EStdKeyDevice1 == 0xA5 && EStdKeyDevice3 == 0xA7);
+__ASSERT_COMPILE(EStdKeyTab == 0x02 && EStdKeyHome == 0x08 && EStdKeyEnd == 0x09 && EStdKeyPageUp == 0x0A &&
+                 EStdKeyPageDown == 0x0B && EStdKeyInsert == 0x0C && EStdKeyDelete == 0x0D && EStdKeyNumLock == 0x1B);
+__ASSERT_COMPILE(EStdKeyF1 == 0x60 && EStdKeyF11 == 0x6A && EStdKeyXXX == 0x78);
+__ASSERT_COMPILE(EStdKeyNkpForwardSlash == 0x84 && EStdKeyNkpEnter == 0x88 && EStdKeyNkp1 == 0x89 &&
+                 EStdKeyNkp0 == 0x92 && EStdKeyNkpFullStop == 0x93);
 __ASSERT_COMPILE((EModifierLeftCtrl | EModifierRightCtrl | EModifierCtrl) == 0xE0);
 __ASSERT_COMPILE((EModifierLeftShift | EModifierRightShift | EModifierShift) == 0x700);
 
@@ -139,8 +143,8 @@ struct Flight
     TUint32 lastLog = 0;
     RTimer timer;
     TBool timerMade = EFalse;
-    RBuf8 handText;                             // the checks' script and its reader; none without the file
-    reborn::player::HandScript* hand = nullptr; // (HandScript.h)
+    RBuf8 handText; // the checks' script and its reader (PlayerBridge.h); none without the file
+    TAny* hand = nullptr;
 };
 
 // A wait of the flight's thread through its own timer (User::After waited a minute and more now and then in EKA2L1).
@@ -271,17 +275,17 @@ void ScreenHands(void* context, reborn::player::Hands whose)
 // by a program of their own.
 bool HandInput(Flight& flight, reborn::player::Hands hands, reborn::player::Input* input)
 {
-    typedef reborn::player::HandScript::Given Given;
+    typedef reborn::player::HandGives Gives;
     for (;;)
     {
-        const Given given = flight.hand->next(hands, FlightMs(flight), *input);
-        if (given != Given::Picture)
+        char called[reborn::player::kHandName];
+        const Gives given = reborn::player::handNext(flight.hand, hands, FlightMs(flight), input, called);
+        if (given != Gives::Picture)
         {
-            return given == Given::Event;
+            return given == Gives::Event;
         }
-        TBuf<reborn::player::HandScript::kMostName> name;
-        name.Copy(TPtrC8(reinterpret_cast<const TUint8*>(flight.hand->name().data()),
-                         static_cast<TInt>(flight.hand->name().size())));
+        TBuf<reborn::player::kHandName> name;
+        name.Copy(TPtrC8(reinterpret_cast<const TUint8*>(called)));
         RProcess shot;
         const TInt error = shot.Create(KShotProgram, name);
         if (error == KErrNone)
@@ -307,23 +311,25 @@ void OpenHand(Flight& flight)
         if (file.Size(size) == KErrNone && size > 0 && flight.handText.Create(size) == KErrNone &&
             file.Read(flight.handText, size) == KErrNone)
         {
-            flight.hand = new reborn::player::HandScript;
+            flight.hand = User::Alloc(static_cast<TInt>(reborn::player::handBytes()));
         }
         file.Close();
     }
     if (flight.hand != nullptr)
     {
-        const TUint wrong = flight.hand->open(std::string_view(reinterpret_cast<const char*>(flight.handText.Ptr()),
-                                                               static_cast<size_t>(flight.handText.Length())));
+        unsigned count = 0;
+        const unsigned wrong =
+            reborn::player::makeHand(flight.hand, reinterpret_cast<const char*>(flight.handText.Ptr()),
+                                     static_cast<unsigned>(flight.handText.Length()), count);
         TBuf8<64> line;
-        line.Format(_L8("player.hand=%d commands, wrong line %u"), static_cast<TInt>(flight.hand->count()), wrong);
+        line.Format(_L8("player.hand=%u commands, wrong line %u"), count, wrong);
         LogLine(flight.io, line);
     }
 }
 
 void CloseHand(Flight& flight)
 {
-    delete flight.hand;
+    User::Free(flight.hand);
     flight.hand = nullptr;
     flight.handText.Close();
 }
@@ -535,8 +541,9 @@ void* ScreenKeep(void*, unsigned size)
     return User::Alloc(static_cast<TInt>(size));
 }
 
-// The E7, the one phone of this screen with a keyboard: its system does not tell of it (HAL::EKeyboard: -5).
+// The phones with a keyboard: the E7's system does not tell of it (HAL::EKeyboard: -5).
 const TInt kMachineE7 = 0x2002BF96;
+const TInt kMachineE6 = 0x20023767;
 
 // Whether the phone has a keyboard with letters: without one there is nothing to type with here.
 bool HasLetters(Flight& flight)
@@ -548,7 +555,7 @@ bool HasLetters(Flight& flight)
     TBuf8<80> line;
     line.Format(_L8("player.keyboard=%d, error %d, machine 0x%08x"), keyboard, error, machine);
     LogLine(flight.io, line);
-    return machine == kMachineE7 || (error == KErrNone && (keyboard & EKeyboard_Full) != 0);
+    return machine == kMachineE7 || machine == kMachineE6 || (error == KErrNone && (keyboard & EKeyboard_Full) != 0);
 }
 
 void LogFlightEnd(Flight& flight, reborn::player::Ending ending)
@@ -1527,6 +1534,14 @@ TInt WindowMain(TAny*)
 
 TInt Main()
 {
+    // The E6's display has 480 rows, every other phone's 360; which side it calls its width is no matter.
+    TInt across = 0;
+    TInt down = 0;
+    if (HAL::Get(HAL::EDisplayXPixels, across) == KErrNone && HAL::Get(HAL::EDisplayYPixels, down) == KErrNone &&
+        Max(across, down) == reborn::player::kScreenWidth && Min(across, down) == 480)
+    {
+        reborn::player::setScreenHeight(480);
+    }
     RThread thread;
     TInt result =
         thread.Create(KWindowThreadName, WindowMain, kWindowStack, KMinHeapSize, kHeapMax, nullptr, EOwnerThread);

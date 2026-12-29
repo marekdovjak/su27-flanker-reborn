@@ -30,7 +30,8 @@ class PlayerControls
 public:
     // The controls of a flight: its throttle at the military power in the air, idle on the ground. Of a recording
     // watched (not `flies`): the view's, the pause's and the menu's.
-    void start(bool inAir, bool flies);
+    // `height`: the rows of the picture they lie on, screenHeight() or fewer in the screen's middle.
+    void start(bool inAir, bool flies, int height);
     // The flight's joystick set up: the virtual one, always read.
     void setUp(sim::FlightSetup& setup) const;
 
@@ -90,13 +91,14 @@ private:
     scene::TouchKeys keys_;
     PlayerKeys phone_;
     sim::WindowKeys window_;
+    int height_ = 360;
     bool flies_ = true;
     std::array<bool, scene::TouchControls::kFingers> down_{};
     scene::TouchGestures free_; // the fingers the controls did not take
     scene::OutsideLookControl look_;
     scene::CameraKeysHeld cameraKeys_;
     bool evenKeys_ = false;
-    bool turns_ = false; // the view shown has a camera round an object
+    bool turns_ = false;  // the view shown has a camera round an object
     uint64_t heldUs_ = 0; // the held keys' clock
     std::array<scene::TouchShape, scene::TouchControls::kMostShapes> shapes_{};
     uint32_t fingers_ = 0;

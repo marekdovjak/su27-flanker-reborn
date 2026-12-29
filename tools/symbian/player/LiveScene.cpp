@@ -134,7 +134,7 @@ bool LiveScene::step(uint32_t now)
         fail(pictures_->error());
     }
     const scene::MenuSceneShot shot =
-        scene::menuSceneShot(static_cast<float>(kScreenWidth), static_cast<float>(kScreenHeight), left_, right_);
+        scene::menuSceneShot(static_cast<float>(kScreenWidth), static_cast<float>(screenHeight()), left_, right_);
     pictures_->setOutsideLook(shot.look);
     shown_ = pictures_->snapshot();
     scene::lightenMenuNight(shown_);
@@ -269,12 +269,12 @@ bool LiveScene::draw(const render::gl::Functions& gl, unsigned long long (*micro
     moved_ = false;
     const unsigned long long from = microseconds();
     const scene::MenuSceneShot shot =
-        scene::menuSceneShot(static_cast<float>(kScreenWidth), static_cast<float>(kScreenHeight), left_, right_);
+        scene::menuSceneShot(static_cast<float>(kScreenWidth), static_cast<float>(screenHeight()), left_, right_);
     modern_->setOutsideLook(shot.look);
     modern_->setAxis(shot.axis);
     modern_->setDepthBits(static_cast<int32_t>(depthBits));
     modern_->setStencilBits(static_cast<int32_t>(stencilBits));
-    modern_->draw(shown_, 0, kScreenWidth, kScreenHeight);
+    modern_->draw(shown_, 0, kScreenWidth, screenHeight());
     const render::modern::DrawReport& report = modern_->report();
     const render::modern::GroundReport& ground = report.ground;
     whole_ = whole_ || (report.modelsWaiting == 0 && ground.chunksWanted != 0 &&

@@ -188,7 +188,7 @@ public:
         {
             return false;
         }
-        menu::MenuFacts facts;
+        menu::MenuFacts& facts = facts_;
         facts.quit = true;
         facts.touch = true;
         facts.pocket = true;
@@ -210,7 +210,7 @@ public:
         menu_.setFacts(facts);
         ui::Area area;
         area.width = static_cast<float>(kScreenWidth);
-        area.height = static_cast<float>(kScreenHeight);
+        area.height = static_cast<float>(screenHeight());
         menu_.setArea(ui_, area);
         menu_.settings().setDefaults(phoneSettings());
         readSettings();
@@ -662,7 +662,7 @@ private:
             made.kind = Kind::Up;
             return made;
         case Input::Kind::KeyDown:
-            return key(input.scan, false);
+            return key(input.scan, input.modifiers, false);
         case Input::Kind::KeyCharacter:
             return character(input);
         case Input::Kind::Lost:
@@ -721,7 +721,7 @@ private:
     }
 
     // A key by its scan code, as it goes down and while it is held.
-    std::optional<ui::Input> key(int32_t scan, bool repeated) const
+    std::optional<ui::Input> key(int32_t scan, uint32_t modifiers, bool repeated) const
     {
         using Kind = ui::Input::Kind;
         ui::Input made;
@@ -745,7 +745,27 @@ private:
             way(ui::Direction::Down);
             break;
         case kScanEnter:
+        case kScanNumEnter:
+        case kScanMiddle:
             made.kind = repeated ? Kind::None : Kind::Press;
+            break;
+        case kScanTab:
+            made.kind = (modifiers & kModifierShifts) != 0 ? Kind::Previous : Kind::Next;
+            break;
+        case kScanHome:
+            made.kind = Kind::Home;
+            break;
+        case kScanEnd:
+            made.kind = Kind::End;
+            break;
+        case kScanPageUp:
+            made.kind = Kind::PageUp;
+            break;
+        case kScanPageDown:
+            made.kind = Kind::PageDown;
+            break;
+        case kScanDelete:
+            made.kind = Kind::Delete;
             break;
         case kScanSpace: // a letter of a field's text
             made.kind = repeated || typing() ? Kind::None : Kind::Press;
@@ -767,13 +787,23 @@ private:
     {
         if (input.repeated)
         {
-            if (const std::optional<ui::Input> held = key(input.scan, true))
+            if (const std::optional<ui::Input> held = key(input.scan, input.modifiers, true))
             {
                 return held;
             }
         }
         // The system's own keys have codes from 0xF800 on.
-        if (!typing() || input.code < 0x20 || input.code == 0x7F || input.code >= 0xF800)
+        if (input.code < 0x20 || input.code == 0x7F || input.code >= 0xF800)
+        {
+            return std::nullopt;
+        }
+        if (!facts_.typing)
+        {
+            facts_.typing = true; // a keyboard of its own at a phone without one: there is something to search with
+            menu_.setFacts(facts_);
+            dirty_ = true;
+        }
+        if (!typing())
         {
             return std::nullopt;
         }
@@ -1310,7 +1340,8 @@ private:
     std::array<ui::Shape, kMostShapes> shapes_{};
     ui::Canvas canvas_{shapes_};
     ui::Ui ui_{canvas_};
-    Menu menu_{list_, menu::MenuFacts{}};
+    menu::MenuFacts facts_;
+    Menu menu_{list_, facts_};
     std::array<char, data::kMaxBriefingText> briefing_{};
     ModelBook* book_ = nullptr; // the encyclopedia's, while its page is open
     menu::Encyclopedia noBook_;

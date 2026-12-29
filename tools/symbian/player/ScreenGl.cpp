@@ -99,7 +99,7 @@ TBool MakeTarget(GLuint texture)
     const GLenum formats[2][2] = {{GL_RGBA, GL_UNSIGNED_BYTE}, {GL_RGB, GL_UNSIGNED_SHORT_5_6_5}};
     for (TInt i = 0; i < 2; ++i)
     {
-        glTexImage2D(GL_TEXTURE_2D, 0, formats[i][0], kScreenWidth, kScreenHeight, 0, formats[i][0], formats[i][1],
+        glTexImage2D(GL_TEXTURE_2D, 0, formats[i][0], kScreenWidth, screenHeight(), 0, formats[i][0], formats[i][1],
                      nullptr);
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
         if (glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE)
@@ -388,7 +388,7 @@ void ScreenGl::MakeDepth()
         {
             continue;
         }
-        glRenderbufferStorage(GL_RENDERBUFFER, kind.format, kScreenWidth, kScreenHeight);
+        glRenderbufferStorage(GL_RENDERBUFFER, kind.format, kScreenWidth, screenHeight());
         glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depth_);
         glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER,
                                   kind.stencil > 0 ? depth_ : 0);
@@ -427,11 +427,11 @@ void ScreenGl::Between(const PagePicture& picture)
         const TInt across = i & 1;
         const TInt down = i >> 1;
         corners[i][0] = static_cast<GLfloat>(picture.x + across * picture.width) * 2.0f / kScreenWidth - 1.0f;
-        corners[i][1] = 1.0f - static_cast<GLfloat>(picture.y + down * picture.height) * 2.0f / kScreenHeight;
+        corners[i][1] = 1.0f - static_cast<GLfloat>(picture.y + down * picture.height) * 2.0f / screenHeight();
         corners[i][2] = static_cast<GLfloat>(across);
         corners[i][3] = static_cast<GLfloat>(down);
     }
-    glViewport(0, 0, kScreenWidth, kScreenHeight);
+    glViewport(0, 0, kScreenWidth, screenHeight());
     glUseProgram(layerProgram_); // whose pixels are the same words
     glUniform1i(glGetUniformLocation(layerProgram_, "u_picture"), 4);
     glEnable(GL_BLEND);
@@ -489,7 +489,7 @@ TBool ScreenGl::DrawPage(TAny* memory, const void* shapes, unsigned count, const
     if (sceneUnder)
     {
         OwnState();
-        glViewport(0, 0, kScreenWidth, kScreenHeight);
+        glViewport(0, 0, kScreenWidth, screenHeight());
         glActiveTexture(GL_TEXTURE3);
         glBindTexture(GL_TEXTURE_2D, scene_);
         glUseProgram(pageProgram_);
@@ -530,7 +530,7 @@ TBool ScreenGl::DrawFlight(TAny* flight, Turn turn, const char*& failed)
     sceneDrawn_ = nullptr;
     failed = "no picture for the flight";
     // Straight into the window where it lies as the picture does and has a depth; else through a texture shown turned.
-    straight_ = turn == Turn::None && width_ == kScreenWidth && height_ == kScreenHeight && windowDepth_ >= 24;
+    straight_ = turn == Turn::None && width_ == kScreenWidth && height_ == screenHeight() && windowDepth_ >= 24;
     if (!straight_ && sceneTarget_ == 0 && !MakeScene())
     {
         return EFalse;
@@ -579,7 +579,7 @@ TBool ScreenGl::ShowPage(Turn turn)
     glBindTexture(GL_TEXTURE_2D, onScreen_);
     glUseProgram(pageProgram_);
     // What was drawn has its first row at the top, which is the texture's last.
-    Rectangle(turn, static_cast<GLfloat>(kScreenWidth) / wide, static_cast<GLfloat>(kScreenHeight) / high, ETrue);
+    Rectangle(turn, static_cast<GLfloat>(kScreenWidth) / wide, static_cast<GLfloat>(screenHeight()) / high, ETrue);
     glBindTexture(GL_TEXTURE_2D, page_);
     glActiveTexture(GL_TEXTURE0);
     return Swap();

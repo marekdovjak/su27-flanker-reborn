@@ -1,6 +1,9 @@
 #include "PlayerKeys.h"
 
+#include "scene/OutsideLook.h"
 #include "sim/Keys.h"
+
+#include <iterator>
 
 namespace reborn::player
 {
@@ -21,6 +24,46 @@ constexpr Arrow kArrows[] = {
     {kScanUp, kExtended | 0x48, sim::kKeyNum8},
     {kScanDown, kExtended | 0x50, sim::kKeyNum2},
 };
+
+struct Place
+{
+    int32_t scan;
+    uint16_t place;
+};
+// A whole keyboard's keys that are the game's by their places, as on a PC (F1 to F11 and the numpad: placeOf).
+constexpr Place kPlaces[] = {
+    {kScanTab, sim::kKeyTab},        {kScanHome, kExtended | 0x47},     {kScanEnd, kExtended | 0x4F},
+    {kScanPageUp, kExtended | 0x49}, {kScanPageDown, kExtended | 0x51}, {kScanInsert, kExtended | 0x52},
+    {kScanDelete, kExtended | 0x53}, {kScanNumLock, kExtended | 0x45},  {kScanGrave, sim::kKeyGrave},
+    {kScanMiddle, sim::kKeySpace},
+};
+// The numpad's from kScanNumSlash on.
+constexpr uint16_t kNumpad[] = {
+    kExtended | 0x35, sim::kKeyNumStar, sim::kKeyNumMinus, sim::kKeyNumPlus,   kExtended | 0x1C, sim::kKeyNum1,
+    sim::kKeyNum2,    sim::kKeyNum3,    sim::kKeyNum4,     sim::kKeyNum5,      sim::kKeyNum6,    sim::kKeyNum7,
+    sim::kKeyNum8,    sim::kKeyNum9,    sim::kKeyNum0,     sim::kKeyNumPeriod,
+};
+static_assert(std::size(kNumpad) == kScanNumPeriod - kScanNumSlash + 1);
+
+uint16_t placeOf(int32_t scan)
+{
+    if (scan >= kScanF1 && scan <= kScanF11)
+    {
+        return scan == kScanF11 ? uint16_t{sim::kKeyF11} : static_cast<uint16_t>(sim::kKeyF1 + (scan - kScanF1));
+    }
+    if (scan >= kScanNumSlash && scan <= kScanNumPeriod)
+    {
+        return kNumpad[scan - kScanNumSlash];
+    }
+    for (const Place& p : kPlaces)
+    {
+        if (p.scan == scan)
+        {
+            return p.place;
+        }
+    }
+    return 0;
+}
 
 struct Character
 {
@@ -76,7 +119,7 @@ constexpr Character kCharacters[] = {
     {'N', sim::kKeyGrave},
 };
 
-uint16_t placeOf(char character)
+uint16_t placeOfCharacter(char character)
 {
     for (const Character& c : kCharacters)
     {
@@ -139,7 +182,10 @@ size_t PlayerKeys::down(int32_t scan, uint32_t modifiers, std::span<GameKey, kMo
     case kScanBackspace:
         return press(scan, sim::kKeyBackspace, false, keys);
     default:
-        return 0;
+    {
+        const uint16_t place = placeOf(scan);
+        return place == 0 ? 0 : press(scan, place, ctrl, keys);
+    }
     }
 }
 
@@ -150,17 +196,15 @@ size_t PlayerKeys::character(int32_t scan, uint32_t code, uint32_t modifiers, bo
     {
         // Of a key held only the view's turn goes on, as the keyboard's repeat of the numpad does on a PC.
         const Held* const h = held(scan);
-        for (const Arrow& arrow : kArrows)
+        if (h != nullptr && scene::CameraKeysHeld::cameraKey(h->key.place))
         {
-            if (h != nullptr && arrow.scan == scan && h->key.place == arrow.numpad)
-            {
-                keys[0] = h->key;
-                return 1;
-            }
+            keys[0] = h->key;
+            return 1;
         }
         return 0;
     }
-    if (scan == kScanBackspace || scan == kScanEnter || scan == kScanSpace || held(scan) != nullptr)
+    if (scan == kScanBackspace || scan == kScanEnter || scan == kScanSpace || placeOf(scan) != 0 ||
+        held(scan) != nullptr)
     {
         return 0;
     }
@@ -183,7 +227,7 @@ size_t PlayerKeys::character(int32_t scan, uint32_t code, uint32_t modifiers, bo
         wish_ = character == 'U' ? ViewWish::Outside : ViewWish::Map;
         return 0;
     }
-    const uint16_t place = placeOf(character);
+    const uint16_t place = placeOfCharacter(character);
     return place == 0 ? 0 : press(scan, place, ctrl, keys);
 }
 

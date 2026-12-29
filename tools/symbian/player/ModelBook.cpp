@@ -140,15 +140,15 @@ std::string_view ModelBook::readModels()
     NoMap* const noMap = made<NoMap>();
     scene::TerrainBlocks* const blocks = noMap == nullptr ? nullptr : made<scene::TerrainBlocks>(*noMap);
     void* const arena = io_.allocate(io_.context, static_cast<unsigned>(kModelBytes));
-    void* const target = io_.allocate(io_.context, kScreenWidth * kScreenHeight);
-    void* const pixels = io_.allocate(io_.context, kScreenWidth * kScreenHeight * sizeof(unsigned));
+    void* const target = io_.allocate(io_.context, kScreenWidth * screenHeight());
+    void* const pixels = io_.allocate(io_.context, kScreenWidth * screenHeight() * sizeof(unsigned));
     if (files == nullptr || game == nullptr || trig == nullptr || models_ == nullptr || blocks == nullptr ||
         arena == nullptr || target == nullptr || pixels == nullptr)
     {
         return kNoMemory;
     }
-    target_ = {static_cast<uint8_t*>(target), static_cast<size_t>(kScreenWidth * kScreenHeight)};
-    pixels_ = {static_cast<unsigned*>(pixels), static_cast<size_t>(kScreenWidth * kScreenHeight)};
+    target_ = {static_cast<uint8_t*>(target), static_cast<size_t>(kScreenWidth * screenHeight())};
+    pixels_ = {static_cast<unsigned*>(pixels), static_cast<size_t>(kScreenWidth * screenHeight())};
 
     const std::span<const uint8_t> fsim = files->file("FSIM.LBB");
     const std::optional<data::GamePalette> palette = data::readGamePalette(fsim);
@@ -445,7 +445,7 @@ bool ModelBook::draw(const menu::ModelShown& model, const ui::Ui& ui, PagePictur
     ui.toPixels(model.fit.x + model.fit.w / 2.0f, model.fit.y + model.fit.h / 2.0f, x, y);
     const auto least = [](float a, float b) { return a < b ? a : b; };
     const int32_t halfWide = pixel(least(least(x - left, right - x), kScreenWidth / 2.0f));
-    const int32_t halfHigh = pixel(least(least(y - top, bottom - y), kScreenHeight / 2.0f));
+    const int32_t halfHigh = pixel(least(least(y - top, bottom - y), static_cast<float>(screenHeight()) / 2.0f));
     if (halfWide < 8 || halfHigh < 8)
     {
         return false;

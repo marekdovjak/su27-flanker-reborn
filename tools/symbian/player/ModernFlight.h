@@ -23,8 +23,8 @@
 namespace reborn::player
 {
 
-// The modern picture's settings on these phones until the player's own (User\reborn.ini) say otherwise: the least detail,
-// for the most pictures a second.
+// The modern picture's settings on these phones until the player's own (User\reborn.ini) say otherwise: the least
+// detail, for the most pictures a second.
 data::ProgramSettings phoneSettings();
 
 // The window's clock (PlayerBridge.h) as the renderer takes one: the two types are not the same everywhere.
@@ -94,7 +94,7 @@ public:
 
     // ---- the window's thread, its context current
 
-    // The latest frame into the framebuffer bound, kScreenWidth x kScreenHeight pixels; what draws is made at the
+    // The latest frame into the framebuffer bound, kScreenWidth x screenHeight() pixels; what draws is made at the
     // first one. `last`: what was measured of the picture before. False: it cannot be drawn (error()).
     bool draw(unsigned long long (*microseconds)(), unsigned depthBits, unsigned stencilBits, const FlightShown& last);
     // What draws given back, before the flight's memory goes.

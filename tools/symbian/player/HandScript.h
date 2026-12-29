@@ -66,7 +66,7 @@ private:
         uint32_t code = 0;
         uint32_t modifiers = 0;
         std::string_view name;
-        uint8_t done = 0; // 0: not begun
+        uint8_t done = 0;  // 0: not begun
         uint32_t last = 0; // the latest move's time
     };
 

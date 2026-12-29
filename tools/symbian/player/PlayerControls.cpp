@@ -41,12 +41,13 @@ bool startsInAir(std::span<const uint8_t> file)
     return true;
 }
 
-void PlayerControls::start(bool inAir, bool flies)
+void PlayerControls::start(bool inAir, bool flies, int height)
 {
     flies_ = flies;
+    height_ = height;
     scene::TouchArea area;
     area.width = TouchLayer::kWidth;
-    area.height = TouchLayer::kHeight;
+    area.height = height;
     area.pocket = true;
     controls_.setArea(area);
     controls_.stick().startThrottle(inAir);
@@ -79,7 +80,7 @@ void PlayerControls::moveFinger(uint64_t finger, double x, double y)
     // Only the cameras round an object: the map's and the clock's fingers do nothing.
     if (turns_ && gesture.drag)
     {
-        look_.drag(gesture.dx / TouchLayer::kHeight, gesture.dy / TouchLayer::kHeight);
+        look_.drag(gesture.dx / height_, gesture.dy / height_);
     }
     if (turns_ && gesture.pinch)
     {
@@ -150,7 +151,7 @@ void PlayerControls::take(const Input& input)
     const bool known = input.finger >= 0 && static_cast<size_t>(input.finger) < down_.size();
     const uint64_t id = static_cast<uint64_t>(input.finger);
     const double x = input.x;
-    const double y = input.y;
+    const double y = input.y - (screenHeight() - height_) / 2; // a lower picture lies in the screen's middle
     switch (input.kind)
     {
     case Input::Kind::FingerDown:
@@ -280,8 +281,8 @@ void PlayerControls::frame(sim::FlightRun& run, scene::ViewKind view, bool place
     for (size_t i = 0; i < count; ++i)
     {
         const uint16_t place = given[i].place;
-        const bool view = (place >= sim::kKeyF1 && place <= sim::kKeyF10) || place == sim::kKeyF11;
-        viewChosen = viewChosen || (given[i].pressed && view);
+        const bool ofView = (place >= sim::kKeyF1 && place <= sim::kKeyF10) || place == sim::kKeyF11;
+        viewChosen = viewChosen || (given[i].pressed && ofView);
     }
     heldUs_ += uint64_t{ms} * 1000;
     std::array<scene::CameraKeysHeld::Again, scene::CameraKeysHeld::kKeys> again{};
