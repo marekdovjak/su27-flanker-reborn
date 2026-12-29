@@ -1178,7 +1178,8 @@ void AppendToLog(const TDesC8& line)
 
 // The window's loop until the end: the window server's events, the flight's pictures, the flight thread's end. Each
 // request is waited for once its signal is taken (User::WaitForRequest takes a signal even of a request completed
-// before): `armed` says which are outstanding.
+// before): `armed` says which are outstanding. The events before the pictures: a flight that draws all it can has the
+// next one ready as soon as one is shown, and a finger would wait for ever.
 const char* Loop(Shared& shared, Window& window, RThread& thread, TRequestStatus& threadStatus)
 {
     AppWindow& app = window.App();
@@ -1199,11 +1200,6 @@ const char* Loop(Shared& shared, Window& window, RThread& thread, TRequestStatus
         {
             threadArmed = EFalse;
             ending = "the flight's thread ended";
-        }
-        else if (pictureArmed && pictureStatus != KRequestPending)
-        {
-            window.Draw();
-            AskForPicture(shared, pictureStatus);
         }
         else if (eventArmed && eventStatus != KRequestPending)
         {
@@ -1322,6 +1318,11 @@ const char* Loop(Shared& shared, Window& window, RThread& thread, TRequestStatus
             default:
                 break;
             }
+        }
+        else if (pictureArmed && pictureStatus != KRequestPending)
+        {
+            window.Draw();
+            AskForPicture(shared, pictureStatus);
         }
     }
     // The flight stops; its thread is waited for (at most 5 s, then ended).

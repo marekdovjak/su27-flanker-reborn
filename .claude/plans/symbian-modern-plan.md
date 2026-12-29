@@ -185,4 +185,5 @@ the X7: 62 and 76 ms before, 21.2 and 20.9 after step 7, 17.6 and 18.2 after ste
   mirror in turn, the radar screen's camera every second step, the small overlay, the ground in cells (some pixels a shade apart,
   nothing saved on a PC). Since the PC is slower with it: the objects
   gathered (`setGathering`: up to 0.8 ms more of the CPU, the GPU the same). Not measured on the iPad, the iPhone and Android.
-- The menu's live scene (some 125 ms a picture on both) sends its shapes and corners the old way (`UiPainter`).
+- The menu's live scene: 82 ms a picture on both, 125 before step 7, where the simulation it shows makes one in 62.5. The page's
+  shapes sent through standing buffers (`StreamBuffer` in `UiPainter`) changed nothing; what holds it is not measured.

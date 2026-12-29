@@ -1627,8 +1627,8 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
   one program for every kind of ground (`player.md` "What the E7's and the X7's driver wants"; the trials:
   `symbian-modern-plan.md`).
 
-  The menu's live scene there: 45 pictures in 5.5 to 5.9 s once all is made, 23 ms of orders each, the longest 30; the
-  first 80, while it is made, 10.4 s, the longest 397 ms. Six flights one after another on the E7, five on the X7.
+  The menu's live scene there: 45 pictures in 3.7 s once all is made, 82 ms from one to the next, 20 ms of orders each, the
+  longest 21; the first 80, while it is made, 8.4 to 9.1 s, the longest 380 ms. Six flights one after another on the E7, five on the X7.
 
   **On the same phone locked** (45 to 50 s of each) the display holds every second picture back for some 500 ms, so a trial
   build drew each picture into a texture and did not show it: what the program and the chip can do without the display:

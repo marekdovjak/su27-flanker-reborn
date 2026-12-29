@@ -228,7 +228,9 @@ point).
   `render/classic`'s `FlightPictures`, which in classic flat draws every picture and else only makes what is to be drawn. It
   puts each picture (8-bit, its palette, its step; in the modern look only the request for one, "The modern look") into the
   shared slot under a mutex, completing the main thread's request. The main thread owns the
-  window and waits for the window server's events, the next picture and the flight thread's end at once; a picture
+  window and waits for the window server's events, the next picture and the flight thread's end at once; of an event and a
+  picture that are both there the event is taken first (with the modern look's pictures one after another the next is
+  always ready, and a finger or a key would never be taken: EKA2L1's flown mission showed it); a picture
   is drawn from the slot as soon as it comes, the latest one only. The main thread runs a little above the flight's
   (`EPriorityMore`): its work is short, and a picture ready is shown at once. Its stack is 192 KB: what draws there
   (`render/ui`, the letters of `ui`, `render/modern`) keeps no large array on it (the emulator does not notice an
@@ -447,8 +449,8 @@ all, the gun's rounds are whole at the end or the aircraft was lost. EKA2L1 0.1.
 moves (a finger let go at another place went there) and no keys: two fingers and the keyboard are checked by the unit
 tests and on the phones.
 
-**Verified** 2026-12-29 in EKA2L1: the flown mission's values the PC's at every step (the modern look's 979 steps, 810179
-values with B, 960 and 760800 with A; classic flat's 1015, 868115 with B), about 32 pictures a second. The finger goes by
+**Verified** 2026-12-29 in EKA2L1: the flown mission's values the PC's at every step (the modern look's 1005 steps, 707157
+values with B, 946 and 813650 with A; classic flat's 1015, 868115 with B), about 60 pictures a second in the modern look, 32 in classic flat. The finger goes by
 the clock: with a build beside it the emulator falls behind and the aircraft may be lost, or a press of `run-menu.sh`
 miss its page; then once more with nothing beside it.
 
