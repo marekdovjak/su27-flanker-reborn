@@ -1646,7 +1646,8 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
   it on; `AIR1.TRK`, 25 s of it, lit and unlocked, 2026-12-29), pictures a second by 5 s: 31.6 to 32.7 on the 701, 30.5 to
   32.7 on the 808, 30.9 to 32.4 on the N8, 28.1 to 32.5 on the E7, 27.6 to 32.7 on the E6, 24.9 to 32.3 on the X7; 16 steps
   on each. The 701 is as quick as the 808. The E6 on its whole display (640 x 480, the third more pixels; both tables above
-  are with 640 x 360 in its middle): `T_FTOFF.MIS` with the touch controls 31.1 to 32.1, by keys 28.5 to 32.3.
+  are with 640 x 360 in its middle): `T_FTOFF.MIS` with the touch controls 31.1 to 32.1, by keys 28.5 to 32.3. The 701 in the
+  same mission 30.4 to 32.1, in `PINPOINT.TRK` by night 31.5 to 31.8.
 
   **With the sound** (B's build, 2026-12-29, `AIR1.TRK`, 20 s): the flight's thread's work a picture on the E7 12.9 to 13.5 ms
   without it, 15.4 to 16.3 in the modern style, 14.3 to 15.1 in the original's; the pictures a second the same, 30.6 to 32.3

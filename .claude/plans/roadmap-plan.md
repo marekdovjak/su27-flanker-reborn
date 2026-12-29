@@ -105,12 +105,12 @@ then the last line's.
   and by fingers (`player.md` "Flying"), checked on the desktop, in EKA2L1 and by a flight by fingers on the E7. Made
   fast 2026-12-28 (the processor's own instructions, the drawing's loops, the picture shown by the graphics chip): 32
   pictures a second on the E7 and the 808, 7 and 13 before (`verification.md` "Performance").
-  Not tried: the E7's keyboard, the gun on the phone, a flight by hand on the 808 and the X7.
+  Not tried: the E7's keyboard by hand, the gun on the phone.
   - **Next, in a session of its own (Marek, 2026-12-28)**: `symbian-menu-plan.md`: first the game's menu on the phones,
     then the picture drawn at their own 480 x 360 at once.
   - **The flight in the modern look by the graphics chip** (Marek, 2026-12-28): built and the player's default
-    (2026-12-29), drawn on the 808 at 31 to 32 pictures a second on its lit screen, on the E7 and the X7 at 12 to 16; their
-    speed and a flight by fingers are left (`symbian-modern-plan.md`).
+    (2026-12-29), at the original's pace on six phones (E7, X7, 808, N8, E6, 701), with the sound, the phones' keyboards and
+    volume keys (`symbian-modern-plan.md`); the keyboards tried by hand are left.
 - **M9: the start menu and the mission editor**: its own plan `m9-editor-plan.md`. Marek, 2026-12-25: what comes up when
   the game starts and where a flight is started from, on every device, and a flight ends there; then a whole mission
   editor, on Windows, the Mac and the iPad only, made for fingers too. In the original both are one window (`SU27.EXE`).

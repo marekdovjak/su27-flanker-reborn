@@ -461,8 +461,8 @@ corners alone, waited for, then the whole. The last line so names the program th
 attributes. The menu's scene and every flight add their own lines at the file's end; without the file nothing is written and nothing
 drawn twice.
 **Verified** 2026-12-29 in EKA2L1 with both builds: the flight's 17 programs named, 10 drawn in a mission from the runway
-by day, 11 in a recording by night. **Verified** the same day on the N8, the E6 and the 701 (a recording by day; on the first
-two one by night, a mission from the runway and the outside view too), no stop. **Verified** the same day on the 808 (B): recordings by day and by night, an attack on
+by day, 11 in a recording by night. **Verified** the same day on the N8, the E6 and the 701 (a recording by day, one by night, a
+mission from the runway and the outside view), no stop. **Verified** the same day on the 808 (B): recordings by day and by night, an attack on
 the ground with smoke and fire, a mission from the runway with the mirrors and with the touch controls: every kind of
 program of the flight linked and drawn to its end, no stop; and on the E7 and the X7: a recording by day, one by night,
 a mission from the runway, no stop.
@@ -515,15 +515,21 @@ values with B, 946 and 813650 with A; classic flat's 1015, 868115 with B), about
 the clock: with a build beside it the emulator falls behind and the aircraft may be lost, or a press of `run-menu.sh`
 miss its page; then once more with nothing beside it.
 
-**On the N8, the E6 and the E7** (B, 2026-12-29), by a script's hand ("A script's hand"), lit: recordings by day and by night, a
+**On the N8, the E6, the E7 and the 701** (B, 2026-12-29), by a script's hand ("A script's hand"), lit: recordings by day and by night, a
 mission from the runway with the touch controls (the throttle, the stick), the outside view turned by one finger and brought
-nearer by two; looked at in pictures of the screens, the outside view the PC's of the same step.
+nearer by two, and the menu with each page of the settings; looked at in pictures of the screens, the outside view the PC's of the same step.
 
 **By keys alone on the E7 and the E6** (B, 2026-12-29), a script's: the first page left by the arrows and Enter into a flight, the
-aircraft pulled up by the arrows; a take-off with the throttle by R, the stick by the arrows, G and F, the views by U, F1 and
+aircraft pulled up by the arrows; the list of missions by the arrows and Page Down, Tab out of it and back, Enter to a
+mission's page; a take-off with the throttle by R, the stick by the arrows, G and F, the views by U, F1 and
 F2, turned by Shift with an arrow and by the numpad's keys, the map by Y; the controls hidden but for the menu's button. What
 a script cannot say is which codes the phones' own keys and a connected keyboard send: the log has the first twenty
 (`player.key_down=`, `player.key=`) of a hand on them.
+
+**The sound** (B, 2026-12-29): on the six phones both styles played with no error of the system's stream
+(`verification.md` "Performance"), heard by Marek; the volume keys pressed by a person on the 701 changed the volume in the
+flight. In EKA2L1 under WSL there is no sound device: the stream opens and takes nothing, so `run-flight.sh` asks only that it
+opened.
 
 **The modern look on the 808** (B, 2026-12-29): on its lit screen the menu with its live background, recordings by day and by
 night, a mission from the runway with the touch controls, the outside view and the head turned to the mirrors by a
