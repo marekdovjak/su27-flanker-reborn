@@ -73,6 +73,19 @@ void SettingsPages::changed(std::string_view name)
 
 Box SettingsPages::row(ui::Ui& ui, std::string_view name, std::string_view note, float wide)
 {
+    if (large_)
+    {
+        // The name beside its control, the note under both.
+        const float x = panel_.x + 16.0f;
+        const float usual = panel_.w * 0.58f;
+        const Box control{panel_.right() - 14.0f - (wide > 0.0f ? 120.0f : usual), y_, wide > 0.0f ? 120.0f : usual,
+                          48.0f};
+        ui.label(x, y_ + 31.0f, name, 17.0f, Weight::Strong, 1.0f, Align::Left, control.x - x - 12.0f);
+        ui.label(x, y_ + 67.0f, note, 13.0f, Weight::Regular, 0.75f, Align::Left, panel_.w - 30.0f);
+        ui.line(x, y_ + 81.0f, panel_.right() - 14.0f);
+        y_ += 91.0f;
+        return control;
+    }
     if (phone_)
     {
         const float x = panel_.x + 16.0f;
@@ -97,6 +110,21 @@ Box SettingsPages::row(ui::Ui& ui, std::string_view name, std::string_view note,
 
 Box SettingsPages::closeRow(ui::Ui& ui, std::string_view name, std::string_view note, float wide)
 {
+    if (large_)
+    {
+        // Two columns of three: a control under its name, a switch beside it.
+        constexpr float kGap = 24.0f;
+        const float width = (panel_.w - 32.0f - kGap) / 2.0f;
+        const float height = (panel_.h - 12.0f) / 3.0f;
+        const float x = panel_.x + 16.0f + (width + kGap) * static_cast<float>(rows_ / 3);
+        const float y = panel_.y + 6.0f + height * static_cast<float>(rows_ % 3);
+        const bool isSwitch = wide > 0.0f;
+        const float widest = isSwitch ? width - 70.0f : width; // the switch is drawn at its box's right end
+        ++rows_;
+        ui.label(x, y + 20.0f, name, 17.0f, Weight::Strong, 1.0f, Align::Left, widest);
+        ui.label(x, y + 43.0f, note, 13.0f, Weight::Regular, 0.75f, Align::Left, widest);
+        return isSwitch ? Box{x + width - 120.0f, y + 4.0f, 120.0f, 48.0f} : Box{x, y + 54.0f, width, 44.0f};
+    }
     if (phone_)
     {
         // Two columns of three controls, each under its name, and a switch beside its name below each.
@@ -151,6 +179,7 @@ void SettingsPages::number(ui::Ui& ui, std::string_view name, std::string_view t
 bool SettingsPages::build(ui::Ui& ui, const SettingsFacts& facts, std::string_view folder, bool phone)
 {
     phone_ = phone;
+    large_ = phone && ui.largeLetters();
     if (takenCount_ != 0)
     {
         changedCount_ = 0;
@@ -158,7 +187,7 @@ bool SettingsPages::build(ui::Ui& ui, const SettingsFacts& facts, std::string_vi
     }
     const float top = phone_ ? 68.0f : 92.0f;
     const float edge = phone_ ? 12.0f : 24.0f;
-    const Box tabs = phone_ ? Box{edge, top, 130.0f, 52.0f} : Box{edge, top, 220.0f, 58.0f};
+    const Box tabs = phone_ ? Box{edge, top, large_ ? 150.0f : 130.0f, 52.0f} : Box{edge, top, 220.0f, 58.0f};
     constexpr std::array<std::string_view, 5> kTabs{"PICTURE", "GRAPHICS", "SOUND", "CONTROLS", "GAME"};
     constexpr std::array<std::string_view, 5> kTabNames{"tab-picture", "tab-graphics", "tab-sound", "tab-controls",
                                                         "tab-game"};
@@ -208,9 +237,10 @@ bool SettingsPages::build(ui::Ui& ui, const SettingsFacts& facts, std::string_vi
     // On a phone in the row of the page's name: the panel is the rows' alone.
     ButtonLook look;
     look.size = 15.0f;
-    const Box button = phone_ ? Box{panel_.right() - 220.0f, 10.0f, 220.0f, 48.0f}
+    const float wide = large_ ? 130.0f : 220.0f;
+    const Box button = phone_ ? Box{panel_.right() - wide, 10.0f, wide, 48.0f}
                               : Box{panel_.x + 28.0f, panel_.bottom() - 74.0f, 260.0f, 52.0f};
-    if (ui.button("defaults", button, "BACK TO THE DEFAULTS", look))
+    if (ui.button("defaults", button, large_ ? "DEFAULTS" : "BACK TO THE DEFAULTS", look))
     {
         defaults(facts);
     }
@@ -366,14 +396,17 @@ void SettingsPages::graphics(ui::Ui& ui, const SettingsFacts& facts)
     // Times the original's. What each costs: verification.md "Performance".
     constexpr std::array<uint32_t, 4> kGround{1, 4, 16, 64};
     constexpr std::array<std::string_view, 4> kGroundTexts{"1\u00D7", "4\u00D7", "16\u00D7", "64\u00D7"};
-    number(ui, "ground-distance", "Reach of the ground", "how far it is seen; costs nearly nothing", kGround,
-           kGroundTexts, settings_.groundDistance);
+    const auto either = [this](std::string_view note, std::string_view shorter) { return large_ ? shorter : note; };
+    number(ui, "ground-distance", "Reach of the ground",
+           either("how far it is seen; costs nearly nothing", "how far it is seen"), kGround, kGroundTexts,
+           settings_.groundDistance);
     constexpr std::array<uint32_t, 5> kTimes{1, 2, 4, 8, 16};
     constexpr std::array<std::string_view, 5> kTimesTexts{"1\u00D7", "2\u00D7", "4\u00D7", "8\u00D7", "16\u00D7"};
-    number(ui, "object-distance", "Reach of the objects", "houses, trees, units; farther: slower", kTimes, kTimesTexts,
+    number(ui, "object-distance", "Reach of the objects",
+           either("houses, trees, units; farther: slower", "farther: slower"), kTimes, kTimesTexts,
            settings_.objectDistance);
-    number(ui, "detail", "Detail of the models", "finer shapes; slower with a far reach", kTimes, kTimesTexts,
-           settings_.detail);
+    number(ui, "detail", "Detail of the models", either("finer shapes; slower with a far reach", "finer: slower"),
+           kTimes, kTimesTexts, settings_.detail);
     constexpr std::array<uint32_t, 5> kSamples{0, 2, 4, 8, 16};
     constexpr std::array<std::string_view, 5> kEdges{"OFF", "2\u00D7", "4\u00D7", "8\u00D7", "16\u00D7"};
     if (!facts.smallChip)
@@ -382,7 +415,8 @@ void SettingsPages::graphics(ui::Ui& ui, const SettingsFacts& facts)
                settings_.antialiasing);
     }
     constexpr float kLeastScale = static_cast<float>(data::ProgramSettings::kLeastRenderScale);
-    const Box scale = closeRow(ui, "World's sharpness", "less: faster; the cockpit stays sharp");
+    const Box scale =
+        closeRow(ui, "World's sharpness", either("less: faster; the cockpit stays sharp", "less: faster"));
     float share = (static_cast<float>(settings_.renderScale) - kLeastScale) / (100.0f - kLeastScale);
     if (ui.slider("render-scale", {scale.x + 14.0f, scale.y, scale.w - 130.0f, scale.h}, share, 5.0f / 75.0f))
     {
@@ -392,12 +426,15 @@ void SettingsPages::graphics(ui::Ui& ui, const SettingsFacts& facts)
     Words<8> percent;
     percent.number(settings_.renderScale).add(" %");
     ui.label(scale.right(), scale.y + 32.0f, percent.text(), 15.0f, Weight::Strong, 1.0f, Align::Right);
-    if (ui.toggle("night-lights", closeRow(ui, "Night lights", "small round lamps, and stars; cost little", 160.0f),
+    if (ui.toggle("night-lights",
+                  closeRow(ui, "Night lights", either("small round lamps, and stars; cost little", "lamps and stars"),
+                           160.0f),
                   settings_.nightLights))
     {
         changed("night-lights");
     }
-    if (ui.toggle("detail-fade", closeRow(ui, "Soft detail", "what comes nearer appears softly", 160.0f),
+    if (ui.toggle("detail-fade",
+                  closeRow(ui, "Soft detail", either("what comes nearer appears softly", "it appears softly"), 160.0f),
                   settings_.detailFade))
     {
         changed("detail-fade");

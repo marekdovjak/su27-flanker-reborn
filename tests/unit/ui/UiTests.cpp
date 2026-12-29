@@ -247,6 +247,41 @@ TEST_CASE("ui: one of several, a switch, a slider, a number")
     CHECK_FALSE(page.ui->moving());
 }
 
+TEST_CASE("ui: larger letters in the same boxes: the small ones grow the most, a choice's parts as wide as their words")
+{
+    size_t chosen = 1;
+    constexpr std::array<std::string_view, 3> kTexts{"OFF", "AS IN THE GAME", "ON"};
+    float wide = 0.0f;
+    Page page(
+        [&](Ui& ui)
+        {
+            wide = ui.label(100, 60, "Volume", 13.0f);
+            ui.choice("mirrors", {100, 100, 300, 48}, kTexts, chosen, 13.0f);
+        });
+    page.send({});
+    CHECK(page.ui->letters(17.0f) == 17.0f);
+    CHECK(page.ui->lines(17.0f, 26.0f) == 26.0f);
+    const float usual = wide;
+    page.press(210, 120); // a third each
+    CHECK(chosen == 1);
+    page.press(190, 120);
+    CHECK(chosen == 0);
+
+    page.ui->setLargeLetters(true);
+    page.send({});
+    CHECK(wide > usual * 1.5f);
+    CHECK(page.ui->letters(13.0f) / 13.0f > page.ui->letters(26.0f) / 26.0f);
+    CHECK(page.ui->letters(26.0f) > 26.0f);
+    CHECK(page.ui->lines(17.0f, 26.0f) > 26.0f);
+    CHECK(page.ui->lines(17.0f, 60.0f) == 60.0f);
+    page.press(190, 120); // the long words have more than a third of the box
+    CHECK(chosen == 1);
+    page.press(120, 120);
+    CHECK(chosen == 0);
+    page.press(390, 120);
+    CHECK(chosen == 2);
+}
+
 TEST_CASE("ui: a number held down goes on faster and faster")
 {
     int number = 0;

@@ -76,6 +76,18 @@ Box Ui::window() const
     return {-left_ / unit_, -top_ / unit_, area_.width / unit_, area_.height / unit_};
 }
 
+float Ui::letters(float size) const
+{
+    return large_ ? 14.0f + 0.66f * size : size;
+}
+
+float Ui::lines(float size, float high) const
+{
+    // Closer than the letters have grown: a small display has few lines.
+    const float needs = letters(size) * 1.25f;
+    return large_ && needs > high ? needs : high;
+}
+
 void Ui::toPixels(float x, float y, float& px, float& py) const
 {
     px = left_ + x * unit_;
@@ -240,6 +252,14 @@ void Ui::say(std::string_view text)
 float Ui::label(float x, float y, std::string_view text, float size, Weight weight, float opacity, Align align,
                 float widest)
 {
+    // Larger letters keep the line's middle.
+    const float drawn = letters(size);
+    return write(x, y + (drawn - size) * 0.35f, text, drawn, weight, opacity, align, widest);
+}
+
+float Ui::write(float x, float y, std::string_view text, float size, Weight weight, float opacity, Align align,
+                float widest)
+{
     say(text);
     return canvas_.text(x, y, text, size, kLight.with(opacity), weight, align, widest);
 }
@@ -300,15 +320,16 @@ bool Ui::button(std::string_view name, const Box& box, std::string_view text, co
     const float widest = box.w - (bare ? 0.0f : look.align == Align::Middle ? 16.0f : 36.0f);
     const Weight weight = look.kind == ButtonKind::Bare ? Weight::Regular : Weight::Strong;
     const float middle = box.y + box.h / 2.0f;
+    const float size = letters(look.size);
     if (look.sub.empty())
     {
-        label(x, middle + look.size * 0.35f, text, look.size, weight, opacity, look.align, widest);
+        write(x, middle + size * 0.35f, text, size, weight, opacity, look.align, widest);
     }
     else
     {
-        label(x, middle - 4.0f, text, look.size, Weight::Strong, opacity, look.align, widest);
-        label(x, middle + look.size * 0.95f, look.sub, most(13.0f, look.size * 0.62f), Weight::Regular, 0.8f * opacity,
-              look.align, widest);
+        write(x, middle - 4.0f, text, size, Weight::Strong, opacity, look.align, widest);
+        write(x, middle + size * 0.95f, look.sub, letters(most(13.0f, look.size * 0.62f)), Weight::Regular,
+              0.8f * opacity, look.align, widest);
     }
     ring(id, box, 10.0f);
     return done;
@@ -320,7 +341,29 @@ bool Ui::choice(std::string_view name, const Box& box, std::span<const std::stri
     const Id id = idOf(name);
     const bool usable = add(id, box, true);
     const size_t before = chosen;
+    size = letters(size);
+    // Where each part begins, and the last one's end: all as wide as one another, with larger letters as their words
+    // are.
     const float each = box.w / static_cast<float>(texts.size());
+    std::array<float, 9> begins{};
+    const bool own = large_ && texts.size() < begins.size();
+    if (own)
+    {
+        float words = 0.0f;
+        for (size_t i = 0; i < texts.size(); ++i)
+        {
+            begins[i] = words;
+            words += textWidth(texts[i], size, Weight::Strong);
+        }
+        const float spare = (box.w - words) / static_cast<float>(texts.size());
+        for (size_t i = 0; i < texts.size(); ++i)
+        {
+            begins[i] += spare * static_cast<float>(i);
+        }
+        begins[texts.size()] = box.w;
+    }
+    const auto begin = [&](size_t i) { return own ? begins[i] : static_cast<float>(i) * each; };
+    const auto wide = [&](size_t i) { return own ? begins[i + 1] - begins[i] : each; };
     if (usable && !used_ && focus_ == id && input_.kind == Input::Kind::Go)
     {
         if (input_.direction == Direction::Left && chosen > 0 && chosen < texts.size())
@@ -343,14 +386,17 @@ bool Ui::choice(std::string_view name, const Box& box, std::span<const std::stri
         }
         else
         {
-            const size_t at = static_cast<size_t>(within((input_.x - box.x) / each, 0.0f, 1000.0f));
-            chosen = at < texts.size() ? at : texts.size() - 1;
+            chosen = 0;
+            while (chosen + 1 < texts.size() && input_.x - box.x >= begin(chosen + 1))
+            {
+                ++chosen;
+            }
         }
     }
     canvas_.box(box, kWell.with(0.8f), 9.0f, kLight.with(0.28f), kLine);
     for (size_t i = 0; i < texts.size(); ++i)
     {
-        const Box part{box.x + static_cast<float>(i) * each + 3.0f, box.y + 3.0f, each - 6.0f, box.h - 6.0f};
+        const Box part{box.x + begin(i) + 3.0f, box.y + 3.0f, wide(i) - 6.0f, box.h - 6.0f};
         const bool on = i == chosen;
         if (on)
         {
@@ -360,7 +406,7 @@ bool Ui::choice(std::string_view name, const Box& box, std::span<const std::stri
         {
             canvas_.box(part, kLight.with(0.07f), 7.0f);
         }
-        label(part.x + part.w / 2.0f, box.y + box.h / 2.0f + size * 0.35f, texts[i], size,
+        write(part.x + part.w / 2.0f, box.y + box.h / 2.0f + size * 0.35f, texts[i], size,
               on ? Weight::Strong : Weight::Regular, on ? 1.0f : 0.8f, Align::Middle, part.w - 4.0f);
     }
     ring(id, box, 9.0f);
@@ -415,10 +461,16 @@ bool Ui::slider(std::string_view name, const Box& box, float& value, float step)
     return value != before;
 }
 
+float Ui::endWide(const Box& box) const
+{
+    return large_ && box.h > kFinger ? kFinger : box.h;
+}
+
 int32_t Ui::ends(Id id, const Box& box, bool usable, uint64_t each)
 {
-    const Box minus{box.x, box.y, box.h, box.h};
-    const Box plus{box.right() - box.h, box.y, box.h, box.h};
+    const float end = endWide(box);
+    const Box minus{box.x, box.y, end, box.h};
+    const Box plus{box.right() - end, box.y, end, box.h};
     int32_t by = 0;
     if (usable)
     {
@@ -448,9 +500,9 @@ int32_t Ui::ends(Id id, const Box& box, bool usable, uint64_t each)
         }
     }
     canvas_.box(box, kWell.with(0.8f), 9.0f, kLight.with(0.28f), kLine);
-    for (const Box& end : {minus, plus})
+    for (const Box& side : {minus, plus})
     {
-        canvas_.box(end, colour(held_ == id && over(end) ? 0x1C2826 : 0x2A3936), 9.0f, kLight.with(0.28f), kLine);
+        canvas_.box(side, colour(held_ == id && over(side) ? 0x1C2826 : 0x2A3936), 9.0f, kLight.with(0.28f), kLine);
     }
     const float middle = box.y + box.h / 2.0f;
     canvas_.text(minus.x + minus.w / 2.0f, middle + 8.0f, "\u2212", 24.0f, kLight, Weight::Regular, Align::Middle);
@@ -463,8 +515,9 @@ int32_t Ui::stepper(std::string_view name, const Box& box, std::string_view text
 {
     const Id id = idOf(name);
     const int32_t by = ends(id, box, add(id, box, true), 0);
-    label(box.x + box.w / 2.0f, box.y + box.h / 2.0f + size * 0.35f, text, size, Weight::Strong, 1.0f, Align::Middle,
-          box.w - 2.0f * box.h - 8.0f);
+    size = letters(size);
+    write(box.x + box.w / 2.0f, box.y + box.h / 2.0f + size * 0.35f, text, size, Weight::Strong, 1.0f, Align::Middle,
+          box.w - 2.0f * endWide(box) - (large_ ? 4.0f : 8.0f));
     return by;
 }
 
@@ -580,6 +633,7 @@ Ui::ClockResult Ui::clock(std::string_view name, const Box& box, int32_t now, bo
         }
     }
 
+    size = letters(size);
     const float two = textWidth("00", size, Weight::Strong);
     const float colon = textWidth(":", size, Weight::Strong) + 2.0f;
     const float middle = box.y + box.h / 2.0f;
@@ -631,6 +685,7 @@ bool Ui::field(std::string_view name, const Box& box, std::span<char> text, size
     constexpr float kIn = 20.0f;
     const float seen = box.w - 2.0f * kIn;
     const bool was = typedInto_ == id;
+    size = letters(size);
     EditedText edited{text, length, caret_, anchor_};
     const auto words = [&] { return edited.words(); };
     if (usable)
@@ -716,7 +771,7 @@ bool Ui::field(std::string_view name, const Box& box, std::span<char> text, size
     const Box before = canvas_.clip({box.x + kIn - 4.0f, box.y, seen + 8.0f, box.h});
     if (length == 0)
     {
-        label(box.x + kIn, line, empty, size, Weight::Regular, 0.6f);
+        write(box.x + kIn, line, empty, size, Weight::Regular, 0.6f);
     }
     if (focus_ == id && enabled_)
     {
@@ -730,7 +785,7 @@ bool Ui::field(std::string_view name, const Box& box, std::span<char> text, size
             const float b = textWidth(words().substr(0, edited.high()), size);
             canvas_.box({x + a, line - size, b - a, size * 1.3f}, kGreen.with(0.8f), 2.0f);
         }
-        label(x, line, words(), size);
+        write(x, line, words(), size);
         canvas_.box({x + at - 0.75f, line - size, 1.5f, size * 1.3f}, kLight);
         typing_ = true;
         typingLines_ = false;
@@ -740,7 +795,7 @@ bool Ui::field(std::string_view name, const Box& box, std::span<char> text, size
     }
     else if (length != 0)
     {
-        label(box.x + kIn, line, words(), size, Weight::Regular, 1.0f, Align::Left, seen);
+        write(box.x + kIn, line, words(), size, Weight::Regular, 1.0f, Align::Left, seen);
     }
     canvas_.unclip(before);
     return edited.changed;
@@ -1096,6 +1151,8 @@ void Ui::longText(std::string_view name, const Box& box, std::string_view text, 
                   float opacity)
 {
     const float wide = box.w - 18.0f;
+    lineHeight = lines(size, lineHeight);
+    size = letters(size);
     float content = 0.0f;
     for (size_t at = 0; at < text.size();)
     {

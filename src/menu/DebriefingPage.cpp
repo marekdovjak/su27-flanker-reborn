@@ -20,9 +20,23 @@ constexpr float kEdge = 20.0f; // a panel's inside
 constexpr float kGap = 16.0f;
 constexpr float kHead = 44.0f; // the columns' names over a list
 constexpr float kFoot = 8.0f;
-constexpr float kWeaponRow = 48.0f;
-constexpr float kLossRow = 32.0f;
-constexpr float kLineRow = 50.0f;
+// The rows' heights and what goes with them, by the letters (Ui::largeLetters).
+struct Rows
+{
+    float weapon = 48.0f;
+    float loss = 32.0f;
+    float line = 50.0f;
+    float first = 0.0f; // two texts in a row: this much farther from its middle
+    float side = 76.0f; // a column's width: the side, the time
+    float time = 76.0f;
+    float number = 84.0f; // of a loss
+    float fired = 66.0f;
+};
+
+Rows rowsOf(const ui::Ui& ui)
+{
+    return ui.largeLetters() ? Rows{58.0f, 38.0f, 58.0f, 2.0f, 100.0f, 108.0f, 124.0f, 84.0f} : Rows{};
+}
 constexpr size_t kNone = static_cast<size_t>(-1);
 constexpr std::string_view kDot = "  \u00B7  ";
 constexpr std::string_view kTimes = "\u00D7 ";
@@ -286,7 +300,7 @@ void DebriefingPage::build(ui::Ui& ui, const FlownFlight& flown, const Box& area
         }
         if (part_ == 0)
         {
-            const Box top{area.x, area.y, area.w, 78.0f};
+            const Box top{area.x, area.y, area.w, ui.largeLetters() ? 106.0f : 78.0f};
             result(ui, flown, top, true);
             weapons(ui, flown, {area.x, top.bottom() + 10.0f, area.w, area.bottom() - top.bottom() - 10.0f});
         }
@@ -310,8 +324,9 @@ void DebriefingPage::build(ui::Ui& ui, const FlownFlight& flown, const Box& area
     const auto needs = [](size_t count, float row)
     { return kHead + kFoot + row * static_cast<float>(count == 0 ? 1 : count); };
     const float room = high - kGap;
-    const float used = needs(flown.summary.weapons().size(), kWeaponRow);
-    const float lost = needs(lossRows(flown.summary, rows), kLossRow);
+    const Rows sizes = rowsOf(ui);
+    const float used = needs(flown.summary.weapons().size(), sizes.weapon);
+    const float lost = needs(lossRows(flown.summary, rows), sizes.loss);
     const float half = room / 2.0f;
     const float upper = used + lost <= room ? used : used < half ? used : lost < half ? room - lost : half;
     const Box own{area.x, y, wide, upper};
@@ -333,14 +348,24 @@ void DebriefingPage::result(ui::Ui& ui, const FlownFlight& flown, const Box& box
     const float right = box.right() - kEdge;
     // The mission and its time at the right; how it ended has the most room.
     const float half = box.w * (phone ? 0.42f : 0.36f);
+    Words<64> time;
+    time.add(clockTime(flown.notes.start).text()).add(" \u2013 ").add(clockTime(flown.notes.end).text());
+    time.add(kDot).add(duration((flown.notes.end - flown.notes.start) / 16).text());
+    if (ui.largeLetters())
+    {
+        // Not beside each other: how it ended and when, then a line each.
+        const float wide = box.w - 2.0f * kEdge;
+        const float title = ui.label(box.x + kEdge, first, ending.title, 26.0f, Weight::Bold, 1.0f, Align::Left, wide);
+        ui.label(right, first, time.text(), 16.0f, Weight::Regular, 0.85f, Align::Right, wide - title - 16.0f);
+        ui.label(box.x + kEdge, second + 1.0f, ending.about.text(), 16.0f, Weight::Regular, 0.85f, Align::Left, wide);
+        ui.label(box.x + kEdge, second + 29.0f, flown.title.text(), 16.0f, Weight::Strong, 1.0f, Align::Left, wide);
+        return;
+    }
     ui.label(box.x + kEdge, first, ending.title, phone ? 26.0f : 32.0f, Weight::Bold, 1.0f, Align::Left,
              box.w - half - 3.0f * kEdge);
     ui.label(box.x + kEdge, second, ending.about.text(), 16.0f, Weight::Regular, 0.85f, Align::Left,
              box.w - half - 3.0f * kEdge);
     ui.label(right, first, flown.title.text(), 18.0f, Weight::Strong, 1.0f, Align::Right, half);
-    Words<64> time;
-    time.add(clockTime(flown.notes.start).text()).add(" \u2013 ").add(clockTime(flown.notes.end).text());
-    time.add(kDot).add(duration((flown.notes.end - flown.notes.start) / 16).text());
     ui.label(right, second, time.text(), 16.0f, Weight::Regular, 0.85f, Align::Right, half);
 }
 
@@ -350,7 +375,9 @@ void DebriefingPage::weapons(ui::Ui& ui, const FlownFlight& flown, const Box& bo
     const std::span<const data::DebriefingWeapon> all = flown.summary.weapons();
     const float x = box.x + kEdge;
     const float hit = box.right() - kEdge;
-    const float fired = hit - 66.0f;
+    const Rows sizes = rowsOf(ui);
+    const float middle = sizes.weapon / 2.0f + 6.0f; // a line in a row's middle
+    const float fired = hit - sizes.fired;
     headline(ui, x, box, flown.watched ? "THE PILOT\u2019S WEAPONS" : "YOUR WEAPONS");
     const float base = box.y + kHead + 28.0f;
     if (all.empty())
@@ -362,25 +389,26 @@ void DebriefingPage::weapons(ui::Ui& ui, const FlownFlight& flown, const Box& bo
     headline(ui, hit, box, "HIT", Align::Right);
     size_t from = 0;
     size_t to = 0;
-    ui.beginList("weapons", {box.x + 6.0f, box.y + kHead, box.w - 10.0f, box.h - kHead - kFoot}, kWeaponRow, all.size(),
-                 weapon_, from, to);
+    ui.beginList("weapons", {box.x + 6.0f, box.y + kHead, box.w - 10.0f, box.h - kHead - kFoot}, sizes.weapon,
+                 all.size(), weapon_, from, to);
     for (size_t i = from; i < to; ++i)
     {
         const data::DebriefingWeapon& weapon = all[i];
         const Box row = ui.row(i);
         const float widest = fired - 60.0f - x;
         const bool some = weapon.destroyed.size != 0;
-        const float line = row.y + (some ? 21.0f : 30.0f);
+        const float line = row.y + middle - (some ? 9.0f + sizes.first : 0.0f);
         ui.label(x, line, weaponWords(flown, weapon.kind).text(), 17.0f, Weight::Strong, 1.0f, Align::Left, widest);
         if (some)
         {
             Words<220> gone;
             gone.add("Destroyed ").add(namesOf(flown, weapon.destroyed).text());
-            ui.label(x, row.y + 40.0f, gone.text(), 13.0f, Weight::Regular, 0.7f, Align::Left, fired - 60.0f - x);
+            ui.label(x, row.y + middle + 10.0f + sizes.first, gone.text(), 13.0f, Weight::Regular, 0.7f, Align::Left,
+                     fired - 60.0f - x);
         }
-        ui.label(fired, row.y + 30.0f, Words<12>().number(weapon.fired).text(), 17.0f, Weight::Regular, 1.0f,
+        ui.label(fired, row.y + middle, Words<12>().number(weapon.fired).text(), 17.0f, Weight::Regular, 1.0f,
                  Align::Right);
-        ui.label(hit, row.y + 30.0f, Words<12>().number(weapon.hit).text(), 17.0f, Weight::Strong, 1.0f, Align::Right);
+        ui.label(hit, row.y + middle, Words<12>().number(weapon.hit).text(), 17.0f, Weight::Strong, 1.0f, Align::Right);
         if (i + 1 < all.size())
         {
             ui.line(x, row.bottom() - 1.0f, hit);
@@ -396,7 +424,8 @@ void DebriefingPage::losses(ui::Ui& ui, const FlownFlight& flown, const Box& box
     const size_t count = lossRows(flown.summary, rows);
     const float x = box.x + kEdge;
     const float damaged = box.right() - kEdge;
-    const float destroyed = damaged - 84.0f;
+    const Rows sizes = rowsOf(ui);
+    const float destroyed = damaged - sizes.number;
     headline(ui, x, box, "LOSSES");
     if (count == 0)
     {
@@ -407,14 +436,14 @@ void DebriefingPage::losses(ui::Ui& ui, const FlownFlight& flown, const Box& box
     headline(ui, damaged, box, "DAMAGED", Align::Right);
     size_t from = 0;
     size_t to = 0;
-    ui.beginList("losses", {box.x + 6.0f, box.y + kHead, box.w - 10.0f, box.h - kHead - kFoot}, kLossRow, count, loss_,
-                 from, to);
-    const float what = x + 76.0f;
+    ui.beginList("losses", {box.x + 6.0f, box.y + kHead, box.w - 10.0f, box.h - kHead - kFoot}, sizes.loss, count,
+                 loss_, from, to);
+    const float what = x + sizes.side;
     for (size_t i = from; i < to; ++i)
     {
         const LossRow& one = rows[i];
         const Box row = ui.row(i);
-        const float base = row.y + 22.0f;
+        const float base = row.y + sizes.loss / 2.0f + 6.0f;
         if (one.first && i != 0)
         {
             ui.line(x, row.y, damaged);
@@ -422,7 +451,8 @@ void DebriefingPage::losses(ui::Ui& ui, const FlownFlight& flown, const Box& box
         if (one.first || i == from)
         {
             const std::string_view side = sideName(one.side);
-            ui.label(x, base, side.empty() ? "No side" : side, 16.0f, Weight::Strong, 1.0f, Align::Left, 70.0f);
+            ui.label(x, base, side.empty() ? "No side" : side, 16.0f, Weight::Strong, 1.0f, Align::Left,
+                     sizes.side - 6.0f);
         }
         ui.label(what, base, one.what, 16.0f, Weight::Regular, 0.9f, Align::Left, destroyed - 40.0f - what);
         Words<24> number;
@@ -448,8 +478,9 @@ void DebriefingPage::course(ui::Ui& ui, const FlownFlight& flown, const Box& box
     const float x = box.x + kEdge;
     const float right = box.right() - kEdge;
     // The columns share what the time leaves.
-    const float rest = right - x - 76.0f;
-    const float who = x + 76.0f;
+    const Rows sizes = rowsOf(ui);
+    const float rest = right - x - sizes.time;
+    const float who = x + sizes.time;
     const float with = who + rest * 0.27f;
     const float whom = with + rest * 0.21f;
     const float what = whom + rest * 0.31f;
@@ -465,8 +496,8 @@ void DebriefingPage::course(ui::Ui& ui, const FlownFlight& flown, const Box& box
     headline(ui, what, box, "RESULT");
     size_t from = 0;
     size_t to = 0;
-    ui.beginList("course", {box.x + 6.0f, box.y + kHead, box.w - 10.0f, box.h - kHead - kFoot}, kLineRow, lines.size(),
-                 line_, from, to);
+    ui.beginList("course", {box.x + 6.0f, box.y + kHead, box.w - 10.0f, box.h - kHead - kFoot}, sizes.line,
+                 lines.size(), line_, from, to);
     for (size_t i = from; i < to; ++i)
     {
         const DebriefingLine& line = lines[i];
@@ -481,10 +512,12 @@ void DebriefingPage::course(ui::Ui& ui, const FlownFlight& flown, const Box& box
         {
             const float widest = next - at - 10.0f;
             const bool two = !second.empty();
-            ui.label(at, row.y + (two ? 22.0f : 31.0f), first, 16.0f, weight, own ? 1.0f : 0.85f, Align::Left, widest);
+            const float middle = row.y + sizes.line / 2.0f + 6.0f;
+            ui.label(at, two ? middle - 9.0f - sizes.first : middle, first, 16.0f, weight, own ? 1.0f : 0.85f,
+                     Align::Left, widest);
             if (two)
             {
-                ui.label(at, row.y + 41.0f, second, 13.0f, Weight::Regular, 0.65f, Align::Left, widest);
+                ui.label(at, middle + 10.0f + sizes.first, second, 13.0f, Weight::Regular, 0.65f, Align::Left, widest);
             }
         };
         const Weight weight = own ? Weight::Strong : Weight::Regular;

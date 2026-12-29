@@ -87,6 +87,7 @@ private:
     Tab tab_ = Tab::Picture;
     ui::Box panel_;
     bool phone_ = false; // the rows closer
+    bool large_ = false; // larger letters (Ui::largeLetters): fewer words, more room for each
     float y_ = 0.0f;     // the next row's top
     size_t rows_ = 0;    // the closer ones so far (on a phone without the switches)
     size_t switches_ = 0;

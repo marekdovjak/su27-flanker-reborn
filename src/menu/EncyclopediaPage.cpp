@@ -60,13 +60,14 @@ float columns(ui::Ui& ui, std::string_view lines, float x, float y, float wide, 
     { return std::string_view(bytes.data(), data::gameTextToUtf8(text, data::GameTextLines::One, bytes)); };
     constexpr float kBetween = 14.0f;
     constexpr float kDeeper = 12.0f;
+    const float letters = ui.letters(size);
     data::TechLine line;
     float column = 0.0f;
     for (std::string_view rest = lines; data::nextTechLine(rest, line);)
     {
         if (!line.label.empty() && !line.value.empty())
         {
-            const float end = ui::textWidth(words(line.label), size) + (line.deeper ? kDeeper : 0.0f) + kBetween;
+            const float end = ui::textWidth(words(line.label), letters) + (line.deeper ? kDeeper : 0.0f) + kBetween;
             column = end > column ? end : column;
         }
     }
@@ -81,7 +82,7 @@ float columns(ui::Ui& ui, std::string_view lines, float x, float y, float wide, 
         for (size_t from = 0; from < all.size();)
         {
             size_t next = 0;
-            const size_t length = ui::lineOfText(all.substr(from), size, wide - left, next, weight);
+            const size_t length = ui::lineOfText(all.substr(from), letters, wide - left, next, weight);
             if (drawn)
             {
                 ui.label(x + left, at + down + size * 1.1f, all.substr(from, length), size, weight, opacity);
@@ -206,7 +207,11 @@ void EncyclopediaPage::groups(ui::Ui& ui, const Encyclopedia& book, const Box& b
             names[count++] = encyclopediaGroupName(entry.group);
         }
     }
-    if (count > 1 && ui.choice("groups", box, std::span(names).first(count), chosen, box.w < 760.0f ? 13.0f : 15.0f) &&
+    if (count > 1 &&
+        ui.choice("groups", box, std::span(names).first(count), chosen,
+                  ui.largeLetters() ? 11.0f
+                  : box.w < 760.0f  ? 13.0f
+                                    : 15.0f) &&
         chosen < count)
     {
         group_ = which[chosen];
@@ -312,6 +317,7 @@ void EncyclopediaPage::object(ui::Ui& ui, const Encyclopedia& book, const Box& b
     // They lie on what is turned, so they come first.
     constexpr float kBetween = 10.0f;
     constexpr float kReset = 84.0f;
+    const float size = ui.largeLetters() ? 12.0f : 16.0f; // a stepper's number between its ends
     float each = (box.w - kReset - 2.0f * kBetween) / 2.0f;
     each = each < 200.0f ? each : 200.0f;
     int32_t version = 0;
@@ -319,7 +325,7 @@ void EncyclopediaPage::object(ui::Ui& ui, const Encyclopedia& book, const Box& b
     {
         Words<24> words;
         words.number(static_cast<uint32_t>(version_ + 1)).add(" of ").number(entry.count);
-        version = ui.stepper("version", {controls.x, controls.y, each, high}, words.text(), 16.0f);
+        version = ui.stepper("version", {controls.x, controls.y, each, high}, words.text(), size);
     }
     if (version != 0)
     {
@@ -340,7 +346,7 @@ void EncyclopediaPage::object(ui::Ui& ui, const Encyclopedia& book, const Box& b
         Words<16> percent;
         percent.number(static_cast<uint32_t>(nearer_ * 100.0f + 0.5f)).add(" %");
         const int32_t by = ui.stepper("nearer", {controls.right() - kReset - kBetween - each, controls.y, each, high},
-                                      percent.text(), 16.0f);
+                                      percent.text(), size);
         turn(0.0f, 0.0f, notches(static_cast<float>(by)));
         const float left = cut.x > 0.0f ? cut.x : 0.0f; // not under the system's edge
         const Box all{left, frame.panelTop, cut.right() - left, box.bottom() - frame.panelTop};
@@ -362,9 +368,10 @@ void EncyclopediaPage::object(ui::Ui& ui, const Encyclopedia& book, const Box& b
     if (frame.phone)
     {
         const float x = frame.edge + 126.0f;
-        ui.label(x, frame.headTop + 22.0f, entry.title.text(), 20.0f, Weight::Bold, 1.0f, Align::Left,
+        const float apart = ui.largeLetters() ? 3.0f : 0.0f;
+        ui.label(x, frame.headTop + 22.0f - apart, entry.title.text(), 20.0f, Weight::Bold, 1.0f, Align::Left,
                  ui.width() - frame.edge - x);
-        ui.label(x, frame.headTop + 42.0f, about.text(), 13.0f, Weight::Regular, 0.7f);
+        ui.label(x, frame.headTop + 42.0f + apart, about.text(), 13.0f, Weight::Regular, 0.7f);
     }
     else
     {
@@ -396,7 +403,7 @@ void EncyclopediaPage::text(ui::Ui& ui, const Encyclopedia& book, const Box& pan
     ui.panel(panel);
     const float inside = frame.phone ? 14.0f : kInside;
     const float size = 15.0f;
-    const float high = frame.phone ? 21.0f : 23.0f;
+    const float high = ui.lines(size, frame.phone ? 21.0f : 23.0f);
     const Box box{panel.x + inside, panel.y + inside - 4.0f, panel.w - 2.0f * inside + 8.0f,
                   panel.h - 2.0f * inside + 8.0f};
     const float wide = box.w - 12.0f; // the bar's room

@@ -124,6 +124,19 @@ public:
     {
         return unit_;
     }
+    // Larger letters in the same boxes, the small ones enlarged the most: for a display of a few inches. The sizes and
+    // the lines' heights a page gives stay those of the usual letters.
+    void setLargeLetters(bool large)
+    {
+        large_ = large;
+    }
+    bool largeLetters() const
+    {
+        return large_;
+    }
+    // What a size is drawn as, and what a line of it takes at least: for a page that measures its texts itself.
+    float letters(float size) const;
+    float lines(float size, float high) const;
 
     void begin(const Input& input, uint64_t milliseconds);
     void end();
@@ -324,8 +337,12 @@ private:
     // − and + at the ends of a number's box, and the box: -1 or 1 when one is pressed or goes on held. `each`: the
     // milliseconds between two, 0: fewer and fewer.
     int32_t ends(Id id, const Box& box, bool usable, uint64_t each);
+    float endWide(const Box& box) const;
     void ring(Id id, const Box& box, float radius);
     void say(std::string_view text);
+    // A label at the size it is drawn with.
+    float write(float x, float y, std::string_view text, float size, Weight weight = Weight::Regular,
+                float opacity = 1.0f, Align align = Align::Left, float widest = 0.0f);
     Scroll& scrollOf(Id id);
     // The input's part in a scrolled box: the wheel, a finger that drags. Its place after it.
     void scrollBy(Scroll& scroll, const Box& box, float content);
@@ -343,6 +360,7 @@ private:
     float width_ = 1280.0f;
     float height_ = 720.0f;
     Area area_;
+    bool large_ = false;
 
     Input input_;       // its place in points
     bool used_ = false; // an element took it

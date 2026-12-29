@@ -1642,6 +1642,11 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
   So 32 to 46 pictures a second on the N8, 28 to 40 on the E6. The first picture comes after 1.5 s on the E7, 1.5 to 3.9 on the
   others.
 
+  **At the phones' own pace** (the original's, at most a picture in 31 ms, the smooth motion off; both tables above are with
+  it on; `AIR1.TRK`, 25 s of it, lit and unlocked, 2026-12-29), pictures a second by 5 s: 31.6 to 32.7 on the 701, 30.5 to
+  32.7 on the 808, 30.9 to 32.4 on the N8, 28.1 to 32.5 on the E7, 27.6 to 32.7 on the E6, 24.9 to 32.3 on the X7; 16 steps
+  on each. The 701 is as quick as the 808.
+
   The menu's live scene on the E7 and the X7: 45 pictures in 3.7 s once all is made, 82 ms from one to the next, 20 ms of orders each, the
   longest 21; the first 80, while it is made, 8.4 to 9.1 s, the longest 380 ms. Six flights one after another on the E7, five on the X7.
 

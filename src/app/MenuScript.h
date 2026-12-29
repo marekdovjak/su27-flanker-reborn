@@ -34,6 +34,7 @@ struct MenuScriptLine
         OpenInFlight,
         System, // SHARE has the system's own window from now on, to be tried by hand
         Renew,  // everything of GL made anew, as after the system took the context
+        Pocket, // the pages of a phone with Symbian from now on, 640 x 360
         Quit,
     };
     What what = What::Quit;

@@ -107,7 +107,7 @@ keyboard (error -5) and is known by its machine number (`HAL::EMachineUid`, `0x2
 - **Where it runs**: in the flight's thread, so that a page and a flight never run at once and a page's files are read
   with the flight's memory. The page is made there (`ui`'s shapes) and drawn in the window's thread, which has the
   OpenGL context: into a texture of 640 x 360, shown turned as the picture is. The menu's thread waits until its page is
-  drawn.
+  drawn. Its letters are larger than on any other device (`menu.md` "The phone").
 - **Its memory** (the list, the shapes, the debriefing's names, the painter: some megabytes) is taken once by
   `User::Alloc` and stays (`operator new` of compiler B is too small, `build.md`). Everything else is the flight's memory
   and is freed after each use, so ten flights leave no more in use than one.
@@ -319,10 +319,12 @@ What draws what, on every phone:
   picture.
 - **`--pacing steps`** makes everything a picture wants before it, predicts nothing and lets nothing come softly: each
   picture is the PC's modern one of the step (`--small-overlay`, `app.md`).
-- **The pace**: the simulation's frames as classic flat's ("How it runs"), and between two of them as many pictures as the phone
-  draws until the next frame is due, each at its own moment by the smooth motion (`Player::between`, `ModernFlight::again`; `render-modern.md`
-  "Smooth motion"): nothing holds them but the display's 60 a second. The simulation, its steps and its trace are the same. None with
-  `--pacing steps`, with the clock standing, nor with the setting "Smooth motion" off. `player.pace=` counts them all as shown.
+- **The pace**: the original's pictures alone, a picture in 31 ms at most, 32 a second ("How it runs"; Marek, 2026-12-29:
+  the pace the original's engine is made for, nothing made between): `phoneSettings` has the smooth motion off. With
+  `smooth = predict` or `interpolate` in `User\reborn.ini` there are between two frames of the simulation as many pictures
+  as the phone draws until the next is due, each at its own moment (`Player::between`, `ModernFlight::again`;
+  `render-modern.md` "Smooth motion"), but never with `--pacing steps` nor with the clock standing. The simulation, its
+  steps and its trace are the same. `player.pace=` counts them all as shown.
 - **The log**: `player.look=modern, drawn by the graphics chip` or `classic flat, drawn by the processor`; after each
   `player.pace=` and `player.played=`, a picture's average: `player.orders=` (the window's thread giving the chip its
   orders, the longest, and of what), `player.chip=` (the chip's own work after its orders, measured by `glFinish` at the

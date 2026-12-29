@@ -62,6 +62,8 @@ data::ProgramSettings phoneSettings()
     settings.antialiasing = 0;
     settings.nightLights = false;
     settings.detailFade = false;
+    // The original's pictures alone, at most 32 a second, none made between them (Marek, 2026-12-29).
+    settings.smooth = data::SmoothSetting::Off;
     return settings;
 }
 
@@ -117,8 +119,8 @@ void ModernFlight::again(int64_t sinceStepUs, uint64_t nowUs)
     turnCamera(nowUs);
 }
 
-// The picture's moment, and the outside view's camera on to it: the fingers' look eased, the numpad's steps followed, as
-// reborn's window does at each refresh.
+// The picture's moment, and the outside view's camera on to it: the fingers' look eased, the numpad's steps followed,
+// as reborn's window does at each refresh.
 void ModernFlight::turnCamera(uint64_t nowUs)
 {
     const double since = turnedUs_ != 0 && nowUs > turnedUs_ ? static_cast<double>(nowUs - turnedUs_) : 0.0;

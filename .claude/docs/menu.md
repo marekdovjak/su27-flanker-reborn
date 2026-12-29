@@ -108,7 +108,11 @@ than a finger or than 13 points of text (with less than 760 x 405 points free, `
 - The settings, the network game, the page after a flight and the messages have closer rows; a message longer than the
   screen is scrolled.
 
-The phones with Symbian have these pages too, in a small window of their own (`player.md` "The menu").
+The phones with Symbian have these pages too, in a small window of their own (`player.md` "The menu"), with larger
+letters (`MenuFacts::pocket`, `ui.md` "The layout and the display"): the page of 760 x 405 points is there 640 x 360 pixels
+of a display of 2.5 to 4 inches. What would stand too close is laid out for them where the page asks `Ui::largeLetters`: the first page's buttons wider, the settings' notes
+shorter and under their row, GRAPHICS in two columns of three, the debriefing's result on three lines. Without a
+keyboard the list's choice has the search's room.
 
 Every way back is a button; Android's "back" does what Escape does (on the first page nothing). The iPad has the desktop's pages with larger buttons.
 
@@ -262,7 +266,8 @@ the menu comes even with `--hidden-window` or `--frames` (which each flight then
 - `shot <width> <height> <scale> <mouse|touch> <file.bmp>`: the page drawn at that size off the window.
 - `trace <file>`: the next flight's `--trace`. `remove <file>`: a file deleted, as another program would. `folder
   <path>`: the next folder asked for, without the system's dialog. `system`: SHARE has the system's own window from now
-  on, to be tried by hand (`sharing.md`). `live <hh:mm>`: the live background at that time of
+  on, to be tried by hand (`sharing.md`). `pocket`: from now on the pages of a phone with Symbian, 640 x 360 with the
+  larger letters and without what the player there has not, so that each is looked at on the PC by `shot 640 360 1 touch`. `live <hh:mm>`: the live background at that time of
   day, whole at once (a script has the calm one otherwise). `renew`: everything
   of GL made anew, as after Android took the context. `quit`.
 - `editor <words>` with the editor open: `look <km north> <km east> <metres a point>`, `put <km north> <km east>` (the

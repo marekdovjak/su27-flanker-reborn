@@ -191,6 +191,7 @@ public:
         menu::MenuFacts facts;
         facts.quit = true;
         facts.touch = true;
+        facts.pocket = true;
         facts.version = REBORN_VERSION;
         facts.settings.fullscreen = false;
         facts.settings.touch = true;

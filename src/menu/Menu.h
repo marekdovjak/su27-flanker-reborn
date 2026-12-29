@@ -37,6 +37,7 @@ struct MenuFacts
     bool network = true;          // the network game is here
     bool share = true;            // the player's own files can be given to other devices
     bool typing = true;           // letters can be typed: a keyboard, or the system's on the screen
+    bool pocket = false;          // a display of a few inches: larger letters on the phone's pages
 };
 
 // A game another computer hosts on this network, to be joined by a press.

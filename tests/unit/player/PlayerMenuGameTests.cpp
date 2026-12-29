@@ -32,7 +32,7 @@ constexpr Place kSettings{262.0, 232.0};
 constexpr Place kQuit{98.0, 288.0};
 constexpr Place kTabGame{65.0, 130.0}; // the settings' pages
 constexpr Place kMirrorsOn{571.0, 86.0};
-constexpr Place kColours{547.0, 137.0};
+constexpr Place kColours{540.0, 163.0};
 constexpr Place kRecord{590.0, 86.0};
 constexpr Place kFirstLine{98.0, 120.0};
 constexpr Place kThirdLine{120.0, 170.0}; // of the encyclopedia's list

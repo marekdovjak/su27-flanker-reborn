@@ -566,7 +566,26 @@ private:
     // A script's menu has the system's window for sharing only when it asks: no test opens one on somebody's screen.
     menu::MenuFacts factsNow(bool touch) const
     {
-        menu::MenuFacts facts = menuFacts(touch);
+        menu::MenuFacts facts = menuFacts(touch || pocket_);
+        if (pocket_)
+        {
+            // As the player on Symbian has them.
+            facts.pocket = true;
+            facts.editor = false;
+            facts.network = false;
+            facts.share = false;
+            facts.settings = {};
+            facts.settings.fullscreen = false;
+            facts.settings.touch = true;
+            facts.settings.joystick = false;
+            facts.settings.gameFolder = false;
+            facts.settings.editor = false;
+            facts.settings.modern = false;
+            facts.settings.smallChip = true;
+            facts.settings.controls = false;
+            facts.settings.network = false;
+            return facts;
+        }
         if (systemShare_)
         {
             facts.shareWays = platform::shareWays();
@@ -886,6 +905,11 @@ private:
 
     void setArea(const platform::Window& window, int32_t width, int32_t height)
     {
+        if (pocket_)
+        {
+            setArea({640.0f, 360.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f});
+            return;
+        }
         const platform::WindowEdges edges = window.safeEdges();
         setArea({static_cast<float>(width), static_cast<float>(height), window.displayScale(), edges.left, edges.top,
                  edges.right, edges.bottom});
@@ -1586,6 +1610,10 @@ private:
             systemShare_ = true;
             menu_->setFacts(factsNow(platform::touchDevice()));
             break;
+        case What::Pocket:
+            pocket_ = true;
+            menu_->setFacts(factsNow(true));
+            break;
         case What::Renew:
             if (!renewGl())
             {
@@ -1735,7 +1763,7 @@ private:
             return false;
         }
         menu::MenuFacts facts = factsNow(line.touch);
-        if (line.touch) // as on the iPad
+        if (line.touch && !pocket_) // as on the iPad
         {
             facts.quit = false;
             facts.settings = {false, true, false, false};
@@ -1797,6 +1825,7 @@ private:
     bool namesRead_ = false;
     bool editing_ = false; // its page is shown, not the menu's
     bool touchPage_ = platform::touchDevice();
+    bool pocket_ = false; // a script's
     bool reading_ = false;
     bool found_ = false;   // the files were found once already
     std::string recorded_; // the last flight's recording within the user's folder; empty: none

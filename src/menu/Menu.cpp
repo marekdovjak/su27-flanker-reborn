@@ -19,7 +19,10 @@ constexpr float kHeadHigh = 48.0f; // the row above the panels
 constexpr float kPanelTop = 84.0f;
 constexpr float kStartLeft = 70.0f; // the first page's buttons
 constexpr float kPhoneLeft = 20.0f;
-constexpr float kPhoneWide = 400.0f;
+constexpr float phoneWide(bool pocket)
+{
+    return pocket ? 460.0f : 400.0f; // larger letters
+}
 constexpr std::string_view kDot = "  \u00B7  ";
 
 // "Su-27 × 2": the aircraft of the player's flight, always this one.
@@ -295,6 +298,7 @@ void Menu::setArea(ui::Ui& ui, const ui::Area& area)
     const float scale = area.scale > 0.0f ? area.scale : 1.0f;
     phone_ = facts_.touch && (area.height - area.top - area.bottom) / scale < kPhoneHigh;
     ui.setArea(area, phone_ ? kPhone : kLeast, kUsual);
+    ui.setLargeLetters(phone_ && facts_.pocket);
 }
 
 float Menu::edge() const
@@ -314,7 +318,8 @@ float Menu::panelTop() const
 
 ui::Box Menu::room(const ui::Ui& ui) const
 {
-    const float left = phone_ ? kPhoneLeft + kPhoneWide + kEdge : kStartLeft + startWide(facts_.touch) + kEdge;
+    const float left =
+        phone_ ? kPhoneLeft + phoneWide(facts_.pocket) + kEdge : kStartLeft + startWide(facts_.touch) + kEdge;
     return {left, 0.0f, ui.width() - left, ui.height()};
 }
 
@@ -463,7 +468,7 @@ MenuAction Menu::startPage(ui::Ui& ui)
         entered_ = false;
     }
     const float x = phone_ ? kPhoneLeft : kStartLeft;
-    const float wide = phone_ ? kPhoneWide : startWide(facts_.touch);
+    const float wide = phone_ ? phoneWide(facts_.pocket) : startWide(facts_.touch);
     const float usual = facts_.touch ? 62.0f : 54.0f;
     const float first = phone_ ? 84.0f : facts_.touch ? 104.0f : 92.0f;
     float y = phone_ ? 84.0f : facts_.touch ? 170.0f : 150.0f;
@@ -505,7 +510,7 @@ MenuAction Menu::startPage(ui::Ui& ui)
 
     look = {};
     look.align = Align::Left;
-    look.size = phone_ ? 17.0f : 20.0f;
+    look.size = phone_ && !facts_.pocket ? 17.0f : 20.0f;
     // As high as the window has room for all of them, over the line at its foot.
     const float entries =
         4.0f + (facts_.network ? 1.0f : 0.0f) + (facts_.editor ? 1.0f : 0.0f) + (facts_.quit ? 1.0f : 0.0f);
@@ -609,7 +614,8 @@ MenuAction Menu::listPage(ui::Ui& ui, ListPage& page)
     }
     const float between = phone_ ? 12.0f : 20.0f;
     const float room = ui.width() - edge() - whoseAt - between;
-    const float whoseWide = room * 0.548f;
+    // Without letters there is nothing to search with: the choice has the row.
+    const float whoseWide = phone_ && !facts_.typing ? room + between : room * (ui.largeLetters() ? 0.62f : 0.548f);
     constexpr std::array<std::string_view, 4> kWhose{"ALL", "TRAINING", "THE GAME\u2019S", "MINE"};
     constexpr std::array<std::string_view, 3> kWhoseTracks{"ALL", "THE GAME\u2019S", "MINE"};
     size_t whose = static_cast<size_t>(page.whose);
@@ -698,7 +704,7 @@ MenuAction Menu::listPage(ui::Ui& ui, ListPage& page)
     }
     ui.label(side, panel.y + 26.5f, "SIDE", 13.0f, Weight::Regular, 0.65f);
 
-    constexpr float kRow = 62.0f;
+    const float kRow = ui.largeLetters() ? 66.0f : 62.0f;
     const Box rows{panel.x + 8.0f, panel.y + 44.0f, panel.w - 12.0f, panel.h - 52.0f};
     if (page.show && chosen != kNone)
     {
@@ -713,7 +719,7 @@ MenuAction Menu::listPage(ui::Ui& ui, ListPage& page)
         const MissionEntry& entry = list_.entry(shown[i]);
         const data::MissionSummary& summary = entry.summary;
         const Box row = ui.row(i);
-        const float base = row.y + 37.0f;
+        const float base = row.y + kRow / 2.0f + 6.0f;
         const float opacity = entry.read && !summary.sound() ? 0.5f : 1.0f;
         const float widest = time - 16.0f - name;
         // A recording always has its file's name: many are made of one mission.
@@ -721,8 +727,9 @@ MenuAction Menu::listPage(ui::Ui& ui, ListPage& page)
         file = file.empty() && tracks ? fileName(entry) : file;
         if (!file.empty())
         {
-            ui.label(name, row.y + 28.0f, entry.title(), 18.0f, Weight::Strong, opacity, Align::Left, widest);
-            ui.label(name, row.y + 48.0f, file, 13.0f, Weight::Regular, 0.65f * opacity, Align::Left, widest);
+            const float apart = ui.largeLetters() ? 3.0f : 0.0f;
+            ui.label(name, row.y + 28.0f - apart, entry.title(), 18.0f, Weight::Strong, opacity, Align::Left, widest);
+            ui.label(name, row.y + 48.0f + apart, file, 13.0f, Weight::Regular, 0.65f * opacity, Align::Left, widest);
         }
         else
         {
@@ -811,20 +818,22 @@ MenuAction Menu::about(ui::Ui& ui, const Box& box, const ListPage& page)
     const data::MissionSummary& summary = entry.summary;
     const float x = box.x + kEdge;
     const float wide = box.w - 2.0f * kEdge;
+    const float under16 = ui.largeLetters() ? 25.0f : 22.0f; // a line of the facts
     float y = box.y + 40.0f;
     // The title, on two lines when it needs them.
     const std::string_view title = entry.title();
     size_t next = 0;
-    const size_t line = ui::lineOfText(title, 26.0f, wide, next, Weight::Bold);
+    const float size = ui.letters(26.0f);
+    const size_t line = ui::lineOfText(title, size, wide, next, Weight::Bold);
     if (next < title.size())
     {
-        ui.canvas().text(x, y, title.substr(0, line), 26.0f, ui::kLight, Weight::Bold);
+        ui.canvas().text(x, y, title.substr(0, line), size, ui::kLight, Weight::Bold);
         y += 32.0f;
-        ui.canvas().text(x, y, title.substr(next), 26.0f, ui::kLight, Weight::Bold, Align::Left, wide);
+        ui.canvas().text(x, y, title.substr(next), size, ui::kLight, Weight::Bold, Align::Left, wide);
     }
     else
     {
-        ui.canvas().text(x, y, title, 26.0f, ui::kLight, Weight::Bold, Align::Left, wide);
+        ui.canvas().text(x, y, title, size, ui::kLight, Weight::Bold, Align::Left, wide);
     }
     y += 28.0f;
     const bool sound = entry.read && summary.sound();
@@ -838,7 +847,7 @@ MenuAction Menu::about(ui::Ui& ui, const Box& box, const ListPage& page)
         {
             addFlight(words, summary);
             ui.label(x, y, words.text(), 16.0f, Weight::Regular, 0.85f, Align::Left, wide);
-            y += 22.0f;
+            y += under16;
             words = {};
             words.add(summary.against() ? "You fly for " : "You both fly for ");
         }
@@ -848,7 +857,7 @@ MenuAction Menu::about(ui::Ui& ui, const Box& box, const ListPage& page)
             words.add(", the other player for ").add(data::missionSideName(summary.otherSide));
         }
         ui.label(x, y, words.text(), 16.0f, Weight::Regular, 0.85f, Align::Left, wide);
-        y += 22.0f;
+        y += under16;
     }
     ui.label(x, y, entry.path(), 13.0f, Weight::Regular, 0.6f, Align::Left, wide);
     y += 16.0f;
@@ -1390,18 +1399,19 @@ MenuAction Menu::message(ui::Ui& ui)
     for (size_t at = 0; at < text.size();)
     {
         size_t next = 0;
-        ui::lineOfText(text.substr(at), 17.0f, wide - 98.0f, next);
+        ui::lineOfText(text.substr(at), ui.letters(17.0f), wide - 98.0f, next);
         at += next;
         lines += 1.0f;
     }
-    const float most = (ui.height() - 214.0f) / 26.0f; // the rest is scrolled to
+    const float each = ui.lines(17.0f, 26.0f);
+    const float most = (ui.height() - 214.0f) / each; // the rest is scrolled to
     lines = lines < most ? lines : static_cast<float>(static_cast<int>(most));
     lines = lines < 14.0f ? lines : 14.0f;
-    const float high = (waiting_ ? 110.0f : 190.0f) + lines * 26.0f;
+    const float high = (waiting_ ? 110.0f : 190.0f) + lines * each;
     const Box box{(ui.width() - wide) / 2.0f, (ui.height() - high) / 2.0f, wide, high};
     ui.panel(box, 1.0f, 18.0f);
     ui.label(box.x + 40.0f, box.y + 58.0f, tellTitle_.text(), 26.0f, Weight::Bold, 1.0f, Align::Left, wide - 80.0f);
-    ui.longText("message", {box.x + 40.0f, box.y + 78.0f, wide - 64.0f, lines * 26.0f + 4.0f}, text, 17.0f, 26.0f);
+    ui.longText("message", {box.x + 40.0f, box.y + 78.0f, wide - 64.0f, lines * each + 4.0f}, text, 17.0f, 26.0f);
     if (waiting_)
     {
         return action;

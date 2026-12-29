@@ -408,14 +408,44 @@ struct Flown
 };
 } // namespace
 
+TEST_CASE("menu: a phone of a few inches has larger letters, any other page has not")
+{
+    menu::MenuFacts facts{true, true, "1.2.3"};
+    Program phone(facts, {640.0f, 360.0f, 1.0f});
+    CHECK_FALSE(phone.ui.largeLetters());
+    facts.pocket = true;
+    facts.typing = false;
+    Program pocket(facts, {640.0f, 360.0f, 1.0f});
+    CHECK(pocket.ui.largeLetters());
+    pocket.tap("settings");
+    CHECK(pocket.says("DEFAULTS"));
+    CHECK_FALSE(pocket.says("BACK TO THE DEFAULTS"));
+    pocket.key(Kind::Back);
+    // Without letters nothing is searched with: the choice has the search's room.
+    pocket.tap("missions");
+    CHECK_FALSE(pocket.has("search"));
+    ui::Box whose;
+    REQUIRE(pocket.ui.find("whose", whose));
+    CHECK(whose.right() == test::Approx(pocket.ui.width() - 12.0f));
+    Program tablet(facts, {1180.0f, 820.0f, 1.0f});
+    CHECK_FALSE(tablet.ui.largeLetters());
+}
+
 TEST_CASE("menu: the debriefing of a flight, and back where it was opened")
 {
     Flown flown;
-    for (const bool phone : {false, true})
+    struct Shown
+    {
+        bool phone, pocket;
+    };
+    for (const auto [phone, pocket] : {Shown{false, false}, Shown{true, false}, Shown{true, true}})
     {
         CAPTURE(phone);
+        CAPTURE(pocket);
         const ui::Area area = phone ? ui::Area{2340.0f, 1080.0f, 3.0f} : ui::Area{};
-        Program p({true, phone, "1.2.3"}, area);
+        menu::MenuFacts facts{true, phone, "1.2.3"};
+        facts.pocket = pocket;
+        Program p(facts, area);
         p.menu->choose(4);
         p.menu->open(MenuPage::After);
         p.menu->setFlown(flown.flight.get());

@@ -107,6 +107,11 @@ and its usual one: a window too small for the least makes everything smaller, a 
 more room and larger elements. On a tablet with room for the least size (the menu's is 1000 x 680
 points) a point is never less than the display's own, so a finger's size (`Ui::kFinger`) holds.
 
+**Larger letters** (`setLargeLetters`; Marek, 2026-12-29: the displays of the phones with Symbian are tiny): the boxes
+stay, the letters in them grow, the small ones the most (`Ui::letters`), about the line's middle. A page goes on giving the usual sizes; one that measures a text itself
+asks `letters` and `lines`. A choice's parts are then as wide as their words need, not all the same. The menu turns it
+on by a fact of the device (`menu.md` "The phone"); nothing else has it.
+
 ## The letters
 
 Drawn for this project as strokes of one width on a grid, with round bends (a curve from point to point), not taken from

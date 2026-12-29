@@ -63,8 +63,8 @@ private:
         int toX = 0;
         int toY = 0;
         int scan = 0;
-        unsigned code = 0;
-        unsigned modifiers = 0;
+        uint32_t code = 0;
+        uint32_t modifiers = 0;
         std::string_view name;
         uint8_t done = 0; // 0: not begun
         uint32_t last = 0; // the latest move's time
