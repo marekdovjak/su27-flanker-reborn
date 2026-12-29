@@ -29,8 +29,8 @@ simulation (`sim.md` "The joystick"), the keys' meaning (`sim.md` "The keys"), t
 - `src/scene/TouchShapes.h` — boxes and words made into the painter's shapes (the notices over a flight too,
   `network.md` "Who is there", `app.md` "A flight that comes later").
 - `src/scene/TouchLettering.h`, `src/scene/TouchLettering.cpp` — the labels' own lettering.
-- `src/render/touch/` — the painter: the shapes drawn by GL over the picture; without GL the Symbian player's own
-  `tools/symbian/player/TouchLayer.cpp` (`player.md`).
+- `src/render/touch/` — the painter: the shapes drawn by GL over the picture; over classic flat on Symbian the player's own
+  `tools/symbian/player/TouchLayer.cpp`, by the processor (`player.md`).
 - `src/app/FlightTouch.h`, `src/app/FlightTouch.cpp` — the controls in a window's flight: the window's area, the
   flight's state, the keyboard and a real joystick beside them, the script; `src/app/VirtualJoystick.h`,
   `src/app/VirtualJoystick.cpp` — its readings, the keyboard's keys that move it (shared with `gamepad.md`).

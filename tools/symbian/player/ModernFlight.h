@@ -26,6 +26,9 @@ namespace reborn::player
 // fine as the graphics chip and the memory have room for.
 data::ProgramSettings phoneSettings();
 
+// The window's clock (PlayerBridge.h) as the renderer takes one: the two types are not the same everywhere.
+uint64_t (*rendererClock(unsigned long long (*microseconds)()))();
+
 class ModernFlight
 {
 public:

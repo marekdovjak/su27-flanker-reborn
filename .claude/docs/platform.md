@@ -25,6 +25,7 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
   `sharedFolder`, `listFolder`, `makeFolder`, `renameFile`, `removeFile`, `environment`, `hasConsole`, `openLogFile`, `lastLogLine`, the dialogs (`askFolder`,
   `askFile`, `copiesFolders`, `copyFolder`, `showMessage`, `askQuestion`), `InputFile`, `OutputFile`; `Window::copyPicture` ("The clipboard"); `Window::startText`, `clipboardText`, `copyText` ("Typed text");
   `GivenFile`, `GivenState`, `kMostGivenBytes`, `nextGivenFile`, `Window::takeDrops`, `Window::giveFile` ("A file given by the system").
+- `src/platform/none/NoGl.cpp` — the platform of a build without the app (its tests): no graphics driver, nothing else.
 - `src/platform/sdl/Main.cpp` — the entry point: SDL's `main`, which calls `programMain`; on the iPad and the iPhone it
   ends the process after it (SDL's application would run on there, its screen black).
 - `src/platform/sdl/Platform.cpp` — the SDL3 backend.

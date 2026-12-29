@@ -616,8 +616,9 @@ TEST_CASE("modern overlay: a small chip's settings: a picture made smaller the m
     };
     Overlaid usual;
     show(usual, {});
-    CHECK(is(usual.pixel(75, 100), palette[40])); // the nearest: column 0, then 2
-    CHECK(is(usual.pixel(76, 100), palette[40]));
+    // The nearest: columns 0 and 3. (Pixel 76's middle lies on the edge of two columns: each driver takes its own.)
+    CHECK(is(usual.pixel(75, 100), palette[40]));
+    CHECK(is(usual.pixel(77, 100), palette[42]));
     Overlaid small;
     show(small, modern::kSmallOverlay);
     const auto mixed = [&](int first, int second) // so many quarters of 40's colour and of 42's

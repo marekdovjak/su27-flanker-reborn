@@ -346,8 +346,10 @@ all, the gun's rounds are whole at the end or the aircraft was lost. EKA2L1 0.1.
 moves (a finger let go at another place went there) and no keys: two fingers and the keyboard are checked by the unit
 tests and on the phones.
 
-**Verified** 2026-12-29 in EKA2L1, B, both looks: the flown mission's values the PC's at every step (the modern look's 979
-steps, 810179 values; classic flat's 1015, 868115), about 32 pictures a second. The modern look has not flown on a phone
+**Verified** 2026-12-29 in EKA2L1: the flown mission's values the PC's at every step (the modern look's 979 steps, 810179
+values with B, 960 and 760800 with A; classic flat's 1015, 868115 with B), about 32 pictures a second. The finger goes by
+the clock: with a build beside it the emulator falls behind and the aircraft may be lost, or a press of `run-menu.sh`
+miss its page; then once more with nothing beside it. The modern look has not flown on a phone
 yet. Classic flat on the phones, 2026-12-26 on the E7: a
 take-off flown by a person's fingers, 31 touches, two at once, 1531 steps at 15.9 a second and about 7 pictures a
 second, 613931 values the same as the PC's replay of its trace. At that rate it was slow and lagged to the hand; since 2026-12-28 it
@@ -359,7 +361,7 @@ draws 32 pictures a second. Not tried by hand: the E7's keyboard, the gun on the
 a briefing, a recording watched and ended, `T_FREEF.MIS` flown ten times one after another, each ended by its menu, the
 debriefing, the first page, QUIT. It fails unless every flight ended so, the tenth left no more memory in use than the
 first, the first flight's trace is the PC's of the same controls and the program ended by QUIT. The pages' captures stay in
-`build/player/emulator/<tag>/menu/`. The flights are drawn in the modern look. **Verified** 2026-12-29 with B: the
+`build/player/emulator/<tag>/menu/`. The flights are drawn in the modern look. **Verified** 2026-12-29 with both builds: the
 window's thread's heap 50 MB in each of the eleven flights, 0.1 MB after each.
 
 ### The tests

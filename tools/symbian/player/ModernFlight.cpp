@@ -40,6 +40,17 @@ void countDraws(render::gl::Functions& f)
 }
 } // namespace
 
+namespace
+{
+unsigned long long (*bridgeClock)() = nullptr;
+} // namespace
+
+uint64_t (*rendererClock(unsigned long long (*microseconds)()))()
+{
+    bridgeClock = microseconds;
+    return [] { return static_cast<uint64_t>(bridgeClock()); };
+}
+
 data::ProgramSettings phoneSettings()
 {
     data::ProgramSettings settings;
@@ -189,7 +200,7 @@ bool ModernFlight::make(unsigned long long (*microseconds)())
         fail("the controls' drawing cannot be made: ", {log.data(), log.size()});
         return false;
     }
-    modern.setClock(microseconds);
+    modern.setClock(rendererClock(microseconds));
     if (pictures_.tables() != nullptr)
     {
         modern.setTables(*pictures_.tables());

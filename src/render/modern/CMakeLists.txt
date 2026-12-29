@@ -10,7 +10,7 @@ set(sources
   GatheredObjects.cpp
 )
 set(depends core data sim scene)
-if(REBORN_BUILD_APP OR REBORN_SYMBIAN)
+if(REBORN_GL_PARTS)
   list(APPEND sources ModernRenderer.h ModernRenderer.cpp ModernOverlay.h ModernOverlay.cpp
     ModernGround.h ModernGround.cpp ObjectPainter.h ObjectPainter.cpp)
   list(APPEND depends render_gl)

@@ -1,5 +1,6 @@
 #include "LiveScene.h"
 
+#include "ModernFlight.h"
 #include "data/Picture.h"
 #include "render/modern/ModernRenderer.h"
 #include "scene/MenuScene.h"
@@ -198,7 +199,7 @@ bool LiveScene::makeRenderer(const render::gl::Functions& gl, unsigned long long
         fail("the modern renderer cannot be made: ", {log.data(), log.size()});
         return false;
     }
-    modern_->setClock(microseconds);
+    modern_->setClock(rendererClock(microseconds));
     if (pictures_->tables() != nullptr)
     {
         modern_->setTables(*pictures_->tables());

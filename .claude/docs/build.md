@@ -11,8 +11,10 @@ Mac, the unit tests and
 the headless simulation for Symbian; `tools/check.sh` runs them all. `render_classic`'s rasteriser and 3D pipeline are portable
 code built everywhere, its frame presenter only where `render_gl` is (`src/render/classic/CMakeLists.txt`: with `REBORN_BUILD_APP`;
 `render-classic.md`); so are `render_modern`'s parts without GL (its camera, the backdrop's geometry, the smooth
-motion, the overlay's layout, the models' meshes and the objects), its drawing only with the app
-(`src/render/modern/CMakeLists.txt`, `render-modern.md`). A Visual Studio solution generated
+motion, the overlay's layout, the models' meshes and the objects). What the modern renderer draws, the GL layer, the menu's pages and the touch
+controls are built with the app, for Symbian's player and with the tests, which hold that player's portable part
+(`REBORN_GL_PARTS`); without the app the platform is `src/platform/none/`, which has no graphics driver, so nothing is
+drawn there (`src/render/modern/CMakeLists.txt`, `render-modern.md`). A Visual Studio solution generated
 from CMake's model (`vs/`) builds the same targets on Windows for the IDE.
 
 ## Scope
@@ -207,7 +209,7 @@ with M8.
   project then sets `REBORN_SYMBIAN`, turns `REBORN_BUILD_APP` off, includes the SDK's `SymbianApp`, links each
   library with `Symbian::Runtime` (the SDK's libc++ headers and options) and builds `tests/symbian/` (in place of the
   doctest tests), `tools/symbian/headless/` and `tools/symbian/player/`. Of the application's libraries `ui` and `menu`
-  are built as everywhere, and `render/gl` and `render/ui` for the player; of `platform` only its interface's headers
+  are built as everywhere, and `render/gl`, `render/ui`, `render/modern` and `render/touch` for the player; of `platform` only its interface's headers
   (`render-gl.md` "The loader"). Each program is a folder of its own: `symbian_add_executable` takes
   every source below a folder with a `symbian.toml`. Its work folder is `~/reborn-build/unit-clang` (`UNIT_WORK`),
   emptied only when it carries the script's mark. The script takes the Windows folders out of WSL's `PATH` first: CMake's `find_program` looks
@@ -308,13 +310,12 @@ with M8.
   (`PlayerRun.cpp`, the flown mission's controls beside it), joined by `PlayerBridge.h` as the headless program's are;
   the portable part is also in `reborn_unit_tests` on the desktop. `run-flight.sh <gcc14|clang>` there flies a mission in
   EKA2L1 and replays it on the PC, `run-menu.sh <gcc14|clang>` uses the menu there (`player.md` "Checking it"); `tools/symbian/touch/build-clang.sh` builds the fingers' test (UID 0xE5270010). `tools/symbian/player/run-player.sh
-  <gcc14|clang>` (in WSL, `REBORN_GAME_DIR`) runs it twice in EKA2L1: the screen at a held step against
+  <gcc14|clang>` (in WSL, `REBORN_GAME_DIR`) runs it three times in EKA2L1: the screen at a held step against
   `reborn-headless`'s frame of that step scaled the same way (`compare-screen.py`), and the pace (reported only:
   EKA2L1 is slower than a phone). **Verified** 2026-12-21: both builds' screens equal the PC's frame at step 400 (no
   pixel off), the tap in the corner ends them; on the E7 B's build plays at 16.0 steps a second. EKA2L1 sometimes
-  holds the flight's thread for seconds to minutes around its fourth frame (not seen on the phone), and while the PC is
-  busy with a build it can stand still for good (no processor time taken): the same run passes on a PC with nothing
-  else to do, so no build beside it.
+  holds the flight's thread for seconds to minutes around its fourth frame (not seen on the phone), and it can stand still
+  for good (no processor time taken): the window system of WSL, not the player (`architecture.md` "EKA2L1"); run it again.
 
 ## Building for Android
 
