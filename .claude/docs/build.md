@@ -801,15 +801,16 @@ spaces, 120 columns. Names: types `PascalCase`, functions and variables `camelCa
 - **A `std::array` field in a packed record** at an odd place: symbian-platform's Clang refuses it (`-Wunaligned-access`); a plain C array of the same type is accepted.
 - **A program built by B with a TRAP does not start on the E7, the X7, the N8 and the E6**: `player.md` "The sound", its trap.
 - **A block above about 4 MB on Symbian B** (not in the player, whose `Heap.cpp` replaces the runtime's `new` and
-  `delete` by the linker's `--wrap`): symbian-platform's runtime gives `new` from mimalloc, which in EKA2L1
+  `delete` by the linker's `--wrap`, nor since 2026-12-29 in the unit program, which takes the same file: before that it
+  ended with -4 at the menu's first case with two pages, 2.2 MB each, after 671 of 719 cases): symbian-platform's runtime gives `new` from mimalloc, which in EKA2L1
   ends the thread with `KErrNoMemory` (exit -4, no report) for a block of 6 MB or more, `std::nothrow` too, though
   the thread's heap may grow to 64 MB; a block of 4 MB failed too (`new (std::nothrow)` gave null), and a second
   set of a few such blocks ended the thread. Measured 2026-12-23 in the unit program: at its start only 12 to 15
   blocks of 1 MB could be had at once, by the modern renderer's tests 4 to 7, and a `ModernObjects` (3.7 MB on ARM)
   beside a `ModelMeshes` (1.9 MB) no more. So a test's large objects are blocks of their own (no struct of several
   stores: a `GroundStore` is 4.4 MB), the case's own and gone with it (`HitsTests.cpp`'s `FreshWorld`,
-  `DebriefingTests.cpp`'s `FreshFlight`, `ModernObjectsTests.cpp`'s `SharedCase`), and B's program runs the modern
-  renderer's object tests first and the menu's and the elements' last, which leave the heap in small pieces
+  `DebriefingTests.cpp`'s `FreshFlight`, `ModernObjectsTests.cpp`'s `SharedCase`), and B's program ran the modern
+  renderer's object tests first and the menu's and the elements' last, which left that heap in small pieces: the order stays
   (`tests/symbian/CMakeLists.txt`'s order; A's list in `build-gcc14.cmd` keeps its own order, its checker compares the
   sets).
 - **A Symbian program's static data over 1 MB**: B's converter (`symbian-native convert-exe`) refuses an ELF whose
