@@ -62,8 +62,8 @@ public:
             gather(objects, light, look);
         }
     }
-    // On: the target's alpha becomes how much of a pixel is covered, for a picture shown over another; off (the
-    // default): whatever the last thing drawn leaves. The colours are the same.
+    // On (the default): the target's alpha becomes how much of a pixel is covered, for a picture shown over another;
+    // off: whatever the last thing drawn leaves. The colours are the same.
     void setCovering(bool on)
     {
         covering_ = on;
@@ -75,13 +75,20 @@ public:
     }
     // The draws and marks within the pass, the palette's texture bound to unit 1. With `stencil` (the target has a
     // stencil buffer) the shadows darken each pixel once, wherever their triangles overlap, and a flat part is drawn
-    // over the faces of its model that stand above it, by marks in the stencil (stencilCleared).
+    // over the faces of its model that stand above it, by marks in the stencil (targetCleared).
     void draw(const ModernObjects& objects, const ModernCamera& camera, const DepthPass& pass, Look look,
               const Light& light, gl::GLuint paletteTexture, bool stencil);
-    // The target drawn into next was cleared with its stencil at 0 (else the first mark clears it).
-    void stencilCleared()
+    // The target drawn into next was cleared, its stencil at 0 too or as it was: then the first mark clears it.
+    void targetCleared(bool stencil)
     {
-        stencilMark_ = 0;
+        stencilMark_ = stencil ? 0 : 0xFF;
+    }
+    // Whether the stencil got a mark since this was asked last: a picture like the last one needs it clean or not.
+    bool marked()
+    {
+        const bool was = marked_;
+        marked_ = false;
+        return was;
     }
     // The draws made in the last pass's drawing (the tests).
     size_t drawn() const
@@ -125,7 +132,7 @@ private:
     ModelMeshes meshes_;
     GatheredObjects gathered_;
     bool gathering_ = false; // in the picture being drawn
-    bool covering_ = false;
+    bool covering_ = true;
     gl::GLuint gatheredProgram_ = 0;
     gl::GLint gatheredProjection_ = -1;
     gl::StreamBuffer gatheredVertices_;
@@ -145,6 +152,7 @@ private:
     uint32_t entriesFirst_ = 0xFFFFFFFFu; // the colour entries given last (their range in the objects' entries)
     uint32_t entriesCount_ = 0;
     void nextStencilMark();
+    bool marked_ = true;
     int32_t stencilMark_ = 0xFF; // the last mark in the target's stencil; the greatest: it is cleared before the next
 };
 

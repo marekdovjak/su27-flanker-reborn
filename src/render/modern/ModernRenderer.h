@@ -159,9 +159,10 @@ public:
         ground_.setBuildBudget(us);
     }
     // Before the picture itself, whatever is drawn into a picture of its own: the mirrors, the radar screen's camera
-    // picture (once a step of the simulation), the cockpit's pictures, the glyphs. For a chip that draws in tiles,
-    // which puts the picture away and takes it back for each; off (the default): each where the list has it, the
-    // screen's straight into the picture. The same pixels.
+    // picture (once a step of the simulation), the cockpit's pictures, the glyphs; and nothing of the world where the
+    // cockpit hides it. Every driver is quicker so (a chip that draws in tiles puts the picture away and takes it back
+    // for each otherwise). Off, for a comparison: each where the list has it, the screen's straight into the picture,
+    // the whole world. The same pixels, but for some at the edges of what the screen's camera sees.
     void setApartFirst(bool on)
     {
         apartFirst_ = on;
@@ -190,7 +191,7 @@ public:
         screenSteps_ = steps;
     }
     // Before setMapFiles: of the ground's regions a picture sends the chip only the cells its view may show, for a chip
-    // slow over corners (GroundCells.h); off (the default): the whole regions, the same picture.
+    // slow over corners (GroundCells.h); off (the default): the whole regions. A few pixels are a shade apart.
     void setGroundCells(bool on)
     {
         ground_.setCells(on);
@@ -332,7 +333,7 @@ private:
     void drawPicture(const scene::FrameSnapshot& snapshot, int64_t sinceStepUs, int32_t width, int32_t height);
     // The world of a picture through its camera into the bound framebuffer, whose depth and stencil have so many bits.
     void drawWorld(const ModernCamera& camera, const scene::FrameSnapshot& snapshot, int32_t depthBits,
-                   int32_t stencilBits);
+                   int32_t stencilBits, bool covered = false);
     // The smaller picture of the render scale bound for the world; false (nothing bound) when the driver cannot make
     // it.
     bool startScaled(int32_t width, int32_t height);
@@ -406,8 +407,10 @@ private:
     };
     static ScreenBox screenBox(int32_t width, int32_t height);
     void clearTarget(int32_t stencilBits);
-    // A depth pass begun: the farthest depth over the target; `cleared`: the target was cleared just before the first.
-    void startPass(size_t pass, size_t passes, int32_t depthBits, bool cleared);
+    bool marks_ = true; // the picture before had marks in a stencil
+    // A depth pass begun: the farthest depth over the target; `cleared`: the target was cleared just before the first;
+    // `covered`: a pass that clears the depth has the cockpit's tiles in it again (ModernOverlay::cover).
+    void startPass(size_t pass, size_t passes, int32_t depthBits, bool cleared, bool covered = false);
     void endPasses(size_t passes, int32_t depthBits);
     bool sharesDepth(size_t passes, int32_t depthBits) const
     {
@@ -461,7 +464,7 @@ private:
     gl::GLint samples_ = 0;                                         // the picture's the mirrors are shown in
     std::array<bool, scene::kCockpitMirrors> mirrorsDrawn_{};
     bool mirrorsInTurn_ = false;
-    bool apartFirst_ = false;
+    bool apartFirst_ = true;
     // The radar screen's camera picture kept, and what it was drawn for.
     struct KeptScreen
     {

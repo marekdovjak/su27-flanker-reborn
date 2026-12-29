@@ -421,12 +421,15 @@ void ModernRenderer::drawPicture(const scene::FrameSnapshot& snapshot, int64_t s
         report_.placed = true;
         takeFade(snapshot, camera);
     }
+    bool covered = false;
+    marks_ = painter_.marked();
     if (apartFirst_ && overlayReady())
     {
         startMirrors();
         objects_.setLook(look_);
         ScreenScene screen(*this, snapshot, width, height);
         overlay_.prepare(*overlayList_, *overlayData_, snapshot.palette, width, height, &screen);
+        covered = overlay_.covers();
     }
     f.viewport(0, 0, width, height);
     f.disable(kScissorTest);
@@ -473,7 +476,7 @@ void ModernRenderer::drawPicture(const scene::FrameSnapshot& snapshot, int64_t s
     }
     if (renderScale_ >= 100)
     {
-        drawWorld(camera, snapshot, depthBits_, stencilBits_);
+        drawWorld(camera, snapshot, depthBits_, stencilBits_, covered);
     }
 
     // The 2D overlay over the world (the mirrors drawn and shown where their items stand).
@@ -541,13 +544,24 @@ void ModernRenderer::showScaled(GLuint framebuffer, int32_t width, int32_t heigh
 }
 
 void ModernRenderer::drawWorld(const ModernCamera& camera, const scene::FrameSnapshot& snapshot, int32_t depthBits,
-                               int32_t stencilBits)
+                               int32_t stencilBits, bool covered)
 {
     const Functions& f = *gl_;
-    // The backdrop, the stars and the sun, behind everything: no depth.
+    // The backdrop, the stars and the sun, behind everything: no depth, but none where the cockpit hides them.
+    if (covered)
+    {
+        overlay_.cover();
+        f.depthFunc(kLequal);
+        f.depthMask(kFalse);
+    }
     drawBackdrop(camera, motion_.camera(), snapshot);
     drawStars(camera, snapshot);
     drawSun(camera, snapshot);
+    if (covered)
+    {
+        f.disable(kDepthTest);
+        f.depthMask(kTrue);
+    }
 
     // The parts' CPU times (the report's) by the clock given.
     uint64_t mark = clock_ != nullptr ? clock_() : 0;
@@ -590,8 +604,8 @@ void ModernRenderer::drawWorld(const ModernCamera& camera, const scene::FrameSna
     report_.depthPasses = depthPasses(near_, far_, depthBits, report_.passes);
     for (size_t i = 0; i < report_.depthPasses; ++i)
     {
-        startPass(i, report_.depthPasses, depthBits, true);
-        ground_.draw(camera, snapshot, report_.passes[i]);
+        startPass(i, report_.depthPasses, depthBits, true, covered);
+        ground_.draw(camera, snapshot, report_.passes[i], covered);
         if (objects)
         {
             painter_.draw(objects_, camera, report_.passes[i], look_, light, paletteTexture_, stencilBits > 0);
@@ -606,24 +620,26 @@ void ModernRenderer::drawWorld(const ModernCamera& camera, const scene::FrameSna
     lap(report_.passesUs);
 }
 
-// The target a world is drawn into next cleared, all of it at once.
+// The target a world is drawn into next cleared, all of it at once; its stencil only when the picture before had marks
+// in one (by day, for the shadows): with several samples a pixel that clear is a quarter of a PC's picture.
 void ModernRenderer::clearTarget(int32_t stencilBits)
 {
     GLbitfield what = kColorBufferBit | kDepthBufferBit;
-    if (stencilBits > 0)
+    const bool stencil = stencilBits > 0 && marks_;
+    if (stencil)
     {
         gl_->stencilMask(0xFF);
         gl_->clearStencil(0);
         what |= kStencilBufferBit;
-        painter_.stencilCleared();
     }
+    painter_.targetCleared(stencil);
     gl_->clear(what);
 }
 
 // Every pass begins with the farthest depth: the first one has it where the target was cleared just before. Two that
 // share the depth (setDepthShared) have a half of its range each, the farther pass the farther half; else it is cleared
 // for each.
-void ModernRenderer::startPass(size_t pass, size_t passes, int32_t depthBits, bool cleared)
+void ModernRenderer::startPass(size_t pass, size_t passes, int32_t depthBits, bool cleared, bool covered)
 {
     const bool shared = sharesDepth(passes, depthBits);
     if (shared)
@@ -634,6 +650,10 @@ void ModernRenderer::startPass(size_t pass, size_t passes, int32_t depthBits, bo
     {
         gl_->depthMask(kTrue);
         gl_->clear(kDepthBufferBit);
+        if (covered)
+        {
+            overlay_.cover();
+        }
     }
 }
 

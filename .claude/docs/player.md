@@ -296,10 +296,11 @@ What draws what, on every phone:
   page. `render-scale` makes the world inside it smaller, the cockpit and the controls stay sharp.
 - **For a small chip**: the shaders of the smooth look alone (`ModernRenderer::Parts::Smooth`), the overlay's small
   settings (`render-modern.md` "On a small graphics chip": the smoothing apart), the
-  small draws gathered, the models built as they are first seen, the ground in cells, whatever has a picture of its own
-  drawn before the frame, the mirrors in turn (one a picture), the camera's picture on the radar's screen every second
-  step (`render-modern.md` "The objects gathered", "The ground in cells", "Before the picture itself"). Why each:
-  "What the 808's driver wants".
+  small draws gathered, the models built as they are first seen, the ground in cells, the depth shared by its passes, the mirrors in turn (one a
+  picture), the camera's picture on the radar's screen every second step (`render-modern.md` "The objects gathered", "The
+  ground in cells", "The camera", "Before the picture itself"). Why each: "What the 808's driver wants", "What the E7's and the X7's driver
+  wants". What gives the same picture is on everywhere: whatever has a picture of its own drawn before the frame, nothing
+  drawn under the cockpit.
 - **The settings** (`phoneSettings`, then `User\reborn.ini`; the menu's page GRAPHICS): the reach of the ground and of the
   objects, the detail, the world's sharpness, the night's lights, the soft detail. The edges are never smoothed (Marek,
   2026-12-28), and the page has no choice for it.
@@ -308,7 +309,10 @@ What draws what, on every phone:
   picture.
 - **`--pacing steps`** makes everything a picture wants before it, predicts nothing and lets nothing come softly: each
   picture is the PC's modern one of the step (`--small-overlay`, `app.md`).
-- **The pace** is classic flat's ("How it runs"), at most a picture in 31 ms: the 30 a second Marek asked for.
+- **The pace**: the simulation's frames as classic flat's ("How it runs"), and between two of them as many pictures as the phone
+  draws until the next frame is due, each at its own moment by the smooth motion (`Player::between`, `ModernFlight::again`; `render-modern.md`
+  "Smooth motion"): nothing holds them but the display's 60 a second. The simulation, its steps and its trace are the same. None with
+  `--pacing steps`, with the clock standing, nor with the setting "Smooth motion" off. `player.pace=` counts them all as shown.
 - **The log**: `player.look=modern, drawn by the graphics chip` or `classic flat, drawn by the processor`; after each
   `player.pace=` and `player.played=`, a picture's average: `player.orders=` (the window's thread giving the chip its
   orders, the longest, and of what), `player.chip=` (the chip's own work after its orders, measured by `glFinish` at the
@@ -345,8 +349,8 @@ driver's; whether each holds for the E7 and the X7 too is not measured.
 ### What the E7's and the X7's driver wants
 
 **Measured** on both (2026-12-29; the trials: `.claude/plans/symbian-modern-plan.md` "The speed on the E7 and the X7"); their
-chip is an older one than the 808's, the same in the two. What it does for a picture is the limit there, about 25 ms of the
-31 the pacing gives (`verification.md` "Performance"). A flight that is late never waits for its next step.
+chip is an older one than the 808's, the same in the two. What it does for a picture is the limit there, 21 to 26 ms
+(`verification.md` "Performance"). A flight that is late never waits for its next step.
 
 - **Little memory**: the chip has 32 MB in all, about 8 of them the system's and the window server's. When it is full, OpenGL
   fails (`GL_OUT_OF_MEMORY`) and the flight ends; near it every picture shown waits some 190 ms. So the ground's corners are
@@ -363,14 +367,16 @@ chip is an older one than the 808's, the same in the two. What it does for a pic
   picture. Best is a little (some KB) read by the draw from the program's own memory, more into standing buffers in turn
   (`render-gl.md` "Drawing with the layer", `StreamBuffer`); all from the program's memory is as quick for the chip and
   6 ms dearer for the processor. So the overlay is sent as one, the sea and the dots once a picture, the touch controls
-  only when they change (`touch.md` "The picture"). Kept textures and buffers never cost anything.
+  only when they change (`touch.md` "The picture"). Kept textures and buffers never cost anything. Corners in the program's
+  memory with indices in a buffer are the worst of both, 9 to 13 ms (`render-gl.md` "Drawing with the layer").
+- **Nothing drawn that the cockpit hides** (`render-modern.md` "The cockpit's tiles"): 3 to 4 ms of a picture by day.
 - **No clear in the middle of a picture**, of the depth or of the stencil: some 10 ms each on the X7, less on the E7. The chip
   draws in tiles, and a clear ends them all and begins again (`render-modern.md` "The camera", "The objects").
 - **Straight into the window**: the way through a texture of the picture's own size is 5 to 14 ms.
 - **Short programs, a `discard` only where something is cut**: the pattern of the flat look found at every pixel of the smooth
   sky was 10 ms, one long program for all of the ground 11 ms (`render-modern.md` "The ground's programs").
-- **The processor is not the limit**: 2 to 7 ms of its time wasted in the flight's thread did not lengthen a picture on either
-  phone; the window's thread waits so much less for the chip.
+- **The chip is the limit, the processor close behind it**: about 25 ms of the chip and 15 to 17 of the processor for a picture over
+  an airfield.
 - **A halt costs more than its time**: `glFinish` and `glGetError` wait for all the chip was given, so both are asked at the
   first pictures and then very seldom.
 

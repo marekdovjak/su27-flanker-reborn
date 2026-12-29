@@ -63,6 +63,12 @@
     <ClCompile Include="..\..\src\render\modern\OverlayLayout.cpp">
       <Filter>src\render\modern</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\render\modern\PictureTiles.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\modern\PictureTiles.cpp">
+      <Filter>src\render\modern</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\render\modern\ModelMeshes.h">
       <Filter>src\render\modern</Filter>
     </ClInclude>

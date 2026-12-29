@@ -15,6 +15,7 @@
 #include "data/Palette.h"
 #include "render/gl/Gl.h"
 #include "render/modern/OverlayLayout.h"
+#include "render/modern/PictureTiles.h"
 #include "scene/GlyphTrace.h"
 #include "scene/Hud.h"
 #include "scene/Overlay.h"
@@ -40,6 +41,7 @@ struct OverlayReport
     size_t draws = 0;         // the lines', the boxes' and the glyphs' draws (neighbours alike in one)
     size_t pictures = 0;      // the pictures drawn
     size_t picturesMade = 0;  // the pictures drawn anew into their kept picture (their inputs changed)
+    size_t covering = 0;      // the pictures that hide some of the world under them (prepare)
     size_t glyphsTraced = 0;  // glyphs traced into the atlas
     size_t glyphsMissing = 0; // characters or symbols not drawn (not traced, or no room)
     bool hudAnchored = false; // the HUD moved to its anchor
@@ -119,6 +121,15 @@ public:
     void prepare(const scene::OverlayList& list, const scene::OverlayData& data, const data::FramePalette& palette,
                  int32_t width, int32_t height, SceneDraw* scene = nullptr);
 
+    // Between prepare and draw: the pictures prepared hide some of what is under them (render-modern.md "The cockpit's
+    // tiles"), and that region at the nearest depth, so that nothing of a world with a depth test is drawn there. Its
+    // colours stay as they are; the depth's range is the whole one after it.
+    bool covers() const
+    {
+        return coverCount_ != 0;
+    }
+    void cover();
+
     // Within draw (SceneDraw): a picture of one's own (its colours times its alpha) over what is drawn so far, at whole
     // pixels of the target from its top left.
     void show(gl::GLuint texture, int32_t left, int32_t top, int32_t width, int32_t height);
@@ -192,6 +203,12 @@ private:
         int32_t pictureHeight = 0;
         int32_t hotX = 0; // the picture's point drawn at its place (0, 0 for a picture of form 0)
         int32_t hotY = 0;
+        // Its region in tiles (PictureTiles.h), for a large one: the corners of those that show anything, as show's,
+        // then the places alone of those that hide all under them, from the target's bottom; none: it is drawn whole.
+        gl::StreamBuffer tiles{};
+        uint32_t tileCorners = 0;
+        uint32_t coverCorners = 0;
+        PicturePlace tilePlace{};
     };
     // Whether each colour the kept picture is made of is still the frame's (by night others change at every step).
     bool sameColours(const Kept& kept) const;
@@ -220,13 +237,17 @@ private:
         BatchKind kind = BatchKind::Vectors;
         std::array<int32_t, 4> box{}; // glScissor's (not a picture's)
         gl::GLuint texture = 0;
-        uint32_t first = 0; // among the numbers
-        uint32_t count = 0; // corners
+        uint32_t first = 0;          // among the numbers
+        uint32_t count = 0;          // corners
+        const Kept* tiled = nullptr; // a picture in tiles: its own corners, triangles
     };
     static constexpr size_t kMaxBatches = 128;
     static constexpr size_t kMaxCells = 1024;
     static constexpr size_t kMaxKept = 6;
     static constexpr size_t kMaxNumbers = 6 * 256 * kNumbers[0];
+    static constexpr size_t kMaxTiles = 384;
+    static_assert(kMaxTiles * 6 * (4 + 2) <=
+                  kMaxNumbers); // makeTiles puts them together where the numbers are gathered
     static constexpr size_t kMaxPicturePixels = static_cast<size_t>(1024) * 1024;
     static constexpr size_t kMaxPictureBytes = static_cast<size_t>(4) << 20;
 
@@ -266,6 +287,8 @@ private:
     bool makeKept(Kept& kept, const scene::OverlayItem& item);
     void upload(Kept& kept, const uint8_t* indices, const uint8_t* drawn, int32_t width, int32_t height);
     bool render(Kept& kept, float x, float y, const scene::OverlayClip& clip);
+    void makeTiles(Kept& kept, const PicturePlace& place, bool moved);
+    void covering(const Kept& kept);
     void drawKept(const Kept& kept);
     void drawBackground();
     bool prepareSides(const scene::CockpitRecord& record);
@@ -315,6 +338,10 @@ private:
     scene::GlyphBitmap* glyph_ = nullptr;
 
     std::array<Kept, kMaxKept> kept_{};
+    const uint8_t* uploaded_ = nullptr; // where the picture just uploaded is drawn, until it is rendered
+    std::array<PictureTile, kMaxTiles> tiles_{};
+    std::array<const Kept*, kMaxKept + 1> covers_{}; // of this picture's, those that hide something
+    size_t coverCount_ = 0;
     // The map's or the clock's picture: given, and kept at the target's size.
     std::span<const uint8_t> background_;
     uint32_t backgroundVersion_ = 0;

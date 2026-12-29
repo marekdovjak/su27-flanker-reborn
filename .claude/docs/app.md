@@ -150,8 +150,8 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
   with the stencil, 24 bits (`render-gl.md` "Drawing with the layer"), as on the drivers that take the two only
   together; a context without that form: the pictures cannot be made.
 - `--small-overlay` (for the tests, not in `--help`; the modern pictures only, else exit 2): their 2D overlay drawn as on a
-  phone's small graphics chip (`render-modern.md` "On a small graphics chip"), the ground in cells and what has a picture of
-  its own first ("The ground in cells", "Before the picture itself"); with `--size 640x360` the picture a
+  phone's small graphics chip (`render-modern.md` "On a small graphics chip") and the ground in cells ("The ground in cells");
+  with `--size 640x360` the picture a
   Symbian phone must show (`player.md` "Checking it").
 - `--frames <n>`: ends after n pictures (a flight's: its frames); for the tests and the agents. 0: no window at all
   after the check, but with `--capture` a hidden one whose GL context draws only the capture. With it a flight in the

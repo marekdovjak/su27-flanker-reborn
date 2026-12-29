@@ -150,6 +150,8 @@
     <ClCompile Include="..\..\src\render\modern\SmoothMotion.cpp" />
     <ClInclude Include="..\..\src\render\modern\OverlayLayout.h" />
     <ClCompile Include="..\..\src\render\modern\OverlayLayout.cpp" />
+    <ClInclude Include="..\..\src\render\modern\PictureTiles.h" />
+    <ClCompile Include="..\..\src\render\modern\PictureTiles.cpp" />
     <ClInclude Include="..\..\src\render\modern\ModelMeshes.h" />
     <ClCompile Include="..\..\src\render\modern\ModelMeshes.cpp" />
     <ClInclude Include="..\..\src\render\modern\ModernObjects.h" />

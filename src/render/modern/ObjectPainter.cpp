@@ -593,6 +593,7 @@ void ObjectPainter::nextStencilMark()
         stencilMark_ = 0;
     }
     ++stencilMark_;
+    marked_ = true;
 }
 
 void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camera, const DepthPass& pass, Look look,

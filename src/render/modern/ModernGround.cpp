@@ -581,7 +581,6 @@ bool ModernGround::create(const Functions& functions, char* log, size_t logSize,
     {
         scratch_->builder.setTables(tables_);
     }
-    f.genBuffers(1, &dotIndices_);
     f.activeTexture(kTexture0);
     for (PaletteTexture& own : palettes_)
     {
@@ -590,8 +589,9 @@ bool ModernGround::create(const Functions& functions, char* log, size_t logSize,
         f.bindTexture(kTexture2d, own.texture);
         setSampling(f, Filter::Nearest, Wrap::ClampToEdge);
     }
-    // The dots' quads: two triangles each.
-    std::array<uint16_t, 6 * kMaxDots> quads{};
+    // The dots' and the sea's quads: two triangles each. Their corners may be in the program's memory; then so are
+    // these: a driver that keeps them (a Nokia E7's) waits at the draw for all the chip was given, to read back which
+    // corners it wants.
     for (size_t i = 0; i < kMaxDots; ++i)
     {
         const uint16_t v = static_cast<uint16_t>(4 * i);
@@ -599,11 +599,15 @@ bool ModernGround::create(const Functions& functions, char* log, size_t logSize,
                                         v, static_cast<uint16_t>(v + 2), static_cast<uint16_t>(v + 3)};
         for (size_t k = 0; k < 6; ++k)
         {
-            quads[6 * i + k] = q[k];
+            quads_[6 * i + k] = q[k];
         }
     }
-    f.bindBuffer(kElementArrayBuffer, dotIndices_);
-    f.bufferData(kElementArrayBuffer, static_cast<GLsizeiptr>(sizeof quads), quads.data(), kStaticDraw);
+    if (!f.features.programArrays)
+    {
+        f.genBuffers(1, &quadIndices_);
+        f.bindBuffer(kElementArrayBuffer, quadIndices_);
+        f.bufferData(kElementArrayBuffer, static_cast<GLsizeiptr>(sizeof quads_), quads_.data(), kStaticDraw);
+    }
     return true;
 }
 
@@ -627,12 +631,9 @@ void ModernGround::destroy()
         {
             stream->destroy(*gl_);
         }
-        for (GLuint* buffer : {&dotIndices_})
+        if (quadIndices_ != 0)
         {
-            if (*buffer != 0)
-            {
-                f.deleteBuffers(1, buffer);
-            }
+            f.deleteBuffers(1, &quadIndices_);
         }
         for (const PaletteTexture& own : palettes_)
         {
@@ -643,7 +644,7 @@ void ModernGround::destroy()
         }
     }
     programs_ = {};
-    dotIndices_ = 0;
+    quadIndices_ = 0;
     palettes_ = {};
     delete[] list_;
     list_ = nullptr;
@@ -1702,7 +1703,8 @@ float ModernGround::shareOf(const Chunk& chunk) const
     return age >= kFadeUs ? 1.0f : static_cast<float>(age) / static_cast<float>(kFadeUs);
 }
 
-void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& snapshot, const DepthPass& pass)
+void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& snapshot, const DepthPass& pass,
+                        bool covered)
 {
     if (gl_ == nullptr || (drawnCount_ == 0 && dotVertices_ == 0 && seaVertices_ == 0))
     {
@@ -1882,9 +1884,16 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
             }
         }
     };
+    const auto drawQuads = [&](size_t count)
+    {
+        f.bindBuffer(kElementArrayBuffer, quadIndices_);
+        f.drawElements(kTriangles, static_cast<GLsizei>(count * 6), kUnsignedShort,
+                       quadIndices_ != 0 ? nullptr : quads_.data());
+    };
     // The ground at sea level in its layers' order, without depth: nothing lies below it, so it hides nothing. First
     // the sea past the map's last regions (only where no region is), as a region's tile's polygons.
-    f.disable(kDepthTest);
+    covered ? f.enable(kDepthTest) : f.disable(kDepthTest);
+    f.depthFunc(kLequal);
     f.depthMask(kFalse);
     if (seaVertices_ > 0)
     {
@@ -1898,8 +1907,7 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
         }
         seaStream_.bind(f, kArrayBuffer);
         attributes(plainCorners(), &seaStream_);
-        f.bindBuffer(kElementArrayBuffer, dotIndices_);
-        f.drawElements(kTriangles, static_cast<GLsizei>(seaVertices_ / 4 * 6), kUnsignedShort, nullptr);
+        drawQuads(seaVertices_ / 4);
     }
     // The glowing lamps, the topmost of their region's layers, blend with what they lie on (the rest is opaque).
     const bool blends = glowing(snapshot) || fades();
@@ -1940,8 +1948,7 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
         }
         dotStream_.bind(f, kArrayBuffer);
         attributes(plainCorners(), &dotStream_);
-        f.bindBuffer(kElementArrayBuffer, dotIndices_);
-        f.drawElements(kTriangles, static_cast<GLsizei>(dotVertices_ / 4 * 6), kUnsignedShort, nullptr);
+        drawQuads(dotVertices_ / 4);
     }
     // The meshes over it, with depth.
     if (meshesDrawn)

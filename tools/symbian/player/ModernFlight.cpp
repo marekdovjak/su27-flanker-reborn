@@ -222,8 +222,7 @@ bool ModernFlight::make(unsigned long long (*microseconds)())
     objects.cellDetail = settings_.objectDetail == data::ProgramSettings::kObjectDetailGame ? pictures_.objectDetail()
                                                                                             : settings_.objectDetail;
     modern.setObjectSettings(objects);
-    modern.setApartFirst(true); // the phones' chip draws in tiles
-    modern.setDepthShared(true);
+    modern.setDepthShared(true); // the phones' chip draws in tiles
     modern.setMirrorsInTurn(!alike_);
     modern.setScreenSteps(alike_ ? 1 : 2);
     modern.setGroundCells(true); // the phones' chip is slow over corners

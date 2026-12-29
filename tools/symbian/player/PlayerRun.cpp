@@ -183,11 +183,12 @@ public:
     {
         if (modern_ != nullptr)
         {
-            // The controls at every other picture, as below.
-            if (controls_ != nullptr && shown_ % 2 == 0)
+            // The controls at every other frame, as below.
+            if (controls_ != nullptr && frames_ % 2 == 0)
             {
                 modern_->setControls(controls_->shapes());
             }
+            ++frames_;
             modern_->take(static_cast<int64_t>(lateMs) * 1000, static_cast<uint64_t>(at) * 1000);
             ++shown_;
             return screen_.flight(screen_.context, modern_);
@@ -220,6 +221,31 @@ public:
         screen_.show(screen_.context, pictures_.frame().data(), colours.data(), pictures_.step(),
                      layer_ != nullptr ? layer_->used().data() : nullptr, layer_ != nullptr ? drawn.data() : nullptr);
         ++shown_;
+        return true;
+    }
+
+    // Pictures between two frames of the simulation, each at its own moment (the smooth motion): as many as the chip
+    // draws until the next frame is `due`. The latest frame was `lateMs` after its step's moment at the clock's `at`.
+    // False as show.
+    bool between(uint32_t due, uint32_t lateMs, uint32_t at)
+    {
+        if (modern_ == nullptr || !modern_->moves())
+        {
+            return true;
+        }
+        for (uint32_t moment = now(); static_cast<int32_t>(due - moment) > 0; moment = now())
+        {
+            if (screen_.stopping(screen_.context))
+            {
+                return true;
+            }
+            modern_->again(static_cast<int64_t>(lateMs + (moment - at)) * 1000, static_cast<uint64_t>(moment) * 1000);
+            ++shown_;
+            if (!screen_.flight(screen_.context, modern_))
+            {
+                return false;
+            }
+        }
         return true;
     }
 
@@ -295,9 +321,10 @@ private:
     PlayerControls* controls_ = nullptr;
     TouchLayer* layer_ = nullptr;
     uint32_t shown_ = 0;
-    uint32_t stood_ = 0; // ms
-    uint32_t made_ = 0;  // the pictures drawn only to make their models and ground
-    uint32_t work_ = 0;  // ms
+    uint32_t frames_ = 0; // the simulation's, of the modern look
+    uint32_t stood_ = 0;  // ms
+    uint32_t made_ = 0;   // the pictures drawn only to make their models and ground
+    uint32_t work_ = 0;   // ms
     uint32_t workFrom_ = 0;
     uint32_t nextLog_ = kPaceLogMs;
 };
@@ -800,6 +827,16 @@ Ending run(Io& io, Screen& screen, const Asked& asked)
         if (!flying)
         {
             break;
+        }
+        if (!words.stepsPacing && clock.speed != 0)
+        {
+            const uint32_t due = clock.nextDueMs;
+            if (!player.between(due, lateMs, workFrom))
+            {
+                continue; // the next frame says why
+            }
+            const int32_t left = static_cast<int32_t>(due - player.now());
+            wait = left > 0 ? static_cast<uint32_t>(left) : 0u;
         }
         if (wait > 0)
         {

@@ -60,6 +60,17 @@ public:
 
     // A frame ran: its picture is drawn next, `sinceStepUs` after its step's moment, at `nowUs` of the clock.
     void take(int64_t sinceStepUs, uint64_t nowUs);
+    // The same frame's picture again, at a later moment.
+    void again(int64_t sinceStepUs, uint64_t nowUs)
+    {
+        sinceStepUs_ = sinceStepUs;
+        nowUs_ = nowUs;
+    }
+    // A later picture of the same frame is another one: the smooth motion is on.
+    bool moves() const
+    {
+        return !alike_ && settings_.smooth != data::SmoothSetting::Off;
+    }
     // The controls over the pictures from now on; the shapes stay the caller's.
     void setControls(std::span<const scene::TouchShape> shapes)
     {

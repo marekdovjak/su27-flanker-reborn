@@ -3,8 +3,8 @@
 // list drawn on the hidden window's context: at 640 x 480 a rectangle and a level line on classic's pixels, a text's
 // glyphs traced, the parts outside the view black, the status line across a wide target; the cockpit's sides in 16:9
 // and 21:9 (pictures the test writes) the same in every pixel as the three pictures drawn as one, the sides covered,
-// and 4:3 unchanged; a lamp recolouring the panel's pixels at the pan's place, in 4:3 and beside the sides; a thick
-// line drawn once over its whole width.
+// and 4:3 unchanged; a panel with gaps the same where the world under it is left out; a lamp recolouring the panel's
+// pixels at the pan's place, in 4:3 and beside the sides; a thick line drawn once over its whole width.
 #include <doctest/doctest.h>
 
 #include "gl/GlTestContext.h"
@@ -556,6 +556,82 @@ TEST_CASE("modern overlay: a lamp recolours the panel's pixels where the pan has
         CHECK(is(at(123.0f, 210.0f), palette[40], 2));
         CHECK(is(at(110.0f, 223.0f), palette[40], 2));
         CHECK(is(at(110.0f, 310.0f), palette[40], 2)); // where it lies without the pan
+    }
+}
+
+TEST_CASE("modern overlay: a panel with gaps the same with the world left out where it hides it")
+{
+    reborn::render::gl::Functions* context = glTestContext();
+    REQUIRE(context != nullptr);
+    // A picture of form 2 over the whole frame: a round window, and a gap of a pixel in the panel under it.
+    std::vector<uint8_t> file;
+    const auto put16 = [&](int32_t v)
+    {
+        file.push_back(static_cast<uint8_t>(static_cast<uint32_t>(v) & 0xFF));
+        file.push_back(static_cast<uint8_t>((static_cast<uint32_t>(v) >> 8) & 0xFF));
+    };
+    put16(0x0249);
+    put16(640);
+    put16(480);
+    put16(0);
+    put16(0);
+    put16(0);
+    const size_t offsets = file.size();
+    file.resize(offsets + size_t{4} * 481);
+    const auto offsetAt = [&](size_t row)
+    {
+        for (size_t b = 0; b < 4; ++b)
+        {
+            file[offsets + row * 4 + b] = static_cast<uint8_t>(file.size() >> (8 * b) & 0xFF);
+        }
+    };
+    for (int32_t y = 0; y < 480; ++y)
+    {
+        offsetAt(static_cast<size_t>(y));
+        const int32_t away = y - 160;
+        const int32_t half = away * away < 150 * 150
+                                 ? static_cast<int32_t>(std::sqrt(static_cast<double>(150 * 150 - away * away)))
+                                 : (y == 400 ? 1 : 0);
+        put16(2);
+        put16(0);
+        put16(320 - half);
+        for (int32_t x = 0; x < 320 - half; ++x)
+        {
+            file.push_back(static_cast<uint8_t>(40 + (x / 7 + y / 5) % 3));
+        }
+        put16(2 * half);
+        put16(320 - half);
+        for (int32_t x = 0; x < 320 - half; ++x)
+        {
+            file.push_back(static_cast<uint8_t>(40 + (x / 5 + y / 7) % 3));
+        }
+    }
+    offsetAt(480);
+    // As large as it is, made smaller by the small chip's settings, enlarged; a window wider than it.
+    struct Size
+    {
+        int32_t width;
+        int32_t height;
+        modern::OverlaySettings settings;
+    };
+    for (const Size& size :
+         {Size{640, 480, {}}, Size{640, 360, modern::kSmallOverlay}, Size{1280, 960, {}}, Size{1280, 720, {}}})
+    {
+        CAPTURE(size.width);
+        CAPTURE(size.height);
+        std::array<Overlaid, 2> drawn;
+        for (size_t i = 0; i < drawn.size(); ++i)
+        {
+            REQUIRE(drawn[i].make(*context, size.settings));
+            drawn[i].renderer->setApartFirst(i == 1);
+            drawn[i].list->picture(file, 0, 0);
+            REQUIRE(drawn[i].capture(size.width, size.height));
+            CHECK(drawn[i].renderer->overlayReport().pictures == 1);
+            CHECK(drawn[i].renderer->overlayReport().covering == i);
+        }
+        CHECK(drawn[0].rgba == drawn[1].rgba);
+        const data::Rgb sky = drawn[1].pixel(size.width / 2, size.height / 4);
+        CHECK(is(sky, data::Rgb{120, 160, 200}, 40));
     }
 }
 

@@ -1599,17 +1599,33 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
 
   The menu's live scene there: 45 pictures in 2.5 s, 15 ms each, the longest 17 and 25 in two runs.
 
+  **The same changes on this PC** (2560 x 1440, four samples a pixel, a hidden window, the display clock at 60 Hz, `--frame-times`, the
+  first 500 steps, twice; the middle refresh): what gives the same picture is on for every platform.
+
+  | Flight | The renderer's CPU before | after | The GPU before | after |
+  |---|---|---|---|---|
+  | `AIR1.TRK` | 2.3 ms | 1.0 | 2.5 | 1.9 |
+  | `CAS_1.TRK` | 3.2 | 1.4 | 2.6 | 2.2 |
+  | `T_FTOFF.MIS` | 3.3 | 1.4 | 2.8 | 2.0 |
+  | `PINPOINT.TRK`, by night | 1.7 | 1.0 | 1.6 | 1.5 |
+
+  Most of it is the overlay prepared before the world and sent as one (1.0 to 1.9 ms of the CPU, 0.03 after). Not measured on the
+  Mac, the iPad, the iPhone and Android.
+
   **On the E7 and the X7**, lit and unlocked, measured the same day (B's build; 40 s of each; the simulation 16 steps a
-  second in all), the time from picture to picture by 5 s, the first 5 s (38 to 47 ms, with the start's picture) left out:
+  second in all), the time from picture to picture by 5 s, the first 10 s (26 to 43 ms with the start's picture, then 21 to 29)
+  left out:
 
   | Flight | E7 | X7 |
   |---|---|---|
-  | `AIR1.TRK`, the cockpit by day | 31.4 to 34.5 ms | 31.4 to 35.2 |
-  | `PINPOINT.TRK`, by night | 31.4 to 32.2 | 31.5 to 32.0 |
-  | `T_FTOFF.MIS`, on the runway, the touch controls | 31.4 to 32.1 | 31.5 to 33.1 |
+  | `AIR1.TRK`, the cockpit by day | 20.8 to 24.9 ms | 20.8 to 26.0 |
+  | `PINPOINT.TRK`, by night | 22.8 to 25.8 | 23.9 to 26.5 |
+  | `T_FTOFF.MIS`, on the runway, the touch controls | 24.8 to 25.3 | 24.6 to 25.0 |
 
-  It was 58 to 88 ms with the picture's corners sent at a dozen places, the depth cleared between the passes and one program for
-  every kind of ground (`player.md` "What the E7's and the X7's driver wants"; the trials: `symbian-modern-plan.md`).
+  So 38 to 48 pictures a second, more than the simulation's 32 frames: those between them are the smooth motion's (`player.md` "The
+  modern look", the pace). 58 to 88 ms with the picture's corners sent at a dozen places, the depth cleared between the passes and
+  one program for every kind of ground (`player.md` "What the E7's and the X7's driver wants"; the trials:
+  `symbian-modern-plan.md`).
 
   The menu's live scene there: 45 pictures in 5.5 to 5.9 s once all is made, 23 ms of orders each, the longest 30; the
   first 80, while it is made, 10.4 s, the longest 397 ms. Six flights one after another on the E7, five on the X7.

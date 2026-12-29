@@ -444,8 +444,8 @@ bool ModernOverlay::create(const Functions& functions, char* log, size_t logSize
         f.framebufferTexture2D(kFramebuffer, kColorAttachment0, kTexture2d, atlas_, 0);
         return f.checkFramebufferStatus(kFramebuffer) == kFramebufferComplete;
     };
-    // A texel is covered or not: four bits hold it as well as eight, but not the shares between of the mipmaps. A driver
-    // may refuse to draw into four bits (a Nokia 808's does).
+    // A texel is covered or not: four bits hold it as well as eight, but not the shares between of the mipmaps. A
+    // driver may refuse to draw into four bits (a Nokia 808's does).
     const bool complete = (!settings_.atlasMipmaps && drawnInto(kUnsignedShort4444)) || drawnInto(kUnsignedByte);
     if (complete)
     {
@@ -518,28 +518,24 @@ void ModernOverlay::destroy()
         f.deleteFramebuffers(1, &atlasFramebuffer_);
         atlasFramebuffer_ = 0;
     }
-    for (Kept& kept : kept_)
+    const auto give = [&](Kept& kept)
     {
         deleteTarget(f, kept.target);
         if (kept.indices != 0)
         {
             f.deleteTextures(1, &kept.indices);
         }
+        kept.tiles.destroy(f);
         kept = Kept{};
+    };
+    for (Kept& kept : kept_)
+    {
+        give(kept);
     }
+    give(backdrop_);
+    give(sides_);
     deleteTarget(f, coloured_);
-    deleteTarget(f, backdrop_.target);
-    if (backdrop_.indices != 0)
-    {
-        f.deleteTextures(1, &backdrop_.indices);
-    }
-    backdrop_ = Kept{};
-    deleteTarget(f, sides_.target);
-    if (sides_.indices != 0)
-    {
-        f.deleteTextures(1, &sides_.indices);
-    }
-    sides_ = Kept{};
+    coverCount_ = 0;
     sideBytes_ = {};
     sideCanvas_ = false;
     cellCount_ = 0;
@@ -767,7 +763,7 @@ float* ModernOverlay::gather(BatchKind kind, const std::array<int32_t, 4>& box, 
         kind == BatchKind::Picture)
     {
         last = &batches_[batchCount_++];
-        *last = {kind, box, texture, static_cast<uint32_t>(numberCount_), 0};
+        *last = {kind, box, texture, static_cast<uint32_t>(numberCount_), 0, nullptr};
     }
     last->count += static_cast<uint32_t>(count);
     float* const out = vertices_.data() + numberCount_;
@@ -809,8 +805,12 @@ void ModernOverlay::send()
     }
     f.enable(kBlend);
     f.activeTexture(kTexture0);
-    stream_.write(f, kArrayBuffer, static_cast<GLsizeiptr>(numbers * sizeof(float)), vertices_.data(),
-                  StreamBuffer::Data::Passes);
+    if (numbers != 0)
+    {
+        stream_.write(f, kArrayBuffer, static_cast<GLsizeiptr>(numbers * sizeof(float)), vertices_.data(),
+                      StreamBuffer::Data::Passes);
+    }
+    const StreamBuffer* bound = &stream_;
     const std::array<GLuint, 3> programs{vectorProgram_, glyphProgram_, keptProgram_};
     const std::array<GLint, 3> sizes{vectorSize_, glyphSize_, keptSize_};
     std::array<bool, 3> sized{};
@@ -845,6 +845,12 @@ void ModernOverlay::send()
         const GLsizei stride = static_cast<GLsizei>(kNumbers[kind] * sizeof(float));
         const GLuint pairs = static_cast<GLuint>(picture ? kNumbers[kind] : kNumbers[kind] - 4) / 2;
         const GLuint vectors = picture ? pairs : pairs + 1;
+        const StreamBuffer* const corners = batch.tiled != nullptr ? &batch.tiled->tiles : &stream_;
+        if (corners != bound)
+        {
+            bound = corners;
+            bound->bind(f, kArrayBuffer);
+        }
         for (GLuint k = 0; k < vectors; ++k)
         {
             if (k >= arrays)
@@ -852,14 +858,15 @@ void ModernOverlay::send()
                 f.enableVertexAttribArray(k);
             }
             f.vertexAttribPointer(k, k < pairs ? 2 : 4, kFloat, kFalse, stride,
-                                  stream_.at((batch.first + k * 2) * sizeof(float)));
+                                  corners->at((batch.first + k * 2) * sizeof(float)));
         }
         for (GLuint k = vectors; k < arrays; ++k)
         {
             f.disableVertexAttribArray(k);
         }
         arrays = vectors;
-        f.drawArrays(picture ? kTriangleStrip : kTriangles, 0, static_cast<GLsizei>(batch.count));
+        f.drawArrays(picture && batch.tiled == nullptr ? kTriangleStrip : kTriangles, 0,
+                     static_cast<GLsizei>(batch.count));
         report_.draws += picture ? 0 : 1;
     }
     for (GLuint k = 0; k < arrays; ++k)
@@ -1311,6 +1318,7 @@ void ModernOverlay::upload(Kept& kept, const uint8_t* indices, const uint8_t* dr
         pictureRgba_[i * 4 + 2] = 0;
         pictureRgba_[i * 4 + 3] = drawn[i] != 0 ? 255 : 0;
     }
+    uploaded_ = drawn;
     if (kept.indices == 0)
     {
         f.genTextures(1, &kept.indices);
@@ -1381,8 +1389,12 @@ bool ModernOverlay::render(Kept& kept, float px, float py, const scene::OverlayC
     bottom = bottom > mapping_.height ? mapping_.height : bottom;
     if (right <= left || bottom <= top)
     {
+        uploaded_ = nullptr;
+        kept.tileCorners = kept.coverCorners = 0;
         return true; // nothing of it shows
     }
+    const bool moved =
+        kept.left != left || kept.top != top || kept.target.width != right - left || kept.target.height != bottom - top;
     const int32_t rw = right - left;
     const int32_t rh = bottom - top;
     if (kept.target.texture == 0 || kept.target.width != rw || kept.target.height != rh)
@@ -1451,8 +1463,102 @@ bool ModernOverlay::render(Kept& kept, float px, float py, const scene::OverlayC
     drawInto(program, kept, &program == &reduced_ ? coloured_.texture : kept.indices, fw, fh, quadVertices);
     resolveTarget(f, kept.target);
     restoreTarget();
+    makeTiles(kept, {placeLeft, placeTop, 1.0f / s}, moved);
     ++report_.picturesMade;
     return true;
+}
+
+// The tiles of a large picture: they stay while it is made again in other colours at the same place.
+void ModernOverlay::makeTiles(Kept& kept, const PicturePlace& place, bool moved)
+{
+    const uint8_t* const drawn = uploaded_;
+    uploaded_ = nullptr;
+    moved = moved || kept.tilePlace.left != place.left || kept.tilePlace.top != place.top ||
+            kept.tilePlace.step != place.step;
+    if (drawn == nullptr && !moved)
+    {
+        return;
+    }
+    kept.tilePlace = place;
+    kept.tileCorners = kept.coverCorners = 0;
+    if (drawn == nullptr || 4 * int64_t{kept.width} * kept.height < int64_t{mapping_.width} * mapping_.height)
+    {
+        return;
+    }
+    const size_t pixels = static_cast<size_t>(kept.pictureWidth) * static_cast<size_t>(kept.pictureHeight);
+    const size_t count = pictureTiles(std::span<const uint8_t>(drawn, pixels), kept.pictureWidth, kept.pictureHeight,
+                                      place, kept.width, kept.height, tiles_);
+    if (count == 0)
+    {
+        return;
+    }
+    float* out = vertices_.data();
+    // Two triangles a tile: its corners by the sides they lie on.
+    constexpr std::array<std::array<bool, 2>, 6> kSides{
+        {{false, false}, {true, false}, {true, true}, {false, false}, {true, true}, {false, true}}};
+    const float width = static_cast<float>(kept.width);
+    const float height = static_cast<float>(kept.height);
+    for (size_t i = 0; i < count; ++i)
+    {
+        for (const std::array<bool, 2>& at : kSides)
+        {
+            const float x = static_cast<float>(at[0] ? tiles_[i].right : tiles_[i].left);
+            const float y = static_cast<float>(at[1] ? tiles_[i].bottom : tiles_[i].top);
+            *out++ = static_cast<float>(kept.left) + x;
+            *out++ = static_cast<float>(kept.top) + y;
+            *out++ = x / width;
+            *out++ = 1.0f - y / height;
+        }
+        kept.tileCorners += 6;
+    }
+    for (size_t i = 0; i < count; ++i)
+    {
+        for (const std::array<bool, 2>& at : kSides)
+        {
+            if (tiles_[i].opaque)
+            {
+                *out++ = static_cast<float>(kept.left + (at[0] ? tiles_[i].right : tiles_[i].left));
+                *out++ = static_cast<float>(mapping_.height - kept.top - (at[1] ? tiles_[i].bottom : tiles_[i].top));
+                ++kept.coverCorners;
+            }
+        }
+    }
+    kept.tiles.write(*gl_, kArrayBuffer, static_cast<GLsizeiptr>((out - vertices_.data()) * sizeof(float)),
+                     vertices_.data(), StreamBuffer::Data::Passes);
+}
+
+void ModernOverlay::covering(const Kept& kept)
+{
+    if (kept.coverCorners != 0 && coverCount_ < covers_.size())
+    {
+        covers_[coverCount_++] = &kept;
+        ++report_.covering;
+    }
+}
+
+void ModernOverlay::cover()
+{
+    const Functions& f = *gl_;
+    f.colorMask(kFalse, kFalse, kFalse, kFalse);
+    f.disable(kBlend);
+    f.enable(kDepthTest);
+    f.depthFunc(kAlways);
+    f.depthMask(kTrue);
+    depthRange(f, 0.0f, 0.0f);
+    f.useProgram(atlasProgram_);
+    f.uniform2f(atlasSize_, static_cast<GLfloat>(mapping_.width), static_cast<GLfloat>(mapping_.height));
+    f.enableVertexAttribArray(0);
+    for (size_t i = 0; i < coverCount_; ++i)
+    {
+        const Kept& kept = *covers_[i];
+        kept.tiles.bind(f, kArrayBuffer);
+        f.vertexAttribPointer(0, 2, kFloat, kFalse, 2 * sizeof(float),
+                              kept.tiles.at(size_t{kept.tileCorners} * 4 * sizeof(float)));
+        f.drawArrays(kTriangles, 0, static_cast<GLsizei>(kept.coverCorners));
+    }
+    f.disableVertexAttribArray(0);
+    depthRange(f, 0.0f, 1.0f);
+    f.colorMask(kTrue, kTrue, kTrue, kTrue);
 }
 
 // The item's picture at the target's scale, made now unless it is kept; null when it cannot be.
@@ -1493,6 +1599,10 @@ ModernOverlay::Kept* ModernOverlay::keptOf(const scene::OverlayItem& item)
             {
                 found = &kept;
             }
+        }
+        if (found->targetWidth != mapping_.width || found->targetHeight != mapping_.height)
+        {
+            found->indexBytes = nullptr; // its tiles are found from its pixels
         }
         found->used = true;
         found->bytes = item.picture.data();
@@ -1571,7 +1681,16 @@ void ModernOverlay::drawKept(const Kept& kept)
         return;
     }
     ++report_.pictures;
-    show(kept.target.texture, kept.left, kept.top, kept.width, kept.height);
+    if (kept.tileCorners == 0)
+    {
+        show(kept.target.texture, kept.left, kept.top, kept.width, kept.height);
+        return;
+    }
+    gather(BatchKind::Picture, {}, kept.target.texture, 0);
+    Batch& batch = batches_[batchCount_ - 1];
+    batch.tiled = &kept;
+    batch.first = 0;
+    batch.count = kept.tileCorners;
 }
 
 void ModernOverlay::show(GLuint texture, int32_t fromLeft, int32_t fromTop, int32_t width, int32_t height)
@@ -1610,13 +1729,13 @@ bool ModernOverlay::prepareSides(const scene::CockpitRecord& record)
     Kept& kept = sides_;
     const float x = static_cast<float>(record.state.centreX);
     const float y = static_cast<float>(record.state.centreY);
-    // The composed picture stays while its pictures, their light, the pan and the clip do; its drawing while the
-    // target, the scaling and the palette do too.
+    // The composed picture stays while its pictures, their light, the pan, the clip and the target do; its drawing
+    // while the scaling and the palette do too.
     const bool sameCanvas = sideCanvas_ && sideBytes_ == bytes && kept.light == lightNow_ && kept.x == x &&
                             kept.y == y && kept.clip.x1 == clip.x1 && kept.clip.y1 == clip.y1 &&
-                            kept.clip.x2 == clip.x2 && kept.clip.y2 == clip.y2;
-    if (sameCanvas && kept.used && kept.targetWidth == mapping_.width && kept.targetHeight == mapping_.height &&
-        kept.scaling == scaling_ && sameColours(kept))
+                            kept.clip.x2 == clip.x2 && kept.clip.y2 == clip.y2 && kept.targetWidth == mapping_.width &&
+                            kept.targetHeight == mapping_.height;
+    if (sameCanvas && kept.used && kept.scaling == scaling_ && sameColours(kept))
     {
         report_.sidePictures = sidePictures_;
         return true;
@@ -1734,7 +1853,10 @@ void ModernOverlay::prepareItem(const scene::OverlayItem& item)
 {
     if (item.kind == scene::OverlayKind::Picture)
     {
-        keptOf(item);
+        if (const Kept* const kept = keptOf(item); kept != nullptr)
+        {
+            covering(*kept);
+        }
     }
     else if (item.kind == scene::OverlayKind::Mirror && scene_ != nullptr)
     {
@@ -1749,6 +1871,7 @@ void ModernOverlay::prepareItem(const scene::OverlayItem& item)
 void ModernOverlay::prepare(const scene::OverlayList& list, const scene::OverlayData& data,
                             const data::FramePalette& palette, int32_t width, int32_t height, SceneDraw* scene)
 {
+    coverCount_ = 0;
     begun_ = begin(list, data, palette, width, height);
     if (!begun_)
     {
@@ -1770,6 +1893,10 @@ void ModernOverlay::prepare(const scene::OverlayList& list, const scene::Overlay
     }
     const scene::CockpitRecord& cockpit = list.cockpit();
     const bool sides = prepareSides(cockpit);
+    if (sides)
+    {
+        covering(sides_);
+    }
     for (size_t i = 0; i < list.count(); ++i)
     {
         if (!sides || !besides(cockpit, list.item(i), i))

@@ -5,7 +5,7 @@
 set(sources
   ModernCamera.h ModernCamera.cpp SkyBackdrop.h SkyBackdrop.cpp Stars.h Stars.cpp LampGlow.h PictureFade.h
   PictureFade.cpp GroundCells.h GroundCells.cpp PackedCorners.h PackedCorners.cpp
-  SmoothMotion.h SmoothMotion.cpp OverlayLayout.h OverlayLayout.cpp
+  SmoothMotion.h SmoothMotion.cpp OverlayLayout.h OverlayLayout.cpp PictureTiles.h PictureTiles.cpp
   ModelMeshes.h ModelMeshes.cpp ModernObjects.h ModernObjects.cpp GatheredObjects.h
   GatheredObjects.cpp
 )

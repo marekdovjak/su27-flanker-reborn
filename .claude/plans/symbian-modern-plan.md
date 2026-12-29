@@ -20,7 +20,10 @@ _Last updated: 2026-12-29_
   and the X7's driver wants").
 - 7 (2026-12-29): the cause measured ("The speed on the E7 and the X7"), the picture's own work and its sending cut:
   31 to 32 pictures a second on the E7 and the X7, the pacing's most (`verification.md` "Performance").
-- Open: more than 32 pictures a second (step 8); the HUD's vertical scale and the horizon's line as lines, not from the atlas (Marek's idea); a flight by fingers on the
+- 8 (2026-12-29): pictures between the simulation's frames, nothing drawn under the cockpit, the cells' objects tried sooner:
+  38 to 48 pictures a second on both ("After"). What has a picture of its own first and the cockpit's tiles
+  are on everywhere: on this PC the renderer's CPU time is about half (`verification.md` "Performance"), the pictures the same.
+- Open: the HUD's vertical scale and the horizon's line as lines, not from the atlas (Marek's idea); a flight by fingers on the
   three phones, the E7's keyboard, the mirrors on the E7 and the X7; the 808 with the corrected sky.
 
 ## What holds for all steps
@@ -158,18 +161,28 @@ these pictures stood partly in the outside view (its bench began before the cock
 
 ### After
 
-The three flights on both phones, unlocked, from picture to picture by 5 s (the first 5 s, with the start's picture, 38 ms; in
-`PINPOINT` 45 to 47):
+The three flights on both phones, unlocked, from picture to picture by 5 s (the first 5 s of step 7, the first 10 of step 8 left
+out: the start's picture, and the second 5 s of `PINPOINT` 25 to 29 ms):
 
-| Flight | E7 before | E7 after | X7 before | X7 after |
-|---|---|---|---|---|
-| `AIR1.TRK` | 58 to 68 ms | 31.4 to 34.5 | 65 to 76 | 31.4 to 35.2 |
-| `PINPOINT.TRK` | 65 to 70 | 31.4 to 32.2 | 69 to 84 | 31.5 to 32.0 |
-| `T_FTOFF.MIS`, the touch controls | 73 to 77 | 31.4 to 32.1 | 85 to 88 | 31.5 to 33.1 |
+| Flight | E7 before | step 7 | step 8 | X7 before | step 7 | step 8 |
+|---|---|---|---|---|---|---|
+| `AIR1.TRK` | 58 to 68 ms | 31.4 to 34.5 | 20.8 to 24.9 | 65 to 76 | 31.4 to 35.2 | 20.8 to 26.0 |
+| `PINPOINT.TRK` | 65 to 70 | 31.4 to 32.2 | 22.8 to 25.8 | 69 to 84 | 31.5 to 32.0 | 23.9 to 26.5 |
+| `T_FTOFF.MIS`, the touch controls | 73 to 77 | 31.4 to 32.1 | 24.8 to 25.3 | 85 to 88 | 31.5 to 33.1 | 24.6 to 25.0 |
 
-31 ms is the pacing's own. The bench's picture (`AIR1`, no pacing) went from 62 and 76 ms to 21 to 24.
+31 ms in step 7 is the simulation's own pacing. The bench's picture (`AIR1`, no pacing; the display's least is 16.7 ms) on the E7 and
+the X7: 62 and 76 ms before, 21.2 and 20.9 after step 7, 17.6 and 18.2 after step 8. The processor's part on the X7: `PINPOINT` 18.7 to
+14.9 ms, `T_FTOFF` 18.3 to 17.1.
 
 ### Left
 
-- Not tried: 16 bits a pixel, a depth of 16 bits. Measured and not done: the world left out under the opaque cockpit (2.5 ms).
+- Not tried: 16 bits a pixel, a depth of 16 bits.
+- Measured and not worth their code: the ground's pixels in one colour (2 ms at most), blending only where a region of the ground
+  comes (nothing).
+- What is left of a picture: the ground (7.5 ms of the chip on the runway), the lists of the cells' indices (5 ms of the processor by
+  night, some 30,000 a picture), the models' parts over an airfield (4 ms).
+- Only on the phones, since the picture is another: the depth shared by the passes (`setDepthShared`, a pixel in 10,000), a
+  mirror in turn, the radar screen's camera every second step, the small overlay, the ground in cells (some pixels a shade apart,
+  nothing saved on a PC). Since the PC is slower with it: the objects
+  gathered (`setGathering`: up to 0.8 ms more of the CPU, the GPU the same). Not measured on the iPad, the iPhone and Android.
 - The menu's live scene (some 125 ms a picture on both) sends its shapes and corners the old way (`UiPainter`).

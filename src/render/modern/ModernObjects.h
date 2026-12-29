@@ -176,7 +176,7 @@ struct ObjectsReport
     uint32_t draws = 0;
     uint32_t shadows = 0;
     uint32_t cells = 0;     // the cells looked at
-    uint32_t cellsOut = 0;  // of them, skipped whole: their objects' sphere out of the view
+    uint32_t cellsOut = 0;  // of them, skipped whole: no object in them, in the view or as near as it is drawn
     uint32_t cellsRead = 0; // of them, read from the map into the cells' cache in this picture
     uint32_t trails = 0;    // trails drawn
     uint32_t puffs = 0;     // the smoke plumes' puffs drawn
@@ -387,10 +387,11 @@ private:
     {
         core::fixed::Vector3i at{}; // its place in the world
         int32_t mesh = -1;
-        uint16_t kind = 0;   // the low 9 bits
-        int16_t heading = 0; // the entry's
-        float reach = 0.0f;  // reachOf
-        bool lamps = false;  // light points in its farthest level
+        uint16_t kind = 0;         // the low 9 bits
+        int16_t heading = 0;       // the entry's
+        uint16_t drawDistance = 0; // its kind's
+        float reach = 0.0f;        // reachOf
+        bool lamps = false;        // light points in its farthest level
     };
     struct CellSlot
     {
@@ -404,7 +405,11 @@ private:
         uint32_t count = 0;
         core::fixed::Vector3i centre{}; // its objects' spheres within `radius` of it
         float radius = 0.0f;
+        core::fixed::Vector3i half{}; // their places within this of the centre, along each axis
+        uint16_t drawDistance = 0;    // the farthest one's
     };
+    // The slot of this cell's place, whichever cell it holds.
+    CellSlot& slotAt(int32_t bz, int32_t bx);
     // The cell's slot, read from the map when it holds another cell.
     const CellSlot& cellSlot(int32_t bz, int32_t bx);
     // A cell's objects read from the map (its kept ones with a model), each given to `visit`.
@@ -477,7 +482,8 @@ private:
     bool posePart(const ModelMesh& mesh, const MeshPart& part, const Frame& frame, scene::ColourWords& colours,
                   Frame& out);
     ModelDraw* addDraw(int32_t mesh, const Frame& frame, const Item& item);
-    void resolveEntries(ModelDraw& draw, const ModelMesh& mesh, const scene::ColourWords& colours);
+    // `fixed`: the colours' bytes stay the same for the whole picture (a map cell's object without states).
+    void resolveEntries(ModelDraw& draw, const ModelMesh& mesh, const scene::ColourWords& colours, bool fixed);
     scene::ColourWords ownColours(const data::ModelShape& shape) const;
     float groundUnder(int32_t x, int32_t z);
     float sine(int32_t angle) const;
@@ -537,6 +543,17 @@ private:
     size_t lampCount_ = 0;
     std::array<ShadeEntry, kMaxEntries> entries_{};
     size_t entryCount_ = 0;
+    // Entries resolved in this picture, by the mesh (a slot for several of them), found again by all they come from.
+    struct Resolved
+    {
+        int32_t mesh = -1;
+        uint8_t levelFlags = 0;
+        uint32_t seed = 0;
+        const uint8_t* colours = nullptr;
+        size_t size = 0;
+        uint32_t first = 0;
+    };
+    std::array<Resolved, 64> resolved_{};
     size_t lastEntryFirst_ = 0; // the entries of the draw resolved last (a draw's equal ones share its range)
     size_t lastEntryCount_ = 0;
     std::array<LevelChoice, kMaxLevelChoices> levels_{};

@@ -129,7 +129,8 @@ public:
     void prepare(const ModernCamera& camera, const scene::ViewCamera& view, const scene::FrameSnapshot& snapshot,
                  bool complete);
     // In a depth pass (its depth cleared): the ground at sea level, the dots, the meshes; `camera` the one prepared.
-    void draw(const ModernCamera& camera, const scene::FrameSnapshot& snapshot, const DepthPass& pass);
+    void draw(const ModernCamera& camera, const scene::FrameSnapshot& snapshot, const DepthPass& pass,
+              bool covered = false);
 
     // The radar screen's look (render-modern.md "The radar screen"): its ground styles, whose colours stand in for
     // the view's in the palette the ground draws through, so the chunks keep the colours they were built with; and its
@@ -306,9 +307,10 @@ private:
     data::Rgb haze_{}; // the smooth look's haze colour (the ground's at the horizon)
 
     gl::StreamBuffer dotStream_;
-    gl::GLuint dotIndices_ = 0;
     gl::StreamBuffer seaStream_;
-    bool seaSent_ = false; // this picture's
+    std::array<uint16_t, 6 * kMaxDots> quads_{}; // the corners of both, two triangles a quad
+    gl::GLuint quadIndices_ = 0;                 // the same, where a draw reads only buffers
+    bool seaSent_ = false;                       // this picture's
     bool dotsSent_ = false;
     // The frame's palette in a texture: the view's, and the one with the screen's look (setScreenLook).
     struct PaletteTexture

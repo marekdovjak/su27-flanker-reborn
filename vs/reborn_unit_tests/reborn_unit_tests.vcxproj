@@ -387,6 +387,7 @@
     <ClCompile Include="..\..\tests\unit\render\PictureFadeTests.cpp" />
     <ClCompile Include="..\..\tests\unit\render\GroundCellsTests.cpp" />
     <ClCompile Include="..\..\tests\unit\render\PackedCornersTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\render\PictureTilesTests.cpp" />
     <ClCompile Include="..\..\tests\unit\player\PlayerKeysTests.cpp" />
     <ClCompile Include="..\..\tests\unit\player\TouchLayerTests.cpp" />
     <ClCompile Include="..\..\tests\unit\player\PlayerFlightGameTests.cpp">

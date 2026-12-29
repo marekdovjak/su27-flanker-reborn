@@ -90,7 +90,9 @@ too): the path without them, for the tests.
   still reads, as a reason to wait for the chip (`player.md` "What the E7's and the X7's driver wants"). Where the
   context has `programArrays` a few KB go into no buffer: the draw reads the caller's own memory (`Data::Stays`: the
   caller keeps it as it is until that draw was given; `Data::Passes`: it does not, so it is always a buffer). What a draw
-  or an attribute gives as a place in it is `at(offset)`, right in both cases.
+  or an attribute gives as a place in it is `at(offset)`, right in both cases. **Corners and indices together**: a draw
+  whose corners are read from the caller's memory must have its indices there too; with the indices in a buffer the E7's and
+  the X7's driver waits for the chip, 9 to 13 ms a draw.
 - **Textures**: `texImage2D`/`texSubImage2D` of `kRgba` or of one channel (`singleChannelFormat`, below);
   `setSampling` sets the filter (`Nearest`, `Linear`, `Mipmaps`: linear within and between the levels, made by
   `generateMipmap`), the wrapping (`ClampToEdge`, `Repeat`) and the anisotropy when the feature is on (cut to its

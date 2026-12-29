@@ -23,7 +23,8 @@ cache, the objects' painter, the overlay, the renderer) with the app, and on Sym
 the renderer has these choices, all off elsewhere: `create`'s `Parts::Smooth` (the ground's and the objects' shaders without
 what only the flat look needs, `REBORN_SMOOTH_ALONE`) and `Parts::SmoothWorld` (the same without the overlay), the
 overlay's `kSmallOverlay` (below, "On a small graphics chip"), `setModelsAsNeeded` (below, "The meshes"), `setGroundBudget`
-(below, the ground's building), `setGathering` ("The objects gathered"), `setRange` (the nearest and the farthest the
+(below, the ground's building), `setGathering` ("The objects gathered"), `setDepthShared` ("The camera"),
+`setMirrorsInTurn` and `setScreenSteps` ("Before the picture itself"), `setGroundCells` ("The ground in cells"), `setRange` (the nearest and the farthest the
 world is drawn, where a picture's own are known: fewer passes of the depth) and distances shorter than the settings offer.
 
 ## Scope
@@ -61,6 +62,8 @@ the RGB comparison (`frames.md` "frame-diff").
   the HUD's anchor at the nose and its attitude at the picture's moment (portable, no GL).
 - `src/render/modern/ModernOverlay.h`, `src/render/modern/ModernOverlay.cpp` — the 2D overlay drawn: the vectors, the
   glyphs' atlas, the cockpit's pictures kept and smoothed, the cockpit's sides in a wide window, the HUD's world-bound parts, the status line.
+- `src/render/modern/PictureTiles.h`, `src/render/modern/PictureTiles.cpp` — a picture's region in tiles: which show nothing,
+  which hide all under them ("The cockpit's tiles"; portable, no GL).
 - `src/render/modern/ModelMeshes.h`, `src/render/modern/ModelMeshes.cpp` — a model and its nested ones as meshes: the
   polygons cut into triangles, the lists, the levels, the colour entries, the decals' layers, the parts, the shadow.
 - `src/render/modern/ModernObjects.h`, `src/render/modern/ModernObjects.cpp` — a picture's objects: which are drawn,
@@ -88,6 +91,7 @@ the RGB comparison (`frames.md` "frame-diff").
 - `tests/unit/render/PictureFadeTests.cpp` — the fade's shares and the eye's history (no context).
 - `tests/unit/render/PackedCornersTests.cpp` — the corners packed and read back as the shader does (no context).
 - `tests/unit/render/GroundCellsTests.cpp` — the ground's cells: nothing seen is left out, the order kept (no context).
+- `tests/unit/render/PictureTilesTests.cpp` — a picture's tiles (no context).
 - `tests/gl/ModernOverlayTests.cpp` — the HUD's angles and attitude, the overlay drawn.
 - `tests/unit/render/ModernObjectsTests.cpp`, `tests/unit/render/ModernObjectsGameTests.cpp` — the meshes and the
   objects without GL (in `reborn_unit_tests` where the app's libraries are built), with the game every model and the
@@ -275,14 +279,16 @@ it draws. The sea past the map and the dots are the same in each depth pass and 
 ### The ground in cells
 
 Off by default (`ModernRenderer::setGroundCells`, before the map's files are given); for a chip that is slow over corners it
-then throws away. A region has tens of thousands of them and a view shows about a tenth.
+then throws away. A region has tens of thousands of them and a view shows about a tenth. On a PC the processor's time for
+the lists is as much as the chip saves, and some tens of pixels in a picture are a shade apart, the most 9 of 255 (the styles' colours
+come from a texture of 8 bits, below; measured 2026-12-29).
 
 - When a region is built, the triangles of each part are sorted by where they lie (`GroundCells`, 8 x 8 cells of a
   region), a range of indices with its box for each cell. Only triangles of one style change places among themselves, so
   what lies over what stays the builder's.
 - For each pass a view's ranges are chosen by the view's six sides, the reach of their tiles' level and of the meshes, and
   what the camera draws at all (dots, points, the far sets), and their indices are sent anew. A range that may show is
-  never left out: the picture is the same to the pixel. Of the meshes the ranges that certainly neither come nor go are
+  never left out. Of the meshes the ranges that certainly neither come nor go are
   first in the list (`GroundCells::chooseMeshes`), for the program without a `discard`.
 - In the smooth look **the contested faces** are drawn with the meshes' other faces, each corner carrying its face's
   layer, instead of a draw a layer. The layers are made in the look the region was built in, so a change of the look
@@ -355,11 +361,16 @@ here is how they are drawn and the multipliers.
   once and kept from picture to picture in a ring of 64 x 64 cells' slots (wider than the widest reach) over a pool
   of objects, emptied when full (a cell that alone does not fit is read from the map each picture) and when the
   models, the map or the objects' detail change; each slot also keeps a sphere around its objects' spheres, so a cell
-  wholly outside the view's frustum is skipped without looking at its objects. The cells are walked in the same order
+  wholly outside the view's frustum is skipped without looking at its objects, and so is an empty one and one whose
+  objects are all farther than they are drawn (each slot keeps the farthest draw distance of its objects; the original's
+  `approxLength3` is never less than the longest of the three axes, so that axis alone proves it). An object of a cell that
+  is looked at is first tried by the same axis in whole numbers, then by its full distance and the frustum. The cells are walked in the same order
   and each object tested as without the cache: the picture is the same (tested over every reference frame: emptied,
   kept and read again, the same draws and marks, each build from the drawing's generator where the picture's began,
   `repeatDrawSeed`: a part's flutter, as the drag chute's, draws from it). `ObjectsReport` counts the cells skipped (`cellsOut`) and read
   (`cellsRead`).
+- **The colours of one mesh** (`resolveEntries`) that depend on nothing of the object but its light are resolved once a picture and
+  taken again for the next object alike.
 - **The level of detail** from the original's distance over the size factor: the target's pixels per unit of tangent
   over the original's view's, times the detail multiplier. At 640 x 480, the original's field of view and the
   multipliers 1 the factor is 1 and the original's integers are used: the level, the model or glyph of a cell's
@@ -406,7 +417,8 @@ here is how they are drawn and the multipliers.
   marks its pixel and none passes one with this pass's mark; without a stencil the shadows write depth and test `LESS`, which keeps
   most overlaps in one plane to once (their depths differ only by the rounding). **The marks** (the shadows' and the
   covered markings') go up by one through all of a picture's passes from the target's clear, which clears its colour,
-  depth and stencil at once; the stencil is cleared in the middle of a picture only when its 255 marks run out. The palette is the frame's (a texture; the frame index looked up in the shader).
+  depth and, when the picture before had marks, its stencil at once (by night there are none, and with four samples a pixel
+  clearing it is half a millisecond at 2560 x 1440 on a PC's card); else the first mark clears it, as when the 255 marks run out. The palette is the frame's (a texture; the frame index looked up in the shader).
 - **The flight's cells** (M6a step 9): a cell the flight changed (the mission's ground objects, `scene.md` "The frame
   snapshot") is drawn from the snapshot instead of the map or the cache, all its objects, a unit's model with its
   state words (its antennae turned, its side's markings); the cache keeps the map's cells.
@@ -769,10 +781,13 @@ resolution, after the depth's passes; without a placed camera (no tables, no vie
 
 ### Before the picture itself
 
-Off by default (`ModernRenderer::setApartFirst`): what is drawn into a picture of its own (the mirrors, the radar screen's
+What is drawn into a picture of its own (the mirrors, the radar screen's
 camera picture, the cockpit's pictures, the glyphs of the atlas) is drawn before the frame's own target is cleared
 (`ModernOverlay::prepare`, which goes through the list as the drawing will), not where the list has it. A chip that draws
-in tiles puts the unfinished frame away and takes it back at every such change. The pixels are the same. With it:
+in tiles puts the unfinished frame away and takes it back at every such change, and a PC's driver takes its time over it too
+(`verification.md` "Performance"). `ModernRenderer::setApartFirst(false)` draws each where the list has it, for a comparison: the
+pixels are the same but for a few in the radar screen's camera picture, at the edges of what it shows (a target of its own rounds them
+another way). So:
 
 - **The radar screen's camera picture** is kept (`keepScreen`) and drawn again when the simulation's step, the screen's camera
   or the palette is another; `setScreenSteps` keeps it for more steps.
@@ -784,6 +799,23 @@ in tiles puts the unfinished frame away and takes it back at every such change. 
 
 **A kept cockpit's picture** is made again only when a colour it holds changed in the palette (`Kept::has`), on every platform:
 the night's palette moves other colours at almost every step.
+
+### The cockpit's tiles
+
+The panel hides half of the world by day and shows nothing in most of the rest of its picture. So the large kept picture (the cockpit's
+sides, or a single picture over at least a quarter of the target) is looked at once, when it is made, in square tiles
+(`pictureTiles`), each of them one of three:
+
+- **Shows nothing**: not drawn. The others are drawn as triangles with the picture's own texture places, so each pixel is the
+  one the whole picture would give.
+- **Hides all under it** (every texel opaque, those its edge pixels blend with too): before the world its region is put at the nearest depth
+  without a colour (`ModernOverlay::cover`), again after each clear of the depth, and the sky, the stars, the sun and the sea level,
+  which else ask no depth, ask for it then without writing any (`drawWorld`'s `covered`). Nothing of the world is drawn there.
+- Else drawn over the world.
+
+Not with a scaled world (its picture has another size), a mirror or the radar screen's camera (their targets are their own), nor
+with `setApartFirst(false)`: the pictures are not known before the world then. The picture is the same to the pixel
+(`ModernOverlayTests.cpp`: a panel with gaps, with and without). `OverlayReport::covering` counts the pictures that hide something.
 
 ## The map and the clock
 
@@ -923,7 +955,9 @@ width once; a picture whose glyphs start the atlas again
 the same in every pixel as one from an empty atlas; the
 cockpit's sides at 1920 x 1080 and 2560 x 1080 (a front and its two neighbours the test writes, an edge slanting across
 them) the same in every pixel as the three drawn as one picture (no seam), the sides covered, and at 1440 x 1080 the
-picture the same with the cockpit's record as without it.
+picture the same with the cockpit's record as without it; a panel with gaps over a world, the same in every pixel with the
+world left out where it hides it as with the whole world drawn. `tests/unit/render/PictureTilesTests.cpp`: the tiles that show nothing and
+those that hide all, at a region's edges, moved and larger than their picture.
 
 `tests/unit/render/SmoothMotionTests.cpp` (no context) on snapshots the tests write, at steps of 1/16 s and of 1/128 s: off
 draws the snapshot as it is; interpolation exact at the steps' times, half way at half way, held at the latest; the

@@ -424,8 +424,9 @@ public:
     void destroy(const Functions& functions);
 
 private:
-    static constexpr size_t kBuffers = 3;            // the picture shown, the one the chip draws, the one put together
-    static constexpr GLsizeiptr kMostOwn = 8 * 1024; // more of the program's memory costs the driver more than a buffer
+    static constexpr size_t kBuffers = 3; // the picture shown, the one the chip draws, the one put together
+    static constexpr GLsizeiptr kMostOwn =
+        16 * 1024; // more of the program's memory costs the driver more than a buffer
 
     std::array<GLuint, kBuffers> names_{};
     std::array<GLsizeiptr, kBuffers> sizes_{};
