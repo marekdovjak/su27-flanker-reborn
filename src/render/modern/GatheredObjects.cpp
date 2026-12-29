@@ -166,28 +166,56 @@ bool GatheredObjects::gather(const ModernObjects& objects, const ModelMeshes& me
     }
     Room& room = *room_;
     const std::span<const ModelDraw> draws = objects.draws();
-    size_t still = 0;
+    // The draws that may be gathered: those that stand still, with setMoving the small ones too. Which of them are not
+    // the last picture's? A few: they move by themselves, the others stay gathered. More: another view, everything
+    // begins anew (with setMoving the small ones are put together at once).
+    size_t looked = 0;
+    size_t changed = 0;
+    for (size_t i = 0; i < draws.size(); ++i)
+    {
+        const ModelDraw& d = draws[i];
+        room.little[i] = small(d, meshes);
+        if (!d.still && !room.little[i])
+        {
+            continue;
+        }
+        const uint32_t key = keyOf(d, objects.entries().subspan(d.firstEntry, d.entryCount));
+        uint8_t& moved = room.moved[looked];
+        if (looked >= keyCount_ || room.keys[looked] != key)
+        {
+            ++changed;
+            moved = kRestPictures;
+        }
+        else if (moved != 0)
+        {
+            --moved;
+        }
+        room.keys[looked++] = key;
+    }
+    const bool few = looked == keyCount_ && changed * 8 < looked;
+    keyCount_ = looked;
+    if (!few)
+    {
+        room.moved.fill(0);
+    }
+    looked = 0;
     uint32_t set = 0x811C9DC5u;
     bool any = false;
     for (size_t i = 0; i < draws.size(); ++i)
     {
         const ModelDraw& d = draws[i];
         room.steady[i] = false;
-        const bool little = small(d, meshes);
-        if (!d.still && !little)
+        if (!d.still && !room.little[i])
         {
             continue;
         }
         const ModelMesh& mesh = meshes.mesh(d.mesh);
-        const uint32_t key = keyOf(d, objects.entries().subspan(d.firstEntry, d.entryCount));
-        const bool same = d.still && still < keyCount_ && room.keys[still] == key;
-        if (d.still)
-        {
-            room.keys[still++] = key;
-        }
+        const uint32_t key = room.keys[looked];
+        const bool taken = few ? room.moved[looked] == 0 : room.little[i];
+        ++looked;
         // One that fades, has square lights or a marking drawn over what covers it is drawn by itself.
-        if ((same || little) && d.from == 0 && d.to == 255 && d.pointSize <= 0.0f && d.coverCount == 0 &&
-            d.entryCount > 0 && mesh.gpu < room.meshes.size() && room.meshes[mesh.gpu].vertices != nullptr)
+        if (taken && d.from == 0 && d.to == 255 && d.pointSize <= 0.0f && d.coverCount == 0 && d.entryCount > 0 &&
+            mesh.gpu < room.meshes.size() && room.meshes[mesh.gpu].vertices != nullptr)
         {
             room.steady[i] = true;
             any = true;
@@ -195,10 +223,7 @@ bool GatheredObjects::gather(const ModernObjects& objects, const ModelMeshes& me
             mix(set, static_cast<uint32_t>(i));
         }
     }
-    keyCount_ = still;
-    const bool settled = any && (moving_ != 0 || set == lastSet_);
-    lastSet_ = set;
-    if (!settled)
+    if (!any)
     {
         return false;
     }

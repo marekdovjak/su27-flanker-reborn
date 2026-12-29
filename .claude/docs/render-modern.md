@@ -405,11 +405,14 @@ draw. In the smooth look the draws of the map cells' objects without states of t
 one list of triangles, the lines and the shadows behind them (`GatheredObjects`), and drawn by one call each:
 
 - **What is gathered**: a draw that is the same as in the picture before (its model, level, place from the camera, colour
-  entries), once the whole set of such draws has been the same twice. So while the camera moves nothing is gathered and
-  each object is drawn by itself, but with `setGathering(true, corners)` (the phones' flight) every draw of at most so
-  many corners is, an object's of its own states too, the list made anew for each picture: over an airfield some 450 to
-  770 draws become 8 to 70. A larger model stays a draw of its own, sooner taken by the driver than counted by the
-  processor. The mirrors' and the radar screen's objects are gathered the same way, each view for itself. Never gathered: an object that fades, one with square lights, a marking drawn over the
+  entries), when all but a few of such draws are the same. So while the camera moves nothing is gathered and each object is
+  drawn by itself. The few that changed (a turning aerial) are drawn by themselves until they have been the same in
+  `kRestPictures` pictures, else each of their turns would take the list apart.
+- **While the camera moves too**, with `setGathering(true, corners)` (the phones' flight): every draw of at most so many
+  corners, an object's of its own states too, the list made anew for each picture that is not the one before: over an
+  airfield some 450 to 770 draws become 8 to 70. A larger model stays a draw of its own, sooner taken by the driver than
+  counted by the processor. The mirrors' and the radar screen's objects are gathered the same way, each view for itself.
+- **Never gathered**: an object that fades, one with square lights, a marking drawn over the
   faces that cover it, and what the list has no room for.
 - **The corners** are what the models' vertex shader would make of them, counted once by the processor: the place with the
   layer's pull, the two shades, the pattern's share; faces that show their other side are left out. Whoever changes

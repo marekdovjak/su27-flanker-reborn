@@ -159,6 +159,9 @@ runway at the device's time of day, live, by the modern renderer), its mission a
   of six indices, never ends when it reads the fourth number of `normalStyle` too (2026-12-28; why is not known). So the
   shader leaves it, and what a style means for the drawing is in the kind (`GroundKind::FilledPolygon`). After such a stop
   CODA still answers; with the program ended by its id the chip came back by itself within two to ten minutes, twice.
+- **What it draws with**: the sky's bands, the ground, the models, the gathered objects; at night the stars and the
+  airfield's lamps too. The sun, the marks and the smoke's and trails' program are made and linked but draw nothing in it
+  (counted on the desktop for this scene at 23:38 and 13:00, 2026-12-29; the 808 ran it at both times without an error).
 - **It comes in** over the calm picture as elsewhere, once the ground near the aircraft and the models are made.
 - **Off** with `menu-background = calm`; for the rest of the run after an error or when a picture takes too long on
   average; and until the file is deleted when `User\live-scene.txt` says that two tries did not come to their end (a
