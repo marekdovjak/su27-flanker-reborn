@@ -147,4 +147,6 @@ None.
 
 ## Waiting for Marek
 
+- **The key of Android's package**: made by him with one command, kept outside the repository with a copy in a second place
+  (`build.md` "The key of Android's package"); without it there is no package for a player.
 - The repository's link in the video's description, once YouTube allows the channel links that can be clicked.

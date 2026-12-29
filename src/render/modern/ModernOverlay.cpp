@@ -123,10 +123,7 @@ constexpr const char* kAtlasFragment = REBORN_OVERLAY_PRECISION "void main()\n"
 // A cockpit's picture into its kept picture: each fragment's place in the picture's pixels; its colour through the
 // frame's palette (red the index, alpha 0 a gap), premultiplied. The programs: the pixels as they are, small enough for
 // every graphics chip; made smaller (OverlaySettings::averageReduced), the mean of the two by two pixels a fragment
-// covers at most, by their shares; and enlarged, the edges smoothed: the remastered shim's smooth_pixels shader (MIT,
-// by the same author) in GLSL ES 1.00 (loops by constant counts). An edge not quite level or upright is a staircase in
-// the picture: each stair is replaced by a slope from the middle of the step at one end to the middle of the step at
-// the other; a corner (a step of more than a pixel) stays; neighbours of nearly the same colour blend.
+// covers at most, by their shares; and enlarged, the edges smoothed ("smooth_pixels", below).
 constexpr const char* kPictureAttributes[] = {"position", "spot"};
 constexpr const char* kPictureVertex = "attribute vec2 position;\n"
                                        "attribute vec2 spot;\n"
@@ -181,29 +178,38 @@ constexpr const char* kReducedColoursFragment = REBORN_OVERLAY_PRECISION
     "    vec2 between = p + 2.5 - w;\n"
     "    fragmentColour = texture2D(picture, vec2(between.x, pictureSize.y + 2.0 - between.y) / held);\n"
     "}\n";
-constexpr const char* kSmoothFragment = REBORN_OVERLAY_PRECISION REBORN_OVERLAY_PICTURE_AT
-    "uniform vec2 scale;\n"
+// The enlarged picture, its edges smoothed: the remastered shim's smooth_pixels shader (MIT, by the same author) in
+// GLSL ES 1.00 (loops by constant counts). An edge not quite level or upright is a staircase in the picture: each stair
+// is replaced by a slope from the middle of the step at one end to the middle of the step at the other; a corner (a
+// step of more than a pixel) stays; neighbours of nearly the same colour blend. In three draws, as a palette that
+// changes makes the picture again at every step: first the picture in its colours, a texel of nothing around it, in the
+// lower left corner of a texture of `held` texels, its first row the last; then, for each of its pixels and each of its
+// four sides, how far the edge there goes both ways and what is at its ends (the same for all the target's pixels in
+// it); then the target's pixels, by four pixels of the picture and what the second draw found.
+#define REBORN_OVERLAY_COLOURS_AT                                                                                      \
+    "#ifdef GL_ES\n"                                                                                                   \
+    "#ifdef GL_FRAGMENT_PRECISION_HIGH\n"                                                                              \
+    "precision highp sampler2D;\n"                                                                                     \
+    "#else\n"                                                                                                          \
+    "precision mediump sampler2D;\n"                                                                                   \
+    "#endif\n"                                                                                                         \
+    "#endif\n"                                                                                                         \
+    "uniform sampler2D picture;\n"                                                                                     \
+    "uniform vec2 pictureSize;\n"                                                                                      \
+    "uniform vec2 held;\n"                                                                                             \
+    "varying vec2 place;\n"                                                                                            \
+    "vec4 at(vec2 pixel)\n"                                                                                            \
+    "{\n"                                                                                                              \
+    "    return texture2D(picture, vec2(pixel.x + 1.5, pictureSize.y + 0.5 - pixel.y) / held);\n"                      \
+    "}\n"                                                                                                              \
     "float diff(vec4 a, vec4 b) { return dot(abs(a - b), vec4(0.299, 0.587, 0.114, 1.0)); }\n"
+// One side of every pixel: `over` to the neighbour there, `along` the edge between the two. The pixels of the edge each
+// way (0 to 20) and to where the next stair ends (0: none), as bytes.
+constexpr const char* kEdgesFragment = REBORN_OVERLAY_PRECISION REBORN_OVERLAY_COLOURS_AT
+    "uniform vec2 along;\n"
+    "uniform vec2 over;\n"
     "bool rather(vec4 pixel, vec4 a, vec4 b) { return diff(pixel, a) < diff(pixel, b); }\n"
-    "vec4 blended(vec4 pixel, vec2 where)\n"
-    "{\n"
-    "    vec2 p = floor(where - 0.5);\n"
-    "    vec2 part = where - 0.5 - p;\n"
-    "    vec4 sum = vec4(0.0);\n"
-    "    float weights = 0.0;\n"
-    "    for (int i = 0; i <= 1; ++i)\n"
-    "        for (int j = 0; j <= 1; ++j)\n"
-    "        {\n"
-    "            vec2 o = vec2(float(i), float(j));\n"
-    "            vec4 c = at(p + o);\n"
-    "            vec2 w = mix(1.0 - part, part, o);\n"
-    "            float weight = w.x * w.y * (1.0 - smoothstep(0.06, 0.16, diff(c, pixel)));\n"
-    "            sum += weight * c;\n"
-    "            weights += weight;\n"
-    "        }\n"
-    "    return weights > 0.001 ? sum / weights : pixel;\n"
-    "}\n"
-    "vec2 follow(vec4 e, vec4 n, vec2 p, vec2 along, vec2 over)\n"
+    "vec2 follow(vec4 e, vec4 n, vec2 p, vec2 along)\n"
     "{\n"
     "    for (int k = 1; k <= 20; ++k)\n"
     "    {\n"
@@ -243,21 +249,51 @@ constexpr const char* kSmoothFragment = REBORN_OVERLAY_PRECISION REBORN_OVERLAY_
     "    }\n"
     "    return vec2(20.0, 0.0);\n"
     "}\n"
-    "vec4 smoothed(vec4 colour, vec4 e, vec4 n, vec2 p, vec2 along, vec2 over, float x, float y)\n"
+    "void main()\n"
+    "{\n"
+    "    vec2 p = floor(place);\n"
+    "    vec4 e = at(p);\n"
+    "    vec4 n = at(p + over);\n"
+    "    if (diff(e, n) < 0.06)\n"
+    "    {\n"
+    "        fragmentColour = vec4(0.0);\n"
+    "        return;\n"
+    "    }\n"
+    "    fragmentColour = vec4(follow(e, n, p, -along), follow(e, n, p, along)) / 255.0;\n"
+    "}\n";
+constexpr const char* kSmoothFragment = REBORN_OVERLAY_PRECISION REBORN_OVERLAY_COLOURS_AT
+    "uniform sampler2D edges;\n"
+    "uniform vec2 edgesHeld;\n"
+    "uniform vec2 scale;\n"
+    // The four pixels round the fragment and the shares it has of them.
+    "vec4 c00;\n"
+    "vec4 c01;\n"
+    "vec4 c10;\n"
+    "vec4 c11;\n"
+    "vec4 shares;\n"
+    "vec4 blended(vec4 pixel)\n"
+    "{\n"
+    "    vec4 weights = shares * (1.0 - smoothstep(0.06, 0.16, vec4(diff(c00, pixel), diff(c01, pixel),\n"
+    "                                                               diff(c10, pixel), diff(c11, pixel))));\n"
+    "    vec4 sum = weights.x * c00 + weights.y * c01 + weights.z * c10 + weights.w * c11;\n"
+    "    float all = weights.x + weights.y + weights.z + weights.w;\n"
+    "    return all > 0.001 ? sum / all : pixel;\n"
+    "}\n"
+    "vec4 smoothed(vec4 colour, vec4 e, vec4 n, vec2 p, vec2 quarter, float x, float y)\n"
     "{\n"
     "    if (diff(e, n) < 0.06)\n"
     "        return colour;\n"
-    "    vec2 a = follow(e, n, p, -along, over);\n"
-    "    vec2 b = follow(e, n, p, along, over);\n"
-    "    a.x += x;\n"
-    "    b.x += 1.0 - x;\n"
+    "    vec2 texel = vec2(p.x + 1.5, pictureSize.y + 0.5 - p.y) + quarter * (pictureSize + 2.0);\n"
+    "    vec4 ends = floor(texture2D(edges, texel / edgesHeld) * 255.0 + 0.5);\n"
+    "    vec2 a = vec2(ends.x + x, ends.y);\n"
+    "    vec2 b = vec2(ends.z + (1.0 - x), ends.w);\n"
     "    vec2 end = a.x < b.x ? a : b;\n"
     "    float halfway = min(0.5 * (a.x + b.x), end.y);\n"
     "    if (end.x >= halfway)\n"
     "        return colour;\n"
     "    float pixels = (0.5 - 0.5 * end.x / halfway - y) * min(scale.x, scale.y) /\n"
     "                   sqrt(1.0 + 0.25 / (halfway * halfway));\n"
-    "    return mix(colour, blended(n, place), clamp(pixels + 0.5, 0.0, 1.0));\n"
+    "    return mix(colour, blended(n), clamp(pixels + 0.5, 0.0, 1.0));\n"
     "}\n"
     "void main()\n"
     "{\n"
@@ -272,10 +308,27 @@ constexpr const char* kSmoothFragment = REBORN_OVERLAY_PRECISION REBORN_OVERLAY_
     "        fragmentColour = vec4(0.0);\n"
     "        return;\n"
     "    }\n"
-    "    vec4 colour = blended(e, place);\n"
+    "    vec4 corner = at(p + side);\n"
+    "    if (e == besideX && e == besideY && e == corner)\n"
+    "    {\n"
+    "        fragmentColour = e;\n"
+    "        return;\n"
+    "    }\n"
+    "    vec4 left0 = side.x < 0.0 ? besideX : e;\n"
+    "    vec4 left1 = side.x < 0.0 ? corner : besideY;\n"
+    "    vec4 right0 = side.x < 0.0 ? e : besideX;\n"
+    "    vec4 right1 = side.x < 0.0 ? besideY : corner;\n"
+    "    c00 = side.y < 0.0 ? left1 : left0;\n"
+    "    c01 = side.y < 0.0 ? left0 : left1;\n"
+    "    c10 = side.y < 0.0 ? right1 : right0;\n"
+    "    c11 = side.y < 0.0 ? right0 : right1;\n"
+    "    vec2 part = place - 0.5 - (p + min(side, 0.0));\n"
+    "    shares = vec4((1.0 - part.x) * (1.0 - part.y), (1.0 - part.x) * part.y, part.x * (1.0 - part.y),\n"
+    "                  part.x * part.y);\n"
+    "    vec4 colour = blended(e);\n"
     "    vec2 far = 0.5 - abs(inside - 0.5);\n"
-    "    colour = smoothed(colour, e, besideY, p, vec2(1.0, 0.0), vec2(0.0, side.y), inside.x, far.y);\n"
-    "    colour = smoothed(colour, e, besideX, p, vec2(0.0, 1.0), vec2(side.x, 0.0), inside.y, far.x);\n"
+    "    colour = smoothed(colour, e, besideY, p, vec2(side.y < 0.0 ? 0.0 : 1.0, 0.0), inside.x, far.y);\n"
+    "    colour = smoothed(colour, e, besideX, p, vec2(side.x < 0.0 ? 0.0 : 1.0, 1.0), inside.y, far.x);\n"
     "    fragmentColour = colour;\n"
     "}\n";
 
@@ -295,6 +348,7 @@ constexpr const char* kKeptFragment = REBORN_OVERLAY_PRECISION "uniform sampler2
                                                                "    fragmentColour = texture2D(picture, place);\n"
                                                                "}\n";
 
+#undef REBORN_OVERLAY_COLOURS_AT
 #undef REBORN_OVERLAY_PICTURE_AT
 #undef REBORN_OVERLAY_POSITION
 #undef REBORN_OVERLAY_PRECISION
@@ -391,12 +445,19 @@ bool ModernOverlay::makePictureProgram(PictureProgram& made, const char* fragmen
     made.targetSize = f.getUniformLocation(made.program, "size");
     made.scale = f.getUniformLocation(made.program, "scale");
     made.held = f.getUniformLocation(made.program, "held");
+    made.along = f.getUniformLocation(made.program, "along");
+    made.over = f.getUniformLocation(made.program, "over");
+    made.edgesHeld = f.getUniformLocation(made.program, "edgesHeld");
     f.useProgram(made.program);
     f.uniform1i(f.getUniformLocation(made.program, "picture"), 0);
-    const GLint palette = f.getUniformLocation(made.program, "palette");
-    if (palette >= 0) // none where the picture is in its colours; EKA2L1 takes a uniform that is not there for an error
+    // The palette, or the edges where the picture is in its colours; EKA2L1 takes a uniform that is not there for an
+    // error.
+    for (const char* const second : {"palette", "edges"})
     {
-        f.uniform1i(palette, 1);
+        if (const GLint at = f.getUniformLocation(made.program, second); at >= 0)
+        {
+            f.uniform1i(at, 1);
+        }
     }
     return true;
 }
@@ -415,7 +476,8 @@ bool ModernOverlay::create(const Functions& functions, char* log, size_t logSize
     atlasProgram_ =
         glyphProgram_ == 0 ? 0 : makeProgram(f, kAtlasVertex, kAtlasFragment, kAtlasAttributes, 1, log, logSize);
     const bool pictures = atlasProgram_ != 0 && makePictureProgram(plain_, kPlainFragment, log, logSize) &&
-                          (!settings_.smoothEnlarged || makePictureProgram(smooth_, kSmoothFragment, log, logSize));
+                          (!settings_.smoothEnlarged || (makePictureProgram(edges_, kEdgesFragment, log, logSize) &&
+                                                         makePictureProgram(smooth_, kSmoothFragment, log, logSize)));
     keptProgram_ = !pictures ? 0 : makeProgram(f, kKeptVertex, kKeptFragment, kKeptAttributes, 2, log, logSize);
     if (keptProgram_ == 0)
     {
@@ -505,7 +567,7 @@ void ModernOverlay::destroy()
     }
     const Functions& f = *gl_;
     for (GLuint* program : {&vectorProgram_, &glyphProgram_, &atlasProgram_, &plain_.program, &reduced_.program,
-                            &smooth_.program, &keptProgram_})
+                            &edges_.program, &smooth_.program, &keptProgram_})
     {
         if (*program != 0)
         {
@@ -549,6 +611,7 @@ void ModernOverlay::destroy()
     give(backdrop_);
     give(sides_);
     deleteTarget(f, coloured_);
+    deleteTarget(f, edgesHeld_);
     coverCount_ = 0;
     sideBytes_ = {};
     sideCanvas_ = false;
@@ -1345,9 +1408,9 @@ void ModernOverlay::upload(Kept& kept, const uint8_t* indices, const uint8_t* dr
 }
 
 // The picture by one of its programs into the target bound: `corners` (the target's pixel and the picture's, from the
-// top left) from `texture`.
-void ModernOverlay::drawInto(const PictureProgram& program, const Kept& kept, GLuint texture, float targetWidth,
-                             float targetHeight, const std::array<float, 16>& corners)
+// top left) from `texture`, with `second` (the palette, or the picture's edges).
+void ModernOverlay::drawInto(const PictureProgram& program, const Kept& kept, GLuint texture, GLuint second,
+                             float targetWidth, float targetHeight, const std::array<float, 16>& corners)
 {
     const Functions& f = *gl_;
     f.useProgram(program.program);
@@ -1361,8 +1424,12 @@ void ModernOverlay::drawInto(const PictureProgram& program, const Kept& kept, GL
     {
         f.uniform2f(program.held, static_cast<GLfloat>(coloured_.width), static_cast<GLfloat>(coloured_.height));
     }
+    if (program.edgesHeld >= 0)
+    {
+        f.uniform2f(program.edgesHeld, static_cast<GLfloat>(edgesHeld_.width), static_cast<GLfloat>(edgesHeld_.height));
+    }
     f.activeTexture(kTexture0 + 1);
-    f.bindTexture(kTexture2d, paletteTexture_);
+    f.bindTexture(kTexture2d, second);
     f.activeTexture(kTexture0);
     f.bindTexture(kTexture2d, texture);
     f.bindBuffer(kArrayBuffer, buffer_);
@@ -1374,6 +1441,76 @@ void ModernOverlay::drawInto(const PictureProgram& program, const Kept& kept, GL
     f.drawArrays(kTriangleStrip, 0, 4);
     f.disableVertexAttribArray(0);
     f.disableVertexAttribArray(1);
+}
+
+// The picture's pixels and a texel around them, for a draw at the picture's own size.
+std::array<float, 16> ModernOverlay::wholePicture(const Kept& kept)
+{
+    const float w = static_cast<float>(kept.pictureWidth);
+    const float h = static_cast<float>(kept.pictureHeight);
+    return {0.0f, 0.0f,     -1.0f, -1.0f,    w + 2.0f, 0.0f,     w + 1.0f, -1.0f,
+            0.0f, h + 2.0f, -1.0f, h + 1.0f, w + 2.0f, h + 2.0f, w + 1.0f, h + 1.0f};
+}
+
+// Room for so many texels in one target kept for all the pictures: grown when one has no room.
+bool ModernOverlay::makeRoom(Target& target, int32_t width, int32_t height)
+{
+    if (target.width >= width && target.height >= height)
+    {
+        return true;
+    }
+    return makeTarget(*gl_, target, target.width < width ? width : target.width,
+                      target.height < height ? height : target.height, 0, false, false);
+}
+
+// The picture in its colours into coloured_, a texel of nothing around it.
+bool ModernOverlay::colourPicture(const Kept& kept, Filter filter)
+{
+    const Functions& f = *gl_;
+    const int32_t w = kept.pictureWidth + 2;
+    const int32_t h = kept.pictureHeight + 2;
+    if (!makeRoom(coloured_, w, h))
+    {
+        return false;
+    }
+    f.bindTexture(kTexture2d, coloured_.texture);
+    setSampling(f, filter, Wrap::ClampToEdge);
+    f.bindFramebuffer(kFramebuffer, coloured_.framebuffer);
+    f.viewport(0, 0, w, h);
+    f.clear(kColorBufferBit);
+    drawInto(plain_, kept, kept.indices, paletteTexture_, static_cast<float>(w), static_cast<float>(h),
+             wholePicture(kept));
+    return true;
+}
+
+// The edges at each pixel's four sides (kEdgesFragment) from coloured_ into edgesHeld_, a quarter a side: above, below,
+// and over them the left and the right one.
+bool ModernOverlay::findEdges(const Kept& kept)
+{
+    const Functions& f = *gl_;
+    const int32_t w = kept.pictureWidth + 2;
+    const int32_t h = kept.pictureHeight + 2;
+    if (!makeRoom(edgesHeld_, 2 * w, 2 * h))
+    {
+        return false;
+    }
+    f.bindTexture(kTexture2d, edgesHeld_.texture);
+    setSampling(f, Filter::Nearest, Wrap::ClampToEdge);
+    f.bindFramebuffer(kFramebuffer, edgesHeld_.framebuffer);
+    f.clear(kColorBufferBit);
+    const std::array<float, 16> corners = wholePicture(kept);
+    f.useProgram(edges_.program);
+    for (int32_t side = 0; side < 4; ++side)
+    {
+        const float over = side % 2 == 0 ? -1.0f : 1.0f;
+        const bool across = side >= 2; // the left or the right neighbour, the edge upright
+        f.uniform2f(edges_.along, across ? 0.0f : 1.0f, across ? 1.0f : 0.0f);
+        f.uniform2f(edges_.over, across ? over : 0.0f, across ? 0.0f : over);
+        f.viewport(side % 2 * w, side / 2 * h, w, h);
+        drawInto(edges_, kept, coloured_.texture, paletteTexture_, static_cast<float>(w), static_cast<float>(h),
+                 corners);
+    }
+    return true;
 }
 
 bool ModernOverlay::render(Kept& kept, float px, float py, const scene::OverlayClip& clip)
@@ -1447,33 +1584,20 @@ bool ModernOverlay::render(Kept& kept, float px, float py, const scene::OverlayC
     const PictureProgram& program = smooth && s > 1.001f && smooth_.program != 0                 ? smooth_
                                     : smooth && s < 0.999f && s >= 0.5f && reduced_.program != 0 ? reduced_
                                                                                                  : plain_;
-    const bool inTwo = &program == &reduced_ && settings_.reducedInTwo;
-    if (inTwo) // first in its colours at its own size
+    const bool enlarged = &program == &smooth_;
+    const bool inColours = enlarged || (&program == &reduced_ && settings_.reducedInTwo);
+    if (inColours) // first in its colours at its own size
     {
-        const float cw = static_cast<float>(w + 2);
-        const float ch = static_cast<float>(h + 2);
-        const std::array<float, 16> whole = {0.0f, 0.0f, -1.0f, -1.0f,     cw, 0.0f, cw - 1.0f, -1.0f,
-                                             0.0f, ch,   -1.0f, ch - 1.0f, cw, ch,   cw - 1.0f, ch - 1.0f};
-        if (coloured_.width < w + 2 || coloured_.height < h + 2) // one for all of them, grown when one has no room
+        if (!colourPicture(kept, enlarged ? Filter::Nearest : Filter::Linear) || (enlarged && !findEdges(kept)))
         {
-            const int32_t wide = coloured_.width < w + 2 ? w + 2 : coloured_.width;
-            const int32_t high = coloured_.height < h + 2 ? h + 2 : coloured_.height;
-            if (!makeTarget(f, coloured_, wide, high, 0, false, false))
-            {
-                restoreTarget();
-                return false;
-            }
-            f.bindTexture(kTexture2d, coloured_.texture);
-            setSampling(f, Filter::Linear, Wrap::ClampToEdge);
+            restoreTarget();
+            return false;
         }
-        f.bindFramebuffer(kFramebuffer, coloured_.framebuffer);
-        f.viewport(0, 0, w + 2, h + 2);
-        f.clear(kColorBufferBit);
-        drawInto(plain_, kept, kept.indices, cw, ch, whole);
         f.bindFramebuffer(kFramebuffer, kept.target.framebuffer);
         f.viewport(0, 0, rw, rh);
     }
-    drawInto(program, kept, inTwo ? coloured_.texture : kept.indices, fw, fh, quadVertices);
+    drawInto(program, kept, inColours ? coloured_.texture : kept.indices,
+             enlarged ? edgesHeld_.texture : paletteTexture_, fw, fh, quadVertices);
     resolveTarget(f, kept.target);
     restoreTarget();
     makeTiles(kept, {placeLeft, placeTop, 1.0f / s}, moved);

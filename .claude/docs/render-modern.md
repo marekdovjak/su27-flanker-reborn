@@ -710,12 +710,23 @@ resolution, after the depth's passes; without a placed camera (no tables, no vie
   the size of its region on the window (the picture within its clip), through the frame's palette; enlarged, its
   edges smoothed by the shim's `smooth_pixels` shader (ported to GLSL ES 1.00: stairs of an edge made slopes, corners
   kept, neighbours of nearly the same colour blended), at 640 x 480 or `PictureScaling::Nearest` the nearest pixel, by
-  a program of its own of two texture reads;
+  a program of its own of two texture reads; "The edges in three draws" below;
   composited premultiplied. Up to 6 kept, by their bytes, light, place, clip, target size and the palette's colours they hold; a picture the
   list gives twice at the same place (the original draws a chosen one again) drawn once. In a window wider than 4:3
   the cockpit's pictures are drawn with their sides instead ("The cockpit's sides").
   A picture that only moves (the attitude ball's tape) keeps its place among them and its indices, and is drawn into
   its target again at its unrounded row.
+- **The edges in three draws**: a palette that changes makes the enlarged pictures again at every step (the blackout, the
+  sun's glare), so their smoothing is parted by how often its answer changes. First the picture in its colours at its own
+  size, a texel of nothing around it (`colourPicture`); then for each of its pixels and each of its four sides how far
+  the edge there goes both ways and where the next stair ends, four whole numbers in a texel (`findEdges`, a quarter of
+  one target a side): the long search, the same for all the target's pixels within one of the picture's; then the
+  target's pixels by four pixels of the picture and those numbers. The two targets on the way are one each for all the
+  pictures and only grow. The pixels are those of the search made at each of the target's pixels, to the last bit
+  of a colour (`verification.md` "The hitches in a hard pull"). In ES these shaders ask for their textures in high precision
+  (`precision highp sampler2D`): a sampler is `lowp` there by itself, and where an edge lies between colours nearly as far from
+  both sides the lost bits decide it another way (seen on both of the notebook's cards, up to 113 of 255 in a pixel). A kept picture cannot be darkened instead: which neighbours are blended and what is an
+  edge is decided by how far the colours lie apart, which the fade changes.
 - **On a small graphics chip** (`OverlaySettings`, given to `create`; `kSmallOverlay` for a phone of 640 x 360): an
   atlas of 704 x 704 of 16 bits (32 where the driver draws into no 16) with 4 texels a pixel, the largest glyphs with
   fewer (`largestCell`), without mipmaps (made anew they would cost a picture some ms whenever a glyph comes; EKA2L1
@@ -960,7 +971,7 @@ line at 0 on the drawn horizon within a pixel at 640 x 480, 1920 x 1080 and 2560
 pitch, the nose's place against the backdrop's elevation 0). `tests/gl/ModernOverlayTests.cpp`: without a context the
 HUD's angles of axes as the simulation's and its attitude moved by a turn (its sine and arctangent tables made with
 `<cmath>`, so desktop only); with the context, at 640 x 480 a rectangle and a level line on
-classic's pixels, outside the view black, a text's glyph traced once, the status line's bar across 1920 x 1080; a lamp recolouring the
+classic's pixels, outside the view black, a text's glyph traced once, the status line's bar across 1920 x 1080; an enlarged staircase a straight edge, the same after a larger picture; a lamp recolouring the
 panel's pixels where the pan has it, at 1440 x 1080 and beside the sides at 1920 x 1080; a thick line over its whole
 width once; a picture whose glyphs start the atlas again
 the same in every pixel as one from an empty atlas; the
@@ -985,10 +996,10 @@ look shown (off and interpolating), the look none the snapshot's camera, the coc
 ## Traps
 
 - **A palette that changes makes the cockpit's pictures again**, each step while it does: the blackout and the redout
-  by the player's g, the sun's glare. They are smoothed over the whole window, which takes a tablet's graphics card
-  (2560 x 1600, Adreno 710) 60 to 70 ms each time: in a hard pull the picture stutters there (`verification.md`
-  "Performance"). Not mended: the fade is a blend of all the game's colours by one factor (`scene.md`), so a kept
-  picture could be drawn with that blend in place of being made again.
+  by the player's g, the sun's glare. They are smoothed over the whole window, so what is done there for each of the
+  target's pixels shows as a stutter in a hard pull on a tablet ("The edges in three draws"; `verification.md` "The hitches in
+  a hard pull"). Tried and left out, as neither gained a tenth of a millisecond on a PC: the search begun past the pixels
+  alike beside it (told once from the picture's indices), and only the tiles drawn that show anything.
 - `near` and `far` are macros of the Windows headers: no name of that spelling in a header a Windows file includes
   (nor as a local in a source file that includes them).
 - A model's flat parts in one plane (the fin and its flag) need the ranking of "The objects": a fixed layer for all

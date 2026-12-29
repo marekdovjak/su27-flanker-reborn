@@ -86,7 +86,8 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
 - `vs/` — the solution `vs/Su27FlankerReborn.slnx`, a project per target (generated), `vs/Reborn.props` (written by
   hand), `vs/local.props.example`.
 - `tools/check.sh` — the local check: every build and test of the development machine in one run.
-- `tools/package.sh`, `tools/package-mac.sh` — the packages for a player on Windows and on the Mac ("The package");
+- `tools/package.sh`, `tools/package-mac.sh`, `tools/package-android.sh` — the packages for a player on Windows, the Mac and
+  Android ("The package");
   `tools/package/README.txt` — their `README.txt`, `tools/package/readme.sh` the one of a platform from it,
   `tools/package/third-party.sh` the licences.
 - `tools/check-linux.sh` — the portable libraries and their tests built and run on Linux with GCC or Clang.
@@ -95,7 +96,7 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
   file whose content changed gets a new time, so that what is built there is always built of what was sent).
 - `tools/android/` — Android ("Building for Android"): `check.sh` (the libraries and their tests built and run in the
   emulator), `app.sh` (the application built, packed, installed and started), `emulator.sh` (this project's own virtual
-  devices), `package.py` (a package put together without Gradle),
+  devices), `package.py` (a package put together without Gradle), `new-key.sh` ("The key of Android's package"),
   `sdl-test.sh` with `sdl-test/` (one of SDL's own tests as a package), `device-run/` (what lets this PC's `ctest` run
   the device's programs), `common.sh` (where the SDK, the NDK and Java are).
 - `tools/compare-pictures.sh` — two builds' pictures compared byte for byte by their manifests and digests (the
@@ -411,7 +412,7 @@ one folder of the same name with four files and nothing else (checked: nothing o
 - `reborn.exe`: SDL3 and the C and C++ run-time libraries are linked in; `dumpbin /dependents` must name only
   libraries of Windows' own from the script's fixed list (a new one of Windows is added there by hand).
 - `README.txt` from `tools/package/README.txt` by `tools/package/readme.sh` (`@VERSION@` the version, the lines
-  between `@if windows` or `@if mac` and `@end` that platform's alone; plain ASCII, at most 80 columns, checked):
+  between `@if <platforms>`, one or more of `windows`, `mac` and `android`, and `@end` those platforms' alone; plain ASCII, at most 80 columns, checked):
   what the player needs, the start, the menu, the keys, the settings, what is not there yet. Its facts are the
   program's: a change of a key, a setting, the menu (`menu.md`) or the start (`app.md`) changes it too.
 - `LICENSE.txt`, the repository's; `THIRD-PARTY.txt`, the licences of what is linked in, taken from SDL3's source of
@@ -429,6 +430,32 @@ readme says), and writes here `build/package/su27-flanker-reborn-<version>-macos
 `Su-27 Flanker Reborn.app`, `README.txt`, `LICENSE.txt` and `THIRD-PARTY.txt`, nothing else (checked). On the Mac it
 checks the signature, `Info.plist` and its version, both processors, the least system 11.0, that only the system's own
 libraries are needed and that no folder of the Mac is named in it. The files' time in the zip is the commit's.
+
+**Android**: `tools/package-android.sh`, from Git Bash here: one `.apk` for devices with a 64-bit ARM processor and Android 7
+or later, `build/package/su27-flanker-reborn-<version>-android.apk`, which the player taps on the device, and beside it
+`...-android-README.txt` (Windows' line ends) with how to install it and copy the game in; no shop. The same tree rule
+(`--dirty`). `README.txt`, `LICENSE.txt` and `THIRD-PARTY.txt` are in the package too (`assets/`), as the `.apk` goes round alone. It
+is built by `tools/android/app.sh` ("The application on Android") as a Release one, not open to a debugger and deaf to a
+command line. Checked at the end: the version, that processor alone, one signer who is not the tests' key, the library on
+a page of 16 KB, nothing in it but what is listed there (so nothing of the game), no folder of this machine named in the
+library. `--test-key` signs it by the tests' key (`...-android-test.apk`): the same package to try, never for a player.
+
+### The key of Android's package
+
+Android takes an update only from the key that signed what is installed; who loses the key can never update a player's
+installed program again, and who has it can. So it lies outside the repository's folder (`package-android.sh` refuses it
+inside), with a copy in a second safe place, and its password is in no file here.
+
+- `REBORN_ANDROID_KEY` names its file; the password is asked for, or taken from `REBORN_ANDROID_KEY_PASSWORD`.
+- It is made once, by its owner (`keytool` asks for the password):
+  `keytool -genkeypair -keystore <file> -alias flanker -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Su-27 Flanker Reborn"`.
+- **Another key, the game kept**: a device whose program another key signed (the tests' on Marek's tablet) refuses the
+  player's package as an update, and to remove the old one would delete the copied game and the settings.
+  `tools/android/new-key.sh <the old key> <the player's .apk> <out.apk>` makes a package for that one device: the old key
+  vouches there for the new one (`apksigner rotate`, Android's key rotation, from Android 9 on). It goes over the installed one
+  as an update; from then on the device knows the new key and takes the player's packages as they are, and none of the
+  old key (tried in the emulator with Android 15, 2026-12-29, over a package as the one on the tablet: every file kept; the
+  new key without the bridge refused). Never for a player.
 
 ## The libraries and their rules
 
@@ -622,11 +649,18 @@ and SDL's source, which it takes from the desktop's build folder.
   opens and shares them from the system's own window by taps (`platform.md` "A file given by the system"): the program not running, running
   and in a flight; kept, refused, a wrong one, two at once; an intent repeated and a path are nothing. On the virtual tablet
   alone, after `check`. About a minute and a half.
+- **The package's check**: `app.sh check-player <the game folder> <the first .apk> <newer .apk>...` installs a player's
+  packages as a player does, by taps on the file in the emulator's Download, with the system's question whether that is
+  allowed: the first anew (what is there is removed, so it is for the emulator alone and says so), the game copied by the
+  system's window, a setting changed and a mission put there; each next package over it as an update: every file of
+  the application's folder the same before its start, then the menu without a question for the game. Google's Play Protect,
+  which a system with Google's shop has, does not know the package and asks to send it to Google: the check chooses
+  "Install without scanning" and never sends it. The emulator translates the ARM library, so it takes some six minutes.
 - **Other displays**: `adb shell wm size 2048x1536` and `wm density 320` give the running emulator another display
   (`reset` gives its own back), `cmd overlay enable com.android.internal.display.cutout.emulation.hole` a camera's
   hole at the device's natural top.
-- **An update needs the same key**: a package signed by another machine's test key is refused until the old one is
-  removed, with its folder.
+- **An update needs the same key**: a package signed by another one (each checkout's `build/android/app/test.keystore` is
+  its own, unless it is copied there) is refused; what then keeps the game: "The key of Android's package".
 
 ## The third-party code
 

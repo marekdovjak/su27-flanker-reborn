@@ -223,7 +223,10 @@ private:
         gl::GLint pictureSize = -1;
         gl::GLint targetSize = -1;
         gl::GLint scale = -1; // not the plain one's
-        gl::GLint held = -1;  // the reduced one's alone
+        gl::GLint held = -1;  // of those from the picture in its colours
+        gl::GLint along = -1; // the edges' alone, as `over`
+        gl::GLint over = -1;
+        gl::GLint edgesHeld = -1; // the smooth one's alone
     };
     // What is gathered for one draw: triangles of lines and boxes, or of the atlas' glyphs, or a picture of its own (a
     // strip of four corners).
@@ -256,8 +259,12 @@ private:
     static constexpr size_t kMaxPictureBytes = static_cast<size_t>(4) << 20;
 
     bool makePictureProgram(PictureProgram& made, const char* fragment, char* log, size_t logSize);
-    void drawInto(const PictureProgram& program, const Kept& kept, gl::GLuint texture, float targetWidth,
-                  float targetHeight, const std::array<float, 16>& corners);
+    void drawInto(const PictureProgram& program, const Kept& kept, gl::GLuint texture, gl::GLuint second,
+                  float targetWidth, float targetHeight, const std::array<float, 16>& corners);
+    static std::array<float, 16> wholePicture(const Kept& kept);
+    bool makeRoom(gl::Target& target, int32_t width, int32_t height);
+    bool colourPicture(const Kept& kept, gl::Filter filter);
+    bool findEdges(const Kept& kept);
     void drawItem(const scene::OverlayItem& item, float shiftX, float shiftY);
     bool clipped(const scene::OverlayItem& item);
     float* gather(BatchKind kind, const std::array<int32_t, 4>& box, gl::GLuint texture, size_t count);
@@ -320,8 +327,10 @@ private:
     gl::GLint atlasSize_ = -1;
     PictureProgram plain_{};
     PictureProgram reduced_{};
+    PictureProgram edges_{};
     PictureProgram smooth_{};
-    gl::Target coloured_{}; // the picture being made smaller, in its colours
+    gl::Target coloured_{};  // the picture being made smaller or enlarged, in its colours
+    gl::Target edgesHeld_{}; // the edges of the one being enlarged
     gl::GLuint keptProgram_ = 0;
     gl::GLint keptSize_ = -1;
     gl::GLuint buffer_ = 0;   // of what is drawn off the target

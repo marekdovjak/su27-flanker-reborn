@@ -6,6 +6,10 @@ Su-27 Flanker Reborn @VERSION@ for Windows
 Su-27 Flanker Reborn @VERSION@ for the Mac
 ==========================================
 @end
+@if android
+Su-27 Flanker Reborn @VERSION@ for Android
+==========================================
+@end
 
 A new program that flies the missions of the flight simulator Su-27 Flanker
 (Squadron Commander's Edition 1.5). It was written anew, to fly as the original
@@ -40,6 +44,13 @@ What you need
   part of this package. Its files are only read; nothing is written into its
   folder.
 @end
+@if android
+- A tablet or a phone with Android 7 or later and a 64-bit ARM processor. It
+  was flown on one tablet; the phone's controls were tried in an emulator only.
+- About 300 MB free.
+- Your own Su-27 Flanker, Squadron Commander's Edition 1.5: its whole folder as
+  it is installed on a PC with Windows. The game is not part of this package.
+@end
 
 
 How to start
@@ -58,14 +69,41 @@ How to start
    Security, and near its end choose "Open Anyway". (Before macOS 15: click it
    with Control held, choose Open, then Open again.)
 @end
+@if android
+1. Copy the folder of your game from the PC into the device's Download folder:
+   connect the device with a USB cable, choose "File transfer" on it and use
+   Explorer. The whole folder, as it is, not only what is in it.
+2. Get the .apk onto the device: download it there or copy it the same way.
+   Tap it. The first time Android asks whether the application you opened it
+   from (the browser, Files) may install applications: allow it and go back.
+   Google's Play Protect may say that it has not seen this application yet:
+   "Scan app" sends it to Google to be looked at; "More details", then
+   "Install without scanning", installs it at once.
+3. Open Flanker Reborn and choose the folder of your game in the window that
+   comes. It is copied into the program's own; the one in Download may be
+   deleted afterwards. Nothing of this is asked again.
+4. The menu comes. Its green button puts you straight into an aircraft: FIRST
+   FLIGHT, later CONTINUE with the mission you flew last.
+5. The menu's button at the top left, or Android's "back", opens the flight's
+   menu; END FLIGHT there ends the flight.
+
+A newer version: tap its .apk, as the first time, and choose "Update". Do not
+remove the old one before: the copy of your game, your settings, missions and
+recordings stay only in an update. When you do remove it, Android asks whether
+to keep the application's data (from Android 10 on).
+@end
+@if windows mac
 3. The first time, choose the folder of your game, the one with FSIM.LBB and
    SU27.EXE in it. It is kept for the next time.
+@end
 @if mac
    macOS may ask whether the program may read that folder: allow it.
 @end
+@if windows mac
 4. The menu comes. Its green button puts you straight into an aircraft: FIRST
    FLIGHT, later CONTINUE with the mission you flew last.
 5. Escape ends a flight and the menu is back. QUIT ends the program.
+@end
 @if mac
    Command+Q ends it too, also during a flight.
 @end
@@ -74,11 +112,22 @@ How to start
 The menu
 --------
 
+@if windows mac
 It is used with the mouse, or with the arrows, Enter and Escape (back), or with
 a gamepad: its directions, A (cross) and B (circle, back).
+@end
+@if android
+It is used with the fingers, or with a gamepad: its directions, A (cross) and B
+(circle, back). Android's "back" goes a page back.
+@end
 
   MISSIONS      Every mission in the folder of your game. Choose one, read its
+@if windows mac
                 briefing at the right and press FLY; a double click flies it at
+@end
+@if android
+                briefing at the right and press FLY; two quick taps fly it at
+@end
                 once. The buttons above show all of them, the training, the
                 game's others or your own. Search finds a word of the name or
                 of the file's name. NAME and TIME put the list in order.
@@ -121,11 +170,20 @@ A mission (.MIS) or a recording (.TRK) you got: drop the file onto the menu's
 window, or open it with this program. It is looked at first, then you are asked
 whether to keep it.
 @end
+@if android
+A mission (.MIS) or a recording (.TRK) you got: open it with Flanker Reborn or
+share it to it, from Files, the mail or the messages. It is looked at first,
+then you are asked whether to keep it.
+@end
 
 
 The mission editor
 ------------------
 
+@if android
+The editor is on a tablet only; a phone's display is too small for it.
+
+@end
 MISSION EDITOR opens a new mission. To change one, choose it under MISSIONS and
 press EDIT A COPY (one of your own also EDIT). Its flights, units and routes
 lie on the map.
@@ -155,7 +213,12 @@ lie on the map.
 With others
 -----------
 
+@if windows mac
 Several players fly one mission over their home network, on Windows and Macs
+@end
+@if android
+Several players fly one mission over their home network, on PCs, Macs and here
+@end
 alike. Each has this program and a game folder of its own. Give each player
 another name: SETTINGS, GAME, Callsign.
 
@@ -186,6 +249,7 @@ game can join or host as well (its network game over TCP/IP); join it by its
 address, it does not appear by itself.
 
 
+@if windows mac
 Keys
 ----
 
@@ -212,6 +276,7 @@ most needed:
   S, Ctrl+A           pause, faster time (S again: normal)
   Escape, Ctrl+Q      the end of the flight
 
+@end
 @if mac
 On a MacBook's keyboard hold Command: 1 to 9 and 0 are then F1 to F10, - and =
 are F11 and F12, the arrows up and down Page Up and Page Down. F1 to F12 are
@@ -219,6 +284,7 @@ also on the Touch Bar, where there is one, or with Fn held; Page Up and Page
 Down also Fn with the arrows. Backspace is the key named delete.
 
 @end
+@if windows mac
 The views, when the mission allows them:
 
   F1        the cockpit; the numpad looks round, 5 ahead, * the padlock
@@ -232,6 +298,7 @@ The views, when the mission allows them:
   F9        in the outside views: the next target
   F10, F11  the map, the clock
 
+@end
 @if windows
 Without a numpad hold Alt: the digits of the top row are the numpad's, the
 arrows its 4 6 8 2, = and - its + and - (the throttle), / its / and P its *.
@@ -240,18 +307,22 @@ arrows its 4 6 8 2, = and - its + and - (the throttle), / its / and P its *.
 Without a numpad hold Option: the digits of the top row are the numpad's, the
 arrows its 4 6 8 2, = and - its + and - (the throttle), / its / and P its *.
 @end
+@if windows mac
 
 This program's own:
 
   F12               the picture: modern, classic flat (the original's), classic
                     smooth (the original's with OpenGL)
+@end
 @if windows
   Alt+Enter         fullscreen or a window
 @end
 @if mac
   Option+Enter      fullscreen or a window
 @end
+@if windows mac
   Ctrl+S            the sound: with the engine, without it, off
+@end
 @if windows
   PrtScn, Shift+F12 a report: pictures of this moment, into the folder
                     Screenshots (below). Windows may keep PrtScn for itself;
@@ -261,6 +332,7 @@ This program's own:
   Shift+F12         a report: pictures of this moment, into the folder
                     Screenshots (below)
 @end
+@if windows mac
 
 
 Joystick
@@ -272,6 +344,41 @@ CONTROLS; if it does another thing than it should, set joystick-axes in
 reborn.ini (below).
 
 
+@end
+@if android
+The controls
+------------
+
+The stick is under your right thumb, everything else under the left one.
+
+  The ring at the right   the stick: the finger down pulls the nose up; let go
+                          it is in the middle
+  The throttle, left      moves with the finger and stays. Push past its stop
+                          for the afterburner
+  The rudder              slide aside; let go it is in the middle
+  FIRE, GUN, WPN          the trigger, the gun, the next weapon
+  LOCK, TARGET, DECOY     the lock, the next target, the decoys
+  RADAR, EOS              the radar, the infrared sensor: a fighting mode
+                          begins with its sensor off
+  GEAR, FLAPS, AIR BRAKE, WHEELS, AUTOPILOT
+                          as they say; WHEELS brakes while it is held. On a
+                          phone some of these are in the menu
+  The top row             the menu, the modes, the view, the pause
+
+- A tap on the HUD's glass opens the modes as large buttons: navigation, beyond
+  visual range, close combat, air to ground, along the axis, helmet sight.
+- Drag the upper half of the picture to look round; two quick taps look ahead.
+- The view's button: a tap for the aircraft from outside and back, held for the
+  list of all views, the map and the clock. Outside one finger turns the view,
+  two zoom it.
+- The menu: END FLIGHT, PICTURE (modern, classic flat, classic smooth), SOUND,
+  TIME (faster), JAMMER, EJECT (hold it two seconds).
+
+A keyboard flies it too, by the original's keys: see the README of the package
+for Windows.
+
+
+@end
 Gamepad
 -------
 
@@ -290,7 +397,12 @@ A gamepad that is connected (Xbox, PlayStation or alike) flies the aircraft:
   View, Menu          the outside view and back, the pause
 
 At full power hold RT pulled for the afterburner. The gear, the flaps and the
+@if windows mac
 brakes are on the keyboard. The gamepad is new and was tried only with a
+@end
+@if android
+brakes are on the picture. The gamepad is new and was tried only with a
+@end
 simulated one: please say what is wrong with yours.
 
 
@@ -323,6 +435,11 @@ In the Finder choose Go, Go to Folder and paste this to open it:
 
   ~/Library/Application Support/Su27 Flanker Reborn/Reborn
 @end
+@if android
+A computer connected with a USB cable sees it in the device's storage as:
+
+  Android/data/io.github.marekdovjak.su27flankerreborn/files/Reborn
+@end
 
 - reborn.ini: all the settings, made at the first start, each with its
   explanation. Remove the # before a setting to change it. The most wanted of
@@ -338,7 +455,9 @@ In the Finder choose Go, Go to Folder and paste this to open it:
     menu-background  behind the menu: live (an aircraft on its runway) or calm
 - missions: your own missions; the editor makes this folder, or you do.
 - tracks: your recorded flights.
+@if windows mac
 - Screenshots: the reports (Shift+F12).
+@end
 - reborn.log: what the last run did, reborn.old.log the run before it. Please
   send them with a report of a problem.
 - debrf.tmp: the last flight's debriefing, in the original's format.
@@ -348,6 +467,9 @@ What is not there yet
 ---------------------
 
 - The network game over the internet; only a home network is tried.
+@if android
+- The network game was not tried on Android yet.
+@end
 - The original's videos and its help.
 
 

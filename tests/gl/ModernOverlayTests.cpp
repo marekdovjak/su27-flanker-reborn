@@ -3,8 +3,9 @@
 // list drawn on the hidden window's context: at 640 x 480 a rectangle and a level line on classic's pixels, a text's
 // glyphs traced, the parts outside the view black, the status line across a wide target; the cockpit's sides in 16:9
 // and 21:9 (pictures the test writes) the same in every pixel as the three pictures drawn as one, the sides covered,
-// and 4:3 unchanged; a panel with gaps the same where the world under it is left out; a lamp recolouring the panel's
-// pixels at the pan's place, in 4:3 and beside the sides; a thick line drawn once over its whole width.
+// and 4:3 unchanged; an enlarged picture's staircase a straight edge, the same after a larger picture; a panel with
+// gaps the same where the world under it is left out; a lamp recolouring the panel's pixels at the pan's place, in 4:3
+// and beside the sides; a thick line drawn once over its whole width.
 #include <doctest/doctest.h>
 
 #include "gl/GlTestContext.h"
@@ -504,6 +505,48 @@ TEST_CASE("modern overlay: the cockpit's sides in 16:9 and 21:9 continue the pan
         REQUIRE(plain.capture(1440, 1080));
         CHECK(recorded.rgba == plain.rgba);
     }
+}
+
+TEST_CASE("modern overlay: an enlarged picture's staircase drawn as a straight edge, the same after a larger picture")
+{
+    reborn::render::gl::Functions* context = glTestContext();
+    REQUIRE(context != nullptr);
+    const std::vector<uint8_t> large = edgePicture(0, 640);
+    const std::vector<uint8_t> small = edgePicture(200, 60);
+    const data::FramePalette palette = overlayPalette();
+    const auto show = [&](Overlaid& drawn, bool both)
+    {
+        REQUIRE(drawn.make(*context));
+        drawn.list->setCentre(0, 0);
+        if (both)
+        {
+            drawn.list->picture(large, 0, 0);
+        }
+        drawn.list->picture(small, 0, 0);
+        REQUIRE(drawn.capture(1440, 1080));
+        CHECK(drawn.renderer->overlayReport().picturesMade == (both ? 2 : 1));
+    };
+    Overlaid alone;
+    show(alone, false);
+    // The edge falls a pixel in three; as squares it would lie up to a half of the picture's pixels off the line, 1.1
+    // of the target's. Where it lies in a column: by how much of the column each colour has.
+    for (int32_t x = 470; x < 570; ++x)
+    {
+        CAPTURE(x);
+        float above = 0.0f;
+        for (int32_t y = 0; y < 1080; ++y)
+        {
+            const float share = static_cast<float>(alone.pixel(x, y).g - palette[40].g) /
+                                static_cast<float>(palette[41].g - palette[40].g);
+            above += share < 0.0f ? 0.0f : share > 1.0f ? 1.0f : share;
+        }
+        const float column = (static_cast<float>(x) + 0.5f) / 2.25f;
+        CHECK(near1(above, ((column - 0.5f + 300.0f) / 3.0f + 0.5f) * 2.25f, 0.8f));
+    }
+    // What the larger one left in the pictures it was made through is not seen in the small one's.
+    Overlaid after;
+    show(after, true);
+    CHECK(differing(alone.rgba, after.rgba, 1440, 1080, 450, 585, 0) == 0);
 }
 
 TEST_CASE("modern overlay: a lamp recolours the panel's pixels where the pan has it, in 4:3 and with the sides")
