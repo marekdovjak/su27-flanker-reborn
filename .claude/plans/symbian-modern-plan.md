@@ -54,4 +54,8 @@ _Last updated: 2026-12-29_
 4. **The phones' own settings**: the render scale, the reach, the detail; no smoothing of edges (Marek). The time of a
    picture in its parts in the log, on the processor and on the chip. The aim: 30 pictures a second.
 5. **The modern look by default**, classic flat by a word of `player.txt`. *Check*: both compilers, the whole suite.
-6. **On the phones** when their hang is solved: the E7, the 808, the X7.
+6. **On the phones** when their hang is solved: the 808 first (its driver is the strictest), then the E7 and the X7.
+   Not seen by any phone's driver yet: the overlay's, the mirrors' and the touch controls' programs beside the menu's
+   scene. *Check*: a recording, then a mission; in the log `player.orders=`, `player.chip=`, `player.picture=` and
+   the pictures a second in `player.played=`; the head turned to the mirrors (the most draws); a flight after a flight.
+   Short of 30 a second: the mirrors off, a shorter reach, then the draws of the 2D.
