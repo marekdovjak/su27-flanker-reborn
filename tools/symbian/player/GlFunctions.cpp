@@ -35,7 +35,7 @@ void BindRenderbuffer(GLenum target, GLuint name)
     glBindRenderbuffer(target, name);
     gRenderbuffer = name;
 }
-// A flight's end deletes what it bound last: the name bound again by the next flight ends the program.
+// A flight's end deletes what it bound last: the next flight must not take that name for the window's own.
 void DeleteRenderbuffers(GLsizei count, const GLuint* names)
 {
     glDeleteRenderbuffers(count, names);
