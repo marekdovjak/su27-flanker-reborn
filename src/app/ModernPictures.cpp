@@ -2,6 +2,8 @@
 
 #include "app/Capture.h"
 #include "app/Files.h"
+#include "app/ReliefShots.h"
+#include "render/modern/ReliefTrial.h"
 #include "data/Picture.h"
 #include "platform/Platform.h"
 #include "scene/FrameSnapshot.h"
@@ -131,6 +133,7 @@ bool ModernPictures::open(const Options& options, const data::ProgramSettings& s
         display_.gl.features.stencilApart = false;
         platform::log("The pictures' depth: 24 bits, packed with the stencil");
     }
+    render::modern::trial::relief = reliefLevel();
     modern_ = std::make_unique<render::modern::ModernRenderer>();
     if (options.smallOverlay)
     {
@@ -195,6 +198,42 @@ void ModernPictures::pictureEnd(sim::World& world, bool coloursChanged)
     {
         setUpModern(*modern_, classic_, settings_);
         setUp_ = true;
+    }
+    // TRIAL: the hills from the places given.
+    if (classic_.mapFiles() != nullptr)
+    {
+        writeReliefHeights(*classic_.mapFiles());
+        const std::vector<ReliefShot> shots = reliefShots();
+        auto aimed = std::make_unique<scene::FrameSnapshot>(snapshot);
+        modern_->setOverlay(nullptr, nullptr);
+        for (const ReliefShot& shot : shots)
+        {
+            aimReliefShot(shot, *classic_.mapFiles(), *aimed);
+            std::string problem;
+            if (!modern_->capture(*aimed, 0, width_, height_, rgba_) ||
+                !writeWholeFile(pathIn(folder_, shot.name + ".bmp"), bmpFromBottomUpRgba(rgba_, width_, height_),
+                                problem))
+            {
+                error_ = shot.name + ": no picture " + problem;
+                return;
+            }
+        }
+        if (!shots.empty())
+        {
+            const render::modern::trial::SeamReport& seams = render::modern::trial::seams;
+            std::string line = "Relief " + std::to_string(render::modern::trial::relief) + ", places " +
+                               std::to_string(seams.corners) + ", to another mesh:";
+            for (const size_t n : seams.distances)
+            {
+                line += " " + std::to_string(n);
+            }
+            const sim::TimeOfDayState& t = snapshot.timeOfDay;
+            line += "; ambient " + std::to_string(t.ambient) + " sun " + std::to_string(t.sunLight) + " from " +
+                    std::to_string(t.sunDirection.x) + " " + std::to_string(t.sunDirection.y) + " " +
+                    std::to_string(t.sunDirection.z);
+            platform::log(line.c_str());
+            return;
+        }
     }
     std::array<char, 64> name{};
     const size_t length = data::frameFileName(snapshot.step, view, name);

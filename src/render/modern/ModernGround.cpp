@@ -4,10 +4,12 @@
 #include "data/Symbol.h"
 #include "render/gl/MeshParts.h"
 #include "render/modern/LampGlow.h"
+#include "render/modern/ReliefTrial.h"
 #include "scene/FrameSnapshot.h"
 #include "scene/PictureLooks.h"
 
 #include <new>
+#include <vector>
 
 namespace reborn::render::modern
 {
@@ -302,6 +304,54 @@ constexpr const char* kLevelFragment = REBORN_FRAGMENT_PRECISION
     "    fragmentColour.a = part < 0.996 ? part : 1.0;\n"
     "}\n";
 // The meshes over it, near and far alike, the contested faces with them.
+// TRIAL: the light at each pixel (ReliefTrial.h's variants).
+#define REBORN_RELIEF_LIGHT                                                                                            \
+    "#ifdef REBORN_RELIEF\n"                                                                                           \
+    "varying vec3 slope;\n"                                                                                            \
+    "varying vec3 spotAt;\n"                                                                                           \
+    "uniform vec3 sun;\n"                                                                                              \
+    "uniform vec3 light;\n"                                                                                            \
+    "uniform sampler2D fine;\n"                                                                                        \
+    "vec3 seenAs(vec3 own)\n"                                                                                          \
+    "{\n"                                                                                                              \
+    "    vec3 n = normalize(slope);\n"                                                                                 \
+    "#if REBORN_RELIEF > 1\n"                                                                                          \
+    "#if REBORN_RELIEF > 2\n"                                                                                          \
+    "    const float strength = 1.0;\n"                                                                                \
+    "#else\n"                                                                                                          \
+    "    const float strength = 0.5;\n"                                                                                \
+    "#endif\n"                                                                                                         \
+    "    vec2 at = spotAt.xz / 65536.0;\n"                                                                             \
+    "    vec4 a = texture2D(fine, vec2(dot(at, vec2(23.0, 11.0)), dot(at, vec2(-11.0, 23.0))));\n"                     \
+    "    vec4 b = texture2D(fine, vec2(dot(at, vec2(97.0, -41.0)), dot(at, vec2(41.0, 97.0))));\n"                     \
+    "    vec2 ga = a.xy * 2.0 - 1.0;\n"                                                                                \
+    "    vec2 gb = b.xy * 2.0 - 1.0;\n"                                                                                \
+    "    ga = vec2(dot(ga, vec2(23.0, -11.0)), dot(ga, vec2(11.0, 23.0))) / 25.5;\n"                                   \
+    "    gb = vec2(dot(gb, vec2(97.0, 41.0)), dot(gb, vec2(-41.0, 97.0))) / 105.3;\n"                                  \
+    "    float much = strength * smoothstep(0.0, 120.0, spotAt.y) * (0.35 + 0.65 * smoothstep(0.02, 0.2, 1.0 - n.y))\n"\
+    "        * smoothstep(0.3, 0.75, n.y);\n"                                                                          \
+    "    n = normalize(n - vec3(ga.x + 0.6 * gb.x, 0.0, ga.y + 0.6 * gb.y) * (0.85 * much));\n"                        \
+    "    own *= 1.0 + much * (0.5 * (a.z - 0.5) + 0.35 * (b.z - 0.5));\n"                                              \
+    "#endif\n"                                                                                                         \
+    "    float sky = 1.0;\n"                                                                                           \
+    "#if REBORN_RELIEF > 1\n"                                                                                          \
+    "    sky += 0.22 * dot(n.xz, normalize(sun.xz + vec2(0.0001))) + 0.22 * length(n.xz);\n"                                                  \
+    "#endif\n"                                                                                                         \
+    "    float e = (light.x * sky + light.y * max(dot(n, sun), 0.0)) / max(light.z, 0.001);\n"                         \
+    "#if REBORN_RELIEF > 1\n"                                                                                          \
+    "    float over = e - 1.0;\n"                                                                                      \
+    "    e = 1.0 + over / (1.0 + max(over, 0.0) * 0.4);\n"                                                             \
+    "    return own * clamp(e, 0.5, 1.5);\n"                                                                           \
+    "#else\n"                                                                                                          \
+    "    return own * clamp(e, 0.5, 1.5);\n"                                                                           \
+    "#endif\n"                                                                                                         \
+    "}\n"                                                                                                              \
+    "#else\n"                                                                                                          \
+    "vec3 seenAs(vec3 own)\n"                                                                                          \
+    "{\n"                                                                                                              \
+    "    return own;\n"                                                                                                \
+    "}\n"                                                                                                              \
+    "#endif\n"
 constexpr const char* kMeshVertex =
     "attribute vec4 place;\n"
     "attribute vec4 normalStyle;\n"
@@ -320,7 +370,11 @@ constexpr const char* kMeshVertex =
     "uniform vec3 light;\n"
     "uniform float under;\n"
     "varying vec3 relative;\n"
-    "varying vec3 shaded;\n" REBORN_GROUND_COMES "void main()\n"
+    "varying vec3 shaded;\n"
+    "#ifdef REBORN_RELIEF\n"
+    "varying vec3 slope;\n"
+    "varying vec3 spotAt;\n"
+    "#endif\n" REBORN_GROUND_COMES "void main()\n"
     "{\n"
     "    vec3 spot = place.xyz;\n"
     "    if (tiled > 0.5)\n"
@@ -334,7 +388,16 @@ constexpr const char* kMeshVertex =
     "    vec3 own = shades[int(clamp(colours.x - shadeBase, 0.0, 31.0) + 0.5)];\n"
     "    float steps = clamp((length(rel) / 32.0 - meshes.x) / meshes.z, 0.0, 8.0);\n"
     "    own = mix(steps < 1.0 ? own : farStyles[int(steps)], farStyles[int(min(steps + 1.0, 8.0))], fract(steps));\n"
+    "#ifdef REBORN_RELIEF\n"
+    "    float at = clamp(colours.x - shadeBase, 0.0, 31.0);\n"
+    "    own = mix(shades[int(at)], shades[int(min(at + 1.0, 31.0))], fract(at));\n"
+    "    own = mix(steps < 1.0 ? own : farStyles[int(steps)], farStyles[int(min(steps + 1.0, 8.0))], fract(steps));\n"
+    "    shaded = own;\n"
+    "    slope = normalStyle.xyz;\n"
+    "    spotAt = spot;\n"
+    "#else\n"
     "    shaded = own * factor;\n"
+    "#endif\n"
     "    gl_Position = matrix * vec4(rel, 1.0);\n"
     "    gl_Position.z -= matrix[3].z * (under + corner.x);\n"
     "    float d = length(offset + centre.xyz * 32.0) / 32.0;\n"
@@ -353,23 +416,23 @@ constexpr const char* kMeshVertex =
 constexpr const char* kMeshFragment = REBORN_FRAGMENT_PRECISION "uniform vec3 target;\n"
                                                                 "uniform vec3 hazeColour;\n"
                                                                 "varying vec3 relative;\n"
-                                                                "varying vec3 shaded;\n"
+                                                                "varying vec3 shaded;\n" REBORN_RELIEF_LIGHT
                                                                 "void main()\n"
                                                                 "{\n"
-                                                                "    vec3 c = shaded;\n" REBORN_GROUND_HAZE "}\n";
+                                                                "    vec3 c = seenAs(shaded);\n" REBORN_GROUND_HAZE "}\n";
 // Those that come or go: each in its share of the pixels.
 constexpr const char* kMeshComesFragment =
     REBORN_FRAGMENT_PRECISION "uniform vec3 target;\n"
                               "uniform vec3 hazeColour;\n"
                               "varying vec3 relative;\n"
                               "varying vec3 shaded;\n"
-                              "varying float part;\n" REBORN_FADE_NOISE "void main()\n"
+                              "varying float part;\n" REBORN_RELIEF_LIGHT REBORN_FADE_NOISE "void main()\n"
                               "{\n"
                               "    if (part < 0.996 && fadeNoise() >= part)\n"
                               "    {\n"
                               "        discard;\n"
                               "    }\n"
-                              "    vec3 c = shaded;\n" REBORN_GROUND_HAZE "}\n";
+                              "    vec3 c = seenAs(shaded);\n" REBORN_GROUND_HAZE "}\n";
 
 // The dots near the camera (kind 6): a square of so many of the original's pixels.
 constexpr const char* kDotVertex = "attribute vec4 place;\n"
@@ -552,6 +615,10 @@ bool ModernGround::create(const Functions& functions, char* log, size_t logSize,
                                              {kMeshVertex, kMeshFragment, "", 0x1F},
                                              {kMeshVertex, kMeshComesFragment, "", 0x1F},
                                              {kDotVertex, kDotFragment, "", 0x15}}};
+    const char* const relief = trial::relief == 0   ? ""
+                               : trial::relief == 1 ? "#define REBORN_RELIEF 1\n"
+                               : trial::relief == 2 ? "#define REBORN_RELIEF 2\n"
+                                                    : "#define REBORN_RELIEF 3\n";
     for (size_t i = 0; i < kPrograms; ++i)
     {
         if (smoothAlone && i == static_cast<size_t>(ProgramKind::Flat))
@@ -559,7 +626,8 @@ bool ModernGround::create(const Functions& functions, char* log, size_t logSize,
             continue;
         }
         Program& program = programs_[i];
-        program.id = makeProgram(f, texts[i].vertex, texts[i].fragment, kAttributes, 5, log, logSize, texts[i].defines);
+        program.id = makeProgram(f, texts[i].vertex, texts[i].fragment, kAttributes, 5, log, logSize,
+                                 texts[i].vertex == kMeshVertex ? relief : texts[i].defines);
         if (program.id == 0)
         {
             destroy();
@@ -580,6 +648,18 @@ bool ModernGround::create(const Functions& functions, char* log, size_t logSize,
     if (haveTables_)
     {
         scratch_->builder.setTables(tables_);
+    }
+    if (trial::relief > 1)
+    {
+        std::vector<uint8_t> rgba(size_t{trial::kFineSide} * trial::kFineSide * 4);
+        trial::fineRelief(rgba);
+        f.genTextures(1, &trial::fineTexture);
+        f.activeTexture(kTexture0 + 1);
+        f.bindTexture(kTexture2d, trial::fineTexture);
+        setSampling(f, Filter::Mipmaps, Wrap::Repeat, 8.0f);
+        f.texImage2D(kTexture2d, 0, static_cast<GLint>(kRgba), trial::kFineSide, trial::kFineSide, 0, kRgba,
+                     kUnsignedByte, rgba.data());
+        f.generateMipmap(kTexture2d);
     }
     f.activeTexture(kTexture0);
     for (PaletteTexture& own : palettes_)
@@ -867,6 +947,12 @@ void ModernGround::upload(Chunk& chunk)
     }
     // The sea level's triangles and the meshes' apart, each in parts of at most 65,536 vertices (16-bit indices).
     const size_t vertexCount = builder.vertexCount();
+    if (trial::relief > 0)
+    {
+        trial::smoothSeams({scratch_->vertices.data(), vertexCount},
+                           {scratch_->indices.data() + builder.flatIndexCount(), builder.meshIndexCount()}, 96.0f,
+                           trial::seams);
+    }
     for (size_t i = 0; i < vertexCount; ++i)
     {
         scratch_->vertexMap[i] = kNoPartVertex;
@@ -1486,6 +1572,17 @@ void ModernGround::use(ProgramKind kind, const ModernCamera& camera, const scene
     std::array<float, 16> matrix{};
     camera.matrix(pass.nearPlane, pass.farPlane, matrix);
     f.uniformMatrix4fv(program.u.matrix, 1, kFalse, matrix.data());
+    if (trial::relief > 1 && (kind == ProgramKind::Meshes || kind == ProgramKind::MeshesCome))
+    {
+        f.activeTexture(kTexture0 + 1);
+        f.bindTexture(kTexture2d, trial::fineTexture);
+        f.activeTexture(kTexture0);
+        const GLint fine = f.getUniformLocation(program.id, "fine");
+        if (fine >= 0)
+        {
+            f.uniform1i(fine, 1);
+        }
+    }
     if (program.setFor == clock_)
     {
         return; // the rest is the same in every pass of a prepared picture
