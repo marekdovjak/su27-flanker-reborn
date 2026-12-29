@@ -56,7 +56,7 @@ data::ProgramSettings phoneSettings()
     data::ProgramSettings settings;
     settings.groundDistance = 4;
     settings.objectDistance = 2;
-    settings.detail = 8;
+    settings.detail = 3; // three times the original's: more is not seen at 640 x 360, and the chip is slow over corners
     settings.objectDetail = 3;
     settings.antialiasing = 0;
     return settings;
