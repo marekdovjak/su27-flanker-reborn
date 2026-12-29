@@ -2034,4 +2034,4 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
   2,200 m, the outside view, the steps 30 to 299, two runs of each in turned order; 60 pictures a second in all, no refresh
   missed), the GPU's median / 95th percentile / worst, ms: `off` 9.2 / 9.6 / 9.8, `smooth` 9.5 / 10.1 / 10.2, `fine` 10.3 / 10.8 to 11.1 /
   11.8, `strong` 10.2 / 10.8 / 11.9; the processor's time the same (1.3 to 1.4). So `fine` costs 1.1 ms of the 16.7 there and
-  stays in the tablet's level Medium. A slope that fills the view was not measured there.
+  fits the tablet's level Medium (the default is `smooth` since that evening). A slope that fills the view was not measured there.

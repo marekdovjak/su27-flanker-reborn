@@ -11,7 +11,6 @@
 #include <cstdint>
 #include <limits>
 #include <span>
-#include <string>
 #include <string_view>
 
 using namespace reborn::data;
@@ -648,13 +647,18 @@ TEST_CASE("program settings: the relief of the hills in its four words")
 {
     std::array<ProgramSettingsProblem, 1> problems{};
     ProgramSettings settings;
-    for (const HillReliefSetting relief :
-         {HillReliefSetting::Off, HillReliefSetting::Smooth, HillReliefSetting::Fine, HillReliefSetting::Strong})
-    {
-        const std::string line = "hill-relief = " + std::string(hillReliefSettingName(relief));
-        CHECK(readProgramSettings(line, settings, problems) == 0);
-        CHECK(settings.hillRelief == relief);
-    }
+    CHECK(readProgramSettings("hill-relief = off\n", settings, problems) == 0);
+    CHECK(settings.hillRelief == HillReliefSetting::Off);
+    CHECK(readProgramSettings("hill-relief = smooth\n", settings, problems) == 0);
+    CHECK(settings.hillRelief == HillReliefSetting::Smooth);
+    CHECK(readProgramSettings("hill-relief = fine\n", settings, problems) == 0);
+    CHECK(settings.hillRelief == HillReliefSetting::Fine);
+    CHECK(readProgramSettings("hill-relief = strong\n", settings, problems) == 0);
+    CHECK(settings.hillRelief == HillReliefSetting::Strong);
+    CHECK(hillReliefSettingName(HillReliefSetting::Off) == std::string_view("off"));
+    CHECK(hillReliefSettingName(HillReliefSetting::Smooth) == std::string_view("smooth"));
+    CHECK(hillReliefSettingName(HillReliefSetting::Fine) == std::string_view("fine"));
+    CHECK(hillReliefSettingName(HillReliefSetting::Strong) == std::string_view("strong"));
     // An unknown one is said and leaves the setting.
     CHECK(readProgramSettings("hill-relief = high\n", settings, problems) == 1);
     CHECK(problems[0].reason == std::string_view("hill-relief takes off, smooth, fine or strong"));
