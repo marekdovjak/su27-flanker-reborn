@@ -304,6 +304,17 @@ What draws what, on every phone:
   after it is given back). `player.error=the flight cannot be drawn:` and why: the flight ends, for the processor never takes
   over by itself.
 
+### The first draws
+
+For a phone whose graphics driver may stop at a program that every other one takes ("The live background", the trap). With
+the file `User\first-draws.txt` on the card (an empty one will do) `GlFunctions.cpp` writes into it, each line on the card
+before the driver is asked: every program of the renderers before and after it is linked, then its first draw: six
+corners alone, waited for, then the whole. The last line so names the program the driver stopped at, by the names of its
+attributes. The menu's scene and every flight add their own lines at the file's end; without the file nothing is written and nothing
+drawn twice.
+**Verified** 2026-12-29 in EKA2L1 with both builds: the flight's 17 programs named, 10 drawn in a mission from the runway
+by day, 11 in a recording by night.
+
 ## Checking it
 
 `tools/symbian/player/run-player.sh <gcc14|clang>` (in WSL; `REBORN_GAME_DIR`, `reborn-headless` of the Linux GCC

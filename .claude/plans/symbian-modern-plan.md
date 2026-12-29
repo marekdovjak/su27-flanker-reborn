@@ -42,6 +42,27 @@ _Last updated: 2026-12-29_
   smooths them large is never used there. A program without it, made for all; the large one only when a picture is
   drawn larger than its own size.
 
+## The programs a phone's driver has not seen
+
+The 808's chip stops for good at one thing found so far: the ground's vertex shader reading the fourth number of
+`normalStyle` beside its other attributes (`player.md` "The live background"; taken out in 7aba343, which this branch has).
+Reads of a uniform array by a number the shader works out are not it: the menu's scene draws there with them. Read
+through on 2026-12-29, the shaders as Symbian builds them (`REBORN_SMOOTH_ALONE`):
+
+| Program (its attributes) | A uniform array read by a worked-out number | Fourth numbers of attributes | Drawn on the 808 |
+|---|---|---|---|
+| the ground (`place normalStyle colours centre corner`) | `farStyles`, `shades`, `patternShare` | `place`, `centre` | in the menu's scene |
+| the models (`position normal plane colours extra`) | `entries`, `shares` | `plane`, `colours` | in the menu's scene |
+| the gathered objects (`position shades`) | none | none | in the menu's scene |
+| the sky's bands (`position colour colour2 rows`) | none | `rows` | in the menu's scene |
+| the stars (`direction kind`), the lamps and the marks (`position info`), the smoke (`position info across`) | none (the smoke's `patterns` are the flat look's alone) | none | not yet known |
+| the sun and the mirrors (`position texel`) | none | none | no |
+| the overlay: lines (`position local extent`), glyphs (`position texel`), the atlas's (`position`), the cockpit's pictures plain and made smaller (`position spot`), the pictures kept (`position texel`) | none | none | no |
+| the touch controls (`position place edge fill line`) | none | `place`, `fill`, `line`, handed on whole | no |
+
+So no shader of the flight needs a change for what is known. Why the driver stops is not known, so each program is
+first drawn on the phone with `User\first-draws.txt` on the card (`player.md` "The first draws").
+
 ## Steps
 
 1. **The world in the flight**: the modern renderer made in the window's thread at a flight's start, given back at its
@@ -55,7 +76,7 @@ _Last updated: 2026-12-29_
    picture in its parts in the log, on the processor and on the chip. The aim: 30 pictures a second.
 5. **The modern look by default**, classic flat by a word of `player.txt`. *Check*: both compilers, the whole suite.
 6. **On the phones** when their hang is solved: the 808 first (its driver is the strictest), then the E7 and the X7.
-   Not seen by any phone's driver yet: the overlay's, the mirrors' and the touch controls' programs beside the menu's
-   scene. *Check*: a recording, then a mission; in the log `player.orders=`, `player.chip=`, `player.picture=` and
+   *Check*: first with `User\first-draws.txt` on the card ("The programs a phone's driver has not seen"): a recording by
+   day, one by night, a mission; then without it a recording, a mission; in the log `player.orders=`, `player.chip=`, `player.picture=` and
    the pictures a second in `player.played=`; the head turned to the mirrors (the most draws); a flight after a flight.
    Short of 30 a second: the mirrors off, a shorter reach, then the draws of the 2D.
