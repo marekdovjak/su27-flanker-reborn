@@ -76,8 +76,8 @@ public:
     {
         return room_ != nullptr;
     }
-    // A draw of at most so many corners is gathered though it changes from picture to picture, an object's of its own
-    // states too; 0: only what stands still.
+    // An object whose parts have at most so many corners each on the average is gathered though it changes from picture
+    // to picture, one of its own states too, and a shadow of at most so many; 0: only what stands still.
     void setMoving(uint32_t corners)
     {
         moving_ = corners;
@@ -129,7 +129,6 @@ private:
         std::array<uint16_t, kMaxIndices> indices{};
         std::array<uint32_t, ModernObjects::kMaxDraws> keys{}; // of the last picture's draws looked at, in their order
         std::array<uint8_t, ModernObjects::kMaxDraws> moved{}; // beside it: the pictures it stays out of the list yet
-        std::array<bool, ModernObjects::kMaxDraws> little{};   // by the draw's number: gathered though it moves
         std::array<bool, ModernObjects::kMaxDraws> steady{};   // by the draw's number: as in the last picture
         std::array<bool, ModernObjects::kMaxDraws> held{};
         std::array<Kept, ModelMeshes::kMaxMeshes> meshes{};
@@ -137,7 +136,9 @@ private:
         std::array<uint32_t, ModelMeshes::kScratchVertices> places{};
     };
 
-    bool small(const ModelDraw& draw, const ModelMeshes& meshes) const;
+    static uint32_t cornersOf(const ModelDraw& draw, const ModelMeshes& meshes);
+    bool mayBeGathered(const ModelDraw& draw, const ModelMeshes& meshes) const;
+    void keepWhole(std::span<const ModelDraw> draws, const ModelMeshes& meshes, bool counted);
     static uint32_t keyOf(const ModelDraw& draw, std::span<const ShadeEntry> entries);
     void make(const ModernObjects& objects, const ModelMeshes& meshes, std::span<const float> patternShares);
     bool add(const ModernObjects& objects, const ModelDraw& draw, const ModelMesh& mesh, MeshList list, uint32_t count,

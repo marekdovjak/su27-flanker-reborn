@@ -227,6 +227,20 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
             }
             options.smooth = way;
         }
+        else if (argument == "--gathering") // for the tests and measurements, not in the usage
+        {
+            std::string_view text;
+            if (!value(text))
+            {
+                return false;
+            }
+            if (text != "on" && text != "off")
+            {
+                error = "--gathering takes on or off: " + std::string(text);
+                return false;
+            }
+            options.gathering = text;
+        }
         else if (argument == "--sound")
         {
             std::string_view style;
@@ -609,6 +623,12 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
     if (options.smallOverlay && !(options.glPictures && options.renderer == "modern"))
     {
         error = "--small-overlay needs the modern pictures: --pictures <folder> --renderer modern";
+        return false;
+    }
+    if (!options.gathering.empty() && (!flight || options.headless))
+    {
+        error = "--gathering needs a flight in the window or its modern pictures: --play <track> or --mission <file> "
+                "without --headless";
         return false;
     }
     if (!options.look.empty() && (!flight || options.headless))

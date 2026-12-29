@@ -15,7 +15,6 @@ namespace
 {
 constexpr uint64_t kGroundBudgetUs = 6000; // of a picture, for the ground's building
 constexpr uint32_t kNearChunks = 4;        // the map's regions around the camera, made before the flight is seen
-constexpr uint32_t kSmallDraw = 300;       // corners the processor counts sooner than the driver takes a draw
 
 // The draws of a picture, for the log.
 uint32_t drawsCounted = 0;
@@ -268,7 +267,8 @@ bool ModernFlight::make(unsigned long long (*microseconds)())
     modern.setGroundCells(true); // the phones' chip is slow over corners
     modern.setMapFiles(pictures_.mapFiles());
     modern.setModelsAsNeeded(!alike_);
-    modern.setGathering(true, kSmallDraw); // the phones' driver takes long over every draw
+    // The phones' driver takes long over every draw.
+    modern.setGathering(true, render::modern::ModernRenderer::kSmallDraw);
     modern.setObjectModels(pictures_.objectModels(), pictures_.mapFiles());
     modern.setOverlay(pictures_.overlay(), pictures_.overlayData());
     render::modern::SunPicture sun;

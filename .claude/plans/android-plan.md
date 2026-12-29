@@ -36,8 +36,9 @@ _Last updated: 2026-12-29_
   `app.md` "The settings"), and the menu has each part of it by itself. The blackout's
   pictures, 60 ms a step there, are drawn there in 16 ms since 2026-12-29 and the pull holds 59 pictures a second instead of 23 (`verification.md` "The
   hitches in a hard pull"). The 1 ms more of the GPU in the calm part is found, and
-  the phones' gathered objects would take it from 9.4 to 5.4 ms (the same place, "The phones' ways of drawing on the tablet"). Left: that
-  gathering in `main` for a tablet, its pictures compared; a real pad.
+  the phones' gathered objects take it from 9.4 to 5.4 ms (the same place, "The phones' ways of drawing on the tablet"): on for
+  Android since 2026-12-29, its pictures compared on a PC and on the tablet ("The gathered objects' pictures"). Left: a
+  real pad.
 - **Step 9 done** (2026-12-29): `tools/package-android.sh` makes the player's `.apk` and its readme; in the
   emulator installed by taps, the game copied, updated over an older one, then over a change of the key, all kept (`build.md`
   "The package"). For now the game is on Marek's tablet alone, by the tests' key; a key for a release only before others get it
