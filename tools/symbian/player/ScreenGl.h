@@ -69,6 +69,7 @@ private:
     TBool MakeSurface(RWindow& window);
     GLuint Program(const char* fragment);
     void Rectangle(Turn turn, GLfloat halfWide, GLfloat halfHigh, TBool upsideDown = EFalse);
+    static void Strip(const GLfloat (&corners)[4][4]);
 
     EGLDisplay display_ = EGL_NO_DISPLAY;
     EGLConfig config_ = 0; // a number or a pointer, by the headers

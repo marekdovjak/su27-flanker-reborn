@@ -231,12 +231,24 @@ TBool ScreenGl::Open(RWindow& window, const char*& failed)
     return ETrue;
 }
 
+// Four corners drawn, each its place in the window and its place in the texture. The two arrays are on only here: left
+// on, they point at a stack that is gone, and whoever draws next with one array of its own makes the driver of a Nokia
+// 808 read as many corners of the other as it draws, past the stack's end.
+void ScreenGl::Strip(const GLfloat (&corners)[4][4])
+{
+    glEnableVertexAttribArray(0);
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, sizeof(corners[0]), &corners[0][0]);
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, sizeof(corners[0]), &corners[0][2]);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    glDisableVertexAttribArray(0);
+    glDisableVertexAttribArray(1);
+}
+
 // What this class's rectangles need, also after the page's painter had the context.
 void ScreenGl::OwnState()
 {
     glBindBuffer(GL_ARRAY_BUFFER, 0);
-    glEnableVertexAttribArray(0);
-    glEnableVertexAttribArray(1);
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_DITHER);
     glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
@@ -365,9 +377,7 @@ void ScreenGl::Between(const PagePicture& picture)
     glUseProgram(layerProgram_); // whose pixels are the same words
     glUniform1i(glGetUniformLocation(layerProgram_, "u_picture"), 4);
     glEnable(GL_BLEND);
-    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, sizeof(corners[0]), &corners[0][0]);
-    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, sizeof(corners[0]), &corners[0][2]);
-    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    Strip(corners);
     glDisable(GL_BLEND);
     glUniform1i(glGetUniformLocation(layerProgram_, "u_picture"), 2);
     glActiveTexture(GL_TEXTURE0);
@@ -627,9 +637,7 @@ void ScreenGl::Rectangle(Turn turn, GLfloat halfWide, GLfloat halfHigh, TBool up
         corners[i][2] = across;
         corners[i][3] = upsideDown ? 1.0f - down : down;
     }
-    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, sizeof(corners[0]), &corners[0][0]);
-    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, sizeof(corners[0]), &corners[0][2]);
-    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    Strip(corners);
 }
 
 TBool ScreenGl::Show(Turn turn, TBool controls)
