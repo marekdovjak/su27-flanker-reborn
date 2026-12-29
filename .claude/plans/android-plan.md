@@ -36,9 +36,10 @@ _Last updated: 2026-12-29_
   `app.md` "The settings"), and the menu has each part of it by itself. The blackout's
   pictures, 60 ms a step there, take half the time or less on the notebook's cards since 2026-12-29 (`verification.md` "The hitches in a
   hard pull"). Left: that measured on the tablet; a real pad.
-- **Step 9 done but for the key** (2026-12-29): `tools/package-android.sh` makes the player's `.apk` and its readme; in the
+- **Step 9 done** (2026-12-29): `tools/package-android.sh` makes the player's `.apk` and its readme; in the
   emulator installed by taps, the game copied, updated over an older one, then over a change of the key, all kept (`build.md`
-  "The package"). Left: Marek's key (`decisions.md` "Waiting for Marek"), then the package over the tests' one on his tablet.
+  "The package"). For now the game is on Marek's tablet alone, by the tests' key; a key for a release only before others get it
+  (`decisions.md`, 2026-12-29).
 
 ## What is there already
 

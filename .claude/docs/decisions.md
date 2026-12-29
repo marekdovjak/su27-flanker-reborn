@@ -141,9 +141,8 @@ None.
 | 2026-12-29 | **The phone's volume keys** (Marek): "este by to mohlo reagovat na volume tlacitka": they change the flight's volume on Symbian, and it stays for the next flight. |
 | 2026-12-29 | **The E6's whole display** (made without Marek): the menu and the modern picture on all its 480 rows, not 360 in the middle: its display is the smallest, and the original's picture is 4:3. |
 | 2026-12-29 | **The next work on Symbian** (Marek): larger letters in the menu, the keyboard on the E7 and the E6, the sound, the outside view turned smoothly by the fingers with the pinch; the game tried on the N8, the E6 and the 701 too. |
+| 2026-12-29 | **Android's package for Marek's tablet alone for now** (Marek): not given to others and in no shop, so it stays signed by the tests' key and no key for a release is made. That key comes before the first package for others (`build.md` "The key of Android's package"). |
 
 ## Waiting for Marek
 
-- **The key of Android's package**: made by him with one command, kept outside the repository with a copy in a second place
-  (`build.md` "The key of Android's package"); without it there is no package for a player.
 - The repository's link in the video's description, once YouTube allows the channel links that can be clicked.
