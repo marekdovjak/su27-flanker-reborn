@@ -186,11 +186,14 @@ private:
         const uint8_t* indexBytes = nullptr; // the bytes, size and light the indices were made from
         size_t indexSize = 0;
         int32_t indexLight = 0;
+        std::array<bool, 256> has{}; // which indices are in it
         int32_t pictureWidth = 0;
         int32_t pictureHeight = 0;
         int32_t hotX = 0; // the picture's point drawn at its place (0, 0 for a picture of form 0)
         int32_t hotY = 0;
     };
+    // Whether each colour the kept picture is made of is still the frame's (by night others change at every step).
+    bool sameColours(const Kept& kept) const;
     // A program that draws a cockpit's picture into its kept picture.
     struct PictureProgram
     {

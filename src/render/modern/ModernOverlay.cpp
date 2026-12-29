@@ -1201,12 +1201,25 @@ bool ModernOverlay::makeKept(Kept& kept, const scene::OverlayItem& item)
     return render(kept, px, py, item.state.clip);
 }
 
+bool ModernOverlay::sameColours(const Kept& kept) const
+{
+    bool same = true;
+    for (size_t i = 0; same && i < palette_.size(); ++i)
+    {
+        same = !kept.has[i] || (kept.palette[i].r == palette_[i].r && kept.palette[i].g == palette_[i].g &&
+                                kept.palette[i].b == palette_[i].b);
+    }
+    return same;
+}
+
 void ModernOverlay::upload(Kept& kept, const uint8_t* indices, const uint8_t* drawn, int32_t pw, int32_t ph)
 {
     const Functions& f = *gl_;
     const size_t pixels = static_cast<size_t>(pw) * static_cast<size_t>(ph);
+    kept.has.fill(false);
     for (size_t i = 0; i < pixels; ++i)
     {
+        kept.has[indices[i]] = true;
         pictureRgba_[i * 4] = indices[i];
         pictureRgba_[i * 4 + 1] = 0;
         pictureRgba_[i * 4 + 2] = 0;
@@ -1331,7 +1344,7 @@ ModernOverlay::Kept* ModernOverlay::keptOf(const scene::OverlayItem& item)
             kept.y == static_cast<float>(item.state.centreY) + item.fy1 && kept.clip.x1 == item.state.clip.x1 &&
             kept.clip.y1 == item.state.clip.y1 && kept.clip.x2 == item.state.clip.x2 &&
             kept.clip.y2 == item.state.clip.y2 && kept.targetWidth == mapping_.width &&
-            kept.targetHeight == mapping_.height && kept.scaling == scaling_ && kept.palette == palette_)
+            kept.targetHeight == mapping_.height && kept.scaling == scaling_ && sameColours(kept))
         {
             found = &kept;
             break;
@@ -1394,7 +1407,7 @@ void ModernOverlay::drawBackground()
     }
     Kept& kept = backdrop_;
     if (!kept.used || backdropVersion_ != backgroundVersion_ || kept.targetWidth != mapping_.width ||
-        kept.targetHeight != mapping_.height || kept.scaling != scaling_ || !(kept.palette == palette_))
+        kept.targetHeight != mapping_.height || kept.scaling != scaling_ || !sameColours(kept))
     {
         // Its indices from the picture, every pixel drawn (pictureIndices_ no longer the front picture's).
         frontExpanded_ = false;
@@ -1489,7 +1502,7 @@ bool ModernOverlay::prepareSides(const scene::CockpitRecord& record)
                             kept.y == y && kept.clip.x1 == clip.x1 && kept.clip.y1 == clip.y1 &&
                             kept.clip.x2 == clip.x2 && kept.clip.y2 == clip.y2;
     if (sameCanvas && kept.used && kept.targetWidth == mapping_.width && kept.targetHeight == mapping_.height &&
-        kept.scaling == scaling_ && kept.palette == palette_)
+        kept.scaling == scaling_ && sameColours(kept))
     {
         report_.sidePictures = sidePictures_;
         return true;
