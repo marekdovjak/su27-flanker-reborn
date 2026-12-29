@@ -4,9 +4,10 @@
 # symbian.toml with an [application]): only this program's own are here.
 symbian_add_executable(reborn_unit_clang
   ${CMAKE_CURRENT_SOURCE_DIR}/UnitTestsSymbian.cpp
+  ${PROJECT_SOURCE_DIR}/tools/symbian/player/Heap.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/TestRunner.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/BuildTests.cpp
-  # First of the cases with large objects: Symbian B's runtime has room for its blocks only before the others'.
+  # First of the cases with large objects: before Heap.cpp the runtime had room for its blocks only here.
   ${PROJECT_SOURCE_DIR}/tests/unit/render/ModernObjectsTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/core/X86Tests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/core/FixedMathTests.cpp
@@ -88,7 +89,7 @@ symbian_add_executable(reborn_unit_clang
   ${PROJECT_SOURCE_DIR}/tests/unit/render/SmoothMotionTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/render/OverlayLayoutTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/audio/AudioTests.cpp
-  # Last: their pages' blocks before the worlds of the simulation's cases leave no room for those.
+  # Last: before Heap.cpp their pages' blocks left no room for the worlds of the simulation's cases.
   ${PROJECT_SOURCE_DIR}/tests/unit/ui/FontTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/ui/UiTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/menu/MenuTests.cpp
@@ -100,4 +101,10 @@ target_compile_definitions(reborn_unit_clang PRIVATE REBORN_TEST_MINIMAL REBORN_
 target_compile_options(reborn_unit_clang PRIVATE -ffp-contract=off)
 target_link_libraries(reborn_unit_clang PRIVATE reborn::core reborn::data reborn::sim reborn::scene reborn::render_classic reborn::render_modern
   reborn::audio reborn::menu reborn::ui Symbian::EUser Symbian::CxxAbi "${SYMBIAN_SDK_PREFIX}/proxies/efsrv/efsrv.dso")
+# Every `new` and `delete` through the player's Heap.cpp, so that the cases have the whole heap of their thread and not the
+# runtime's 16 MB (build.md "Traps").
+foreach(name _Znwj _Znaj _ZnwjRKSt9nothrow_t _ZnajRKSt9nothrow_t _ZdlPv _ZdaPv _ZdlPvj _ZdaPvj _ZdlPvRKSt9nothrow_t
+    _ZdaPvRKSt9nothrow_t)
+  target_link_options(reborn_unit_clang PRIVATE "--wrap=${name}")
+endforeach()
 symbian_publish_executable(reborn_unit_clang UID3 0xE527000B)
