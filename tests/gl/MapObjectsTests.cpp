@@ -779,6 +779,7 @@ TEST_CASE("modern objects: those of the game's map gathered into one draw are th
         }
         return count;
     };
+    size_t placesThatMove = 0;
     for (const auto& [north, east] : {std::pair{-1200.0, -1200.0}, {-43500.0, -34800.0}, {124764.0, -116032.0}})
     {
         CAPTURE(north);
@@ -787,14 +788,14 @@ TEST_CASE("modern objects: those of the game's map gathered into one draw are th
         const std::vector<uint8_t> single = picture(0);
         const size_t draws = renderers[0]->report().objectDraws;
         CHECK(draws > 20);
-        // The first pictures each by itself (what stands still is not known yet), then together, then as kept.
+        // The first picture each by itself (what stands still is not known yet), then together, then as kept.
         for (int i = 0; i < 4; ++i)
         {
             CAPTURE(i);
             const std::vector<uint8_t> gathered = picture(1);
             const size_t other = differ(single, gathered);
             CHECK(other <= 40); // where two shadows or two half-covering patterns lie over one another
-            if (i >= 2)
+            if (i >= 1)
             {
                 CHECK(renderers[1]->report().objectDraws * 4 < draws);
                 MESSAGE(draws, " draws, together ", renderers[1]->report().objectDraws, ", pixels apart ", other);
@@ -809,7 +810,29 @@ TEST_CASE("modern objects: those of the game's map gathered into one draw are th
         CHECK(differ(picture(0), single) > 0);
         CHECK(differ(picture(0), picture(1)) <= 40);
         snapshot->timeOfDay.sunLight = 0x2400;
+        // The clock goes on: what it turns (an aerial) is drawn by itself, the others stay together in every picture.
+        (void)picture(1);
+        const size_t together = renderers[1]->report().objectDraws;
+        size_t moving = 0;
+        for (int i = 0; i < 12; ++i)
+        {
+            CAPTURE(i);
+            snapshot->stepClock += i % 3 == 0 ? 16 : 0;
+            CHECK(differ(picture(0), picture(1)) <= 40);
+            CHECK(renderers[1]->report().objectDraws * 4 < draws);
+            moving = std::max(moving, renderers[1]->report().objectDraws - together);
+        }
+        placesThatMove += moving != 0 ? 1 : 0;
+        MESSAGE("draws of what the clock turns: ", moving);
+        snapshot->stepClock = 0;
+        // Another view: once more each by itself, then together.
+        snapshot->camera.pose.position.y += 32;
+        (void)picture(1);
+        CHECK(renderers[1]->report().objectDraws * 2 > draws);
+        CHECK(differ(picture(0), picture(1)) <= 40);
+        CHECK(renderers[1]->report().objectDraws * 4 < draws);
     }
+    CHECK(placesThatMove > 0);
     for (const auto& renderer : renderers)
     {
         renderer->destroy();

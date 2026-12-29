@@ -36,6 +36,10 @@ public:
     // The light may change so far from the one the corners were shaded by (of 1) before they are shaded again.
     static constexpr float kLightSlack = 1.0f / 128.0f;
 
+    // A draw that changed while most others did not (a turning aerial) stays out of the list until it has been the same
+    // in so many pictures.
+    static constexpr uint8_t kRestPictures = 255;
+
     // The parts of the list, in the order they are drawn: the faces, the lines, the shadows.
     enum Part : uint8_t
     {
@@ -109,6 +113,7 @@ private:
         std::array<GatheredVertex, kMaxVertices> vertices{};
         std::array<uint16_t, kMaxIndices> indices{};
         std::array<uint32_t, ModernObjects::kMaxDraws> keys{}; // of the last picture's still draws, in their order
+        std::array<uint8_t, ModernObjects::kMaxDraws> moved{}; // beside it: the pictures it stays out of the list yet
         std::array<bool, ModernObjects::kMaxDraws> steady{};   // by the draw's number: as in the last picture
         std::array<bool, ModernObjects::kMaxDraws> held{};
         std::array<Kept, ModelMeshes::kMaxMeshes> meshes{};
@@ -127,8 +132,7 @@ private:
     size_t indexCount_ = 0;
     std::array<Range, kParts> ranges_{};
     uint32_t mark_ = 0;
-    uint32_t lastSet_ = 0; // the steady draws of the last picture, one number
-    uint32_t madeSet_ = 0; // those of the list
+    uint32_t madeSet_ = 0; // the draws of the list, one number
     bool made_ = false;
     bool showing_ = false;
     bool full_ = false; // the list has no room for the draw being added

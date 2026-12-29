@@ -404,8 +404,9 @@ draw. In the smooth look the draws of the map cells' objects without states of t
 one list of triangles, the lines and the shadows behind them (`GatheredObjects`), and drawn by one call each:
 
 - **What is gathered**: a draw that is the same as in the picture before (its model, level, place from the camera, colour
-  entries), once the whole set of such draws has been the same twice. So while the camera moves nothing is gathered and
-  each object is drawn by itself. Never gathered: an object that fades, one with square lights, a marking drawn over the
+  entries), when all but a few of such draws are the same. So while the camera moves nothing is gathered and each object is
+  drawn by itself. The few that changed (a turning aerial) are drawn by themselves until they have been the same in
+  `kRestPictures` pictures, else each of their turns would take the list apart. Never gathered: an object that fades, one with square lights, a marking drawn over the
   faces that cover it, and what the list has no room for.
 - **The corners** are what the models' vertex shader would make of them, counted once by the processor: the place with the
   layer's pull, the two shades, the pattern's share; faces that show their other side are left out. Whoever changes

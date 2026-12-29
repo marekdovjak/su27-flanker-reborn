@@ -147,7 +147,36 @@ bool GatheredObjects::gather(const ModernObjects& objects, const ModelMeshes& me
     }
     Room& room = *room_;
     const std::span<const ModelDraw> draws = objects.draws();
+    // Which of the still draws are not the last picture's. A few: they move by themselves, the others stay gathered.
+    // More: another view, everything begins anew.
     size_t still = 0;
+    size_t changed = 0;
+    for (const ModelDraw& d : draws)
+    {
+        if (!d.still)
+        {
+            continue;
+        }
+        const uint32_t key = keyOf(d, objects.entries().subspan(d.firstEntry, d.entryCount));
+        uint8_t& moved = room.moved[still];
+        if (still >= keyCount_ || room.keys[still] != key)
+        {
+            ++changed;
+            moved = kRestPictures;
+        }
+        else if (moved != 0)
+        {
+            --moved;
+        }
+        room.keys[still++] = key;
+    }
+    const bool few = still == keyCount_ && changed * 8 < still;
+    keyCount_ = still;
+    if (!few)
+    {
+        room.moved.fill(0);
+    }
+    still = 0;
     uint32_t set = 0x811C9DC5u;
     bool any = false;
     for (size_t i = 0; i < draws.size(); ++i)
@@ -159,9 +188,9 @@ bool GatheredObjects::gather(const ModernObjects& objects, const ModelMeshes& me
             continue;
         }
         const ModelMesh& mesh = meshes.mesh(d.mesh);
-        const uint32_t key = keyOf(d, objects.entries().subspan(d.firstEntry, d.entryCount));
-        const bool same = still < keyCount_ && room.keys[still] == key;
-        room.keys[still++] = key;
+        const uint32_t key = room.keys[still];
+        const bool same = few && room.moved[still] == 0;
+        ++still;
         // One that fades, has square lights or a marking drawn over what covers it is drawn by itself.
         if (same && d.from == 0 && d.to == 255 && d.pointSize <= 0.0f && d.coverCount == 0 && d.entryCount > 0 &&
             mesh.gpu < room.meshes.size() && room.meshes[mesh.gpu].vertices != nullptr)
@@ -172,10 +201,7 @@ bool GatheredObjects::gather(const ModernObjects& objects, const ModelMeshes& me
             mix(set, static_cast<uint32_t>(i));
         }
     }
-    keyCount_ = still;
-    const bool settled = any && set == lastSet_;
-    lastSet_ = set;
-    if (!settled)
+    if (!any)
     {
         return false;
     }
