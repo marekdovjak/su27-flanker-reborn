@@ -30,8 +30,13 @@ void setModernSettings(render::modern::ModernRenderer& modern, const FlightPictu
     modern.setObjectSettings(objects);
 }
 
+bool gathersDraws(const Options& options)
+{
+    return options.gathering.empty() ? platform::drawsAreDear() : options.gathering == "on";
+}
+
 void setUpModern(render::modern::ModernRenderer& modern, const FlightPictures& pictures,
-                 const data::ProgramSettings& settings)
+                 const data::ProgramSettings& settings, bool gathers)
 {
     if (pictures.tables() != nullptr)
     {
@@ -40,6 +45,7 @@ void setUpModern(render::modern::ModernRenderer& modern, const FlightPictures& p
     setModernSettings(modern, pictures, settings);
     modern.setMapFiles(pictures.mapFiles());
     modern.setOverlay(pictures.overlay(), pictures.overlayData());
+    modern.setGathering(gathers, render::modern::ModernRenderer::kSmallDraw);
     // The kinds' models as the classic renderer read them (built into meshes here), the map's files of the cells'
     // objects.
     modern.setObjectModels(pictures.objectModels(), pictures.mapFiles());
@@ -91,6 +97,8 @@ bool ModernPictures::open(const Options& options, const data::ProgramSettings& s
                           const std::string& manifestText)
 {
     settings_ = settings;
+    gathers_ = gathersDraws(options);
+    countsDraws_ = !options.gathering.empty();
     if (options.windowWidth != 0)
     {
         width_ = options.windowWidth;
@@ -193,7 +201,7 @@ void ModernPictures::pictureEnd(sim::World& world, bool coloursChanged)
     }
     if (!setUp_)
     {
-        setUpModern(*modern_, classic_, settings_);
+        setUpModern(*modern_, classic_, settings_, gathers_);
         setUp_ = true;
     }
     std::array<char, 64> name{};
@@ -220,6 +228,7 @@ void ModernPictures::pictureEnd(sim::World& world, bool coloursChanged)
             error_ = picture + ": the modern picture cannot be drawn: the driver draws no picture off the window";
             return;
         }
+        objectDraws_ += withOverlay ? 0 : modern_->report().objectDraws;
         if (!writeWholeFile(pathIn(folder_, picture), bmpFromBottomUpRgba(rgba_, width_, height_), error))
         {
             error_ = error;
@@ -238,6 +247,12 @@ bool ModernPictures::finish(std::string& error)
     {
         error = error_;
         return false;
+    }
+    if (countsDraws_)
+    {
+        platform::log(("The objects' draws in " + std::to_string(written_) + " pictures: " +
+                       std::to_string(objectDraws_) + ", the small ones " + (gathers_ ? "together" : "each by itself"))
+                          .c_str());
     }
     return writeWholeFile(pathIn(folder_, "modern.txt"), std::vector<uint8_t>(list_.begin(), list_.end()), error) &&
            writeWholeFile(pathIn(folder_, "modern-overlay.txt"),

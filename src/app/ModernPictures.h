@@ -22,10 +22,12 @@
 namespace reborn::app
 {
 
-// The renderer given the flight's tables and sun's picture (once the first picture read them) and the settings' look
-// and field of view.
+// Whether the modern picture's small draws are put together: --gathering, else as this platform's drivers want it.
+bool gathersDraws(const Options& options);
+// The renderer given the flight's tables and sun's picture (once the first picture read them), the settings' look
+// and field of view, and whether it puts the small draws together.
 void setUpModern(render::modern::ModernRenderer& modern, const FlightPictures& pictures,
-                 const data::ProgramSettings& settings);
+                 const data::ProgramSettings& settings, bool gathers);
 // Of it what the settings alone change: from the next picture on, nothing made anew.
 void setModernSettings(render::modern::ModernRenderer& modern, const FlightPictures& pictures,
                        const data::ProgramSettings& settings);
@@ -61,6 +63,8 @@ private:
     std::unique_ptr<render::modern::ModernRenderer> modern_;
     bool made_ = false;
     bool setUp_ = false;
+    bool gathers_ = false;
+    bool countsDraws_ = false; // --gathering given: the objects' draws logged, so that a comparison shows it at work
     int32_t width_ = 640;
     int32_t height_ = 480;
     std::string manifestText_;
@@ -71,6 +75,7 @@ private:
     std::string overlayList_; // modern-overlay.txt: with the 2D overlay
     std::string error_;
     uint32_t written_ = 0;
+    uint64_t objectDraws_ = 0; // of the pictures of the world alone
 };
 
 } // namespace reborn::app

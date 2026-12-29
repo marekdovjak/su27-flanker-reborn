@@ -482,7 +482,10 @@ here is how they are drawn and the multipliers.
 ### The objects gathered
 
 Off by default (`ModernRenderer::setGathering`, before the models are given); for a driver that takes its time over
-every draw. An Android tablet's gains by it too, a PC's does not (`verification.md` "The phones' ways of drawing on the tablet"). In the smooth look the draws of the map cells' objects without states of their own (`ModelDraw::still`) are
+every draw: on in Symbian's player and on Android (`platform::drawsAreDear()`, given by `setUpModern`), where a tablet's GPU
+needs 5.4 ms a picture with it and 9.4 without; off on a PC, which only loses by it, and on the Mac, the iPad and the
+iPhone, where it is not measured (`verification.md` "The phones' ways of drawing on the tablet"). `--gathering on|off`
+(`app.md`) turns it for a comparison. In the smooth look the draws of the map cells' objects without states of their own (`ModelDraw::still`) are
 put into one list of triangles, the lines, the shadows and the faces seen through behind them (`GatheredObjects`), and
 drawn by one call each:
 
@@ -490,11 +493,17 @@ drawn by one call each:
   entries), when all but a few of such draws are the same. So while the camera moves nothing is gathered and each object is
   drawn by itself. The few that changed (a turning aerial) are drawn by themselves until they have been the same in
   `kRestPictures` pictures, else each of their turns would take the list apart.
-- **While the camera moves too**, with `setGathering(true, corners)` (the phones' flight): every draw of at most so many
-  corners, an object's of its own states too, the list made anew for each picture that is not the one before: over an
-  airfield some 450 to 770 draws become 8 to 70. A larger model stays a draw of its own, sooner taken by the driver than
-  counted by the processor. When at most `kFewMoving` draws changed (the aircraft stands, a few things move) all the others
-  are gathered whatever their size, the shadows too. The mirrors' and the radar screen's objects are gathered the same
+- **While the camera moves too**, with `setGathering(true, corners)` (the phones' and Android's flight, `kSmallDraw`): every
+  object of at most so many corners a draw, one of its own states too, the list made anew for each picture that is not the
+  one before: over an airfield some 450 to 770 draws become 8 to 70. A larger model stays a draw of its own, sooner taken
+  by the driver than counted by the processor.
+- **An object's parts together or none** (`keepWhole`, since 2026-12-29): all of them when they have at most so many corners each
+  on the average (an aircraft near by: 46 parts, some 3,100 corners), else each by itself. With the small ones alone in the
+  list single pixels of what is behind showed through along the seams (up to 18 in a picture of the player's aircraft from
+  outside): a corner that the processor places and one that the GPU does are not the same to the last bit. Its shadows and a
+  marking drawn over what covers it have no such seam and stand for themselves; a part with nothing to draw does not count.
+- **When few move**: when at most `kFewMoving` draws changed (the aircraft stands, a few things move) all the others
+  are gathered whatever their size, the shadows too, but for the parts of an object of which one moves. The mirrors' and the radar screen's objects are gathered the same
   way, each view for itself.
 - **Never gathered**: an object that fades, one with square lights, a marking drawn over the
   faces that cover it, and what the list has no room for.

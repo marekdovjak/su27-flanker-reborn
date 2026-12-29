@@ -111,23 +111,27 @@ void GatheredObjects::keep(uint32_t gpu, std::span<const MeshVertex> vertices,
     }
 }
 
-// Whether the draw is gathered though it may be another one in every picture.
-bool GatheredObjects::small(const ModelDraw& draw, const ModelMeshes& meshes) const
+// The corners the processor would count for the draw.
+uint32_t GatheredObjects::cornersOf(const ModelDraw& draw, const ModelMeshes& meshes)
 {
-    if (moving_ == 0)
-    {
-        return false;
-    }
     const ModelMesh& mesh = meshes.mesh(draw.mesh);
     if (draw.shadow == ShadowMode::List)
     {
-        return mesh.indexCount[kListShadow] <= moving_;
+        return mesh.indexCount[kListShadow];
     }
     const MeshLevel& level = meshes.level(mesh, draw.level);
     uint32_t corners = level.ends[kListFaces] + level.ends[kListSheer];
     corners += (draw.levelFlags & data::kModelLevelDetail) != 0 ? level.ends[kListDetail] : 0;
     corners += (draw.levelFlags & data::kModelLevelLines) != 0 ? level.ends[kListLines] : 0;
-    return corners <= moving_;
+    return corners;
+}
+
+// One that fades, has square lights or a marking drawn over what covers it is always drawn by itself.
+bool GatheredObjects::mayBeGathered(const ModelDraw& draw, const ModelMeshes& meshes) const
+{
+    const ModelMesh& mesh = meshes.mesh(draw.mesh);
+    return draw.from == 0 && draw.to == 255 && draw.pointSize <= 0.0f && draw.coverCount == 0 &&
+           mesh.gpu < room_->meshes.size() && room_->meshes[mesh.gpu].vertices != nullptr;
 }
 
 // All that the draw's corners are made of but the light.
@@ -156,6 +160,41 @@ uint32_t GatheredObjects::keyOf(const ModelDraw& draw, std::span<const ShadeEntr
     return hash;
 }
 
+// The parts of an object (its draws stand one after another) all in the list or none: along the seam of two parts, one
+// placed by the processor and one by the GPU, single pixels of what is behind showed through. With `counted` all when
+// the processor counts them sooner than the driver takes their draws. Its shadows and its markings, which have no such
+// seam, each for itself; a part with nothing to draw is none.
+void GatheredObjects::keepWhole(std::span<const ModelDraw> draws, const ModelMeshes& meshes, bool counted)
+{
+    std::array<bool, ModernObjects::kMaxDraws>& taken = room_->steady;
+    const auto isPart = [&](size_t i)
+    { return draws[i].shadow == ShadowMode::None && draws[i].coverCount == 0 && cornersOf(draws[i], meshes) != 0; };
+    for (size_t first = 0; first < draws.size();)
+    {
+        size_t end = first;
+        bool whole = true;
+        uint64_t corners = 0;
+        uint64_t parts = 0;
+        for (; end < draws.size() && draws[end].object == draws[first].object; ++end)
+        {
+            if (isPart(end))
+            {
+                whole = whole && taken[end];
+                corners += cornersOf(draws[end], meshes);
+                ++parts;
+            }
+        }
+        if (!whole || (counted && corners > moving_ * parts))
+        {
+            for (size_t i = first; i < end; ++i)
+            {
+                taken[i] = taken[i] && !isPart(i);
+            }
+        }
+        first = end;
+    }
+}
+
 bool GatheredObjects::gather(const ModernObjects& objects, const ModelMeshes& meshes, const Light& light,
                              std::span<const float> patternShares)
 {
@@ -174,7 +213,6 @@ bool GatheredObjects::gather(const ModernObjects& objects, const ModelMeshes& me
     for (size_t i = 0; i < draws.size(); ++i)
     {
         const ModelDraw& d = draws[i];
-        room.little[i] = small(d, meshes);
         if (!d.still && moving_ == 0)
         {
             continue;
@@ -199,8 +237,6 @@ bool GatheredObjects::gather(const ModernObjects& objects, const ModelMeshes& me
         room.moved.fill(0);
     }
     looked = 0;
-    uint32_t set = 0x811C9DC5u;
-    bool any = false;
     for (size_t i = 0; i < draws.size(); ++i)
     {
         const ModelDraw& d = draws[i];
@@ -209,15 +245,27 @@ bool GatheredObjects::gather(const ModernObjects& objects, const ModelMeshes& me
         {
             continue;
         }
-        const ModelMesh& mesh = meshes.mesh(d.mesh);
-        const uint32_t key = room.keys[looked];
-        const bool taken = few ? room.moved[looked] == 0 : room.little[i];
-        ++looked;
-        // One that fades, has square lights or a marking drawn over what covers it is drawn by itself.
-        if (taken && d.from == 0 && d.to == 255 && d.pointSize <= 0.0f && d.coverCount == 0 &&
-            mesh.gpu < room.meshes.size() && room.meshes[mesh.gpu].vertices != nullptr)
+        const bool rests = room.moved[looked++] == 0;
+        const bool taken =
+            few ? rests : moving_ != 0 && (d.shadow == ShadowMode::None || cornersOf(d, meshes) <= moving_);
+        room.steady[i] = taken && mayBeGathered(d, meshes);
+    }
+    if (moving_ != 0)
+    {
+        keepWhole(draws, meshes, !few);
+    }
+    looked = 0;
+    uint32_t set = 0x811C9DC5u;
+    bool any = false;
+    for (size_t i = 0; i < draws.size(); ++i)
+    {
+        if (!draws[i].still && moving_ == 0)
         {
-            room.steady[i] = true;
+            continue;
+        }
+        const uint32_t key = room.keys[looked++];
+        if (room.steady[i])
+        {
             any = true;
             mix(set, key);
             mix(set, static_cast<uint32_t>(i));

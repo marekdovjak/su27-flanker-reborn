@@ -610,6 +610,15 @@ bool touchDevice()
 #endif
 }
 
+bool drawsAreDear()
+{
+#if defined(SDL_PLATFORM_ANDROID)
+    return true;
+#else
+    return false;
+#endif
+}
+
 const char* deviceKind()
 {
 #if defined(SDL_PLATFORM_IOS)

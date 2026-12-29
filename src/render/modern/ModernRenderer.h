@@ -194,9 +194,12 @@ public:
     {
         ground_.setPacked(on);
     }
+    // What setGathering takes for `moving` where a driver takes its time over every draw (Symbian's phones, Android):
+    // the corners the processor counts sooner than the driver takes a draw of them.
+    static constexpr uint32_t kSmallDraw = 300;
     // Before setObjectModels: the map's objects drawn together while the camera stands still (GatheredObjects.h); off
-    // (the default): each by itself. `moving`: also while it moves, every draw of at most so many corners, put together
-    // anew for each picture.
+    // (the default): each by itself. `moving`: also while it moves, every object of at most so many corners a draw,
+    // put together anew for each picture.
     void setGathering(bool on, uint32_t moving = 0)
     {
         painter_.setGathering(on, moving);
