@@ -7,7 +7,8 @@ of its own) when it comes. What was learned goes into `.claude/docs`, never here
 ## Now
 
 - **Next, in this order** (Marek, 2026-12-29), each in a session and on a branch of its own:
-  1. Android: the blackout's pictures and the package for a player (`android-plan.md`, steps 8 to 10); running.
+  1. Android: the blackout's pictures and the package for a player are built (2026-12-29); left: both tried on the tablet,
+     Marek's key, and step 10 (`android-plan.md`).
   2. The next release, the first with Android's package.
   3. The rest of the relief first, then the sea (E1 and E3, "The modern picture's extras"); the relief begun beside Android.
      Neither comes into `main` before Marek has seen its pictures and said yes.
