@@ -10,9 +10,10 @@ the program, is asked about the same way ("Received as a file"). This program's 
 
 State: both ways are built. The system's window was seen on Windows, on the Mac and in the simulators of the iPad and the
 iPhone; Android's is built, not run. The way at home is tested with two programs on one computer, and Marek gave a mission
-from an iPad to an iPhone by it (2026-12-29). By the system's window no file has gone between real devices yet: AirDrop does not work
-on Marek's own, outside the game too by his word. A file received is tried on Windows, on the Mac, in Android's emulator and in the
-simulators of the iPad and the iPhone, on no real device.
+from an iPad to an iPhone by it (2026-12-29). By the system's window he put a mission
+into the Files app on the iPad and opened it in the game from there (the same day); from one real device to another no file has gone so
+yet, since AirDrop does not work on his. A file received is tried on Windows, on the Mac, in Android's emulator, in the simulators
+of the iPad and the iPhone and on that iPad.
 
 ## Scope
 

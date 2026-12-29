@@ -12,10 +12,10 @@ _Last updated: 2026-12-29_
   from the iPad to the iPhone by Marek, 2026-12-29, it works; left: a computer and the Android tablet.
 - **Part 2**: begun 2026-12-27: the main way by Marek's word, so it goes before everything else here. Built the same day
   for every system; the window opens with the file on Windows, the Mac and in the simulators of the iPad and the iPhone.
-  Not done: Android's run, and a file really sent from each system (AirDrop does not work on Marek's devices, so by a
-  message, a mail or the Files app).
-- **Part 3**: steps 1 and 2 done 2026-12-27 for every system (`sharing.md` "Received as a file"). By hand on real devices:
-  not yet. Step 3 waits until he asks for it.
+  On the iPad into the Files app by Marek, 2026-12-29, it works. Not done: Android's run, and a file really sent from
+  Windows and the Mac (AirDrop does not work on Marek's devices).
+- **Part 3**: steps 1 and 2 done 2026-12-27 for every system (`sharing.md` "Received as a file"). By hand: opened from
+  the Files app on the iPad (Marek, 2026-12-29), it works; left: the Android tablet. Step 3 waits until he asks for it.
 
 ## Decided
 
