@@ -6,8 +6,16 @@ of its own) when it comes. What was learned goes into `.claude/docs`, never here
 
 ## Now
 
-- **Next** (2026-12-27), each in a session and on a branch of its own: Android from its step 8 (Marek's tablet). Sharing's three
-  parts are built, their check on real devices is Marek's (`sharing-plan.md`). The order and what each is: "Later" below.
+- **Next, in this order** (Marek, 2026-12-29), each in a session and on a branch of its own:
+  1. Android: the blackout's pictures and the package for a player (`android-plan.md`, steps 8 to 10); running.
+  2. The next release, the first with Android's package.
+  3. The sea and the rest of the relief (E3 and E1, "The modern picture's extras").
+  4. The joystick's modern devices: the hat, the buttons past four, a calibration of the program's own.
+  5. The mission editor: several things selected by a box (`m9-editor-plan.md`, step 15).
+  6. Android's Visual Studio solution (`android-plan.md`, step 11).
+
+  Beside it Marek tries by hand what is built: sharing between real devices (`sharing-plan.md`), the editor on the Android
+  tablet, the text and the encyclopedia on the iPad and the iPhone.
 - **M9** is done but for Marek's look at the iPad and the iPhone (`m9-editor-plan.md`, step 19).
 - **Left from what is done**:
   - The Nokia 808: the flights and pictures of M6b to M6f there, with `T_DSHIP`'s worst step (`verification.md`
