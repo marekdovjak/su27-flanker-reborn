@@ -204,6 +204,16 @@ TInt Main()
 } // namespace
 
 #if defined(REBORN_ENTRY_MAIN)
+// Compiler B's `new` and `delete` (tools/symbian/player/Heap.cpp).
+extern "C" void* reborn_player_allocate(unsigned size)
+{
+    return User::Alloc(static_cast<TInt>(size));
+}
+extern "C" void reborn_player_free(void* block)
+{
+    User::Free(block);
+}
+
 int main()
 {
     return Main();
