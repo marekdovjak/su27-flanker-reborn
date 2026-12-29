@@ -807,7 +807,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
         {
             return false;
         }
-        setUpModern(modern, pictures, settings);
+        setUpModern(modern, pictures, settings, gathersDraws(options));
         modern.setSmooth(smoothWay(settings.smooth));
         modern.setDepthBits(display.window.depthBits());
         modern.setClock(&platform::microseconds); // the parts' times (the frame times' build_us)

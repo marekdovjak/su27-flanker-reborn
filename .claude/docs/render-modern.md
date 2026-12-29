@@ -314,7 +314,8 @@ only about a sixth of their corners lie on a corner of another piece. Four setti
   up to about 6 % lighter by it.
 - **What it costs**: a pixel of a hill two texture reads and the light; more bytes for a corner, since a shade between
   two is no whole number ("The corners packed"). On this PC's integrated chip little (`verification.md`
-  "Performance", the hills' relief); no phone or tablet is measured, so the levels of the graphics leave it alone.
+  "Performance", the hills' relief); an Android tablet's GPU takes 1.1 ms more for `fine` and 0.3 for
+  `smooth` and holds its 60 pictures a second (the same place), so the levels of the graphics leave it alone. No phone is measured.
 - Between off and another setting every region is made anew, the nearest first and what is not made at all before it;
   each is drawn as it was until it is, so the ground stays whole (`Chunk::again`). Between the others only the programs
   change. Without its
@@ -529,7 +530,11 @@ here is how they are drawn and the multipliers.
 ### The objects gathered
 
 Off by default (`ModernRenderer::setGathering`, before the models are given); for a driver that takes its time over
-every draw. An Android tablet's gains by it too, a PC's does not (`verification.md` "The phones' ways of drawing on the tablet"). In the smooth look the draws of the map cells' objects without states of their own (`ModelDraw::still`) are
+every draw: on in Symbian's player, on Android and on the iPhone (`platform::drawsAreDear()`, given by `setUpModern`): a
+tablet's GPU needs 6.2 ms a picture with it and 9.3 without, an iPhone's processor 1.9 and 3.3 to 3.8. Off on a PC, which only
+loses by it, on the iPad, which gains little at Medium and loses a little at its higher level, and on the Mac, where it is not
+measured (`verification.md` "The phones' ways of drawing on the tablet", "The gathering on the iPad and the iPhone"). `--gathering on|off`
+(`app.md`) turns it for a comparison. In the smooth look the draws of the map cells' objects without states of their own (`ModelDraw::still`) are
 put into one list of triangles, the lines, the shadows and the faces seen through behind them (`GatheredObjects`), and
 drawn by one call each:
 
@@ -537,11 +542,17 @@ drawn by one call each:
   entries), when all but a few of such draws are the same. So while the camera moves nothing is gathered and each object is
   drawn by itself. The few that changed (a turning aerial) are drawn by themselves until they have been the same in
   `kRestPictures` pictures, else each of their turns would take the list apart.
-- **While the camera moves too**, with `setGathering(true, corners)` (the phones' flight): every draw of at most so many
-  corners, an object's of its own states too, the list made anew for each picture that is not the one before: over an
-  airfield some 450 to 770 draws become 8 to 70. A larger model stays a draw of its own, sooner taken by the driver than
-  counted by the processor. When at most `kFewMoving` draws changed (the aircraft stands, a few things move) all the others
-  are gathered whatever their size, the shadows too. The mirrors' and the radar screen's objects are gathered the same
+- **While the camera moves too**, with `setGathering(true, corners)` (the phones' and Android's flight, `kSmallDraw`): every
+  object of at most so many corners a draw, one of its own states too, the list made anew for each picture that is not the
+  one before: over an airfield some 450 to 770 draws become 8 to 70. A larger model stays a draw of its own, sooner taken
+  by the driver than counted by the processor.
+- **An object's parts together or none** (`keepWhole`, since 2026-12-29): all of them when they have at most so many corners each
+  on the average (an aircraft near by: 46 parts, some 3,100 corners), else each by itself. With the small ones alone in the
+  list single pixels of what is behind showed through along the seams (up to 18 in a picture of the player's aircraft from
+  outside): a corner that the processor places and one that the GPU does are not the same to the last bit. Its shadows and a
+  marking drawn over what covers it have no such seam and stand for themselves; a part with nothing to draw does not count.
+- **When few move**: when at most `kFewMoving` draws changed (the aircraft stands, a few things move) all the others
+  are gathered whatever their size, the shadows too, but for the parts of an object of which one moves. The mirrors' and the radar screen's objects are gathered the same
   way, each view for itself.
 - **Never gathered**: an object that fades, one with square lights, a marking drawn over the
   faces that cover it, and what the list has no room for.

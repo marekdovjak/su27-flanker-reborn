@@ -240,7 +240,7 @@ bool LiveBackground::makeModern(const render::gl::Functions& gl, Scene& scene)
         p.measured = 0;
         p.measuredUs = 0;
     }
-    setUpModern(*p.modern, *scene.pictures, p.settings);
+    setUpModern(*p.modern, *scene.pictures, p.settings, platform::drawsAreDear());
     p.modern->setOverlay(nullptr, nullptr); // no status line, no instruments
     return true;
 }

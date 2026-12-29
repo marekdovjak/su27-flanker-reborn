@@ -119,6 +119,9 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
   keys let go.
 - **The kind of device** (`deviceKind()`): "Windows PC", "Mac", "iPad", "Android phone" and so on, what others are told
   when the player has no callsign (`sharing.md`). Nothing of the device's own name is ever asked.
+- **Drivers that take long over a draw**: `drawsAreDear()` says whether many small draws are better put together by the
+  processor (`render-modern.md` "The objects gathered"): on Android and on the iPhone, by a tablet's and a phone's
+  measurement; not on a PC and the iPad, where it was measured too, nor on the Mac, where it was not.
 - **A device flown by touch** (`touch.md`): `touchDevice()` says whether the platform's own device is (iPadOS, iOS,
   Android), whose graphics begin lower too (`app.md` "The settings"); `Window::displayScale()` gives a point's pixels,
   `Window::safeEdges()` what the system keeps at each edge of the window, in pixels. On iOS the video starts with

@@ -159,6 +159,9 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
   phone's small graphics chip (`render-modern.md` "On a small graphics chip") and the ground in cells ("The ground in cells");
   with `--size 640x360` the picture a
   Symbian phone must show (`player.md` "Checking it").
+- `--gathering on|off` (for the tests and measurements, not in `--help`; a flight in the window or its modern pictures, else
+  exit 2): the modern picture's small draws put together or each drawn by itself (`render-modern.md` "The objects gathered"),
+  whatever the platform has; with `--pictures` the log says how many draws the objects took.
 - `--frames <n>`: ends after n pictures (a flight's: its frames); for the tests and the agents. 0: no window at all
   after the check, but with `--capture` a hidden one whose GL context draws only the capture. With it a flight in the
   window does not pause when the window is left (a test's run must not hang on where the keyboard is).
@@ -699,7 +702,7 @@ they are.
 | `look` | `smooth`, `flat` | `smooth` | the modern picture's sky and ground: smooth gradients between the bands, or the original's flat bands in their patterns (`render-modern.md`; `decisions.md` 2026-12-20) |
 | `night-lights` | `on`, `off` | `on` | the modern picture's lamps as small round points seen from far and the stars, in the look `smooth` only (`render-modern.md` "The night's lights") |
 | `detail-fade` | `on`, `off` | `on` | the modern picture's detail coming and going over a quarter of a second, in the look `smooth` only (`render-modern.md` "The fade") |
-| `hill-relief` | `off`, `smooth`, `fine`, `strong` | `fine` (`ProgramSettings::hillRelief`) | the modern picture's hills: each piece of the map lit by itself, joined over their borders, with gullies and ridges besides, with deeper ones; in the look `smooth` only (`render-modern.md` "The hills' relief") |
+| `hill-relief` | `off`, `smooth`, `fine`, `strong` | `smooth` (`ProgramSettings::hillRelief`) | the modern picture's hills: each piece of the map lit by itself, joined over their borders, with gullies and ridges besides, with deeper ones; in the look `smooth` only (`render-modern.md` "The hills' relief") |
 | `render-scale` | 25 to 100 | 100 | the modern picture's world drawn at so many percent of the window's width and height, the cockpit and the HUD at all of them (`render-modern.md` "The render scale") |
 | `field-of-view` | `original`, 20 to 120 | `original` | the modern picture's vertical angle in degrees; `original` the original's (its corners') |
 | `classic-size` | `height`, `whole` | `height` | the size of classic flat's and classic smooth's 640 x 480 in the window: the whole height (the whole width in a window narrower than 4:3), scaled sharply (`render-classic.md` "The frame presenter"), or by a whole factor, bars above and below where the height is no multiple of 480 (Marek, 2026-12-24). A file of version 2 written before the setting has no line for it: the default |

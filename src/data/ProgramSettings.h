@@ -166,7 +166,7 @@ struct ProgramSettings
     LookSetting look = LookSetting::Smooth; // the modern picture's look
     bool nightLights = true;                // its small round lamps and its stars at night (the smooth look)
     bool detailFade = true;                 // its detail comes and goes softly, not at once (the smooth look)
-    HillReliefSetting hillRelief = HillReliefSetting::Fine; // the light on its hills (the smooth look)
+    HillReliefSetting hillRelief = HillReliefSetting::Smooth; // the light on its hills (the smooth look)
     static constexpr uint32_t kLeastRenderScale = 25;
     uint32_t renderScale = 100; // its world drawn at so many percent of the window's width and height
     uint32_t fieldOfView = 0;   // the modern picture's vertical field of view in degrees; 0 the original's
