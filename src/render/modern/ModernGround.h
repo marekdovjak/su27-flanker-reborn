@@ -143,8 +143,6 @@ private:
     uint16_t cameraFlags(const scene::FrameSnapshot& snapshot) const;
 
     const std::array<data::GroundStyleRecord, data::kGroundStyles>* styleColours_ = nullptr;
-    const std::array<data::GroundStyleRecord, data::kGroundStyles>* palettesStyles_ =
-        nullptr; // whose the texture holds
 
     struct Chunk;
     struct Part
@@ -281,9 +279,15 @@ private:
     gl::GLuint dotBuffer_ = 0;
     gl::GLuint dotIndices_ = 0;
     gl::GLuint seaBuffer_ = 0;
-    gl::GLuint paletteTexture_ = 0;
-    data::FramePalette palette_{};
-    bool paletteSet_ = false;
+    // The frame's palette in a texture: the view's, and the one with the screen's look (setScreenLook).
+    struct PaletteTexture
+    {
+        gl::GLuint texture = 0;
+        bool set = false;
+        const std::array<data::GroundStyleRecord, data::kGroundStyles>* styles = nullptr; // whose it holds
+        data::FramePalette palette{};
+    };
+    std::array<PaletteTexture, 2> palettes_{};
     struct Uniforms
     {
         gl::GLint matrix = -1, offset = -1, reach = -1, meshes = -1, flags = -1, farStyles = -1, patternRows = -1,

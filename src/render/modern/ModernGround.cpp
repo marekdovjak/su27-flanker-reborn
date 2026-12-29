@@ -413,10 +413,14 @@ bool ModernGround::create(const Functions& functions, char* log, size_t logSize,
     f.genBuffers(1, &dotBuffer_);
     f.genBuffers(1, &dotIndices_);
     f.genBuffers(1, &seaBuffer_);
-    f.genTextures(1, &paletteTexture_);
     f.activeTexture(kTexture0);
-    f.bindTexture(kTexture2d, paletteTexture_);
-    setSampling(f, Filter::Nearest, Wrap::ClampToEdge);
+    for (PaletteTexture& own : palettes_)
+    {
+        own = PaletteTexture{};
+        f.genTextures(1, &own.texture);
+        f.bindTexture(kTexture2d, own.texture);
+        setSampling(f, Filter::Nearest, Wrap::ClampToEdge);
+    }
     // The dots' quads: two triangles each.
     std::array<uint16_t, 6 * kMaxDots> quads{};
     for (size_t i = 0; i < kMaxDots; ++i)
@@ -431,7 +435,6 @@ bool ModernGround::create(const Functions& functions, char* log, size_t logSize,
     }
     f.bindBuffer(kElementArrayBuffer, dotIndices_);
     f.bufferData(kElementArrayBuffer, static_cast<GLsizeiptr>(sizeof quads), quads.data(), kStaticDraw);
-    paletteSet_ = false;
     return true;
 }
 
@@ -455,12 +458,16 @@ void ModernGround::destroy()
                 f.deleteBuffers(1, buffer);
             }
         }
-        if (paletteTexture_ != 0)
+        for (const PaletteTexture& own : palettes_)
         {
-            f.deleteTextures(1, &paletteTexture_);
+            if (own.texture != 0)
+            {
+                f.deleteTextures(1, &own.texture);
+            }
         }
     }
-    program_ = dotBuffer_ = dotIndices_ = seaBuffer_ = paletteTexture_ = 0;
+    program_ = dotBuffer_ = dotIndices_ = seaBuffer_ = 0;
+    palettes_ = {};
     listBuffers_ = {};
     delete[] list_;
     list_ = nullptr;
@@ -1431,7 +1438,8 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
     }
     const Functions& f = *gl_;
     f.useProgram(program_);
-    if (!paletteSet_ || !(palette_ == snapshot.palette) || styleColours_ != palettesStyles_)
+    PaletteTexture& own = palettes_[styleColours_ != nullptr ? 1 : 0];
+    if (!own.set || !(own.palette == snapshot.palette) || styleColours_ != own.styles)
     {
         std::array<uint8_t, 256 * 4> rgba{};
         for (size_t i = 0; i < snapshot.palette.size(); ++i)
@@ -1456,16 +1464,16 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
                 }
             }
         }
-        palettesStyles_ = styleColours_;
+        own.styles = styleColours_;
         f.activeTexture(kTexture0);
-        f.bindTexture(kTexture2d, paletteTexture_);
+        f.bindTexture(kTexture2d, own.texture);
         f.pixelStorei(kUnpackAlignment, 4);
         f.texImage2D(kTexture2d, 0, static_cast<GLint>(kRgba), 256, 1, 0, kRgba, kUnsignedByte, rgba.data());
-        palette_ = snapshot.palette;
-        paletteSet_ = true;
+        own.palette = snapshot.palette;
+        own.set = true;
     }
     f.activeTexture(kTexture0);
-    f.bindTexture(kTexture2d, paletteTexture_);
+    f.bindTexture(kTexture2d, own.texture);
     setUniforms(camera, snapshot, pass);
 
     std::array<bool, (2 * kMaxRings + 1) * (2 * kMaxRings + 1)> shown{};
