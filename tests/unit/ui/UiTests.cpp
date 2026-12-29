@@ -792,7 +792,7 @@ TEST_CASE("ui: elements in a scrolled box: seen ones are pressed, the keys bring
     }
     CHECK(at == 100.0f - 180.0f);
     page.go(Direction::Right);
-    CHECK(value == doctest::Approx(0.6f));
+    CHECK(value == test::Approx(0.6f));
     page.go(Direction::Left);
 
     // A finger over the slider: up and down the page moves, the slider does not; along it the slider alone.
@@ -801,13 +801,13 @@ TEST_CASE("ui: elements in a scrolled box: seen ones are pressed, the keys bring
     REQUIRE(page.ui->find("slider", place));
     const float y = place.y + 20.0f;
     page.point(Kind::Down, 150, y);
-    CHECK(value == doctest::Approx(0.5f));
+    CHECK(value == test::Approx(0.5f));
     page.point(Kind::Move, 151, y + 40.0f);
     page.point(Kind::Move, 151, y + 60.0f);
-    CHECK(value == doctest::Approx(0.5f));
+    CHECK(value == test::Approx(0.5f));
     CHECK(at > 100.0f - 180.0f);
     page.point(Kind::Up, 151, y + 60.0f);
-    CHECK(value == doctest::Approx(0.5f));
+    CHECK(value == test::Approx(0.5f));
     page.now += 5000;
     page.send({});
     page.ui->focus("slider");
