@@ -1909,8 +1909,7 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
   those before and after them have not, and the cockpit's pictures are made again with each new palette
   (`render-modern.md` "Traps"). The same flight seen from outside (F2 before the pull), where no cockpit is drawn, has
   no picture over 9 ms in those steps. So no level of the graphics takes it away. These are the numbers of the smoothing
-  in one draw. **In three draws** (`render-modern.md` "The edges in three draws"), 2026-12-29, on the notebook alone, the tablet
-  **not measured**: the same steps at Medium, `--hidden-window --size 2560x1600 --display-clock 60 --steps 500` (the kept
+  in one draw. **In three draws** (`render-modern.md` "The edges in three draws"), 2026-12-29, on the notebook: the same steps at Medium, `--hidden-window --size 2560x1600 --display-clock 60 --steps 500` (the kept
   pictures are drawn whole in a hidden window too), the GPU's median of the first picture of a step in the pull, and over
   that of the steps 300 to 415 before it:
 
@@ -1920,6 +1919,22 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
   | NVIDIA RTX 3050 Ti | 2.3 ms, 2.0 over | 1.05 ms, 0.8 over |
 
   In OpenGL ES 2.0, the tablet's, the same: 4.6 and 2.0 ms on Intel's, 2.4 and 1.1 ms on NVIDIA's.
+
+  **On the tablet** (2026-12-29, the same pull at Medium, 500 steps, the display at 90 Hz, at most 60 pictures a second; the version of
+  2026-12-27, `77ccb67`, then this one, `6dc3cf5`, installed over it, two runs each):
+
+  | The steps 423 to 477 | before | after |
+  |---|---|---|
+  | pictures a second | 23.1, 23.4 | 58.6, 59.2 |
+  | the GPU, the first picture of a step, median | 62.1, 62.2 ms | 16.3, 16.7 ms |
+  | the same, the worst | 70.1, 70.2 ms | 35.4, 35.4 ms |
+  | pictures over 30 ms | 44, 44 | 4, 2 |
+  | refreshes missed | 177, 178 | 7, 5 |
+
+  The slowest pictures left are at the pull's start (the steps 423 and 424). Before the pull (the steps 30 to 400) both
+  versions hold 60 with no refresh missed, but the GPU's median is about 1 ms higher in the new one (8.4 and 9.5 ms in the steps 120
+  to 250, both runs alike), the overlay's processor time 0.3 ms instead of 1.0. Why the GPU takes longer is not looked into: there
+  is all the work of two days between the two, and the chip's clock cannot be read there.
 
   The picture with the cockpit (`--pictures`' `...-modern-overlay.bmp`; `...-modern.bmp` is the world alone and shows nothing of
   this) is the same but for the last bit of a few pixels: 37 pictures in OpenGL 3.3 and the same 37 in ES 2.0 on each card,

@@ -34,8 +34,8 @@ _Last updated: 2026-12-29_
 - **Step 8, in part** (2026-12-27): installed on Marek's tablet, a HONOR Pad 9 (Adreno 710, 2560 x 1600), flown by Marek
   and measured; Android begins at the graphics' level Medium, which holds 60 there (`verification.md` "Performance",
   `app.md` "The settings"), and the menu has each part of it by itself. The blackout's
-  pictures, 60 ms a step there, take half the time or less on the notebook's cards since 2026-12-29 (`verification.md` "The hitches in a
-  hard pull"). Left: that measured on the tablet; a real pad.
+  pictures, 60 ms a step there, are drawn there in 16 ms since 2026-12-29 and the pull holds 59 pictures a second instead of 23 (`verification.md` "The
+  hitches in a hard pull"). Left: why the GPU takes 1 ms more than two days before in the calm part (the same place); a real pad.
 - **Step 9 done** (2026-12-29): `tools/package-android.sh` makes the player's `.apk` and its readme; in the
   emulator installed by taps, the game copied, updated over an older one, then over a change of the key, all kept (`build.md`
   "The package"). For now the game is on Marek's tablet alone, by the tests' key; a key for a release only before others get it
