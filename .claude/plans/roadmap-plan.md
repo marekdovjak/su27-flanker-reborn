@@ -14,9 +14,9 @@ of its own) when it comes. What was learned goes into `.claude/docs`, never here
   5. The mission editor: several things selected by a box (`m9-editor-plan.md`, step 15).
   6. Android's Visual Studio solution (`android-plan.md`, step 11).
 
-  Beside it Marek tries by hand what is built: sharing between real devices (`sharing-plan.md`), the editor on the Android
-  tablet, the text and the encyclopedia on the iPad and the iPhone.
-- **M9** is done but for Marek's look at the iPad and the iPhone (`m9-editor-plan.md`, step 19).
+  Beside it Marek tries by hand what is built: done on the iPad and the iPhone (2026-12-29); left: the Android tablet with
+  its new package (the editor, sharing: `sharing-plan.md`), what is left on the Mac, a real gamepad.
+- **M9** is done (2026-12-29); its small open points: `m9-editor-plan.md` "Status".
 - **Left from what is done**:
   - The Nokia 808: the flights and pictures of M6b to M6f there, with `T_DSHIP`'s worst step (`verification.md`
     "Performance"); every other platform has them.

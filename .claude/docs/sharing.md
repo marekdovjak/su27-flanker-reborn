@@ -9,9 +9,10 @@ what is kept is among their own files at once. The other half: a file that comes
 the program, is asked about the same way ("Received as a file"). This program's own: the original has nothing like it.
 
 State: both ways are built. The system's window was seen on Windows, on the Mac and in the simulators of the iPad and the
-iPhone; Android's is built, not run. The way at home is tested with two programs on one computer. On real devices neither
-yet. A file received is tried on Windows, on the Mac, in Android's emulator and in the simulators of the iPad
-and the iPhone, on no real device.
+iPhone; Android's is built, not run. The way at home is tested with two programs on one computer, and Marek gave a mission
+from an iPad to an iPhone by it (2026-12-29). By the system's window no file has gone between real devices yet: AirDrop does not work
+on Marek's own, outside the game too by his word. A file received is tried on Windows, on the Mac, in Android's emulator and in the
+simulators of the iPad and the iPhone, on no real device.
 
 ## Scope
 

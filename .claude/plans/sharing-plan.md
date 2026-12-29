@@ -6,15 +6,16 @@ the third part is what comes back: a file received from the system. Each is a pa
 `.claude/docs/sharing.md`, what is done gets one or two lines here.
 
 ## Status
-_Last updated: 2026-12-27_
+_Last updated: 2026-12-29_
 
-- **Part 1**: steps 1 to 4 done 2026-12-27: two programs on one computer share missions and recordings both ways. Step 5,
-  by hands on real devices, is Marek's.
+- **Part 1**: steps 1 to 4 done 2026-12-27: two programs on one computer share missions and recordings both ways. Step 5:
+  from the iPad to the iPhone by Marek, 2026-12-29, it works; left: a computer and the Android tablet.
 - **Part 2**: begun 2026-12-27: the main way by Marek's word, so it goes before everything else here. Built the same day
   for every system; the window opens with the file on Windows, the Mac and in the simulators of the iPad and the iPhone.
-  Not done: Android's run, and a file really sent from each system (by hand, Marek).
+  Not done: Android's run, and a file really sent from each system (AirDrop does not work on Marek's devices, so by a
+  message, a mail or the Files app).
 - **Part 3**: steps 1 and 2 done 2026-12-27 for every system (`sharing.md` "Received as a file"). By hand on real devices:
-  Marek. Step 3 waits until he asks for it.
+  not yet. Step 3 waits until he asks for it.
 
 ## Decided
 
