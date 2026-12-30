@@ -920,7 +920,7 @@ edge's mark, `[0xB]` the top edge's, `[0xC]` the current waypoint or contact, `[
 ### The mirrors
 
 **Built and verified** 2026-12-24 (M6e step 11; `verification.md` "M6e step 11's references"). With the option
-"Rearview mirrors" (`su27.ini`'s block `+0x39`, `data.md` "su27.ini"; this program's `mirrors` setting and
+"Rearview mirrors" (`su27.ini`'s block `+0x39`, `data.md` "The settings"; this program's `mirrors` setting and
 `--mirrors`, `app.md`, give it or override it: `World::mirrors`) the cockpit has three more items and the other set of
 pictures (`SW03` .. `SW07`, `pictures.md`; `OverlayData::load`'s `mirrors`), whose panel has the mirrors' frames.
 
@@ -1177,7 +1177,7 @@ object is out of the world) and its offset (`render-modern.md` "The objects"). T
 the renderers find the cut of the step before again (`render-classic.md` "The trails";
 `sim.md` "What the simulation reads from the picture").
 
-The flight's cells (`sim.md` "The map's cells"): the cells whose object lists the flight changed (the mission's ground
+The flight's cells (`sim.md` "Ground objects and units"): the cells whose object lists the flight changed (the mission's ground
 objects added, a hit, a crater; `CellList::changed`) are copied with their objects in their order (`DrawnCell`,
 `DrawnCellEntry`: the place in the cell, the kind, the heading; at most 512 cells and 4,096 objects, more counted in
 `cellsLeftOut`), a ground unit's with its state words (`unitWords`, at most 8,192 words, "The model's state words").

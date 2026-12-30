@@ -264,7 +264,7 @@ int runHeadlessFlight(const Options& options)
     }
 
     // --pictures: the world's pictures at the manifest's steps, drawn as the reference frames are recorded (the drawn
-    // poses without the older files' prediction, verification.md "Known differences").
+    // poses without the older files' prediction, app.md).
     std::unique_ptr<FlightPictures> pictures;
     std::unique_ptr<ModernPictures> modern;
     std::unique_ptr<SmoothPictures> smooth;

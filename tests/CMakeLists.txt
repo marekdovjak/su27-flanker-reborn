@@ -1,4 +1,4 @@
-# The tests that need no game data (verification.md "CI and local tests"); run with ctest. The ones that need the
+# The tests that need no game data (verification.md "Unit tests"); run with ctest. The ones that need the
 # game run only where REBORN_GAME_DIR names its folder (local material, never in CI).
 set(REBORN_GAME_DIR "" CACHE PATH "The folder of Su-27 Flanker SCE 1.5 for the local tests; empty: they are left out")
 set(REBORN_TRACES_DIR "" CACHE PATH

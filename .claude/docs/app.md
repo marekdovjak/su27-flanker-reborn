@@ -440,8 +440,7 @@ next). At the picture's end the frame is written (`frames.md`): the final pictur
 world's picture, the primitives of the world then of the overlay as the recorder writes them; named as the manifest's
 line names it (`frameFileName` with its view), and at the end `manifest.txt` with a line per frame written and
 `digests.txt` with each frame's SHA-256 (`sha256sum`'s form). The drawn
-poses are drawn without the older files' prediction, as the reference frames are recorded (`verification.md` "Known
-differences"). The log: "Wrote <n> pictures into <folder>"; a manifest that does not read, a frame that cannot be made
+poses are drawn without the older files' prediction, as the reference frames are recorded. The log: "Wrote <n> pictures into <folder>"; a manifest that does not read, a frame that cannot be made
 or written, the overlay's data or the objects' models (`shplib.bin`) missing: exit 1; damaged models are logged and
 drawn as none. The folder must exist. `ctest`'s `app-frame-<flight>` compares the
 frames with the original's (`verification.md` "The pictures' ratchet"); `frame-<flight>` does the same with

@@ -55,7 +55,7 @@ MissionSummary summariseMission(std::span<const uint8_t> file, MissionFileKind k
     summary.titleLength =
         static_cast<uint16_t>(gameTextToUtf8(mission.title(), GameTextLines::One, summary.titleBytes));
     // The player's group: the first whose first pilot is the player in a type the player can fly (sim.md "The player's
-    // aircraft placed"); its side is the player's.
+    // aircraft"); its side is the player's.
     MissionRecordCursor cursor = mission.records();
     MissionRecord record;
     while (cursor.next(record))

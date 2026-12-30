@@ -1,4 +1,4 @@
-// The player's two engines and the fuel (.claude/docs/flight-model.md "The engines and the fuel"): each engine's step
+// The player's two engines and the fuel (.claude/docs/flight-model.md "The engines"): each engine's step
 // (running, burning, stopped), the thrust at the Mach number and the height, the fuel burnt.
 #pragma once
 

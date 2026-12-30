@@ -1,4 +1,4 @@
-// The fingers and the keys of a phone, by hand (.claude/docs/player.md "The fingers' and keys' test"): a full-screen
+// The fingers and the keys of a phone, by hand (.claude/docs/player.md "The fingers' test"): a full-screen
 // window that draws a disc under each finger, in a colour of its own, and a bar at the top for each finger down at
 // once; every finger put down and let go, every tenth move and every key goes into the log
 //   E:\Data\Su27FlankerReborn\User\reborn-touch-<tag>.txt

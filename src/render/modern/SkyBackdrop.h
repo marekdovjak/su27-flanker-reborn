@@ -1,11 +1,11 @@
-// The modern picture's backdrop (.claude/docs/render-modern.md "The sky and the ground's bands", "The sun"): the sky's
-// and the ground's bands of FSIM.LBB by each pixel's elevation above the dipped horizon, the elevation computed as the
-// original's sky computes it (the horizon's dip from the altitude, the view axis' climb, the corners' offsets: an
-// affine function of the screen), the bands' levels and the ground's from the altitude (scene's SkyBands), the colours
-// from the frame's palette. Two looks: smooth (the original's OpenGL driver's: a gradient from band to band, the sky
-// and the ground apart at the horizon) and flat (the bands as the classic renderer slices them, each in its two colours
-// and its 4 x 4 pattern in the target's pixels). Made as triangles over the target, the colour linear in the
-// elevation inside each; and the sun's place. Portable, no GL.
+// The modern picture's backdrop (.claude/docs/render-modern.md "The backdrop: the sky's and the ground's bands", "The
+// sun"): the sky's and the ground's bands of FSIM.LBB by each pixel's elevation above the dipped horizon, the elevation
+// computed as the original's sky computes it (the horizon's dip from the altitude, the view axis' climb, the corners'
+// offsets: an affine function of the screen), the bands' levels and the ground's from the altitude (scene's SkyBands),
+// the colours from the frame's palette. Two looks: smooth (the original's OpenGL driver's: a gradient from band to
+// band, the sky and the ground apart at the horizon) and flat (the bands as the classic renderer slices them, each in
+// its two colours and its 4 x 4 pattern in the target's pixels). Made as triangles over the target, the colour linear
+// in the elevation inside each; and the sun's place. Portable, no GL.
 #pragma once
 
 #include "data/Palette.h"

@@ -35,8 +35,8 @@ struct Stations
     // leaves both). No weapon: -1.
     int32_t selectedWeapon = -1;
     int16_t selectedStation = 0;
-    // The clock after the step the gun fired last in (0: not yet): the picture shows it firing (scene.md "The state
-    // words"); no step reads it.
+    // The clock after the step the gun fired last in (0: not yet): the picture shows it firing (scene.md "The
+    // model's state words"); no step reads it.
     uint32_t gunFired = 0;
 
     // Each extra value: its low 16 bits the count, its high 16 bits the weapon type (0: none). A station whose count
