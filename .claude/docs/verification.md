@@ -1839,7 +1839,7 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
   picture on Windows (the desktop's composition and the driver), not from the program; more of them while the PC is
   used beside the run. A switch's refresh (F12) costs at most 2.4 ms of CPU at the defaults (the first modern picture
   after classic flat) and fits; at the highest multipliers it does not (5 to 7 ms). The highest multipliers draw at
-  about 90 Hz on this PC, GPU-bound, and reach the objects' table's room (`ModernObjects::kMaxDraws`, 8,192 models).
+  about 90 Hz on this PC, GPU-bound, and reach the objects' table's room (`ModernObjects::kMaxDraws`, 8,192 models; over a town 16 and 16 do too).
 
   **The hidden window** (`--hidden-window --size 2560x1440`, MSAA 4x, `--display-clock`, the same flights) measures
   the CPU but not the GPU's whole cost: its GPU times are a third to a half of fullscreen's at the same settings (no

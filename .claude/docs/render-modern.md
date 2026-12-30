@@ -459,8 +459,10 @@ here is how they are drawn and the multipliers.
   wholly outside the view's frustum is skipped without looking at its objects, and so is an empty one and one whose
   objects are all farther than they are drawn (each slot keeps the farthest draw distance of its objects; the original's
   `approxLength3` is never less than the longest of the three axes, so that axis alone proves it). An object of a cell that
-  is looked at is first tried by the same axis in whole numbers, then by its full distance and the frustum. The cells are walked in the same order
-  and each object tested as without the cache: the picture is the same (tested over every reference frame: emptied,
+  is looked at is first tried by the same axis in whole numbers, then by its full distance and the frustum. The cells are walked
+  in rings from the camera's cell outward, after the object list's objects: when the draws' table is full, what is left out is
+  the farthest cells' (by the ring, a cell 4 km wide), never an aircraft or a thing near the camera. The order and each
+  object's tests are the same as without the cache: the picture is the same (tested over every reference frame: emptied,
   kept and read again, the same draws and marks, each build from the drawing's generator where the picture's began,
   `repeatDrawSeed`: a part's flutter, as the drag chute's, draws from it). `ObjectsReport` counts the cells skipped (`cellsOut`) and read
   (`cellsRead`).
@@ -1070,7 +1072,8 @@ light points as round lamps (their places, sizes, light and colour; none by day,
 off, where the dots stay); the
 cockpit's subject and the objects on the ground not drawn; a trail's beginning at its object's offset point in the four
 phases, at the smooth motion's pose, without an offset, let go and on an object standing still; a smoke plume's puffs by
-its age and distance. Every colour word (16 brightnesses, 32 ramps) flat
+its age and distance; more of the cells' objects than the draws' room, looked at along each axis: the farthest cell's left out,
+all of the list's and the nearer cells' drawn. Every colour word (16 brightnesses, 32 ramps) flat
 and lit at lights from none to past the brightest: the flat look's shade classic's index (`render/classic`'s
 `flatColour` and its lit arithmetic; lit within 1, the floats' rounding), the smooth look's within the ramp and within
 half a shade of classic's, both at the ramp's top at the brightest light. `tests/unit/render/ModernObjectsGameTests.cpp` with the
@@ -1128,8 +1131,9 @@ look shown (off and interpolating), the look none the snapshot's camera, the coc
 - More layers do not mend a marking its hull hides: what it needs grows without end as the eye comes near the hull's
   plane, and pulled that far it shows through whatever is near above it (the MiG-29's wing, seen from above).
 - The meshes' tables are fixed arrays of several megabytes: `ModelMeshes` and `ModernObjects` live on the heap.
-- A picture draws at most `ModernObjects::kMaxDraws` (8,192) models (more counted in `leftOut`): the highest
-  multipliers reach it near the airfields; the defaults stay well below (`verification.md` "Performance").
+- A picture draws at most `ModernObjects::kMaxDraws` (8,192) models (more counted in `leftOut`): the multipliers 16 and 16
+  already reach it over a town, a tree being 11 or 12 draws; the defaults (8, 8) keep a quarter of it free there. The
+  farthest are left out, at once and without a fade ("The cells' cache").
 - A hidden window's GPU time (`--hidden-window`, timer queries) leaves out most of the pixels' cost (none of its pixels
   is shown): measure a setting's GPU time fullscreen, the hidden window for the CPU's.
 - The renderer holds the backdrop's corners, the tables and the smooth motion's kept steps (about a megabyte): make

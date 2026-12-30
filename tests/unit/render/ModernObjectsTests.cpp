@@ -5,7 +5,8 @@
 // 16-bit transform puts it, within its rounding), farther a mark, past its reach nothing; the colours resolved; the
 // shadow by day; a trail begun at its object as drawn (the smooth motion's pose too), the ring's places ahead left out;
 // the shades of every colour word within classic's ramp, the brightest at its top; a flat part's faces it is drawn
-// over; a part drawn smaller lit by the sun as classic's; the light points at night as glowing lamps.
+// over; a part drawn smaller lit by the sun as classic's; the light points at night as glowing lamps; the farthest left out
+// where the draws are full.
 #include "render/modern/LampGlow.h"
 #include "render/modern/ModelMeshes.h"
 #include "render/modern/ModernCamera.h"
@@ -17,12 +18,15 @@
 #include "render/classic/Shading.h"
 #include "scene/FrameSnapshot.h"
 #include "scene/ObjectModels.h"
+#include "sim/Ground.h"
 #include "sim/SimObject.h"
 #include "sim/Trail.h"
 #include "unit/Test.h"
 
 #include <array>
 #include <cstdint>
+#include <span>
+#include <string_view>
 #if !defined(REBORN_TEST_MINIMAL)
 #include <string> // the first wrong shade's description (doctest's INFO)
 #endif
@@ -1035,6 +1039,78 @@ TEST_CASE("modern objects: the cockpit's subject is not drawn, nor the objects t
     g.snapshot.objects[0].flags = 0;
     objects.build(g.snapshot, camera640(g.snapshot));
     CHECK_FALSE(objects.draws().empty());
+}
+
+namespace
+{
+// A map without a file: only the cells the flight changed have objects.
+class NoMap final : public reborn::sim::MapFiles
+{
+public:
+    std::span<const uint8_t> mapFile(std::string_view) override
+    {
+        return {};
+    }
+};
+} // namespace
+
+TEST_CASE("modern objects: more cells' objects than the draws' room: the farthest are left out, whichever way it looks")
+{
+    const SharedCase sharedCase;
+    Shared& g = shared();
+    modern::ModernObjects& objects = g.objects;
+    NoMap map;
+    objects.setModels(&g.models, &g.meshes, &g.tables);
+    objects.setMap(&map);
+    objects.setSettings(modern::ObjectSettings{16, 64, 3}); // every object's nearest level at 8 km too
+
+    // The camera in its cell's middle; ahead of it an object of the list and one of its own cell, 1,000 in the next
+    // cell, 3,000 in the one after.
+    constexpr int32_t kCell = 40;
+    constexpr int32_t kMiddle = (kCell << 17) + 0x10000;
+    constexpr int32_t kNear = 0x4000;
+    constexpr std::array<uint32_t, 3> kCounts{1, 1000, 3000};
+    for (const auto [z, x] : {std::array<int16_t, 2>{1, 0}, {-1, 0}, {0, 1}, {0, -1}})
+    {
+        scene::FrameSnapshot& s = g.snapshot;
+        place(s, 0, 3);
+        s.camera.pose.position = {kMiddle, 0, kMiddle};
+        s.camera.pose.axes.axis[0] = {static_cast<int16_t>(z * kOne), 0, static_cast<int16_t>(-x * kOne)};
+        s.camera.pose.axes.axis[2] = {static_cast<int16_t>(x * kOne), 0, static_cast<int16_t>(z * kOne)};
+        s.objects[0].drawn.position = {kMiddle + x * kNear, 0, kMiddle + z * kNear};
+        const modern::ModernCamera camera = camera640(s);
+        objects.build(s, camera);
+        const size_t each = objects.draws().size(); // the model, its part, their shadows
+        REQUIRE(each == 4);
+
+        for (int32_t away = 0; away < 3; ++away)
+        {
+            scene::DrawnCell& cell = s.cells[s.cellCount++];
+            cell.z = static_cast<uint16_t>(kCell + z * away);
+            cell.x = static_cast<uint16_t>(kCell + x * away);
+            cell.first = static_cast<uint32_t>(s.cellEntryCount);
+            cell.count = kCounts[static_cast<size_t>(away)];
+            for (uint32_t i = 0; i < cell.count; ++i)
+            {
+                scene::DrawnCellEntry& entry = s.cellEntries[s.cellEntryCount++];
+                entry.kind = kKind;
+                entry.z = static_cast<int16_t>(z * (kNear >> 3));
+                entry.x = static_cast<int16_t>(x * (kNear >> 3));
+            }
+        }
+        objects.build(s, camera);
+        std::array<size_t, 3> drawn{};
+        for (const modern::ModelDraw& d : objects.draws())
+        {
+            ++drawn[static_cast<size_t>(d.depth / 131072.0f)];
+        }
+        CHECK(objects.report().listObjects == 1);
+        CHECK(drawn[0] == 2 * each); // the list's and the camera's cell's
+        CHECK(drawn[1] == kCounts[1] * each);
+        CHECK(drawn[2] == modern::ModernObjects::kMaxDraws - drawn[0] - drawn[1]);
+        CHECK(objects.report().leftOut == kCounts[2] * each - drawn[2]);
+    }
+    objects.setMap(nullptr);
 }
 
 namespace

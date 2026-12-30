@@ -1341,93 +1341,108 @@ void ModernObjects::cellObjects(const ModernCamera& camera)
         const scene::DrawnCell& cell = snapshot_->cells[i];
         changes[cell.z & 15u] = static_cast<uint16_t>(changes[cell.z & 15u] | 1u << (cell.x & 15u));
     }
-    for (int32_t bz = zFrom; bz <= zTo; ++bz)
+    const auto drawCell = [&](int32_t bz, int32_t bx)
     {
-        for (int32_t bx = xFrom; bx <= xTo; ++bx)
+        // A cell the flight changed (the mission's ground objects, hits, craters): its objects as the flight has
+        // them, a unit's with its state words.
+        const scene::DrawnCell* const changed =
+            (changes[static_cast<size_t>(bz & 15)] >> (bx & 15) & 1) == 0
+                ? nullptr
+                : snapshot_->changedCell(static_cast<uint16_t>(bz), static_cast<uint16_t>(bx));
+        const CellSlot* slot = changed != nullptr ? nullptr : &slotAt(bz, bx);
+        if (slot != nullptr && !(slot->used && slot->z == bz && slot->x == bx))
         {
-            // A cell the flight changed (the mission's ground objects, hits, craters): its objects as the flight has
-            // them, a unit's with its state words.
-            const scene::DrawnCell* const changed =
-                (changes[static_cast<size_t>(bz & 15)] >> (bx & 15) & 1) == 0
-                    ? nullptr
-                    : snapshot_->changedCell(static_cast<uint16_t>(bz), static_cast<uint16_t>(bx));
-            const CellSlot* slot = changed != nullptr ? nullptr : &slotAt(bz, bx);
-            if (slot != nullptr && !(slot->used && slot->z == bz && slot->x == bx))
+            slot = nullptr; // not read yet
+        }
+        if (slot != nullptr && (!slot->present || (slot->cached && nothing(*slot))))
+        {
+            report_.cells += slot->present ? 1 : 0;
+            report_.cellsOut += slot->present ? 1 : 0;
+            return;
+        }
+        const int64_t centreZ = (int64_t{bz} << 17) + 0x10000;
+        const int64_t centreX = (int64_t{bx} << 17) + 0x10000;
+        // The original measures the cell's tile from the eye in the camera's axes (approxLength3 is not the same
+        // turned), its centre lowered by the tree's levels 0 and 2 (render-classic.md "The tiles' tree").
+        const auto tileFrom = [&](const core::fixed::Vector3i& eye, const std::array<Vec3, 3>& axes)
+        {
+            // (32 bits hold a way within the reach: a phone's processor turns 64 into a double by a routine.)
+            const double wx = static_cast<double>(static_cast<int32_t>(centreX - eye.x));
+            const double wy = static_cast<double>(static_cast<int32_t>(int64_t{-kTileLowered} - eye.y));
+            const double wz = static_cast<double>(static_cast<int32_t>(centreZ - eye.z));
+            const auto along = [&](const Vec3& axis)
             {
-                slot = nullptr; // not read yet
-            }
-            if (slot != nullptr && (!slot->present || (slot->cached && nothing(*slot))))
-            {
-                report_.cells += slot->present ? 1 : 0;
-                report_.cellsOut += slot->present ? 1 : 0;
-                continue;
-            }
-            const int64_t centreZ = (int64_t{bz} << 17) + 0x10000;
-            const int64_t centreX = (int64_t{bx} << 17) + 0x10000;
-            // The original measures the cell's tile from the eye in the camera's axes (approxLength3 is not the same
-            // turned), its centre lowered by the tree's levels 0 and 2 (render-classic.md "The tiles' tree").
-            const auto tileFrom = [&](const core::fixed::Vector3i& eye, const std::array<Vec3, 3>& axes)
-            {
-                // (32 bits hold a way within the reach: a phone's processor turns 64 into a double by a routine.)
-                const double wx = static_cast<double>(static_cast<int32_t>(centreX - eye.x));
-                const double wy = static_cast<double>(static_cast<int32_t>(int64_t{-kTileLowered} - eye.y));
-                const double wz = static_cast<double>(static_cast<int32_t>(centreZ - eye.z));
-                const auto along = [&](const Vec3& axis)
-                {
-                    const double v = (wx * axis.x + wy * axis.y + wz * axis.z) * (1.0 / 256.0);
-                    const auto whole = static_cast<int32_t>(v);
-                    return static_cast<double>(whole) > v ? whole - 1 : whole;
-                };
-                return fixed::approxLength3(along(axes[0]), along(axes[1]), along(axes[2]));
+                const double v = (wx * axis.x + wy * axis.y + wz * axis.z) * (1.0 / 256.0);
+                const auto whole = static_cast<int32_t>(v);
+                return static_cast<double>(whole) > v ? whole - 1 : whole;
             };
-            const int32_t tile = tileFrom(c, camera.axes);
-            float shown = tile > reach256 ? 0.0f : 1.0f;
-            if (fading && 4 * int64_t{tile} > 3 * reach256) // no cell comes from past the reach nearer than this
-            {
-                shown = fadeShare(shown > 0.0f, static_cast<float>(reach256 - tile),
-                                  static_cast<float>(reachThen256 - tileFrom(then, fade_.axes)));
-            }
-            if (tile > lamps256 && shown <= 0.0f)
-            {
-                continue;
-            }
-            if (changed != nullptr)
-            {
-                ++report_.cells;
-                changedCellObjects(camera, *changed, centreZ, centreX, fullMultiplier, shown);
-                continue;
-            }
-            const bool read = slot == nullptr;
-            slot = read ? &cellSlot(bz, bx) : slot;
-            if (!slot->present)
-            {
-                continue;
-            }
+            return fixed::approxLength3(along(axes[0]), along(axes[1]), along(axes[2]));
+        };
+        const int32_t tile = tileFrom(c, camera.axes);
+        float shown = tile > reach256 ? 0.0f : 1.0f;
+        if (fading && 4 * int64_t{tile} > 3 * reach256) // no cell comes from past the reach nearer than this
+        {
+            shown = fadeShare(shown > 0.0f, static_cast<float>(reach256 - tile),
+                              static_cast<float>(reachThen256 - tileFrom(then, fade_.axes)));
+        }
+        if (tile > lamps256 && shown <= 0.0f)
+        {
+            return;
+        }
+        if (changed != nullptr)
+        {
             ++report_.cells;
-            if (!slot->cached)
+            changedCellObjects(camera, *changed, centreZ, centreX, fullMultiplier, shown);
+            return;
+        }
+        const bool read = slot == nullptr;
+        slot = read ? &cellSlot(bz, bx) : slot;
+        if (!slot->present)
+        {
+            return;
+        }
+        ++report_.cells;
+        if (!slot->cached)
+        {
+            const data::MapSubBlock* sub = blocks_->subBlock(static_cast<uint16_t>(bz), static_cast<uint16_t>(bx));
+            if (sub != nullptr)
             {
-                const data::MapSubBlock* sub = blocks_->subBlock(static_cast<uint16_t>(bz), static_cast<uint16_t>(bx));
-                if (sub != nullptr)
-                {
-                    readCell(bz, bx, *sub,
-                             [&](const CellObject& object) { cellObject(camera, object, fullMultiplier, shown); });
-                }
-                continue;
+                readCell(bz, bx, *sub,
+                         [&](const CellObject& object) { cellObject(camera, object, fullMultiplier, shown); });
             }
-            if ((shown <= 0.0f && !slot->lamps) || (read && nothing(*slot)))
+            return;
+        }
+        if ((shown <= 0.0f && !slot->lamps) || (read && nothing(*slot)))
+        {
+            ++report_.cellsOut;
+            return;
+        }
+        for (uint32_t i = 0; i < slot->count; ++i)
+        {
+            const CellObject& object = cells_->pool[slot->first + i];
+            if (!(object.lamps && glows) &&
+                past(way(c.x, object.at.x), way(c.y, object.at.y), way(c.z, object.at.z), object.drawDistance))
             {
-                ++report_.cellsOut;
-                continue;
+                continue; // most of a cell's
             }
-            for (uint32_t i = 0; i < slot->count; ++i)
+            cellObject(camera, object, fullMultiplier, shown);
+        }
+    };
+    // In rings from the middle outward: what a full table leaves out is the farthest.
+    const int32_t zMiddle = block(c.z);
+    const int32_t xMiddle = block(c.x);
+    const int32_t rings = greater(greater(zMiddle - zFrom, zTo - zMiddle), greater(xMiddle - xFrom, xTo - xMiddle));
+    for (int32_t ring = 0; ring <= rings; ++ring)
+    {
+        for (int32_t bz = zMiddle - ring; bz <= zMiddle + ring; ++bz)
+        {
+            const bool side = bz == zMiddle - ring || bz == zMiddle + ring; // else the row's two ends alone
+            for (int32_t bx = xMiddle - ring; bx <= xMiddle + ring; bx += side ? 1 : 2 * ring)
             {
-                const CellObject& object = cells_->pool[slot->first + i];
-                if (!(object.lamps && glows) &&
-                    past(way(c.x, object.at.x), way(c.y, object.at.y), way(c.z, object.at.z), object.drawDistance))
+                if (bz >= zFrom && bz <= zTo && bx >= xFrom && bx <= xTo)
                 {
-                    continue; // most of a cell's
+                    drawCell(bz, bx);
                 }
-                cellObject(camera, object, fullMultiplier, shown);
             }
         }
     }
