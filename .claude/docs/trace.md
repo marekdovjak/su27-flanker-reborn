@@ -109,8 +109,9 @@ key queue holds (the PC keyboard's scan code, an extended key's code with `0x20`
 
 Any other code is `key.0xNN` (two hexadecimal digits; `traceKeyName` and `traceKeyCode` turn a code into its name and
 back). The joystick's readings (a flight whose head has `joystick`): `joy.x`, `joy.y`, `joy.rudder`, `joy.throttle` (an
-axis's reading, 0..`0x7FFF`; this program's devices give 0..`0x3FFF`) and `joy.buttons` (the four buttons' bits,
-0..15), each from the start of its step on; the first step's are the load's (the joystick centred there), every input
+axis's reading, 0..`0x7FFF`; this program's devices give 0..`0x3FFF`), `joy.buttons` (the four buttons' bits,
+0..15) and `joy.linear` (this program's own: the axes whose deflection is not squared, 1 the stick across, 2 along, 4 the
+rudder; written only when an axis has it, 0 without), each from the start of its step on; the first step's are the load's (the joystick centred there), every input
 at step 0 in a window's flight. `--joystick`'s script (`name=value@step,...`, `parseJoystickScript`: the names
 without `joy.`, its step the control's) becomes them as they are. The recorder's key script (`Name@step[+held],...`: a key pressed at the start of the flight's step and let
 go `held` steps later) becomes these controls at one step more, each pressed and let go, sorted by step

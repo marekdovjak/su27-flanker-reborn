@@ -3,12 +3,13 @@
 ## Overview
 
 On Windows and the Mac every function of a flight can be given to a key, a button of a joystick or a gamepad, a side of
-a hat, or an axis, in SETTINGS, CONTROLS. An axis has its dead zone, curve, range, output and reverse. Any number of
+a hat, or an axis, in SETTINGS, CONTROLS. An axis has its dead zone, curve, range, output and reverse, and the
+original's square can be taken off it. Any number of
 joysticks (up to eight devices) fly together. Built 2026-12-30; tried with a T.16000M and by scripts' devices.
 
 The assignments lie before the game: what the player presses is made the function's own key of the original, or the
-joystick's reading. The simulation, the traces and the tracks know nothing of them. With nothing assigned every key
-passes as it is.
+joystick's reading. The simulation, the traces and the tracks know nothing of them, but for the square ("The square").
+With nothing assigned every key passes as it is.
 
 Touch devices and Symbian have no table: their page CONTROLS has its few rows (`menu.md` "The settings"), and
 `controls.ini` is read there too, but made by nobody.
@@ -78,8 +79,20 @@ GRAPHICS (unless the page itself uses it) and Ctrl+Q, while that still ends the 
 
 **An axis's tuning** (`tunedReading`): the dead zone about the middle (the throttle's at idle), the curve (a part of the
 cube mixed in; below zero the other way), the range (the part of the way that gives the whole), the output (what the end
-gives), the reverse. Untuned it is the device's reading exactly. The simulation takes the square of the stick's
-deflection after it (`sim.md` "The joystick"), so the stick is gentle about its middle without a curve.
+gives), the reverse. Untuned it is the device's reading exactly.
+
+### The square
+
+The original squares the deflection of the stick and the rudder after all that (`sim.md` "The joystick"): half the way
+gives a quarter, so an axis is gentle about its middle without a curve, and no curve makes it straight (-50 comes
+nearest). `linear` (the page's "Squared, as the original does" off) takes the square off one axis. The throttle has none.
+
+- It is the simulation that leaves it out, by a bit an axis with each reading (`JoystickReading::linear`,
+  `FlightControls::readAxes`); a root taken before the game would make the centre, read where the stick stands at the
+  start, wrong. So it holds at once when changed over a flight.
+- `linear` is off unless the player chose it. The trace has it as `joy.linear` (`trace.md`), only when an axis
+  has it; a track records the deflections themselves and needs nothing.
+- The virtual joystick's own axes (touch, a gamepad's layout) are always squared.
 
 ## The file
 
@@ -89,6 +102,7 @@ from the usual ones (`gear = N, Ctrl+G`, or `none`); each device the player chan
 ```
 [joystick 044f:b10a Thrustmaster T.16000M]
 roll = axis1 dead-zone 5 curve 30
+pitch = axis2 linear
 fire = button1
 look-up = hat1-up
 throttle = axis4 reverse
@@ -100,7 +114,7 @@ is logged with its line and left out. The settings of `reborn.ini` stay as they 
 ## The page
 
 Eight parts on top: the seven groups and the options (`gamepad`, `joystick`, `outside-mouse`). A row: the function, its
-keys, its controls; an axis has a bar with where it is now as tuned (the throttle's idle
+keys, its controls; an axis has a bar with what the flight has of it now, the square too (the throttle's idle
 at the left, full at the right, though the flight reads it the other way round), and TUNE. A cell whose control is held is lit.
 Several devices go by their numbers in the line under the table, one gamepad is "Pad"; what only the pad's own layout
 does is dimmed.
@@ -109,7 +123,9 @@ does is dimmed.
   axis moved about a third of its whole way. It takes the place of what the function has, or comes beside it by the
   switch. NOTHING, THE USUAL, CANCEL (Escape: so Escape itself is given back only by THE USUAL).
 - What was taken from another function is said under the table; nothing is asked.
-- TUNE: four sliders, the reverse, the curve with a point where the axis is now.
+- TUNE: four sliders, the reverse, the square (not for the throttle), the curve with a point where the axis is now. The
+  curve is what the simulation has in the end (`data::flownPlace`: the tuning and the square, by the calibration this
+  program makes). NO TUNING puts back all of it.
 - A change of one joystick writes every joystick connected, so that each keeps what it does.
 - BACK TO THE DEFAULTS puts back everything, the keys and the devices.
 

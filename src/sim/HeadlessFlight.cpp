@@ -240,6 +240,9 @@ void applyReading(JoystickReading& reading, const data::ScriptedJoystick& script
     case data::JoystickInput::Buttons:
         reading.buttons = static_cast<uint8_t>(scripted.value);
         break;
+    case data::JoystickInput::Linear:
+        reading.linear = static_cast<uint8_t>(scripted.value);
+        break;
     }
 }
 
@@ -257,6 +260,8 @@ int32_t readingValue(const JoystickReading& reading, data::JoystickInput input)
         return reading.throttle;
     case data::JoystickInput::Buttons:
         return reading.buttons;
+    case data::JoystickInput::Linear:
+        return reading.linear;
     }
     return 0;
 }
@@ -1376,6 +1381,10 @@ bool FlightRun::open()
         for (size_t i = 0; i < data::kJoystickInputs; ++i)
         {
             const auto input = static_cast<data::JoystickInput>(i);
+            if (input == data::JoystickInput::Linear && p.windowKept.linear == 0)
+            {
+                continue; // the original's way is not said; one chosen later is a control of its own step
+            }
             p.latestReading[i] = p.windowReadingCount;
             p.windowReadings[p.windowReadingCount++] = {0, input, readingValue(p.windowKept, input)};
         }

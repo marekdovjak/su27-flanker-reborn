@@ -20,6 +20,9 @@ struct JoystickReading
     int16_t rudder = 0;   // the twist (the device's R axis)
     int16_t throttle = 0; // the slider (the device's Z axis)
     uint8_t buttons = 0;
+    // The player's own choice (controls.md "The square"), none in the original: the axes (data::JoystickAxisBit: the
+    // stick's two, the rudder) whose deflection is not squared.
+    uint8_t linear = 0;
 
     bool operator==(const JoystickReading&) const = default;
 };
@@ -67,8 +70,8 @@ JoystickAxis joystickAxis(const data::JoystickAxisCalibration& calibration);
 
 // The axis's deflection at a reading: the reading's distance from the centre past the dead zone over the distance to
 // the end on its side, squared, times 0x1000, with its sign (-0x1000..0x1000; 0 within the dead zone; the whole beyond
-// the end).
-int16_t joystickDeflection(const JoystickAxis& axis, int16_t reading);
+// the end). `linear`: not squared, this program's own (JoystickReading::linear).
+int16_t joystickDeflection(const JoystickAxis& axis, int16_t reading, bool linear = false);
 
 // The readings as the device gives them: an axis it has not reads 0, only the four buttons count.
 JoystickReading joystickRead(const JoystickDevice& device, const JoystickReading& reading);

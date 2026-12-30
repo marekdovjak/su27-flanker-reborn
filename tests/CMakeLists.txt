@@ -1263,7 +1263,7 @@ if(REBORN_BUILD_APP)
       add_test(NAME app-window-controls
         COMMAND ${window_test} -DMODE=press -DMISSION=T_FREEF.MIS -DNAME=app-window-controls -DFRAMES=300
           "-DARGS=--seed 1234 --display-clock 60 --press n@20+3,x@30,x@40,tab@60+3 --device-script axis1@30=80+60,axis2@100=-60+40,axis4@10=-100+120,axis3@150=50+20,button1@180+5,button6@190,button7@200+30,hat1-up@240+20"
-          "-DCONTROLS=[keyboard]|faster-time = X|view-outside = N|gear = Tab|[joystick 0000:0000 The script's joystick]|roll = axis1 dead-zone 5 curve 40|pitch = axis2 reverse|throttle = axis4 range 90|rudder = axis3 output 60|fire = button1|eos = button6|trim-forward = button7|look-up = hat1-up"
+          "-DCONTROLS=[keyboard]|faster-time = X|view-outside = N|gear = Tab|[joystick 0000:0000 The script's joystick]|roll = axis1 dead-zone 5 curve 40|pitch = axis2 reverse|throttle = axis4 range 90|rudder = axis3 linear output 60|fire = button1|eos = button6|trim-forward = button7|look-up = hat1-up"
           -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/WindowFlight.cmake)
       # The page of the graphics opened twice in a flight (menu.md "The settings in a flight"), by U and by a finger in
       # the touch controls' menu, then in the menu of their pause, a key and the throttle held over it; its settings

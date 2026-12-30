@@ -16,13 +16,17 @@ int16_t wrap16(int32_t value)
 
 // A distance past the dead zone over the distance to the end, doubled and squared: 0..0x1000 for 0..the end. A
 // distance the 16 bits made negative divides by a distance of 0 or less: the original faults there (a calibration no
-// editor writes); here 0.
-int16_t squaredShare(int16_t distance, int16_t end)
+// editor writes); here 0. `linear`: the share itself, 0..0x1000 too.
+int16_t shareOf(int16_t distance, int16_t end, bool linear)
 {
     const core::x86::Division<int32_t> share = core::x86::idiv<int32_t>(int32_t{distance} << 12, int32_t{end});
     if (share.faulted())
     {
         return 0;
+    }
+    if (linear)
+    {
+        return static_cast<int16_t>(share.quotient);
     }
     const int32_t doubled = wrap16(int32_t{static_cast<int16_t>(share.quotient)} * 2);
     return wrap16(core::x86::mul(doubled, doubled) >> 14);
@@ -35,7 +39,7 @@ JoystickAxis joystickAxis(const data::JoystickAxisCalibration& calibration)
             wrap16(calibration.highest - calibration.centre)};
 }
 
-int16_t joystickDeflection(const JoystickAxis& axis, int16_t reading)
+int16_t joystickDeflection(const JoystickAxis& axis, int16_t reading, bool linear)
 {
     const int16_t offset = wrap16(reading - axis.centre);
     if (int32_t{offset} - axis.deadZone > 0)
@@ -45,7 +49,7 @@ int16_t joystickDeflection(const JoystickAxis& axis, int16_t reading)
         {
             return kFullDeflection;
         }
-        return squaredShare(distance, axis.above);
+        return shareOf(distance, axis.above, linear);
     }
     if (int32_t{axis.deadZone} + offset > -1)
     {
@@ -56,7 +60,7 @@ int16_t joystickDeflection(const JoystickAxis& axis, int16_t reading)
     {
         return -kFullDeflection;
     }
-    return wrap16(-squaredShare(distance, axis.below));
+    return wrap16(-shareOf(distance, axis.below, linear));
 }
 
 JoystickReading joystickRead(const JoystickDevice& device, const JoystickReading& reading)

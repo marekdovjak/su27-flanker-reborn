@@ -232,6 +232,15 @@ void FlightControls::readAxes(std::span<const data::DeviceState> devices, bool j
     reading_.y = readings[data::kAxisPitch];
     reading_.rudder = readings[data::kAxisRudder];
     reading_.throttle = readings[data::kAxisThrottle];
+    const auto linear = [&](size_t function, data::JoystickAxisBit axis)
+    {
+        const Source& source = sources_[function];
+        const bool is = source.any && profiles_[source.device].bindings[source.binding].tuning.linear;
+        return static_cast<uint8_t>(is ? axis : 0);
+    };
+    reading_.linear = static_cast<uint8_t>(linear(data::kAxisRoll, data::kJoystickAxisX) |
+                                           linear(data::kAxisPitch, data::kJoystickAxisY) |
+                                           linear(data::kAxisRudder, data::kJoystickAxisRudder));
 }
 
 void FlightControls::refresh(std::span<const data::DeviceState> devices, uint64_t us, bool listens, bool joysticks,

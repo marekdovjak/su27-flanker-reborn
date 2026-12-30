@@ -200,6 +200,40 @@ TEST_CASE("controls: the dead zone, the range, the output and the curve")
     CHECK(tunedReading(t, -32768, true) == 0);
 }
 
+TEST_CASE("controls: the page's place of an axis is what the simulation has in the end")
+{
+    const auto calibration = reborn::data::defaultJoystickCalibration();
+    const reborn::sim::JoystickAxis axis = reborn::sim::joystickAxis(calibration.x);
+    AxisTuning tuned;
+    tuned.deadZone = 5;
+    tuned.curve = 40;
+    tuned.output = 80;
+    bool same = true;
+    for (AxisTuning t : {AxisTuning{}, tuned})
+    {
+        for (const bool linear : {false, true})
+        {
+            t.linear = linear;
+            for (int32_t raw = -32768; raw <= 32767; raw += 11)
+            {
+                const auto at = static_cast<int16_t>(raw);
+                const double flown =
+                    0.5 + reborn::sim::joystickDeflection(axis, tunedReading(t, at, false), linear) / 8192.0;
+                const double off = flownPlace(t, at, false) - flown;
+                same = same && off < 0.001 && off > -0.001;
+            }
+        }
+    }
+    CHECK(same);
+    // Half the way: a quarter of the deflection, or a half of it. The throttle is never squared.
+    AxisTuning straight;
+    straight.linear = true;
+    CHECK(flownPlace({}, 16384, false) == doctest::Approx(0.625).epsilon(0.001));
+    CHECK(flownPlace(straight, 16384, false) == doctest::Approx(0.75).epsilon(0.001));
+    CHECK(flownPlace({}, 0, true) == doctest::Approx(0.5).epsilon(0.001));
+    CHECK(tunedReading(straight, 12345, false) == tunedReading({}, 12345, false));
+}
+
 TEST_CASE("controls: what is held on a device")
 {
     DeviceState d = stick();
@@ -275,7 +309,9 @@ TEST_CASE("controls: the file written and read back")
     tuning.curve = -20;
     tuning.range = 90;
     tuning.output = 80;
-    REQUIRE(d.bind(control("axis1"), kAxisRoll));
+    AxisTuning straight;
+    straight.linear = true;
+    REQUIRE(d.bind(control("axis1"), kAxisRoll, straight));
     REQUIRE(d.bind(control("axis2"), kAxisPitch, tuning));
     REQUIRE(d.bind(control("button1"), fn("fire")));
     REQUIRE(d.bind(control("hat1-up"), fn("fire")));
@@ -288,6 +324,7 @@ TEST_CASE("controls: the file written and read back")
     CHECK(text.find("jammer = none\n") != std::string_view::npos);
     CHECK(text.find("[joystick 044f:b10a#2 Thrustmaster T.16000M]\n") != std::string_view::npos);
     CHECK(text.find("pitch = axis2 reverse dead-zone 5 curve -20 range 90 output 80\n") != std::string_view::npos);
+    CHECK(text.find("roll = axis1 linear\n") != std::string_view::npos);
     CHECK(text.find("fire = button1, hat1-up\n") != std::string_view::npos);
     CHECK(text.find("[gamepad 045e:02a1]\n") != std::string_view::npos);
 

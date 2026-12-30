@@ -165,6 +165,9 @@ struct AxisTuning
     uint8_t range = 100;     // %, of the way that already gives the whole
     uint8_t output = 100;    // %, of the whole that the end gives
     bool reversed = false;
+    // The simulation squares the stick's and the rudder's deflection after all this, as the original; true: it does
+    // not. Nothing for the throttle, which is never squared.
+    bool linear = false;
 
     bool operator==(const AxisTuning&) const = default;
 };
@@ -173,6 +176,9 @@ double tunedDeflection(const AxisTuning& tuning, double way);
 // The axis -32768..32767 as the simulation's joystick reads it (0..0x3FFF, its middle 0x2000). `lever`: the throttle,
 // which has no middle: idle at the high end, full at the low one.
 int16_t tunedReading(const AxisTuning& tuning, int16_t raw, bool lever);
+// What the flight makes of it in the end, for the page: 0..1 from one end to the other, the middle 0.5 (`lever`: from
+// idle to full), the simulation's square in it.
+double flownPlace(const AxisTuning& tuning, int16_t raw, bool lever);
 
 // ---- the assignments
 
