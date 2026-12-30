@@ -20,9 +20,9 @@
 #               8-bit picture it was given through its palette (reborn_capture_check --frame, CHECK); then compared
 #               with the same flight's picture of that step written headless (--pictures), only reported: the
 #               palette's fade follows the g picture by picture, so a picture depends on the pictures before it
-# With GRAPHICS (the lines of a --graphics-script, "|" between them, @OUT@ the test's files' beginning) the page of the
-# graphics is used in the window's flight (menu.md "The graphics in a flight"; opened by --press u@picture or by a finger,
-# --mouse touch@picture=graphics); the flight then runs once more in the window without it (WITHOUT: its arguments):
+# With GRAPHICS (the lines of a --graphics-script, "|" between them, @OUT@ the test's files' beginning) the pages over the
+# flight are used in the window (menu.md "The settings in a flight"; opened by --press u@picture or escape@picture, or by
+# a finger, --mouse touch@picture=graphics); the flight then runs once more in the window without it (WITHOUT: its arguments):
 # the trace, and with MODE record the track, the same; the settings KEPT (name=value,...) stand in the user's folder's
 # reborn.ini after it, the pictures SAME (two of the script's shots, "|" between two pairs) are the same from the column
 # BESIDE on, those of OTHER are not (reborn_capture_check --beside, CHECK).
@@ -36,7 +36,7 @@
 # folder of its own (--user: the settings' defaults) and is never shown (--hidden-window: drawn and swapped off the
 # desktop). Without the game, or where no window can be opened (no display), the test says so in a line ctest reports
 # as skipped. Every run has a time limit; the window closes itself after FRAMES pictures at most (--frames; also
-# --steps, Escape).
+# --steps, Ctrl+Q).
 #   cmake -DREBORN=<reborn> -DDIFF=<trace-diff> -DCHECK=<reborn_capture_check> -DTIMES_CHECK=<reborn_frame_times_check>
 #         [-DREPLAY=<frame-replay>] -DGAME=<folder> -DMODE=keys|press|report|record|capture -DMISSION=<file>
 #         "-DARGS=<the flight's arguments>" -DFRAMES=<n> [-DREPORTS=<n>]
@@ -170,7 +170,7 @@ if(CONTROLS AND "${output}${errors}" MATCHES "controls.ini, line")
   message(FATAL_ERROR "The assignments given were not all read")
 endif()
 if(GRAPHICS)
-  if(NOT "${output}${errors}" MATCHES "The page of the graphics: opened [1-9][0-9]* times, [1-9][0-9]* changes")
+  if(NOT "${output}${errors}" MATCHES "The pages over the flight: opened [1-9][0-9]* times, [1-9][0-9]* changes")
     message(FATAL_ERROR "The page of the graphics was not opened, or nothing was changed on it")
   endif()
   file(STRINGS "${OUT}/${NAME}-user/reborn.ini" kept_lines)

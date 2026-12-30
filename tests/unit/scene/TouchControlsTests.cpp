@@ -559,7 +559,7 @@ TEST_CASE("touch buttons: the game's keys")
         CHECK_FALSE(f.controls.lit(modes[(i + 1) % 6]));
     }
     CHECK(f.tap(TouchControl::Pause));
-    CHECK(f.only(Kind::Tap, sim::kKeyS));
+    CHECK(f.only(Kind::PauseMenu, 0));
     // Hands apart: the stick, the fire and the throttle by three fingers.
     REQUIRE(f.press(TouchControl::Stick, 11));
     REQUIRE(f.press(TouchControl::Fire, 12));
@@ -634,9 +634,12 @@ TEST_CASE("touch lists: the views, the menu, the ejection held")
     f.controls.setFlight(flight);
     CHECK(f.tap(TouchControl::Time));
     CHECK(f.only(Kind::Tap, sim::kKeyS));
-    CHECK(f.tap(TouchControl::Pause)); // the menu closed; from a faster time the pause needs its key twice
-    f.take();
-    CHECK(f.count == 2);
+    CHECK(f.tap(TouchControl::Pause)); // this menu closed, the pause's opened over a faster time too
+    CHECK(f.only(Kind::PauseMenu, 0));
+    flight.speed = 0; // paused by a keyboard's S: on by the same button
+    f.controls.setFlight(flight);
+    CHECK(f.tap(TouchControl::Pause));
+    CHECK(f.only(Kind::Tap, sim::kKeyS));
     CHECK_FALSE(f.controls.shown(TouchControl::Eject));
 
     // A tap does not eject, two seconds do.

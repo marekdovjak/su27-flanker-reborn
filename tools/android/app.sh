@@ -271,7 +271,7 @@ check_touch() {
 # pads pad.py makes in the system: every part of the pad, taken away and back.
 check_gamepad() {
     local game=${1:?the game\'s folder} out=${2:-$work/check} pad keys
-    flown_start gamepad T_FTOFF.MIS --display-clock 60 --frames 420 --touch on --press ctrl@4+8,a@6,a@8 --gamepad-script "rt@2=100+60,stick@110=0/70+60,b@180,look@190=80/-80+8,rs@202,back@205,look@210=100/30+20,back@235,start@240,start@245,up@250,right@254,left@256,x@258,y@260,a@262+4,ls@270,down@275,stick@280=80/60+40,rb@330+20,away@360+8,lt@375=60+20"
+    flown_start gamepad T_FTOFF.MIS --display-clock 60 --frames 420 --touch on --press ctrl@4+8,a@6,a@8 --gamepad-script "rt@2=100+60,stick@110=0/70+60,b@180,look@190=80/-80+8,rs@202,back@205,look@210=100/30+20,back@235,up@250,right@254,left@256,x@258,y@260,a@262+4,ls@270,down@275,stick@280=80/60+40,rb@330+20,away@360+8,lt@375=60+20"
     flown_same gamepad T_FTOFF.MIS "$game" "$out"
     for pad in xbox dualsense; do
         flown_start $pad T_FREEF.MIS --touch on

@@ -52,12 +52,12 @@ The names are an Xbox pad's; another pad has the same places.
 | Left | the target: the next contact |
 | Right | the sensor on and off: the EOS in the close combat and the helmet's mode, the radar in the others |
 | Back / View | the outside view, and from any view the cockpit |
-| Start / Menu | the pause (from a faster time too: the key given twice, as the touch controls do) |
+| Start / Menu | the pause's menu: the settings, the flight's end (`menu.md` "The pause's menu"); again: back to the flight |
 
 The gear, the flaps, the brakes, the autopilot, the ejection and the rest have no button here: the keyboard's, the touch
 controls', or an assigned one (`controls.md`). A track played (`--play`) takes the right stick, Back and Start.
 
-While the page of the graphics is open (`menu.md` "The graphics in a flight") the pad is the page's and to the flight lies
+While a page is open over the flight (`menu.md` "The settings in a flight") the pad is the page's and to the flight lies
 untouched (`FlightGamepad::setAside`); a button still held at its closing does nothing until it is let go.
 
 **The sticks.** A part about each axis's middle gives nothing, and the whole comes a little before the stick's end. A

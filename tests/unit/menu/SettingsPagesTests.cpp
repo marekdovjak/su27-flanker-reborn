@@ -747,7 +747,7 @@ TEST_CASE("settings pages: over a flight a row changes what it does in the menu,
 TEST_CASE("settings pages: over a flight in a classic picture: whose settings they are, and the way to it")
 {
     menu::OverFlight flight;
-    flight.modern = false;
+    flight.renderer = data::RendererSetting::Classic;
     for (const bool phone : {false, true})
     {
         CAPTURE(phone);
@@ -763,5 +763,112 @@ TEST_CASE("settings pages: over a flight in a classic picture: whose settings th
         p.send(press);
         CHECK(p.answer == SettingsPages::OverAnswer::ShowModern);
         CHECK(p.taken().empty());
+    }
+}
+
+TEST_CASE("settings pages: the pause's menu over a flight: each of its pages and the way back, the flight's end")
+{
+    using Answer = SettingsPages::OverAnswer;
+    using Page = SettingsPages::OverPage;
+    menu::OverFlight flight;
+    for (const bool phone : {false, true})
+    {
+        CAPTURE(phone);
+        Pages p(phone ? ui::Area{914, 411, 1.0f} : ui::Area{1280, 720, 1.0f}, phone, &flight);
+        ui::Input back;
+        back.kind = Kind::Back;
+        ui::Input press;
+        press.kind = Kind::Press;
+        const auto go = [&p](ui::Direction direction)
+        {
+            ui::Input key;
+            key.kind = Kind::Go;
+            key.direction = direction;
+            p.send(key);
+        };
+        p.pages.openOverFlight(Page::Pause);
+        CHECK(p.says("PAUSED"));
+        CHECK(p.says("Ctrl+Q"));
+        for (const std::string_view name : {"resume", "pause-picture", "pause-graphics", "pause-sound", "end-flight"})
+        {
+            CAPTURE(test::String(name));
+            CHECK(p.ui.focused(name)); // RESUME has the keys first
+            ui::Box box;
+            REQUIRE(p.ui.find(name, box));
+            CHECK(box.y >= 0.0f);
+            CHECK(box.bottom() <= p.ui.height());
+            CHECK(p.answer == Answer::Nothing);
+            if (name.starts_with("pause-"))
+            {
+                p.send(press);
+                p.send({});
+                CHECK_FALSE(p.says("PAUSED"));
+                CHECK(p.has("close"));
+                CHECK(p.says("BACK"));
+                p.send(back);
+                CHECK(p.answer == Answer::Nothing);
+                p.send({});
+                CHECK(p.says("PAUSED"));
+                CHECK(p.ui.focused(name)); // where the page was opened
+            }
+            go(ui::Direction::Down);
+        }
+        p.ui.focus("end-flight");
+        p.send(press);
+        CHECK(p.answer == Answer::EndFlight);
+        p.ui.focus("resume");
+        p.send(press);
+        CHECK(p.answer == Answer::Close);
+        p.send(back);
+        CHECK(p.answer == Answer::Close);
+        CHECK(p.taken().empty());
+        flight.keyboard = false;
+        CHECK_FALSE(p.says("Ctrl+Q"));
+        flight.keyboard = true;
+    }
+    // The players of a network game share the time.
+    flight.waits = false;
+    Pages p({1280, 720, 1.0f}, false, &flight);
+    p.pages.openOverFlight(Page::Pause);
+    CHECK_FALSE(p.says("PAUSED"));
+    CHECK(p.says("The flight goes on"));
+}
+
+TEST_CASE("settings pages: over a flight the picture and the sound, their rows seen at once and none over another")
+{
+    using Page = SettingsPages::OverPage;
+    const menu::OverFlight flight;
+    for (const bool phone : {false, true})
+    {
+        CAPTURE(phone);
+        Pages p(phone ? ui::Area{914, 411, 1.0f} : ui::Area{1280, 720, 1.0f}, phone, &flight);
+        for (const Page page : {Page::Picture, Page::Sound})
+        {
+            p.pages.openOverFlight(page);
+            p.send({});
+            p.send({});
+            const std::initializer_list<std::string_view> picture{"renderer", "level", "field-of-view", "fullscreen"};
+            const std::initializer_list<std::string_view> sound{"sound", "sound-volume"};
+            ui::Box above;
+            REQUIRE(p.ui.find("close", above));
+            for (const std::string_view name : page == Page::Picture ? picture : sound)
+            {
+                CAPTURE(test::String(name));
+                ui::Box box;
+                REQUIRE(p.ui.find(name, box));
+                CHECK(box.y >= above.bottom());
+                CHECK(box.bottom() <= p.ui.height());
+                above = box;
+            }
+        }
+        CHECK(p.tap("sound-volume", 0.0f) == "sound-volume,");
+        CHECK(p.pages.settings().soundVolume == 0);
+        p.pages.openOverFlight(Page::Picture);
+        CHECK(p.tap("renderer", 0.5f) == "renderer,");
+        CHECK(p.pages.settings().renderer == data::RendererSetting::Classic);
+        p.pages.showRenderer(data::RendererSetting::ClassicSmooth); // F12
+        CHECK(p.tap("renderer", 0.9f).empty());
+        CHECK(p.tap("fullscreen") == "fullscreen,");
+        CHECK(p.pages.settings().fullscreen);
     }
 }

@@ -102,7 +102,8 @@ to keep the application's data (from Android 10 on).
 @if windows mac
 4. The menu comes. Its green button puts you straight into an aircraft: FIRST
    FLIGHT, later CONTINUE with the mission you flew last.
-5. Escape ends a flight and the menu is back. QUIT ends the program.
+5. Escape pauses a flight and shows a menu: the settings, END FLIGHT. After a
+   flight the menu is back; its QUIT ends the program.
 @end
 @if mac
    Command+Q ends it too, also during a flight.
@@ -274,7 +275,9 @@ SETTINGS, CONTROLS shows all of them and changes any. The most needed:
   Q, E                the decoys, the jammer
   Ctrl+E              eject
   S, Ctrl+A           pause, faster time (S again: normal)
-  Escape, Ctrl+Q      the end of the flight
+  Escape              pause with a menu: the picture, the graphics, the sound,
+                      the end of the flight
+  Ctrl+Q              the end of the flight at once
 
 @end
 @if mac
@@ -315,7 +318,8 @@ This program's own:
                     smooth (the original's with OpenGL)
   U                 the modern picture's settings over the flight: each change
                     is seen at once. The flight waits meanwhile (not with
-                    other players). U again or Escape closes them
+                    other players). U again or Escape closes them.
+                    Also in Escape's menu, with the picture and the sound
 @end
 @if windows
   Alt+Enter         fullscreen or a window
@@ -371,7 +375,8 @@ The stick is under your right thumb, everything else under the left one.
   GEAR, FLAPS, AIR BRAKE, WHEELS, AUTOPILOT
                           as they say; WHEELS brakes while it is held. On a
                           phone some of these are in the menu
-  The top row             the menu, the modes, the view, the pause
+  The top row             the menu, the modes, the view, the pause (with the
+                          settings and END FLIGHT)
 
 - A tap on the HUD's glass opens the modes as large buttons: navigation, beyond
   visual range, close combat, air to ground, along the axis, helmet sight.

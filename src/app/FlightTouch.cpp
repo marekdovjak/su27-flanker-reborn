@@ -213,6 +213,10 @@ void FlightTouch::takeActions()
         {
             graphics_ = true;
         }
+        else if (actions[i].kind == scene::TouchAction::Kind::PauseMenu)
+        {
+            pause_ = true;
+        }
         else
         {
             keys_.add(actions[i]);

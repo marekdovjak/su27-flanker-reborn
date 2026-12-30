@@ -484,7 +484,15 @@ void TouchControls::chosen(TouchControl control)
         }
         break;
     case TouchControl::Pause:
-        // The key turns the usual speed over with the pause; from a faster time it first goes back to the usual one.
+        // The pause's menu; a flight that the key S paused goes on by the same button.
+        if (!layout_.area().pocket && flight_.speed != 0)
+        {
+            popup_ = Popup::None;
+            act(TouchAction::Kind::PauseMenu, 0);
+            break;
+        }
+        // The small phone has no such menu: the game's own pause. The key turns the usual speed over with the pause;
+        // from a faster time it first goes back to the usual one.
         if (flight_.speed > 1)
         {
             act(TouchAction::Kind::Tap, sim::kKeyS);
@@ -894,6 +902,7 @@ void TouchKeys::add(const TouchAction& action)
         break;
     case TouchAction::Kind::NextPicture:
     case TouchAction::Kind::Graphics:
+    case TouchAction::Kind::PauseMenu:
         break;
     }
 }

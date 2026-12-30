@@ -1,6 +1,7 @@
-// The page GRAPHICS over a flight's picture (.claude/docs/menu.md "The graphics in a flight"): the menu's own rows
-// (menu::SettingsPages) used by the window's mouse, fingers, keys and gamepad, each change handed to the flight at once
-// and written into the settings' file when it is let go; drawn over the finished picture of any renderer.
+// The pages over a flight's picture (.claude/docs/menu.md "The pause's menu", "The settings in a flight"): the pause's
+// menu and the settings' pages it leads to, GRAPHICS by a key of its own too. The menu's own rows (menu::SettingsPages)
+// used by the window's mouse, fingers, keys and gamepad, each change handed to the flight at once and written into the
+// settings' file when it is let go; drawn over the finished picture of any renderer.
 #pragma once
 
 #include "app/CommandLine.h"
@@ -29,7 +30,7 @@ namespace reborn::app
 class FlightGraphics
 {
 public:
-    // The key that opens and closes it: U, no key of the game's or of the program's.
+    // The key that opens and closes the page GRAPHICS: U, no key of the game's or of the program's.
     static constexpr uint16_t kScanKey = 0x16;
 
     // The flight's picture drawn into the framebuffer bound, at a size and a depth of its own (a script's `shot`).
@@ -46,7 +47,7 @@ public:
         return open_;
     }
     // False logged: it cannot be drawn.
-    bool open(const render::gl::Functions& gl);
+    bool open(const render::gl::Functions& gl, menu::SettingsPages::OverPage page);
     // What was changed and not written yet is.
     void close();
     // Everything of GL given back, and made again when it was there (a context that is a new one).
@@ -62,9 +63,12 @@ public:
     // At every refresh while it is open: the page built for the window as it is, the script's next line. False: the
     // script failed (logged).
     bool refresh(const platform::Window& window, const menu::OverFlight& flight, const Picture& picture);
-    // What was pressed since the last call: the page is to be closed; the modern picture is wanted.
+    // What was pressed since the last call: the pages are to be closed; the flight is to be ended (closed too); a
+    // picture is wanted, the full screen or a window.
     bool closeAsked();
-    bool modernAsked();
+    bool endAsked();
+    std::optional<data::RendererSetting> rendererAsked();
+    std::optional<bool> fullscreenAsked();
     // The settings changed since the last call put into the flight's own; whether there were any.
     bool takeChanges(data::ProgramSettings& settings);
 
@@ -95,8 +99,11 @@ private:
     const render::gl::Functions* gl_ = nullptr;
     PageInput input_;
     std::optional<ui::Input> move_; // the last of the moves in a row
+    uint32_t padBefore_ = 0;        // the pad's buttons at the last look
     bool close_ = false;
-    bool modern_ = false;
+    bool end_ = false;
+    std::optional<data::RendererSetting> renderer_;
+    std::optional<bool> fullscreen_;
     std::vector<std::string_view> changed_; // not taken by the flight yet
     std::vector<std::string_view> kept_;    // not written yet
     uint64_t opened_ = 0;

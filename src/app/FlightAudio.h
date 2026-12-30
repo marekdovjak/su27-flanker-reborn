@@ -35,6 +35,10 @@ public:
     // The sound as the settings ask (nothing when off); what cannot be had is logged and the flight goes on silent.
     void start(const Options& options, const data::ProgramSettings& settings, FolderFiles& files,
                const sim::World& world);
+    // Other settings than the flight began with: the volume at once, another style begun anew. `paused`: the flight
+    // stands still just now.
+    void change(const Options& options, const data::ProgramSettings& before, const data::ProgramSettings& settings,
+                FolderFiles& files, const sim::World& world, bool paused);
     void frame(const sim::World& world);
     void refresh();
     void pause();
