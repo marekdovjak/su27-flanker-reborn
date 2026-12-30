@@ -415,10 +415,10 @@
     </ClCompile>
     <ClInclude Include="..\..\tests\unit\player\Phone.h" />
     <ClCompile Include="..\..\tools\symbian\player\PlayerRun.cpp">
-      <PreprocessorDefinitions>REBORN_VERSION="0.5.2";%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>REBORN_VERSION="0.5.3";%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="..\..\tools\symbian\player\PlayerMenu.cpp">
-      <PreprocessorDefinitions>REBORN_VERSION="0.5.2";%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>REBORN_VERSION="0.5.3";%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="..\..\tools\symbian\player\ModelBook.cpp" />
     <ClCompile Include="..\..\tools\symbian\player\PlayerControls.cpp" />

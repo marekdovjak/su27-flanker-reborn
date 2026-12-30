@@ -434,9 +434,10 @@ next flight on.
   GRAPHICS  how far the ground and the objects reach, the detail of the
             models, smooth edges (when the motion is not smooth, turn down the
             objects' reach and the smooth edges first); the light on the
-            hills, the look of the sea, the lights at night, a limit of
-            pictures a second (60 unless you change it). This page opens in a
-            flight too
+            hills, the look of the sea, soft smoke and explosions, shadows on
+            the shape of the ground, the lights at night, a limit of pictures
+            a second (60 unless you change it). This page opens in a flight
+            too
   SOUND     modern, the original's or off; the volume
 @if windows mac
   CONTROLS  every key, joystick button and axis; the gamepad, the outside view

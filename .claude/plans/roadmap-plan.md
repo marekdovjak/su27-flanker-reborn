@@ -7,15 +7,9 @@ left of it comes here. Design: `.claude/docs/architecture.md`; checks and the ga
 
 ## Now
 
-- **Next, in this order** (Marek, 2026-12-30: of all that is left only these interest him now):
-  1. The original's bugs fixed as options: built (24), off by default, by one switch of the menu's page GAME
-     or by `--corrections` (`corrections.md`). The battles stay as hard; nothing left but the network's and the track's.
-  2. Soft smoke and explosions in the modern picture (E17, "The modern picture's extras"): built on the branch
-     `modern/soft-smoke-shadows`, the setting `smoke` (off, soft, strong).
-  3. The shadows on the ground's shape (E11), laid on the meshes: built on the same branch, the setting `ground-shadows`
-     (off, soft, strong).
-
-  2 and 3 are a new look: into `main` only after he has seen it and said yes; never on Symbian.
+- **The three that interested him most** (Marek, 2026-12-30) are built: the original's bugs fixed as options
+  (`corrections.md`; nothing left but the network's and the track's), the soft smoke and explosions (E17) and the shadows
+  on the ground's shape (E11; both `render-modern.md`). What comes next is his to choose.
 - **Put off by that** (the order of 2026-12-29), each in a session and on a branch of its own: Android everywhere, the
   editor's box, Android's Visual Studio solution ("Left from what is built", "Later").
 
@@ -74,12 +68,12 @@ player, cost of the work, risk; Marek chooses which and in what order (`decision
 | E8 | **Free look** by the mouse and head tracking: a picture-only turn on top of the original's pan (the look angles the fire control reads stay the original's; a free look the simulation sees would be an option recorded in a track's head, `.claude/rules/core-code.md`). Later (Marek, 2026-12-26, asked for under the video). OpenTrack first: its UDP output (six little-endian doubles: x, y, z in cm, yaw, pitch, roll in degrees), tested by a script's head and by its webcam tracker. TrackIR itself open: no device here, its SDK seems to need an agreement with its maker, and OpenTrack does not list its camera as an input | high for sim players | medium | medium: the panel is a flat picture, so it moves as a whole |
 | E9 | **Detail textures of the ground** by its style (fields, forest, town, runway), generated, with anisotropic filtering where the platform has it; normals for the look only | high low down | medium to high | medium: can clash with the original's flat look |
 | E10 | **Lighting per pixel** on the models (the sun's glint on the canopy and the metal) beside Gouraud | medium | low to medium | low; fill rate on the phones |
-| E11 | **The shadows on the ground's shape**: the flat shadows laid on the meshes: built 2026-12-30, waits for Marek's yes (`render-modern.md` "The shadows on the ground's shape"); real shadows (shadow maps: depth textures are an ES 2.0 extension) with self-shadowing only if he asks: simple effects are enough for him | medium near the ground | medium; high for shadow maps | medium |
+| E11 | **The shadows on the ground's shape**: the flat shadows laid on the meshes: built 2026-12-30 (`render-modern.md` "The shadows on the ground's shape"); real shadows (shadow maps: depth textures are an ES 2.0 extension) with self-shadowing only if he asks: simple effects are enough for him | medium near the ground | medium; high for shadow maps | medium |
 | E12 | **The sun's bloom and a halo**, the horizon's glow at dawn and dusk over the bands' colours | medium | low to medium | low: overdone easily |
 | E13 | **Brightness, gamma** and the shading in linear light; palette editions (other colour sets of the game's 236 colours, the player's own) | low to medium | low | low |
 | E14 | **Ultra-wide and several monitors**: the field of view by setting (30 to 150 degrees), three screens each with its own projection | low (few have them) | medium | low |
 | E15 | **The HUD in the outside views** (a setting), the cockpit's panel hidden (the HUD alone) | low to medium | low | low |
-| E17 | **Smoke, trails, contrails, explosions** as soft particles: built 2026-12-30, waits for Marek's yes (`render-modern.md` "The soft smoke"); left: the afterburner's flame, the speed on the iPad and the Android tablet; the cloud layer as soft clouds; their draw distance by the multiplier | high | medium to high | low: their simulation is built |
+| E17 | **Smoke, trails, contrails, explosions** as soft particles: built 2026-12-30 (`render-modern.md` "The soft smoke"); left: the afterburner's flame, the speed on the iPad and the Android tablet; the cloud layer as soft clouds; their draw distance by the multiplier | high | medium to high | low: their simulation is built |
 | E18 | **VR** (OpenXR): stereo, the head tracked; the original's cockpit is a flat picture, so only outside views or a floating panel | high for a few | high | high: later, a milestone of its own |
 
 Smaller ideas: debris on hits falling to the ground (picture only); a camera to look at a crash site; a "recover" after a
@@ -140,6 +134,7 @@ written and closed: M0 to M6 `git show f26c2b3:.claude/plans/roadmap-plan.md`, t
 | R7: 0.5.0, the controls assigned, the pause's menu, the graphics in a flight, the hills and the sea | 2026-12-30 | `controls.md`, `menu.md`, `render-modern.md` |
 | R8: 0.5.1, the modern picture smooth and whole over the towns | 2026-12-30 | `render-modern.md`, `performance.md` |
 | R9: 0.5.2, the original's bugs fixed by a switch, the stick's square switched off | 2026-12-30 | `corrections.md`, `controls.md` |
+| R10: 0.5.3, soft smoke and explosions, the shadows on the ground's shape, the camera smooth after a crash | 2026-12-30 | `render-modern.md`, `menu.md` |
 | M7: the Mac, the iPad and the iPhone (`m7-apple-plan.md`) | 2026-12-25 | `platform.md`, `touch.md`, `gamepad.md`, `build.md` |
 | M10: the network game, with the original too (`m10-network-plan.md`) | 2026-12-26 | `network.md` |
 | M9: the start menu, the mission editor, the debriefing, the encyclopedia (`m9-editor-plan.md`) | 2026-12-29 | `menu.md`, `ui.md`, `mission-editor.md`, `editor.md`, `render-map.md`, `encyclopedia.md` |

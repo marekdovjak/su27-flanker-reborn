@@ -164,9 +164,8 @@ None.
 | 2026-12-30 | **Agents may push** (Marek): "pushovat uz mozes"; the ban of 2026-12-17 was in his way. The remotes stay as they are. |
 | 2026-12-30 | **0.5.2 with the switch for the original's bugs and the stick's square** (Marek): the release on GitHub, only the last number of the version raised. |
 | 2026-12-30 | **The smoke and the shadows simple and in steps** (Marek, while they were built): "Nemusia to byt high-tech efekty. Mozno odstupnovane ako pri kopcoch a mori". So each has `off`, `soft` and `strong` on the page GRAPHICS, `soft` the default as with the hills and the sea; no shadow maps. |
+| 2026-12-30 | **The soft smoke and the shadows into `main`, and 0.5.3 with them** (Marek, who flew them: "vyzera to fajn"), once the camera's stutter he met after a crash was put right: the release on GitHub, only the last number of the version raised. |
 
 ## Waiting for Marek
 
-- The soft smoke and the shadows on the ground's shape (branch `modern/soft-smoke-shadows`): his look at them and his yes
-  before they come into `main`.
 - The repository's link in the video's description, once YouTube allows the channel links that can be clicked.
