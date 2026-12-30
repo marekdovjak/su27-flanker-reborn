@@ -150,6 +150,7 @@ None.
 | 2026-12-29 | **The graphics' settings in a flight, seen as they change** (Marek): "nastavenia grafiky by mohli byt aj pocas letu pristupne ... Bolo by fajn vidiet live zmeny v nastaveniach". The small choices made without him (`menu.md` "The graphics in a flight"): the key U; the page at the left, the world beside it; the flight waits, but not a network game's; a gamepad uses the page and does not open it; the smooth edges changed at once too. |
 | 2026-12-29 | **The sea in three strengths, `soft` the default** (Marek, after the pictures of the trial on `modern/sea`: "1"): the gentlest one; the stronger ones and today's picture stay choices on the page GRAPHICS (`render-modern.md` "The sea"). |
 | 2026-12-29 | **None of the modern picture's extras on Symbian** (Marek): "na symbiane nech tieto vylepsenia niesu dostupne (kopce, more, ani dalsie buduce vylepsenia)": not drawn there and not on its page GRAPHICS, the later ones neither. |
+| 2026-12-30 | **At most 60 pictures a second by default** (Marek): "default fps nastav vsade (asi okrem symbianu) na 60, nech setrime baterku. bez limitu je zbytocny luxus, kto chce, tak si nastavi": on every platform but Symbian, which has the original's pace; no limit stays a choice, and a file that says `frame-limit = off` keeps it (`app.md` "The pictures' pace"). |
 
 ## Waiting for Marek
 

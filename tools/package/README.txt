@@ -422,7 +422,8 @@ next flight on.
   GRAPHICS  each part of that level by itself: how far the ground and the
             objects reach, the detail of the models, smooth edges; the light
             on the hills, the look of the sea, the lights at night, a limit of
-            pictures a second. This page opens in a flight too
+            pictures a second (60 unless you change it). This page opens in a
+            flight too
   SOUND     modern, the original's or off; the volume
   CONTROLS  the gamepad, the joystick, the outside view by the mouse
   GAME      the folder of your game, your callsign, the recording of flights,

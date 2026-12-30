@@ -363,10 +363,10 @@ What draws what, on every phone:
 - **`--pacing steps`** makes everything a picture wants before it, predicts nothing and lets nothing come softly: each
   picture is the PC's modern one of the step (`--small-overlay`, `app.md`).
 - **The pace**: the original's pictures alone, a picture in 31 ms at most, 32 a second ("How it runs"; Marek, 2026-12-29:
-  the pace the original's engine is made for, nothing made between): `phoneSettings` has the smooth motion off. With
-  `smooth = predict` or `interpolate` in `User\reborn.ini` there are between two frames of the simulation as many pictures
-  as the phone draws until the next is due, each at its own moment (`Player::between`, `ModernFlight::again`;
-  `render-modern.md` "Smooth motion"), but never with `--pacing steps` nor with the clock standing. The simulation, its
+  the pace the original's engine is made for, nothing made between): `phoneSettings` has the smooth motion off and no
+  `frame-limit`, which the player does not read. With `smooth = predict` or `interpolate` in `User\reborn.ini` there are
+  between two frames of the simulation as many pictures as the phone draws until the next is due, each at its own moment
+  (`Player::between`, `ModernFlight::again`; `render-modern.md` "Smooth motion"), but never with `--pacing steps` nor with the clock standing. The simulation, its
   steps and its trace are the same. `player.pace=` counts them all as shown.
 - **The log**: `player.look=modern, drawn by the graphics chip` or `classic flat, drawn by the processor`; after each
   `player.pace=` and `player.played=`, a picture's average: `player.orders=` (the window's thread giving the chip its

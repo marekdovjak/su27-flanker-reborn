@@ -451,7 +451,9 @@ TEST_CASE("settings pages: the graphics: the limit of pictures a second")
         "frame-limit,";
     Pages p;
     p.tap("tab-graphics");
-    CHECK(p.says("NO LIMIT"));
+    CHECK(p.pages.settings().frameLimit == 60);
+    CHECK(p.says("60"));
+    CHECK_FALSE(p.says("NO LIMIT"));
     CHECK(p.tap("frame-limit", 0.0f) == "frame-limit,");
     CHECK(p.pages.settings().frameLimit == 30);
     CHECK(p.says("30"));
@@ -464,6 +466,7 @@ TEST_CASE("settings pages: the graphics: the limit of pictures a second")
     CHECK(p.pages.settings().frameLimit == 31);
     CHECK(p.tap("frame-limit", 0.999f) == "frame-limit,");
     CHECK(p.pages.settings().frameLimit == 0);
+    CHECK(p.says("NO LIMIT"));
     p.ui.focus("frame-limit");
     key.direction = ui::Direction::Left;
     p.send(key);
@@ -475,7 +478,7 @@ TEST_CASE("settings pages: the graphics: the limit of pictures a second")
     CHECK(p.says("480"));
     CHECK(p.pages.settings().frameLimit == 480);
     CHECK(p.tap("defaults") == kPage);
-    CHECK(p.pages.settings().frameLimit == 0);
+    CHECK(p.pages.settings().frameLimit == 60);
 }
 
 TEST_CASE("settings pages: the graphics: the night's lights, the soft detail, and the page's own defaults")
@@ -494,7 +497,7 @@ TEST_CASE("settings pages: the graphics: the night's lights, the soft detail, an
     CHECK(p.pages.settings().objectDistance == 8);
     CHECK(p.pages.settings().nightLights);
     CHECK(p.pages.settings().detailFade);
-    CHECK(p.pages.settings().frameLimit == 0);
+    CHECK(p.pages.settings().frameLimit == 60);
 }
 
 TEST_CASE("settings pages: the graphics: the relief of the hills in four steps, and back to the default")
