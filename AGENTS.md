@@ -32,4 +32,4 @@ the docs after changing sources).
 - Repository files in English; the conversation with Marek in Slovak.
 - No code of the original program and none of the game's files in the repository (`.claude/rules/original.md`).
 - Nothing from the local notes goes into a tracked file or a commit message.
-- Commit locally after each finished step; never push, never change remotes.
+- Commit locally after each finished step; a push to `origin` is allowed; never change remotes.

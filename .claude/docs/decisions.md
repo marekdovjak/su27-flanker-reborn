@@ -31,7 +31,7 @@ None.
 | 2026-12-17 | **The cockpit in 16:9**: the panel scaled to the height and centred, the world on the sides, the HUD and the instruments as vectors at full resolution; the classic modes stay 4:3. |
 | 2026-12-17 | **The original's bugs whose fix changes the simulation**: the faithful game by default; each fix later only as an option, off by default, recorded in the track's head. |
 | 2026-12-17 | **The AI setup**: the knowledge base in `.claude/docs`, the rules in `.claude/rules`, the plans in `.claude/plans`, hooks that name a file's docs and ask for the docs after a change of the sources, `CLAUDE.md` for Claude and `AGENTS.md` for Codex. Repository files in English, the conversation in Slovak. |
-| 2026-12-17 | **Agents commit locally after each finished step**; never a push, never a change of remotes. |
+| 2026-12-17 | **Agents commit locally after each finished step**; never a push (changed 2026-12-30, below), never a change of remotes. |
 | 2026-12-18 | **Symbian's toolchain** (M0): **B, symbian-platform** (Clang 23, libc++, CMake, in WSL or on Linux) builds the game for Symbian; **A, GCC 14.2 with the Belle SDK** (the Windows 7 VM) stays as the second build that keeps the core free of one compiler. Reasons: B needs no VM, builds through CMake, has nearly all of libc++, runs about 20 % faster and brings EKA2L1. Its known limits: young (0.3.0), `operator new` at most 16 MB, the 808 debugs it only from an unsigned package, no `std::sort`, larger packages, leaves out of system code not yet examined (`architecture.md` "Building for Symbian"). |
 | 2026-12-18 | **The language: C++20** everywhere; the core's standard headers only those both A and B have (the allow list in `architecture.md` "The language and the rules of the code"); no `<cstring>` and no `<cmath>` in the core: its own copy and its own math. |
 | 2026-12-18 | **Debugging on Symbian** from the console: `coda.py debug` (CODA over WLAN) and `RDebug` logs; EKA2L1 with the player's own phone's firmware for runs without a phone. |
@@ -160,6 +160,7 @@ None.
 | 2026-12-30 | **What is next: the original's bugs fixed as options, soft smoke and explosions, the shadows on the ground** (Marek), in this order; everything else in the plan put off (`roadmap-plan.md` "Now"). |
 | 2026-12-30 | **The corrections first measured, then a setting or none** (Marek): a setting in the menu "zavisi ci sa prakticky prejavia tak, ze si ich hrac vsimne". Measured, they are hardly noticed; he has the setting all the same: one switch for all eight, SETTINGS, GAME, "Fix the original's bugs" ("bug je jasne co je"), off by default; a track keeps the ones it was flown with (`corrections.md`). |
 | 2026-12-30 | **The square of the stick can be switched off** (Marek), an axis at a time, by a switch in TUNE; on, as the original, unless the player chooses otherwise. The page shows what goes into the simulation in the end, the square in it, not what is sent to it. The simulation leaves the square out itself, by a bit with each reading, so that the centre stays right (`controls.md` "The square"). A curve point by point stays not planned. |
+| 2026-12-30 | **Agents may push** (Marek): "pushovat uz mozes"; the ban of 2026-12-17 was in his way. The remotes stay as they are. |
 
 ## Waiting for Marek
 
