@@ -1040,7 +1040,8 @@ of its pixels and no channel differs by more than its `es2-within`; the pictures
 pixel, that frame through its palette converted on the CPU; no picture drawn by GL has fewer colours than the flight's
 `colours`. On the Mac, which has no OpenGL ES of its own, all of it but the ES 2.0 pictures. The bounds in
 `tests/smooth/<flight>.txt` are the first measured (2026-12-23, Windows 11, Intel Iris Xe; the tests stay on that card
-where there are two, as `modern-agree-*`), never loosened. The M1's fewest colours are Intel's in every flight but four,
+where there are two, as `modern-agree-*`), never loosened, but the fewest colours of `CAS_1` and `PINPOINT`, which are
+an AMD Radeon RX 6800's, one colour fewer than Intel's (142 and 162; 2026-12-30, `decisions.md`). The M1's fewest colours are Intel's in every flight but four,
 which have one fewer (`colours-mac`, 2026-12-25): its pictures have Intel's colour in at least 97 % of their pixels (99 %
 in most; the rest edges and rounding), but one picture in 88.6 % (`CAS_1` step 1440: one shade of a large face, no
 channel by more than 8). ES 2.0's differences are of 1
