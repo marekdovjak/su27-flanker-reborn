@@ -4,9 +4,10 @@
 // loop's clock a refresh of that rate per line, the swap the clock's, no refresh missed; with --smooth <way> every
 // modern refresh drawn by that way, the drawn state behind the picture's moment measured, never below 0 nor a second
 // or more. Prints a summary (with the smooth motion's: how far behind on average and at most, prediction's largest
-// correction).
+// correction); with --whole-ground the first modern picture had its whole ground: its building took longer than in all
+// the later ones together.
 //   reborn_frame_times_check <file> [--switches <n>] [--clock <hz>] [--start modern|classic]
-//                            [--smooth off|interpolate|predict]
+//                            [--smooth off|interpolate|predict] [--whole-ground]
 // Exit 0 when it holds, 1 when not, 2 a wrong command line.
 #include "data/FrameTimes.h"
 
@@ -25,7 +26,7 @@ int main(int argc, char** argv)
     {
         std::fputs("Usage: reborn_frame_times_check <file> [--switches <n>] [--clock <hz>]\n"
                    "                                [--start modern|classic|classic-smooth] [--cycle]\n"
-                   "                                [--smooth off|interpolate|predict]\n",
+                   "                                [--smooth off|interpolate|predict] [--whole-ground]\n",
                    stderr);
         return 2;
     }
@@ -34,6 +35,7 @@ int main(int argc, char** argv)
     int startMode = -1;
     int smoothWay = -1;
     bool cycle = false;
+    bool wholeGround = false;
     for (int i = 2; i < argc; i += 2)
     {
         const std::string_view option = argv[i];
@@ -41,6 +43,12 @@ int main(int argc, char** argv)
         {
             // Each switch the next mode of F12's cycle: modern, classic flat, classic smooth (app.md).
             cycle = true;
+            --i;
+            continue;
+        }
+        if (option == "--whole-ground")
+        {
+            wholeGround = true;
             --i;
             continue;
         }
@@ -122,6 +130,8 @@ int main(int argc, char** argv)
     int64_t jumpMmMax = 0;
     int64_t jumpMilliDegreesMax = 0;
     uint64_t jumps = 0;
+    int64_t firstBuildUs = -1; // the first modern picture's
+    int64_t laterBuildUs = 0;
     FrameTimesMode mode = FrameTimesMode::Modern;
     while (reader.next(record))
     {
@@ -163,6 +173,11 @@ int main(int argc, char** argv)
             gpuMax = record.gpuUs > gpuMax ? record.gpuUs : gpuMax;
         }
         cpuMax = record.cpuUs > cpuMax ? record.cpuUs : cpuMax;
+        if (record.mode == FrameTimesMode::Modern)
+        {
+            laterBuildUs += firstBuildUs < 0 ? 0 : record.buildUs;
+            firstBuildUs = firstBuildUs < 0 ? record.buildUs : firstBuildUs;
+        }
         missed += record.missed;
         if (record.sinceUs < 0 || record.cpuUs < 0)
         {
@@ -227,6 +242,15 @@ int main(int argc, char** argv)
         static_cast<unsigned long long>(frames), static_cast<unsigned long long>(switches),
         static_cast<unsigned long long>(missed), static_cast<long long>(cpuMax), static_cast<long long>(gpuMax),
         static_cast<unsigned long long>(gpuMeasured), static_cast<long long>(frameMax));
+    if (wholeGround)
+    {
+        if (firstBuildUs <= laterBuildUs)
+        {
+            fail(0, "the first modern picture did not wait for the whole ground");
+        }
+        std::printf("the ground's building: %lld us before the first modern picture, %lld us in the later ones\n",
+                    static_cast<long long>(firstBuildUs), static_cast<long long>(laterBuildUs));
+    }
     if (smoothWay >= 0)
     {
         if (behindCount == 0)

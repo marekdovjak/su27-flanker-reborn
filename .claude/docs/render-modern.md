@@ -117,7 +117,8 @@ a distance) and the target's size:
   target's continuous `(i + 0.5) × scale`: at 640 x 480 the modern camera projects where the classic one does.
 - **The axis** (`CameraTarget::axis`, `ModernRenderer::setAxis`; 0 in a flight): pixels the picture slides to the right,
   unstretched; the menu's scene has its aircraft beside the buttons by it. `setGroundWhole` has that scene's ground
-  made whole before a picture is drawn, not a part a picture.
+  made whole before a picture is drawn, not a part a picture, and that of a flight's first picture on a PC and the Mac
+  (`app.md` "A flight in the window").
 - **The field of view** (`field-of-view` in the settings, `app.md`): 0 the original's; else the vertical angle in
   degrees over the target's height, the view's axis in the target's centre, the pixels' shape the original's.
 - **Positions**: the camera's position the simulation's integers; every other position relative to it, the
@@ -309,7 +310,7 @@ only about a sixth of their corners lie on a corner of another piece. Four setti
 - **The building** gets 20 steps before the region's own (a block read each, most of them kept from the regions
   beside) and up to about ten before its upload, `kJoinedAtOnce` indices each. Only a block really read
   (`TerrainBlocks::holdsSubBlock`) and a slice over `kFewJoined` indices count as heavy steps, so the ground is whole
-  about as soon as without the relief (`app-window-renew` looks at it).
+  about as soon as without the relief.
 - **Gullies and ridges**: a tile of 256 x 256 slopes and shades (`makeReliefTile`, made by numbers when the relief is
   first on; nothing of it from the game or another source), laid from above twice, its sides 2.6 km and 620 m, whole
   times in a region. It turns the normal; nothing of the ground moves. None at sea level (it grows to 120 m), a

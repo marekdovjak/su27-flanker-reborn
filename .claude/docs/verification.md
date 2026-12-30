@@ -1201,7 +1201,7 @@ frames). F12 and the display's rate (M5 step 3): `app-window-f12`, the same flig
 `reborn_frame_times_check` (five switches, each the mode's change, a refresh of 1/144 s per line, nothing missed).
 The smooth motion (M5 step 7): `app-window-smooth-off`, `-interpolate`, `-predict`, the same flight at 144 Hz with
 `--smooth <way>` and F12 twice, the same trace as headless; their `--frame-times` read back with `--smooth <way>`
-(every modern refresh drawn by the way, the drawn state's delay measured). The window tests run their window hidden
+(every modern refresh drawn by the way, the drawn state's delay measured, the whole ground made before the first). The window tests run their window hidden
 (`--hidden-window`), each in its own user's folder (`--user`: the settings' defaults, so the modern picture at the
 start).
 
@@ -2046,6 +2046,11 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
 
   So the editor is no slower than `render-map.md` has it (1.2 to 2.7 and 2.4 to 4.7 ms) and the living menu costs the
   processor what `menu.md` has (2 to 4 ms a picture, about 16 pictures a second). Not measured on the iPad.
+- **The whole ground before a flight's first picture** (2026-12-30, `app.md` "A flight in the window"; Marek-PC, a hidden
+  window of 2560 x 1440, the defaults, `T_FREEF` and `T_FTOFF`, four runs each): 58 to 62 ms of the picture's 63 to 68, after
+  the graphics were made anew 54 to 57, and nothing left to build at the pictures after it; made a part a picture it was
+  complete after some 1,030 pictures (7 s at 144 Hz). From the picture's start to the next one's 74 to 85 ms by the wall clock
+  (113 the first time, in the driver's swap); by the flight's 0.2 ms at most (the last run of each).
 - **The hills' relief** (2026-12-29, `render-modern.md`), on this notebook's integrated chip (Intel Iris Xe, driver
   32.0.101.7085, GL 3.3), Release, a hidden window of 1920 x 1080, 4 samples, the display clock 60 Hz, the graphics'
   defaults, 12:00, the outside view: 24 s among the hills at 950 m, at the end a slope over nearly the whole picture.
