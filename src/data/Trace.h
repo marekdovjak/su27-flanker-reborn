@@ -1,6 +1,7 @@
 // The state trace: this project's own binary format of a flight's state, a record per 1/16 s step, written by the
 // simulation and by the recorder of the references, compared by tools/trace-diff (.claude/docs/trace.md). The writer
-// streams into a caller's sink; the reader takes a trace given whole as bytes. Reads and writes no file itself.
+// streams into a caller's sink; the reader takes a trace given whole as bytes, or a block at a time. Reads and writes
+// no file itself.
 #pragma once
 
 #include "core/Types.h"
@@ -227,6 +228,15 @@ public:
     // The trace in the bytes, its head read and every block checked; on an error it stays closed and errorOffset()
     // names the byte where the block or part found wrong starts. The bytes must live while the reader is open.
     TraceError open(std::span<const uint8_t> trace);
+    // The same a block at a time, for a trace too large to hold or one still being written: begin with the file's head,
+    // then each block in its order, then finish; the first error closes the reader. The bytes of every block but a step
+    // must live while the reader is used; a step's (step(), after its add) only while the step is. No steps() then.
+    TraceError begin(std::span<const uint8_t> fileHead);
+    TraceError add(const TraceBlockHeadRecord& head, std::span<const uint8_t> block);
+    // The trace's end; `bytesLeft`: the bytes after the last whole block (a block cut short).
+    TraceError finish(size_t bytesLeft = 0);
+    // The record in a block just added; false for a block that is no step.
+    bool step(const TraceBlockHeadRecord& head, std::span<const uint8_t> block, TraceStep& step) const;
     void close();
 
     bool isOpen() const
@@ -265,7 +275,8 @@ public:
         return objectFields_;
     }
 
-    // The records (STEP blocks) and the first one's step number (0 without records).
+    // The records (STEP blocks; those so far while blocks are added) and the first one's step number (0 without
+    // records).
     uint32_t stepCount() const
     {
         return stepCount_;
@@ -296,6 +307,7 @@ private:
     std::span<const uint8_t> controls_;   // the CTRL block's entries
     TraceFieldTable stepFields_;
     TraceFieldTable objectFields_;
+    size_t offset_ = 0; // where the next block starts
     size_t firstBlock_ = 0;
     size_t endOffset_ = 0; // where the steps' blocks end (END's start or the file's end)
     size_t errorOffset_ = 0;
@@ -306,6 +318,9 @@ private:
     uint16_t version_ = 0;
     TraceEnd end_ = TraceEnd::Unfinished;
     std::string_view endReason_;
+    bool haveControls_ = false;
+    bool haveFields_ = false;
+    bool haveEnd_ = false;
     bool open_ = false;
 };
 

@@ -288,6 +288,21 @@ bool sameControl(const TraceControl& a, const TraceControl& b)
     return a.step == b.step && a.value == b.value && a.control == b.control;
 }
 
+// The records of a trace held whole.
+class HeldSteps final : public TraceSteps
+{
+public:
+    explicit HeldSteps(const TraceReader& reader) : cursor_(reader.steps()) {}
+    bool next(TraceStep& step) override
+    {
+        return cursor_.next(step);
+    }
+    void toEnd() override {} // open read them all
+
+private:
+    TraceCursor cursor_;
+};
+
 } // namespace
 
 std::string_view traceNoiseErrorText(TraceNoiseError error)
@@ -456,6 +471,14 @@ bool isTraceWriterProperty(std::string_view key)
 TraceComparison compareTraces(const TraceReader& a, const TraceReader& b, const TraceNoise& noise,
                               TraceDifferenceSink& sink, uint32_t until, bool heads)
 {
+    HeldSteps stepsA(a);
+    HeldSteps stepsB(b);
+    return compareTraces(a, stepsA, b, stepsB, noise, sink, until, heads);
+}
+
+TraceComparison compareTraces(const TraceReader& a, TraceSteps& stepsA, const TraceReader& b, TraceSteps& stepsB,
+                              const TraceNoise& noise, TraceDifferenceSink& sink, uint32_t until, bool heads)
+{
     TraceComparison result;
     bool going = true;
     const auto emit = [&](const TraceDifference& difference)
@@ -581,14 +604,12 @@ TraceComparison compareTraces(const TraceReader& a, const TraceReader& b, const 
     const int16_t ownIdA = indexOf(a.objectFields(), "id");
 
     // The records.
-    TraceCursor cursorA = a.steps();
-    TraceCursor cursorB = b.steps();
     TraceStep stepA;
     TraceStep stepB;
     for (uint32_t record = 0; going; ++record)
     {
-        bool hasA = cursorA.next(stepA);
-        bool hasB = cursorB.next(stepB);
+        bool hasA = stepsA.next(stepA);
+        bool hasB = stepsB.next(stepB);
         const bool pastA = hasA && stepA.number >= until;
         const bool pastB = hasB && stepB.number >= until;
         hasA = hasA && !pastA;
@@ -599,6 +620,9 @@ TraceComparison compareTraces(const TraceReader& a, const TraceReader& b, const 
         }
         if (!hasA || !hasB)
         {
+            const uint32_t extra = hasA ? stepA.number : stepB.number;
+            stepsA.toEnd();
+            stepsB.toEnd();
             TraceDifference difference;
             difference.record = record;
             difference.textA = a.endReason();
@@ -606,7 +630,7 @@ TraceComparison compareTraces(const TraceReader& a, const TraceReader& b, const 
             if (hasA != hasB)
             {
                 difference.kind = TraceDifferenceKind::Length;
-                difference.step = hasA ? stepA.number : stepB.number;
+                difference.step = extra;
                 difference.countA = a.stepCount();
                 difference.countB = b.stepCount();
                 emit(difference);

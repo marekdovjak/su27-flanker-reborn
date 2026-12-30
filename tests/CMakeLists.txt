@@ -302,6 +302,27 @@ if(TARGET trace-diff)
     set_tests_properties(trace-diff-${name} PROPERTIES FIXTURES_REQUIRED trace-samples)
   endfunction()
 
+  # The same with a trace from the standard input, as a flight's comes through a pipe: trace_diff_input_test(<name>
+  # <the input's file> <exit code> <regex> <argument>...). Not on Android: device-run gives its programs no input.
+  function(trace_diff_input_test name input exit output)
+    if(ANDROID)
+      return()
+    endif()
+    list(JOIN ARGN "|" arguments)
+    add_test(NAME trace-diff-${name}
+      COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:trace-diff> "-DARGS=${arguments}" -DEXIT=${exit}
+        "-DOUTPUT=${output}" -DINPUT=${traces}/${input} -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/ExpectExit.cmake
+      WORKING_DIRECTORY ${traces})
+    set_tests_properties(trace-diff-${name} PROPERTIES FIXTURES_REQUIRED trace-samples)
+  endfunction()
+
+  trace_diff_input_test(input-same same.trace 0 "B: -: the recorder.* 10 steps.*The same: 10 steps, 520 values compared"
+    a.trace -)
+  trace_diff_input_test(input-first a.trace 1 "A: -: .*First difference: step 6, object 1" - field.trace)
+  trace_diff_input_test(input-shorter short.trace 1 "A has 10 steps .finished., B 7 steps .finished." a.trace -)
+  trace_diff_input_test(input-damaged damaged.trace 3 "-: a block is cut short .at byte [0-9]+." a.trace -)
+  trace_diff_input_test(input-damaged-late damaged.trace 3 "-: a block is cut short" --until 2 a.trace -)
+  trace_diff_test(input-twice 2 "one trace only from the standard input" - -)
   trace_diff_test(help 0 "Usage: trace-diff" --help)
   trace_diff_test(wrong-option 2 "unknown option --frobnicate" --frobnicate a.trace same.trace)
   trace_diff_test(one-trace 2 "two traces needed" a.trace)
@@ -579,6 +600,12 @@ endif()
 # compared with the original's recording up to the step tests/tracks/<flight>.txt names (verification.md "The
 # simulation's gate"); with the app the same flight by reborn --headless too (app-sim-<flight>: the same runner, the
 # app's files and log). Without the game or the references each test is reported as skipped.
+# reborn-headless gives its trace to trace-diff through a pipe (no file of up to 1 GB a flight); on Android both run on
+# the device by a program of this PC's, which brings files.
+set(reborn_sim_trace -DSTREAM=1)
+if(ANDROID)
+  set(reborn_sim_trace -DDROP=1)
+endif()
 if(TARGET reborn-headless AND TARGET trace-diff)
   foreach(flight AIR1 SWEEP1 T_FTOFF_CLIMB T_FREEF_TURNS T_FTOFF_CLOCK T_FREEF_CLOCK T_FTOFF_PICTURES
       AIR6 KVOTCHUR AEROS_D SHOW_96 SHIP1 GATTACK4 AIR6_ROUTE KVOTCHUR_TURNS
@@ -589,14 +616,14 @@ if(TARGET reborn-headless AND TARGET trace-diff)
     add_test(NAME sim-${flight}
       COMMAND ${CMAKE_COMMAND} -DREBORN=$<TARGET_FILE:reborn-headless> -DDIFF=$<TARGET_FILE:trace-diff>
         "-DGAME=${REBORN_GAME_DIR}" "-DDIR=${REBORN_TRACES_DIR}" -DFLIGHT=${flight}
-        -DTRACKS=${CMAKE_CURRENT_SOURCE_DIR}/tracks -DOUT=${CMAKE_CURRENT_BINARY_DIR}/sim
+        -DTRACKS=${CMAKE_CURRENT_SOURCE_DIR}/tracks -DOUT=${CMAKE_CURRENT_BINARY_DIR}/sim ${reborn_sim_trace}
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/SimFlight.cmake)
     set_tests_properties(sim-${flight} PROPERTIES SKIP_REGULAR_EXPRESSION "Simulation skipped:")
     if(REBORN_BUILD_APP)
       add_test(NAME app-sim-${flight}
         COMMAND ${CMAKE_COMMAND} -DREBORN=$<TARGET_FILE:reborn> -DDIFF=$<TARGET_FILE:trace-diff>
           "-DGAME=${REBORN_GAME_DIR}" "-DDIR=${REBORN_TRACES_DIR}" -DFLIGHT=${flight}
-          -DTRACKS=${CMAKE_CURRENT_SOURCE_DIR}/tracks -DOUT=${CMAKE_CURRENT_BINARY_DIR}/app-sim
+          -DTRACKS=${CMAKE_CURRENT_SOURCE_DIR}/tracks -DOUT=${CMAKE_CURRENT_BINARY_DIR}/app-sim -DDROP=1
           -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/SimFlight.cmake)
       set_tests_properties(app-sim-${flight} PROPERTIES SKIP_REGULAR_EXPRESSION "Simulation skipped:")
     endif()
@@ -613,7 +640,8 @@ if(TARGET reborn-headless AND TARGET trace-diff)
     add_test(NAME sim-${flight}
       COMMAND ${CMAKE_COMMAND} -DREBORN=$<TARGET_FILE:reborn-headless> -DDIFF=$<TARGET_FILE:trace-diff>
         "-DGAME=${REBORN_GAME_DIR}" "-DDIR=${REBORN_TRACES_DIR}" -DFLIGHT=${flight}
-        -DTRACKS=${CMAKE_CURRENT_SOURCE_DIR}/tracks/survey -DOUT=${CMAKE_CURRENT_BINARY_DIR}/sim -DDROP=1
+        -DTRACKS=${CMAKE_CURRENT_SOURCE_DIR}/tracks/survey -DOUT=${CMAKE_CURRENT_BINARY_DIR}/sim
+        ${reborn_sim_trace}
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/SimFlight.cmake)
     set_tests_properties(sim-${flight} PROPERTIES SKIP_REGULAR_EXPRESSION "Simulation skipped:" LABELS survey)
   endforeach()
@@ -625,7 +653,8 @@ if(TARGET reborn-headless AND TARGET trace-diff)
     add_test(NAME sim-${flight}
       COMMAND ${CMAKE_COMMAND} -DREBORN=$<TARGET_FILE:reborn-headless> -DDIFF=$<TARGET_FILE:trace-diff>
         "-DGAME=${REBORN_GAME_DIR}" "-DDIR=${REBORN_TRACES_DIR}" -DFLIGHT=${flight}
-        -DTRACKS=${CMAKE_CURRENT_SOURCE_DIR}/tracks/live -DOUT=${CMAKE_CURRENT_BINARY_DIR}/sim -DDROP=1
+        -DTRACKS=${CMAKE_CURRENT_SOURCE_DIR}/tracks/live -DOUT=${CMAKE_CURRENT_BINARY_DIR}/sim
+        ${reborn_sim_trace}
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/SimFlight.cmake)
     set_tests_properties(sim-${flight} PROPERTIES SKIP_REGULAR_EXPRESSION "Simulation skipped:" LABELS live)
   endforeach()
@@ -642,6 +671,7 @@ if(TARGET reborn-headless AND TARGET trace-diff)
       COMMAND ${CMAKE_COMMAND} -DREBORN=$<TARGET_FILE:reborn-headless> -DDIFF=$<TARGET_FILE:trace-diff>
         "-DGAME=${REBORN_GAME_DIR}" "-DDIR=${REBORN_TRACES_DIR}" -DFLIGHT=${flight}
         -DTRACKS=${CMAKE_CURRENT_SOURCE_DIR}/tracks/own -DOUT=${CMAKE_CURRENT_BINARY_DIR}/sim
+        ${reborn_sim_trace}
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/SimFlight.cmake)
     set_tests_properties(sim-${flight} PROPERTIES SKIP_REGULAR_EXPRESSION "Simulation skipped:")
   endforeach()

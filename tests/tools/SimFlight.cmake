@@ -18,8 +18,10 @@
 #   cmake -DREBORN=<reborn> -DDIFF=<trace-diff> -DGAME=<folder> -DDIR=<references> -DFLIGHT=<name>
 #         -DTRACKS=<tests/tracks> -DOUT=<folder> -P SimFlight.cmake
 # With -DTRACE=<trace> (a trace another machine wrote: a phone, the emulator) that trace is compared instead; REBORN,
-# GAME and OUT are then not needed. With -DDROP=1 this program's trace is removed once it agrees (the survey's and the
-# live flights' traces, up to 1 GB each; one that differs is kept to be looked at).
+# GAME and OUT are then not needed.
+# With -DSTREAM=1 (reborn-headless) the trace goes to trace-diff as the flight writes it and no file is made: the traces
+# are up to 1 GB each, 45 GB for all flights, and the disk was what the tests waited for. A flight that differs is flown
+# again into its file, to be looked at. With -DDROP=1 a trace written into a file is removed once it agrees.
 cmake_minimum_required(VERSION 3.28)
 
 if(NOT TRACE AND (NOT GAME OR NOT IS_DIRECTORY "${GAME}"))
@@ -114,12 +116,6 @@ else()
     list(TRANSFORM arguments REPLACE "^@track$" "${track}")
   endif()
   set(trace "${OUT}/${FLIGHT}.trace")
-  execute_process(COMMAND "${REBORN}" --game "${GAME}" --headless --trace "${trace}" ${arguments}
-    RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 600)
-  message("${output}${errors}")
-  if(NOT result STREQUAL "0")
-    message(FATAL_ERROR "reborn ended with ${result}: ${FLIGHT} was not run")
-  endif()
 endif()
 
 set(noise_arguments "")
@@ -137,13 +133,43 @@ if(skipped)
   set(noise_arguments --noise "${trace}.noise.txt")
   message("Open, not compared (tests/tracks/${FLIGHT}.txt):\n${lines}")
 endif()
-execute_process(COMMAND "${DIFF}" ${noise_arguments} --until "${until}" "${DIR}/${reference}" "${trace}"
-  RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 600)
+
+# fly(<trace>): the flight into that file.
+function(fly file)
+  execute_process(COMMAND "${REBORN}" --game "${GAME}" --headless --trace "${file}" ${arguments}
+    RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 600)
+  message("${output}${errors}")
+  if(NOT result STREQUAL "0")
+    message(FATAL_ERROR "reborn ended with ${result}: ${FLIGHT} was not run")
+  endif()
+endfunction()
+
+set(compare "${DIFF}" ${noise_arguments} --until "${until}" "${DIR}/${reference}")
+if(STREAM AND NOT TRACE)
+  execute_process(COMMAND "${REBORN}" --game "${GAME}" --headless --trace - ${arguments} COMMAND ${compare} -
+    RESULTS_VARIABLE results OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 600)
+  list(GET results 0 flown)
+  list(GET results -1 result)
+else()
+  if(NOT TRACE)
+    fly("${trace}")
+  endif()
+  set(flown 0)
+  execute_process(COMMAND ${compare} "${trace}"
+    RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 600)
+endif()
 string(REGEX REPLACE "Note: [^\n]*\n" "" output "${output}")
 message("${output}${errors}")
+if(NOT flown STREQUAL "0")
+  message(FATAL_ERROR "reborn ended with ${flown}: ${FLIGHT} was not run")
+endif()
 if(NOT result STREQUAL "0")
+  if(STREAM AND NOT TRACE AND result STREQUAL "1")
+    fly("${trace}")
+    message("This program's trace: ${trace}")
+  endif()
   message(FATAL_ERROR "trace-diff ended with ${result}: ${FLIGHT} differs from its reference before step ${until}")
 endif()
-if(DROP AND NOT TRACE)
+if((STREAM OR DROP) AND NOT TRACE)
   file(REMOVE "${trace}" "${trace}.noise.txt")
 endif()

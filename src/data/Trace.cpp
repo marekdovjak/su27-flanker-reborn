@@ -95,6 +95,20 @@ private:
     bool ok_ = true;
 };
 
+// A STEP block's record.
+TraceStep stepOf(std::span<const uint8_t> block, uint16_t stepSize, uint16_t objectSize)
+{
+    TraceStep step;
+    Parts parts(block);
+    step.number = parts.u32();
+    step.values = block.subspan(4, stepSize);
+    Parts count(block.subspan(4 + static_cast<size_t>(stepSize)));
+    step.objectCount = count.u32();
+    step.objectSize = objectSize;
+    step.objects = block.subspan(8 + static_cast<size_t>(stepSize));
+    return step;
+}
+
 // none, clock or forced N: N the step's 1/128 s part, 0..7 (trace.md "HEAD: the properties").
 bool isSplit(std::string_view value)
 {
@@ -355,13 +369,7 @@ bool TraceCursor::next(TraceStep& step)
         {
             continue; // a block of a tag this code does not know (checked by open)
         }
-        Parts parts(block);
-        step.number = parts.u32();
-        step.values = block.subspan(4, stepSize_);
-        Parts count(block.subspan(4 + static_cast<size_t>(stepSize_)));
-        step.objectCount = count.u32();
-        step.objectSize = objectSize_;
-        step.objects = block.subspan(8 + static_cast<size_t>(stepSize_));
+        step = stepOf(block, stepSize_, objectSize_);
         return true;
     }
     return false;
@@ -494,12 +502,35 @@ TraceError TraceReader::readFields(std::span<const uint8_t> block, size_t offset
 
 TraceError TraceReader::open(std::span<const uint8_t> trace)
 {
+    TraceError error = begin(trace.first(trace.size() < kFileHeadSize ? trace.size() : kFileHeadSize));
+    while (error == TraceError::None && trace.size() - offset_ >= kBlockHeadSize)
+    {
+        const TraceBlockHeadRecord head = readRecord<TraceBlockHeadRecord>(trace.subspan(offset_));
+        if (trace.size() - offset_ - kBlockHeadSize < head.size)
+        {
+            break;
+        }
+        error = add(head, trace.subspan(offset_ + kBlockHeadSize, head.size));
+    }
+    if (error == TraceError::None)
+    {
+        error = finish(trace.size() - offset_);
+    }
+    if (error == TraceError::None)
+    {
+        trace_ = trace;
+    }
+    return error;
+}
+
+TraceError TraceReader::begin(std::span<const uint8_t> fileHead)
+{
     close();
-    if (trace.size() < kFileHeadSize)
+    if (fileHead.size() < kFileHeadSize)
     {
         return fail(TraceError::NoHead, 0);
     }
-    const TraceFileHeadRecord head = readRecord<TraceFileHeadRecord>(trace);
+    const TraceFileHeadRecord head = readRecord<TraceFileHeadRecord>(fileHead);
     if (head.magic != kTraceMagic)
     {
         return fail(TraceError::NotTrace, 0);
@@ -509,134 +540,140 @@ TraceError TraceReader::open(std::span<const uint8_t> trace)
     {
         return fail(TraceError::UnknownVersion, 8);
     }
+    offset_ = kFileHeadSize;
+    return TraceError::None;
+}
 
-    bool haveControls = false;
-    bool haveFields = false;
-    bool haveEnd = false;
-    size_t offset = kFileHeadSize;
-    while (offset < trace.size())
+TraceError TraceReader::add(const TraceBlockHeadRecord& head, std::span<const uint8_t> block)
+{
+    const size_t offset = offset_;
+    if (haveEnd_)
     {
-        if (haveEnd)
+        return fail(TraceError::AfterEnd, offset);
+    }
+    const bool first = offset == kFileHeadSize;
+    if (first != isTag(head.tag, kTagHead))
+    {
+        return fail(first ? TraceError::NoHeadBlock : TraceError::MisplacedBlock, offset);
+    }
+    TraceError error = TraceError::None;
+    if (first)
+    {
+        error = readHead(block, offset);
+    }
+    else if (isTag(head.tag, kTagControls))
+    {
+        if (haveControls_ || stepCount_ != 0)
         {
-            return fail(TraceError::AfterEnd, offset);
+            return fail(TraceError::MisplacedBlock, offset);
         }
-        if (trace.size() - offset < kBlockHeadSize)
+        haveControls_ = true;
+        error = readControls(block, offset);
+    }
+    else if (isTag(head.tag, kTagFields))
+    {
+        if (haveFields_ || stepCount_ != 0)
         {
-            return fail(TraceError::BlockCutShort, offset);
+            return fail(TraceError::MisplacedBlock, offset);
         }
-        const TraceBlockHeadRecord blockHead = readRecord<TraceBlockHeadRecord>(trace.subspan(offset));
-        if (trace.size() - offset - kBlockHeadSize < blockHead.size)
+        haveFields_ = true;
+        error = readFields(block, offset);
+        firstBlock_ = offset;
+    }
+    else if (isTag(head.tag, kTagStep))
+    {
+        if (!haveFields_)
         {
-            return fail(TraceError::BlockCutShort, offset);
+            return fail(TraceError::MisplacedBlock, offset);
         }
-        const std::span<const uint8_t> block = trace.subspan(offset + kBlockHeadSize, blockHead.size);
-        const bool first = offset == kFileHeadSize;
-        if (first != isTag(blockHead.tag, kTagHead))
+        Parts parts(block);
+        const uint32_t number = parts.u32();
+        const uint64_t fixed = 8 + static_cast<uint64_t>(stepFields_.recordSize());
+        if (block.size() < fixed)
         {
-            return fail(first ? TraceError::NoHeadBlock : TraceError::MisplacedBlock, offset);
+            return fail(TraceError::StepSize, offset);
         }
-        TraceError error = TraceError::None;
-        if (first)
+        Parts countPart(block.subspan(4 + static_cast<size_t>(stepFields_.recordSize())));
+        const uint32_t objects = countPart.u32();
+        if (block.size() != fixed + static_cast<uint64_t>(objects) * objectFields_.recordSize())
         {
-            error = readHead(block, offset);
+            return fail(TraceError::StepSize, offset);
         }
-        else if (isTag(blockHead.tag, kTagControls))
+        if (stepCount_ == 0)
         {
-            if (haveControls || stepCount_ != 0)
-            {
-                return fail(TraceError::MisplacedBlock, offset);
-            }
-            haveControls = true;
-            error = readControls(block, offset);
+            firstStep_ = number;
         }
-        else if (isTag(blockHead.tag, kTagFields))
+        else if (number != firstStep_ + stepCount_ || number == 0)
         {
-            if (haveFields || stepCount_ != 0)
-            {
-                return fail(TraceError::MisplacedBlock, offset);
-            }
-            haveFields = true;
-            error = readFields(block, offset);
-            firstBlock_ = offset;
+            return fail(TraceError::StepNumber, offset);
         }
-        else if (isTag(blockHead.tag, kTagStep))
+        if (stepCount_ == UINT32_MAX)
         {
-            if (!haveFields)
-            {
-                return fail(TraceError::MisplacedBlock, offset);
-            }
-            Parts parts(block);
-            const uint32_t number = parts.u32();
-            const uint64_t fixed = 8 + static_cast<uint64_t>(stepFields_.recordSize());
-            if (block.size() < fixed)
-            {
-                return fail(TraceError::StepSize, offset);
-            }
-            Parts countPart(block.subspan(4 + static_cast<size_t>(stepFields_.recordSize())));
-            const uint32_t objects = countPart.u32();
-            if (block.size() != fixed + static_cast<uint64_t>(objects) * objectFields_.recordSize())
-            {
-                return fail(TraceError::StepSize, offset);
-            }
-            if (stepCount_ == 0)
-            {
-                firstStep_ = number;
-            }
-            else if (number != firstStep_ + stepCount_ || number == 0)
-            {
-                return fail(TraceError::StepNumber, offset);
-            }
-            if (stepCount_ == UINT32_MAX)
-            {
-                return fail(TraceError::StepNumber, offset);
-            }
-            ++stepCount_;
+            return fail(TraceError::StepNumber, offset);
         }
-        else if (isTag(blockHead.tag, kTagEnd))
+        ++stepCount_;
+    }
+    else if (isTag(head.tag, kTagEnd))
+    {
+        if (!haveFields_)
         {
-            if (!haveFields)
-            {
-                return fail(TraceError::MisplacedBlock, offset);
-            }
-            if (block.size() < sizeof(TraceEndRecord))
-            {
-                return fail(TraceError::BadEnd, offset);
-            }
-            const TraceEndRecord end = readRecord<TraceEndRecord>(block);
-            Parts reason(block.subspan(sizeof(TraceEndRecord)));
-            endReason_ = reason.string();
-            if (!reason.atEnd() || end.steps != stepCount_ ||
-                (end.status != static_cast<uint8_t>(TraceEnd::Finished) &&
-                 end.status != static_cast<uint8_t>(TraceEnd::CutShort)))
-            {
-                return fail(TraceError::BadEnd, offset);
-            }
-            end_ = static_cast<TraceEnd>(end.status);
-            endOffset_ = offset;
-            haveEnd = true;
+            return fail(TraceError::MisplacedBlock, offset);
         }
-        // Any other tag: a block of a later addition, walked past.
-        if (error != TraceError::None)
+        if (block.size() < sizeof(TraceEndRecord))
         {
-            return error;
+            return fail(TraceError::BadEnd, offset);
         }
-        offset += kBlockHeadSize + blockHead.size;
+        const TraceEndRecord end = readRecord<TraceEndRecord>(block);
+        Parts reason(block.subspan(sizeof(TraceEndRecord)));
+        endReason_ = reason.string();
+        if (!reason.atEnd() || end.steps != stepCount_ ||
+            (end.status != static_cast<uint8_t>(TraceEnd::Finished) &&
+             end.status != static_cast<uint8_t>(TraceEnd::CutShort)))
+        {
+            return fail(TraceError::BadEnd, offset);
+        }
+        end_ = static_cast<TraceEnd>(end.status);
+        endOffset_ = offset;
+        haveEnd_ = true;
+    }
+    // Any other tag: a block of a later addition, walked past.
+    if (error == TraceError::None)
+    {
+        offset_ = offset + kBlockHeadSize + block.size();
+    }
+    return error;
+}
+
+TraceError TraceReader::finish(size_t bytesLeft)
+{
+    if (bytesLeft != 0)
+    {
+        return fail(haveEnd_ ? TraceError::AfterEnd : TraceError::BlockCutShort, offset_);
     }
     if (propertyCount_ == 0)
     {
         return fail(TraceError::NoHeadBlock, kFileHeadSize);
     }
-    if (!haveFields)
+    if (!haveFields_)
     {
-        return fail(TraceError::MissingFields, offset);
+        return fail(TraceError::MissingFields, offset_);
     }
-    if (!haveEnd)
+    if (!haveEnd_)
     {
-        endOffset_ = trace.size();
+        endOffset_ = offset_;
     }
-    trace_ = trace;
     open_ = true;
     return TraceError::None;
+}
+
+bool TraceReader::step(const TraceBlockHeadRecord& head, std::span<const uint8_t> block, TraceStep& step) const
+{
+    if (!isTag(head.tag, kTagStep))
+    {
+        return false;
+    }
+    step = stepOf(block, stepFields_.recordSize(), objectFields_.recordSize());
+    return true;
 }
 
 TraceProperty TraceReader::property(uint16_t index) const
@@ -684,7 +721,7 @@ TraceCursor TraceReader::steps() const
     TraceCursor cursor;
     cursor.trace_ = trace_;
     cursor.offset_ = firstBlock_;
-    cursor.end_ = open_ ? endOffset_ : 0;
+    cursor.end_ = trace_.empty() ? 0 : endOffset_; // a trace given in blocks is not here any more
     cursor.stepSize_ = stepFields_.recordSize();
     cursor.objectSize_ = objectFields_.recordSize();
     return cursor;

@@ -1290,8 +1290,14 @@ agreed stays; the step is raised as M3's steps land and never lowered. Without t
 references (`REBORN_TRACES_DIR`) the tests are reported as skipped. The 115 flights of M6g's survey (105, and since step 7 ten more at the normal speed) have their files in
 `tests/tracks/survey/` (`sim-<flight>`, label `survey`; "M6g's survey" lists them), and M6g step 9's 30 missions
 flown live in `tests/tracks/live/` (label `live`, "M6g's live missions"): not in the table below, nor in `app-sim-*`,
-whose traces of them would be large (`run-flights.sh` flies four short ones of the survey); each removes this program's trace once it agrees
-(`SimFlight.cmake`'s `DROP`: up to 1 GB a flight), one that differs is kept.
+whose traces of them would be large (`run-flights.sh` flies four short ones of the survey).
+
+**The `sim-*` tests write no trace to the disk** (`SimFlight.cmake`'s `STREAM`): the flight's goes to `trace-diff`
+through a pipe as it is written (`trace.md` "trace-diff"). All the flights' traces are 45 GB, up to 1 GB each, and the
+tests spent most of their time waiting for the disk: the 185 `sim-*` tests took 1,749 s summed with files and take
+146 s without them (**measured** 2026-12-30, x64 Release, `ctest -j 12`; the same verdicts). A flight that differs is flown again into
+`tests/sim/<flight>.trace` of the build folder, to be looked at. With a file, removed once it agrees (`DROP`): `app-sim-*`
+(the application's own way of writing it) and Android, whose programs run on the device.
 
 | Flight | Arguments | Agrees to (**verified** 2026-12-19) | The first difference |
 |---|---|---|---|

@@ -148,6 +148,20 @@ struct TraceComparison
     uint32_t differences = 0;     // given to the sink
 };
 
+// Gives a trace's records to the comparison in their order: a trace held whole, or one read as it comes, whose reader
+// is given each block (TraceReader::begin, add, finish).
+class TraceSteps
+{
+public:
+    // The next record, good until the next call; false after the last.
+    virtual bool next(TraceStep& step) = 0;
+    // The rest of the records passed by, so that the reader knows how many there are and the end.
+    virtual void toEnd() = 0;
+
+protected:
+    ~TraceSteps() = default;
+};
+
 // The heads, then each record of both in order: the step number, the step fields, the objects in their order (the
 // field `id` first, then the fields in A's order; a field only one trace has is not compared), the count of objects;
 // then the length and the end. Every difference goes to the sink until it says stop. The noise must have passed
@@ -157,5 +171,10 @@ struct TraceComparison
 // the fields still are): a flight against the same flight from other files (a mission flown and its track played).
 TraceComparison compareTraces(const TraceReader& a, const TraceReader& b, const TraceNoise& noise,
                               TraceDifferenceSink& sink, uint32_t until = UINT32_MAX, bool heads = true);
+// The same with the records from elsewhere than the readers, which need the heads alone so far (every block before the
+// first step added).
+TraceComparison compareTraces(const TraceReader& a, TraceSteps& stepsA, const TraceReader& b, TraceSteps& stepsB,
+                              const TraceNoise& noise, TraceDifferenceSink& sink, uint32_t until = UINT32_MAX,
+                              bool heads = true);
 
 } // namespace reborn::data

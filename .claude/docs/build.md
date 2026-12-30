@@ -522,9 +522,9 @@ only (MASM would take MSVC's C++ options as errors):
   `architecture.md` "Data").
 - MSVC: `/utf-8`, `/Zc:__cplusplus`, `/Zc:preprocessor`; the static run-time library (`/MT`, `/MTd`), so the program
   is one file.
-- **x86's programs address 4 GB** (`/LARGEADDRESSAWARE`, MSVC's 32-bit executables): the tools read a trace whole
-  (up to about 1 GB since M6g step 8, `verification.md` "M6g's survey"), `trace-diff` two of them, which 2 GB do not
-  hold.
+- **x86's programs address 4 GB** (`/LARGEADDRESSAWARE`, MSVC's 32-bit executables): `trace-diff --dump` and `reborn
+  --headless` read a trace whole (up to about 1 GB since M6g step 8, `verification.md` "M6g's survey"); the comparison
+  and `reborn-headless` a block at a time since 2026-12-30.
 
 ## The program's resources on Windows
 
@@ -751,7 +751,8 @@ ratchet of `tests/frames/<flight>.txt` (`tests/tools/FrameFlight.cmake`; skipped
 skipped without the game, the frames or a window with OpenGL), and `modern-es2-<flight>` draws them in OpenGL ES 2.0
 and in desktop GL 3.3 and compares them with `frame-diff --rgb-both` (`tests/tools/ModernEs2.cmake`,
 `tests/modern-es2/<config>/`; skipped the same way). M3's gate, `sim-AIR1`, `sim-SWEEP1`, `sim-T_FTOFF_CLIMB` and `sim-T_FREEF_TURNS`, runs each flight with
-`reborn-headless --trace` (on every desktop build, the app or not) and compares it with its reference up to the step
+`reborn-headless --trace -` (on every desktop build, the app or not) and compares it, through a pipe and with no file
+of the trace (`verification.md` "The simulation's gate"), with its reference up to the step
 `tests/tracks/` names (`tests/tools/SimFlight.cmake`; skipped without the game or the references); with the app
 `app-sim-<flight>` does the same with `reborn --headless`, and `debriefing-<flight>` compares the flight's debriefing
 with the original's (`tests/tools/DebriefingFlight.cmake`, `debriefing.md` "Tests"). `reborn-headless`'s command line: `headless-help`,
@@ -771,6 +772,13 @@ a hidden window with desktop GL 3.3, with OpenGL ES 2.0 and without the optional
 each skipped by its exit code 77 (`SKIP_RETURN_CODE`) where no window with that context opens, with a timeout.
 `tools/check-linux.sh` builds without the app, so not on Linux; built by hand in WSL with the app they skip there
 (Traps). Which tests exist and what they prove: `verification.md`.
+
+**How long the tests take and what they load** (**measured** 2026-12-30, x64 Release, `-j 12` of 24 threads):
+`ctest -LE window`, 724 tests without a window, about 30 s; it reads the references' 47 GB and writes 2 GB (the flights'
+traces in files were 45 GB more). `ctest -L window`, 167 tests, about 500 s whatever `-j` is: they go one at a time
+(`RESOURCE_LOCK`). The pictures of both stay in the build folder, 17 GB (`frames/` for `tools/compare-pictures.sh`,
+`smooth-pictures/` and `modern-es2/` for `tools/android/pictures.sh`). While working, only the tests of what a change
+touches; all of them once before a merge.
 
 ## The style
 

@@ -6,6 +6,8 @@
 #include "data/Trace.h"
 #include "data/TraceCompare.h"
 
+#include "TraceFile.h"
+
 #include <cinttypes>
 #include <cstdio>
 #include <optional>
@@ -15,6 +17,7 @@
 #include <vector>
 
 using namespace reborn::data;
+using reborn::tools::TraceFile;
 
 namespace
 {
@@ -30,7 +33,7 @@ constexpr std::string_view kUsage =
     "       trace-diff --dump <trace> [--steps <first>[-[<last>]]]\n"
     "\n"
     "Compares two state traces of a flight (A, usually the reference, and B) and names the first step, object and\n"
-    "field that differ, with both values.\n"
+    "field that differ, with both values. One of the two may be -: read from the standard input as it is written.\n"
     "\n"
     "  --noise <file>    the flight's noise list: what two runs of the original disagree on is not compared\n"
     "  --max <n>         name up to n differences (default 1)\n"
@@ -190,6 +193,10 @@ std::optional<std::string> parseOptions(int argc, char** argv, Options& options)
     {
         return "two traces needed: A and B";
     }
+    if (files[0] == "-" && files[1] == "-")
+    {
+        return "one trace only from the standard input";
+    }
     options.a = files[0];
     options.b = files[1];
     return std::nullopt;
@@ -343,10 +350,11 @@ std::string controlText(const TraceControl& control)
            std::to_string(control.value);
 }
 
+// Keeps the lines: what is printed before them (how many steps each trace has) is known once both are read to the end.
 class Printer final : public TraceDifferenceSink
 {
 public:
-    explicit Printer(uint32_t max) : max_(max) {}
+    Printer(uint32_t max, const TraceReader& a, const TraceReader& b) : max_(max), a_(a), b_(b) {}
 
     bool difference(const TraceDifference& d) override
     {
@@ -399,8 +407,8 @@ public:
         case TraceDifferenceKind::Length:
             line += "step " + std::to_string(d.step) + " (record " + std::to_string(d.record) + "): only in " +
                     (d.countA > d.countB ? "A" : "B") + "; A has " + std::to_string(d.countA) + " steps (" +
-                    endText(endA_, d.textA) + "), B " + std::to_string(d.countB) + " steps (" +
-                    endText(endB_, d.textB) + ")";
+                    endText(a_.end(), d.textA) + "), B " + std::to_string(d.countB) + " steps (" +
+                    endText(b_.end(), d.textB) + ")";
             break;
         case TraceDifferenceKind::End:
             line += "the end after " + std::to_string(d.record) + " steps: A " +
@@ -408,21 +416,21 @@ public:
                     endText(static_cast<TraceEnd>(d.countB), d.textB);
             break;
         }
-        std::printf("%s\n", line.c_str());
+        lines_ += line + "\n";
         return count_ < max_;
     }
 
-    void ends(TraceEnd a, TraceEnd b)
+    const std::string& lines() const
     {
-        endA_ = a;
-        endB_ = b;
+        return lines_;
     }
 
 private:
     uint32_t max_;
+    const TraceReader& a_;
+    const TraceReader& b_;
     uint32_t count_ = 0;
-    TraceEnd endA_ = TraceEnd::Unfinished;
-    TraceEnd endB_ = TraceEnd::Unfinished;
+    std::string lines_;
 };
 
 std::string summary(const TraceReader& reader)
@@ -532,14 +540,28 @@ void noteOnlyIn(const char* which, const TraceFieldTable& table, const TraceFiel
 
 int compare(const Options& options)
 {
-    std::vector<uint8_t> bytesA;
-    std::vector<uint8_t> bytesB;
-    TraceReader a;
-    TraceReader b;
-    if (!openTrace(options.a, bytesA, a) || !openTrace(options.b, bytesB, b))
+    TraceFile fileA;
+    TraceFile fileB;
+    const auto good = [](const TraceFile& file)
+    {
+        if (!file.problem().empty())
+        {
+            std::fprintf(stderr, "%s\n", file.problem().c_str());
+        }
+        return file.problem().empty();
+    };
+    fileA.open(options.a);
+    if (!good(fileA))
     {
         return kBadFile;
     }
+    fileB.open(options.b);
+    if (!good(fileB))
+    {
+        return kBadFile;
+    }
+    const TraceReader& a = fileA.reader();
+    const TraceReader& b = fileB.reader();
     std::vector<uint8_t> noiseBytes;
     TraceNoise noise;
     if (!options.noise.empty())
@@ -573,16 +595,24 @@ int compare(const Options& options)
         }
     }
 
+    Printer printer(options.max, a, b);
+    const TraceComparison result = compareTraces(a, fileA, b, fileB, noise, printer, options.until, options.heads);
+    // The rest of both, checked too: a damaged trace is refused whatever its steps so far say, and who writes the one
+    // from the standard input ends as it would into a file.
+    fileA.toEnd();
+    fileB.toEnd();
+    if (!good(fileA) || !good(fileB))
+    {
+        return kBadFile;
+    }
+
     std::printf("A: %s: %s\n", options.a.c_str(), summary(a).c_str());
     std::printf("B: %s: %s\n", options.b.c_str(), summary(b).c_str());
     noteOnlyIn("A", a.stepFields(), b.stepFields(), "step");
     noteOnlyIn("B", b.stepFields(), a.stepFields(), "step");
     noteOnlyIn("A", a.objectFields(), b.objectFields(), "object");
     noteOnlyIn("B", b.objectFields(), a.objectFields(), "object");
-
-    Printer printer(options.max);
-    printer.ends(a.end(), b.end());
-    const TraceComparison result = compareTraces(a, b, noise, printer, options.until, options.heads);
+    std::printf("%s", printer.lines().c_str());
     if (result.differences != 0)
     {
         std::printf("They differ (%u difference%s named; --max sets how many).\n",

@@ -1183,7 +1183,9 @@ Symbian program refuses it) as `reborn` takes them; `--time`; `--headless` taken
 `--picture-steps <manifest>` and `--view <view>` (`outside`, `tower`, `ground`, `chase`, `ship`), which the program
 itself acts on: its pictures by `render/classic`'s `FlightPictures` (`render-classic.md` "A flight's pictures"; with
 `--time` their drawing timed) and the view's key at step 0 (`startViewKeys`: `F2@0` .. `F8@0`) put before the script's
-keys. The flight's file is found as
+keys. `reborn-headless --trace -` writes the trace into its standard output, for `trace-diff <reference> -`; the traces
+of `--clock-from` and `--controls-from` it reads without their objects, a block at a time (a reference is up to 1 GB, of
+which they use some MB). The flight's file is found as
 `reborn` finds it (the path, the game folder, its `MISSION` folder). `reborn-headless` writes the trace as it goes
 (`Wrote <file>: <n> steps`), its log to the error stream, its trace's writer `reborn-headless <version>`; its exit codes
 are `reborn`'s (0, 1, 2).

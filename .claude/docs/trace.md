@@ -29,7 +29,8 @@ split (`verification.md`), the build of the tool (`build.md`), what each field's
 - `src/data/TraceCompare.h`, `src/data/TraceCompare.cpp` — `TraceNoise` (the noise list), `compareTraces` and its
   differences.
 - `src/data/TraceKeys.h`, `src/data/TraceKeys.cpp` — the keys' names of the scripted controls ("CTRL").
-- `tools/trace-diff/` — the program `trace-diff` and its target.
+- `tools/trace-diff/` — the program `trace-diff` and its target; `TraceFile.h`, a trace read from a file or the
+  standard input a block at a time (`reborn-headless` uses it too).
 - `tests/unit/data/TraceTests.cpp`, `tests/unit/data/TraceCompareTests.cpp` — the format and the comparison on traces
   the tests write; every platform.
 - `tests/unit/data/TraceSample.h` — the made-up flight the tests write, with its variations.
@@ -444,6 +445,10 @@ recorder and the tests write the same bytes.
   Then the properties by index or key, the controls, the two field tables (`find` by name), the count and first
   number of the steps, the end and its reason; `steps()` gives a cursor over the records, `traceValue` a field's value
   in a record.
+- **A trace a block at a time** (from a pipe, or a file of a gigabyte): `begin` with the file's head, `add` for each
+  block in order, `finish` at the end; the same checks, errors and places as `open`, which is built on them. `step`
+  gives a `STEP` block's values, which lie in the caller's bytes only until the next block; the reader keeps none, so
+  `steps()` is then empty. The heads (up to `FLDS`) are to stay in memory while the reader is used.
 - **This code's limits**: 256 fields in a table (`kTraceMaxFields`); the writer's records at most 1024 bytes. A reader
   holds both tables (on Symbian's 64 KB stack too).
 
@@ -472,6 +477,10 @@ Where both traces have the same tables, a step's values and an object's are firs
 differs (and the fields the noise names) value by value; the differences and the counts are the same either way.
 **Measured** 2026-12-26: a pair of 920 MB takes about 3 s in place of 18 (nearly all of it the same); this comparison was
 the largest part of the flights' tests.
+
+The steps come from a `TraceSteps`: a trace held whole (the reader's cursor) or one read as it comes
+(`tools/trace-diff/TraceFile.h`), so one step of each is held in memory, not two traces. Where the lengths differ both
+are read to their ends first, for their counts and ends.
 
 ## The noise list
 
@@ -520,6 +529,12 @@ trace-diff --dump <trace> [--steps <first>[-[<last>]]]
 - **Exit codes**: 0 the same, 1 they differ, 2 a wrong command line, 3 a file that cannot be read or is no valid trace
   or noise list (with the reason and the byte, or the noise list's line).
 
+- **`-` for one of the two traces is the standard input**: `reborn-headless ... --trace - | trace-diff <reference> -`
+  compares a flight while it flies, with no file. Both traces are always read to their ends and checked, so a damaged
+  end is still exit 3, and the flight's program never writes into a closed pipe. The summaries need the ends, so all
+  is printed then. **Measured** 2026-12-30 (`GLORY2`, a reference of 870 MB): 0.9 s for the flight and the comparison
+  together, in place of 3.0 s with a file, and one step in memory in place of 1.7 GB.
+
 A desktop program in `tools/trace-diff/` built by CMake (`build.md`): it uses `data` and the whole standard library;
 not built for Symbian (a phone's trace is compared on the PC).
 
@@ -542,9 +557,11 @@ controls, each step's `time.ms` and, since 2026-12-24, `pictures`. How a referen
   it); the trace cut at every length and every byte changed (refused or read whole); a newer trace with extra fields,
   a field of an unknown type and an unknown block read by name. The comparison: equal traces, a field changed, objects
   in another order, one shorter, one cut short, one more object, another head, a newer trace, noise leaving a
-  difference out (each word), the noise list's text and its errors, a list naming an unknown field.
+  difference out (each word), the noise list's text and its errors, a list naming an unknown field, and the same
+  comparisons with both traces given in blocks (each step's bytes in the place of the last one's).
 - **ctest** (`trace-samples` writes the traces; `trace-diff-*` run the program, each with its exit code and the line it
   must print): the command line's errors, a missing file, equal, a field changed, another order, shorter, cut short,
   one more object, another head, `--max`, `--until` (the same before a differing step, not before it, a shorter trace,
   a bad number), `--no-heads` (another head, the same), a newer trace, another version, a damaged trace, noise (enough and not enough), a bad and an unknown
-  noise list, `--dump`.
+  noise list, `--dump`; a trace from the standard input (`input-*`: the same, as the first of the two, shorter, damaged,
+  damaged after `--until`, both refused; not on Android).

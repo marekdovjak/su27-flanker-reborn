@@ -5,9 +5,11 @@
 //                   [--pictures <folder> --picture-steps <manifest> [--small-pictures]]
 //                   [--find-random <most>] (with --pictures: the drawing's random numbers of the recorded frames beside
 //                   the manifest searched for, scene.md "The drawing's random numbers")
+//   --trace -: into the standard output, read by `trace-diff <reference> -` as the flight goes
 #include "data/Frame.h"
 #include "data/FrameManifest.h"
 #include "data/Mission.h"
+#include "data/Trace.h"
 #include "net/Session.h"
 #include "render/classic/FlightPictures.h"
 #include "render/classic/Primitives.h"
@@ -15,6 +17,8 @@
 #include "sim/HeadlessFlight.h"
 #include "sim/Hits.h"
 #include "sim/World.h"
+
+#include "../trace-diff/TraceFile.h"
 
 #include <array>
 #include <chrono>
@@ -39,8 +43,7 @@ bool readFile(const std::string& path, std::vector<uint8_t>& bytes)
         return false;
     }
     bytes.clear();
-    // Its size first, so a trace of a gigabyte (--clock-from) takes it once (a 32-bit program has no room for it grown
-    // by doubling).
+    // Its size first, so a large file takes its memory once (a 32-bit program has no room for it grown by doubling).
     if (std::fseek(file, 0, SEEK_END) == 0)
     {
         const long size = std::ftell(file);
@@ -59,6 +62,74 @@ bool readFile(const std::string& path, std::vector<uint8_t>& bytes)
     const bool ok = std::ferror(file) == 0;
     std::fclose(file);
     return ok;
+}
+
+// Collects a trace's bytes.
+class BytesSink final : public data::TraceSink
+{
+public:
+    explicit BytesSink(std::vector<uint8_t>& bytes) : bytes_(bytes) {}
+    bool write(std::span<const uint8_t> bytes) override
+    {
+        bytes_.insert(bytes_.end(), bytes.begin(), bytes.end());
+        return true;
+    }
+
+private:
+    std::vector<uint8_t>& bytes_;
+};
+
+// A trace the flight takes its clock or its controls from, without its objects, which it does not look at: they are
+// nearly all of a reference's gigabyte. The same head, controls and step values as a trace of its own.
+bool withoutObjects(const std::string& path, std::vector<uint8_t>& bytes)
+{
+    tools::TraceFile file(tools::TraceFile::Take::StepValues);
+    if (!file.open(path))
+    {
+        return false;
+    }
+    const data::TraceReader& reader = file.reader();
+    std::vector<data::TraceProperty> properties;
+    for (uint16_t i = 0; i < reader.propertyCount(); ++i)
+    {
+        properties.push_back(reader.property(i));
+    }
+    std::vector<data::TraceControl> controls;
+    for (uint32_t i = 0; i < reader.controlCount(); ++i)
+    {
+        controls.push_back(reader.control(i));
+    }
+    std::vector<data::TraceFieldSpec> fields;
+    const data::TraceFieldTable& table = reader.stepFields();
+    for (uint16_t i = 0; i < table.count(); ++i)
+    {
+        fields.push_back({table.field(i).name, static_cast<data::TraceType>(table.field(i).type), table.field(i).size});
+    }
+    bytes.clear();
+    BytesSink sink(bytes);
+    data::TraceWriter writer(sink);
+    writer.begin({properties, controls, fields, {}});
+    data::TraceStep step;
+    while (file.next(step))
+    {
+        for (uint16_t i = 0; i < table.count(); ++i)
+        {
+            writer.stepValues().setBytes(i, step.values.subspan(table.field(i).offset, table.field(i).size));
+        }
+        writer.beginStep(step.number, 0);
+        writer.endStep();
+    }
+    if (file.problem().empty() && reader.end() != data::TraceEnd::Unfinished)
+    {
+        writer.finish(reader.end(), reader.endReason());
+    }
+    return file.problem().empty() && writer.error() == data::TraceWriteError::None;
+}
+
+// That trace; one that is damaged or is none whole, for the flight to say what is wrong with it.
+bool readTrace(const std::string& path, std::vector<uint8_t>& bytes)
+{
+    return withoutObjects(path, bytes) || readFile(path, bytes);
 }
 
 std::string pathIn(std::string_view folder, std::string_view name)
@@ -488,7 +559,7 @@ int main(int argc, char** argv)
         return 1;
     }
     std::vector<uint8_t> controls;
-    if (!arguments.controlsFrom.empty() && !readFile(std::string(arguments.controlsFrom), controls))
+    if (!arguments.controlsFrom.empty() && !readTrace(std::string(arguments.controlsFrom), controls))
     {
         logLine(std::string(arguments.controlsFrom) + ": cannot be read");
         return 1;
@@ -501,7 +572,7 @@ int main(int argc, char** argv)
         return 1;
     }
     std::vector<uint8_t> clock;
-    if (!arguments.clockFrom.empty() && !readFile(std::string(arguments.clockFrom), clock))
+    if (!arguments.clockFrom.empty() && !readTrace(std::string(arguments.clockFrom), clock))
     {
         logLine(std::string(arguments.clockFrom) + ": cannot be read");
         return 1;
@@ -509,7 +580,16 @@ int main(int argc, char** argv)
     std::FILE* traceFile = nullptr;
     if (!arguments.trace.empty())
     {
-        traceFile = std::fopen(std::string(arguments.trace).c_str(), "wb");
+        // "-": into the standard output, for trace-diff to compare as it comes; no file of a gigabyte.
+        if (arguments.trace == "-")
+        {
+            traceFile = stdout;
+            tools::useForBytes(stdout);
+        }
+        else
+        {
+            traceFile = std::fopen(std::string(arguments.trace).c_str(), "wb");
+        }
         if (traceFile == nullptr)
         {
             logLine(std::string(arguments.trace) + ": cannot be written");

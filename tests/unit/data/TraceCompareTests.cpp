@@ -61,6 +61,77 @@ private:
     uint32_t limit_;
 };
 
+// A trace given to its reader a block at a time, as from a pipe: each step's bytes in the same place as the last one's.
+class InBlocks final : public TraceSteps
+{
+public:
+    TraceReader reader;
+    TraceError error = TraceError::None;
+
+    explicit InBlocks(std::span<const uint8_t> trace) : rest_(trace)
+    {
+        error = reader.begin(rest_.first(sizeof(TraceFileHeadRecord)));
+        rest_ = rest_.subspan(sizeof(TraceFileHeadRecord));
+        waiting_ = read(first_);
+    }
+    bool next(TraceStep& step) override
+    {
+        if (waiting_)
+        {
+            waiting_ = false;
+            step = first_;
+            return true;
+        }
+        return read(step);
+    }
+    void toEnd() override
+    {
+        TraceStep step;
+        while (next(step))
+        {
+        }
+    }
+
+private:
+    bool read(TraceStep& step)
+    {
+        while (error == TraceError::None && !rest_.empty())
+        {
+            TraceBlockHeadRecord head{};
+            for (size_t i = 0; i < 4; ++i)
+            {
+                head.tag[i] = static_cast<char>(rest_[i]);
+            }
+            head.size = rest_[4] | static_cast<uint32_t>(rest_[5]) << 8;
+            std::span<const uint8_t> block = rest_.subspan(sizeof(TraceBlockHeadRecord), head.size);
+            rest_ = rest_.subspan(sizeof(TraceBlockHeadRecord) + head.size);
+            if (std::string_view(head.tag.data(), 4) == "STEP")
+            {
+                for (size_t i = 0; i < block.size(); ++i)
+                {
+                    step_[i] = block[i];
+                }
+                block = std::span<const uint8_t>(step_).first(block.size());
+            }
+            error = reader.add(head, block);
+            if (error == TraceError::None && reader.step(head, block, step))
+            {
+                return true;
+            }
+        }
+        if (error == TraceError::None && !reader.isOpen())
+        {
+            error = reader.finish();
+        }
+        return false;
+    }
+
+    std::span<const uint8_t> rest_;
+    std::array<uint8_t, 1024> step_{};
+    TraceStep first_;
+    bool waiting_ = false;
+};
+
 TraceNoise noiseOf(std::string_view text)
 {
     TraceNoise noise;
@@ -86,6 +157,64 @@ TEST_CASE("trace compare: two traces of the same flight")
     CHECK(result.records == 10);
     CHECK(result.values == 10 * (4 + 3 * 16));
     CHECK(result.leftOut == 0);
+}
+
+TEST_CASE("trace compare: a trace in blocks as they come, the same as the trace whole")
+{
+    SampleFlight changed{};
+    changed.changeStep = 6;
+    changed.changeObject = 1;
+    changed.changeBy = 1;
+    SampleFlight shorter{};
+    shorter.steps = 7;
+    shorter.end = TraceEnd::CutShort;
+    shorter.reason = "the game ended the flight";
+    SampleFlight newer{};
+    newer.newer = true;
+    for (const SampleFlight& other : {SampleFlight(), changed, shorter, newer})
+    {
+        std::array<uint8_t, 8192> bytesA{};
+        std::array<uint8_t, 8192> bytesB{};
+        TraceBufferSink sinkA(bytesA);
+        TraceBufferSink sinkB(bytesB);
+        REQUIRE(writeSampleFlight(sinkA, SampleFlight()) == TraceWriteError::None);
+        REQUIRE(writeSampleFlight(sinkB, other) == TraceWriteError::None);
+        TraceReader a;
+        TraceReader b;
+        REQUIRE(a.open(sinkA.written()) == TraceError::None);
+        REQUIRE(b.open(sinkB.written()) == TraceError::None);
+        Differences whole;
+        const TraceComparison held = compareTraces(a, b, TraceNoise(), whole);
+
+        InBlocks blocksA(sinkA.written());
+        InBlocks blocksB(sinkB.written());
+        CHECK(blocksA.reader.stepCount() == 1); // the heads and the first step are enough to begin
+        Differences coming;
+        const TraceComparison streamed =
+            compareTraces(blocksA.reader, blocksA, blocksB.reader, blocksB, TraceNoise(), coming);
+        CHECK(blocksA.error == TraceError::None);
+        CHECK(blocksB.error == TraceError::None);
+        CHECK(streamed.records == held.records);
+        CHECK(streamed.values == held.values);
+        CHECK(streamed.differences == held.differences);
+        REQUIRE(coming.count() == whole.count());
+        for (uint32_t i = 0; i < whole.count(); ++i)
+        {
+            CHECK(coming[i].kind == whole[i].kind);
+            CHECK(coming[i].step == whole[i].step);
+            CHECK(coming[i].countA == whole[i].countA); // of a length: every step, counted to the end
+            CHECK(coming[i].countB == whole[i].countB);
+            CHECK(coming[i].textB == whole[i].textB);
+        }
+        blocksB.toEnd();
+        CHECK(blocksB.reader.isOpen());
+        CHECK(blocksB.reader.stepCount() == b.stepCount());
+        CHECK(blocksB.reader.end() == b.end());
+        CHECK(blocksB.reader.endReason() == b.endReason());
+        TraceCursor none = blocksB.reader.steps(); // its bytes are gone: no cursor over them
+        TraceStep step;
+        CHECK_FALSE(none.next(step));
+    }
 }
 
 TEST_CASE("trace compare: a field changed")
