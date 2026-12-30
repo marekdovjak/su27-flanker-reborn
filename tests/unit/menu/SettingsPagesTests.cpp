@@ -826,6 +826,12 @@ TEST_CASE("settings pages: the pause's menu over a flight: each of its pages and
         CHECK_FALSE(p.says("Ctrl+Q"));
         flight.keyboard = true;
     }
+    {
+        Pages p({1280, 720, 1.0f}, false, &flight);
+        p.pages.openOverFlight(Page::Pause);
+        p.send({});
+        CHECK_FALSE(p.has("pause-controls")); // without the table
+    }
     // The players of a network game share the time.
     flight.waits = false;
     Pages p({1280, 720, 1.0f}, false, &flight);

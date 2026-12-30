@@ -515,6 +515,30 @@ struct GamepadState
 // not started with gamepads.
 void gamepadState(GamepadState& state);
 
+// Every joystick and gamepad connected (platform.md "Every device"), each opened when it comes and closed when it goes.
+struct DeviceState
+{
+    static constexpr size_t kMaxAxes = 16;
+    static constexpr size_t kMaxHats = 4;
+    uint16_t vendor = 0; // the USB's numbers of its maker and its product
+    uint16_t product = 0;
+    bool gamepad = false; // its axes and buttons then in GamepadState's order (the triggers last), without hats
+    uint32_t axisCount = 0;
+    uint32_t buttonCount = 0;
+    uint32_t hatCount = 0;
+    int16_t axes[kMaxAxes]{};
+    uint8_t hats[kMaxHats]{}; // 1 up, 2 right, 4 down, 8 left
+    uint64_t pressed = 0;     // bit i: button i held (the first 64)
+    char name[64]{};          // in UTF-8, cut to fit
+};
+inline constexpr size_t kMaxDevices = 8;
+// Their states now, in the order they came, after startJoysticks; their count.
+size_t deviceStates(std::span<DeviceState, kMaxDevices> states);
+
+// What the keyboard's layout writes with the key at this place (Event::scanCode) alone, as an upper-case name in UTF-8:
+// "Z" or "Y", "\u00d4". Empty when it writes nothing, or cannot be known.
+void keyLetter(uint16_t scanCode, char (&letter)[16]);
+
 // A monotonic clock in milliseconds from some moment before the first call.
 uint64_t milliseconds();
 // The same clock in microseconds (the frame times).

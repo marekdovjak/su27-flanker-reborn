@@ -200,6 +200,15 @@ scene::GamepadState FlightGamepad::read(int64_t picture)
         platform::log("The gamepad was taken away");
     }
     connected_ = pad.connected;
+    for (const ButtonName& button : kButtons)
+    {
+        pad.buttons &= (assignedButtons_ & button.platform) != 0 ? ~scene::gamepadBit(button.button) : ~0u;
+    }
+    double* const axes[] = {&pad.leftX, &pad.leftY, &pad.rightX, &pad.rightY, &pad.leftTrigger, &pad.rightTrigger};
+    for (size_t i = 0; i < std::size(axes); ++i)
+    {
+        *axes[i] = (assignedAxes_ >> i & 1) != 0 ? 0.0 : *axes[i];
+    }
     held_ &= pad.buttons;
     pad.buttons &= ~held_;
     if (aside_)

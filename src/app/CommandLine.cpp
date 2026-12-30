@@ -386,7 +386,7 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         else if (argument == "--play" || argument == "--mission" || argument == "--trace" ||
                  argument == "--controls-from" || argument == "--keys" || argument == "--clock-from" ||
                  argument == "--press" || argument == "--frame-times" || argument == "--mouse" ||
-                 argument == "--gamepad-script" || argument == "--debriefing" || argument == "--record" ||
+                 argument == "--gamepad-script" || argument == "--device-script" || argument == "--debriefing" || argument == "--record" ||
                  argument == "--joystick" || argument == "--joystick-calibration" || argument == "--video" ||
                  argument == "--video-sound" || argument == "--graphics-script")
         {
@@ -399,7 +399,8 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
             {
                 error =
                     std::string(argument) + (argument == "--keys" || argument == "--press" || argument == "--mouse" ||
-                                                     argument == "--joystick" || argument == "--gamepad-script"
+                                                     argument == "--joystick" || argument == "--gamepad-script" ||
+                                                     argument == "--device-script"
                                                  ? " needs a script"
                                                  : " needs a file");
                 return false;
@@ -412,6 +413,7 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
                                   : argument == "--press"                ? options.press
                                   : argument == "--mouse"                ? options.mouse
                                   : argument == "--gamepad-script"       ? options.gamepadScript
+                                  : argument == "--device-script"        ? options.deviceScript
                                   : argument == "--frame-times"          ? options.frameTimes
                                   : argument == "--debriefing"           ? options.debriefing
                                   : argument == "--record"               ? options.record
@@ -638,6 +640,11 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
                 "without --headless";
         return false;
     }
+    if (!options.deviceScript.empty() && (!flight || options.headless || options.glPictures))
+    {
+        error = "--device-script needs a flight in the window: --play <track> or --mission <file> without --headless";
+        return false;
+    }
     if ((!options.gamepad.empty() || !options.gamepadScript.empty()) &&
         (!flight || options.headless || options.glPictures))
     {
@@ -833,7 +840,7 @@ const char* usage()
            "              [--sound off|original|modern] [--sound-volume <0..100>] [--sound-latency <ms>]\n"
            "              [--sound-interpolation nearest|linear|cubic] [--audio-driver <name>]\n"
            "              [--touch auto|on|off] [--mouse <script>] [--gamepad on|joystick]\n"
-           "              [--gamepad-script <script>] [--outside-<setting> <value>]\n"
+           "              [--gamepad-script <script>] [--device-script <script>] [--outside-<setting> <value>]\n"
            "                                                                        (a flight in the window)\n"
            "       reborn --game <folder> (--mission <file> --host | --join <address>[:<port>] [--mission <own "
            "file>])\n"
@@ -889,6 +896,9 @@ const char* usage()
            "                    lt@picture=percent[+pictures] (rt), stick@picture=x/y[+pictures] (percent, + right "
            "and\n"
            "                    back), look@picture=x/y[+pictures], away@picture[+pictures] (not connected)\n"
+           "  --device-script <script>  a joystick given, its controls as in controls.ini (for tests):\n"
+           "                    button1@picture[+pictures], hat1-up@picture[+pictures],\n"
+           "                    axis1@picture=percent[+pictures]\n"
            "  --trace <file>    the flight's state trace, written after every step\n"
            "  --debriefing <file>  the flight's debriefing, written at its end as the original writes its debrf.tmp\n"
            "                    (in the window without it: debrf.tmp in the user's folder)\n"

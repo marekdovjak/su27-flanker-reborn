@@ -4,6 +4,7 @@
 #pragma once
 
 #include "data/ProgramSettings.h"
+#include "menu/ControlsPage.h"
 #include "ui/Ui.h"
 
 #include <array>
@@ -39,6 +40,7 @@ struct OverFlight
     bool keyboard = true;                                           // the keys are said beside what they do
     bool waits = true;    // the flight stands still meanwhile (not a network game's)
     bool edgesNow = true; // another smoothness of the edges is drawn at once, else from the next flight on
+    uint32_t axes = 0xF;  // of the flight's joystick, a bit each as data's axis functions; others: the next flight's
     bool kept = true;     // the last change was written into the settings' file
 };
 
@@ -58,6 +60,21 @@ public:
     {
         return settings_;
     }
+    // The table of the keys and the devices, the application's; null: the page CONTROLS has only its few rows (a phone).
+    void setControls(ControlsPage* controls)
+    {
+        table_ = controls;
+    }
+    // The page CONTROLS with its table is the one shown: the devices are worth reading.
+    bool showsControls() const
+    {
+        return table_ != nullptr && tab_ == Tab::Controls;
+    }
+    // Something is asked over the page: Escape and the page's other elements are not for anybody else.
+    bool asks() const
+    {
+        return showsControls() && table_->isOpen();
+    }
     // The sound's volume, %, as a flight left it (the phone's keys): changed as on its page.
     void setSoundVolume(uint32_t percent);
     // The settings changed since the last call, by their names in the file; good until the next build.
@@ -76,6 +93,7 @@ public:
         Picture,
         Graphics,
         Sound,
+        Controls, // only with the table (setControls), wide
     };
     // The page to begin with. The way back from a page of the settings is the pause's menu when that was the first.
     void openOverFlight(OverPage page);
@@ -112,6 +130,7 @@ private:
         Game,
     };
 
+    OverAnswer overControls(ui::Ui& ui, const SettingsFacts& facts, const OverFlight& flight);
     OverAnswer pauseMenu(ui::Ui& ui, const OverFlight& flight);
     void picture(ui::Ui& ui, const SettingsFacts& facts);
     void classicPicture(ui::Ui& ui);
@@ -134,6 +153,7 @@ private:
     // A slider's value in words at the right end of its row's control.
     void valueAt(ui::Ui& ui, const ui::Box& control, std::string_view text);
 
+    ControlsPage* table_ = nullptr;
     data::ProgramSettings settings_;
     data::ProgramSettings defaults_;
     Tab tab_ = Tab::Picture;

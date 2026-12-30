@@ -7,6 +7,7 @@
 #include "app/CommandLine.h"
 #include "app/MenuScript.h"
 #include "app/PageInput.h"
+#include "data/Controls.h"
 #include "data/ProgramSettings.h"
 #include "menu/SettingsPages.h"
 #include "platform/Platform.h"
@@ -20,6 +21,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -39,6 +41,12 @@ public:
     // `touch`: flown by fingers; `waits`: the flight stands still while the page is open.
     FlightGraphics(const Options& options, bool touch, bool waits);
     ~FlightGraphics();
+    // The flight's assignments (controls.md "Over a flight"), read at each opening; none given: no page CONTROLS.
+    void setControls(const data::Controls* controls, const data::UsualAxes& axes)
+    {
+        controls_ = controls;
+        axes_ = axes;
+    }
     // --graphics-script's lines; false logged.
     bool readScript();
 
@@ -60,9 +68,16 @@ public:
     void event(const platform::Event& event);
     void gamepad(const platform::GamepadState& pad);
 
+    // The table of the controls is the page: the devices are for it. It asks something over itself; it waits for a
+    // key: whatever is pressed, but Ctrl, Shift and Alt first, is that.
+    bool showsControls() const;
+    bool asks() const;
+    bool waitsForKey() const;
+
     // At every refresh while it is open: the page built for the window as it is, the script's next line. False: the
     // script failed (logged).
-    bool refresh(const platform::Window& window, const menu::OverFlight& flight, const Picture& picture);
+    bool refresh(const platform::Window& window, const menu::OverFlight& flight,
+                 std::span<const data::DeviceState> devices, const Picture& picture);
     // What was pressed since the last call: the pages are to be closed; the flight is to be ended (closed too); a
     // picture is wanted, the full screen or a window.
     bool closeAsked();
@@ -71,6 +86,7 @@ public:
     std::optional<bool> fullscreenAsked();
     // The settings changed since the last call put into the flight's own; whether there were any.
     bool takeChanges(data::ProgramSettings& settings);
+    bool takeControls(data::Controls& controls);
 
     void draw(int32_t width, int32_t height);
     // The log's line at the flight's end; empty: it was never opened.
@@ -82,6 +98,7 @@ private:
     void setArea(const ui::Area& area, bool touch);
     void feed(const ui::Input& input);
     void flushMove();
+    void readDevices(std::span<const data::DeviceState> devices);
     void write();
     bool scriptStep(const Picture& picture);
     bool shot(const MenuScriptLine& line, const Picture& picture);
@@ -106,6 +123,12 @@ private:
     std::optional<bool> fullscreen_;
     std::vector<std::string_view> changed_; // not taken by the flight yet
     std::vector<std::string_view> kept_;    // not written yet
+    const data::Controls* controls_ = nullptr;
+    data::UsualAxes axes_;
+    std::optional<data::DeviceState> scriptedDevice_; // a script's in place of the real ones, on the page alone
+    bool lettersRead_ = false;
+    bool controlsChanged_ = false; // not taken by the flight yet, not written yet
+    bool controlsKept_ = true;
     uint64_t opened_ = 0;
     uint64_t changes_ = 0;
 

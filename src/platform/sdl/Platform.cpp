@@ -8,6 +8,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <array>
 #include <atomic>
 #include <cstdio>
 #include <mutex>
@@ -262,6 +263,28 @@ namespace
 SDL_Joystick* openJoystick = nullptr;
 SDL_Gamepad* openGamepad = nullptr;
 SDL_InitFlags joysticksStarted = 0; // SDL_INIT_GAMEPAD, SDL_INIT_JOYSTICK or none
+// deviceStates' own: each a joystick, a gamepad also one.
+struct OpenDevice
+{
+    SDL_JoystickID id = 0;
+    SDL_Joystick* joystick = nullptr;
+    SDL_Gamepad* gamepad = nullptr;
+};
+std::array<OpenDevice, kMaxDevices> openDevices{};
+size_t openDeviceCount = 0;
+
+void closeDevice(OpenDevice& device)
+{
+    if (device.gamepad != nullptr)
+    {
+        SDL_CloseGamepad(device.gamepad);
+    }
+    if (device.joystick != nullptr)
+    {
+        SDL_CloseJoystick(device.joystick);
+    }
+    device = {};
+}
 
 // Read as a gamepad. A stick, a throttle or a wheel stays a joystick, even if SDL has a gamepad's mapping for it.
 bool isGamepad(SDL_JoystickID id)
@@ -288,6 +311,28 @@ SDL_JoystickID firstDevice(bool gamepad)
     SDL_free(ids);
     return found;
 }
+
+// In the order of GamepadState::Button.
+constexpr struct
+{
+    SDL_GamepadButton button;
+    GamepadState::Button bit;
+} kPadButtons[] = {
+    {SDL_GAMEPAD_BUTTON_SOUTH, GamepadState::kSouth},
+    {SDL_GAMEPAD_BUTTON_EAST, GamepadState::kEast},
+    {SDL_GAMEPAD_BUTTON_WEST, GamepadState::kWest},
+    {SDL_GAMEPAD_BUTTON_NORTH, GamepadState::kNorth},
+    {SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, GamepadState::kLeftShoulder},
+    {SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, GamepadState::kRightShoulder},
+    {SDL_GAMEPAD_BUTTON_LEFT_STICK, GamepadState::kLeftStick},
+    {SDL_GAMEPAD_BUTTON_RIGHT_STICK, GamepadState::kRightStick},
+    {SDL_GAMEPAD_BUTTON_DPAD_UP, GamepadState::kUp},
+    {SDL_GAMEPAD_BUTTON_DPAD_DOWN, GamepadState::kDown},
+    {SDL_GAMEPAD_BUTTON_DPAD_LEFT, GamepadState::kLeft},
+    {SDL_GAMEPAD_BUTTON_DPAD_RIGHT, GamepadState::kRight},
+    {SDL_GAMEPAD_BUTTON_BACK, GamepadState::kBack},
+    {SDL_GAMEPAD_BUTTON_START, GamepadState::kStart},
+};
 
 void copyName(const char* name, char (&to)[64])
 {
@@ -322,6 +367,11 @@ void stopJoysticks()
         SDL_CloseGamepad(openGamepad);
         openGamepad = nullptr;
     }
+    for (size_t i = 0; i < openDeviceCount; ++i)
+    {
+        closeDevice(openDevices[i]);
+    }
+    openDeviceCount = 0;
     if (joysticksStarted != 0)
     {
         SDL_QuitSubSystem(joysticksStarted);
@@ -393,31 +443,103 @@ void gamepadState(GamepadState& state)
     state.rightY = axis(SDL_GAMEPAD_AXIS_RIGHTY);
     state.leftTrigger = axis(SDL_GAMEPAD_AXIS_LEFT_TRIGGER);
     state.rightTrigger = axis(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER);
-    constexpr struct
-    {
-        SDL_GamepadButton button;
-        GamepadState::Button bit;
-    } kButtons[] = {
-        {SDL_GAMEPAD_BUTTON_SOUTH, GamepadState::kSouth},
-        {SDL_GAMEPAD_BUTTON_EAST, GamepadState::kEast},
-        {SDL_GAMEPAD_BUTTON_WEST, GamepadState::kWest},
-        {SDL_GAMEPAD_BUTTON_NORTH, GamepadState::kNorth},
-        {SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, GamepadState::kLeftShoulder},
-        {SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, GamepadState::kRightShoulder},
-        {SDL_GAMEPAD_BUTTON_LEFT_STICK, GamepadState::kLeftStick},
-        {SDL_GAMEPAD_BUTTON_RIGHT_STICK, GamepadState::kRightStick},
-        {SDL_GAMEPAD_BUTTON_DPAD_UP, GamepadState::kUp},
-        {SDL_GAMEPAD_BUTTON_DPAD_DOWN, GamepadState::kDown},
-        {SDL_GAMEPAD_BUTTON_DPAD_LEFT, GamepadState::kLeft},
-        {SDL_GAMEPAD_BUTTON_DPAD_RIGHT, GamepadState::kRight},
-        {SDL_GAMEPAD_BUTTON_BACK, GamepadState::kBack},
-        {SDL_GAMEPAD_BUTTON_START, GamepadState::kStart},
-    };
-    for (const auto& [button, bit] : kButtons)
+    for (const auto& [button, bit] : kPadButtons)
     {
         state.pressed |= SDL_GetGamepadButton(openGamepad, button) ? static_cast<uint32_t>(bit) : 0u;
     }
     copyName(SDL_GetGamepadName(openGamepad), state.name);
+}
+
+size_t deviceStates(std::span<DeviceState, kMaxDevices> states)
+{
+    if (joysticksStarted == 0)
+    {
+        return 0;
+    }
+    SDL_UpdateJoysticks();
+    size_t kept = 0;
+    for (size_t i = 0; i < openDeviceCount; ++i)
+    {
+        if (SDL_JoystickConnected(openDevices[i].joystick))
+        {
+            openDevices[kept++] = openDevices[i];
+        }
+        else
+        {
+            closeDevice(openDevices[i]);
+        }
+    }
+    openDeviceCount = kept;
+    int count = 0;
+    SDL_JoystickID* ids = SDL_GetJoysticks(&count);
+    for (int i = 0; ids != nullptr && i < count && openDeviceCount < kMaxDevices; ++i)
+    {
+        bool open = false;
+        for (size_t k = 0; k < openDeviceCount; ++k)
+        {
+            open = open || openDevices[k].id == ids[i];
+        }
+        if (open)
+        {
+            continue;
+        }
+        OpenDevice device;
+        device.id = ids[i];
+        device.joystick = SDL_OpenJoystick(ids[i]);
+        device.gamepad = isGamepad(ids[i]) ? SDL_OpenGamepad(ids[i]) : nullptr;
+        if (device.joystick == nullptr)
+        {
+            closeDevice(device);
+            continue;
+        }
+        openDevices[openDeviceCount++] = device;
+    }
+    SDL_free(ids);
+    for (size_t i = 0; i < openDeviceCount; ++i)
+    {
+        const OpenDevice& device = openDevices[i];
+        DeviceState& state = states[i];
+        state = {};
+        state.vendor = SDL_GetJoystickVendor(device.joystick);
+        state.product = SDL_GetJoystickProduct(device.joystick);
+        state.gamepad = device.gamepad != nullptr;
+        const char* const padName = state.gamepad ? SDL_GetGamepadName(device.gamepad) : nullptr;
+        copyName(padName != nullptr ? padName : SDL_GetJoystickName(device.joystick), state.name);
+        if (state.gamepad)
+        {
+            constexpr SDL_GamepadAxis kAxes[] = {SDL_GAMEPAD_AXIS_LEFTX,        SDL_GAMEPAD_AXIS_LEFTY,
+                                                 SDL_GAMEPAD_AXIS_RIGHTX,       SDL_GAMEPAD_AXIS_RIGHTY,
+                                                 SDL_GAMEPAD_AXIS_LEFT_TRIGGER, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER};
+            for (const SDL_GamepadAxis axis : kAxes)
+            {
+                state.axes[state.axisCount++] = SDL_GetGamepadAxis(device.gamepad, axis);
+            }
+            for (const auto& [button, bit] : kPadButtons)
+            {
+                state.pressed |= SDL_GetGamepadButton(device.gamepad, button) ? static_cast<uint64_t>(bit) : 0u;
+                ++state.buttonCount;
+            }
+            continue;
+        }
+        const auto atLeast0 = [](int n) { return n > 0 ? static_cast<uint32_t>(n) : 0u; };
+        state.axisCount = atLeast0(SDL_GetNumJoystickAxes(device.joystick));
+        for (uint32_t a = 0; a < state.axisCount && a < DeviceState::kMaxAxes; ++a)
+        {
+            state.axes[a] = SDL_GetJoystickAxis(device.joystick, static_cast<int>(a));
+        }
+        state.buttonCount = atLeast0(SDL_GetNumJoystickButtons(device.joystick));
+        for (uint32_t b = 0; b < state.buttonCount && b < 64; ++b)
+        {
+            state.pressed |= SDL_GetJoystickButton(device.joystick, static_cast<int>(b)) ? uint64_t{1} << b : 0u;
+        }
+        state.hatCount = atLeast0(SDL_GetNumJoystickHats(device.joystick));
+        for (uint32_t h = 0; h < state.hatCount && h < DeviceState::kMaxHats; ++h)
+        {
+            static_assert(SDL_HAT_UP == 1 && SDL_HAT_RIGHT == 2 && SDL_HAT_DOWN == 4 && SDL_HAT_LEFT == 8);
+            state.hats[h] = SDL_GetJoystickHat(device.joystick, static_cast<int>(h));
+        }
+    }
+    return openDeviceCount;
 }
 
 // ---- the sound
@@ -1244,6 +1366,27 @@ uint16_t pcScanCode(SDL_Scancode scancode)
     }
 }
 } // namespace
+
+void keyLetter(uint16_t scanCode, char (&letter)[16])
+{
+    letter[0] = '\0';
+    for (int i = SDL_SCANCODE_A; i < SDL_SCANCODE_COUNT && scanCode != 0; ++i)
+    {
+        const SDL_Scancode scancode = static_cast<SDL_Scancode>(i);
+        if (pcScanCode(scancode) != scanCode)
+        {
+            continue;
+        }
+        const SDL_Keycode key = SDL_GetKeyFromScancode(scancode, SDL_KMOD_NONE, false);
+        // The keys that write have their letter as their code; a dead key and the others have none.
+        if (key <= 0x20 || key == 0x7F || (key & (SDLK_SCANCODE_MASK | SDLK_EXTENDED_MASK)) != 0)
+        {
+            return;
+        }
+        SDL_strlcpy(letter, SDL_GetKeyName(key), sizeof(letter));
+        return;
+    }
+}
 
 AltEnter::Action AltEnter::key(bool pressed, bool repeat, int enter, bool altHeld)
 {

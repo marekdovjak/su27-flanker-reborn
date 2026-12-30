@@ -27,7 +27,7 @@
 # reborn.ini after it, the pictures SAME (two of the script's shots, "|" between two pairs) are the same from the column
 # BESIDE on, those of OTHER are not (reborn_capture_check --beside, CHECK).
 # The window's own options (--press, --renderer, --display-clock, --irregular-refreshes, --size, --frame-times, --smooth,
-# --frame-pacing, --mouse, --touch, --gamepad, --gamepad-script, --graphics-script, --outside-*, --video, --video-*, --classic-size, --fullscreen, --hidden-window) are left out of the headless run; with --mouse
+# --frame-pacing, --mouse, --touch, --gamepad, --gamepad-script, --device-script, --graphics-script, --outside-*, --video, --video-*, --classic-size, --fullscreen, --hidden-window) are left out of the headless run; with --mouse
 # the window's flight must say it took some of the gestures (the outside view's, the map's clicks). SETTINGS
 # (name=value,...) are written into the user's folder's reborn.ini before the window's run, and a setting that does not
 # read fails the test; NOTE is printed first
@@ -41,6 +41,7 @@
 #         [-DREPLAY=<frame-replay>] -DGAME=<folder> -DMODE=keys|press|report|record|capture -DMISSION=<file>
 #         "-DARGS=<the flight's arguments>" -DFRAMES=<n> [-DREPORTS=<n>]
 #         -DOUT=<folder> -DNAME=<test> ["-DTIMES=<the check's options>"] ["-DSETTINGS=<name=value,...>"]
+#         ["-DCONTROLS=<controls.ini's lines, | between them>"]
 #         ["-DNOTE=<text>"] -P WindowFlight.cmake
 cmake_minimum_required(VERSION 3.28)
 
@@ -61,7 +62,7 @@ set(skip FALSE)
 foreach(argument IN LISTS arguments)
   if(skip)
     set(skip FALSE)
-  elseif(argument MATCHES "^--(press|renderer|display-clock|irregular-refreshes|size|frame-times|smooth|frame-pacing|mouse|touch|gamepad|gamepad-script|graphics-script|classic-size|outside-.*|video|video-.*)$")
+  elseif(argument MATCHES "^--(press|renderer|display-clock|irregular-refreshes|size|frame-times|smooth|frame-pacing|mouse|touch|gamepad|gamepad-script|device-script|graphics-script|classic-size|outside-.*|video|video-.*)$")
     set(skip TRUE)
   elseif(NOT argument MATCHES "^--(fullscreen|hidden-window)$")
     list(APPEND flight_arguments "${argument}")
@@ -128,6 +129,10 @@ if(SETTINGS)
   # The file's version current: its values are taken as they are (an older file's defaults would become comments).
   file(WRITE "${OUT}/${NAME}-user/reborn.ini" "settings-version = 2\n${settings_lines}\n")
 endif()
+if(CONTROLS)
+  string(REPLACE "|" "\n" controls_lines "${CONTROLS}")
+  file(WRITE "${OUT}/${NAME}-user/controls.ini" "${controls_lines}\n")
+endif()
 set(graphics_arguments "")
 if(GRAPHICS)
   string(REPLACE "|" "\n" graphics_lines "${GRAPHICS}")
@@ -161,6 +166,9 @@ message("The window's flight: ${output}${errors}")
 if(SETTINGS AND "${output}${errors}" MATCHES "the default kept|lines more do not read|The settings cannot be")
   message(FATAL_ERROR "The settings given (${SETTINGS}) were not all read")
 endif()
+if(CONTROLS AND "${output}${errors}" MATCHES "controls.ini, line")
+  message(FATAL_ERROR "The assignments given were not all read")
+endif()
 if(GRAPHICS)
   if(NOT "${output}${errors}" MATCHES "The pages over the flight: opened [1-9][0-9]* times, [1-9][0-9]* changes")
     message(FATAL_ERROR "The page of the graphics was not opened, or nothing was changed on it")
@@ -173,6 +181,15 @@ if(GRAPHICS)
       message(FATAL_ERROR "reborn.ini has no line '${wanted}': ${kept_lines}")
     endif()
   endforeach()
+  if(CONTROLS_KEPT)
+    file(STRINGS "${OUT}/${NAME}-user/controls.ini" kept_lines)
+    string(REPLACE "|" ";" kept_wanted "${CONTROLS_KEPT}")
+    foreach(wanted IN LISTS kept_wanted)
+      if(NOT "${wanted}" IN_LIST kept_lines)
+        message(FATAL_ERROR "controls.ini has no line '${wanted}': ${kept_lines}")
+      endif()
+    endforeach()
+  endif()
   foreach(pair IN ITEMS SAME OTHER)
     string(REPLACE "|" ";" pairs "${${pair}}")
     foreach(two IN LISTS pairs)

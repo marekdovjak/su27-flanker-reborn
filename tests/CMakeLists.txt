@@ -46,6 +46,7 @@ add_executable(reborn_unit_tests
   unit/menu/MenuTests.cpp
   unit/menu/EncyclopediaTests.cpp
   unit/menu/SettingsPagesTests.cpp
+  unit/menu/ControlsPageTests.cpp
   unit/editor/MissionDocumentTests.cpp
   unit/editor/EditorPageTests.cpp
   unit/editor/MissionRulesTests.cpp
@@ -84,7 +85,7 @@ add_executable(reborn_unit_tests
   unit/sim/HitsGameTests.cpp
   unit/sim/FlightModelTests.cpp
   unit/data/TraceKeysTests.cpp
-  unit/data/ProgramFilesTests.cpp
+  unit/data/ProgramFilesTests.cpp unit/data/ControlsTests.cpp
   unit/data/FrameTests.cpp
   unit/data/FrameCompareTests.cpp
   unit/data/ModelTests.cpp
@@ -138,11 +139,13 @@ add_executable(reborn_unit_tests
   # The program's start and its keys: their decisions alone, without the platform.
   ${PROJECT_SOURCE_DIR}/src/app/StartPlan.h ${PROJECT_SOURCE_DIR}/src/app/StartPlan.cpp
   ${PROJECT_SOURCE_DIR}/src/app/NumpadByAlt.h ${PROJECT_SOURCE_DIR}/src/app/NumpadByAlt.cpp
+  ${PROJECT_SOURCE_DIR}/src/app/ControlKeys.h ${PROJECT_SOURCE_DIR}/src/app/ControlKeys.cpp
+  ${PROJECT_SOURCE_DIR}/src/app/FlightControls.h ${PROJECT_SOURCE_DIR}/src/app/FlightControls.cpp
   ${PROJECT_SOURCE_DIR}/src/app/Seconds.h ${PROJECT_SOURCE_DIR}/src/app/Seconds.cpp
   ${PROJECT_SOURCE_DIR}/src/app/PicturePace.h ${PROJECT_SOURCE_DIR}/src/app/PicturePace.cpp
   ${PROJECT_SOURCE_DIR}/src/app/LoopClock.h
   ${PROJECT_SOURCE_DIR}/src/app/PageInput.h ${PROJECT_SOURCE_DIR}/src/app/PageInput.cpp
-  unit/app/StartPlanTests.cpp unit/app/NumpadByAltTests.cpp unit/app/SecondsTests.cpp unit/app/PicturePaceTests.cpp
+  unit/app/StartPlanTests.cpp unit/app/NumpadByAltTests.cpp unit/app/FlightControlsTests.cpp unit/app/SecondsTests.cpp unit/app/PicturePaceTests.cpp
   unit/app/LoopClockTests.cpp unit/app/PageInputTests.cpp
 )
 target_include_directories(reborn_unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/src)
@@ -1248,6 +1251,13 @@ if(REBORN_BUILD_APP)
         COMMAND ${window_test} -DMODE=press -DMISSION=T_FREEF.MIS -DNAME=app-window-gamepad-later -DFRAMES=260
           "-DARGS=--seed 1234 --display-clock 60 --gamepad-script away@0+20,rt@30=100+40,stick@40=0/60+30,stick@80=-90/0+30,rb@120+10,a@135+3,lt@150=80+20,stick@180=0/-50+20,away@195+10"
           -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/WindowFlight.cmake)
+      # The keys and a joystick assigned (controls.md): the launch of time and views by other keys, the stick, the hat
+      # and the buttons of a script's joystick with its axes tuned; replayed headless the same.
+      add_test(NAME app-window-controls
+        COMMAND ${window_test} -DMODE=press -DMISSION=T_FREEF.MIS -DNAME=app-window-controls -DFRAMES=300
+          "-DARGS=--seed 1234 --display-clock 60 --press n@20+3,x@30,x@40,tab@60+3 --device-script axis1@30=80+60,axis2@100=-60+40,axis4@10=-100+120,axis3@150=50+20,button1@180+5,button6@190,button7@200+30,hat1-up@240+20"
+          "-DCONTROLS=[keyboard]|faster-time = X|view-outside = N|gear = Tab|[joystick 0000:0000 The script's joystick]|roll = axis1 dead-zone 5 curve 40|pitch = axis2 reverse|throttle = axis4 range 90|rudder = axis3 output 60|fire = button1|eos = button6|trim-forward = button7|look-up = hat1-up"
+          -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/WindowFlight.cmake)
       # The page of the graphics opened twice in a flight (menu.md "The settings in a flight"), by U and by a finger in
       # the touch controls' menu, then in the menu of their pause, a key and the throttle held over it; its settings
       # changed, seen in the picture behind
@@ -1256,7 +1266,21 @@ if(REBORN_BUILD_APP)
       # By Escape the pause's menu (menu.md "The pause's menu"): each of its pages by the mouse and by the keys, the
       # sound begun anew, the picture chosen, the way back; the third time the flight's end by it, the same as by Ctrl+Q
       # at that picture.
-      set(graphics_ways keys touch sea pause)
+      set(graphics_ways keys touch sea pause controls)
+      # The table of the controls by the pause's menu (controls.md "Over a flight"): a panel waits for a key and gets
+      # U, F12 and Escape, for a control and gets the script's joystick's; the assignments written. The second opening
+      # has them; the flight goes on the same as without.
+      set(graphics_flight_controls "--seed 1234 --display-clock 60 --press pageup@5,pageup@7")
+      set(graphics_open_controls ",escape@40,escape@80")
+      set(graphics_mission_controls T_FREEF.MIS)
+      set(graphics_mode_controls record)
+      set(graphics_settings_controls "record=on")
+      set(graphics_script_controls "expect PAUSED|tap pause-controls|lacks PAUSED|expect CONTROLS|expect Holds at once|shot 1280 720 1 mouse @OUT@-table.bmp|tap group-program|tap key-smoke|expect Press a key|key u|expect U is now Smoke trails|tap key-smoke|key f12|expect F12 is now Smoke trails|tap key-smoke|key escape|lacks Press a key|expect CONTROLS|tap key-sound|key n|expect N is now Sound|device axis1@0=0|tap joy-smoke|expect Press a button|device button7@0|until Button 7 is now Smoke trails|device axis1@0=0|tap group-axes|tap tune-roll|tap tune-reversed|shot 1280 720 1 mouse @OUT@-tune.bmp|key escape|expect AS THE FLIGHT|tap group-options|expect Gamepad and joystick|tap outside-mouse|key escape|expect PAUSED|key enter|expect CONTROLS|tap close|tap resume|expect PAUSED|tap pause-controls|tap group-program|expect F12|expect Button 7|key u|expect Button 7|key escape|expect PAUSED|tap resume")
+      set(graphics_kept_controls "record=on,outside-mouse=off")
+      set(graphics_controls_controls "smoke = F12|sound = N|smoke = button7|roll = axis1 reverse")
+      set(graphics_same_controls "")
+      set(graphics_other_controls "table.bmp tune.bmp")
+      set(graphics_beside_controls 100)
       set(graphics_flight_pause "--seed 1234 --display-clock 60 --press pageup@5,pageup@7,g@67")
       set(graphics_open_pause ",escape@40,escape@70,escape@90")
       set(graphics_end_pause ",ctrl@90,q@90") # of the flight without the menu
@@ -1305,7 +1329,7 @@ if(REBORN_BUILD_APP)
             -DNAME=app-window-graphics-${way} -DFRAMES=300
             "-DARGS=${graphics_flight_${way}}${graphics_open_${way}}" "-DWITHOUT=${graphics_flight_${way}}${graphics_end_${way}}"
             "-DSETTINGS=${graphics_settings_${way}}" "-DGRAPHICS=${graphics_script_${way}}"
-            "-DKEPT=${graphics_kept_${way}}" "-DSAME=${graphics_same_${way}}" "-DOTHER=${graphics_other_${way}}"
+            "-DKEPT=${graphics_kept_${way}}" "-DCONTROLS_KEPT=${graphics_controls_${way}}" "-DSAME=${graphics_same_${way}}" "-DOTHER=${graphics_other_${way}}"
             -DBESIDE=${graphics_beside_${way}}
             -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/WindowFlight.cmake)
         set_tests_properties(app-window-graphics-${way} PROPERTIES
@@ -1313,7 +1337,7 @@ if(REBORN_BUILD_APP)
       endforeach()
       set_tests_properties(app-window-keys app-window-joystick app-window-press app-window-record app-window-capture
         app-window-f12 app-window-report app-window-map app-window-touch
-        app-window-gamepad app-window-gamepad-later
+        app-window-gamepad app-window-gamepad-later app-window-controls
         PROPERTIES
         SKIP_REGULAR_EXPRESSION "Window flight skipped:" TIMEOUT 200 RUN_SERIAL TRUE)
       # The independence tests, app-window-independence-<way>: the table of ways in app/IndependenceTests.cmake.

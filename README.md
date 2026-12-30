@@ -119,11 +119,14 @@ The keys are the original's. The ones to try first:
 | F3 to F11 | the tower, the ground units, weapons, the chase view, ships, the map, the clock |
 | Alt+Enter | fullscreen |
 | S, Ctrl+A | pause, faster time |
-| Escape | pause with a menu: the picture, the graphics, the sound, the end of the flight |
+| Escape | pause with a menu: the picture, the graphics, the sound, the controls, the end of the flight |
 | Ctrl+Q | the end of the flight at once |
 
 On a Mac: Command with a digit of the top row is F1 to F10, with `-` and `=` F11 and F12; Option+Enter is fullscreen.
 On any keyboard R and D are the throttle, more and less.
+
+SETTINGS, CONTROLS shows every function and gives it to another key, a joystick's button, hat or axis (several joysticks
+at once; an axis with its dead zone, curve and range).
 
 All the keys, the joystick, the gamepad and the settings:
 [the package's README.txt](tools/package/README.txt).

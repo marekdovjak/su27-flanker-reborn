@@ -18,6 +18,12 @@
     <ClInclude Include="..\..\src\menu\Words.h">
       <Filter>src\menu</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\src\menu\ControlsPage.h">
+      <Filter>src\menu</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\menu\ControlsPage.cpp">
+      <Filter>src\menu</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\menu\SettingsPages.h">
       <Filter>src\menu</Filter>
     </ClInclude>

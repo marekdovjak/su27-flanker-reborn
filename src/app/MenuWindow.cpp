@@ -1,3 +1,5 @@
+#include "app/ControlsFile.h"
+#include "app/FlightControls.h"
 #include "app/MenuWindow.h"
 
 #include "app/Callsign.h"
@@ -96,6 +98,11 @@ public:
         menu_->setGameFolder(options_.gameFolder);
         menu_->settings().setDefaults(deviceDefaults());
         menu_->settings().setSettings(loadFileSettings(options_));
+        if (!platform::touchDevice())
+        {
+            takeControls();
+            menu_->settings().setControls(&controls_);
+        }
         if (!userFolder(options_, folders_.player))
         {
             folders_.player.clear(); // said in the log; the game's missions can be flown all the same
@@ -264,6 +271,7 @@ private:
         news.notes = &flown_->notes;
         const int ended = runWindowFlight(flight, &display_, &news);
         menu_->settings().setSettings(loadFileSettings(options_)); // changed in the flight, maybe
+        takeControls();
         live_.setSettings(loadSettings(options_));
         if (ended != 0)
         {
@@ -705,6 +713,15 @@ private:
         {
             return;
         }
+        if (controls_.takeChanged())
+        {
+            std::string error;
+            if (!keepControls(options_, controls_.controls(), error))
+            {
+                log("The controls are not kept: " + error);
+                menu_->tell("The controls were not kept", error);
+            }
+        }
         const std::span<const std::string_view> names = menu_->settings().takeChanged();
         if (names.empty())
         {
@@ -723,6 +740,11 @@ private:
             if (name == "callsign")
             {
                 tellNetwork();
+            }
+            if (name == "joystick" || name == "gamepad" || name == "joystick-invert")
+            {
+                controls_.setUsualAxes(usualAxes(settings));
+                startDevices(settings);
             }
             if (name == "fullscreen" && !options_.hiddenWindow)
             {
@@ -857,15 +879,80 @@ private:
         {
             live_.start(options_, settings);
         }
-        const bool gamepad =
-            !options_.hiddenWindow && settings.gamepad == data::GamepadSetting::On && platform::startJoysticks(true);
-        const Shown shown = loop(display_, *painter_, gamepad, action);
-        if (gamepad)
+        startDevices(settings);
+        const Shown shown = loop(display_, *painter_, action);
+        stopDevices();
+        display_.window.stopText();
+        return shown;
+    }
+
+    // The gamepad for the pages, every device for the page of the controls; none with a hidden window (the tests').
+    void startDevices(const data::ProgramSettings& settings)
+    {
+        stopDevices();
+        const bool pads = settings.gamepad == data::GamepadSetting::On;
+        if (!options_.hiddenWindow && (pads || settings.joystick != data::JoystickSetting::Off))
+        {
+            devicesOn_ = platform::startJoysticks(pads);
+            gamepadOn_ = devicesOn_ && pads;
+        }
+        platform::GamepadState pad;
+        platform::gamepadState(pad);
+        page_.startGamepad(pad); // a button still held from the flight presses nothing
+    }
+    void stopDevices()
+    {
+        if (devicesOn_)
         {
             platform::stopJoysticks();
         }
-        display_.window.stopText();
-        return shown;
+        devicesOn_ = false;
+        gamepadOn_ = false;
+    }
+
+    bool showsControls() const
+    {
+        return !editing_ && menu_->page() == menu::MenuPage::Settings && menu_->settings().showsControls();
+    }
+    void takeControls()
+    {
+        data::Controls controls;
+        loadControls(options_, controls);
+        controls_.setControls(controls);
+        controls_.setUsualAxes(usualAxes(menu_->settings().settings()));
+    }
+    // The devices as they are now for the page of the controls, and what its keys write.
+    void readDevices()
+    {
+        if (!showsControls())
+        {
+            lettersRead_ = false;
+            controls_.close();
+            return;
+        }
+        if (!lettersRead_)
+        {
+            lettersRead_ = true; // the layout may have changed since the page was here last
+            controls_.setLetters(keyLetters());
+        }
+        const data::DeviceState* const scripted = scriptedDevice_ ? &*scriptedDevice_ : nullptr;
+        dirty_ = controls_.setDevices(scripted != nullptr ? std::span<const data::DeviceState>(scripted, 1)
+                                      : devicesOn_        ? devices_.read()
+                                                          : std::span<const data::DeviceState>()) ||
+                 dirty_;
+    }
+    // A key while the page of the controls waits for one: it is that, not the page's.
+    bool keyForControls(const platform::Event& event)
+    {
+        const bool down = event.type == platform::EventType::KeyDown;
+        if (!controls_.waitsForKey() || (!down && event.type != platform::EventType::KeyUp))
+        {
+            return false;
+        }
+        page_.read(event, false); // it goes on knowing whether Shift is held
+        controls_.key(event.scanCode, down, event.repeat);
+        dirty_ = true;
+        return true;
     }
 
     void setArea(const platform::Window& window, int32_t width, int32_t height)
@@ -971,7 +1058,7 @@ private:
         input.kind = kind;
         feed(input);
     }
-    Shown loop(Display& display, render::ui::UiPainter& painter, bool gamepad, menu::MenuAction& action)
+    Shown loop(Display& display, render::ui::UiPainter& painter, menu::MenuAction& action)
     {
         platform::Window& window = display.window;
         action_ = {};
@@ -979,9 +1066,6 @@ private:
         uint64_t drawn = 0;
         int32_t width = 0;
         int32_t height = 0;
-        platform::GamepadState padBefore;
-        platform::gamepadState(padBefore);
-        page_.startGamepad(padBefore); // a button still held from the flight presses nothing
         for (;;)
         {
             int32_t nowWidth = 0;
@@ -1000,7 +1084,8 @@ private:
             {
                 return Shown::Failed;
             }
-            if (gamepad)
+            readDevices();
+            if (gamepadOn_)
             {
                 readGamepad();
             }
@@ -1268,6 +1353,10 @@ private:
                     continue;
                 }
             }
+            if (keyForControls(event))
+            {
+                continue;
+            }
             switch (event.type)
             {
             case platform::EventType::Quit:
@@ -1353,6 +1442,11 @@ private:
     {
         platform::GamepadState pad;
         platform::gamepadState(pad);
+        if (controls_.waitsForDevice())
+        {
+            page_.startGamepad(pad); // what is pressed now is what the page waits for
+            return;
+        }
         if (pad.connected && showsEncyclopedia() && menu_->model().kind != 0)
         {
             turnByGamepad(pad);
@@ -1454,12 +1548,35 @@ private:
         case What::Key:
         {
             const std::optional<PageInput::Place> place = PageInput::placeNamed(line.text);
+            if (controls_.waitsForKey())
+            {
+                const uint16_t scan = place && place->scan != 0 ? place->scan : data::keyPlaceOf(line.text);
+                if (scan == 0)
+                {
+                    return failed("no key named " + line.text);
+                }
+                controls_.key(scan, true, false);
+                controls_.key(scan, false, false);
+                break;
+            }
             const std::optional<Input> input = place ? page_.key(place->key, place->scan, false, false) : std::nullopt;
             if (!input)
             {
                 return failed("no key named " + line.text);
             }
             feed(*input);
+            break;
+        }
+        case What::Device:
+        {
+            std::vector<DeviceEntry> entries;
+            std::string wrong;
+            if (!readDeviceScript(line.text, entries, wrong))
+            {
+                return failed("no control of the script's joystick: " + wrong);
+            }
+            scriptedDevice_ = scriptedDevice(entries, 0);
+            readDevices();
             break;
         }
         case What::Type:
@@ -1611,6 +1728,12 @@ private:
     menu::MenuAction action_;
     bool dirty_ = true;
     PageInput page_;
+    menu::ControlsPage controls_;
+    Devices devices_;
+    std::optional<data::DeviceState> scriptedDevice_; // a script's in place of the real ones
+    bool devicesOn_ = false;
+    bool gamepadOn_ = false;
+    bool lettersRead_ = false;
     uint64_t padTurned_ = 0; // the ms the gamepad's stick was read for the model last
     ui::Box fieldPlace_;
     float fieldCaret_ = 0.0f;

@@ -17,6 +17,7 @@ struct MenuScriptLine
         Pinch,        // two fingers in the editor's map, `scale` times farther from each other at the end
         Key,          // the key `text`
         Type,         // `text` typed
+        Device,       // a joystick in place of the real ones, moved as `text` says (--device-script's, all at picture 0)
         Expect,       // the page's words have `text`
         Lacks,        // they have it not
         Until,        // waited until they have it, 30 s at most

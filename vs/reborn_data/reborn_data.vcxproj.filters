@@ -279,6 +279,12 @@
     <ClCompile Include="..\..\src\data\JoystickCalibration.cpp">
       <Filter>src\data</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\data\Controls.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\Controls.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\data\ProgramSettings.h">
       <Filter>src\data</Filter>
     </ClInclude>
