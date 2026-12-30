@@ -257,7 +257,7 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
   8): recorded in the trace's head (`rates`, `trace.md`), and the quantities a step are not scaled to it yet, so the
   flight is not the original's (at `128+128` the path flies as at 128+16 but the engines, the fuel, the controls'
   keys, the autopilot and the time of day go eight times as fast; at `256+256` the aircraft also flies twice as fast).
-- `--corrections none|all|<names>` (a mission flown; `reborn-headless` too): the original's mistakes put right, names
+- `--corrections none|all|<names>` (a mission flown; `reborn-headless` too): the original's bugs fixed, names
   with commas between them (`corrections.md`); not given, the window takes the setting `corrections` and a flight
   without one has none; a track played has its own. Anything else: exit 2.
 - `--clock-from <trace>` (headless only, as `--irregular-pictures` and `--pictures`): each step's frame at the time
@@ -765,7 +765,7 @@ they are.
 | `record` | `on`, `off` | `off` | each mission flown in the window written as a track into the user's folder's `tracks` (made when missing) as `<mission>-<n>.TRK`, n the first number free from 1 (`--record`, "The command line"); the original has no key for it: its editor's start records |
 | `callsign` | 1 to 10 letters, digits and signs of plain ASCII, no `#` | none | the player's name ("The callsign") |
 | `sharing` | `on`, `off` | `off` | with the menu open, other devices of the home network find this one and may offer it a mission or a recording, which is asked about first; off: nobody finds it, files can still be given (`sharing.md` "What a device tells of itself") |
-| `corrections` | `on`, `off` | `off` | the original's mistakes put right in each mission flown in the window, a network game's too, all of them (`corrections.md`); `--corrections` stands above it; a track played has its own |
+| `corrections` | `on`, `off` | `off` | the original's bugs fixed in each mission flown in the window, a network game's too, all of them (`corrections.md`); `--corrections` stands above it; a track played has its own |
 | `game` | a folder | none | the folder of the player's Su-27 Flanker SCE 1.5 ("The start"), in UTF-8, taken whole to the line's end (spaces, diacritics and `#` too), under 1024 bytes |
 | `smooth` | `off`, `interpolate`, `predict` | `predict` | the modern picture's motion between the simulation's steps: the latest frame as it is, between the steps a step behind (with the frames on the steps), or ahead of the latest step and corrected (`render-modern.md` "Smooth motion"); prediction by default, Marek's choice after M5 step 8's measurement (`decisions.md` 2026-12-20, `verification.md` "Performance") |
 

@@ -345,8 +345,8 @@ if(NOT log MATCHES "The picture: classic flat|The picture: the classic|classic f
 endif()
 # The flight had the corrections, and its track keeps them (corrections.md): their record, all eight.
 file(READ "${user}/tracks/T_FREEF-1.TRK" track HEX)
-if(NOT log MATCHES "mistakes put right" OR NOT track MATCHES "06005243ff000000")
-  message(FATAL_ERROR "The flight after the change was not flown with the original's mistakes put right")
+if(NOT log MATCHES "bugs fixed" OR NOT track MATCHES "06005243ff000000")
+  message(FATAL_ERROR "The flight after the change was not flown with the original's bugs fixed")
 endif()
 file(READ "${user}/reborn.ini" after)
 set(expected "${before}")

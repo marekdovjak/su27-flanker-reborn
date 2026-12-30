@@ -582,13 +582,13 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
     {
         setup.sideColours = settings.sideMarks == data::SideMarksSetting::Colours;
     }
-    // The original's mistakes put right: --corrections' (readFlightFiles), else the settings'. A track has its own.
+    // The original's bugs fixed: --corrections' (readFlightFiles), else the settings'. A track has its own.
     if (!options.corrections && settings.corrections)
     {
         setup.corrections = data::kAllCorrections;
         if (!setup.play)
         {
-            platform::log("The original's mistakes put right (the settings' corrections = on)");
+            platform::log("The original's bugs fixed (the settings' corrections = on)");
         }
     }
     setup.joystickUse = settings.joystick == data::JoystickSetting::Off    ? sim::JoystickUse::Off

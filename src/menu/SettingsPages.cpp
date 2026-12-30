@@ -1010,10 +1010,10 @@ bool SettingsPages::game(ui::Ui& ui, const SettingsFacts& facts, std::string_vie
     {
         changed("sharing");
     }
-    if (facts.corrections && ui.toggle("corrections",
-                                       row(ui, "Fix the original's mistakes",
-                                           "small ones in the simulation; off: exactly as it was", 160.0f),
-                                       settings_.corrections))
+    if (facts.corrections &&
+        ui.toggle("corrections",
+                  row(ui, "Fix the original's bugs", "small ones in the simulation; off: exactly as it was", 160.0f),
+                  settings_.corrections))
     {
         changed("corrections");
     }

@@ -1,4 +1,4 @@
-// The original's mistakes put right in the simulation (.claude/docs/corrections.md): each a bit, all off in the
+// The original's bugs fixed in the simulation (.claude/docs/corrections.md): each a bit, all off in the
 // faithful game. A track recorded with some on names them in a record of this program's own, so it plays back the same.
 #pragma once
 

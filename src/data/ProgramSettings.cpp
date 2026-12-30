@@ -1144,9 +1144,8 @@ constexpr std::array<SettingLine, 44> kSettingLines = {{
     {"sharing", "\n# Other devices of your home network may ask to give you a mission or a recording while the menu is "
                 "open:\n# on or off. You are asked each time, and nothing is kept without your yes. The system may ask "
                 "whether\n# the program may use the network.\n"},
-    {"corrections",
-     "\n# A few small mistakes of the original's simulation put right in the missions you fly: on or off "
-     "(exactly\n# as the original). A recording keeps how it was flown.\n"},
+    {"corrections", "\n# A few small bugs of the original's simulation fixed in the missions you fly: on or off "
+                    "(exactly\n# as the original). A recording keeps how it was flown.\n"},
     {"callsign", "\n# Your callsign, up to 10 letters (no diacritics); none: the one of the game's su27.ini.\n"},
     {"game", "\n# The folder of your own Su-27 Flanker SCE 1.5 (with FSIM.LBB and SU27.EXE), whole to the line's end; "
              "asked at\n# the start and kept here.\n"},

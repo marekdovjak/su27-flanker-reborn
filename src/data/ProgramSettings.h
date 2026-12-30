@@ -232,7 +232,7 @@ struct ProgramSettings
     // program at its first menu.
     bool sharing = false;
 
-    // The original's mistakes put right in each mission flown, all of them (corrections.md); a track has its own. Off:
+    // The original's bugs fixed in each mission flown, all of them (corrections.md); a track has its own. Off:
     // the game is the original's.
     bool corrections = false;
 

@@ -1,4 +1,4 @@
-# A flight with the original's mistakes put right (corrections.md): a mission flown with --corrections all and written as
+# A flight with the original's bugs fixed (corrections.md): a mission flown with --corrections all and written as
 # a track; the track played, with no word of them on the command line: the same at every step; the mission flown without
 # them: another flight. Without the game the test says so in a line ctest reports as skipped.
 #   cmake -DREBORN=<reborn-headless> -DDIFF=<trace-diff> -DGAME=<folder> -DOUT=<folder> -P CorrectedReplay.cmake

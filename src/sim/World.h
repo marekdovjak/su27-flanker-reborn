@@ -66,7 +66,7 @@ struct LoadOptions
 {
     data::MissionStart start = data::MissionStart::Play;
     uint32_t seed = 0; // a mission flown: the stamp the original takes from the system's time
-    // A mission flown: the original's mistakes put right (corrections.md). A track played has its own.
+    // A mission flown: the original's bugs fixed (corrections.md). A track played has its own.
     data::Corrections corrections{};
     // FM15: the flight-model sub-steps every step runs after its objects, 0 .. the sub-steps - 1 (`forced N`, as the
     // references are recorded); kSplitFromClock: the part of the time past the step, as the clock gives it.
@@ -252,7 +252,7 @@ public:
     const GameData& game;
     // The rates (the original's by default).
     const SimRates rates;
-    // The original's mistakes put right in this flight (corrections.md), set by the load: none in the faithful game.
+    // The original's bugs fixed in this flight (corrections.md), set by the load: none in the faithful game.
     data::Corrections corrections{};
 
     // The flight.

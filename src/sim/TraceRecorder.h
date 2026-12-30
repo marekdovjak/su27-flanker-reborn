@@ -23,7 +23,7 @@ struct TraceRunInfo
     std::string_view split;      // "none", "forced N" or "clock"
     std::string_view seed;       // the stamp, in decimal
     std::string_view rates;      // "player <n>, world <n>" when not the original's (sim.md "The rates"); empty: none
-    // The original's mistakes put right, by name (corrections.md); empty: none.
+    // The original's bugs fixed, by name (corrections.md); empty: none.
     std::string_view corrections;
     // The joystick that read the controls (trace.md "HEAD": `joystick`, `joystick.calibration`); empty: none.
     std::string_view joystick;

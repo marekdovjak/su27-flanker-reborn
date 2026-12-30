@@ -1,4 +1,4 @@
-# The original's mistakes put right
+# The original's bugs fixed
 
 ## Overview
 
@@ -38,7 +38,7 @@ reading under which the code does something sensible.
 
 ## How a flight has them
 
-- **The menu**: SETTINGS, GAME, "Fix the original's mistakes" (the setting `corrections`, `app.md` "The settings"; off by
+- **The menu**: SETTINGS, GAME, "Fix the original's bugs" (the setting `corrections`, `app.md` "The settings"; off by
   default): all eight in every mission flown in the window from the next flight on, a network game's too. Not on Symbian,
   whose player flies the original's simulation.
 - **The command line**, above the setting: `--corrections none|all|<names with commas>` (`reborn`, `reborn-headless`).

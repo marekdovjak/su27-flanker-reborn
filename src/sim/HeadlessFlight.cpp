@@ -2161,7 +2161,7 @@ std::string_view flightArgumentsUsage()
            "  --mirrors <use>   the cockpit's rear-view mirrors: off, game (as su27.ini says, default) or on\n"
            "  --rates <p>+<w>   the player's and the world's steps a second: 128+16 (the original's, default),\n"
            "                    128+128 or 256+256; for measurements: the per-step quantities are not scaled\n"
-           "  --corrections <which>  the original's mistakes put right in a mission flown: none (default), all, or\n"
+           "  --corrections <which>  the original's bugs fixed in a mission flown: none (default), all, or\n"
            "                    names with commas between them; a track recorded keeps them\n"
            "  --headless        taken and ignored, as reborn's command line has it\n";
 }

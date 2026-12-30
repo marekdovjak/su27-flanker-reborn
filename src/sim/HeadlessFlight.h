@@ -107,7 +107,7 @@ struct FlightSetup
     // --rates: the simulation's rates (sim.md "The rates"); the original's by default. Another is a deliberate
     // deviation, recorded in the trace's head (`rates`); the per-step quantities are not scaled to it yet.
     SimRates rates{};
-    // --corrections: the original's mistakes put right in a mission flown (corrections.md); none by default. A track
+    // --corrections: the original's bugs fixed in a mission flown (corrections.md); none by default. A track
     // played has its own.
     data::Corrections corrections{};
     std::string_view writer;          // the trace's writer, "<program> <version>"
