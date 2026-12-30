@@ -55,9 +55,9 @@ the 8-bit picture drawn through its palette (`render-classic.md`), the build (`b
   Alt"); `tests/unit/app/NumpadByAltTests.cpp` its tests.
 - `src/app/Seconds.h`, `src/app/Seconds.cpp` — the seconds of the command line and `--press`, read;
   `tests/unit/app/SecondsTests.cpp` its tests.
-- `src/app/LoopClock.h` — the clock of the flight's loop, which stands while the flight waits for a page ("The graphics
-  in a flight"); `tests/unit/app/LoopClockTests.cpp` its tests.
-- `src/app/FlightGraphics.h`, `src/app/FlightGraphics.cpp` — the page of the graphics over the picture (`menu.md`);
+- `src/app/LoopClock.h` — the clock of the flight's loop, which stands while the flight waits for a page ("The pages
+  over a flight"); `tests/unit/app/LoopClockTests.cpp` its tests.
+- `src/app/FlightGraphics.h`, `src/app/FlightGraphics.cpp` — the pause's menu and the settings over the picture (`menu.md`);
   `src/app/PageInput.h`, `src/app/PageInput.cpp` — the window's events as a page's input (`ui.md`).
 - `src/app/PicturePace.h`, `src/app/PicturePace.cpp` — when the next picture starts by the limit of pictures a second
   ("The pictures' pace"); `tests/unit/app/PicturePaceTests.cpp` its tests.
@@ -150,8 +150,8 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
   dialog, not the menu; before it a line `alone`, `host` or `join <address>`, any other line flies alone, past the end
   the program quits.
 - `--menu-script <file>` (for the tests, not in `--help`): the menu used by a script (`menu.md` "A script").
-- `--graphics-script <file>` (the same; needs a flight in the window): the page of the graphics used by a
-  script whenever it is open (`menu.md` "A script").
+- `--graphics-script <file>` (the same; needs a flight in the window): the pages over the flight used by a
+  script whenever one is open (`menu.md` "A script").
 - `--packed-depth` (for the tests, not in `--help`; the modern pictures only, else exit 2): their target's depth packed
   with the stencil, 24 bits (`render-gl.md` "Drawing with the layer"), as on the drivers that take the two only
   together; a context without that form: the pictures cannot be made.
@@ -495,7 +495,7 @@ frames (paced as the original, at most 32 a second) from the display's refreshes
    look while the latest frame's view is the outside view and the setting of the mode shown is on (`outside-mouse`,
    `outside-mouse-classic`): a move with the left or right button held drags, the wheel and two fingers' pinch zoom,
    one finger drags, the middle button resets (`scene.md` "The outside view by the mouse and touch"); the window left
-   lets go of the buttons and the fingers. While the page of the graphics is open (U, "The graphics in a flight") the
+   lets go of the buttons and the fingers. Escape is the program's: the pause's menu (`menu.md`). While a page is open over the flight ("The pages over a flight") the
    mouse, the fingers and the keys are the page's. While the latest frame's view is the map (F10) the mouse's place is its
    cursor and a left click or a finger put down picks the object under it (`scene.md` "The map and the clock"): the
    place taken into the original's 640 x 480 as the mode shows it (classic flat: the frame presenter's place,
@@ -503,7 +503,7 @@ frames (paced as the original, at most 32 a second) from the display's refreshes
    The cursor and the pick are the picture's: none of it reaches the simulation.
 2. The loop's clock read: the wall clock, or with `--display-clock` the first refresh's time plus a refresh of that
    rate per refresh before (with `--irregular-refreshes` each refresh's interval by chance); it stands while the flight
-   waits for the page of the graphics (`LoopClock`). Whether the next frame is due by it (the first at once, then at the time the pacing set:
+   waits for a page over it (`LoopClock`). Whether the next frame is due by it (the first at once, then at the time the pacing set:
    `FrameClock::present`'s due time; the original's levels, a late frame a level slower, its lateness added to the next
    advance; S stops the clock, Ctrl+A speeds it up, `sim.md` "The time loop"); when due, `--press`'s keys of that frame
    (F12 among them counted as the window's F12, Shift+F12 and `prtscn` as the report key), `--mouse`'s gestures of
@@ -657,11 +657,12 @@ subject); the objects' poses, the camera and the HUD's attitude by the smooth mo
 names the way ("smooth motion off"). It reads only the snapshots, the overlay's list and the map's blocks; nothing it
 does reaches the simulation.
 
-### The graphics in a flight
+### The pages over a flight
 
-The page of the graphics (`menu.md` "The graphics in a flight") changes the flight's settings between two pictures:
+The pause's menu and the settings it leads to (`menu.md` "The pause's menu", "The settings in a flight") change the flight's settings between two pictures:
 `setModernSettings` for the renderer's (the hills' and the sea's looks, which need programs of their own, only where
-they changed), `ModernRenderer::setWorldSamples` for `antialiasing`, the limit of pictures a second read at each picture.
+they changed), `ModernRenderer::setWorldSamples` for `antialiasing`, the limit of pictures a second read at each picture,
+`FlightAudio::change` for the sound, F12's own switches for `renderer`, the window's fullscreen.
 
 - **The flight waits by the game's own pause for a window left** (`FrameClock::pause`, the sound with it): no frame runs,
   while the pictures go on. The loop's clock stands too, so at the closing nothing is late, nothing is caught up and the
@@ -822,20 +823,20 @@ At the end `--capture`'s picture is read back (classic flat: as below; classic s
 frame through the presenter, "Wrote <path>: classic smooth's picture of step <n>, 640 x 480", nothing beside it; the modern picture: drawn again off the window
 at the window's pixel size and read back, "Wrote <path>: the modern picture of step <n>, <w> x <h>", nothing beside
 it; with the touch controls or a network game's notice on: the window's whole picture with them, in every mode), the flight finished (`Flew <file>: FM15, <n> steps`, with the end:
-"the game ended the flight (7)" for Escape or Ctrl+Q; a mission closed or at `--steps` is finished, a track closed
+"the game ended the flight (7)" for END FLIGHT or Ctrl+Q; a mission closed or at `--steps` is finished, a track closed
 before its end cut short "the window was closed"), "Ended after <n> pictures", the trace written (its head, then its
 steps: "Wrote <trace>: <n> steps"). Exit codes as headless.
 
 What it shows: the views of `scene.md` (F1 the cockpit with its picture and the HUD's basics, F2 the outside view with
 the status line; the numpad turns them); the objects of the world (`render-classic.md`). With nothing to follow (the
 player's aircraft destroyed and nothing else in the world) the view draws nothing: the world stays black, and only
-Ctrl+Q (the player may no longer command: Escape does nothing) or closing the window ends the flight.
+END FLIGHT, Ctrl+Q or closing the window ends the flight.
 
 ### A flight that comes later
 
 A mission can have the player's flight come after it begins, or by chance (one in eight does not come at all). Until
 then the views follow nobody by themselves and classic's picture is black, also with others flying; the player may not
-command: Escape does nothing. With nothing at all in the world the clock jumps from event to event (`sim.md` "The time
+command (END FLIGHT and Ctrl+Q end it all the same). With nothing at all in the world the clock jumps from event to event (`sim.md` "The time
 loop"): the 88 minutes of Marek's mission were 62 s. With anything in it they are all there.
 
 **The modern picture is not left black** (Marek, 2026-12-26). As soon as another aircraft is in the world F2 is given
@@ -886,14 +887,14 @@ the display's own rate (`--frame-times`' head names it: `display_millihz`; `fram
 
 `T_FREEF.MIS` starts in the air, `T_FTOFF.MIS` on the runway. The keys are the original's, by their place on a US
 keyboard (on a Slovak one Z is where Y is printed): the arrows the stick (Down pulls the nose up), Z and X the rudder,
-F12 the picture (modern, classic flat, classic smooth), U the graphics' settings over it, PrtScn or Shift+F12 a report ("The report key"), Alt+Enter fullscreen; numpad + and - the throttle, Page Up and Page Down the throttle to its next detent (twice from idle: full power without
+F12 the picture (modern, classic flat, classic smooth), Escape the pause's menu with the settings, U the graphics' settings by themselves, PrtScn or Shift+F12 a report ("The report key"), Alt+Enter fullscreen; numpad + and - the throttle, Page Up and Page Down the throttle to its next detent (twice from idle: full power without
 afterburner, four times: full afterburner), G the gear,
 F the flaps, B the air brake, W the wheel brakes, A the autopilot's bank and pitch hold, H its altitude hold; F1 the
 cockpit, F2 the outside view (F2 again: the next object); the numpad's 4 6 8 2 turn the view (the cockpit's look, the
 outside view's angle), 5 ahead, numpad * and / nearer and farther (outside); without a numpad with an Alt held ("Without a numpad"), and in the modern picture's outside views, `,` `/` `;` `.` turn it held and `=` `-` are nearer and farther (`scene.md` "Without a numpad"); in the outside view also a drag of the
 mouse (either button) or a finger round the aircraft, the wheel or a pinch nearer and farther, the middle button the
 numpad's view again (in classic flat with `--outside-mouse-classic on`); S pauses, Ctrl+A speeds the time up (S
-again: the normal speed); Escape or Ctrl+Q ends the flight. The capture is the last picture shown (Escape at the moment
+again: the normal speed); Ctrl+Q ends the flight, as END FLIGHT of Escape's menu. The capture is the last picture shown (Ctrl+Q at the moment
 wanted); a relative name goes into the user's folder (`%APPDATA%\Su27 Flanker Reborn\Reborn\`), the trace into the
 current folder. Then the flight replayed headless from its own trace:
 
@@ -994,7 +995,7 @@ the window). The GL layer's own tests in a hidden window: `gl`, `gl-es2`, `gl-no
   opens), the window's `debrf.tmp` in that folder compared with the headless one: `app-window-keys` (`T_FREEF.MIS` with a key script of 1,200 steps, Ctrl+A to speed it, F2 and F1 on
   the way: the window's trace and the headless one the same), `app-window-joystick` (the same with a joystick's
   script, `--joystick`: its readings and Ctrl+C's centring in the window's trace as headless), `app-window-press` (`T_FTOFF.MIS` flown by keys given as
-  the window's, `--press`: full throttle, the take-off, the gear, Shift+F, the autopilot, F2, the numpad, F1, Escape;
+  the window's, `--press`: full throttle, the take-off, the gear, Shift+F, the autopilot, F2, the numpad, F1, Ctrl+Q;
   its trace replayed headless from its own controls: the same), `app-window-record` (the same flight with the setting
   `record = on`: its track in the user's folder's `tracks` the same file as the headless replay's `--record`; played
   headless the window's trace up to its last record's step, the heads and the pitch step left out; played in the
@@ -1021,7 +1022,8 @@ the window). The GL layer's own tests in a hidden window: `gl`, `gl-es2`, `gl-no
 - `app-window-graphics-keys`, `app-window-graphics-touch` (`T_FTOFF.MIS` with the page of the graphics opened twice, by U and by
   the touch controls' menu, used by a `--graphics-script`): pictures with the page over them, the relief's other setting another
   picture and OFF again the first one, the settings written into `reborn.ini`; the trace, and with the keys the track too, the same
-  as of the flight without the page.
+  as of the flight without the page. `app-window-graphics-pause` (`T_FREEF.MIS`): the pause's menu by Escape, each of its
+  pages, then the flight's end by it: the same as by Ctrl+Q at that picture.
 - `app-window-gamepad`, `app-window-gamepad-later` (`T_FTOFF.MIS` and `T_FREEF.MIS` flown by a script's pad:
   `gamepad.md` "The tests"): the same.
 - `app-window-report` (`T_FTOFF.MIS`, 40 frames, the report key four times by `--press`: `prtscn` in the modern

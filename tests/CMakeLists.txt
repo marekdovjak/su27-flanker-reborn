@@ -1137,7 +1137,7 @@ if(REBORN_BUILD_APP)
     # A flight in the window (app.md "A flight in the window"; each shows a window for a few seconds, skipped where
     # none can open): T_FREEF.MIS given a key script, faster by Ctrl+A, F2 and F1 on the way, the same trace as
     # headless; T_FTOFF.MIS flown by keys given as the window's (a take-off: the throttle, the stick, the gear, a
-    # Shift, the flaps, the autopilot, the views, Escape at the end), the same trace again from its own controls
+    # Shift, the flaps, the autopilot, the views, Ctrl+Q at the end), the same trace again from its own controls
     # headless; T_FREEF.MIS's last picture in the window, read back through the frame presenter, the same as headless;
     # T_FREEF.MIS as app-window-keys flies it at a display clock of 144 Hz with F12 pressed five times (--press), the
     # same trace as headless, its --frame-times read back (five switches, each to the next of F12's cycle: modern,
@@ -1160,14 +1160,14 @@ if(REBORN_BUILD_APP)
           -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/WindowFlight.cmake)
       add_test(NAME app-window-press
         COMMAND ${window_test} -DMODE=press -DMISSION=T_FTOFF.MIS -DNAME=app-window-press -DFRAMES=300
-          "-DARGS=--seed 1234 --press ctrl@1+4,a@1,a@2,a@3,pageup@5,pageup@7,down@47+4,up@58+3,g@67,leftshift@70+3,f@71,h@80,f2@85,num4@88+2,f1@95,escape@100"
+          "-DARGS=--seed 1234 --press ctrl@1+4,a@1,a@2,a@3,pageup@5,pageup@7,down@47+4,up@58+3,g@67,leftshift@70+3,f@71,h@80,f2@85,num4@88+2,f1@95,ctrl@100,q@100"
           -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/WindowFlight.cmake)
       # The same flight written as a track by the setting record (mission.md "Writing a track"): the window's track
       # and the headless replay's the same file, the track played headless the window's trace to its last record,
       # played in the window the same as headless (verification.md "Record and replay").
       add_test(NAME app-window-record
         COMMAND ${window_test} -DMODE=record -DMISSION=T_FTOFF.MIS -DNAME=app-window-record -DFRAMES=300
-          "-DARGS=--seed 1234 --press ctrl@1+4,a@1,a@2,a@3,pageup@5,pageup@7,down@47+4,up@58+3,g@67,leftshift@70+3,f@71,h@80,f2@85,num4@88+2,f1@95,escape@100"
+          "-DARGS=--seed 1234 --press ctrl@1+4,a@1,a@2,a@3,pageup@5,pageup@7,down@47+4,up@58+3,g@67,leftshift@70+3,f@71,h@80,f2@85,num4@88+2,f1@95,ctrl@100,q@100"
           "-DSETTINGS=record = on"
           -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/WindowFlight.cmake)
       add_test(NAME app-window-capture
@@ -1237,23 +1237,38 @@ if(REBORN_BUILD_APP)
           "-DARGS=--seed 1234 --display-clock 60 --touch on --mouse touch@2=throttle/0/-450+6,touch@10=menu,touch@13=time,touch@16=time,touch@19=menu,touch@110=stick/0/88+60,touch@180=gear,touch@200=head/150/0+4,touch@210=view,touch@225=view,touch@240=menu,touch@244=picture,touch@250=picture,touch@256=picture,touch@330=stick/59/29+40,touch@340=fire+3,touch@350=rudder/60/0+10"
           -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/WindowFlight.cmake)
       # T_FTOFF.MIS flown by a gamepad's script (gamepad.md), the time made faster by the keyboard (Ctrl+A twice): the
-      # throttle held past its stop, the stick pulled for the take-off, the views, the head and the outside camera, the pause, the modes and the weapons' buttons, the rudder;
+      # throttle held past its stop, the stick pulled for the take-off, the views, the head and the outside camera, the modes and the weapons' buttons, the rudder;
       # the pad taken away and back; replayed headless the same.
       add_test(NAME app-window-gamepad
         COMMAND ${window_test} -DMODE=press -DMISSION=T_FTOFF.MIS -DNAME=app-window-gamepad -DFRAMES=420
-          "-DARGS=--seed 1234 --display-clock 60 --press ctrl@4+8,a@6,a@8 --gamepad-script rt@2=100+60,stick@110=0/70+60,b@180,look@190=80/-80+8,rs@202,back@205,look@210=100/30+20,back@235,start@240,start@245,up@250,right@254,left@256,x@258,y@260,a@262+4,ls@270,down@275,stick@280=80/60+40,rb@330+20,away@360+8,lt@375=60+20"
+          "-DARGS=--seed 1234 --display-clock 60 --press ctrl@4+8,a@6,a@8 --gamepad-script rt@2=100+60,stick@110=0/70+60,b@180,look@190=80/-80+8,rs@202,back@205,look@210=100/30+20,back@235,up@250,right@254,left@256,x@258,y@260,a@262+4,ls@270,down@275,stick@280=80/60+40,rb@330+20,away@360+8,lt@375=60+20"
           -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/WindowFlight.cmake)
       # T_FREEF.MIS begun by the keyboard, a gamepad connected in the flight: it flies by the keyboard's keys.
       add_test(NAME app-window-gamepad-later
         COMMAND ${window_test} -DMODE=press -DMISSION=T_FREEF.MIS -DNAME=app-window-gamepad-later -DFRAMES=260
           "-DARGS=--seed 1234 --display-clock 60 --gamepad-script away@0+20,rt@30=100+40,stick@40=0/60+30,stick@80=-90/0+30,rb@120+10,a@135+3,lt@150=80+20,stick@180=0/-50+20,away@195+10"
           -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/WindowFlight.cmake)
-      # The page of the graphics opened twice in a flight (menu.md "The graphics in a flight"), by U and by a finger in
-      # the touch controls' menu, a key and the throttle held over it; its settings changed, seen in the picture behind
+      # The page of the graphics opened twice in a flight (menu.md "The settings in a flight"), by U and by a finger in
+      # the touch controls' menu, then in the menu of their pause, a key and the throttle held over it; its settings
+      # changed, seen in the picture behind
       # it at once (the relief off again: the picture of before) and written; the trace and the track the same as of the
       # flight without it. The sea by itself where it is seen beside the page: another at once, off again the same.
-      set(graphics_ways keys touch sea)
-      set(graphics_keys "ctrl@1+4,a@1,a@2,a@3,pageup@5,pageup@7,down@47+4,up@58+3,g@67,leftshift@70+3,f@71,h@80,f2@85,num4@88+2,f1@95,escape@100")
+      # By Escape the pause's menu (menu.md "The pause's menu"): each of its pages by the mouse and by the keys, the
+      # sound begun anew, the picture chosen, the way back; the third time the flight's end by it, the same as by Ctrl+Q
+      # at that picture.
+      set(graphics_ways keys touch sea pause)
+      set(graphics_flight_pause "--seed 1234 --display-clock 60 --press pageup@5,pageup@7,g@67")
+      set(graphics_open_pause ",escape@40,escape@70,escape@90")
+      set(graphics_end_pause ",ctrl@90,q@90") # of the flight without the menu
+      set(graphics_mission_pause T_FREEF.MIS)
+      set(graphics_mode_pause record)
+      set(graphics_settings_pause "record=on,sound=modern,hill-relief=off")
+      set(graphics_script_pause "expect PAUSED|expect The flight waits|expect RESUME|shot 1280 720 1 mouse @OUT@-menu.bmp|tap pause-sound|lacks PAUSED|shot 1280 720 1 mouse @OUT@-sound.bmp|tap sound|tap sound-volume|expect 50 %|key escape|expect PAUSED|key enter|expect Volume|tap close|tap pause-graphics|expect Relief of the hills|tap hill-relief|key escape|tap pause-picture|expect Field of view|shot 1280 720 1 mouse @OUT@-picture.bmp|tap renderer|until CLASSIC|pause 50|key escape|shot 914 411 1 touch @OUT@-phone.bmp|key escape|expect PAUSED|key up|key f12|tap resume|expect PAUSED|tap end-flight")
+      set(graphics_kept_pause "record=on,sound=original,sound-volume=50,renderer=classic")
+      set(graphics_same_pause "")
+      set(graphics_other_pause "menu.bmp picture.bmp")
+      set(graphics_beside_pause 430)
+      set(graphics_keys "ctrl@1+4,a@1,a@2,a@3,pageup@5,pageup@7,down@47+4,up@58+3,g@67,leftshift@70+3,f@71,h@80,f2@85,num4@88+2,f1@95,ctrl@100,q@100")
       set(graphics_flight_keys "--seed 1234 --display-clock 60 --press ${graphics_keys}")
       set(graphics_open_keys ",u@49,u@86")
       set(graphics_mission_keys T_FTOFF.MIS)
@@ -1262,11 +1277,11 @@ if(REBORN_BUILD_APP)
       set(graphics_script_keys "expect The flight waits|shot 1280 720 1 mouse @OUT@-off.bmp|tap hill-relief|shot 1280 720 1 mouse @OUT@-fine.bmp|key left|key left|shot 1280 720 1 mouse @OUT@-again.bmp|tap ground-distance|key left|key left|tap antialiasing|key f12|until the modern picture's|shot 1280 720 1 mouse @OUT@-classic.bmp|tap show-modern|pause 50|lacks the modern picture's|shot 1280 720 1 mouse @OUT@-far.bmp|key down|key u|expect GRAPHICS|tap hill-relief|key right|tap close")
       set(graphics_kept_keys "hill-relief=strong,ground-distance=1,record=on")
       set(graphics_flight_touch "--seed 1234 --display-clock 60 --touch on --mouse touch@2=throttle/0/-450+6,touch@110=stick/0/88+60,touch@180=gear")
-      set(graphics_open_touch ",touch@60=menu,touch@64=graphics,touch@200=menu,touch@204=graphics")
+      set(graphics_open_touch ",touch@60=menu,touch@64=graphics,touch@200=pause")
       set(graphics_mission_touch T_FTOFF.MIS)
       set(graphics_mode_touch press)
       set(graphics_settings_touch "hill-relief=off,ground-distance=4")
-      set(graphics_script_touch "expect The flight waits|shot 2360 1640 2 touch @OUT@-off.bmp|finger ground-distance|finger hill-relief|shot 2360 1640 2 touch @OUT@-fine.bmp|shot 2442 1227 3 touch @OUT@-phone.bmp|key escape|finger hill-relief|key right|finger close")
+      set(graphics_script_touch "expect The flight waits|shot 2360 1640 2 touch @OUT@-off.bmp|finger ground-distance|finger hill-relief|shot 2360 1640 2 touch @OUT@-fine.bmp|shot 2442 1227 3 touch @OUT@-phone.bmp|key escape|expect PAUSED|lacks Ctrl+Q|shot 2360 1640 2 touch @OUT@-menu.bmp|finger pause-graphics|expect BACK|finger hill-relief|key right|finger close|expect PAUSED|finger resume")
       set(graphics_kept_touch "hill-relief=strong,ground-distance=16")
       set(graphics_flight_sea "--seed 1234 --display-clock 60 --press ctrl@200+4")
       set(graphics_open_sea ",u@40")
@@ -1288,7 +1303,7 @@ if(REBORN_BUILD_APP)
         add_test(NAME app-window-graphics-${way}
           COMMAND ${window_test} -DMODE=${graphics_mode_${way}} -DMISSION=${graphics_mission_${way}}
             -DNAME=app-window-graphics-${way} -DFRAMES=300
-            "-DARGS=${graphics_flight_${way}}${graphics_open_${way}}" "-DWITHOUT=${graphics_flight_${way}}"
+            "-DARGS=${graphics_flight_${way}}${graphics_open_${way}}" "-DWITHOUT=${graphics_flight_${way}}${graphics_end_${way}}"
             "-DSETTINGS=${graphics_settings_${way}}" "-DGRAPHICS=${graphics_script_${way}}"
             "-DKEPT=${graphics_kept_${way}}" "-DSAME=${graphics_same_${way}}" "-DOTHER=${graphics_other_${way}}"
             -DBESIDE=${graphics_beside_${way}}

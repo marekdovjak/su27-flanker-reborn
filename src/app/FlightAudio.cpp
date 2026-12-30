@@ -165,6 +165,25 @@ void FlightAudio::start(const Options& options, const data::ProgramSettings& set
             .c_str());
 }
 
+void FlightAudio::change(const Options& options, const data::ProgramSettings& before,
+                         const data::ProgramSettings& settings, FolderFiles& files, const sim::World& world,
+                         bool paused)
+{
+    if (settings.sound != before.sound)
+    {
+        stop();
+        start(options, settings, files, world);
+        if (paused)
+        {
+            pause();
+        }
+    }
+    else if (settings.soundVolume != before.soundVolume && playing_)
+    {
+        output_.stream.setGain(static_cast<float>(settings.soundVolume) / 100.0f);
+    }
+}
+
 void FlightAudio::frame(const sim::World& world)
 {
     if (playing_)

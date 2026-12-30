@@ -57,7 +57,7 @@ bool FlightGraphics::makeGl(const render::gl::Functions& gl)
     std::array<char, 1024> log{};
     if (!page_->painter.create(gl, log.data(), log.size()))
     {
-        platform::log((std::string("The page of the graphics cannot be drawn: ") + log.data()).c_str());
+        platform::log((std::string("The pages over the flight cannot be drawn: ") + log.data()).c_str());
         return false;
     }
     gl_ = &gl;
@@ -72,7 +72,7 @@ void FlightGraphics::dropGl()
     }
 }
 
-bool FlightGraphics::open(const render::gl::Functions& gl)
+bool FlightGraphics::open(const render::gl::Functions& gl, menu::SettingsPages::OverPage page)
 {
     if (page_ == nullptr)
     {
@@ -84,13 +84,17 @@ bool FlightGraphics::open(const render::gl::Functions& gl)
     }
     page_->pages.setDefaults(deviceDefaults());
     page_->pages.setSettings(loadFileSettings(options_));
+    page_->pages.openOverFlight(page);
     input_ = {};
     platform::GamepadState pad;
     platform::gamepadState(pad);
     input_.startGamepad(pad);
+    padBefore_ = pad.pressed;
     move_.reset();
     close_ = false;
-    modern_ = false;
+    end_ = false;
+    renderer_.reset();
+    fullscreen_.reset();
     open_ = true;
     fresh_ = true;
     ++opened_;
@@ -150,6 +154,9 @@ void FlightGraphics::flushMove()
 void FlightGraphics::gamepad(const platform::GamepadState& pad)
 {
     input_.gamepad(pad, platform::milliseconds(), [this](const Input& input) { feed(input); });
+    // The button that opened the pause's menu ends it, from any of the pages.
+    close_ = close_ || (pad.pressed & ~padBefore_ & platform::GamepadState::kStart) != 0;
+    padBefore_ = pad.pressed;
 }
 
 void FlightGraphics::setArea(const ui::Area& area, bool touch)
@@ -166,11 +173,18 @@ void FlightGraphics::feed(const Input& input)
     ui::Ui& ui = page_->ui;
     menu::SettingsFacts facts;
     facts.touch = pageTouch_;
+    facts.fullscreen = !platform::touchDevice(); // which is the whole display always
+    const menu::SettingsPages::OverPage before = page_->pages.overPage();
     ui.begin(input, platform::milliseconds());
     const Answer answer = page_->pages.buildOverFlight(ui, facts, flight_, phone_);
     ui.end();
-    close_ = close_ || answer == Answer::Close;
-    modern_ = modern_ || answer == Answer::ShowModern;
+    fresh_ = fresh_ || page_->pages.overPage() != before;
+    end_ = end_ || answer == Answer::EndFlight;
+    close_ = close_ || answer == Answer::Close || end_;
+    if (answer == Answer::ShowModern)
+    {
+        renderer_ = data::RendererSetting::Modern;
+    }
     for (const std::string_view name : page_->pages.takeChanged())
     {
         for (std::vector<std::string_view>* names : {&changed_, &kept_})
@@ -179,6 +193,14 @@ void FlightGraphics::feed(const Input& input)
             {
                 names->push_back(name);
             }
+        }
+        if (name == "renderer")
+        {
+            renderer_ = page_->pages.settings().renderer;
+        }
+        if (name == "fullscreen")
+        {
+            fullscreen_ = page_->pages.settings().fullscreen;
         }
         ++changes_;
     }
@@ -201,20 +223,31 @@ void FlightGraphics::write()
 
 bool FlightGraphics::refresh(const platform::Window& window, const menu::OverFlight& flight, const Picture& picture)
 {
+    // The rows show the picture and the window as they are, whoever changed them.
+    if (fresh_ || flight.renderer != flight_.renderer)
+    {
+        page_->pages.showRenderer(flight.renderer);
+    }
+    if (fresh_ || flight.fullscreen != flight_.fullscreen)
+    {
+        page_->pages.showFullscreen(flight.fullscreen);
+    }
     const bool kept = flight_.kept;
     flight_ = flight;
     flight_.kept = kept;
+    flight_.keyboard = !touch_;
     const scene::TouchArea area = touchArea(window, options_.hiddenWindow);
     setArea({static_cast<float>(area.width), static_cast<float>(area.height), static_cast<float>(area.scale),
              static_cast<float>(area.left), static_cast<float>(area.top), static_cast<float>(area.right),
              static_cast<float>(area.bottom)},
             touch_);
-    if (std::exchange(fresh_, false))
-    {
-        feed({}); // the rows' heights and the rows are told by the build before
-    }
     flushMove();
     feed({});
+    if (std::exchange(fresh_, false))
+    {
+        feed({}); // another page: the rows' heights and the rows are told by the build before
+        feed({});
+    }
     if (!script_.empty() && made_.empty() && !close_ && platform::milliseconds() >= pausedTo_ && !scriptStep(picture))
     {
         return false;
@@ -232,9 +265,19 @@ bool FlightGraphics::closeAsked()
     return std::exchange(close_, false);
 }
 
-bool FlightGraphics::modernAsked()
+bool FlightGraphics::endAsked()
 {
-    return std::exchange(modern_, false);
+    return std::exchange(end_, false);
+}
+
+std::optional<data::RendererSetting> FlightGraphics::rendererAsked()
+{
+    return std::exchange(renderer_, std::nullopt);
+}
+
+std::optional<bool> FlightGraphics::fullscreenAsked()
+{
+    return std::exchange(fullscreen_, std::nullopt);
 }
 
 bool FlightGraphics::takeChanges(data::ProgramSettings& settings)
@@ -257,7 +300,7 @@ void FlightGraphics::draw(int32_t width, int32_t height)
 std::string FlightGraphics::summary() const
 {
     return opened_ == 0 ? std::string()
-                        : "The page of the graphics: opened " + std::to_string(opened_) + " times, " +
+                        : "The pages over the flight: opened " + std::to_string(opened_) + " times, " +
                               std::to_string(changes_) + " changes";
 }
 
@@ -344,7 +387,7 @@ bool FlightGraphics::scriptStep(const Picture& picture)
         return true;
     }
     default:
-        return failed(line, "no word of a script for the graphics in a flight");
+        return failed(line, "no word of a script for the pages over a flight");
     }
 }
 

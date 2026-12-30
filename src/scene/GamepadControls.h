@@ -64,7 +64,6 @@ struct GamepadFlight
     bool flies = true; // false: a track played, only its picture is the player's
     ViewKind view = ViewKind::Cockpit;
     int32_t masterMode = 0;
-    uint32_t speed = 1;     // the clock's: 0 paused
     bool turnsLook = false; // the outside camera is turned by the look (OutsideLookControl), not by the numpad's steps
 };
 
@@ -117,6 +116,11 @@ public:
         return movedFlight_;
     }
     // The triggers as they move the throttle (-1..1, faster positive).
+    // The pause's button pressed at this refresh.
+    bool pauseAsked() const
+    {
+        return pauseAsked_;
+    }
     double throttleBy() const
     {
         return throttleBy_;
@@ -147,6 +151,7 @@ private:
     double turnX_ = 0.0;
     double turnY_ = 0.0;
     bool turnReset_ = false;
+    bool pauseAsked_ = false;
     bool moved_ = false;
     bool movedFlight_ = false;
 };

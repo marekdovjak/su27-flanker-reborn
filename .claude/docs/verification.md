@@ -2057,7 +2057,7 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
   | `fine` | 2.0 / 2.4 | 2.2 / 2.7 |
   | `strong` | 2.0 to 2.3 / 2.7 | 2.1 to 2.2 / 2.6 |
 
-  **Switched in a flight** (`menu.md` "The graphics in a flight"; the same chip and window, no display clock, the pictures
+  **Switched in a flight** (`menu.md` "The settings in a flight"; the same chip and window, no display clock, the pictures
   about 3 ms apart; `--graphics-script`, `--frame-times`), over the hills with the page open: from off all the regions are
   made anew within 29 pictures (0.2 s), back to off within 18 (0.1 s); with the ground at 16x within 33 and 20. The
   first picture of each comes 24 to 40 ms after the one before, the others at most 16 ms, so at 60 Hz one or two pictures

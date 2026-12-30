@@ -243,7 +243,6 @@ void FlightGamepad::refresh(int64_t picture, const sim::World& world, scene::Vie
     flight.flies = flies_;
     flight.view = view;
     flight.masterMode = world.keys.masterMode;
-    flight.speed = world.frameClock.speed;
     flight.turnsLook = turnsLook;
     controls_.refresh(read(picture), flight, us, stick());
     if (alone_)

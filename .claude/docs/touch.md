@@ -103,10 +103,14 @@ BRAKE, WHEELS; AUTOPILOT, RADAR, EOS) and neither PICTURE nor GRAPHICS, which th
 | In the upper half of the cockpit's view, on no button | dragged, the head turns by the numpad's steps, the picture going with the finger; two quick taps bring it forward (numpad 5); with the pilot looking ahead already, a tap on the HUD opens the master modes over it |
 | In an outside view or on the map, on nothing of the controls | the view's own, one finger's drag and two fingers' pinch, close beside the stick too and wherever they slide after (`scene.md` "The outside view by the mouse and touch", "The map and the clock"). Over the map and the clock only the top row is shown |
 
+**The pause's button**, as a keyboard's Escape and a pad's Start, opens the pause's menu (`menu.md`) in the controls'
+place: RESUME, the settings, END FLIGHT. A flight paused by a keyboard's S goes on by the same button. The small phone
+has no such menu: its button gives the game's own pause.
+
 Android's "back" opens the menu and closes whichever list is open; it never ends the flight. The menu: END FLIGHT, PICTURE (F12's next), GRAPHICS (the page of the graphics
-over the picture in the controls' place, `menu.md` "The graphics in a flight"; the menu closes), SOUND, TIME (faster up to 8 times, then the usual speed), JAMMER, EJECT
+over the picture in the controls' place, `menu.md` "The settings in a flight"; the menu closes), SOUND, TIME (faster up to 8 times, then the usual speed), JAMMER, EJECT
 (held two seconds; its bar fills). An open list lies on a panel, over whatever controls are under it: a touch between
-its buttons does nothing, one beside it closes it. A button whose switch is on is green. From a faster time the pause gives its key
+its buttons does nothing, one beside it closes it. A button whose switch is on is green. From a faster time the small phone's pause gives its key
 twice, since the key first brings the usual speed back.
 
 **The radar's cursor** has no finger. The game's cursor keys move it by one coarse step and turn the cockpit's view by
@@ -173,4 +177,4 @@ given. `--capture` with the controls on writes the window's whole picture with t
   trace replayed headless on Windows the same at every one of its 909 steps.
 - `app-window-touch`: `T_FTOFF.MIS` taken off by fingers (the throttle past its stop, the stick pulled, the gear, the
   views, the picture's modes), the trace replayed headless the same; `app-window-independence-touch`: the same over
-  `T_FREEF.MIS`. `app-window-graphics-touch`: GRAPHICS of the menu (`menu.md` "The graphics in a flight").
+  `T_FREEF.MIS`. `app-window-graphics-touch`: GRAPHICS of the menu (`menu.md` "The settings in a flight").
