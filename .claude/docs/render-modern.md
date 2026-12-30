@@ -684,7 +684,8 @@ the same faces are laid on the ground they fall on. Three settings (`GroundShado
   of each: the face's plane and up to four of its edges to cut at. Where no face lies the sea level is one more piece. At most 24
   pieces (`kMaxPieces`); of a flat ground there is one, and nothing is cut.
 - **Drawn**: the model's shadow faces once a piece, flattened along the sun onto its plane, cut at its edges by the pixel
-  (`ObjectPainter`'s program for them). Each pixel is darkened once over all the pieces, as over all shadows.
+  (`ObjectPainter`'s program for them). Each pixel is darkened once over all the pieces, as over all shadows; without a
+  stencil ("Drawing", above) a few along an edge where two pieces meet are darkened twice.
 - **A face the sun only grazes** (`kLeastFacing`) takes none: it would be drawn out over all of it, and the face is dark by itself.
 - **Kept**: the near faces of 32 sub-blocks, read from the map's file as they come near.
 - **What it is not**: a shadow map. Nothing falls on another object (a hangar's shadow on an aircraft), an object throws none on
