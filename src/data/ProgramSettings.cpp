@@ -536,6 +536,34 @@ bool smokeSettingOf(std::string_view name, SmokeSetting& smoke)
     return false;
 }
 
+std::string_view groundShadowsSettingName(GroundShadowsSetting shadows)
+{
+    switch (shadows)
+    {
+    case GroundShadowsSetting::Off:
+        return "off";
+    case GroundShadowsSetting::Soft:
+        return "soft";
+    case GroundShadowsSetting::Strong:
+        return "strong";
+    }
+    return "off";
+}
+
+bool groundShadowsSettingOf(std::string_view name, GroundShadowsSetting& shadows)
+{
+    for (const GroundShadowsSetting value :
+         {GroundShadowsSetting::Off, GroundShadowsSetting::Soft, GroundShadowsSetting::Strong})
+    {
+        if (sameWord(name, groundShadowsSettingName(value)))
+        {
+            shadows = value;
+            return true;
+        }
+    }
+    return false;
+}
+
 bool joystickSettingOf(std::string_view name, JoystickSetting& joystick)
 {
     for (const JoystickSetting value : {JoystickSetting::Off, JoystickSetting::Game, JoystickSetting::On})
@@ -675,6 +703,13 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
             if (!seaSettingOf(value, settings.sea))
             {
                 problem(lineNumber, "sea takes off, soft, waves or strong");
+            }
+        }
+        else if (sameWord(name, "ground-shadows"))
+        {
+            if (!groundShadowsSettingOf(value, settings.groundShadows))
+            {
+                problem(lineNumber, "ground-shadows takes off, soft or strong");
             }
         }
         else if (sameWord(name, "smoke"))
@@ -1095,7 +1130,7 @@ struct SettingLine
     std::string_view comment;
 };
 
-constexpr std::array<SettingLine, 45> kSettingLines = {{
+constexpr std::array<SettingLine, 46> kSettingLines = {{
     {"renderer", "# The picture at the start: modern, classic (classic flat, the original's software picture) or\n"
                  "# classic-smooth (the original's OpenGL picture). F12 cycles them.\n"},
     {"fullscreen", "\n# Borderless fullscreen at the start: on or off (Alt+Enter switches it).\n"},
@@ -1125,6 +1160,10 @@ constexpr std::array<SettingLine, 45> kSettingLines = {{
             "and the\n# sun's glint), waves (small waves too) or strong (patches of wind and a little foam too).\n"},
     {"smoke", "\n# The modern picture's smoke, trails and explosions in the smooth look: off (as the original's), "
               "soft (billows) or\n# strong (denser ones, and the fires' light in the air).\n"},
+    {"ground-shadows",
+     "\n# The modern picture's shadows in the smooth look: off (flat at the height of what throws them, "
+     "as the\n# original's), soft (they lie on the ground, its slopes too) or strong (the same, "
+     "darker).\n"},
     {"render-scale", "\n# The modern picture's world drawn at so many percent of the window's width and height, 25 to "
                      "100 (less:\n# faster on a weak graphics card, less sharp; the cockpit and the HUD stay "
                      "sharp).\n"},
@@ -1225,6 +1264,10 @@ void addValue(Text& text, const ProgramSettings& settings, std::string_view name
     else if (name == "sea")
     {
         text.add(seaSettingName(settings.sea));
+    }
+    else if (name == "ground-shadows")
+    {
+        text.add(groundShadowsSettingName(settings.groundShadows));
     }
     else if (name == "smoke")
     {

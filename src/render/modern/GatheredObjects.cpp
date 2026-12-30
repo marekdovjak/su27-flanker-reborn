@@ -129,6 +129,10 @@ uint32_t GatheredObjects::cornersOf(const ModelDraw& draw, const ModelMeshes& me
 // One that fades, has square lights or a marking drawn over what covers it is always drawn by itself.
 bool GatheredObjects::mayBeGathered(const ModelDraw& draw, const ModelMeshes& meshes) const
 {
+    if (draw.cutCount > 0) // a shadow cut at the ground's edges has a program of its own
+    {
+        return false;
+    }
     const ModelMesh& mesh = meshes.mesh(draw.mesh);
     return draw.from == 0 && draw.to == 255 && draw.pointSize <= 0.0f && draw.coverCount == 0 &&
            mesh.gpu < room_->meshes.size() && room_->meshes[mesh.gpu].vertices != nullptr;
@@ -196,7 +200,7 @@ void GatheredObjects::keepWhole(std::span<const ModelDraw> draws, const ModelMes
 }
 
 bool GatheredObjects::gather(const ModernObjects& objects, const ModelMeshes& meshes, const Light& light,
-                             std::span<const float> patternShares)
+                             std::span<const float> patternShares, float shadowShare)
 {
     showing_ = false;
     if (room_ == nullptr)
@@ -281,12 +285,13 @@ bool GatheredObjects::gather(const ModernObjects& objects, const ModelMeshes& me
                      near(light.sunLight, light_.sunLight, kLightSlack * kOne) && near(sun.x, sun_.x, kLightSlack) &&
                      near(sun.y, sun_.y, kLightSlack) && near(sun.z, sun_.z, kLightSlack);
     showing_ = true;
-    if (made_ && madeSet_ == set && lit)
+    if (made_ && madeSet_ == set && lit && shadowShare == shadowShare_)
     {
         return false;
     }
     light_ = light;
     sun_ = sun;
+    shadowShare_ = shadowShare;
     make(objects, meshes, patternShares);
     made_ = true;
     madeSet_ = set;
@@ -394,7 +399,7 @@ bool GatheredObjects::add(const ModernObjects& objects, const ModelDraw& draw, c
             layers = kShadowLayers;
             out.shade = kShadowShade;
             out.second = -1.0f;
-            out.share = shareOf(kShadowPattern);
+            out.share = shadowShare_;
         }
         else
         {

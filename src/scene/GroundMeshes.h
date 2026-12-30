@@ -24,12 +24,12 @@ namespace reborn::scene
 enum class GroundKind : int8_t
 {
     FilledPolygon = -1, // a polygon of the style that is filled also when the camera leaves the fills out
-    Polygon = 0,     // a tile's polygon, at sea level
-    StyleOneDot = 1, // a style 1 polygon's corner (its first half) drawn as a dot at night (the camera's flag 0x10)
-    Point = 2,       // a points item's point (the camera's flag 8)
-    MeshNear = 3,    // a mesh's near face
-    MeshFar = 4,     // a far face not of the low set
-    MeshLow = 5,     // a low face (also of the far set)
+    Polygon = 0,        // a tile's polygon, at sea level
+    StyleOneDot = 1,    // a style 1 polygon's corner (its first half) drawn as a dot at night (the camera's flag 0x10)
+    Point = 2,          // a points item's point (the camera's flag 8)
+    MeshNear = 3,       // a mesh's near face
+    MeshFar = 4,        // a far face not of the low set
+    MeshLow = 5,        // a low face (also of the far set)
     // 6: the renderer's dots near the camera
     MeshSkirt = 7, // the smooth look only: a near face's outer edge carried down to sea level (a mesh above it)
 };
@@ -93,10 +93,10 @@ struct GroundCounts
     uint32_t points = 0;          // the points items' points
     uint32_t styleOneDots = 0;
     uint32_t meshes = 0;
-    uint32_t meshFaces = 0;  // all the meshes' faces (low, far and near)
+    uint32_t meshFaces = 0;        // all the meshes' faces (low, far and near)
     uint32_t meshFacesTurning = 0; // of them, outlines that turn back (cut by their ears, not a fan)
     uint32_t meshFacesForced = 0;  // of those, cut by force (crossing or touching edges)
-    uint32_t meshSkirts = 0; // the near faces' outer edges above sea level carried down to it
+    uint32_t meshSkirts = 0;       // the near faces' outer edges above sea level carried down to it
     uint32_t subBlocks = 0;
     uint32_t cells = 0; // the cells' tiles
     bool full = false;  // a part did not fit: the chunk is missing it
@@ -150,6 +150,29 @@ struct GroundEye
 };
 uint32_t contestedLayers(std::span<const ContestedFace> faces, std::span<const FaceRivals> rivals, const GroundEye* eye,
                          std::span<int32_t> keys, std::span<uint8_t> layers);
+
+// Cuts an outline seen from above into triangles of its corners' numbers. The ground is drawn as these, so whatever
+// lies on it (the smooth look's shadows) cuts its faces the same way.
+struct OutlineCutter
+{
+    // The most corners of an outline (the original's buffer).
+    static constexpr size_t kMaxCorners = 0x400;
+    struct Point
+    {
+        int32_t z = 0;
+        int32_t x = 0;
+    };
+    std::array<Point, kMaxCorners> points{};
+    std::array<uint16_t, kMaxCorners> ring{};
+    std::array<std::array<uint16_t, 3>, kMaxCorners> triangles{};
+    bool turning = false; // the face cut last: its outline turns back
+    bool forced = false;  // and is not a simple one
+
+    // A mesh's face: a fan, or the ears of an outline that turns back; how many triangles.
+    size_t cutFace(const data::TerrainMesh& mesh, const data::MeshFace& face);
+    // The outline of `count` corners (points) by its ears; false when forced.
+    bool triangulate(size_t count, size_t& made);
+};
 
 // The chunk of the map a region's block coordinates name (both & 0xFFF0) made into triangles: begin, the region's
 // tile and the sub-blocks (each with its cells) in any order, then finish. Writes into the spans given; a part that
@@ -217,7 +240,7 @@ public:
     }
 
     // The most corners of a polygon (the original's buffer).
-    static constexpr size_t kMaxCorners = 0x400;
+    static constexpr size_t kMaxCorners = OutlineCutter::kMaxCorners;
     // Room enough for a chunk: SCE 1.5's largest takes 46,413 vertices and 64,779 indices (GroundMeshesGameTests).
     static constexpr size_t kChunkVertices = 98304;
     static constexpr size_t kChunkIndices = 3 * 65536;
@@ -225,11 +248,6 @@ public:
     static constexpr size_t kMaxRivals = 16384;
 
 private:
-    struct Point2
-    {
-        int32_t z = 0;
-        int32_t x = 0;
-    };
     void addTile(const data::TerrainTile& tile, int32_t level, float offsetZ, float offsetX, float unit);
     void addPolygon(const data::TerrainPolygon& polygon, int32_t level, float offsetZ, float offsetX, float unit);
     void addPoints(const data::TerrainPoints& points, float offsetZ, float offsetX, float unit, int32_t level);
@@ -239,10 +257,6 @@ private:
     bool room(size_t vertices, size_t indices) const;
     void flatTriangle(uint32_t a, uint32_t b, uint32_t c, uint8_t layer);
     void meshTriangle(uint32_t a, uint32_t b, uint32_t c);
-    // Cuts a mesh's face into triangles of its corners' numbers (triangles_), seen from above; how many.
-    size_t cutFace(const data::TerrainMesh& mesh, const data::MeshFace& face);
-    // Cuts the polygon of `count` corners (points_) into triangles of their numbers; false when forced.
-    bool triangulate(size_t count, std::span<std::array<uint16_t, 3>> out, size_t& made);
 
     data::PictureTables tables_{};
     GroundLayers layers_{};
@@ -257,9 +271,7 @@ private:
     uint16_t regionX_ = 0;
     bool nearFacesAlone_ = false;                  // addNeighbour's
     std::array<uint8_t, 0x10000> triangleLayer_{}; // the sea level's triangles' layers, while the chunk is made
-    std::array<Point2, kMaxCorners> points_{};
-    std::array<uint16_t, kMaxCorners> ring_{};
-    std::array<std::array<uint16_t, 3>, kMaxCorners> triangles_{};
+    OutlineCutter cutter_{};
     std::array<float, 3 * 2048> normals_{};
     struct MeshEdge
     {

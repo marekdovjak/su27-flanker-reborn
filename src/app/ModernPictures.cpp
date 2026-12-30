@@ -61,6 +61,21 @@ render::modern::Smoke smokeOf(data::SmokeSetting setting)
     }
     return Smoke::Off;
 }
+
+render::modern::GroundShadows groundShadowsOf(data::GroundShadowsSetting setting)
+{
+    using render::modern::GroundShadows;
+    switch (setting)
+    {
+    case data::GroundShadowsSetting::Off:
+        return GroundShadows::Off;
+    case data::GroundShadowsSetting::Soft:
+        return GroundShadows::Soft;
+    case data::GroundShadowsSetting::Strong:
+        return GroundShadows::Strong;
+    }
+    return GroundShadows::Off;
+}
 } // namespace
 
 void setModernSettings(render::modern::ModernRenderer& modern, const FlightPictures& pictures,
@@ -90,6 +105,12 @@ void setModernSettings(render::modern::ModernRenderer& modern, const FlightPictu
         !modern.setSmoke(smokeOf(settings.smoke), problem.data(), problem.size()))
     {
         platform::log((std::string("The soft smoke cannot be drawn: ") + problem.data()).c_str());
+    }
+    problem.fill('\0');
+    if ((before == nullptr || before->groundShadows != settings.groundShadows) &&
+        !modern.setGroundShadows(groundShadowsOf(settings.groundShadows), problem.data(), problem.size()))
+    {
+        platform::log((std::string("The shadows on the ground cannot be drawn: ") + problem.data()).c_str());
     }
     // The objects' distance and detail; the cells' objects' detail the settings' or the game's.
     render::modern::ObjectSettings objects;

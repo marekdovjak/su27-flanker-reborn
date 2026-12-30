@@ -259,6 +259,14 @@ public:
         objects_.setSmoke(painter_.smoke());
         return made;
     }
+    // The shadows laid on the ground's shape in the smooth look (render-modern.md "The shadows on the ground's shape");
+    // off (the default): flat. False (`log` filled) when they cannot be drawn: they are off then.
+    bool setGroundShadows(GroundShadows shadows, char* log = nullptr, size_t logSize = 0)
+    {
+        const bool made = painter_.setGroundShadows(shadows, log, logSize);
+        objects_.setGroundShadows(painter_.groundShadows() != GroundShadows::Off);
+        return made;
+    }
     void setPictureTime(uint64_t us)
     {
         pictureUs_ = us;

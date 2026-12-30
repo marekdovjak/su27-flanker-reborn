@@ -8,6 +8,7 @@
 #include "data/PictureTables.h"
 #include "data/Trace.h"
 #include "render/modern/HillRelief.h"
+#include "render/modern/ShadowGround.h"
 #include "scene/GroundMeshes.h"
 #include "scene/PictureLooks.h"
 #include "sim/Ground.h"
@@ -378,8 +379,7 @@ TEST_CASE("ground meshes game: the drawn surface under the references' player is
                     // The original's own look does not see the face drawn there (its outline's test refuses it):
                     // the original draws it, and its sim flies through.
                     MapSubBlock sub;
-                    REQUIRE(sub.open(files->mapFile(mapFileName(sz, sx, MapLevel::SubBlock).view())) ==
-                            MapError::None);
+                    REQUIRE(sub.open(files->mapFile(mapFileName(sz, sx, MapLevel::SubBlock).view())) == MapError::None);
                     TerrainItemCursor items = sub.tile().items();
                     TerrainItem item;
                     while (items.next(item))
@@ -400,12 +400,12 @@ TEST_CASE("ground meshes game: the drawn surface under the references' player is
                 const double size = difference < 0 ? -difference : difference;
                 worst = size > worst ? size : worst;
                 CHECK_MESSAGE(size < 1.25, flight << " step " << step.number << ": drawn " << drawn << " m, sim "
-                                                 << simHeight.height / 32.0 << " m");
+                                                  << simHeight.height / 32.0 << " m");
             }
         }
     }
-    MESSAGE(points, " points of the references' player, ", onMeshes, " over a mesh: the drawn surface at most ",
-            worst, " m from sim's ground (whole metres); ", unseen, " where the original's own look sees no face");
+    MESSAGE(points, " points of the references' player, ", onMeshes, " over a mesh: the drawn surface at most ", worst,
+            " m from sim's ground (whole metres); ", unseen, " where the original's own look sees no face");
     // Recorded 2026-12-20: T_FTOFF_CLIMB's climb over a plateau's top the original's look never finds.
     CHECK(unseen == 16);
 }
@@ -523,4 +523,164 @@ TEST_CASE("ground meshes game: the hills' light and colour joined over the piece
             before / static_cast<double>(borders), " apart before, ", after / static_cast<double>(borders), " after");
     CHECK(borders == 301);
     CHECK(after < 0.1 * before); // recorded 2026-12-29: 0.213 and 0.018 a corner
+}
+
+TEST_CASE("ground meshes game: the shadows laid on the ground lie on it as it is drawn")
+{
+    if (kGameDir == nullptr)
+    {
+        MESSAGE("skipped: no game folder (REBORN_GAME_DIR)");
+        return;
+    }
+    using render::modern::ShadowGround;
+    using render::modern::ShadowPiece;
+    using render::modern::Vec3;
+    constexpr float kMetre = 32.0f;
+    const std::optional<PictureTables> tables = gameTables();
+    REQUIRE(tables.has_value());
+    Maker maker(*tables);
+    LibraryMapFiles map;
+    REQUIRE(map.open(std::string(kGameDir) + "/" + std::string(kMapLibraryName)));
+    sim::Ground ground(map);
+    auto shape = std::make_unique<ShadowGround>();
+    shape->setMap(&map);
+    std::array<ShadowPiece, ShadowGround::kMaxPieces> pieces;
+    uint32_t seed = 12345;
+    const auto next = [&](uint32_t below)
+    {
+        seed = seed * 1664525u + 1013904223u;
+        return static_cast<int32_t>((seed >> 8) % below);
+    };
+    size_t shadows = 0;
+    size_t cut = 0;
+    size_t rays = 0;
+    size_t bare = 0;   // on no piece where a face turned to the sun lies
+    size_t beside = 0; // on a piece away from the ground
+    size_t most = 0;
+    double slowest = 0.0;
+    double all = 0.0;
+    for (int r = 0; r < 400; ++r)
+    {
+        const uint16_t blockZ = static_cast<uint16_t>((r / 20 - 10) * 16);
+        const uint16_t blockX = static_cast<uint16_t>((r % 20 - 10) * 16);
+        const Chunk chunk = maker.make(map, blockZ, blockX);
+        if (!chunk.present || chunk.counts.meshes == 0)
+        {
+            continue;
+        }
+        const int32_t centreZ = mapBlockCentre(blockZ, MapLevel::Region);
+        const int32_t centreX = mapBlockCentre(blockX, MapLevel::Region);
+        for (int tries = 0, found = 0; tries < 2000 && found < 130; ++tries)
+        {
+            // Over a hill's face, away from the region's edges: a shadow falls at most some 1.5 km aside.
+            const size_t triangles = (chunk.indices.size() - chunk.flat) / 3;
+            const size_t first = chunk.flat + 3 * static_cast<size_t>(next(static_cast<uint32_t>(triangles)));
+            float x = 0.0f;
+            float z = 0.0f;
+            for (size_t k = 0; k < 3; ++k)
+            {
+                x += chunk.vertices[chunk.indices[first + k]].x * kMetre * (k == 0 ? 0.6f : 0.2f);
+                z += chunk.vertices[chunk.indices[first + k]].z * kMetre * (k == 0 ? 0.6f : 0.2f);
+            }
+            core::fixed::Vector3i camera{centreX + static_cast<int32_t>(x), 0, centreZ + static_cast<int32_t>(z)};
+            const int32_t height = ground.height(camera.z, camera.x).height;
+            if (height <= 0 || std::fabs(x) > 950000.0f || std::fabs(z) > 950000.0f)
+            {
+                continue;
+            }
+            ++found;
+            ++shadows;
+            camera.y = height + 3200;
+            const Vec3 at{0.0f, static_cast<float>(next(6000)) - 2600.0f, 0.0f};
+            const float radius = 12.0f * kMetre;
+            const float turn = static_cast<float>(next(628)) * 0.01f;
+            const float up = 0.6f + 0.01f * static_cast<float>(next(40));
+            const float side = std::sqrt(1.0f - up * up);
+            const Vec3 sun{side * std::cos(turn), up, side * std::sin(turn)};
+            const auto start = std::chrono::steady_clock::now();
+            const size_t count = shape->under(ground, camera, at, radius, sun, pieces);
+            const double took = millisecondsSince(start);
+            slowest = took > slowest ? took : slowest;
+            all += took;
+            most = count > most ? count : most;
+            cut += count > 1 ? 1 : 0;
+            for (int i = 0; i < 9; ++i)
+            {
+                const Vec3 from{static_cast<float>(i % 3 - 1) * 0.6f * radius, at.y,
+                                static_cast<float>(i / 3 - 1) * 0.6f * radius};
+                // The face drawn that the ray meets first (from above), in world units along it.
+                const Vec3 start3{(static_cast<float>(camera.x - centreX) + from.x) / kMetre,
+                                  (static_cast<float>(camera.y) + from.y) / kMetre,
+                                  (static_cast<float>(camera.z - centreZ) + from.z) / kMetre};
+                float met = start3.y * kMetre / sun.y; // the sea's level
+                float facing = sun.y;
+                for (size_t t = chunk.flat; t + 2 < chunk.indices.size(); t += 3)
+                {
+                    const scene::GroundVertex& a = chunk.vertices[chunk.indices[t]];
+                    const scene::GroundVertex& b = chunk.vertices[chunk.indices[t + 1]];
+                    const scene::GroundVertex& c = chunk.vertices[chunk.indices[t + 2]];
+                    if (a.kind != static_cast<float>(scene::GroundKind::MeshNear))
+                    {
+                        continue;
+                    }
+                    const Vec3 ab{b.x - a.x, b.y - a.y, b.z - a.z};
+                    const Vec3 ac{c.x - a.x, c.y - a.y, c.z - a.z};
+                    const Vec3 n{ab.y * ac.z - ab.z * ac.y, ab.z * ac.x - ab.x * ac.z, ab.x * ac.y - ab.y * ac.x};
+                    const float along = dot(n, sun);
+                    if (along == 0.0f)
+                    {
+                        continue;
+                    }
+                    const float by = dot(n, {start3.x - a.x, start3.y - a.y, start3.z - a.z}) / along;
+                    if (by < 0.0f || by * kMetre >= met)
+                    {
+                        continue;
+                    }
+                    const Vec3 p{start3.x - sun.x * by, 0.0f, start3.z - sun.z * by};
+                    const auto turned = [&](const scene::GroundVertex& u, const scene::GroundVertex& v)
+                    { return (v.x - u.x) * (p.z - u.z) - (v.z - u.z) * (p.x - u.x); };
+                    const float one = turned(a, b);
+                    const float two = turned(b, c);
+                    const float three = turned(c, a);
+                    if ((one >= 0.0f && two >= 0.0f && three >= 0.0f) || (one <= 0.0f && two <= 0.0f && three <= 0.0f))
+                    {
+                        met = by * kMetre;
+                        facing = (n.y < 0.0f ? -along : along) / std::sqrt(dot(n, n));
+                    }
+                }
+                ++rays;
+                float nearest = 1.0e9f;
+                for (size_t p = 0; p < count; ++p)
+                {
+                    const float by = (dot(pieces[p].normal, from) - pieces[p].level) / dot(pieces[p].normal, sun);
+                    const Vec3 q{from.x - sun.x * by, from.y - sun.y * by, from.z - sun.z * by};
+                    bool holds = by >= 0.0f;
+                    for (size_t c = 0; c < pieces[p].cutCount; ++c)
+                    {
+                        holds = holds && dot(pieces[p].cuts[c].inward, q) >= pieces[p].cuts[c].from - 1.0f;
+                    }
+                    nearest = holds && by < nearest ? by : nearest;
+                }
+                if (std::fabs(nearest - met) <= 0.3f * kMetre || facing < ShadowGround::kLeastFacing + 0.01f)
+                {
+                    continue;
+                }
+                if (nearest > 1.0e8f)
+                {
+                    ++bare;
+                }
+                else
+                {
+                    ++beside;
+                }
+            }
+        }
+    }
+    MESSAGE(shadows << " shadows, " << cut << " over an edge, at most " << most << " pieces; " << rays << " rays, "
+                    << bare << " bare, " << beside << " beside the ground; " << all / static_cast<double>(shadows)
+                    << " ms each, the slowest " << slowest);
+    CHECK(shadows > 1000);
+    CHECK(cut > 100);
+    CHECK(bare * 500 < rays);
+    CHECK(beside * 500 < rays);
 }

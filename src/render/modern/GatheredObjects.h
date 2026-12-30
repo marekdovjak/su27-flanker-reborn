@@ -93,9 +93,9 @@ public:
     void forget();
 
     // Looks at a picture's draws: true when the list was made anew (to be handed to the GPU). `patternShares`: the
-    // share of each pattern's pixels drawn.
+    // share of each pattern's pixels drawn, `shadowShare` how dark a shadow is.
     bool gather(const ModernObjects& objects, const ModelMeshes& meshes, const Light& light,
-                std::span<const float> patternShares);
+                std::span<const float> patternShares, float shadowShare);
     // Whether the picture's draw of this number is in the list.
     bool holds(size_t draw) const
     {
@@ -156,6 +156,7 @@ private:
     bool showing_ = false;
     bool full_ = false; // the list has no room for the draw being added
     Light light_{};
+    float shadowShare_ = 0.0f;
     Vec3 sun_{};
 };
 

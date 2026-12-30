@@ -2183,3 +2183,177 @@ TEST_CASE("modern objects: soft smoke over the picture, its fire the brighter si
     CHECK(drawn.rgba == before);
     drawn.renderer->setObjectModels(nullptr, nullptr);
 }
+
+namespace
+{
+
+// A map of one region written here: a ridge along z, 40 m to each side and 20 m high, its two slopes a mesh.
+struct RidgeMap final : reborn::sim::MapFiles
+{
+    std::unique_ptr<reborn::test::MapBytes> region = std::make_unique<reborn::test::MapBytes>();
+    std::unique_ptr<reborn::test::MapBytes> subBlock = std::make_unique<reborn::test::MapBytes>();
+
+    RidgeMap()
+    {
+        region->region(1, 20);
+        reborn::test::SampleMesh mesh;
+        for (const int16_t z : {int16_t{-400}, int16_t{400}})
+        {
+            mesh.vertex(z, -40, 0);
+            mesh.vertex(z, 0, 20);
+            mesh.vertex(z, 40, 0);
+        }
+        mesh.face({0, -7327, 14654}, {0, 3, 4, 1});
+        mesh.face({0, 7327, 14654}, {1, 4, 5, 2});
+        subBlock->u16(0);
+        const reborn::test::MapBytes::TileMark tile = subBlock->beginTile(1);
+        subBlock->mesh(mesh);
+        subBlock->endTile(tile);
+        for (int item = 0; item < 32; ++item)
+        {
+            subBlock->absent();
+        }
+    }
+
+    std::span<const uint8_t> mapFile(std::string_view name) override
+    {
+        return name == data::mapFileName(0, 0, data::MapLevel::Region).view()     ? region->bytes()
+               : name == data::mapFileName(0, 0, data::MapLevel::SubBlock).view() ? subBlock->bytes()
+                                                                                  : std::span<const uint8_t>{};
+    }
+};
+
+} // namespace
+
+TEST_CASE("modern objects: a shadow lies on both slopes of a ridge, each pixel darkened once, off is the picture as "
+          "it was")
+{
+    reborn::render::gl::Functions* context = glTestContext();
+    REQUIRE(context != nullptr);
+    RidgeMap map;
+    Drawn drawn;
+    REQUIRE(drawn.make(*context));
+    drawn.renderer->setLook(modern::Look::Smooth);
+    data::PictureTables tables = bandTables();
+    tables.fillPatterns[8] = {0x05, 0x0A, 0x05, 0x0A, 0x05, 0x0A, 0x05, 0x0A}; // the shadow's: half its pixels
+    for (data::MeshStyleRecord& style : tables.meshStyles)
+    {
+        style = {0x40, 0x40, 16}; // not the shadow's colour
+    }
+    tables.fillPatterns[16] = {0x0F, 0x0F, 0x0F, 0x0F, 0x0F, 0x0F, 0x0F, 0x0F};
+    drawn.renderer->setTables(tables);
+    drawn.renderer->setMapFiles(&map);
+    const auto made = std::make_unique<ShadowScene>();
+    ShadowScene& s = *made;
+    s.model.write();
+    REQUIRE(s.models.models[ShadowScene::kKind].open(std::span<const uint8_t>(s.model.bytes.data(), s.model.size)) ==
+            data::ModelError::None);
+    s.models.present[ShadowScene::kKind] = true;
+    s.models.trig = &s.trig;
+    data::ObjectKind& kind = s.models.kinds[ShadowScene::kKind];
+    kind.hasShape = true;
+    kind.radius = 20;
+    kind.drawDistance = 3000;
+    drawn.renderer->setObjectModels(&s.models, &map);
+
+    // Over the crest, the sun a little to one side; looking straight down from beside the object.
+    constexpr int32_t kCrest = 0x40000;
+    scene::FrameSnapshot& snap = *drawn.snapshot;
+    snap.view = scene::ViewKind::Outside;
+    snap.camera.pose.axes.axis[0] = {0x4000, 0, 0};
+    snap.camera.pose.axes.axis[1] = {0, 0, -0x4000};
+    snap.camera.pose.axes.axis[2] = {0, -0x4000, 0};
+    snap.camera.pose.position = {kCrest - 100, 2600, kCrest - 100};
+    for (data::Rgb& entry : snap.palette)
+    {
+        entry = data::Rgb{120, 160, 100};
+    }
+    snap.palette[10] = data::Rgb{0, 0, 0}; // the shadow's colour
+    snap.timeOfDay.ambient = 0x2000;
+    snap.timeOfDay.sunLight = 0x2000;
+    snap.timeOfDay.sunDirection = {0x0A00, 0x3D00, 0x0A00};
+    snap.objectCount = 1;
+    scene::DrawnObject& o = snap.objects[0];
+    o.id = 1;
+    o.kind = ShadowScene::kKind;
+    o.flags = 0;
+    o.drawn.axes.axis[0] = {0x4000, 0, 0};
+    o.drawn.axes.axis[1] = {0, 0x4000, 0};
+    o.drawn.axes.axis[2] = {0, 0, 0x4000};
+    o.drawn.position = {kCrest, 640 + 900, kCrest};
+
+    snap.timeOfDay.cameraFlags = 0x3000;
+    REQUIRE(drawn.capture());
+    const std::vector<uint8_t> lit = drawn.rgba;
+    snap.timeOfDay.cameraFlags = 0x3001;
+    REQUIRE(drawn.capture());
+    const std::vector<uint8_t> flat = drawn.rgba;
+    CHECK(drawn.renderer->report().objects.shadowPieces == 0);
+
+    // How many pixels are darkened once (their colour times `left`), and otherwise.
+    const auto count = [&](float left, size_t& once, size_t& other)
+    {
+        once = other = 0;
+        for (int y = 0; y < 480; ++y)
+        {
+            for (int x = 0; x < 640; ++x)
+            {
+                const Pixel before = at(lit, 640, 480, x, y);
+                const Pixel after = drawn.pixel(x, y);
+                if (before.r == after.r && before.g == after.g && before.b == after.b)
+                {
+                    continue;
+                }
+                const auto part = [&](int v) { return static_cast<uint8_t>(static_cast<float>(v) * left + 0.5f); };
+                (same(after, data::Rgb{part(before.r), part(before.g), part(before.b)}, 1) ? once : other) += 1;
+            }
+        }
+    };
+    size_t once = 0;
+    size_t other = 0;
+    count(0.5f, once, other);
+    const size_t flatOnes = once;
+    char log[512] = {};
+    size_t softOnes = 0;
+    for (const modern::GroundShadows shadows : {modern::GroundShadows::Soft, modern::GroundShadows::Strong})
+    {
+        CAPTURE(static_cast<int>(shadows));
+        const bool strong = shadows == modern::GroundShadows::Strong;
+        REQUIRE_MESSAGE(drawn.renderer->setGroundShadows(shadows, log, sizeof log), log);
+        REQUIRE(drawn.capture());
+        CHECK(drawn.renderer->report().objects.shadowPieces >= 2);
+        count(strong ? 1.0f - modern::kStrongShadowShare : 0.5f, once, other);
+        MESSAGE("shadowed pixels: flat " << flatOnes << ", on the ground " << once << " once, " << other
+                                         << " otherwise");
+        CHECK(once > 2000);
+        CHECK(drawn.rgba != flat); // that one hangs at the height of the crest
+        CHECK(other == 0);
+        CHECK((softOnes == 0 || softOnes == once)); // the same place, darker
+        softOnes = once;
+        // On both sides of the crest.
+        modern::ModernCamera camera;
+        REQUIRE(camera.place(snap.camera, modern::CameraTarget{640, 480, 0}));
+        for (const int32_t aside : {-90, 0, 90})
+        {
+            float x = 0.0f;
+            float y = 0.0f;
+            const int32_t under = 640 - (aside < 0 ? -aside : aside) / 2;
+            const reborn::core::fixed::Vector3i place{kCrest - 150 + aside, under, kCrest - 150};
+            REQUIRE(camera.project(camera.toCamera(camera.relative(place)), x, y));
+            const Pixel before = at(lit, 640, 480, static_cast<int>(x), static_cast<int>(y));
+            const Pixel after = drawn.pixel(static_cast<int>(x), static_cast<int>(y));
+            CAPTURE(aside);
+            CHECK(after.g < before.g);
+        }
+    }
+    // The flat look keeps the original's, and off again is every pixel as before.
+    drawn.renderer->setLook(modern::Look::Flat);
+    REQUIRE(drawn.capture());
+    CHECK(drawn.renderer->report().objects.shadowPieces == 0);
+    drawn.renderer->setLook(modern::Look::Smooth);
+    REQUIRE(drawn.renderer->setGroundShadows(modern::GroundShadows::Off));
+    REQUIRE(drawn.capture());
+    CHECK(drawn.rgba == flat);
+    drawn.renderer->setObjectModels(nullptr, nullptr);
+    drawn.renderer->setMapFiles(nullptr);
+}

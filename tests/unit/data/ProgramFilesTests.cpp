@@ -717,6 +717,26 @@ TEST_CASE("program settings: the smoke in its three words")
     CHECK(settings.smoke == SmokeSetting::Strong);
 }
 
+TEST_CASE("program settings: the shadows on the ground in their three words")
+{
+    std::array<ProgramSettingsProblem, 1> problems{};
+    ProgramSettings settings;
+    CHECK(settings.groundShadows == GroundShadowsSetting::Soft);
+    CHECK(readProgramSettings("ground-shadows = off\n", settings, problems) == 0);
+    CHECK(settings.groundShadows == GroundShadowsSetting::Off);
+    CHECK(readProgramSettings("ground-shadows = soft\n", settings, problems) == 0);
+    CHECK(settings.groundShadows == GroundShadowsSetting::Soft);
+    CHECK(readProgramSettings("ground-shadows = strong\n", settings, problems) == 0);
+    CHECK(settings.groundShadows == GroundShadowsSetting::Strong);
+    CHECK(groundShadowsSettingName(GroundShadowsSetting::Off) == std::string_view("off"));
+    CHECK(groundShadowsSettingName(GroundShadowsSetting::Soft) == std::string_view("soft"));
+    CHECK(groundShadowsSettingName(GroundShadowsSetting::Strong) == std::string_view("strong"));
+    // An unknown one is said and leaves the setting.
+    CHECK(readProgramSettings("ground-shadows = long\n", settings, problems) == 1);
+    CHECK(problems[0].reason == std::string_view("ground-shadows takes off, soft or strong"));
+    CHECK(settings.groundShadows == GroundShadowsSetting::Strong);
+}
+
 TEST_CASE("program settings: a weaker device that begins with other numbers")
 {
     const ProgramSettings medium = weakerDeviceSettings();
@@ -1112,6 +1132,7 @@ TEST_CASE("program settings: every setting written into the defaults' file and r
         "hill-relief = strong",
         "sea = waves",
         "smoke = strong",
+        "ground-shadows = off",
         "render-scale = 60",
         "field-of-view = 65",
         "classic-size = whole",

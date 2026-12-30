@@ -189,6 +189,7 @@ ModernObjects::~ModernObjects()
     delete cells_;
     delete[] lamps_;
     delete smoke_;
+    delete shadowGround_;
 }
 
 void ModernObjects::setLamps(bool on)
@@ -209,8 +210,26 @@ void ModernObjects::setSmoke(Smoke look)
     smokeLook_ = smoke_ != nullptr ? look : Smoke::Off;
 }
 
+void ModernObjects::setGroundShadows(bool on)
+{
+    if (on && shadowGround_ == nullptr)
+    {
+        shadowGround_ = new (std::nothrow) ShadowGround;
+        if (shadowGround_ != nullptr)
+        {
+            shadowGround_->setMap(mapFiles_);
+        }
+    }
+    groundShadows_ = on && shadowGround_ != nullptr;
+}
+
 void ModernObjects::setMap(sim::MapFiles* files)
 {
+    mapFiles_ = files;
+    if (shadowGround_ != nullptr)
+    {
+        shadowGround_->setMap(files);
+    }
     blocks_.reset();
     ground_.reset();
     forgetCells();
@@ -374,6 +393,7 @@ void ModernObjects::buildScene(const scene::FrameSnapshot& snapshot, const Moder
     markSize_ = side(kFarGlyph);
 
     trailVertexCount_ = 0;
+    cutCount_ = 0;
     // The picture's moment from the snapshot's step (the smoke rises between the steps).
     const float steps = steps_ =
         smoothed ? static_cast<float>(int64_t{motion->momentSteps()} - static_cast<int64_t>(snapshot.timeSteps)) +
@@ -2352,7 +2372,7 @@ void ModernObjects::modelAtLevel(int32_t meshIndex, int32_t level, const Frame& 
         if (item.flatten)
         {
             draw->shadow = ShadowMode::Flattened;
-            flatten(*draw, item);
+            layShadow(*draw, item);
         }
         else
         {
@@ -2735,6 +2755,53 @@ void ModernObjects::flatten(ModelDraw& draw, const Item& item) const
     draw.entryCount = 0;
 }
 
+void ModernObjects::layShadow(ModelDraw& draw, const Item& item)
+{
+    if (!groundShadows_ || !ground_ || look_ != Look::Smooth || camera_ == nullptr)
+    {
+        flatten(draw, item);
+        return;
+    }
+    const Vec3 sun{sunWorld_.x, sunWorld_.y > kLowestSun ? sunWorld_.y : kLowestSun, sunWorld_.z};
+    std::array<ShadowPiece, ShadowGround::kMaxPieces> pieces;
+    const size_t count = shadowGround_->under(*ground_, cameraAt_, draw.origin, draw.radius, sun, pieces);
+    ModelDraw whole = draw;
+    whole.entryCount = 0;
+    --drawCount_; // its pieces take its place
+    for (size_t i = 0; i < count; ++i)
+    {
+        const ShadowPiece& piece = pieces[i];
+        if (drawCount_ == draws_.size() || cutCount_ + piece.cutCount > cuts_.size())
+        {
+            ++report_.leftOut;
+            return;
+        }
+        ModelDraw& laid = draws_[drawCount_++];
+        laid = whole;
+        // Along the sun onto the piece's plane.
+        const float facing = dot(piece.normal, sun);
+        const auto moved = [&](const Vec3& v, float off)
+        {
+            const float by = off / facing;
+            return Vec3{v.x - sun.x * by, v.y - sun.y * by, v.z - sun.z * by};
+        };
+        for (Vec3& axis : laid.axes)
+        {
+            axis = moved(axis, dot(piece.normal, axis));
+        }
+        laid.origin = moved(laid.origin, dot(piece.normal, laid.origin) - piece.level);
+        laid.depth = dot(camera_->axes[2], laid.origin);
+        laid.radius = whole.radius * squareRoot(dot(sun, sun)) / facing;
+        laid.firstCut = static_cast<uint32_t>(cutCount_);
+        laid.cutCount = static_cast<uint32_t>(piece.cutCount);
+        for (size_t k = 0; k < piece.cutCount; ++k)
+        {
+            cuts_[cutCount_++] = piece.cuts[k];
+        }
+        ++report_.shadowPieces;
+    }
+}
+
 void ModernObjects::shadow(int32_t meshIndex, const Frame& frame, const scene::ColourWords& colours, const Item& item,
                            int depth)
 {
@@ -2764,7 +2831,7 @@ void ModernObjects::shadow(int32_t meshIndex, const Frame& frame, const scene::C
         if (ModelDraw* draw = addDraw(meshIndex, frame, within))
         {
             draw->shadow = ShadowMode::List;
-            flatten(*draw, item);
+            layShadow(*draw, item);
             ++report_.shadows;
         }
     }

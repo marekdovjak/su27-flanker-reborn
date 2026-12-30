@@ -16,7 +16,7 @@ namespace
 namespace x86 = core::x86;
 
 constexpr float kMetresPerUnit = 1.0f / 32.0f;
-constexpr int32_t kTileCentreUnit = 256; // a tile's distance is its centre's position >> 8 (8 m)
+constexpr int32_t kTileCentreUnit = 256;    // a tile's distance is its centre's position >> 8 (8 m)
 constexpr uint8_t kStyleOneDotColour = 0xE; // the original's dots of style 1: colour 0xE, the fourth dot symbol
 constexpr size_t kStyleOneDotSymbol = 3;
 constexpr float kSolidPattern = 17.0f; // the ground's fill mode 0: one colour (the renderer's pattern 17: all set)
@@ -456,8 +456,7 @@ void GroundChunkBuilder::addNeighbour(uint16_t blockZ, uint16_t blockX, const da
     nearFacesAlone_ = false;
 }
 
-void GroundChunkBuilder::addTile(const data::TerrainTile& tile, int32_t level, float offsetZ, float offsetX,
-                                 float unit)
+void GroundChunkBuilder::addTile(const data::TerrainTile& tile, int32_t level, float offsetZ, float offsetX, float unit)
 {
     data::TerrainItemCursor cursor = tile.items();
     data::TerrainItem item;
@@ -515,8 +514,8 @@ void GroundChunkBuilder::addDot(float z, float x, GroundKind kind, int16_t style
     flatTriangle(first, first + 2, first + 3, layer);
 }
 
-void GroundChunkBuilder::addPolygon(const data::TerrainPolygon& polygon, int32_t level, float offsetZ,
-                                    float offsetX, float unit)
+void GroundChunkBuilder::addPolygon(const data::TerrainPolygon& polygon, int32_t level, float offsetZ, float offsetX,
+                                    float unit)
 {
     const data::TerrainPolygonHead& head = polygon.head();
     const int16_t style = head.style;
@@ -530,7 +529,7 @@ void GroundChunkBuilder::addPolygon(const data::TerrainPolygon& polygon, int32_t
     for (int32_t i = 0; i < count; ++i)
     {
         const data::MapPointRecord p = polygon.point(i);
-        points_[static_cast<size_t>(i)] = Point2{p.z, p.x};
+        cutter_.points[static_cast<size_t>(i)] = OutlineCutter::Point{p.z, p.x};
     }
     if (style == kStyleWithDots)
     {
@@ -538,10 +537,10 @@ void GroundChunkBuilder::addPolygon(const data::TerrainPolygon& polygon, int32_t
         const data::Symbol symbol = tables_.dotSymbols[kStyleOneDotSymbol].symbol();
         for (int32_t i = 0; i < count / 2; ++i)
         {
-            const Point2& p = points_[static_cast<size_t>(i)];
+            const OutlineCutter::Point& p = cutter_.points[static_cast<size_t>(i)];
             addDot(offsetZ + static_cast<float>(p.z) * unit, offsetX + static_cast<float>(p.x) * unit,
-                   GroundKind::StyleOneDot, style, kStyleOneDotColour, static_cast<float>(symbol.head().width),
-                   offsetZ, offsetX, level, static_cast<uint8_t>(layers_.layer(style) + 1));
+                   GroundKind::StyleOneDot, style, kStyleOneDotColour, static_cast<float>(symbol.head().width), offsetZ,
+                   offsetX, level, static_cast<uint8_t>(layers_.layer(style) + 1));
             ++counts_.styleOneDots;
         }
     }
@@ -553,7 +552,7 @@ void GroundChunkBuilder::addPolygon(const data::TerrainPolygon& polygon, int32_t
         return;
     }
     size_t made = 0;
-    const bool clean = triangulate(static_cast<size_t>(count), triangles_, made);
+    const bool clean = cutter_.triangulate(static_cast<size_t>(count), made);
     if (made == 0)
     {
         ++counts_.polygons; // no area: nothing to draw
@@ -570,7 +569,7 @@ void GroundChunkBuilder::addPolygon(const data::TerrainPolygon& polygon, int32_t
     const float pattern = patternOf(look->fillMode, look->pattern);
     for (int32_t i = 0; i < count; ++i)
     {
-        const Point2& p = points_[static_cast<size_t>(i)];
+        const OutlineCutter::Point& p = cutter_.points[static_cast<size_t>(i)];
         GroundVertex& v = vertices_[vertexCount_++];
         v = GroundVertex{};
         v.x = offsetX + static_cast<float>(p.x) * unit;
@@ -587,7 +586,8 @@ void GroundChunkBuilder::addPolygon(const data::TerrainPolygon& polygon, int32_t
     const uint8_t layer = layers_.layer(style);
     for (size_t t = 0; t < made; ++t)
     {
-        flatTriangle(first + triangles_[t][0], first + triangles_[t][1], first + triangles_[t][2], layer);
+        flatTriangle(first + cutter_.triangles[t][0], first + cutter_.triangles[t][1], first + cutter_.triangles[t][2],
+                     layer);
     }
 }
 
@@ -678,7 +678,7 @@ void GroundChunkBuilder::addMesh(const data::TerrainMesh& mesh, float offsetZ, f
             ++counts_.meshFaces;
             const bool near = set == 0;
             const data::MeshStyleRecord* style = near ? meshStyle(tables_, meshNearStyle(f)) : low;
-            const GroundKind kind = near ? GroundKind::MeshNear
+            const GroundKind kind = near                  ? GroundKind::MeshNear
                                     : f < head.faceEndLow ? GroundKind::MeshLow
                                                           : GroundKind::MeshFar;
             const uint32_t first = static_cast<uint32_t>(vertexCount_);
@@ -713,7 +713,9 @@ void GroundChunkBuilder::addMesh(const data::TerrainMesh& mesh, float offsetZ, f
                 v.levelOrRadius = static_cast<float>(head.radius);
                 highest_ = v.y > highest_ ? v.y : highest_;
             }
-            const size_t triangles = cutFace(mesh, face);
+            const size_t triangles = cutter_.cutFace(mesh, face);
+            counts_.meshFacesTurning += cutter_.turning ? 1 : 0;
+            counts_.meshFacesForced += cutter_.forced ? 1 : 0;
             const GroundVertex& corner = vertices_[first];
             ContestedFace sorted;
             sorted.near = near;
@@ -727,7 +729,8 @@ void GroundChunkBuilder::addMesh(const data::TerrainMesh& mesh, float offsetZ, f
             }
             for (size_t t = 0; t < triangles; ++t)
             {
-                meshTriangle(first + triangles_[t][0], first + triangles_[t][1], first + triangles_[t][2]);
+                meshTriangle(first + cutter_.triangles[t][0], first + cutter_.triangles[t][1],
+                             first + cutter_.triangles[t][2]);
             }
         }
         if (set == 0 && !nearFacesAlone_)
@@ -887,11 +890,12 @@ void GroundChunkBuilder::findRivals()
     }
 }
 
-size_t GroundChunkBuilder::cutFace(const data::TerrainMesh& mesh, const data::MeshFace& face)
+size_t OutlineCutter::cutFace(const data::TerrainMesh& mesh, const data::MeshFace& face)
 {
     // A fan from its first corner where every triangle of it lies on the same side seen from above (a convex face, and
     // most others), else (an outline that turns back: 193 near and 681 far faces of SCE 1.5's maps) its ears, as the
     // tiles' polygons: a fan would reach outside the outline there.
+    turning = forced = false;
     const size_t corners = face.count < 0 ? 0 : static_cast<size_t>(face.count);
     if (corners < 3 || corners > kMaxCorners)
     {
@@ -900,22 +904,22 @@ size_t GroundChunkBuilder::cutFace(const data::TerrainMesh& mesh, const data::Me
     for (size_t k = 0; k < corners; ++k)
     {
         const data::MapVertexRecord p = mesh.vertex(face.corner(static_cast<int32_t>(k)));
-        points_[k] = Point2{p.z, p.x};
+        points[k] = Point{p.z, p.x};
     }
     bool left = false;
     bool right = false;
     for (size_t k = 1; k + 1 < corners; ++k)
     {
         const int64_t side =
-            cross(points_[0].z, points_[0].x, points_[k].z, points_[k].x, points_[k + 1].z, points_[k + 1].x);
+            cross(points[0].z, points[0].x, points[k].z, points[k].x, points[k + 1].z, points[k + 1].x);
         left = left || side > 0;
         right = right || side < 0;
     }
     size_t made = 0;
     if (left && right)
     {
-        ++counts_.meshFacesTurning;
-        counts_.meshFacesForced += triangulate(corners, triangles_, made) ? 0 : 1;
+        turning = true;
+        forced = !triangulate(corners, made);
         if (made > 0)
         {
             return made;
@@ -923,7 +927,7 @@ size_t GroundChunkBuilder::cutFace(const data::TerrainMesh& mesh, const data::Me
     }
     for (size_t k = 1; k + 1 < corners; ++k)
     {
-        triangles_[made++] = {0, static_cast<uint16_t>(k), static_cast<uint16_t>(k + 1)};
+        triangles[made++] = {0, static_cast<uint16_t>(k), static_cast<uint16_t>(k + 1)};
     }
     return made;
 }
@@ -1018,21 +1022,21 @@ void GroundChunkBuilder::addSkirts(const data::TerrainMesh& mesh, const MeshShad
     }
 }
 
-bool GroundChunkBuilder::triangulate(size_t count, std::span<std::array<uint16_t, 3>> out, size_t& made)
+bool OutlineCutter::triangulate(size_t count, size_t& made)
 {
     made = 0;
     // The ring of corners without repeats (a corner the same as the one before, the last the same as the first).
     size_t n = 0;
     for (size_t i = 0; i < count; ++i)
     {
-        const Point2& p = points_[i];
-        if (n > 0 && points_[ring_[n - 1]].z == p.z && points_[ring_[n - 1]].x == p.x)
+        const Point& p = points[i];
+        if (n > 0 && points[ring[n - 1]].z == p.z && points[ring[n - 1]].x == p.x)
         {
             continue;
         }
-        ring_[n++] = static_cast<uint16_t>(i);
+        ring[n++] = static_cast<uint16_t>(i);
     }
-    while (n > 1 && points_[ring_[n - 1]].z == points_[ring_[0]].z && points_[ring_[n - 1]].x == points_[ring_[0]].x)
+    while (n > 1 && points[ring[n - 1]].z == points[ring[0]].z && points[ring[n - 1]].x == points[ring[0]].x)
     {
         --n;
     }
@@ -1043,8 +1047,8 @@ bool GroundChunkBuilder::triangulate(size_t count, std::span<std::array<uint16_t
     int64_t area = 0;
     for (size_t i = 0; i < n; ++i)
     {
-        const Point2& a = points_[ring_[i]];
-        const Point2& b = points_[ring_[(i + 1) % n]];
+        const Point& a = points[ring[i]];
+        const Point& b = points[ring[(i + 1) % n]];
         area += int64_t{a.z} * b.x - int64_t{b.z} * a.x;
     }
     if (area == 0)
@@ -1054,24 +1058,24 @@ bool GroundChunkBuilder::triangulate(size_t count, std::span<std::array<uint16_t
     const int64_t sign = area > 0 ? 1 : -1;
     const auto turn = [&](size_t i)
     {
-        const Point2& a = points_[ring_[(i + n - 1) % n]];
-        const Point2& b = points_[ring_[i]];
-        const Point2& c = points_[ring_[(i + 1) % n]];
+        const Point& a = points[ring[(i + n - 1) % n]];
+        const Point& b = points[ring[i]];
+        const Point& c = points[ring[(i + 1) % n]];
         return cross(a.z, a.x, b.z, b.x, c.z, c.x) * sign;
     };
     const auto remove = [&](size_t i)
     {
         for (size_t k = i; k + 1 < n; ++k)
         {
-            ring_[k] = ring_[k + 1];
+            ring[k] = ring[k + 1];
         }
         --n;
     };
     const auto emit = [&](size_t i)
     {
-        if (made < out.size())
+        if (made < triangles.size())
         {
-            out[made++] = {ring_[(i + n - 1) % n], ring_[i], ring_[(i + 1) % n]};
+            triangles[made++] = {ring[(i + n - 1) % n], ring[i], ring[(i + 1) % n]};
         }
     };
     bool clean = true;
@@ -1096,20 +1100,20 @@ bool GroundChunkBuilder::triangulate(size_t count, std::span<std::array<uint16_t
                 continue;
             }
             // An ear: no corner that is not convex lies in its triangle or on it (corners at its own places apart).
-            const Point2& a = points_[ring_[(i + n - 1) % n]];
-            const Point2& b = points_[ring_[i]];
-            const Point2& c = points_[ring_[(i + 1) % n]];
+            const Point& a = points[ring[(i + n - 1) % n]];
+            const Point& b = points[ring[i]];
+            const Point& c = points[ring[(i + 1) % n]];
             bool ear = true;
             for (size_t k = 0; k < n && ear; ++k)
             {
-                const Point2& p = points_[ring_[k]];
+                const Point& p = points[ring[k]];
                 if ((p.z == a.z && p.x == a.x) || (p.z == b.z && p.x == b.x) || (p.z == c.z && p.x == c.x) ||
                     turn(k) > 0)
                 {
                     continue;
                 }
-                if (cross(a.z, a.x, b.z, b.x, p.z, p.x) * sign >= 0 && cross(b.z, b.x, c.z, c.x, p.z, p.x) * sign >= 0 &&
-                    cross(c.z, c.x, a.z, a.x, p.z, p.x) * sign >= 0)
+                if (cross(a.z, a.x, b.z, b.x, p.z, p.x) * sign >= 0 &&
+                    cross(b.z, b.x, c.z, c.x, p.z, p.x) * sign >= 0 && cross(c.z, c.x, a.z, a.x, p.z, p.x) * sign >= 0)
                 {
                     ear = false;
                 }

@@ -51,6 +51,14 @@ public:
         return smokeLook_;
     }
 
+    // The program of the shadows cut at the ground's edges (ModernObjects::setGroundShadows makes them); before create
+    // it is made with the rest. False (`log` filled) when it cannot be had.
+    bool setGroundShadows(GroundShadows shadows, char* log = nullptr, size_t logSize = 0);
+    GroundShadows groundShadows() const
+    {
+        return groundShadows_;
+    }
+
     // What the picture's objects need of the scene: the camera's light, the look, the depth's bits.
     struct Light
     {
@@ -144,6 +152,14 @@ private:
     gl::GLint trailProjection_ = -1, trailPatterns_ = -1, trailLook_ = -1;
     Smoke smokeLook_ = Smoke::Off;
     SmokePainter smoke_;
+    void bindModel(const ModelMesh& mesh);
+    bool makeCutProgram(char* log, size_t logSize);
+    void drawCutShadows(const ModernObjects& objects, const std::array<float, 16>& projection, const DepthPass& pass);
+    void setShadowShare(float share);
+    float shadowShare() const; // how dark the smooth look's shadows are
+    GroundShadows groundShadows_ = GroundShadows::Off;
+    gl::GLuint cutProgram_ = 0;
+    gl::GLint cutModel_ = -1, cutProjection_ = -1, cutCuts_ = -1, cutPull_ = -1, cutPart_ = -1, cutShare_ = -1;
     std::array<float, 4 * data::kFillPatterns> patternValues_{};
     std::array<float, data::kFillPatterns> patternShares_{}; // the share of a pattern's pixels drawn
     ModelMeshes meshes_;

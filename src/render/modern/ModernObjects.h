@@ -11,6 +11,7 @@
 #include "render/modern/ModelMeshes.h"
 #include "render/modern/ModernCamera.h"
 #include "render/modern/PictureFade.h"
+#include "render/modern/ShadowGround.h"
 #include "render/modern/SkyBackdrop.h"
 #include "render/modern/SmokeLook.h"
 #include "render/modern/SmoothMotion.h"
@@ -126,6 +127,9 @@ struct ModelDraw
     uint32_t under = 0;
     uint32_t firstCover = 0;
     uint32_t coverCount = 0;
+    // A shadow on one face of the ground among several: the edges it is cut at (`cuts()`); 0: whole.
+    uint32_t firstCut = 0;
+    uint32_t cutCount = 0;
 };
 
 // An object too small for its model: a mark at its place, its side in the target's pixels.
@@ -177,13 +181,14 @@ struct ObjectsReport
     uint32_t marks = 0;
     uint32_t draws = 0;
     uint32_t shadows = 0;
-    uint32_t cells = 0;     // the cells looked at
-    uint32_t cellsOut = 0;  // of them, skipped whole: no object in them, in the view or as near as it is drawn
-    uint32_t cellsRead = 0; // of them, read from the map into the cells' cache in this picture
-    uint32_t trails = 0;    // trails drawn
-    uint32_t puffs = 0;     // the smoke plumes' puffs drawn
-    uint32_t lamps = 0;     // the light points drawn as glowing ones
-    uint32_t leftOut = 0;   // past the tables' room
+    uint32_t shadowPieces = 0; // of them laid on the ground's shape: their draws
+    uint32_t cells = 0;        // the cells looked at
+    uint32_t cellsOut = 0;     // of them, skipped whole: no object in them, in the view or as near as it is drawn
+    uint32_t cellsRead = 0;    // of them, read from the map into the cells' cache in this picture
+    uint32_t trails = 0;       // trails drawn
+    uint32_t puffs = 0;        // the smoke plumes' puffs drawn
+    uint32_t lamps = 0;        // the light points drawn as glowing ones
+    uint32_t leftOut = 0;      // past the tables' room
 };
 
 class ModernObjects
@@ -244,6 +249,9 @@ public:
     // The smoke, the trails and the explosions as soft billows in the smooth look (render-modern.md "The soft smoke");
     // Off: as they are. Turned on the first time it takes its block; without the memory it stays off.
     void setSmoke(Smoke look);
+    // The shadows laid on the ground's shape in the smooth look (render-modern.md "The shadows on the ground's shape");
+    // off: flat at the ground's height under the object. Without the memory for it it stays off.
+    void setGroundShadows(bool on);
     // The eye's way since the fade's beginning (render-modern.md "The fade"): in the smooth look the next builds'
     // objects and their levels of detail come and go by it; a Fade that is not on: at once.
     void setFade(const Fade& fade)
@@ -318,6 +326,11 @@ public:
     std::span<const TrailVertex> trailVertices() const
     {
         return {trailVertices_.data(), trailVertexCount_};
+    }
+    // The edges the shadows' pieces are cut at (a draw's: cutCount of them from firstCut).
+    std::span<const ShadowCut> cuts() const
+    {
+        return std::span<const ShadowCut>(cuts_.data(), cutCount_);
     }
     // The soft smoke's pieces and their light (null: none in this picture; the trails' vertices hold it all then).
     const SoftSmoke* smoke() const
@@ -505,6 +518,9 @@ private:
     // the depth would hide it there, the original draws it over them.
     void coverFlatPart(int32_t mesh, const MeshPart& part, const Frame& posed, const FlatParts& flat, Item& item);
     void flatten(ModelDraw& draw, const Item& item) const;
+    // The draw just added as the shadow it throws: flattened (above), or with the ground's shape a draw for each face
+    // it falls on, none when it falls on none.
+    void layShadow(ModelDraw& draw, const Item& item);
     bool posePart(const ModelMesh& mesh, const MeshPart& part, const Frame& frame, scene::ColourWords& colours,
                   Frame& out);
     ModelDraw* addDraw(int32_t mesh, const Frame& frame, const Item& item);
@@ -521,6 +537,12 @@ private:
     ObjectSettings settings_{};
     std::optional<scene::TerrainBlocks> blocks_;
     std::optional<sim::Ground> ground_;
+    bool groundShadows_ = false;
+    ShadowGround* shadowGround_ = nullptr;
+    sim::MapFiles* mapFiles_ = nullptr;
+    static constexpr size_t kMaxCuts = 4096;
+    std::array<ShadowCut, kMaxCuts> cuts_;
+    size_t cutCount_ = 0;
     scene::SceneSlots slots_{};
     uint32_t seed_ = 0;
     uint32_t buildSeed_ = 0;           // seed_ when the last build began
