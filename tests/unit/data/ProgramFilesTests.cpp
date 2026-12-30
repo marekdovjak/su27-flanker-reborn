@@ -697,22 +697,14 @@ TEST_CASE("program settings: the look of the sea in its four words")
     CHECK(settings.sea == SeaSetting::Strong);
 }
 
-TEST_CASE("program settings: the levels of the graphics, and a device that begins at another one")
+TEST_CASE("program settings: a weaker device that begins with other numbers")
 {
-    CHECK(graphicsLevelOf({}) == GraphicsLevel::High);
-    for (const GraphicsLevel level : {GraphicsLevel::Low, GraphicsLevel::Medium, GraphicsLevel::High})
-    {
-        CHECK(graphicsLevelOf(settingsAtLevel(level)) == level);
-    }
-    const ProgramSettings medium = settingsAtLevel(GraphicsLevel::Medium);
+    const ProgramSettings medium = weakerDeviceSettings();
+    CHECK(medium.objectDistance == 2);
     CHECK(medium.antialiasing == 0);
-    ProgramSettings own = medium;
-    own.antialiasing = 2;
-    CHECK(graphicsLevelOf(own) == GraphicsLevel::Own);
-    setGraphicsLevel(own, GraphicsLevel::Own);
-    CHECK(own.antialiasing == 2);
+    CHECK(medium.groundDistance == ProgramSettings{}.groundDistance);
 
-    // Its file: the comments say its own defaults, and High's numbers are the player's values there.
+    // Its file: the comments say its own defaults, and the PC's numbers are the player's values there.
     std::array<char, kMaxProgramSettingsText> out{};
     const std::string_view text(out.data(), writeProgramSettings(medium, medium, out));
     CHECK(countOf(text, "\n# antialiasing = 0\n") == 1);

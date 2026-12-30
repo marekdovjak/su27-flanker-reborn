@@ -96,10 +96,10 @@ TEST_CASE("settings: a missing file made, several settings at once, a name that 
 
 TEST_CASE("settings: a weaker device's defaults, for a new player alone")
 {
-    const data::ProgramSettings weaker = data::settingsAtLevel(data::GraphicsLevel::Medium);
+    const data::ProgramSettings weaker = data::weakerDeviceSettings();
     CHECK(app::deviceDefaults() == (reborn::platform::touchDevice() ? weaker : data::ProgramSettings{}));
 
-    // A fresh start: Medium, and the file says so; Medium chosen there writes nothing.
+    // A fresh start: its numbers, and the file says so; the same chosen there write nothing.
     User user;
     CHECK(app::loadFileSettings(user.options, weaker) == weaker);
     const std::string fresh = user.text();
@@ -110,7 +110,7 @@ TEST_CASE("settings: a weaker device's defaults, for a new player alone")
     CHECK(app::keepSettings(user.options, weaker, kFour, error, weaker));
     CHECK(user.text() == fresh);
 
-    // High's numbers are values there, and stay the player's; so do an older file's.
+    // The PC's numbers are values there, and stay the player's; so do an older file's.
     CHECK(app::keepSettings(user.options, {}, kFour, error, weaker));
     CHECK(app::loadFileSettings(user.options, weaker) == data::ProgramSettings{});
     CHECK(app::keepSettings(user.options, weaker, kFour, error, weaker));

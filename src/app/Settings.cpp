@@ -13,7 +13,7 @@ namespace reborn::app
 
 data::ProgramSettings deviceDefaults()
 {
-    return data::settingsAtLevel(platform::touchDevice() ? data::GraphicsLevel::Medium : data::GraphicsLevel::High);
+    return platform::touchDevice() ? data::weakerDeviceSettings() : data::ProgramSettings{};
 }
 
 data::ProgramSettings loadFileSettings(const Options& options, const data::ProgramSettings& defaults)

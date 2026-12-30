@@ -126,30 +126,16 @@ TEST_CASE("settings pages: the picture")
     CHECK(p.tap("renderer", 0.9f).empty());
 }
 
-TEST_CASE("settings pages: the levels of the graphics, the player's own numbers left alone")
+TEST_CASE("settings pages: the player's own numbers, which no choice has, left alone")
 {
-    constexpr std::string_view kFour = "ground-distance,object-distance,detail,antialiasing,";
-    Pages p;
-    CHECK_FALSE(p.says("Level of graphics")); // the graphics' page has it, with what it sets
-    p.tap("tab-graphics");
-    CHECK(p.tap("level", 0.1f) == kFour);
-    CHECK(data::graphicsLevelOf(p.pages.settings()) == data::GraphicsLevel::Low);
-    CHECK(p.tap("level", 0.5f) == kFour);
-    CHECK(data::graphicsLevelOf(p.pages.settings()) == data::GraphicsLevel::Medium);
-    CHECK_FALSE(p.says("Custom"));
-
-    // One number of the level's another: the player's own, also when it is the antialiasing alone.
-    CHECK(p.tap("antialiasing", 0.3f) == "antialiasing,");
-    CHECK(p.says("Custom"));
-
     data::ProgramSettings own;
     own.groundDistance = 20;
+    Pages p;
     p.pages.setSettings(own);
-    CHECK(p.says("Custom"));
+    p.tap("tab-graphics");
+    CHECK(p.says("your own number, 20"));
     CHECK(p.tap("night-lights") == "night-lights,");
     CHECK(p.pages.settings().groundDistance == 20);
-    CHECK(p.tap("level", 0.9f) == kFour);
-    CHECK(data::graphicsLevelOf(p.pages.settings()) == data::GraphicsLevel::High);
 }
 
 TEST_CASE("settings pages: the graphics, each number by itself")
@@ -189,7 +175,7 @@ TEST_CASE("settings pages: the graphics by the keys alone, on a phone too")
         CAPTURE(phone);
         Pages p(phone ? ui::Area{2442, 1227, 3.0f} : ui::Area{}, phone);
         p.tap("tab-graphics");
-        p.ui.focus("level");
+        p.ui.focus("ground-distance");
         const auto go = [&p](ui::Direction direction)
         {
             ui::Input key;
@@ -209,19 +195,18 @@ TEST_CASE("settings pages: the graphics by the keys alone, on a phone too")
         };
         if (phone)
         {
-            down({"ground-distance", "object-distance", "detail", "hill-relief"});
+            down({"object-distance", "detail", "hill-relief", "sea"});
             CHECK(p.taken().empty());
-            p.ui.focus("level"); // at its right end already
+            p.ui.focus("ground-distance"); // at its right end already
             go(ui::Direction::Right);
-            CHECK(p.ui.focused("sea"));
-            down({"antialiasing", "render-scale", "frame-limit", "night-lights"});
+            CHECK(p.ui.focused("antialiasing"));
+            down({"render-scale", "frame-limit", "night-lights"});
             go(ui::Direction::Right);
             CHECK(p.ui.focused("detail-fade"));
         }
         else
         {
-            down({"ground-distance", "object-distance", "detail", "hill-relief", "sea", "antialiasing", "render-scale",
-                  "detail-fade"});
+            down({"object-distance", "detail", "hill-relief", "sea", "antialiasing", "render-scale", "detail-fade"});
             go(ui::Direction::Left);
             CHECK(p.ui.focused("night-lights"));
             down({"frame-limit"});
@@ -340,7 +325,6 @@ TEST_CASE("settings pages: a device whose small graphics chip draws the modern p
         return p.ui.find(name, box);
     };
     CHECK_FALSE(has("renderer"));
-    CHECK_FALSE(has("level"));
     CHECK(has("mirrors"));
     p.tap("tab-graphics");
     for (const std::string_view name :
@@ -379,7 +363,6 @@ TEST_CASE("settings pages: a device with classic flat alone, no sound and no oth
         CHECK_FALSE(has("tab-sound"));
         CHECK_FALSE(has("tab-controls"));
         CHECK_FALSE(has("renderer"));
-        CHECK_FALSE(has("level"));
         CHECK(p.tap("mirrors", 0.9f) == "mirrors,");
         CHECK(p.pages.settings().mirrors == data::MirrorsSetting::On);
         CHECK(p.tap("side-marks", 0.75f) == "side-marks,");
@@ -423,7 +406,7 @@ TEST_CASE("settings pages: back to the defaults, this page's alone")
     CHECK(p.pages.settings().detail == 3); // the graphics' page has it
     p.tap("tab-graphics");
     p.tap("defaults");
-    CHECK(data::graphicsLevelOf(p.pages.settings()) == data::GraphicsLevel::High);
+    CHECK(p.pages.settings().detail == data::ProgramSettings{}.detail);
     CHECK(p.pages.settings().soundVolume == 20);
     p.tap("tab-game");
     CHECK(p.tap("defaults") == "callsign,record,sharing,editor-map,");
@@ -435,10 +418,10 @@ TEST_CASE("settings pages: back to the defaults, this page's alone")
 
 TEST_CASE("settings pages: back to the defaults of a weaker device")
 {
-    const data::ProgramSettings weaker = data::settingsAtLevel(data::GraphicsLevel::Medium);
+    const data::ProgramSettings weaker = data::weakerDeviceSettings();
     Pages p;
     p.pages.setDefaults(weaker);
-    p.pages.setSettings({}); // High
+    p.pages.setSettings({});
     p.tap("tab-graphics");
     p.tap("defaults");
     CHECK(p.pages.settings() == weaker);
@@ -556,12 +539,11 @@ TEST_CASE("settings pages: every control inside its window")
             CHECK(defaults.right() <= p.ui.width());
             test::Vector<ui::Box> placed;
             for (const std::string_view name :
-                 {"renderer",        "fullscreen",  "level",        "field-of-view", "ground-distance",
-                  "object-distance", "detail",      "antialiasing", "render-scale",  "night-lights",
-                  "detail-fade",     "frame-limit", "sound",        "sound-volume",  "gamepad",
-                  "hill-relief",     "sea",         "joystick",     "invert-x",      "invert-rudder",
-                  "outside-mouse",   "game",        "callsign",     "record",        "sharing",
-                  "editor-map"})
+                 {"renderer",    "fullscreen",   "field-of-view", "ground-distance", "object-distance",
+                  "detail",      "antialiasing", "render-scale",  "night-lights",    "detail-fade",
+                  "frame-limit", "sound",        "sound-volume",  "gamepad",         "hill-relief",
+                  "sea",         "joystick",     "invert-x",      "invert-rudder",   "outside-mouse",
+                  "game",        "callsign",     "record",        "sharing",         "editor-map"})
             {
                 ui::Box box;
                 if (p.ui.find(name, box))
@@ -588,9 +570,8 @@ TEST_CASE("settings pages: every control inside its window")
 namespace
 {
 // Every name of the page GRAPHICS that a setting has.
-constexpr std::string_view kRows[]{"level",      "ground-distance", "object-distance", "detail",       "hill-relief",
-                                   "sea",        "antialiasing",    "render-scale",    "night-lights", "detail-fade",
-                                   "frame-limit"};
+constexpr std::string_view kRows[]{"ground-distance", "object-distance", "detail",       "hill-relief", "sea",
+                                   "antialiasing",    "render-scale",    "night-lights", "detail-fade", "frame-limit"};
 } // namespace
 
 TEST_CASE("settings pages: over a flight every row of the graphics, by the keys, each in view when it has them")
@@ -617,7 +598,7 @@ TEST_CASE("settings pages: over a flight every row of the graphics, by the keys,
         CHECK(right <= p.ui.width() / 2.0f); // the world is seen beside it
         // Down through the rows; of the two switches side by side the other one by the key to its side.
         bool both = false;
-        p.ui.focus("level");
+        p.ui.focus("ground-distance");
         size_t seen = 0;
         for (size_t step = 0; step < 16; ++step)
         {

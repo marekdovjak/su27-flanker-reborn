@@ -428,11 +428,11 @@ SETTINGS in the menu has five pages. A change is kept at once and holds from the
 next flight on.
 
   PICTURE   the picture at the start (modern, classic, classic smooth), full
-            screen, the level of the graphics (choose a lower one when the
-            motion is not smooth), the field of view
-  GRAPHICS  each part of that level by itself: how far the ground and the
-            objects reach, the detail of the models, smooth edges; the light
-            on the hills, the look of the sea, the lights at night, a limit of
+            screen, the field of view
+  GRAPHICS  how far the ground and the objects reach, the detail of the
+            models, smooth edges (when the motion is not smooth, turn down the
+            objects' reach and the smooth edges first); the light on the
+            hills, the look of the sea, the lights at night, a limit of
             pictures a second (60 unless you change it). This page opens in a
             flight too
   SOUND     modern, the original's or off; the volume

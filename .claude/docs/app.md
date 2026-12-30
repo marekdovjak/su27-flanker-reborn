@@ -689,9 +689,9 @@ default, so a default changed later reaches every player who has not chosen othe
 and single lines: `game` when a person chooses the game's folder ("The start"), and any setting by its name
 (`keepSettings`, for the menu's pages: `menu.md` "The settings").
 **The defaults are the device's** (`deviceDefaults`, `src/app/Settings.h`; Marek, 2026-12-27): on a tablet and a phone
-(`platform::touchDevice`: Android, the iPad, the iPhone) the level Medium of the graphics (`menu.md` "The settings"),
-everywhere else `ProgramSettings{}`, whose graphics are High. High is too much for an Android tablet's graphics card
-(`verification.md` "Performance"). An iPad Pro (M4) and an iPhone 15 Plus hold it (`m7-apple-plan.md` step 15); an older
+(`platform::touchDevice`: Android, the iPad, the iPhone) `data::weakerDeviceSettings`, Medium below
+(`menu.md` "The settings"), everywhere else `ProgramSettings{}`, High below. High is too much for an Android tablet's
+graphics card (`verification.md` "Performance"). An iPad Pro (M4) and an iPhone 15 Plus hold it (`m7-apple-plan.md` step 15); an older
 one has not been measured and begins at Medium to be safe. That one function gives them to the file's comments, to what
 a setting the file does not set takes, and to the menu; `data` is given them and knows no device. A value in a player's
 file stays whatever the defaults are. A file written on such a device before that day has the other systems' defaults in

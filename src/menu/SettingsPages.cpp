@@ -24,7 +24,7 @@ constexpr std::array<std::string_view, 2> kClassicNames{"mirrors", "side-marks"}
 constexpr std::array<std::string_view, 10> kGraphicsNames{
     "ground-distance", "object-distance", "detail",       "hill-relief", "sea",
     "antialiasing",    "render-scale",    "night-lights", "detail-fade", "frame-limit"};
-constexpr size_t kGraphicsRows = 10; // the two switches in one of them
+constexpr size_t kGraphicsRows = 9; // the two switches in one of them
 constexpr std::array<std::string_view, 6> kSmallChipNames{"ground-distance", "object-distance", "detail",
                                                           "render-scale",    "night-lights",    "detail-fade"};
 constexpr std::array<std::string_view, 2> kSoundNames{"sound", "sound-volume"};
@@ -33,13 +33,12 @@ constexpr std::array<std::string_view, 5> kControlsNames{"touch", "gamepad", "jo
 constexpr std::array<std::string_view, 4> kGameNames{"callsign", "record", "sharing", "editor-map"};
 constexpr std::array<std::string_view, 1> kGameAloneNames{"record"}; // without other players
 
-// Over a flight: a row's height (its name above its control) and that of the two switches'. The least ones are what
-// all of them in a window of 1280 x 720, and by fingers of 1280 x 800, leave each.
-constexpr float kOverLeastRow = 62.0f;
-constexpr float kOverLeastFingerRow = 71.0f;
+// Over a flight: a row's height (its name above its control) and that of the two switches'. The least ones leave
+// room for all of them in a window of 1280 x 720, and by fingers of 1280 x 800.
+constexpr float kOverLeastRow = 63.0f;
+constexpr float kOverLeastFingerRow = 73.0f;
 constexpr float kOverMostRow = 84.0f;
-constexpr float kOverName = 22.0f;
-constexpr float kOverBetween = 7.0f; // a control and the next name
+constexpr float kOverName = 23.0f;
 constexpr float kOverSwitch = 46.0f;
 } // namespace
 
@@ -158,7 +157,7 @@ Box SettingsPages::closeRow(ui::Ui& ui, std::string_view name, std::string_view 
         const float named = ui.label(panel_.x, base, name, 16.0f, Weight::Strong, 1.0f, Align::Left, panel_.w);
         ui.label(panel_.right(), base, note, 13.0f, Weight::Regular, 0.8f, Align::Right, panel_.w - named - 12.0f);
         ++rows_;
-        const float room = overTall_ - kOverName - kOverBetween;
+        const float room = overTall_ - kOverName - 8.0f;
         const Box control{panel_.x, y_ + kOverName, panel_.w, room < ui::Ui::kFinger ? room : ui::Ui::kFinger};
         y_ += overTall_;
         return control;
@@ -187,7 +186,7 @@ Box SettingsPages::closeRow(ui::Ui& ui, std::string_view name, std::string_view 
         const float width = (panel_.w - 32.0f - kGap) / 2.0f;
         const float height = (panel_.h - 12.0f) / 5.0f;
         const bool isSwitch = wide > 0.0f;
-        const size_t place = isSwitch ? 9 : rows_++;
+        const size_t place = isSwitch ? 8 : rows_++;
         const float own = isSwitch ? (width - kBetween) / 2.0f : width;
         const float x = panel_.x + 16.0f + (width + kGap) * static_cast<float>(place / 5) +
                         (isSwitch ? (own + kBetween) * static_cast<float>(switches_++) : 0.0f);
@@ -776,22 +775,6 @@ void SettingsPages::graphics(ui::Ui& ui, const SettingsFacts& facts)
     // The switches stand two in a row.
     const auto half = [&](std::string_view note, std::string_view shorter)
     { return facts.smallChip ? either(note, shorter) : shorter; };
-    if (!facts.smallChip) // whose level is the only one
-    {
-        // Four of the numbers below at once. The player's own are left alone until a level is pressed.
-        constexpr std::array<std::string_view, 3> kLevels{"LOW", "MEDIUM", "HIGH"};
-        size_t chosen = static_cast<size_t>(data::graphicsLevelOf(settings_));
-        const std::string_view note =
-            chosen < kLevels.size() ? either("sets four of these at once; lower: faster", "lower: faster") : "Custom";
-        if (ui.choice("level", closeRow(ui, "Level of graphics", note), kLevels, chosen, 14.0f))
-        {
-            data::setGraphicsLevel(settings_, static_cast<data::GraphicsLevel>(chosen));
-            changed("ground-distance");
-            changed("object-distance");
-            changed("detail");
-            changed("antialiasing");
-        }
-    }
     number(ui, "ground-distance", "Reach of the ground",
            either("how far it is seen; costs nearly nothing", "how far it is seen"), kGround, kGroundTexts,
            settings_.groundDistance);

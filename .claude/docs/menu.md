@@ -191,26 +191,18 @@ that cannot be written says why.
 | Page | What |
 |---|---|
 | Picture | `renderer`; `fullscreen`; `field-of-view` (its slider in degrees, at 47 the setting's `original`) |
-| Graphics | the level of the graphics; `ground-distance` (1, 4, 16, 64); `object-distance` and `detail` (1, 2, 4, 8, 16); `hill-relief` (off, smooth, fine, strong); `sea` (off, soft, waves, strong); `antialiasing`; `render-scale` (its slider from 25 to 100 %); `night-lights`; `detail-fade`; `frame-limit` (its slider from 30 to 240 pictures a second, 60 by default, its right end no limit) |
+| Graphics | `ground-distance` (1, 4, 16, 64); `object-distance` and `detail` (1, 2, 4, 8, 16); `hill-relief` (off, smooth, fine, strong); `sea` (off, soft, waves, strong); `antialiasing`; `render-scale` (its slider from 25 to 100 %); `night-lights`; `detail-fade`; `frame-limit` (its slider from 30 to 240 pictures a second, 60 by default, its right end no limit) |
 | Sound | `sound`; `sound-volume` in steps of 5 % |
 | Controls | on Windows and the Mac the table of the keys and the devices (`controls.md`, its file `controls.ini`), under OPTIONS `gamepad`, `joystick`, `outside-mouse`; elsewhere `touch`, `gamepad`, `outside-mouse` and, where a joystick can be, `joystick` and `joystick-invert`, an axis each |
 | Game | the game's folder; `callsign`; `record`; `sharing` (at once, not from the next flight); `editor-map` |
 
-- **The level of the graphics**, the page Graphics' first row, sets four settings below it together
-  (`data::setGraphicsLevel`): `ground-distance`, `object-distance`, `detail` and `antialiasing`. Other numbers show as
-  Custom and stay until a level is pressed; a number that no choice has is said in its row and stays until one is
-  pressed.
-
-  | Level | Ground | Objects | Detail | Smooth edges | The default |
-  |---|---|---|---|---|---|
-  | low | 64 | 1 | 8 | off | |
-  | medium | 64 | 2 | 8 | off | on a tablet and a phone (Android, the iPad, the iPhone) |
-  | high | 64 | 8 | 8 | 4x | elsewhere |
-
-  They follow what a tablet's measurement showed (`verification.md` "Performance"): the reach of the objects and the
-  smooth edges cost the graphics card, the ground's reach and the models' detail (with a short reach) nearly nothing.
-  So low has the original's reach of the objects and gives up nothing that would not make it faster. Each row of the
-  page says in a few words what more of it costs.
+- **No level of the graphics** (low, medium, high) stands over the numbers: there was one until 0.5.0, and it changed no
+  more than the reach of the objects and the smooth edges, whose own rows are there (Marek, 2026-12-30). Each row says in
+  a few words what more of it costs. A number that no choice has is said in its row and stays until one is pressed.
+- **A tablet and a phone** (Android, the iPad, the iPhone) begin with `object-distance` 2 and `antialiasing` 0 in place
+  of 8 and 4 (`data::weakerDeviceSettings`; "Medium" in `verification.md`'s measurements, the PC's "High", and "Low" is
+  `object-distance` 1): these two cost the graphics card, the ground's reach and the models' detail (with a short reach)
+  nearly nothing.
 - **On a phone** the rows of Graphics stand in two columns of five, each control under its name with a short note beside
   the name, the two switches side by side in the last place, so that nothing is scrolled (elsewhere the two switches share a row,
   and a low window has the rows closer together). The button of the defaults lies in the row of the page's name, on every
@@ -364,7 +356,7 @@ that ended without an error; another flight's start takes it away.
 ## Tests
 
 `menu: ...` in `reborn_unit_tests`: every page's actions, a recording deleted only after the question, the line kept,
-messages, the debriefing from each page that opens it and back, the graphics' levels and each of their numbers (also by
+messages, the debriefing from each page that opens it and back, each number of the graphics (also by
 the keys alone and with a weaker device's defaults), a network game hosted and joined, each page inside its window at six
 sizes and on two phones. `app-window-menu`: the live background's aircraft without a marking; the first
 flight, the same mission from the list and a track played, their traces the same byte for byte as from the command line,

@@ -539,51 +539,14 @@ bool soundInterpolationOf(std::string_view name, SoundInterpolation& interpolati
 namespace
 {
 
-struct GraphicsNumbers
-{
-    uint32_t groundDistance;
-    uint32_t objectDistance;
-    uint32_t detail;
-    uint32_t antialiasing;
-};
-
-// Low is Medium with the original's reach of the objects: on a weak graphics card the ground's reach and the detail
-// save nothing (.claude/docs/verification.md "Performance").
-constexpr std::array<GraphicsNumbers, 3> kGraphicsLevels{{{64, 1, 8, 0}, {64, 2, 8, 0}, {64, 8, 8, 4}}};
-
 } // namespace
 
-void setGraphicsLevel(ProgramSettings& settings, GraphicsLevel level)
+ProgramSettings weakerDeviceSettings()
 {
-    const size_t index = static_cast<size_t>(level);
-    if (index >= kGraphicsLevels.size())
-    {
-        return;
-    }
-    settings.groundDistance = kGraphicsLevels[index].groundDistance;
-    settings.objectDistance = kGraphicsLevels[index].objectDistance;
-    settings.detail = kGraphicsLevels[index].detail;
-    settings.antialiasing = kGraphicsLevels[index].antialiasing;
-}
-
-GraphicsLevel graphicsLevelOf(const ProgramSettings& settings)
-{
-    for (size_t i = 0; i < kGraphicsLevels.size(); ++i)
-    {
-        const GraphicsNumbers& numbers = kGraphicsLevels[i];
-        if (settings.groundDistance == numbers.groundDistance && settings.objectDistance == numbers.objectDistance &&
-            settings.detail == numbers.detail && settings.antialiasing == numbers.antialiasing)
-        {
-            return static_cast<GraphicsLevel>(i);
-        }
-    }
-    return GraphicsLevel::Own;
-}
-
-ProgramSettings settingsAtLevel(GraphicsLevel level)
-{
+    // The ground's reach and the detail stay: there they cost nearly nothing.
     ProgramSettings settings;
-    setGraphicsLevel(settings, level);
+    settings.objectDistance = 2;
+    settings.antialiasing = 0;
     return settings;
 }
 
