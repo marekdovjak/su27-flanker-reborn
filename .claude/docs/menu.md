@@ -196,7 +196,7 @@ that cannot be written says why.
 | Graphics | `ground-distance` (1, 4, 16, 64); `object-distance` and `detail` (1, 2, 4, 8, 16); `hill-relief` (off, smooth, fine, strong); `sea` (off, soft, waves, strong); `antialiasing`; `render-scale` (its slider from 25 to 100 %); `night-lights`; `detail-fade`; `frame-limit` (its slider from 30 to 240 pictures a second, 60 by default, its right end no limit) |
 | Sound | `sound`; `sound-volume` in steps of 5 % |
 | Controls | on Windows and the Mac the table of the keys and the devices (`controls.md`, its file `controls.ini`), under OPTIONS `gamepad`, `joystick`, `outside-mouse`; elsewhere `touch`, `gamepad`, `outside-mouse` and, where a joystick can be, `joystick` and `joystick-invert`, an axis each |
-| Game | the game's folder; `callsign`; `record`; `sharing` (at once, not from the next flight); `editor-map` |
+| Game | the game's folder; `callsign`; `record`; `sharing` (at once, not from the next flight); `corrections` (`corrections.md`); `editor-map` |
 
 - **No level of the graphics** (low, medium, high) stands over the numbers: there was one until 0.5.0, and it changed no
   more than the reach of the objects and the smooth edges, whose own rows are there (Marek, 2026-12-30). Each row says in
@@ -211,7 +211,8 @@ that cannot be written says why.
   page and every device.
 - **What a device has not is not shown**: the full screen, the joystick and the game's folder on the iPad, the iPhone
   and Android, the touch controls on a computer, `editor-map` on a phone. A device with classic flat alone, no sound,
-  no controls to choose or no network says so in `SettingsFacts` (`modern`, `sound`, `controls`, `network`): the pages
+  no controls to choose, no network or no corrections (Symbian) says so in `SettingsFacts` (`modern`, `sound`,
+  `controls`, `network`, `corrections`): the pages
   with nothing left are not there, and Picture then holds the two choices of classic flat, `mirrors` and `side-marks`.
   A device that has the modern picture alone, by a small chip (`smallChip`: Symbian, `player.md` "The modern look"), has
   the page Graphics besides, without the relief of the hills (it keeps them as they are), the smooth edges and the

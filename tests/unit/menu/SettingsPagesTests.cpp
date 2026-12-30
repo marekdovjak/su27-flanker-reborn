@@ -288,6 +288,9 @@ TEST_CASE("settings pages: the game")
     CHECK_FALSE(p.pages.settings().sharing); // nobody's firewall asks at the first menu
     CHECK(p.tap("sharing") == "sharing,");
     CHECK(p.pages.settings().sharing);
+    CHECK_FALSE(p.pages.settings().corrections); // the game is the original's
+    CHECK(p.tap("corrections") == "corrections,");
+    CHECK(p.pages.settings().corrections);
     CHECK(p.tap("editor-map", 0.75f) == "editor-map,");
     CHECK_FALSE(p.pages.settings().mapPerspective);
     p.tap("callsign");
@@ -353,6 +356,7 @@ TEST_CASE("settings pages: a device with classic flat alone, no sound and no oth
         CAPTURE(area.width);
         Pages p(area, area.width == 640.0f);
         p.facts = {false, true, false, false, false, false, false, false, false};
+        p.facts.corrections = false;
         p.send({});
         const auto has = [&p](std::string_view name)
         {
@@ -374,6 +378,7 @@ TEST_CASE("settings pages: a device with classic flat alone, no sound and no oth
         CHECK_FALSE(has("callsign"));
         CHECK_FALSE(has("sharing"));
         CHECK_FALSE(has("editor-map"));
+        CHECK_FALSE(has("corrections"));
         CHECK(p.tap("record") == "record,");
         CHECK(p.pages.settings().record);
         CHECK(p.tap("defaults") == "record,");
@@ -397,6 +402,7 @@ TEST_CASE("settings pages: back to the defaults, this page's alone")
     own.detail = 3;
     own.soundVolume = 20;
     own.record = true;
+    own.corrections = true;
     own.outsideTurn = 90; // no page has it
     REQUIRE(own.setGameFolder("D:/Su27"));
     REQUIRE(own.setCallsign("Viper"));
@@ -409,8 +415,9 @@ TEST_CASE("settings pages: back to the defaults, this page's alone")
     CHECK(p.pages.settings().detail == data::ProgramSettings{}.detail);
     CHECK(p.pages.settings().soundVolume == 20);
     p.tap("tab-game");
-    CHECK(p.tap("defaults") == "callsign,record,sharing,editor-map,");
+    CHECK(p.tap("defaults") == "corrections,callsign,record,sharing,editor-map,");
     CHECK_FALSE(p.pages.settings().record);
+    CHECK_FALSE(p.pages.settings().corrections);
     CHECK(p.pages.settings().callsignName().empty());
     CHECK(p.pages.settings().gameFolder() == "D:/Su27");
     CHECK(p.pages.settings().outsideTurn == 90);
@@ -543,7 +550,8 @@ TEST_CASE("settings pages: every control inside its window")
                   "detail",      "antialiasing", "render-scale",  "night-lights",    "detail-fade",
                   "frame-limit", "sound",        "sound-volume",  "gamepad",         "hill-relief",
                   "sea",         "joystick",     "invert-x",      "invert-rudder",   "outside-mouse",
-                  "game",        "callsign",     "record",        "sharing",         "editor-map"})
+                  "game",        "callsign",     "record",        "sharing",         "editor-map",
+                  "corrections"})
             {
                 ui::Box box;
                 if (p.ui.find(name, box))

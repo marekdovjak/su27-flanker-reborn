@@ -198,6 +198,7 @@ public:
         facts.settings.joystick = false;
         facts.settings.gameFolder = false;
         facts.settings.editor = false;
+        facts.settings.corrections = false;
         facts.settings.modern = false;
         facts.settings.smallChip = !classic_;
         facts.settings.sound = screen_.soundOpen != nullptr;

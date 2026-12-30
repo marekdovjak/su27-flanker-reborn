@@ -232,6 +232,10 @@ struct ProgramSettings
     // program at its first menu.
     bool sharing = false;
 
+    // The original's mistakes put right in each mission flown, all of them (corrections.md); a track has its own. Off:
+    // the game is the original's.
+    bool corrections = false;
+
     // The player's callsign (app.md "The callsign"), its bytes after it 0; empty: the game's su27.ini's.
     std::array<char, kCallsignSize> callsign{};
     std::string_view callsignName() const;

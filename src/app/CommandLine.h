@@ -5,6 +5,7 @@
 #include "sim/Rates.h"
 
 #include <cstdint>
+#include <optional>
 #include <string>
 
 namespace reborn::app
@@ -42,8 +43,9 @@ struct Options
     // --rates <player>+<world>: the player's flight model's and the world's steps a second, 128+16 (the original's,
     // the default), 128+128 or 256+256: a deliberate deviation for measurements (sim.md "The rates")
     sim::SimRates rates{};
-    // --corrections none|all|<names>: the original's mistakes put right in a mission flown (corrections.md)
-    data::Corrections corrections{};
+    // --corrections none|all|<names>: the original's mistakes put right in a mission flown (corrections.md); not given:
+    // the settings' in the window, none without one
+    std::optional<data::Corrections> corrections;
     // --debriefing <file>: the flight's debriefing written there; empty: a window's flight writes debrf.tmp into the
     // user's folder, a headless one none.
     std::string debriefing;

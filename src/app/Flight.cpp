@@ -132,7 +132,7 @@ bool readFlightFiles(const Options& options, FlightFiles& files, sim::FlightSetu
     setup.seed = options.seed;
     setup.split = options.split;
     setup.rates = options.rates;
-    setup.corrections = options.corrections;
+    setup.corrections = options.corrections.value_or(data::Corrections{});
     setup.writer = files.writer;
     setup.trace = options.trace.empty() ? nullptr : &files.trace;
     setup.debriefing = options.debriefing.empty() ? nullptr : &files.debriefing;

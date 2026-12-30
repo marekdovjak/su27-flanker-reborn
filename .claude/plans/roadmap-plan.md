@@ -7,9 +7,8 @@ of its own) when it comes. What was learned goes into `.claude/docs`, never here
 ## Now
 
 - **Next, in this order** (Marek, 2026-12-30: of all that is left only these interest him now):
-  1. The original's mistakes put right as options: eight built, off, by `--corrections` (`corrections.md`). Measured: a
-     player hardly notices any, so no setting in the menu unless he wants one (`decisions.md` "Waiting for Marek"), and
-     no more of them are looked for.
+  1. The original's mistakes put right as options: eight built, off by default, by one switch of the menu's page GAME
+     or by `--corrections` (`corrections.md`). A player hardly notices any; the other known ones only if he asks.
   2. Soft smoke and explosions in the modern picture (E17, "The modern picture's extras").
   3. The shadows on the ground's shape (E11): laid on the meshes first; real shadows only after that.
 

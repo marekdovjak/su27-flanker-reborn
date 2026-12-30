@@ -30,6 +30,8 @@ struct SettingsFacts
     // Without `modern`: the modern picture is the only one, drawn by a small graphics chip (Symbian's phones). The page
     // GRAPHICS is there without the smooth edges and the pictures' pace; PICTURE has what every picture has.
     bool smallChip = false;
+    // A mission can be flown with the original's mistakes put right (corrections.md).
+    bool corrections = true;
 };
 
 // The pages laid over a flight's picture: what that flight is like.

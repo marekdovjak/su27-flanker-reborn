@@ -325,6 +325,7 @@ expect ${GAME}
 tap callsign
 type Viper
 tap record
+tap corrections
 folder ${OUT}
 tap game
 expect This is not the game
@@ -342,12 +343,17 @@ expect Recorded as T_FREEF-1.TRK
 if(NOT log MATCHES "The picture: classic flat|The picture: the classic|classic flat")
   message(FATAL_ERROR "The flight after the change is not in the picture chosen")
 endif()
+# The flight had the corrections, and its track keeps them (corrections.md): their record, all eight.
+file(READ "${user}/tracks/T_FREEF-1.TRK" track HEX)
+if(NOT log MATCHES "mistakes put right" OR NOT track MATCHES "06005243ff000000")
+  message(FATAL_ERROR "The flight after the change was not flown with the original's mistakes put right")
+endif()
 file(READ "${user}/reborn.ini" after)
 set(expected "${before}")
 foreach(change "# renderer = modern|renderer = classic" "# ground-distance = 64|ground-distance = 16"
     "# night-lights = on|night-lights = off"
     "# outside-mouse = on|outside-mouse = off"
-    "# record = off|record = on" "# callsign =|callsign = Viper" "# game =|game = ${GAME}")
+    "# record = off|record = on" "# corrections = off|corrections = on" "# callsign =|callsign = Viper" "# game =|game = ${GAME}")
   string(REPLACE "|" ";" change "${change}")
   list(GET change 0 from)
   list(GET change 1 to)

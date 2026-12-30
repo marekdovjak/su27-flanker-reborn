@@ -355,7 +355,7 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
             {
                 return false;
             }
-            if (!data::readCorrections(which, options.corrections))
+            if (!data::readCorrections(which, options.corrections.emplace()))
             {
                 error = "--corrections takes none, all or names with commas between them: " + std::string(which);
                 return false;
@@ -942,7 +942,7 @@ const char* usage()
            "  --rates <p>+<w>   the player's and the world's steps a second: 128+16 (the original's, default),\n"
            "                    128+128 or 256+256; a deviation for measurements: the per-step quantities are\n"
            "                    not scaled yet, so the flight is not the original's (sim.md \"The rates\")\n"
-           "  --corrections <which>  the original's mistakes put right in a mission flown: none (default), all, or\n"
+           "  --corrections <which>  the original's mistakes put right in a mission flown: none, all, or\n"
            "                    names with commas between them; a track recorded keeps them\n"
            "  --controls-from <trace>  the scripted controls of that trace into this one's head\n"
            "  --keys <script>   scripted keys: Name@step[+held],... (pressed at that step, let go held steps later)\n"

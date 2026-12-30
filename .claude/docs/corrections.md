@@ -4,8 +4,9 @@
 
 The original's simulation has slips: a value taken from the wrong row, a distance in the wrong unit, a sign lost. The
 faithful game keeps every one of them. Eight are also written the way they were meant, each a **correction** that is off
-unless a flight asks for it by `--corrections`. State: built, a switch of the command line alone; not in the settings
-and not in the menu, because a player hardly notices any of them ("What a player notices").
+unless the player asks for them: all together by the menu's switch, or one by one by `--corrections`. State: built. They
+are eight of about eighty known; a player hardly notices any of them ("What a player notices"), and the rest of the
+known ones is not put right ("What is not put right").
 
 ## Scope
 
@@ -37,8 +38,11 @@ reading under which the code does something sensible.
 
 ## How a flight has them
 
-- `--corrections none|all|<names with commas>` (`reborn`, `reborn-headless`) for a mission flown: `FlightSetup`,
-  `LoadOptions`, `World::corrections`. Nothing else turns one on.
+- **The menu**: SETTINGS, GAME, "Fix the original's mistakes" (the setting `corrections`, `app.md` "The settings"; off by
+  default): all eight in every mission flown in the window from the next flight on, a network game's too. Not on Symbian,
+  whose player flies the original's simulation.
+- **The command line**, above the setting: `--corrections none|all|<names with commas>` (`reborn`, `reborn-headless`).
+  Both end in `FlightSetup`, `LoadOptions`, `World::corrections`.
 - **A track** recorded with any holds them in a record of this program's own (`mission.md`, the type `0x4352`) and is
   played with exactly those, whatever the command line says. A track without the record is played with none: the
   original's tracks, and every track of the faithful game, which stay the original's to the byte. A bit this program
@@ -74,11 +78,28 @@ follows. The sums are what a player would notice, and they stay.
 15 % slower (the rate 2,988 for 3,510), and in the narrow band around Mach 0.61 by 40 % (2,140 for 3,588); from there to
 Mach 1, where air combat is flown, the roll is the same.
 
+## What is not put right
+
+The original has about eighty known slips that change its simulation; the docs name those a reader of the code meets.
+Eight are above. Of the others:
+
+- Most change a number by little or only at an extreme (a wrap in 16 bits, a mask that clears a bit), or which of two
+  equal things comes first.
+- Some may change more: a guided missile's turn before its straight steps are over compares another angle than its own
+  (`weapons.md`), an antenna with several targets stays on the first (`ai.md`). Putting such a one right makes the
+  missiles and the air defence other than the game's own. None of them has been measured here.
+- Those of the network and of the track's format stay for the sake of games and tracks shared with the original.
+
+What ends the original itself is no correction and has no switch: a division it faults on gives 0 in the flight model
+(`flight-model.md`), a search for a waypoint that never ends stops after one round (`avionics.md`).
+
 ## Tests
 
 - Each correction beside the original's behaviour: `AiCombatTests`, `UnitFireTests`, `HitsTests`, `EffectTests`,
   `FlightModelTests`, `NavigationTests` (`tests/unit/sim/`); the names and the track's record: `TrackWriterTests`
   (`tests/unit/data/`).
+- The setting: `SettingsPagesTests`, `ProgramFilesTests`; `app-window-menu` turns it on in the menu, flies and finds all
+  eight in the flight's track.
 - `corrections-replay`: `T_A2A.MIS` flown with all of them and recorded, its track played: the same at every step; flown
   without them, another flight. By hand 2026-12-30 with 8 missions of 6,381 steps: the same.
 - That none of them changes the faithful game: the gate (`sim-*`, `debriefing-*`; `verification.md`).

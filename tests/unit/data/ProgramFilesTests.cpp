@@ -1117,6 +1117,7 @@ TEST_CASE("program settings: every setting written into the defaults' file and r
         "touch = off",
         "record = on",
         "sharing = on",
+        "corrections = on",
         "callsign = Viper 1",
         "game = C:\\Hry #1\\Su-27",
     };

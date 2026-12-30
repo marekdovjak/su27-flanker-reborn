@@ -674,6 +674,11 @@ void SettingsPages::defaults(const SettingsFacts& facts)
         break;
     case Tab::Game:
         settings_.record = usual.record;
+        if (facts.corrections)
+        {
+            settings_.corrections = usual.corrections;
+            changed("corrections");
+        }
         if (!facts.network)
         {
             names = kGameAloneNames;
@@ -1004,6 +1009,13 @@ bool SettingsPages::game(ui::Ui& ui, const SettingsFacts& facts, std::string_vie
                   settings_.sharing))
     {
         changed("sharing");
+    }
+    if (facts.corrections && ui.toggle("corrections",
+                                       row(ui, "Fix the original's mistakes",
+                                           "small ones in the simulation; off: exactly as it was", 160.0f),
+                                       settings_.corrections))
+    {
+        changed("corrections");
     }
     if (facts.editor && !phone_)
     {
