@@ -227,7 +227,8 @@ bool GroundObject::chooseMount(World& world, uint8_t radarType, ChannelTarget& t
         }
     }
 
-    // The nearest to the target. (Each one's place is taken off what the ones before it left: the original's slip.)
+    // The nearest to the target. (The original takes each one's place off what the ones before it left.)
+    const Vector3i fromUnit = away;
     int32_t nearest = kNearestReach;
     int32_t chosen = -1;
     for (int32_t i = first; i < end; ++i)
@@ -237,7 +238,8 @@ bool GroundObject::chooseMount(World& world, uint8_t radarType, ChannelTarget& t
             continue;
         }
         const Vector3s place = toOuter(pose.axes, placeOf(world, mountAt(i)).place);
-        away = fixed::sub(away, Vector3i{place.x, place.y, place.z});
+        away = fixed::sub(world.corrections.has(data::Correction::NearestMount) ? fromUnit : away,
+                          Vector3i{place.x, place.y, place.z});
         if (const int32_t length = approxLength3(away.x, away.y, away.z); length < nearest)
         {
             chosen = i;

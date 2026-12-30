@@ -297,11 +297,15 @@ void PlayerAircraft::storesKey(World& world)
             return;
         }
         // Reloaded: the stations from the group's record (its weapon types were checked when it was placed), the mass
-        // and the stores' drag of the layout's stations (the drag onto the drag there), the decoys filled.
+        // and the stores' drag of the layout's stations (the original's onto the drag there), the decoys filled.
         stations.load(groupExtra, tables);
         changed |= kStateStations;
         world.sendStatesNow = true;
         massFine = x86::add(engines.fuel, tables.flight.emptyMass);
+        if (world.corrections.has(data::Correction::ReloadDrag))
+        {
+            aero.storesDrag = 0;
+        }
         const size_t count = static_cast<size_t>(tables.aircraftTypes[typeIndex].stationCount);
         for (size_t i = 0; i < count && i < Stations::kCount; ++i)
         {

@@ -41,6 +41,8 @@ std::string_view loadErrorText(LoadError error)
                "room given for them)";
     case LoadError::TooManyTargetMarks:
         return "more target marks than this program keeps";
+    case LoadError::UnknownCorrections:
+        return "the track was recorded with corrections of the simulation that this program does not have";
     }
     return "unknown error";
 }
@@ -479,6 +481,7 @@ LoadResult World::load(const data::Mission& mission, const LoadOptions& options)
 {
     LoadResult result;
     playing = options.start == data::MissionStart::Play;
+    corrections = playing ? data::Corrections{} : options.corrections;
     version = mission.readAs();
     data::MissionHeadRecord missionHead = mission.head();
     // The files below FM15 have no split: the part is 0 there (the pictures predict between the steps).
@@ -626,6 +629,12 @@ LoadResult World::load(const data::Mission& mission, const LoadOptions& options)
             ++result.otherRecords;
             break;
         default:
+            // (A track flown as a mission has the flight's corrections, not its own.)
+            if (playing && record.type == data::kCorrectionsRecord && !readCorrectionsRecord(record))
+            {
+                result.error = LoadError::UnknownCorrections;
+                return result;
+            }
             break;
         }
     }
@@ -637,10 +646,25 @@ LoadResult World::load(const data::Mission& mission, const LoadOptions& options)
     return result;
 }
 
+bool World::readCorrectionsRecord(const data::MissionRecord& record)
+{
+    if (record.body.size() != sizeof(uint32_t))
+    {
+        return false;
+    }
+    corrections = {};
+    for (size_t i = 0; i < sizeof(uint32_t); ++i)
+    {
+        corrections.bits |= uint32_t{record.body[i]} << (8 * i);
+    }
+    return (corrections.bits & ~data::kAllCorrections.bits) == 0;
+}
+
 LoadResult World::loadJoined(const JoinedMission& mission, const LoadOptions& options)
 {
     LoadResult result;
     playing = false;
+    corrections = options.corrections;
     version = data::MissionVersion::FM15;
     forcedSplit = options.split;
     split = forcedSplit > 0 ? static_cast<uint8_t>(forcedSplit % rates.flightModelSubSteps) : uint8_t{0};

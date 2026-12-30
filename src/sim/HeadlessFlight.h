@@ -5,6 +5,7 @@
 // (FlightHost); nothing here reads a file or allocates by itself.
 #pragma once
 
+#include "data/Corrections.h"
 #include "data/FlightNotes.h"
 #include "data/Trace.h"
 #include "sim/GameData.h"
@@ -106,6 +107,9 @@ struct FlightSetup
     // --rates: the simulation's rates (sim.md "The rates"); the original's by default. Another is a deliberate
     // deviation, recorded in the trace's head (`rates`); the per-step quantities are not scaled to it yet.
     SimRates rates{};
+    // --corrections: the original's mistakes put right in a mission flown (corrections.md); none by default. A track
+    // played has its own.
+    data::Corrections corrections{};
     std::string_view writer;          // the trace's writer, "<program> <version>"
     data::TraceSink* trace = nullptr; // the trace written into it; null: none
     // A flight in a window with a trace: its head written here at the end, its scripted controls the script's and the
@@ -204,7 +208,7 @@ FlightOutcome runFlight(GameFiles& files, const FlightSetup& setup, FlightHost& 
 //   --game <folder> (--play <track> | --mission <file>) [--headless] [--trace <file>] [--steps <n>] [--seed <n>]
 //   [--split <n>] [--controls-from <trace> | --keys <script>] [--clock-from <trace>] [--irregular-pictures <seed>]
 //   [--time] [--pictures <folder> --picture-steps <manifest> [--small-pictures]] [--view <view>]
-//   [--rates <player>+<world>] [--debriefing <file>] [--record <track>]
+//   [--rates <player>+<world>] [--corrections <which>] [--debriefing <file>] [--record <track>]
 //   [--joystick <script> [--joystick-calibration <file>]]
 // The pictures and the view are the program's (render/classic's FlightPictures; the view's key at step 0:
 // startViewKeys).
@@ -231,7 +235,8 @@ struct FlightArguments
     uint32_t seed = 0;
     int32_t split = -1;
     bool time = false;
-    SimRates rates{}; // --rates 128+16 (the original's), 128+128 or 256+256 (FlightSetup::rates)
+    SimRates rates{};                // --rates 128+16 (the original's), 128+128 or 256+256 (FlightSetup::rates)
+    data::Corrections corrections{}; // --corrections none|all|<names> (FlightSetup::corrections)
 };
 
 // --rates' value: the player's and the world's steps a second, 128+16 (the original's), 128+128 or 256+256; false for

@@ -657,6 +657,12 @@ if(TARGET reborn-headless AND TARGET trace-diff)
       "-DGAME=${REBORN_GAME_DIR}" -DOUT=${CMAKE_CURRENT_BINARY_DIR}/joystick
       -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/JoystickFlight.cmake)
   set_tests_properties(joystick-flight PROPERTIES SKIP_REGULAR_EXPRESSION "Joystick flight skipped:" TIMEOUT 900)
+  # A flight with the original's mistakes put right, recorded and played (corrections.md).
+  add_test(NAME corrections-replay
+    COMMAND ${CMAKE_COMMAND} -DREBORN=$<TARGET_FILE:reborn-headless> -DDIFF=$<TARGET_FILE:trace-diff>
+      "-DGAME=${REBORN_GAME_DIR}" -DOUT=${CMAKE_CURRENT_BINARY_DIR}/corrections
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/CorrectedReplay.cmake)
+  set_tests_properties(corrections-replay PROPERTIES SKIP_REGULAR_EXPRESSION "Corrected replay skipped:" TIMEOUT 300)
 endif()
 
 if(TARGET reborn-headless)

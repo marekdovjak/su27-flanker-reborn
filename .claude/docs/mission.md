@@ -107,6 +107,7 @@ error 6).
 | `0x15` | 20 | a hit on the map's objects: x, y, z, the damage, the radius (16 bits each), the clock |
 | `0x16` | 20 | a crater: the kind, x, y, z, the heading, the clock |
 | `0x1E` | 11 | the callsign of the player who recorded the track (written into a track recorded from a mission flown) |
+| `0x4352` | 4 | this program's own, not the original's, which walks past it: the corrections of a track's flight, 32 bits (`corrections.md`; `kCorrectionsRecord`) |
 
 A flight group's record (20 bytes): flags (`0x40` by chance), a number (set while it spawns), the side, the type (below
 14 an aircraft type, up to `0x27` a Su-27's flight model with the kind `type + 0x141`), the aircraft minus 1, the task
@@ -209,7 +210,8 @@ part in `sim.md` "A flight in a window". The original records a track only when 
   head's length `0x27` and the head as the flight applies it (its stamp the flight's seed: the original's the system's
   time, this program's `--seed`), the title and the briefing as the original keeps them (to the first 0 byte, at most
   128 and 16,000 characters), then the record `0x1E` (length `0xD`) with the player's callsign (11 bytes, `su27.ini`'s:
-  `data.md` "The settings"; in a network game the one of `app.md` "The callsign"), then every record of the mission in
+  `data.md` "The settings"; in a network game the one of `app.md` "The callsign"), with corrections on their record
+  `0x4352` (`corrections.md`; one that the mission itself carries is left out), then every record of the mission in
   its order as it lies in the file, any type (its length and its bytes; a track's file flown gives its records, not its
   steps), then a length of 0 and the mark `0xD`. An older mission's flight groups are copied at their own size: played
   as `FM15`, each reads its starting waypoint from the 2 bytes after it (the next record's length, or the records' 0),

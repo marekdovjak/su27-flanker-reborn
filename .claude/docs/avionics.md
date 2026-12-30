@@ -104,7 +104,7 @@ route), 2 ВОЗВ (the return home), 3 ПОС (the landing).
   no director.
 - **The route** (МАРШ): the waypoint key (button `0x20` in НАВ) steps to the next waypoint not of kind 1 or 2; the
   waypoint's speed and height wanted; nearer than speed / 35 × speed × 16 the next waypoint (after the last the first,
-  whatever its kind; a landing point goes on to the next mode). The original's key search never ends when every
+  whatever its kind, `corrections.md`; a landing point goes on to the next mode). The original's key search never ends when every
   waypoint is of kind 1 or 2; it cannot happen (МАРШ is entered only with such a waypoint), so this program's search
   stops after one round.
 - **The return** (ВОЗВ): the key steps through the six airfields (the old approach let go, the new one's nearest

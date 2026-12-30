@@ -157,7 +157,11 @@ None.
 | 2026-12-30 | **0.5.0 for Windows and the Mac, and the readme of these two only** (Marek): "v readme spominaj len to co sa tyka tychto 2 platforiem". The iPad, the iPhone, Android and Symbian are not named in the readme; how to build for them stays in `build.md`. The project's page may speak of the iPad, the iPhone and Android (Marek, the same day). The release is made from here by GitHub's own tool `gh` (`build.md` "The release"). |
 | 2026-12-30 | **0.5.1 with the towns' speed, then the menu's video** (Marek): the release on GitHub once that work is in `main`, the push of `main` for it allowed; the video's final render from that version. |
 | 2026-12-30 | **The modern picture over the towns** (Marek, who saw it not quite smooth and buildings and terrain coming in: "podla mna nonsense na takto vykonnom pc"; he flew the result: "ide to brutalne lepsie"): a group of trees is one draw, a full table leaves out the farthest, the whole ground is there at a flight's first picture (PC, Mac). Speed only with reason: "nechcem sprasacit kod kokotinami kvoli 1% narastu vykonu". Decided with it, by measurement: no clock of its own for the pictures (their start wanders by at most 0.3 ms), the loop's sleep of a millisecond stays (no gain without it), no threads for the ground (60 ms in all), no instancing (the joined trees were enough) (`verification.md` "Performance") |
+| 2026-12-30 | **What is next: the original's mistakes put right as options, soft smoke and explosions, the shadows on the ground** (Marek), in this order; everything else in the plan put off (`roadmap-plan.md` "Now"). |
+| 2026-12-30 | **The corrections first measured, then a setting or none** (Marek): a setting in the menu "zavisi ci sa prakticky prejavia tak, ze si ich hrac vsimne". Until he decides they are a switch of the command line, all off, and a track keeps the ones it was flown with (`corrections.md`). |
 
 ## Waiting for Marek
 
+- Whether the original's mistakes put right get a setting in the menu (`corrections.md` "What a player notices"). The
+  measurement speaks against it: only the roll below Mach 0.6 could be felt at all.
 - The repository's link in the video's description, once YouTube allows the channel links that can be clicked.

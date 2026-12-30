@@ -473,3 +473,87 @@ TEST_CASE("track writer: a network game of a player who joined, read back with i
     CHECK_FALSE(step.hasPacket);
     CHECK_FALSE(cursor.next(step));
 }
+
+TEST_CASE("track writer: the corrections' record, only with one on, another flight's left out")
+{
+    olderMission();
+    Mission mission;
+    REQUIRE(mission.open(source.bytes(), MissionStart::Fly) == MissionError::None);
+    const std::array<uint8_t, 11> callsign{'A', 'L', 'P', 'H', 'A'};
+    static std::array<uint8_t, 4096> kept;
+    const auto written = [&](const Mission& from, Corrections corrections)
+    {
+        out.clear();
+        REQUIRE(writeTrackHead(out, from, from.head(), callsign, corrections));
+        out.u8(0);
+        out.u8(kTrackWritten | 1);
+        out.u8(0x23);
+    };
+    written(mission, {});
+    const size_t plain = out.size();
+    written(mission, {0x81});
+    CHECK(out.size() == plain + 8);
+    Mission track;
+    REQUIRE(track.open(out.bytes(), MissionStart::Play) == MissionError::None);
+    CHECK(track.recordCount() == mission.recordCount() + 2);
+    MissionRecordCursor read = track.records();
+    MissionRecord record;
+    REQUIRE(read.next(record));
+    CHECK(record.is(MissionRecordType::Callsign));
+    REQUIRE(read.next(record));
+    CHECK(record.type == kCorrectionsRecord);
+    REQUIRE(record.body.size() == 4);
+    CHECK(record.body[0] == 0x81);
+    CHECK((record.body[1] | record.body[2] | record.body[3]) == 0);
+
+    // That track flown as a mission and recorded: this flight's corrections alone.
+    REQUIRE(out.size() <= kept.size());
+    const size_t length = out.size();
+    for (size_t i = 0; i < length; ++i)
+    {
+        kept[i] = out.at(i);
+    }
+    Mission again;
+    REQUIRE(again.open(std::span<const uint8_t>(kept.data(), length), MissionStart::Play) == MissionError::None);
+    const auto recordsOf = [&](Corrections corrections)
+    {
+        written(again, corrections);
+        Mission one;
+        REQUIRE(one.open(out.bytes(), MissionStart::Play) == MissionError::None);
+        MissionRecordCursor cursor = one.records();
+        MissionRecord r;
+        uint32_t count = 0;
+        while (cursor.next(r))
+        {
+            count += r.type == kCorrectionsRecord ? 1 : 0;
+        }
+        return count;
+    };
+    CHECK(recordsOf({}) == 0);
+    CHECK(recordsOf({2}) == 1);
+}
+
+TEST_CASE("corrections: their names, all and none")
+{
+    Corrections read{0x4};
+    CHECK(readCorrections("none", read));
+    CHECK_FALSE(read.any());
+    CHECK(readCorrections("all", read));
+    CHECK(read == kAllCorrections);
+    CHECK(readCorrections("drop-scatter,nearest-mount", read));
+    CHECK(read.bits == 0x81);
+    for (const std::string_view wrong : {"", "drop-scatter,", ",", "All", "drop scatter"})
+    {
+        CHECK_FALSE(readCorrections(wrong, read));
+        CHECK(read.bits == 0x81);
+    }
+    uint32_t together = 0;
+    for (const CorrectionName& one : kCorrectionNames)
+    {
+        CHECK(readCorrections(one.name, read));
+        CHECK(read.bits == static_cast<uint32_t>(one.correction));
+        CHECK((together & read.bits) == 0);
+        together |= read.bits;
+    }
+    CHECK(together == kAllCorrections.bits);
+}

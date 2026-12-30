@@ -112,8 +112,12 @@ SimObject* AiAircraft::nearestTarget(World& world, int32_t why, int32_t& distanc
     int32_t sideReach = kSideReach;
     if (world.version > data::MissionVersion::FM11 && type.ai.radarKind != 0)
     {
-        // (The mode's range, a distance >> 8, taken as a distance: the original's slip.)
+        // (The mode's range is a distance >> 8: the original takes it as a distance.)
         sideReach = world.game.tables.aiRadarModes[farMode(type.ai.radarKind)].searchRange;
+        if (world.corrections.has(data::Correction::SearchReach))
+        {
+            sideReach = shl(sideReach, 8);
+        }
     }
     const SideContacts* table = world.contacts.peek(side);
     const bool contacts = table != nullptr && table->count != 0;

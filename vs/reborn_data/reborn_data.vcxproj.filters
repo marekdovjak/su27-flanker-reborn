@@ -138,6 +138,12 @@
     <ClCompile Include="..\..\src\data\MissionWriter.cpp">
       <Filter>src\data</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\data\Corrections.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\Corrections.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\data\Debriefing.h">
       <Filter>src\data</Filter>
     </ClInclude>

@@ -192,3 +192,30 @@ TEST_CASE("navigation: the runway lined up")
     navigation.alignRunway(player);
     CHECK(player.autopilot.targetBank == 2000);
 }
+
+TEST_CASE("navigation: after the route's last waypoint the first, corrected the first to fly to")
+{
+    for (const bool corrected : {false, true})
+    {
+        CAPTURE(corrected);
+        World& world = freshWorld();
+        world.corrections = {corrected ? static_cast<uint32_t>(data::Correction::RouteRound) : 0u};
+        PlayerAircraft& player = world.player;
+        std::array<Waypoint, 4> points{};
+        points[0].kind = 1; // the take-off
+        points[1].position = {900000, 0, 0};
+        points[2].position = {900000, 0, 900000};
+        points[3].position = {10, 0, 10}; // passed at once
+        for (Waypoint& point : points)
+        {
+            point.speed = 250;
+        }
+        player.route = points.data();
+        player.waypointCount = 4;
+        player.waypoint = 3;
+        player.pose.position = {0, 0, 0};
+        player.navigation.mode = Navigation::kRoute;
+        player.navigation.step(player, world);
+        CHECK(player.waypoint == (corrected ? 1 : 0));
+    }
+}

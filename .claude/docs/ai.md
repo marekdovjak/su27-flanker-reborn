@@ -138,7 +138,8 @@ channel.
   - **phase 0**, a mount chosen: among the mounts this channel's radar type directs, the first ready one (rounds, no
     target) whose reach (its low bit left out) is beyond the distance `>> 15`, with those of the same reach after it; none:
     the last ready one within twice its reach, with those of the same reach before it. Of these the nearest to the target
-    by its place on the unit (each candidate's place taken off the same vector, one after another: the original's slip).
+    by its place on the unit (each candidate's place taken off the same vector, one after another: the original's slip,
+    `corrections.md`).
     It is given the target; phase 1. None: the slot freed;
   - **phase 1**, it fires ("A mount's fire", guided by the unit): fired, phase 2 for the steps the shot says, the slot
     keeping the missile; else after `0xA0` tries phase 3 with the timer 0;
@@ -270,7 +271,7 @@ Built and **verified** 2026-12-22 (above; the last point: "What verifies the att
   member of its flight has as its target: within 100 km for the tasks intercept and ground alert when its side has
   contacts (70 km without), 25 km for any other task; for one just hit 25 km with contacts, 10 km without. Without
   contacts one more than about 50° off the nose only within 15 km (above `FM11` with a radar: within the mode's search
-  range taken as world units, so hardly ever: the original's slip); a tail gunner looks all round. A side's contacts are
+  range taken as world units, so hardly ever: the original's slip, `corrections.md`); a tail gunner looks all round. A side's contacts are
   read without a check: in the original every side with an AI aircraft has its table.
 - **An answer** (with an attacker): its distance and up to 16 km more (none dead astern, all of it ahead) must be at most
   12 km (14 km handed on, 4 km for a track; 5 km more for the player from `FM15`); a target ordered always.
@@ -341,7 +342,7 @@ aircraft").
 - **Free again** (`0xF`): the top leader sends the wingman (`0xE`) at the nearest enemy aircraft within 10 km when it has
   a missile or is within 4 km of it, above `FM10` first at one no member has as its target (in `FM10` files under an AI
   leader at the leader's own target), else back (`0x9`).
-  The original asks (`FM10`) and changes the leader's stations in place of the wingman's (its slip).
+  The original asks (`FM10`) and changes the leader's stations in place of the wingman's (its slip, `corrections.md`).
 - **An attack order in a formation** (its flight flag `0x10`): the formation broken off for `0x60` steps, then its target
   fought (mode 3, phase 2) or attacked (mode 7, phase 3); without one the route.
 - **The player's part**: every 128 steps it tells each enemy aircraft within 5 km that it is seen (`0x12`; one of the
@@ -375,7 +376,7 @@ radars that drops decoys (Kh-31P).
      the waypoint's (at most 10 km); the aim at that height, the terrain no more followed;
   4. the climb to it; above `FM11` a drop body's aim (but the KAB's) moved by two draws of `0x80`: each `0x40 - draw`
      squared `>> 6` times the skill's shift + 1 times the height `>> 10`, at most `0x2580` — the square is never below
-     0, so the aim only ever moves to +x and +z (the original's slip);
+     0, so the aim only ever moves to +x and +z (the original's slip, `corrections.md`);
   5. the flight to the aim; there, the object within 5 m (`0xA0`) of the aim is the target, the aim at height 0. A drop
      body's: the run-in's length the turn's radius at the wanted speed (`turnFactor x speed >> 14 x speed >> 1`), the
      fall's way (`bombFall`, the weapon chosen as the step began) and 1,250 m; passed over (-2) with the fall's point
