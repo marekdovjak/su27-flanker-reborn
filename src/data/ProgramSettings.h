@@ -164,7 +164,7 @@ struct ProgramSettings
     static constexpr uint32_t kMaxFrameLimit = 1000;
     uint32_t frameLimit = 60;
     // The modern picture's; these and the antialiasing are the highest that hold 144 Hz with room
-    // on a PC (M5 step 11's measurement, .claude/docs/verification.md "Performance").
+    // on a PC (M5 step 11's measurement, .claude/docs/performance.md).
     uint32_t groundDistance = 64; // the ground's reach, times the original's
     uint32_t objectDistance = 8;  // the objects' draw distance, times the kind's
     uint32_t detail = 8;          // the models' level of detail by their size on the screen, times
@@ -253,7 +253,7 @@ struct ProgramSettings
     bool operator==(const ProgramSettings&) const = default;
 };
 
-// The defaults of a tablet and a phone, whose graphics card is weaker (.claude/docs/verification.md "Performance").
+// The defaults of a tablet and a phone, whose graphics card is weaker (.claude/docs/performance.md).
 ProgramSettings weakerDeviceSettings();
 
 // A line that did not read: its number (from 1) and why.

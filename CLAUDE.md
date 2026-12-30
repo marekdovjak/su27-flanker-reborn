@@ -15,8 +15,8 @@ original's look at F12. The player's own game data are required and never in the
 - the Mac, the iPad and the iPhone by touch (M7); the network game at home, with the original too (M10);
 - the start menu, the mission editor, the debriefing's page and the encyclopedia (M9).
 
-In work and next: the modern picture's extras, sharing missions and recordings (by the system's own window, over the home
-network, a file received from the system: built; over the home network tried between an iPad and an iPhone), Android (it flies on Marek's tablet; the player's package is left);
+In work and next: the modern picture's extras. Built, with a try by hand left: sharing missions and recordings (by the
+system's own window, over the home network, a file received from the system), Android (it flies on Marek's tablet);
 Symbian has a player of tracks and missions and is of low priority. Decided in M0: Symbian builds with symbian-platform
 (B), GCC 14.2 (A) as the second build, C++20.
 
@@ -42,6 +42,7 @@ knowledge lives: `.claude/rules/where-to-look.md` (always loaded).
 | Window, input, files, sound output | `src/platform/` | `platform.md` |
 | The executable | `src/app/` | `app.md` |
 | Tests, the reference flights, the gate | `tests/` | `verification.md`, `build.md` |
+| How fast it is, on every device | - | `performance.md` |
 | The comparison of two traces | `tools/trace-diff/` | `trace.md` |
 | The recorded frames and their comparison | `src/data/Frame*`, `tools/frame-diff/` | `frames.md` |
 | The project's page (GitHub Pages) | `docs/` | `website.md` |

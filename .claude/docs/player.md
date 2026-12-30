@@ -406,9 +406,8 @@ driver's; whether each holds for the E7 and the X7 too is not measured.
 
 ### What the E7's and the X7's driver wants
 
-**Measured** on both (2026-12-29; the trials: `.claude/plans/symbian-modern-plan.md` "The speed on the E7 and the X7"); their
-chip is an older one than the 808's, the same in the two. What it does for a picture is the limit there, 21 to 26 ms
-(`verification.md` "Performance"). A flight that is late never waits for its next step.
+**Measured** on both (2026-12-29); their chip is an older one than the 808's, the same in the two. What
+it does for a picture is the limit there, 21 to 26 ms (`performance.md`). A flight that is late never waits for its next step.
 
 - **Little memory**: the chip has 32 MB in all, about 8 of them the system's and the window server's. When it is full, OpenGL
   fails (`GL_OUT_OF_MEMORY`) and the flight ends; near it every picture shown waits some 190 ms. So the ground's corners are
@@ -498,7 +497,7 @@ tracks and `player.txt`, `install`, `run`),
 or started from the menu; the log read with `get`. On the E7 (B's build, `AEROS_S.TRK`, 2026-12-21): 16.0 steps a second from the
 first 5 s on, about 8 pictures a second. On the 808 (B's build, `AIR2.TRK`, 2026-12-21): 16.0 steps a second
 from the first 5 s on, about 14 pictures a second. Since 2026-12-28 both show 32 pictures a second, the most the
-original's pacing gives (`verification.md` "Performance"). A redraw before the flight's first picture (the screen's
+original's pacing gives (`performance.md`). A redraw before the flight's first picture (the screen's
 change event comes first) shows nothing and logs nothing; `player.error=the picture does not fit the screen` means
 a picture that could not be scaled into the window.
 
@@ -529,13 +528,13 @@ a script cannot say is which codes the phones' own keys and a connected keyboard
 (`player.key_down=`, `player.key=`) of a hand on them.
 
 **The sound** (B, 2026-12-29): on the six phones both styles played with no error of the system's stream
-(`verification.md` "Performance"), heard by Marek; the volume keys pressed by a person on the 701 changed the volume in the
+(`performance.md`), heard by Marek; the volume keys pressed by a person on the 701 changed the volume in the
 flight. In EKA2L1 under WSL there is no sound device: the stream opens and takes nothing, so `run-flight.sh` asks only that it
 opened.
 
 **The modern look on the 808** (B, 2026-12-29): on its lit screen the menu with its live background, recordings by day and by
 night, a mission from the runway with the touch controls, the outside view and the head turned to the mirrors by a
-script's keys, each at 31 to 32 pictures a second (`verification.md` "Performance") and looked at in a picture of the
+script's keys, each at 31 to 32 pictures a second (`performance.md`) and looked at in a picture of the
 screen ("A picture of the phone's screen"); locked, twelve flights one after another. Not done there: a flight by a
 person's fingers. Not flown on the E7 and the X7.
 

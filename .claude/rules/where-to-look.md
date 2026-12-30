@@ -10,8 +10,9 @@ This rule has no `paths`, so it is loaded in every session.
     source file. By hand: `git grep -l '<path or folder>' -- .claude/docs`.
   - `## Scope` is where a boundary between two docs is written. A doc is a map, not proof: check it in the code.
 - **What waits for Marek and what he decided**: `.claude/docs/decisions.md`.
-- **Plans**: `.claude/plans/<topic>-plan.md`. The roadmap is `roadmap-plan.md`. A plan holds what is still to do;
-  what was learned goes into the docs, what was done into the commit message.
+- **Plans**: `.claude/plans/roadmap-plan.md`, all that is still to do. A large piece of work has a plan of its own
+  (`.claude/plans/<topic>-plan.md`) only while it is being done: what was learned goes into the docs, what was done into
+  the commit message, what is left into the roadmap, and the plan is deleted.
 - **Facts about the original program**: the shim's documentation (`../su27-flanker-sce-remastered/docs/`), this
   project's docs, and the machine's local notes (`original.md` "Local notes").
 - **Keep the docs true, without being asked:**

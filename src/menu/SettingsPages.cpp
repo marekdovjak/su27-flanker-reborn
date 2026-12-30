@@ -772,7 +772,7 @@ void SettingsPages::classicPicture(ui::Ui& ui)
 
 void SettingsPages::graphics(ui::Ui& ui, const SettingsFacts& facts)
 {
-    // Times the original's. What each costs: verification.md "Performance".
+    // Times the original's. What each costs: performance.md.
     constexpr std::array<uint32_t, 4> kGround{1, 4, 16, 64};
     constexpr std::array<std::string_view, 4> kGroundTexts{"1\u00D7", "4\u00D7", "16\u00D7", "64\u00D7"};
     const bool brief = large_ || over_ || (phone_ && !facts.smallChip);

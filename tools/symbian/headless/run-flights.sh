@@ -2,7 +2,7 @@
 # The reference flights flown by the headless simulation on Symbian, in EKA2L1 or on a phone: the game's files and the
 # flights' scripted controls put into the program's folders on drive E: (architecture.md "Data"), the program run, its
 # traces brought back and compared here with the references (tests/tools/SimFlight.cmake, the steps tests/tracks/
-# names), the slowest step of each flight reported (verification.md "Performance"). The flights: every one of
+# names), the slowest step of each flight reported (performance.md). The flights: every one of
 # tests/tracks/ the references' manifest holds (M3's three, M6a's eleven; the clock's flights, recorded once beside
 # them, are left out) and a few short ones of M6g's survey (tests/tracks/survey/: its whole is the desktop's), a track
 # flown only one step past its gate (its `until`: the trace stays small). Then the flights of pictures (tests/frames/:
@@ -10,7 +10,7 @@
 # the desktop's tests ask, by the same tests/tools/FramesUntil.cmake) and their digests compared with another build's,
 # by default Windows x64 Release's (tools/compare-pictures.sh, verification.md "Determinism across builds"), the
 # world's and the overlay's drawing timed. Then the budget's flights: the New missions' TB_VS_MB tracks (736 units,
-# about 120,000 steps each) played whole without a trace, their steps timed (verification.md "Performance"). Then the
+# about 120,000 steps each) played whole without a trace, their steps timed (performance.md). Then the
 # joystick's flight (tests/joystick/T_FREEF.txt: T_FREEF.MIS by a joystick's script and Ctrl+C) and its trace compared
 # with Windows x64 Release's of joystick-flight, byte for byte (trace-diff: every field at every step). In WSL or on
 # Linux.
