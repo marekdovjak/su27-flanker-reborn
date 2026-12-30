@@ -152,6 +152,7 @@ None.
 | 2026-12-29 | **None of the modern picture's extras on Symbian** (Marek): "na symbiane nech tieto vylepsenia niesu dostupne (kopce, more, ani dalsie buduce vylepsenia)": not drawn there and not on its page GRAPHICS, the later ones neither. |
 | 2026-12-30 | **At most 60 pictures a second by default** (Marek): "default fps nastav vsade (asi okrem symbianu) na 60, nech setrime baterku. bez limitu je zbytocny luxus, kto chce, tak si nastavi": on every platform but Symbian, which has the original's pace; no limit stays a choice, and a file that says `frame-limit = off` keeps it (`app.md` "The pictures' pace"). |
 | 2026-12-30 | **Escape in a flight pauses, with a menu** (Marek): it ended the flight at once, and nobody could know of U: "cakal by som tam nejake pause menu, kde by boli dostupne napr nastavenia hry, ukoncenie hry, resume"; Ctrl+Q ends the flight at once. The small choices made without him (`menu.md` "The pause's menu"): PICTURE, GRAPHICS and SOUND are there, U stays as a short way; the pad's Start and the touch controls' pause button open it too, in place of the game's own pause (Marek: "A na ipade bez klavesnice?"); the touch controls keep their own menu beside it. |
+| 2026-12-30 | **The fewest colours of two classic smooth pictures one lower** (Marek): `smooth-CAS_1` 143 → 142 and `smooth-PINPOINT` 163 → 162, measured on an AMD Radeon RX 6800, the first limits on Intel Iris Xe; the pictures are not changed by any code (`verification.md`). |
 
 ## Waiting for Marek
 
