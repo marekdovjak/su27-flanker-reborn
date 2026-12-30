@@ -867,9 +867,10 @@ bool ModernGround::setRelief(Relief relief, char* log, size_t logSize)
     relief_ = relief;
     if (plain != (relief == Relief::Off)) // the pieces' borders joined or not
     {
+        building_ = nullptr;
         for (Chunk& chunk : chunks_)
         {
-            freeChunk(chunk);
+            chunk.again = chunk.built && chunk.present;
         }
     }
     if (gl_ == nullptr || (plain == (relief == Relief::Off) && tiled == (relief > Relief::Smooth)))
@@ -1237,6 +1238,16 @@ void ModernGround::setLook(Look look)
 
 void ModernGround::freeChunk(Chunk& chunk)
 {
+    freeParts(chunk);
+    if (building_ == &chunk)
+    {
+        building_ = nullptr;
+    }
+    chunk = Chunk{};
+}
+
+void ModernGround::freeParts(Chunk& chunk)
+{
     if (gl_ != nullptr)
     {
         for (size_t i = 0; i < chunk.partCount; ++i)
@@ -1258,11 +1269,9 @@ void ModernGround::freeChunk(Chunk& chunk)
     {
         delete chunk.parts[i].cells;
     }
-    if (building_ == &chunk)
-    {
-        building_ = nullptr;
-    }
-    chunk = Chunk{};
+    chunk.parts = {};
+    chunk.partCount = 0;
+    chunk.contested = nullptr;
 }
 
 ModernGround::Chunk* ModernGround::find(uint16_t z, uint16_t x)
@@ -1313,14 +1322,14 @@ int32_t ModernGround::buildStep()
 {
     if (building_ == nullptr)
     {
-        // The nearest chunk wanted and not made.
-        float best = 0.0f;
+        // The nearest chunk wanted and not made; with all of them made, the nearest to be made anew.
         for (Chunk& chunk : chunks_)
         {
-            if (chunk.used && chunk.wanted && !chunk.built && (building_ == nullptr || chunk.highest < best))
+            if (chunk.used && chunk.wanted && (!chunk.built || chunk.again) &&
+                (building_ == nullptr ||
+                 (chunk.built == building_->built ? chunk.distance < building_->distance : !chunk.built)))
             {
                 building_ = &chunk;
-                best = chunk.highest; // the distance while not built
             }
         }
         if (building_ == nullptr)
@@ -1453,8 +1462,10 @@ void ModernGround::upload(Chunk& chunk)
 {
     const Functions& f = *gl_;
     scene::GroundChunkBuilder& builder = scratch_->builder;
+    freeParts(chunk);
+    chunk.madeUs = chunk.again ? chunk.madeUs : madeUs_; // in place of the one of before: it does not come in again
     chunk.built = true;
-    chunk.madeUs = madeUs_;
+    chunk.again = false;
     chunk.highest = builder.highest();
     ++chunksMade_;
     const scene::GroundCounts& counts = builder.counts();
@@ -1761,15 +1772,12 @@ void ModernGround::prepare(const ModernCamera& camera, const scene::ViewCamera& 
             chunk->lastUse = clock_;
             ++report_.chunksWanted;
             squareChunks_[squares_.index(i, k)] = chunk;
-            if (!chunk->built)
-            {
-                chunk->highest = distance; // the build's order: the nearest first
-            }
+            chunk->distance = distance;
         }
     }
 
-    // A little of the building at each picture (kHeavySteps steps that read a block or upload a chunk, and with a
-    // clock no more steps begun past its budget); all of it before a complete one.
+    // A little of the building at each picture (one step, or as many as setBuildBudget says, that read a block or
+    // upload a chunk, and with a clock no more steps begun past its budget); all of it before a complete one.
     madeUs_ = fades() && !complete ? fadeNowUs_ : 0;
     uint32_t heavy = 0;
     const uint64_t buildStart = timer_ != nullptr ? timer_() : 0;
@@ -1782,7 +1790,7 @@ void ModernGround::prepare(const ModernCamera& camera, const scene::ViewCamera& 
         }
         ++report_.stepsBuilt;
         heavy += work == 2 ? 1 : 0;
-        if (!complete && (heavy >= kHeavySteps || (timer_ != nullptr && timer_() - buildStart >= buildBudgetUs_)))
+        if (!complete && (heavy >= heavySteps_ || (timer_ != nullptr && timer_() - buildStart >= buildBudgetUs_)))
         {
             break;
         }
@@ -1798,7 +1806,7 @@ void ModernGround::prepare(const ModernCamera& camera, const scene::ViewCamera& 
             continue;
         }
         ++report_.chunksKept;
-        if (chunk.wanted && !chunk.built)
+        if (chunk.wanted && (!chunk.built || chunk.again))
         {
             ++report_.chunksPending;
         }

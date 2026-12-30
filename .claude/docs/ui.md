@@ -17,6 +17,8 @@ flight, which have their own shapes and letters (`touch.md`), typed text and the
 - `src/ui/` — the library `ui`: portable, no GL, no window, no game. `src/ui/Ui.h`, `src/ui/Ui.cpp`: the elements and
   the page; `src/ui/Canvas.h`, `src/ui/Canvas.cpp`: what a page draws; `src/ui/Font.h`, `src/ui/Font.cpp`: the
   letters' strokes, widths and lines; `src/ui/TextArea.h`, `src/ui/TextArea.cpp`: the typing and the field of many lines; `src/ui/GlyphAtlas.h`, `src/ui/GlyphAtlas.cpp`: the letters' picture.
+- `src/app/PageInput.h`, `src/app/PageInput.cpp` — the window's events and the gamepad as a page's input, for the menu's
+  window and for the page over a flight (`menu.md` "The graphics in a flight"); `tests/unit/app/PageInputTests.cpp` its tests.
 - `src/render/ui/` — the library `render_ui`: `src/render/ui/UiPainter.h`, `src/render/ui/UiPainter.cpp`.
 - `tests/unit/ui/` — the letters and every element by scripted input; every platform, Symbian too.
 - `tests/gl/UiPainterTests.cpp` — the drawing read back, in GL 3.3 and OpenGL ES 2.0.
@@ -68,6 +70,9 @@ scrolled, where the keys are, the cursor) `Ui` keeps by the element's name; a na
 
 - **A box that scrolls** (`Ui::beginScroll`, `Ui::endScroll`): the page draws between the two, cut at the box; the bar,
   the wheel, a finger and the keys as of a long text.
+- **A box of elements that scrolls** (`Ui::beginElements`, ended by `endScroll`; at most one on a page): the keys go from
+  element to element and the box follows them; an element is pressed only where it is seen. A finger put on one scrolls the
+  page as soon as it goes up or down; a slider is moved by a finger that goes along it, or by a tap.
 - **What is turned** (`Ui::turntable`): a drag gives points across and down, the wheel notches; the page keeps the angles
   and draws the thing. The keys pass it by until Enter takes it in hand; then the arrows turn it, Page Up and Page Down
   go nearer and farther, Enter and Escape let it go. What lies on it is named before it, since the first element

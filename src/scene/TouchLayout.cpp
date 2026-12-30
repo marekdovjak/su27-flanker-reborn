@@ -22,8 +22,9 @@ constexpr double kTabletOverBottom = 20.0;
 constexpr double kPhoneColumn = 366.0;
 constexpr double kPhoneOverBottom = 21.0;
 
-constexpr TouchControl kMenuItems[] = {TouchControl::EndFlight, TouchControl::Picture, TouchControl::Sound,
-                                       TouchControl::Time,      TouchControl::Jammer,  TouchControl::Eject};
+constexpr TouchControl kMenuItems[] = {TouchControl::EndFlight, TouchControl::Picture, TouchControl::Graphics,
+                                       TouchControl::Sound,     TouchControl::Time,    TouchControl::Jammer,
+                                       TouchControl::Eject};
 // The systems' columns, the lowest the nearest to the thumb.
 constexpr TouchControl kSystemsLeft[] = {TouchControl::Autopilot, TouchControl::Radar, TouchControl::Flaps,
                                          TouchControl::Gear};
@@ -31,7 +32,7 @@ constexpr TouchControl kSystemsRight[] = {TouchControl::HideSystems, TouchContro
                                           TouchControl::AirBrake};
 constexpr TouchControl kSystemsPhone[] = {TouchControl::WheelBrakes, TouchControl::Autopilot, TouchControl::Radar,
                                           TouchControl::Eos};
-// The small phone's menu: no other picture there.
+// The small phone's menu: no other picture there, and its graphics are the start menu's alone.
 constexpr TouchControl kMenuPocket[] = {TouchControl::EndFlight, TouchControl::Sound, TouchControl::Time,
                                         TouchControl::Jammer, TouchControl::Eject};
 constexpr TouchControl kSystemsPocket[] = {TouchControl::Flaps, TouchControl::AirBrake, TouchControl::WheelBrakes};
@@ -202,7 +203,7 @@ void TouchLayout::tablet(double wide, double high)
     // The lists that open.
     overHud(128.0, 64.0, 138.0, 74.0);
     const double block = top + 72.0;
-    column(kMenuItems, 6, left, block, 170.0, 46.0, 52.0);
+    column(kMenuItems, 7, left, block, 170.0, 46.0, 52.0);
     constexpr double kViewWide = 130.0;
     column(kViewsLeft, 5, right - 2.0 * kViewWide - 6.0, block, kViewWide, 46.0, 52.0);
     column(kViewsRight, 5, right - kViewWide, block, kViewWide, 46.0, 52.0);
@@ -243,7 +244,7 @@ void TouchLayout::handheld(double wide, double high)
     overHud(104.0, 46.0, 110.0, 52.0);
     const double list = top + 46.0;
     constexpr double kWide = 118.0;
-    column(kMenuItems, 6, left, list, kWide, 34.0, 38.0);
+    column(kMenuItems, 7, left, list, kWide, 34.0, 38.0);
     column(kSystemsPhone, 4, left + kWide + 4.0, list, kWide, 34.0, 38.0);
     column(kViewsLeft, 5, right - 2.0 * kWide - 4.0, list, kWide, 34.0, 38.0);
     column(kViewsRight, 5, right - kWide, list, kWide, 34.0, 38.0);

@@ -31,6 +31,15 @@ struct SettingsFacts
     bool smallChip = false;
 };
 
+// The page GRAPHICS laid over a flight's picture: what that flight is like.
+struct OverFlight
+{
+    bool modern = true;   // the modern picture is shown; a classic one has nothing of these settings
+    bool waits = true;    // the flight stands still meanwhile (not a network game's)
+    bool edgesNow = true; // another smoothness of the edges is drawn at once, else from the next flight on
+    bool kept = true;     // the last change was written into the settings' file
+};
+
 class SettingsPages
 {
 public:
@@ -56,6 +65,16 @@ public:
     // chosen. `folder`: the one in use.
     bool build(ui::Ui& ui, const SettingsFacts& facts, std::string_view folder, bool phone = false);
 
+    // The page GRAPHICS alone in a narrow column at the window's left side, over the picture of a flight: the same
+    // rows, whatever they are, in a box that scrolls where they do not fit. What was pressed beside them.
+    enum class OverAnswer : uint8_t
+    {
+        Nothing,
+        Close,      // its button, Escape, the pad's right button
+        ShowModern, // the modern picture in place of the classic one
+    };
+    OverAnswer buildOverFlight(ui::Ui& ui, const SettingsFacts& facts, const OverFlight& flight, bool phone = false);
+
 private:
     enum class Tab : uint8_t
     {
@@ -73,10 +92,11 @@ private:
     void controls(ui::Ui& ui, const SettingsFacts& facts);
     bool game(ui::Ui& ui, const SettingsFacts& facts, std::string_view folder);
     void defaults(const SettingsFacts& facts);
+    void dropTaken();
     // A row's name and what it is; the place of its control, `wide` at its right end.
     ui::Box row(ui::Ui& ui, std::string_view name, std::string_view note, float wide = 0.0f);
     // The same on the page of the graphics, whose rows are closer, its two switches in one; on a phone two columns,
-    // the control under its name.
+    // the control under its name; over a flight one narrow column of the same.
     ui::Box closeRow(ui::Ui& ui, std::string_view name, std::string_view note, float wide = 0.0f);
     // A setting's number as a choice of a few, named as the setting; another one, the player's own, is said in the
     // note and stays until one is pressed.
@@ -91,8 +111,13 @@ private:
     bool phone_ = false;     // the rows closer
     bool large_ = false;     // larger letters (Ui::largeLetters): fewer words, more room for each
     bool smallChip_ = false; // SettingsFacts::smallChip: fewer rows
-    float y_ = 0.0f;         // the next row's top
-    size_t rows_ = 0;        // the closer ones so far (on a phone without the switches)
+    bool over_ = false;      // the page over a flight is being built
+    bool edgesNow_ = true;   // OverFlight::edgesNow
+    float overTall_ = 0.0f;  // the height of a row there, of the switches' and of all of them, by the build before
+    float overSwitch_ = 0.0f;
+    float overAll_ = 0.0f;
+    float y_ = 0.0f;  // the next row's top
+    size_t rows_ = 0; // the closer ones so far (on a phone without the switches)
     size_t switches_ = 0;
     std::array<char, data::kCallsignSize - 1> callsign_{};
     size_t callsignLength_ = 0;

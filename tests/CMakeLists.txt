@@ -140,7 +140,10 @@ add_executable(reborn_unit_tests
   ${PROJECT_SOURCE_DIR}/src/app/NumpadByAlt.h ${PROJECT_SOURCE_DIR}/src/app/NumpadByAlt.cpp
   ${PROJECT_SOURCE_DIR}/src/app/Seconds.h ${PROJECT_SOURCE_DIR}/src/app/Seconds.cpp
   ${PROJECT_SOURCE_DIR}/src/app/PicturePace.h ${PROJECT_SOURCE_DIR}/src/app/PicturePace.cpp
+  ${PROJECT_SOURCE_DIR}/src/app/LoopClock.h
+  ${PROJECT_SOURCE_DIR}/src/app/PageInput.h ${PROJECT_SOURCE_DIR}/src/app/PageInput.cpp
   unit/app/StartPlanTests.cpp unit/app/NumpadByAltTests.cpp unit/app/SecondsTests.cpp unit/app/PicturePaceTests.cpp
+  unit/app/LoopClockTests.cpp unit/app/PageInputTests.cpp
 )
 target_include_directories(reborn_unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/src)
 # On Windows x64 with MSVC the x86 layer is also checked against the CPU's own instructions.
@@ -1245,6 +1248,54 @@ if(REBORN_BUILD_APP)
         COMMAND ${window_test} -DMODE=press -DMISSION=T_FREEF.MIS -DNAME=app-window-gamepad-later -DFRAMES=260
           "-DARGS=--seed 1234 --display-clock 60 --gamepad-script away@0+20,rt@30=100+40,stick@40=0/60+30,stick@80=-90/0+30,rb@120+10,a@135+3,lt@150=80+20,stick@180=0/-50+20,away@195+10"
           -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/WindowFlight.cmake)
+      # The page of the graphics opened twice in a flight (menu.md "The graphics in a flight"), by U and by a finger in
+      # the touch controls' menu, a key and the throttle held over it; its settings changed, seen in the picture behind
+      # it at once (the relief off again: the picture of before) and written; the trace and the track the same as of the
+      # flight without it. The sea by itself where it is seen beside the page: another at once, off again the same.
+      set(graphics_ways keys touch sea)
+      set(graphics_keys "ctrl@1+4,a@1,a@2,a@3,pageup@5,pageup@7,down@47+4,up@58+3,g@67,leftshift@70+3,f@71,h@80,f2@85,num4@88+2,f1@95,escape@100")
+      set(graphics_flight_keys "--seed 1234 --display-clock 60 --press ${graphics_keys}")
+      set(graphics_open_keys ",u@49,u@86")
+      set(graphics_mission_keys T_FTOFF.MIS)
+      set(graphics_mode_keys record)
+      set(graphics_settings_keys "record=on,hill-relief=off,ground-distance=4")
+      set(graphics_script_keys "expect The flight waits|shot 1280 720 1 mouse @OUT@-off.bmp|tap hill-relief|shot 1280 720 1 mouse @OUT@-fine.bmp|key left|key left|shot 1280 720 1 mouse @OUT@-again.bmp|tap ground-distance|key left|key left|tap antialiasing|key f12|until the modern picture's|shot 1280 720 1 mouse @OUT@-classic.bmp|tap show-modern|pause 50|lacks the modern picture's|shot 1280 720 1 mouse @OUT@-far.bmp|key down|key u|expect GRAPHICS|tap hill-relief|key right|tap close")
+      set(graphics_kept_keys "hill-relief=strong,ground-distance=1,record=on")
+      set(graphics_flight_touch "--seed 1234 --display-clock 60 --touch on --mouse touch@2=throttle/0/-450+6,touch@110=stick/0/88+60,touch@180=gear")
+      set(graphics_open_touch ",touch@60=menu,touch@64=graphics,touch@200=menu,touch@204=graphics")
+      set(graphics_mission_touch T_FTOFF.MIS)
+      set(graphics_mode_touch press)
+      set(graphics_settings_touch "hill-relief=off,ground-distance=4")
+      set(graphics_script_touch "expect The flight waits|shot 2360 1640 2 touch @OUT@-off.bmp|finger ground-distance|finger hill-relief|shot 2360 1640 2 touch @OUT@-fine.bmp|shot 2442 1227 3 touch @OUT@-phone.bmp|key escape|finger hill-relief|key right|finger close")
+      set(graphics_kept_touch "hill-relief=strong,ground-distance=16")
+      set(graphics_flight_sea "--seed 1234 --display-clock 60 --press ctrl@200+4")
+      set(graphics_open_sea ",u@40")
+      set(graphics_mission_sea T_FREEF.MIS)
+      set(graphics_mode_sea press)
+      set(graphics_settings_sea "sea=off")
+      set(graphics_script_sea "expect The flight waits|shot 1280 720 1 mouse @OUT@-off.bmp|tap sea|shot 1280 720 1 mouse @OUT@-waves.bmp|key left|shot 1280 720 1 mouse @OUT@-soft.bmp|key left|shot 1280 720 1 mouse @OUT@-again.bmp|key right|key right|key right|tap close")
+      set(graphics_kept_sea "sea=strong")
+      set(graphics_same_sea "off.bmp again.bmp")
+      set(graphics_other_sea "off.bmp waves.bmp|off.bmp soft.bmp|soft.bmp waves.bmp")
+      set(graphics_beside_sea 430)
+      set(graphics_same_keys "off.bmp again.bmp")
+      set(graphics_same_touch "")
+      set(graphics_other_keys "off.bmp fine.bmp")
+      set(graphics_other_touch "off.bmp fine.bmp")
+      set(graphics_beside_keys 430)
+      set(graphics_beside_touch 840)
+      foreach(way IN LISTS graphics_ways)
+        add_test(NAME app-window-graphics-${way}
+          COMMAND ${window_test} -DMODE=${graphics_mode_${way}} -DMISSION=${graphics_mission_${way}}
+            -DNAME=app-window-graphics-${way} -DFRAMES=300
+            "-DARGS=${graphics_flight_${way}}${graphics_open_${way}}" "-DWITHOUT=${graphics_flight_${way}}"
+            "-DSETTINGS=${graphics_settings_${way}}" "-DGRAPHICS=${graphics_script_${way}}"
+            "-DKEPT=${graphics_kept_${way}}" "-DSAME=${graphics_same_${way}}" "-DOTHER=${graphics_other_${way}}"
+            -DBESIDE=${graphics_beside_${way}}
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/WindowFlight.cmake)
+        set_tests_properties(app-window-graphics-${way} PROPERTIES
+          SKIP_REGULAR_EXPRESSION "Window flight skipped:" TIMEOUT 200 RUN_SERIAL TRUE)
+      endforeach()
       set_tests_properties(app-window-keys app-window-joystick app-window-press app-window-record app-window-capture
         app-window-f12 app-window-report app-window-map app-window-touch
         app-window-gamepad app-window-gamepad-later

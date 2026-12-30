@@ -23,6 +23,9 @@ target_sources(reborn PRIVATE
   ModernPictures.h ModernPictures.cpp
   SmoothPictures.h SmoothPictures.cpp
   WindowFlight.h WindowFlight.cpp
+  LoopClock.h
+  FlightGraphics.h FlightGraphics.cpp
+  PageInput.h PageInput.cpp
   NumpadByAlt.h NumpadByAlt.cpp
   Seconds.h Seconds.cpp
   PicturePace.h PicturePace.cpp

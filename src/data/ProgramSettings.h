@@ -304,6 +304,9 @@ size_t setProgramSettingLine(std::string_view text, const ProgramSettings& setti
 // The same for the game folder (`game = <folder>`, or the comment without a value for an empty one).
 size_t setGameFolderLine(std::string_view text, std::string_view folder, std::span<char> out);
 
+// One setting by its name taken from other settings; nothing for a name that is none.
+void takeProgramSetting(ProgramSettings& settings, const ProgramSettings& from, std::string_view name);
+
 std::string_view rendererSettingName(RendererSetting renderer);
 std::string_view smoothSettingName(SmoothSetting smooth);
 std::string_view swapSettingName(SwapSetting swap);

@@ -1585,6 +1585,23 @@ size_t setProgramSettingLine(std::string_view text, const ProgramSettings& setti
     return result.ok ? result.length : 0;
 }
 
+void takeProgramSetting(ProgramSettings& settings, const ProgramSettings& from, std::string_view name)
+{
+    if (!isProgramSetting(name))
+    {
+        return;
+    }
+    std::array<char, ProgramSettings::kMaxGameFolder + 16> bytes{};
+    Text text{bytes};
+    addSetting(text, from, from, name);
+    std::string_view line(bytes.data(), text.length);
+    if (!line.empty() && line.front() == '#') // the comment of a default
+    {
+        line.remove_prefix(1);
+    }
+    readProgramSettings(line, settings, {});
+}
+
 size_t setGameFolderLine(std::string_view text, std::string_view folder, std::span<char> out)
 {
     ProgramSettings settings;

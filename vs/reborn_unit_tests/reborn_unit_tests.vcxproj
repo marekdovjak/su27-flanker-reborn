@@ -365,10 +365,15 @@
     <ClCompile Include="..\..\src\app\Seconds.cpp" />
     <ClInclude Include="..\..\src\app\PicturePace.h" />
     <ClCompile Include="..\..\src\app\PicturePace.cpp" />
+    <ClInclude Include="..\..\src\app\LoopClock.h" />
+    <ClInclude Include="..\..\src\app\PageInput.h" />
+    <ClCompile Include="..\..\src\app\PageInput.cpp" />
     <ClCompile Include="..\..\tests\unit\app\StartPlanTests.cpp" />
     <ClCompile Include="..\..\tests\unit\app\NumpadByAltTests.cpp" />
     <ClCompile Include="..\..\tests\unit\app\SecondsTests.cpp" />
     <ClCompile Include="..\..\tests\unit\app\PicturePaceTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\app\LoopClockTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\app\PageInputTests.cpp" />
     <ClCompile Include="..\..\tests\unit\core\X86CpuTests.cpp">
       <ExcludedFromBuild Condition="'$(Platform)'=='Win32'">true</ExcludedFromBuild>
     </ClCompile>

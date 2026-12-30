@@ -14,6 +14,7 @@
 #include "app/LiveBackground.h"
 #include "app/MenuScript.h"
 #include "app/MissionFolders.h"
+#include "app/PageInput.h"
 #include "app/ReceivedFiles.h"
 #include "app/Settings.h"
 #include "app/Start.h"
@@ -39,7 +40,6 @@ namespace reborn::app
 
 namespace
 {
-using ui::Direction;
 using ui::Input;
 
 constexpr const char* kTitle = "Su-27 Flanker Reborn " REBORN_VERSION;
@@ -47,18 +47,6 @@ constexpr size_t kMostFiles = 4096;
 constexpr size_t kMostShapes = 49152;  // the editor's map of a full mission takes the most
 constexpr uint64_t kReadAtOnce = 6000; // us of files read between two pictures
 constexpr uint64_t kDrawnAgain = 500;  // ms: a picture the system lost is there again by then
-
-// The keys' places (scan codes, set 1).
-constexpr uint16_t kScanBackspace = 0x0E;
-constexpr uint16_t kScanTab = 0x0F;
-constexpr uint16_t kScanEnter = 0x1C;
-constexpr uint16_t kScanLeftShift = 0x2A;
-constexpr uint16_t kScanRightShift = 0x36;
-constexpr uint16_t kScanSpace = 0x39;
-constexpr uint16_t kScanNumpadEnter = platform::kScanCodeExtended | 0x1C;
-constexpr uint16_t kScanUp = platform::kScanCodeExtended | 0x48;
-constexpr uint16_t kScanDown = platform::kScanCodeExtended | 0x50;
-constexpr uint16_t kScanDelete = platform::kScanCodeExtended | 0x53;
 
 void log(const std::string& text)
 {
@@ -75,31 +63,6 @@ menu::MenuFacts menuFacts(bool touch)
     facts.settings = {desktop, touch, desktop, desktop};
     return facts;
 }
-
-// A direction held on the gamepad goes on, first after a while, then faster.
-class PadRepeat
-{
-public:
-    bool due(int held, uint64_t now)
-    {
-        if (held != held_)
-        {
-            held_ = held;
-            next_ = now + 420;
-            return held != 0;
-        }
-        if (held == 0 || now < next_)
-        {
-            return false;
-        }
-        next_ = now + 110;
-        return true;
-    }
-
-private:
-    int held_ = 0;
-    uint64_t next_ = 0;
-};
 
 class MenuProgram
 {
@@ -300,6 +263,8 @@ private:
         }
         news.notes = &flown_->notes;
         const int ended = runWindowFlight(flight, &display_, &news);
+        menu_->settings().setSettings(loadFileSettings(options_)); // changed in the flight, maybe
+        live_.setSettings(loadSettings(options_));
         if (ended != 0)
         {
             const std::string reason = platform::lastLogLine();
@@ -1006,15 +971,6 @@ private:
         input.kind = kind;
         feed(input);
     }
-    void go(Direction direction, bool shift = false)
-    {
-        Input input;
-        input.kind = Input::Kind::Go;
-        input.direction = direction;
-        input.shift = shift;
-        feed(input);
-    }
-
     Shown loop(Display& display, render::ui::UiPainter& painter, bool gamepad, menu::MenuAction& action)
     {
         platform::Window& window = display.window;
@@ -1024,7 +980,8 @@ private:
         int32_t width = 0;
         int32_t height = 0;
         platform::GamepadState padBefore;
-        platform::gamepadState(padBefore); // a button still held from the flight presses nothing
+        platform::gamepadState(padBefore);
+        page_.startGamepad(padBefore); // a button still held from the flight presses nothing
         for (;;)
         {
             int32_t nowWidth = 0;
@@ -1045,7 +1002,7 @@ private:
             }
             if (gamepad)
             {
-                readGamepad(padBefore);
+                readGamepad();
             }
             dirty_ = readFiles() || dirty_;
             dirty_ = finder_.look(!editing_ && menu_->page() == menu::MenuPage::Network, options_, menu_->hostAddress(),
@@ -1272,15 +1229,6 @@ private:
             }
             feed(input);
         };
-        const auto pointer = [](Input::Kind kind, const platform::Event& event, bool finger)
-        {
-            Input input;
-            input.kind = kind;
-            input.x = event.x;
-            input.y = event.y;
-            input.finger = finger;
-            return input;
-        };
         platform::Event event;
         while (nextEvent(event))
         {
@@ -1295,7 +1243,7 @@ private:
                 const bool taken = editor_->event(event, *ui_, cancel);
                 if (cancel)
                 {
-                    finger_.reset();
+                    page_.forgetFinger();
                     feed(Input::Kind::Cancel);
                 }
                 dirty_ = dirty_ || taken;
@@ -1311,7 +1259,7 @@ private:
                 if (cancel)
                 {
                     move.reset();
-                    finger_.reset();
+                    page_.forgetFinger();
                     feed(Input::Kind::Cancel);
                 }
                 if (taken)
@@ -1324,52 +1272,6 @@ private:
             {
             case platform::EventType::Quit:
                 return false;
-            case platform::EventType::MouseMotion:
-                move = pointer(Input::Kind::Move, event, false);
-                break;
-            case platform::EventType::MouseDown:
-            case platform::EventType::MouseUp:
-                if (event.button == platform::MouseButton::Left)
-                {
-                    send(pointer(event.type == platform::EventType::MouseDown ? Input::Kind::Down : Input::Kind::Up,
-                                 event, false));
-                }
-                break;
-            case platform::EventType::MouseWheel:
-            {
-                Input input = pointer(Input::Kind::Wheel, event, false);
-                input.amount = event.wheel;
-                send(input);
-                break;
-            }
-            case platform::EventType::FingerDown:
-                if (!finger_) // one finger is the pointer; the others are not looked at
-                {
-                    finger_ = event.finger;
-                    send(pointer(Input::Kind::Down, event, true));
-                }
-                break;
-            case platform::EventType::FingerMotion:
-                if (finger_ == event.finger)
-                {
-                    move = pointer(Input::Kind::Move, event, true);
-                }
-                break;
-            case platform::EventType::FingerUp:
-                if (finger_ == event.finger)
-                {
-                    finger_.reset();
-                    send(pointer(Input::Kind::Up, event, true));
-                }
-                break;
-            case platform::EventType::FocusLost:
-            {
-                shift_ = false;
-                Input input;
-                input.kind = Input::Kind::Cancel;
-                send(input);
-                break;
-            }
             case platform::EventType::Text:
             {
                 Input input;
@@ -1393,22 +1295,18 @@ private:
                 send(input);
                 break;
             }
-            case platform::EventType::KeyDown:
-            case platform::EventType::KeyUp:
-                if (event.scanCode == kScanLeftShift || event.scanCode == kScanRightShift)
+            default:
+                if (const std::optional<Input> input = page_.read(event, window.textStarted()))
                 {
-                    shift_ = event.type == platform::EventType::KeyDown;
-                }
-                else if (event.type == platform::EventType::KeyDown)
-                {
-                    if (const std::optional<Input> input =
-                            keyInput(event.key, event.scanCode, event.repeat, window.textStarted()))
+                    if (input->kind == Input::Kind::Move)
+                    {
+                        move = input;
+                    }
+                    else
                     {
                         send(*input);
                     }
                 }
-                break;
-            default:
                 break;
             }
             if (action_.what != menu::MenuAction::What::Nothing)
@@ -1421,72 +1319,6 @@ private:
             feed(*move);
         }
         return true;
-    }
-
-    std::optional<Input> keyInput(platform::Key key, uint16_t scan, bool repeat, bool typing) const
-    {
-        using Kind = Input::Kind;
-        Input input;
-        input.shift = shift_;
-        const auto way = [&input](Direction direction)
-        {
-            input.kind = Kind::Go;
-            input.direction = direction;
-        };
-        switch (key)
-        {
-        case platform::Key::Escape:
-        case platform::Key::Back: // Android's
-            input.kind = repeat ? Kind::None : Kind::Back;
-            break;
-        case platform::Key::Left:
-            way(Direction::Left);
-            break;
-        case platform::Key::Right:
-            way(Direction::Right);
-            break;
-        case platform::Key::PageUp:
-            input.kind = Kind::PageUp;
-            break;
-        case platform::Key::PageDown:
-            input.kind = Kind::PageDown;
-            break;
-        case platform::Key::Home:
-            input.kind = Kind::Home;
-            break;
-        case platform::Key::End:
-            input.kind = Kind::End;
-            break;
-        default:
-            switch (scan)
-            {
-            case kScanUp:
-                way(Direction::Up);
-                break;
-            case kScanDown:
-                way(Direction::Down);
-                break;
-            case kScanTab:
-                input.kind = shift_ ? Kind::Previous : Kind::Next;
-                break;
-            case kScanSpace: // a letter of a field's text
-                input.kind = repeat || typing ? Kind::None : Kind::Press;
-                break;
-            case kScanEnter:
-            case kScanNumpadEnter:
-                input.kind = repeat ? Kind::None : Kind::Press;
-                break;
-            case kScanBackspace:
-                input.kind = Kind::Erase;
-                break;
-            case kScanDelete:
-                input.kind = Kind::Delete;
-                break;
-            default:
-                break;
-            }
-        }
-        return input.kind == Kind::None ? std::nullopt : std::optional<Input>(input);
     }
 
     // The encyclopedia's model by the right stick and the triggers, as fast as the picture goes on.
@@ -1517,46 +1349,15 @@ private:
         }
     }
 
-    void readGamepad(platform::GamepadState& before)
+    void readGamepad()
     {
-        using Pad = platform::GamepadState;
-        Pad pad;
+        platform::GamepadState pad;
         platform::gamepadState(pad);
-        constexpr int16_t kPushed = 20000;
-        const auto way = [&](uint32_t button, bool stick) { return (pad.pressed & button) != 0 || stick; };
-        const int held = way(Pad::kUp, pad.leftY < -kPushed)     ? 1
-                         : way(Pad::kDown, pad.leftY > kPushed)  ? 2
-                         : way(Pad::kLeft, pad.leftX < -kPushed) ? 3
-                         : way(Pad::kRight, pad.leftX > kPushed) ? 4
-                                                                 : 0;
-        if (pad.connected && padRepeat_.due(held, platform::milliseconds()))
-        {
-            constexpr std::array<Direction, 5> kWays{Direction::Up, Direction::Up, Direction::Down, Direction::Left,
-                                                     Direction::Right};
-            go(kWays[static_cast<size_t>(held)]);
-        }
         if (pad.connected && showsEncyclopedia() && menu_->model().kind != 0)
         {
             turnByGamepad(pad);
         }
-        const uint32_t pressed = pad.pressed & ~before.pressed;
-        before = pad;
-        if ((pressed & Pad::kSouth) != 0)
-        {
-            feed(Input::Kind::Press);
-        }
-        if ((pressed & Pad::kEast) != 0)
-        {
-            feed(Input::Kind::Back);
-        }
-        if ((pressed & Pad::kLeftShoulder) != 0)
-        {
-            feed(Input::Kind::PageUp);
-        }
-        if ((pressed & Pad::kRightShoulder) != 0)
-        {
-            feed(Input::Kind::PageDown);
-        }
+        page_.gamepad(pad, platform::milliseconds(), [this](const Input& input) { feed(input); });
     }
 
     // ---- the script
@@ -1652,31 +1453,8 @@ private:
         }
         case What::Key:
         {
-            struct Named
-            {
-                std::string_view name;
-                platform::Key key;
-                uint16_t scan;
-            };
-            using platform::Key;
-            constexpr std::array<Named, 13> kKeys{{{"escape", Key::Escape, 0},
-                                                   {"enter", Key::Unknown, kScanEnter},
-                                                   {"space", Key::Unknown, kScanSpace},
-                                                   {"tab", Key::Unknown, kScanTab},
-                                                   {"backspace", Key::Unknown, kScanBackspace},
-                                                   {"up", Key::Unknown, kScanUp},
-                                                   {"down", Key::Unknown, kScanDown},
-                                                   {"left", Key::Left, 0},
-                                                   {"right", Key::Right, 0},
-                                                   {"home", Key::Home, 0},
-                                                   {"end", Key::End, 0},
-                                                   {"pageup", Key::PageUp, 0},
-                                                   {"pagedown", Key::PageDown, 0}}};
-            std::optional<Input> input;
-            for (const Named& named : kKeys)
-            {
-                input = named.name == line.text ? keyInput(named.key, named.scan, false, false) : input;
-            }
+            const std::optional<PageInput::Place> place = PageInput::placeNamed(line.text);
+            const std::optional<Input> input = place ? page_.key(place->key, place->scan, false, false) : std::nullopt;
             if (!input)
             {
                 return failed("no key named " + line.text);
@@ -1832,9 +1610,7 @@ private:
 
     menu::MenuAction action_;
     bool dirty_ = true;
-    bool shift_ = false;
-    std::optional<uint64_t> finger_;
-    PadRepeat padRepeat_;
+    PageInput page_;
     uint64_t padTurned_ = 0; // the ms the gamepad's stick was read for the model last
     ui::Box fieldPlace_;
     float fieldCaret_ = 0.0f;

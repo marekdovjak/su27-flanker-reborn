@@ -77,6 +77,13 @@ public:
     // A key of the keyboard: true when it moves an axis of the pad's own virtual joystick and the game gets none of it.
     bool key(uint16_t place, bool pressed, bool ctrl);
     void windowLeft();
+    // The pad is a page's over the picture: to the flight it lies there untouched. A button still held when it comes
+    // back does nothing until it is let go.
+    void setAside(bool aside)
+    {
+        held_ = aside_ && !aside ? ~0u : held_;
+        aside_ = aside;
+    }
 
     // At every refresh: the pad as it is before that picture, what the flight shows, the time that went by; whether a
     // real joystick is there beside it.
@@ -106,6 +113,8 @@ private:
     bool over_ = false;
     bool connected_ = false;
     bool scripted_ = false;
+    bool aside_ = false;
+    uint32_t held_ = 0; // the buttons held since it was a page's
     std::vector<GamepadEntry> script_;
     scene::GamepadControls controls_;
     scene::GamepadByKeys byKeys_;

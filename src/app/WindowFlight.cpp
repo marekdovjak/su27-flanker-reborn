@@ -7,11 +7,13 @@
 #include "app/Flight.h"
 #include "app/FlightAudio.h"
 #include "app/FlightGamepad.h"
+#include "app/FlightGraphics.h"
 #include "app/FlightNotice.h"
 #include "app/FlightPictures.h"
 #include "app/FlightTouch.h"
 #include "app/FlightVideo.h"
 #include "app/FrameTimesFile.h"
+#include "app/LoopClock.h"
 #include "app/ModernPictures.h"
 #include "app/NetGame.h"
 #include "app/NumpadByAlt.h"
@@ -20,7 +22,6 @@
 #include "app/Seconds.h"
 #include "app/Settings.h"
 #include "app/VirtualJoystick.h"
-#include "core/Random.h"
 #include "data/MissionSummary.h"
 #include "data/TraceKeys.h"
 #include "platform/Platform.h"
@@ -37,6 +38,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace reborn::app
@@ -45,6 +47,7 @@ namespace reborn::app
 namespace
 {
 constexpr int kExitFailed = 1;
+constexpr uint16_t kScanEscape = 0x01;
 constexpr uint16_t kScanF12 = 0x58; // F12's place (set 1): the program's key, never the game's
 // The report key's place: PrtScn (extended 0x37); Shift+F12 the same where Windows takes PrtScn. Never the game's.
 constexpr uint16_t kScanPrintScreen = platform::kScanCodeExtended | 0x37;
@@ -63,8 +66,10 @@ constexpr uint8_t kPressAltCode = 0x7F;
 constexpr uint16_t kScanLeftAlt = 0x38;
 // How long --press holds a key given in seconds without its own time.
 constexpr int64_t kPressHeldMs = 30;
-// The loop's clock at the start with --display-clock: always the same, so that the frames fall on the same refreshes.
-constexpr uint64_t kDisplayClockStartUs = 1000000;
+// The ground made anew for another relief of the hills while the flight waits at the page of the graphics: this much of
+// a picture's time and so many of its larger steps (app.md "The graphics in a flight").
+constexpr uint64_t kGroundWaitingUs = 6000;
+constexpr uint32_t kGroundWaitingSteps = 64;
 
 // The picture's modes F12 cycles, in its order.
 enum class Mode : uint8_t
@@ -500,7 +505,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
     {
         return kExitFailed;
     }
-    const data::ProgramSettings settings = loadSettings(options);
+    data::ProgramSettings settings = loadSettings(options); // the page of the graphics changes them in the flight
     // The flight written as a track (app.md "The settings"): --record's file, else with the settings' record a
     // mission's into the user's folder's tracks (one the host sent has no file's name).
     std::string trackPath = options.record;
@@ -670,6 +675,14 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
             setup.joystickUse = sim::JoystickUse::On;
         }
     }
+    // The page of the graphics over the picture (app.md "The graphics in a flight"): the flight waits while it is open,
+    // but not the players of a network game, nor a run of so many frames without a script that closes it.
+    const bool waitsForPage = !network && (options.frames < 0 || !options.graphicsScript.empty());
+    FlightGraphics graphics(options, touch.on(), waitsForPage);
+    if (!graphics.readScript())
+    {
+        return kExitFailed;
+    }
     const std::string flightName = baseName(files.path);
     FlightPictures pictures("", files.writer, flightName, files.files, files.host);
     Mode mode = settings.renderer == data::RendererSetting::Classic         ? Mode::Classic
@@ -750,6 +763,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
         GpuTimer& gpuTimer;
         FlightTouch& touch;
         FlightNotice& notice;
+        FlightGraphics& graphics;
         bool there = true;
 
         void giveBack()
@@ -762,6 +776,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
             gpuTimer.destroy();
             touch.destroyPainter();
             notice.destroyPainter();
+            graphics.dropGl();
             modern.destroy();
             if (keepsWindow)
             {
@@ -776,7 +791,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
         {
             giveBack();
         }
-    } made{display, shared != nullptr, modern, gpuTimer, touch, notice};
+    } made{display, shared != nullptr, modern, gpuTimer, touch, notice, graphics};
     const uint32_t displayClock = options.displayClock;
     // The renderers in the window's context, from what the flight holds; false logged.
     const auto makePictures = [&]()
@@ -788,7 +803,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
             return false;
         }
         if (!display.makeSmooth() || (touch.on() && !touch.makePainter(display.gl)) ||
-            (notice.on() && !notice.makePainter(display.gl)))
+            (notice.on() && !notice.makePainter(display.gl)) || !graphics.makeGl(display.gl))
         {
             return false;
         }
@@ -934,20 +949,15 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
     bool failed = false;
     bool windowLeft = false;
     std::array<uint8_t, 2> codes{};
-    const uint64_t startUs = displayClock != 0 ? kDisplayClockStartUs : platform::microseconds();
+    // The loop's clock (app/LoopClock.h): it stands while the flight waits for the page of the graphics.
+    LoopClock loopClock(&platform::microseconds, displayClock, options.irregularRefreshes);
+    const uint64_t startUs = loopClock.startUs();
     uint64_t latestFrameUs = startUs; // the loop's clock when the latest frame ran
     // The loop's clock at the moment the latest frame stands for: when it was due (the pacing's), so the simulation's
     // time of the frame and the loop's clock since that moment give the picture's moment (the smooth motion's).
     uint64_t latestDueUs = startUs;
     const scene::FrameSnapshot* shown = nullptr; // what the modern picture is drawn from (from the first frame)
     uint64_t lastSwapUs = 0;
-    // The loop's clock: the wall clock's, or with --display-clock a refresh of that rate per picture; with
-    // --irregular-refreshes each refresh after a chance interval of a quarter to three of the clock's refreshes.
-    uint64_t displayClockUs = 0; // the display clock's time since the start
-    const bool irregularRefreshes = options.irregularRefreshes >= 0;
-    core::random::SimRandom refreshChance(static_cast<uint32_t>(irregularRefreshes ? options.irregularRefreshes : 0));
-    const auto loopUs = [&]() -> uint64_t
-    { return displayClock != 0 ? startUs + displayClockUs : platform::microseconds(); };
     const auto giveKey = [&](uint16_t place, bool pressed, bool pastAlt = false)
     {
         sim::WindowKeys& window = pastAlt ? pastAltKeys : windowKeys;
@@ -1157,12 +1167,113 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
             ++lookPinches;
         }
     };
+    // The page of the graphics opened and closed. While the flight waits for it the loop's clock stands, so the flight
+    // goes on from the moment it was left at, as if it had never been open.
+    bool graphicsWanted = false;
+    std::vector<uint16_t> pageKeys; // the keys pressed on the page: none of the flight's until they are let go
+    const auto openGraphics = [&]()
+    {
+        if (video.isOpen() || !graphics.open(display.gl))
+        {
+            return;
+        }
+        touch.windowLeft();
+        touches.clear();
+        dragging = false;
+        cameraKeys.clear();
+        numpad.clear();
+        gamepad.setAside(true);
+        if (waitsForPage)
+        {
+            loopClock.stand();
+            clock.pause();
+            sound.pause();
+            modern.setGroundBudget(kGroundWaitingUs, kGroundWaitingSteps);
+        }
+        platform::log("The page of the graphics is open");
+    };
+    const auto closeGraphics = [&]()
+    {
+        graphics.close();
+        gamepad.setAside(false);
+        if (waitsForPage)
+        {
+            loopClock.goOn();
+            modern.setGroundBudget(render::modern::ModernGround::kBuildBudgetUs);
+            if (!windowLeft || !pauseWhenLeft) // left meanwhile: it waits for the window now
+            {
+                clock.resumeAfterPause();
+                sound.resume();
+            }
+        }
+        platform::log("The page of the graphics is closed");
+    };
+    // The keyboard's keys that are the program's or the page's; false: the flight's.
+    const auto takesKey = [&](const platform::Event& e)
+    {
+        const bool down = e.type == platform::EventType::KeyDown;
+        const auto held = std::find(pageKeys.begin(), pageKeys.end(), e.scanCode);
+        if (!down)
+        {
+            const bool pages = held != pageKeys.end();
+            if (pages)
+            {
+                pageKeys.erase(held);
+            }
+            if (graphics.isOpen())
+            {
+                graphics.event(e);
+            }
+            return pages || e.scanCode == FlightGraphics::kScanKey;
+        }
+        if (e.scanCode == FlightGraphics::kScanKey)
+        {
+            if (held == pageKeys.end())
+            {
+                pageKeys.push_back(e.scanCode);
+            }
+            graphicsWanted = graphicsWanted || (!e.repeat && !graphics.isOpen());
+            if (!e.repeat && graphics.isOpen())
+            {
+                closeGraphics();
+            }
+            return true;
+        }
+        if (!graphics.isOpen())
+        {
+            return held != pageKeys.end(); // held since the page: nothing until it is let go
+        }
+        if (held == pageKeys.end() && !e.repeat)
+        {
+            pageKeys.push_back(e.scanCode);
+            graphics.event(e);
+        }
+        else if (held != pageKeys.end())
+        {
+            graphics.event(e);
+        }
+        return true;
+    };
+    // What the page changed: from this picture on. The window's own samples are settled when it opens, so another
+    // number of them is the world's (ModernRenderer::setWorldSamples).
+    const auto takeGraphics = [&]()
+    {
+        const data::ProgramSettings before = settings;
+        if (!graphics.takeChanges(settings))
+        {
+            return;
+        }
+        setModernSettings(modern, pictures, settings, &before);
+        if (settings.antialiasing != before.antialiasing)
+        {
+            modern.setWorldSamples(static_cast<int32_t>(settings.antialiasing));
+        }
+    };
     // The limit of pictures a second (app.md "The pictures' pace"), by the wall clock alone.
     PicturePace pace;
-    const bool limited = settings.frameLimit != 0 && displayClock == 0;
     while (running)
     {
-        if (limited)
+        if (displayClock == 0)
         {
             // Waited before the keys and the clock are read, so that the picture shows the latest of both.
             const bool waits = display.window.swapInterval() != platform::SwapInterval::Off;
@@ -1175,7 +1286,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
             }
         }
         platform::Event event;
-        while (platform::pollEvent(event))
+        while (graphics.scripted(event) || platform::pollEvent(event))
         {
             switch (event.type)
             {
@@ -1192,9 +1303,20 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
             case platform::EventType::FingerDown:
             case platform::EventType::FingerUp:
             case platform::EventType::FingerMotion:
-                pointer(event);
+                if (graphics.isOpen())
+                {
+                    graphics.event(event);
+                }
+                else
+                {
+                    pointer(event);
+                }
                 break;
             case platform::EventType::FocusLost:
+                if (graphics.isOpen())
+                {
+                    graphics.event(event);
+                }
                 dragging = false;
                 touches.clear();
                 touch.windowLeft();
@@ -1206,7 +1328,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
                 break;
             case platform::EventType::FocusGained:
                 windowLeft = false;
-                if (clock.paused)
+                if (clock.paused && !loopClock.stands())
                 {
                     clock.resumeAfterPause();
                     sound.resume();
@@ -1221,7 +1343,11 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
                 }
                 if (event.key == platform::Key::Back)
                 {
-                    if (event.type == platform::EventType::KeyDown && !event.repeat)
+                    if (graphics.isOpen())
+                    {
+                        graphics.event(event);
+                    }
+                    else if (event.type == platform::EventType::KeyDown && !event.repeat)
                     {
                         touch.back();
                     }
@@ -1243,7 +1369,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
                         }
                     }
                 }
-                else if (event.scanCode != 0)
+                else if (event.scanCode != 0 && !takesKey(event))
                 {
                     windowKey(event.scanCode, event.type == platform::EventType::KeyDown, event.repeat);
                 }
@@ -1267,6 +1393,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
             gpuTimer.destroy();
             touch.destroyPainter();
             notice.destroyPainter();
+            graphics.dropGl();
             modern.destroy();
             if (!display.renew(true) || !makePictures())
             {
@@ -1298,7 +1425,73 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
                 break;
             }
         }
-        const uint64_t refreshUs = loopUs();
+        // The page of the graphics: asked for once there is a picture to lie over; what it changed is of this refresh's
+        // picture.
+        if (graphicsWanted && shown != nullptr)
+        {
+            graphicsWanted = false;
+            if (!graphics.isOpen())
+            {
+                openGraphics();
+            }
+        }
+        if (graphics.isOpen())
+        {
+            platform::GamepadState pad;
+            if (platform::gamepadState(pad); pad.connected)
+            {
+                graphics.gamepad(pad);
+            }
+            // A script's `shot`: the ground whole, so that the same settings give the same picture.
+            const auto picture = [&](int32_t width, int32_t height, int32_t depthBits, int32_t stencilBits)
+            {
+                if (mode == Mode::Modern)
+                {
+                    modern.setDepthBits(depthBits);
+                    modern.setStencilBits(stencilBits);
+                    modern.setGroundWhole(true);
+                    modern.draw(*shown, static_cast<int64_t>(loopClock.us() - latestDueUs), width, height);
+                    modern.setGroundWhole(false);
+                    modern.setDepthBits(display.window.depthBits());
+                    modern.setStencilBits(display.window.stencilBits());
+                    return;
+                }
+                // The classic pictures go into what they know as the window's framebuffer.
+                render::gl::GLint bound = 0;
+                display.gl.getIntegerv(render::gl::kFramebufferBinding, &bound);
+                const auto window = std::exchange(display.gl.windowFramebuffer, static_cast<render::gl::GLuint>(bound));
+                if (mode == Mode::Classic || smoothOnFrame)
+                {
+                    display.presenter.draw(width, height, classicFit);
+                }
+                else
+                {
+                    display.smooth.present(width, height, classicFit);
+                }
+                display.gl.windowFramebuffer = window;
+            };
+            menu::OverFlight over;
+            over.modern = mode == Mode::Modern;
+            over.waits = waitsForPage;
+            over.edgesNow = display.gl.features.multisample;
+            takeGraphics(); // before the script's `shot`
+            if (!graphics.refresh(display.window, over, picture))
+            {
+                failed = true;
+                break;
+            }
+            takeGraphics();
+            if (graphics.modernAsked())
+            {
+                switches += mode == Mode::Classic ? 2 : mode == Mode::ClassicSmooth ? 1 : 0;
+            }
+            if (graphics.closeAsked())
+            {
+                closeGraphics();
+            }
+        }
+        const uint64_t refreshUs = loopClock.us();
+        const uint64_t pictureUs = loopClock.pictureUs();
         const uint32_t now = static_cast<uint32_t>(refreshUs / 1000);
         const bool frameDue = !clock.paused && (first || static_cast<int32_t>(now - clock.nextDueMs) >= 0);
         if (frameDue)
@@ -1320,7 +1513,14 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
                 }
                 else
                 {
-                    windowKey(place, pressed, false);
+                    platform::Event given;
+                    given.type = pressed ? platform::EventType::KeyDown : platform::EventType::KeyUp;
+                    given.scanCode = place;
+                    given.key = place == kScanEscape ? platform::Key::Escape : platform::Key::Unknown;
+                    if (!takesKey(given))
+                    {
+                        windowKey(place, pressed, false);
+                    }
                 }
             };
             for (; nextPress < presses.size() && presses[nextPress].step <= static_cast<uint64_t>(frames); ++nextPress)
@@ -1366,6 +1566,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
                 touch.giveKeys(world, [&](uint16_t place, bool pressed) { giveKey(place, pressed, true); });
             }
             switches += touch.pictureSwitches();
+            graphicsWanted = touch.graphicsAsked() || graphicsWanted;
         }
         // --press's report key at its picture's refresh.
         for (; nextReport < pressedReports.size() && pressedReports[nextReport] <= frames; ++nextReport)
@@ -1488,7 +1689,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
                 shown = &notice.shown(world, pictures.snapshot(), pictures.mapFiles());
                 modern.takeFrame(*shown); // whatever is shown: the smooth motion keeps the latest steps
             }
-            clock.present(displayClock != 0 ? now : static_cast<uint32_t>(platform::milliseconds()));
+            clock.present(static_cast<uint32_t>(loopClock.us() / 1000));
             if (options.alignFrames)
             {
                 // The next frame onto the nearest step's moment: each step's state known at its moment (the
@@ -1529,7 +1730,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
             follow.forget();
         }
         modern.setOutsideLook(look.shown(), lag);
-        modern.setPictureTime(refreshUs);
+        modern.setPictureTime(loopClock.pictureUs());
 
         // --video: no picture in the window; the refresh's own, off it, when it is one of those written.
         if (video.isOpen())
@@ -1576,7 +1777,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
             }
             sound.refresh();
             ++refreshes;
-            displayClockUs = refreshes * 1000000u / displayClock;
+            loopClock.refreshed();
             continue;
         }
 
@@ -1645,7 +1846,14 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
         }
         notice.refresh(display.window, world, static_cast<uint32_t>(refreshUs / 1000), touch.on());
         notice.draw(width, height, touch.layout()); // under an open list of the controls
-        touch.draw(width, height);
+        if (graphics.isOpen())
+        {
+            graphics.draw(width, height); // in the touch controls' place
+        }
+        else
+        {
+            touch.draw(width, height);
+        }
         if (gpuMeasured)
         {
             gpuTimer.end();
@@ -1723,7 +1931,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
         {
             data::FrameTimeRecord record;
             record.refresh = refreshes;
-            record.timeUs = static_cast<int64_t>(refreshUs - startUs);
+            record.timeUs = static_cast<int64_t>(pictureUs - startUs);
             record.intervalUs = intervalUs;
             record.swap = displayClock != 0                       ? data::FrameTimesSwap::Clock
                           : swap == platform::SwapInterval::Off   ? data::FrameTimesSwap::Off
@@ -1761,12 +1969,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
         }
         sound.refresh();
         ++refreshes;
-        if (displayClock != 0)
-        {
-            displayClockUs = irregularRefreshes ? displayClockUs + static_cast<uint64_t>(refreshChance.draw(12) + 1) *
-                                                                       1000000u / (4u * displayClock)
-                                                : refreshes * 1000000u / displayClock;
-        }
+        loopClock.refreshed();
         reports.poll(options.hiddenWindow ? nullptr : &display.window);
         if (displayClock == 0 && swapEnd - swapStart < 200 && pace.periodNs() == 0)
         {
@@ -1779,15 +1982,15 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
     if (!capture.empty() && frames > 0 && !failed)
     {
         std::string error;
-        if (touch.on() || notice.on())
+        if (touch.on() || notice.on() || graphics.isOpen())
         {
-            // The window's whole picture with what lies over it (the controls, the notice), drawn once more.
+            // The window's whole picture with what lies over it (the controls, the notice, the page), drawn once more.
             int32_t width = 0;
             int32_t height = 0;
             display.window.pixelSize(width, height);
             if (mode == Mode::Modern)
             {
-                modern.draw(*shown, static_cast<int64_t>(loopUs() - latestDueUs), width, height);
+                modern.draw(*shown, static_cast<int64_t>(loopClock.us() - latestDueUs), width, height);
             }
             else if (mode == Mode::Classic || smoothOnFrame)
             {
@@ -1798,7 +2001,14 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
                 display.smooth.present(width, height, classicFit);
             }
             notice.draw(width, height, touch.layout());
-            touch.draw(width, height);
+            if (graphics.isOpen())
+            {
+                graphics.draw(width, height);
+            }
+            else
+            {
+                touch.draw(width, height);
+            }
             const std::vector<uint8_t> rgba = readWindowPicture(display.gl, width, height);
             if (rgba.empty())
             {
@@ -1814,7 +2024,9 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
             {
                 platform::log(("Wrote " + capture + ": the window's picture of step " +
                                std::to_string(pictures.step()) +
-                               (touch.on() ? " with the touch controls, " : " with the notice, ") +
+                               (graphics.isOpen() ? " with the page of the graphics, "
+                                : touch.on()      ? " with the touch controls, "
+                                                  : " with the notice, ") +
                                std::to_string(width) + " x " + std::to_string(height))
                                   .c_str());
             }
@@ -1880,7 +2092,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
             int32_t height = 0;
             display.window.pixelSize(width, height);
             std::vector<uint8_t> rgba(static_cast<size_t>(width) * static_cast<size_t>(height) * 4);
-            const uint64_t nowUs = loopUs();
+            const uint64_t nowUs = loopClock.us();
             if (width <= 0 || height <= 0 ||
                 !modern.capture(*shown, static_cast<int64_t>(nowUs - latestDueUs), width, height, rgba))
             {
@@ -1914,6 +2126,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
         platform::log(("Wrote " + options.frameTimes + ": " + std::to_string(refreshes) + " refreshes").c_str());
     }
     sound.stop();
+    graphics.close(); // what was changed last is written
     made.giveBack();
 
     if (const std::string over = netGame.close(); news != nullptr)
@@ -1947,6 +2160,10 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
     if (gamepad.on())
     {
         platform::log(gamepad.summary().c_str());
+    }
+    if (const std::string page = graphics.summary(); !page.empty())
+    {
+        platform::log(page.c_str());
     }
     if (mapClicks != 0)
     {

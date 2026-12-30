@@ -7,6 +7,7 @@
 #include "unit/TestStd.h"
 
 #include <initializer_list>
+#include <iterator>
 #include <string_view>
 
 using namespace reborn;
@@ -27,16 +28,28 @@ struct Pages
     bool choose = false;
 
     bool phone = false;
+    const menu::OverFlight* flight = nullptr; // the page over a flight's picture
+    SettingsPages::OverAnswer answer = SettingsPages::OverAnswer::Nothing;
 
-    explicit Pages(const ui::Area& area = {}, bool onPhone = false) : phone(onPhone)
+    explicit Pages(const ui::Area& area = {}, bool onPhone = false, const menu::OverFlight* over = nullptr)
+        : phone(onPhone), flight(over)
     {
         ui.setArea(area, phone ? menu::Menu::kPhone : ui::Box{0, 0, 1000, 680}, {0, 0, 1280, 720});
+        send({});
         send({});
     }
     void send(const ui::Input& input)
     {
         ui.begin(input, 1000);
-        const bool asked = pages.build(ui, facts, "C:/Games/Su-27", phone);
+        bool asked = false;
+        if (flight != nullptr)
+        {
+            answer = pages.buildOverFlight(ui, facts, *flight, phone);
+        }
+        else
+        {
+            asked = pages.build(ui, facts, "C:/Games/Su-27", phone);
+        }
         ui.end();
         choose = asked;
         CHECK(canvas.leftOut() == 0);
@@ -566,5 +579,186 @@ TEST_CASE("settings pages: every control inside its window")
                 }
             }
         }
+    }
+}
+
+namespace
+{
+// Every name of the page GRAPHICS that a setting has.
+constexpr std::string_view kRows[]{"ground-distance", "object-distance", "detail",       "hill-relief", "sea",
+                                   "antialiasing",    "render-scale",    "night-lights", "detail-fade", "frame-limit"};
+} // namespace
+
+TEST_CASE("settings pages: over a flight every row of the graphics, by the keys, each in view when it has them")
+{
+    const menu::OverFlight flight;
+    // A PC's window, a small one, an iPad's, a tablet's, a phone's.
+    for (const ui::Area& area : {ui::Area{1280, 720, 1.0f}, ui::Area{1000, 680, 1.0f}, ui::Area{2360, 1640, 2.0f},
+                                 ui::Area{2560, 1526, 2.475f}, ui::Area{2442, 1227, 3.0f}})
+    {
+        CAPTURE(area.width);
+        const bool phone = area.width == 2442.0f;
+        Pages p(area, phone, &flight);
+        p.facts.touch = area.scale > 1.0f;
+        Pages menu(area, phone);
+        menu.tap("tab-graphics");
+        p.send({});
+        p.send({});
+        ui::Input down;
+        down.kind = Kind::Go;
+        down.direction = ui::Direction::Down;
+        ui::Box close;
+        REQUIRE(p.ui.find("close", close));
+        const float right = close.right();
+        CHECK(right <= p.ui.width() / 2.0f); // the world is seen beside it
+        // Down through the rows; of the two switches side by side the other one by the key to its side.
+        bool both = false;
+        p.ui.focus("ground-distance");
+        size_t seen = 0;
+        for (size_t step = 0; step < 16; ++step)
+        {
+            p.send({});
+            for (const std::string_view name : kRows)
+            {
+                if (p.ui.focused(name))
+                {
+                    CAPTURE(test::String(name));
+                    ui::Box box;
+                    REQUIRE(p.ui.find(name, box));
+                    CHECK(box.y >= close.bottom());
+                    CHECK(box.bottom() <= p.ui.height());
+                    CHECK(box.right() <= right + 1.0f);
+                    CHECK(box.h >= (p.facts.touch ? ui::Ui::kFinger - 2.0f : 32.0f));
+                    ++seen;
+                }
+            }
+            const bool lights = p.ui.focused("night-lights");
+            if (!both && (lights || p.ui.focused("detail-fade")))
+            {
+                ui::Input side;
+                side.kind = Kind::Go;
+                side.direction = lights ? ui::Direction::Right : ui::Direction::Left;
+                p.send(side);
+                CHECK(p.ui.focused(lights ? "detail-fade" : "night-lights"));
+                both = true;
+                continue;
+            }
+            p.send(down);
+        }
+        CHECK(seen >= std::size(kRows));
+        for (const std::string_view name : kRows)
+        {
+            CHECK(p.has(name) == menu.has(name));
+        }
+        CHECK(p.taken().empty());
+    }
+}
+
+TEST_CASE("settings pages: over a flight all of the graphics seen at once, none over another, but on a phone")
+{
+    const menu::OverFlight flight;
+    // A PC's window, two tablets', an iPad's; last a phone's, whose rows scroll.
+    for (const ui::Area& area : {ui::Area{1280, 720, 1.0f}, ui::Area{1280, 800, 1.0f}, ui::Area{1376, 1032, 1.0f},
+                                 ui::Area{2360, 1640, 2.0f}, ui::Area{914, 411, 1.0f}})
+    {
+        CAPTURE(area.width);
+        const bool phone = area.width == 914.0f;
+        Pages p(area, phone, &flight);
+        p.facts.touch = area.height != 720.0f;
+        p.send({});
+        p.send({});
+        ui::Box close;
+        ui::Box defaults;
+        REQUIRE(p.ui.find("close", close));
+        REQUIRE(p.ui.find("defaults", defaults));
+        const float bottom = phone ? p.ui.height() : defaults.y;
+        test::Vector<ui::Box> placed;
+        size_t inView = 0;
+        for (const std::string_view name : kRows)
+        {
+            CAPTURE(test::String(name));
+            ui::Box box;
+            REQUIRE(p.ui.find(name, box));
+            inView += box.y >= close.bottom() && box.bottom() <= bottom ? 1 : 0;
+            for (const ui::Box& other : placed)
+            {
+                CHECK((box.x >= other.right() || other.x >= box.right() || box.y >= other.bottom() ||
+                       other.y >= box.bottom()));
+            }
+            placed.push_back(box);
+        }
+        CHECK((inView == std::size(kRows)) == !phone);
+    }
+}
+
+TEST_CASE("settings pages: over a flight a row changes what it does in the menu, the page is closed by its button and "
+          "by Escape")
+{
+    using Answer = SettingsPages::OverAnswer;
+    menu::OverFlight flight;
+    Pages p({1280, 720, 1.0f}, false, &flight);
+    CHECK(p.tap("ground-distance", 0.1f) == "ground-distance,");
+    CHECK(p.pages.settings().groundDistance == 1);
+    CHECK(p.tap("hill-relief", 0.9f) == "hill-relief,");
+    CHECK(p.pages.settings().hillRelief == data::HillReliefSetting::Strong);
+    CHECK(p.tap("sea", 0.6f) == "sea,");
+    CHECK(p.pages.settings().sea == data::SeaSetting::Waves);
+    p.ui.focus("night-lights");
+    p.send({});
+    const bool lights = p.pages.settings().nightLights;
+    CHECK(p.tap("night-lights") == "night-lights,");
+    CHECK(p.pages.settings().nightLights != lights);
+    p.tap("defaults");
+    CHECK(p.pages.settings().hillRelief == data::ProgramSettings{}.hillRelief);
+    CHECK(p.pages.settings().sea == data::ProgramSettings{}.sea);
+    CHECK(p.pages.settings().nightLights == data::ProgramSettings{}.nightLights);
+
+    CHECK(p.says("The flight waits"));
+    CHECK_FALSE(p.says("from the next flight on"));
+    CHECK_FALSE(p.has("show-modern"));
+    flight.waits = false;
+    flight.edgesNow = false;
+    p.ui.focus("antialiasing");
+    p.send({});
+    CHECK(p.says("The flight goes on"));
+    CHECK(p.says("from the next flight on"));
+    CHECK(p.answer == Answer::Nothing);
+
+    ui::Input back;
+    back.kind = Kind::Back;
+    p.send(back);
+    CHECK(p.answer == Answer::Close);
+    p.send({});
+    CHECK(p.answer == Answer::Nothing);
+    ui::Box close;
+    REQUIRE(p.ui.find("close", close));
+    ui::Input press;
+    p.ui.toPixels(close.x + 5.0f, close.y + 5.0f, press.x, press.y);
+    press.kind = Kind::Down;
+    p.send(press);
+    press.kind = Kind::Up;
+    p.send(press);
+    CHECK(p.answer == Answer::Close);
+}
+
+TEST_CASE("settings pages: over a flight in a classic picture: whose settings they are, and the way to it")
+{
+    menu::OverFlight flight;
+    flight.modern = false;
+    for (const bool phone : {false, true})
+    {
+        CAPTURE(phone);
+        Pages p(phone ? ui::Area{2442, 1227, 3.0f} : ui::Area{1280, 720, 1.0f}, phone, &flight);
+        CHECK(p.says("These settings are the modern picture's"));
+        ui::Box show;
+        REQUIRE(p.ui.find("show-modern", show));
+        ui::Input press;
+        p.ui.toPixels(show.x + 5.0f, show.y + 5.0f, press.x, press.y);
+        press.kind = Kind::Down;
+        p.send(press);
+        press.kind = Kind::Up;
+        p.send(press);
+        CHECK(p.answer == SettingsPages::OverAnswer::ShowModern);
+        CHECK(p.taken().empty());
     }
 }

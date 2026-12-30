@@ -87,7 +87,7 @@ lie in the black bars of 80 pixels beside it. The left bar: the menu, GEAR, GUN,
 the pause, the master modes' button; the left hand over the picture: FIRE, WPN, DECOY, LOCK, TARGET, the rudder; the
 right hand: the stick alone. On the E6 (640 x 480, no bars) the same columns lie over the picture and what is at the bottom
 stays at the bottom. The menu holds the rest in three columns (END FLIGHT, SOUND, TIME, JAMMER, EJECT; FLAPS, AIR
-BRAKE, WHEELS; AUTOPILOT, RADAR, EOS) and not PICTURE, which that player has not.
+BRAKE, WHEELS; AUTOPILOT, RADAR, EOS) and neither PICTURE nor GRAPHICS, which that player has not.
 `TouchLayout::firstInMenu` says from which of the systems on a phone's layout has them in its menu.
 
 ## What the fingers do
@@ -103,7 +103,8 @@ BRAKE, WHEELS; AUTOPILOT, RADAR, EOS) and not PICTURE, which that player has not
 | In the upper half of the cockpit's view, on no button | dragged, the head turns by the numpad's steps, the picture going with the finger; two quick taps bring it forward (numpad 5); with the pilot looking ahead already, a tap on the HUD opens the master modes over it |
 | In an outside view or on the map, on nothing of the controls | the view's own, one finger's drag and two fingers' pinch, close beside the stick too and wherever they slide after (`scene.md` "The outside view by the mouse and touch", "The map and the clock"). Over the map and the clock only the top row is shown |
 
-Android's "back" opens the menu and closes whichever list is open; it never ends the flight. The menu: END FLIGHT, PICTURE (F12's next), SOUND, TIME (faster up to 8 times, then the usual speed), JAMMER, EJECT
+Android's "back" opens the menu and closes whichever list is open; it never ends the flight. The menu: END FLIGHT, PICTURE (F12's next), GRAPHICS (the page of the graphics
+over the picture in the controls' place, `menu.md` "The graphics in a flight"; the menu closes), SOUND, TIME (faster up to 8 times, then the usual speed), JAMMER, EJECT
 (held two seconds; its bar fills). An open list lies on a panel, over whatever controls are under it: a touch between
 its buttons does nothing, one beside it closes it. A button whose switch is on is green. From a faster time the pause gives its key
 twice, since the key first brings the usual speed back.
@@ -154,7 +155,7 @@ moves it by so many layout units (points, in a window large enough) before the n
 after it was put (2 without it). The names: `throttle`, `rudder`, `stick`, `fire`, `gun`, `weapon`, `lock`, `target`,
 `decoys`, `menu`, `modes`, `navigation`, `longrange`, `closecombat`, `ground`, `boresight`, `helmet`, `view`, `pause`,
 `systems`, `gear`, `flaps`, `airbrake`, `wheelbrakes`, `autopilot`, `radar`, `eos`, `hidesystems`, `endflight`,
-`picture`, `sound`, `time`, `jammer`, `eject`, `view-cockpit`, `view-outside`, `view-tower`, `view-ground`,
+`picture`, `graphics`, `sound`, `time`, `jammer`, `eject`, `view-cockpit`, `view-outside`, `view-tower`, `view-ground`,
 `view-weapon`, `view-chase`, `view-chaseweapon`, `view-ships`, `view-map`, `view-clock`, `head` (on the HUD, looking
 ahead). A control not shown then is logged and gets no finger. The flight's end logs the fingers taken and the keys
 given. `--capture` with the controls on writes the window's whole picture with them, in every mode.
@@ -172,4 +173,4 @@ given. `--capture` with the controls on writes the window's whole picture with t
   trace replayed headless on Windows the same at every one of its 909 steps.
 - `app-window-touch`: `T_FTOFF.MIS` taken off by fingers (the throttle past its stop, the stick pulled, the gear, the
   views, the picture's modes), the trace replayed headless the same; `app-window-independence-touch`: the same over
-  `T_FREEF.MIS`.
+  `T_FREEF.MIS`. `app-window-graphics-touch`: GRAPHICS of the menu (`menu.md` "The graphics in a flight").

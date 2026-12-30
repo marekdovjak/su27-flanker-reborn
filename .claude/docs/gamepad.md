@@ -54,6 +54,9 @@ The names are an Xbox pad's; another pad has the same places.
 The gear, the flaps, the brakes, the autopilot, the ejection and the rest have no button: the keyboard's or the touch
 controls'. A track played (`--play`) takes the right stick, Back and Start.
 
+While the page of the graphics is open (`menu.md` "The graphics in a flight") the pad is the page's and to the flight lies
+untouched (`FlightGamepad::setAside`); a button still held at its closing does nothing until it is let go.
+
 **The sticks.** A part about each axis's middle gives nothing, and the whole comes a little before the stick's end. A
 stick's way is a circle, made a square, so a corner gives both axes whole. No curve is laid over them: the
 simulation's joystick already takes the square of the deflection (`sim.md` "The joystick"), which is gentle about the

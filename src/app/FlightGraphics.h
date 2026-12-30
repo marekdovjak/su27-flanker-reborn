@@ -1,0 +1,112 @@
+// The page GRAPHICS over a flight's picture (.claude/docs/menu.md "The graphics in a flight"): the menu's own rows
+// (menu::SettingsPages) used by the window's mouse, fingers, keys and gamepad, each change handed to the flight at once
+// and written into the settings' file when it is let go; drawn over the finished picture of any renderer.
+#pragma once
+
+#include "app/CommandLine.h"
+#include "app/MenuScript.h"
+#include "app/PageInput.h"
+#include "data/ProgramSettings.h"
+#include "menu/SettingsPages.h"
+#include "platform/Platform.h"
+#include "render/gl/Gl.h"
+#include "render/ui/UiPainter.h"
+#include "ui/Canvas.h"
+#include "ui/Ui.h"
+
+#include <cstdint>
+#include <deque>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace reborn::app
+{
+
+class FlightGraphics
+{
+public:
+    // The key that opens and closes it: U, no key of the game's or of the program's.
+    static constexpr uint16_t kScanKey = 0x16;
+
+    // The flight's picture drawn into the framebuffer bound, at a size and a depth of its own (a script's `shot`).
+    using Picture = std::function<void(int32_t width, int32_t height, int32_t depthBits, int32_t stencilBits)>;
+
+    // `touch`: flown by fingers; `waits`: the flight stands still while the page is open.
+    FlightGraphics(const Options& options, bool touch, bool waits);
+    ~FlightGraphics();
+    // --graphics-script's lines; false logged.
+    bool readScript();
+
+    bool isOpen() const
+    {
+        return open_;
+    }
+    // False logged: it cannot be drawn.
+    bool open(const render::gl::Functions& gl);
+    // What was changed and not written yet is.
+    void close();
+    // Everything of GL given back, and made again when it was there (a context that is a new one).
+    void dropGl();
+    bool makeGl(const render::gl::Functions& gl);
+
+    // The script's own events of the window, before the system's.
+    bool scripted(platform::Event& event);
+    // While it is open the window's events are its own.
+    void event(const platform::Event& event);
+    void gamepad(const platform::GamepadState& pad);
+
+    // At every refresh while it is open: the page built for the window as it is, the script's next line. False: the
+    // script failed (logged).
+    bool refresh(const platform::Window& window, const menu::OverFlight& flight, const Picture& picture);
+    // What was pressed since the last call: the page is to be closed; the modern picture is wanted.
+    bool closeAsked();
+    bool modernAsked();
+    // The settings changed since the last call put into the flight's own; whether there were any.
+    bool takeChanges(data::ProgramSettings& settings);
+
+    void draw(int32_t width, int32_t height);
+    // The log's line at the flight's end; empty: it was never opened.
+    std::string summary() const;
+
+private:
+    struct Page; // large: made when it is opened first
+
+    void setArea(const ui::Area& area, bool touch);
+    void feed(const ui::Input& input);
+    void flushMove();
+    void write();
+    bool scriptStep(const Picture& picture);
+    bool shot(const MenuScriptLine& line, const Picture& picture);
+    bool failed(const MenuScriptLine& line, const std::string& why) const;
+
+    const Options& options_;
+    bool touch_;
+    bool open_ = false;
+    bool fresh_ = false; // not built since it was opened
+    menu::OverFlight flight_;
+    bool phone_ = false;
+    bool pageTouch_ = false;
+    ui::Area area_;
+    std::unique_ptr<Page> page_;
+    const render::gl::Functions* gl_ = nullptr;
+    PageInput input_;
+    std::optional<ui::Input> move_; // the last of the moves in a row
+    bool close_ = false;
+    bool modern_ = false;
+    std::vector<std::string_view> changed_; // not taken by the flight yet
+    std::vector<std::string_view> kept_;    // not written yet
+    uint64_t opened_ = 0;
+    uint64_t changes_ = 0;
+
+    std::vector<MenuScriptLine> script_;
+    size_t scriptAt_ = 0;
+    uint64_t pausedTo_ = 0;
+    uint64_t untilFrom_ = 0;
+    std::deque<platform::Event> made_;
+};
+
+} // namespace reborn::app

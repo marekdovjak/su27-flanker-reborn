@@ -1174,3 +1174,23 @@ TEST_CASE("program settings: a line written into a file of version 1 once it is 
     CHECK(readProgramSettings(kept, read, problems) == 0);
     CHECK(read == settings);
 }
+
+TEST_CASE("program settings: one setting taken from others by its name")
+{
+    ProgramSettings from;
+    from.hillRelief = HillReliefSetting::Strong;
+    from.frameLimit = 60;
+    from.nightLights = !from.nightLights;
+    ProgramSettings settings;
+    takeProgramSetting(settings, from, "hill-relief");
+    ProgramSettings wanted;
+    wanted.hillRelief = HillReliefSetting::Strong;
+    CHECK(settings == wanted);
+    takeProgramSetting(settings, from, "frame-limit");
+    takeProgramSetting(settings, from, "night-lights");
+    CHECK(settings == from);
+    takeProgramSetting(settings, {}, "frame-limit"); // back to a default
+    CHECK(settings.frameLimit == ProgramSettings{}.frameLimit);
+    takeProgramSetting(settings, {}, "no-such-setting");
+    CHECK(settings.hillRelief == HillReliefSetting::Strong);
+}

@@ -2057,6 +2057,17 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
   | `fine` | 2.0 / 2.4 | 2.2 / 2.7 |
   | `strong` | 2.0 to 2.3 / 2.7 | 2.1 to 2.2 / 2.6 |
 
+  **Switched in a flight** (`menu.md` "The graphics in a flight"; the same chip and window, no display clock, the pictures
+  about 3 ms apart; `--graphics-script`, `--frame-times`), over the hills with the page open: from off all the regions are
+  made anew within 29 pictures (0.2 s), back to off within 18 (0.1 s); with the ground at 16x within 33 and 20. The
+  first picture of each comes 24 to 40 ms after the one before, the others at most 16 ms, so at 60 Hz one or two pictures
+  are late while the flight waits, then half a second of building. The page closed at once after the change (the budget of
+  a flight): 190 pictures, about 3 s at 60 Hz, none later than 11 ms but the first (33 ms).
+
+  The sea switched the same way (2026-12-30, the display's own pace, a picture each 33 ms in the hidden window): each
+  change makes one picture late, 39 to 70 ms after the one before, the others as before. Not measured on the other chip,
+  a phone or a tablet.
+
   So `smooth` costs about 0.1 ms and the gullies 0.2 to 0.6; the processor's time is the same (0.7 to 1.0 ms at the
   median) and building the ground takes no longer in one picture (at most 4.7 to 5.3 ms with it, 6.5 without) but goes on
   over more of them. A hidden window's times compare the settings, they are not a fullscreen flight's. Not measured: a

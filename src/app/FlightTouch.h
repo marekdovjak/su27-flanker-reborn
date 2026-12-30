@@ -19,6 +19,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace reborn::app
@@ -96,6 +97,11 @@ public:
     void giveKeys(const sim::World& world, const std::function<void(uint16_t, bool)>& give);
     // The picture's button pressed since the last call (F12's).
     uint32_t pictureSwitches();
+    // GRAPHICS pressed in the menu since the last call.
+    bool graphicsAsked()
+    {
+        return std::exchange(graphics_, false);
+    }
 
     void draw(int32_t width, int32_t height);
     // The log's line at the flight's end.
@@ -125,6 +131,7 @@ private:
     std::vector<scene::TouchShape> shapes_;
     std::vector<Moving> script_;
     uint32_t switches_ = 0;
+    bool graphics_ = false;
     uint64_t touches_ = 0;
     uint64_t keysGiven_ = 0;
 };

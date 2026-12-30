@@ -1723,6 +1723,127 @@ TEST_CASE("modern ground: the hills' relief joins two pieces' light, finer looks
     drawn.renderer->setMapFiles(nullptr);
 }
 
+TEST_CASE("modern ground: another relief of the hills in a flight: each piece drawn as it was until it is made anew")
+{
+    reborn::render::gl::Functions* context = glTestContext();
+    REQUIRE(context != nullptr);
+    const reborn::render::gl::Functions& f = *context;
+    ValleyMap map;
+    Drawn drawn;
+    REQUIRE(drawn.make(*context));
+    drawn.renderer->setMapFiles(&map);
+    drawn.renderer->setGroundDistance(64);
+    scene::FrameSnapshot& snapshot = *drawn.snapshot;
+    snapshot.camera = levelCamera(300 * 32);
+    snapshot.camera.pose.position.x = WallMap::kAcross * 32;
+    snapshot.camera.pose.position.z = WallMap::kAhead * 32;
+    REQUIRE(drawn.capture()); // everything made
+    REQUIRE(drawn.renderer->report().ground.chunksPending == 0);
+    const auto made = drawn.renderer->report().ground;
+
+    reborn::render::gl::Target target;
+    REQUIRE(reborn::render::gl::makeTarget(f, target, 320, 240, 0, true));
+    f.bindFramebuffer(reborn::render::gl::kFramebuffer, target.framebuffer);
+    uint32_t pictures = 0;
+    for (const modern::Relief relief : {modern::Relief::Smooth, modern::Relief::Off})
+    {
+        CAPTURE(static_cast<int>(relief));
+        REQUIRE(drawn.renderer->setRelief(relief));
+        drawn.renderer->draw(snapshot, 0, 320, 240);
+        CHECK(drawn.renderer->report().ground.chunksPending > 0);
+        CHECK(drawn.renderer->report().ground.chunksDrawn == made.chunksDrawn);
+        for (pictures = 1; drawn.renderer->report().ground.chunksPending > 0 && pictures < 2000; ++pictures)
+        {
+            drawn.renderer->draw(snapshot, 0, 320, 240);
+            CHECK(drawn.renderer->report().ground.chunksDrawn == made.chunksDrawn);
+        }
+        CHECK(pictures > 1); // a part at each picture
+        CHECK(pictures < 2000);
+        // Then nothing more is made; with a larger budget all of it takes fewer pictures.
+        const uint64_t all = drawn.renderer->report().ground.chunksMade;
+        drawn.renderer->draw(snapshot, 0, 320, 240);
+        CHECK(drawn.renderer->report().ground.chunksMade == all);
+    }
+    drawn.renderer->setGroundBudget(1000000, 1000);
+    REQUIRE(drawn.renderer->setRelief(modern::Relief::Smooth));
+    uint32_t fewer = 1;
+    drawn.renderer->draw(snapshot, 0, 320, 240);
+    for (; drawn.renderer->report().ground.chunksPending > 0 && fewer < 2000; ++fewer)
+    {
+        drawn.renderer->draw(snapshot, 0, 320, 240);
+    }
+    CHECK(fewer <= pictures);
+    f.bindFramebuffer(reborn::render::gl::kFramebuffer, f.windowFramebuffer);
+    reborn::render::gl::deleteTarget(f, target);
+    drawn.renderer->setMapFiles(nullptr);
+}
+
+TEST_CASE(
+    "modern: the world with samples of its own in a window that has none, the window's own when they are the same")
+{
+    namespace gl = reborn::render::gl;
+    reborn::render::gl::Functions* context = glTestContext();
+    REQUIRE(context != nullptr);
+    const gl::Functions& f = *context;
+    ValleyMap map;
+    Drawn drawn;
+    REQUIRE(drawn.make(*context));
+    drawn.renderer->setMapFiles(&map);
+    drawn.renderer->setGroundDistance(64);
+    scene::FrameSnapshot& snapshot = *drawn.snapshot;
+    snapshot.camera = levelCamera(300 * 32);
+    snapshot.camera.pose.position.x = WallMap::kAcross * 32;
+    snapshot.camera.pose.position.z = WallMap::kAhead * 32;
+    REQUIRE(drawn.capture());
+
+    const auto draw = [&](int32_t windowSamples)
+    {
+        gl::Target target;
+        REQUIRE(gl::makeTarget(f, target, 320, 240, windowSamples, true));
+        f.bindFramebuffer(gl::kFramebuffer, target.framebuffer);
+        drawn.renderer->setDepthBits(target.depthBits);
+        drawn.renderer->setStencilBits(target.stencilBits);
+        drawn.renderer->draw(snapshot, 0, 320, 240);
+        gl::resolveTarget(f, target);
+        std::vector<uint8_t> rgba(320 * 240 * 4);
+        f.pixelStorei(gl::kPackAlignment, 4);
+        f.readPixels(0, 0, 320, 240, gl::kRgba, gl::kUnsignedByte, rgba.data());
+        f.bindFramebuffer(gl::kFramebuffer, f.windowFramebuffer);
+        gl::deleteTarget(f, target);
+        return rgba;
+    };
+    const std::vector<uint8_t> plain = draw(0);
+    drawn.renderer->setWorldSamples(0);
+    CHECK(draw(0) == plain);
+    drawn.renderer->setWorldSamples(4);
+    if (!f.features.multisample || f.features.maxSamples < 4)
+    {
+        CHECK(draw(0) == plain);
+        MESSAGE("no multisampled framebuffers here: the world as the window");
+        return;
+    }
+    const std::vector<uint8_t> smooth = draw(0);
+    CHECK(smooth != plain);
+    // As close to a window of four samples as its own picture is, none of it lost.
+    drawn.renderer->setWorldSamples(modern::ModernRenderer::kWindowSamples);
+    const std::vector<uint8_t> window = draw(4);
+    const auto apart = [&window](const std::vector<uint8_t>& other)
+    {
+        size_t bytes = 0;
+        for (size_t i = 0; i < window.size(); ++i)
+        {
+            bytes += std::abs(int{window[i]} - int{other[i]}) > 2 ? 1 : 0;
+        }
+        return bytes;
+    };
+    CHECK(apart(smooth) * 10 < apart(plain));
+    // And a window of four samples with a world of none.
+    drawn.renderer->setWorldSamples(0);
+    const std::vector<uint8_t> rough = draw(4);
+    CHECK(rough != window);
+    drawn.renderer->setMapFiles(nullptr);
+}
+
 namespace
 {
 // One region of the map: water where x is below the middle, land (style 1) on the other side, its middle at
@@ -1835,5 +1956,162 @@ TEST_CASE("modern ground: the sea's look changes the water alone, as far as the 
     drawn.renderer->setLook(modern::Look::Smooth);
     REQUIRE(drawn.capture());
     CHECK(drawn.rgba == before);
+    drawn.renderer->setMapFiles(nullptr);
+}
+
+namespace
+{
+// The context's functions with what a look makes counted, and a driver that refuses every program when told to.
+const reborn::render::gl::Functions* realGl = nullptr;
+uint32_t programsLinked = 0;
+uint32_t texturesFilled = 0;
+bool programsRefused = false;
+
+void REBORN_GL_API countedLinkProgram(reborn::render::gl::GLuint program)
+{
+    ++programsLinked;
+    realGl->linkProgram(program);
+}
+
+void REBORN_GL_API countedTexImage2D(reborn::render::gl::GLenum target, reborn::render::gl::GLint level,
+                                     reborn::render::gl::GLint internalFormat, reborn::render::gl::GLsizei width,
+                                     reborn::render::gl::GLsizei height, reborn::render::gl::GLint border,
+                                     reborn::render::gl::GLenum format, reborn::render::gl::GLenum type,
+                                     const void* pixels)
+{
+    ++texturesFilled;
+    realGl->texImage2D(target, level, internalFormat, width, height, border, format, type, pixels);
+}
+
+void REBORN_GL_API refusingGetProgramiv(reborn::render::gl::GLuint program, reborn::render::gl::GLenum name,
+                                        reborn::render::gl::GLint* value)
+{
+    realGl->getProgramiv(program, name, value);
+    if (programsRefused && name == reborn::render::gl::kLinkStatus)
+    {
+        *value = 0;
+    }
+}
+} // namespace
+
+TEST_CASE("modern ground: another look of the sea in a flight: from the next picture on, whole after any other, "
+          "nothing made for the same again")
+{
+    namespace gl = reborn::render::gl;
+    gl::Functions* context = glTestContext();
+    REQUIRE(context != nullptr);
+    realGl = context;
+    programsRefused = false;
+    gl::Functions f = *context;
+    f.linkProgram = countedLinkProgram;
+    f.texImage2D = countedTexImage2D;
+    f.getProgramiv = refusingGetProgramiv;
+    while (f.getError() != gl::kNoError)
+    {
+    }
+    CoastMap map;
+    Drawn drawn;
+    REQUIRE(drawn.make(f));
+    data::PictureTables tables = bandTables();
+    for (size_t style = 0; style < data::kGroundStyles; ++style)
+    {
+        tables.groundStyles[style].colour = static_cast<uint8_t>(0x30 + style);
+    }
+    drawn.renderer->setTables(tables);
+    scene::FrameSnapshot& snapshot = *drawn.snapshot;
+    snapshot.palette[data::kGameColourBase + 0x30] = data::Rgb{10, 60, 110};
+    snapshot.palette[data::kGameColourBase + 0x31] = data::Rgb{90, 120, 50};
+    drawn.renderer->setMapFiles(&map);
+    drawn.renderer->setGroundDistance(4);
+    snapshot.camera = levelCamera(300 * 32);
+    snapshot.camera.pose.position.x = 0x100000; // over the coast
+    snapshot.camera.pose.position.z = 0x20000;
+    snapshot.timeOfDay.cameraFlags = 0x2;
+    snapshot.timeOfDay.sunDirection = {0, 0x1090, 0x3DD1};
+    snapshot.timeOfDay.sunLight = 0x4000;
+
+    constexpr std::array<modern::Sea, 4> kSeas{modern::Sea::Off, modern::Sea::Soft, modern::Sea::Waves,
+                                               modern::Sea::Strong};
+    std::array<std::vector<uint8_t>, kSeas.size()> whole;
+    for (size_t i = 0; i < kSeas.size(); ++i)
+    {
+        REQUIRE(drawn.renderer->setSea(kSeas[i]));
+        REQUIRE(drawn.capture());
+        whole[i] = drawn.rgba;
+        for (size_t k = 0; k < i; ++k)
+        {
+            CHECK(whole[i] != whole[k]);
+        }
+    }
+
+    // A flight's pictures, into a target as a capture's: its depth passes too, so that every edge falls alike.
+    gl::Target target;
+    REQUIRE(gl::makeTarget(f, target, 640, 480, 0, true));
+    const auto draw = [&]
+    {
+        f.bindFramebuffer(gl::kFramebuffer, target.framebuffer);
+        drawn.renderer->setDepthBits(16);
+        drawn.renderer->setStencilBits(target.stencilBits);
+        drawn.renderer->draw(snapshot, 0, 640, 480);
+        std::vector<uint8_t> rgba(640 * 480 * 4);
+        f.pixelStorei(gl::kPackAlignment, 4);
+        f.readPixels(0, 0, 640, 480, gl::kRgba, gl::kUnsignedByte, rgba.data());
+        f.bindFramebuffer(gl::kFramebuffer, f.windowFramebuffer);
+        return rgba;
+    };
+    // The bottom rows (the first of them): the water and the land before the eye.
+    const auto near = [](const std::vector<uint8_t>& rgba)
+    { return std::vector<uint8_t>(rgba.begin(), rgba.begin() + 640 * 100 * 4); };
+    const uint32_t chunks = drawn.renderer->report().ground.chunksMade;
+    for (size_t from = 0; from < kSeas.size(); ++from)
+    {
+        for (size_t to = 0; to < kSeas.size(); ++to)
+        {
+            CAPTURE(from);
+            CAPTURE(to);
+            REQUIRE(drawn.renderer->setSea(kSeas[from]));
+            draw();
+            REQUIRE(drawn.renderer->setSea(kSeas[to]));
+            CHECK(near(draw()) == near(whole[to])); // the very next picture
+            draw(); // from off: the rest of the map looked at and its water given to the chip, once
+            const uint32_t programs = programsLinked;
+            const uint32_t textures = texturesFilled;
+            REQUIRE(drawn.renderer->setSea(kSeas[to]));
+            CHECK(near(draw()) == near(whole[to]));
+            CHECK(programsLinked == programs);
+            CHECK(texturesFilled == textures);
+            REQUIRE(drawn.capture());
+            CHECK(drawn.rgba == whole[to]); // whatever was before
+        }
+    }
+    CHECK(drawn.renderer->report().ground.chunksMade == chunks); // the land stays as it is
+
+    // From off the far sea comes in when the map's regions have been looked at, one a picture.
+    REQUIRE(drawn.renderer->setSea(modern::Sea::Off));
+    draw();
+    REQUIRE(drawn.renderer->setSea(modern::Sea::Soft));
+    draw();
+    CHECK_FALSE(drawn.renderer->report().ground.farSea);
+    uint32_t pictures = 1;
+    for (; !drawn.renderer->report().ground.farSea && pictures < 600; ++pictures)
+    {
+        draw();
+    }
+    CHECK(pictures < 600);
+
+    // A driver that refuses it: said, and the flight goes on with the sea off; then as if nothing had been.
+    programsRefused = true;
+    char log[512] = {};
+    CHECK_FALSE(drawn.renderer->setSea(modern::Sea::Strong, log, sizeof log));
+    CHECK(std::string(log).find("program") != std::string::npos);
+    CHECK(near(draw()) == near(whole[0]));
+    REQUIRE(drawn.capture());
+    CHECK(drawn.rgba == whole[0]);
+    programsRefused = false;
+    REQUIRE(drawn.renderer->setSea(modern::Sea::Strong));
+    REQUIRE(drawn.capture());
+    CHECK(drawn.rgba == whole[3]);
+    CHECK(f.getError() == gl::kNoError);
+    gl::deleteTarget(f, target);
     drawn.renderer->setMapFiles(nullptr);
 }

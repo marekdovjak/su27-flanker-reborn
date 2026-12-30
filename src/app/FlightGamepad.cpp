@@ -200,6 +200,13 @@ scene::GamepadState FlightGamepad::read(int64_t picture)
         platform::log("The gamepad was taken away");
     }
     connected_ = pad.connected;
+    held_ &= pad.buttons;
+    pad.buttons &= ~held_;
+    if (aside_)
+    {
+        pad = {};
+        pad.connected = connected_;
+    }
     return pad;
 }
 

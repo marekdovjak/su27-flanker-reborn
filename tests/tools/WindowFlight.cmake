@@ -20,8 +20,14 @@
 #               8-bit picture it was given through its palette (reborn_capture_check --frame, CHECK); then compared
 #               with the same flight's picture of that step written headless (--pictures), only reported: the
 #               palette's fade follows the g picture by picture, so a picture depends on the pictures before it
+# With GRAPHICS (the lines of a --graphics-script, "|" between them, @OUT@ the test's files' beginning) the page of the
+# graphics is used in the window's flight (menu.md "The graphics in a flight"; opened by --press u@picture or by a finger,
+# --mouse touch@picture=graphics); the flight then runs once more in the window without it (WITHOUT: its arguments):
+# the trace, and with MODE record the track, the same; the settings KEPT (name=value,...) stand in the user's folder's
+# reborn.ini after it, the pictures SAME (two of the script's shots, "|" between two pairs) are the same from the column
+# BESIDE on, those of OTHER are not (reborn_capture_check --beside, CHECK).
 # The window's own options (--press, --renderer, --display-clock, --irregular-refreshes, --size, --frame-times, --smooth,
-# --frame-pacing, --mouse, --touch, --gamepad, --gamepad-script, --outside-*, --video, --video-*, --classic-size, --fullscreen, --hidden-window) are left out of the headless run; with --mouse
+# --frame-pacing, --mouse, --touch, --gamepad, --gamepad-script, --graphics-script, --outside-*, --video, --video-*, --classic-size, --fullscreen, --hidden-window) are left out of the headless run; with --mouse
 # the window's flight must say it took some of the gestures (the outside view's, the map's clicks). SETTINGS
 # (name=value,...) are written into the user's folder's reborn.ini before the window's run, and a setting that does not
 # read fails the test; NOTE is printed first
@@ -55,7 +61,7 @@ set(skip FALSE)
 foreach(argument IN LISTS arguments)
   if(skip)
     set(skip FALSE)
-  elseif(argument MATCHES "^--(press|renderer|display-clock|irregular-refreshes|size|frame-times|smooth|frame-pacing|mouse|touch|gamepad|gamepad-script|classic-size|outside-.*|video|video-.*)$")
+  elseif(argument MATCHES "^--(press|renderer|display-clock|irregular-refreshes|size|frame-times|smooth|frame-pacing|mouse|touch|gamepad|gamepad-script|graphics-script|classic-size|outside-.*|video|video-.*)$")
     set(skip TRUE)
   elseif(NOT argument MATCHES "^--(fullscreen|hidden-window)$")
     list(APPEND flight_arguments "${argument}")
@@ -122,8 +128,16 @@ if(SETTINGS)
   # The file's version current: its values are taken as they are (an older file's defaults would become comments).
   file(WRITE "${OUT}/${NAME}-user/reborn.ini" "settings-version = 2\n${settings_lines}\n")
 endif()
+set(graphics_arguments "")
+if(GRAPHICS)
+  string(REPLACE "|" "\n" graphics_lines "${GRAPHICS}")
+  string(REPLACE "@OUT@" "${OUT}/${NAME}" graphics_lines "${graphics_lines}")
+  file(WRITE "${OUT}/${NAME}-graphics.txt" "${graphics_lines}\n")
+  set(graphics_arguments --graphics-script "${OUT}/${NAME}-graphics.txt")
+endif()
 execute_process(COMMAND "${REBORN}" --game "${GAME}" --mission "${MISSION}" ${arguments} --frames ${FRAMES}
     --trace "${window_trace}" --user "${OUT}/${NAME}-user" --hidden-window ${capture_arguments} ${times_arguments}
+    ${graphics_arguments}
   RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 60)
 if(NOT result STREQUAL "0")
   if("${output}${errors}" MATCHES "The video cannot be started|No window with OpenGL")
@@ -146,6 +160,59 @@ endif()
 message("The window's flight: ${output}${errors}")
 if(SETTINGS AND "${output}${errors}" MATCHES "the default kept|lines more do not read|The settings cannot be")
   message(FATAL_ERROR "The settings given (${SETTINGS}) were not all read")
+endif()
+if(GRAPHICS)
+  if(NOT "${output}${errors}" MATCHES "The page of the graphics: opened [1-9][0-9]* times, [1-9][0-9]* changes")
+    message(FATAL_ERROR "The page of the graphics was not opened, or nothing was changed on it")
+  endif()
+  file(STRINGS "${OUT}/${NAME}-user/reborn.ini" kept_lines)
+  list(TRANSFORM kept_lines REPLACE " = " "=") # a line of the test's own stays as it was given
+  string(REPLACE "," ";" kept_wanted "${KEPT}")
+  foreach(wanted IN LISTS kept_wanted)
+    if(NOT "${wanted}" IN_LIST kept_lines)
+      message(FATAL_ERROR "reborn.ini has no line '${wanted}': ${kept_lines}")
+    endif()
+  endforeach()
+  foreach(pair IN ITEMS SAME OTHER)
+    string(REPLACE "|" ";" pairs "${${pair}}")
+    foreach(two IN LISTS pairs)
+      separate_arguments(shots UNIX_COMMAND "${two}")
+      list(TRANSFORM shots PREPEND "${OUT}/${NAME}-")
+      execute_process(COMMAND "${CHECK}" --beside ${BESIDE} ${shots}
+        RESULT_VARIABLE result OUTPUT_VARIABLE beside_output ERROR_VARIABLE beside_errors TIMEOUT 60)
+      if((pair STREQUAL "SAME" AND NOT result STREQUAL "0") OR (pair STREQUAL "OTHER" AND NOT result STREQUAL "3"))
+        message(FATAL_ERROR "The pictures ${shots}: compared ${result}, wanted ${pair}: ${beside_output}${beside_errors}")
+      endif()
+    endforeach()
+  endforeach()
+  # The same flight without the page.
+  separate_arguments(without UNIX_COMMAND "${WITHOUT}")
+  set(plain_trace "${OUT}/${NAME}-without.trace")
+  file(REMOVE "${plain_trace}")
+  file(REMOVE_RECURSE "${OUT}/${NAME}-without-user")
+  file(WRITE "${OUT}/${NAME}-without-user/reborn.ini" "settings-version = 2\n${settings_lines}\n")
+  execute_process(COMMAND "${REBORN}" --game "${GAME}" --mission "${MISSION}" ${without} --frames ${FRAMES}
+      --trace "${plain_trace}" --user "${OUT}/${NAME}-without-user" --hidden-window
+    RESULT_VARIABLE result OUTPUT_VARIABLE plain_output ERROR_VARIABLE plain_errors TIMEOUT 60)
+  message("The same without the page: ${plain_output}${plain_errors}")
+  if(NOT result STREQUAL "0")
+    message(FATAL_ERROR "reborn's window flight without the page ended with ${result}")
+  endif()
+  execute_process(COMMAND "${DIFF}" "${window_trace}" "${plain_trace}"
+    RESULT_VARIABLE result OUTPUT_VARIABLE plain_output ERROR_VARIABLE plain_errors TIMEOUT 60)
+  message("With the page and without it: ${plain_output}${plain_errors}")
+  if(NOT result STREQUAL "0")
+    message(FATAL_ERROR "The page of the graphics changed the flight (trace-diff ${result})")
+  endif()
+  if(MODE STREQUAL "record")
+    get_filename_component(mission_name "${MISSION}" NAME_WE)
+    execute_process(COMMAND "${CMAKE_COMMAND}" -E compare_files "${OUT}/${NAME}-user/tracks/${mission_name}-1.TRK"
+        "${OUT}/${NAME}-without-user/tracks/${mission_name}-1.TRK"
+      RESULT_VARIABLE result TIMEOUT 60)
+    if(NOT result STREQUAL "0")
+      message(FATAL_ERROR "The page of the graphics changed the track")
+    endif()
+  endif()
 endif()
 # The mouse's gestures given (--mouse): some taken by the outside view (it was shown, the mouse on in its mode) or
 # clicks by the map.

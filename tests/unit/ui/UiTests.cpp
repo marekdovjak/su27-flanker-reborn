@@ -751,6 +751,80 @@ TEST_CASE("ui: what the page draws in a scrolled box: by the wheel, the keys, no
     CHECK_FALSE(page.ui->find("text", place));
 }
 
+TEST_CASE("ui: elements in a scrolled box: seen ones are pressed, the keys bring one into view, sliders stay")
+{
+    bool pressed[6] = {};
+    float value = 0.5f;
+    bool slid = false;
+    float at = 0.0f;
+    Page page(
+        [&](Ui& ui)
+        {
+            at = ui.beginElements("rows", {100, 100, 300, 120}, 6 * 50.0f, 10.0f);
+            constexpr std::array<std::string_view, 5> kNames{"b0", "b1", "b2", "b3", "b4"};
+            for (size_t i = 0; i < kNames.size(); ++i)
+            {
+                pressed[i] = ui.button(kNames[i], {110, at + 50.0f * static_cast<float>(i), 100, 40}, "B");
+            }
+            slid = ui.slider("slider", {110, at + 250.0f, 200, 40}, value, 0.1f);
+            ui.endScroll();
+            pressed[5] = ui.button("under", {110, 230, 100, 40}, "UNDER");
+        });
+    CHECK(at == 100.0f);
+    page.press(150, 120);
+    CHECK(pressed[0]);
+    // The third is cut at the box's end: a press past it is the button's under it.
+    page.press(150, 240);
+    CHECK_FALSE(pressed[2]);
+    CHECK(pressed[5]);
+
+    // The keys, down through each: the box follows.
+    page.ui->focus("b0");
+    for (const std::string_view name : {"b1", "b2", "b3", "b4", "slider"})
+    {
+        page.go(Direction::Down);
+        CHECK(page.ui->focused(name));
+        page.send({});
+        Box place;
+        REQUIRE(page.ui->find(name, place));
+        CHECK(place.y >= 100.0f);
+        CHECK(place.bottom() <= 220.0f);
+    }
+    CHECK(at == 100.0f - 180.0f);
+    page.go(Direction::Right);
+    CHECK(value == test::Approx(0.6f));
+    page.go(Direction::Left);
+
+    // A finger over the slider: up and down the page moves, the slider does not; along it the slider alone.
+    page.finger = true;
+    Box place;
+    REQUIRE(page.ui->find("slider", place));
+    const float y = place.y + 20.0f;
+    page.point(Kind::Down, 150, y);
+    CHECK(value == test::Approx(0.5f));
+    page.point(Kind::Move, 151, y + 40.0f);
+    page.point(Kind::Move, 151, y + 60.0f);
+    CHECK(value == test::Approx(0.5f));
+    CHECK(at > 100.0f - 180.0f);
+    page.point(Kind::Up, 151, y + 60.0f);
+    CHECK(value == test::Approx(0.5f));
+    page.now += 5000;
+    page.send({});
+    page.ui->focus("slider");
+    page.send({});
+    page.send({});
+    REQUIRE(page.ui->find("slider", place));
+    const float rows = at;
+    page.point(Kind::Down, 150, place.y + 20.0f);
+    page.point(Kind::Move, 250, place.y + 21.0f);
+    CHECK(value > 0.6f);
+    page.point(Kind::Move, 300, place.y + 30.0f);
+    CHECK(value > 0.8f);
+    page.point(Kind::Up, 300, place.y + 30.0f);
+    CHECK(at == rows);
+    CHECK_FALSE(slid);
+}
+
 TEST_CASE("ui: a turntable by the mouse, a finger, the wheel; the keys only when it is in hand")
 {
     Ui::TurnResult all;
