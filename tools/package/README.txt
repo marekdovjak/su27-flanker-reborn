@@ -352,7 +352,9 @@ hat looks round. Ctrl+C centres the stick where it is.
 SETTINGS, CONTROLS has every function with its key and its joystick's button or
 axis:
 - Press a cell, then the key, the button or the hat, or move the axis.
-- TUNE beside an axis: its dead zone, curve, range and reverse.
+- TUNE beside an axis: its dead zone, curve, range and reverse. The original
+  squares the stick and the rudder: finer near the middle. "Squared, as the
+  original does" turned off makes that axis straight.
 - What is taken from another function is said under the table.
 
 
@@ -445,7 +447,10 @@ next flight on.
 @end
   GAME      the folder of your game, your callsign, the recording of flights,
             missions taken from others on your home network, the mission
-            editor's map seen with perspective or flat
+            editor's map seen with perspective or flat, "Fix the original's
+            bugs" (in aiming, missiles, AI and air defence). It is off: the
+            flight is then exactly the original's. A flight recorded with it
+            on plays right in this program only
 
 The rest is in the program's folder.
 @if windows

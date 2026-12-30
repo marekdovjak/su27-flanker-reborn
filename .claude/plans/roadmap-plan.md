@@ -137,6 +137,7 @@ written and closed: M0 to M6 `git show f26c2b3:.claude/plans/roadmap-plan.md`, t
 | R6: 0.4.2, missions and recordings shared and received, the page GRAPHICS | 2026-12-27 | `sharing.md`, `menu.md` |
 | R7: 0.5.0, the controls assigned, the pause's menu, the graphics in a flight, the hills and the sea | 2026-12-30 | `controls.md`, `menu.md`, `render-modern.md` |
 | R8: 0.5.1, the modern picture smooth and whole over the towns | 2026-12-30 | `render-modern.md`, `performance.md` |
+| R9: 0.5.2, the original's bugs fixed by a switch, the stick's square switched off | 2026-12-30 | `corrections.md`, `controls.md` |
 | M7: the Mac, the iPad and the iPhone (`m7-apple-plan.md`) | 2026-12-25 | `platform.md`, `touch.md`, `gamepad.md`, `build.md` |
 | M10: the network game, with the original too (`m10-network-plan.md`) | 2026-12-26 | `network.md` |
 | M9: the start menu, the mission editor, the debriefing, the encyclopedia (`m9-editor-plan.md`) | 2026-12-29 | `menu.md`, `ui.md`, `mission-editor.md`, `editor.md`, `render-map.md`, `encyclopedia.md` |

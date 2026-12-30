@@ -162,6 +162,7 @@ None.
 | 2026-12-30 | **The switch fixes every bug of the simulation whose meaning is known** (Marek), the small ones and those of the missiles and the air defence too; those of the network and of the track's format stay, "aby to bolo kompatibilne so starou hrou". Off by default, with a line under its name that says what it fixes. Measured, the battles stay as hard (`corrections.md`). |
 | 2026-12-30 | **The square of the stick can be switched off** (Marek), an axis at a time, by a switch in TUNE; on, as the original, unless the player chooses otherwise. The page shows what goes into the simulation in the end, the square in it, not what is sent to it. The simulation leaves the square out itself, by a bit with each reading, so that the centre stays right (`controls.md` "The square"). A curve point by point stays not planned. |
 | 2026-12-30 | **Agents may push** (Marek): "pushovat uz mozes"; the ban of 2026-12-17 was in his way. The remotes stay as they are. |
+| 2026-12-30 | **0.5.2 with the switch for the original's bugs and the stick's square** (Marek): the release on GitHub, only the last number of the version raised. |
 
 ## Waiting for Marek
 

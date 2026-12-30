@@ -22,7 +22,7 @@ pictures compared.
 
 ![The aircraft from outside, over the land](docs/pictures/over-the-land.png)
 
-**Status: version 0.5.1, for Windows 11 and macOS.** Choose one of the original's missions in the menu, or make your own
+**Status: version 0.5.2, for Windows 11 and macOS.** Choose one of the original's missions in the menu, or make your own
 on the map, and fly it, alone or with others on your home network, or watch one of the recorded flights: the player's
 aircraft with its cockpit, avionics and weapons, the computer's aircraft, the ground units and ships, the sound, a
 joystick or a gamepad.
@@ -43,6 +43,8 @@ joystick or a gamepad.
 - A program for Windows 11 (64 bits) and for the Mac, with a joystick or a gamepad; no emulator, no patched game.
 - Every function on the key, the joystick's button, hat or axis you choose, with several joysticks at once.
 - The original's own picture one key away (F12), and the same flight in both.
+- The known bugs of the original's simulation fixed by one switch (SETTINGS, GAME), if you want; it is off, and the
+  flight then exactly the original's.
 - One mission flown by several players on a home network, together or against each other; one of them may even fly the
   original game.
 - A mission editor on the game's own terrain seen from above, with every step taken back, and the mission flown at once.
@@ -127,7 +129,7 @@ On a Mac: Command with a digit of the top row is F1 to F10, with `-` and `=` F11
 On any keyboard R and D are the throttle, more and less.
 
 SETTINGS, CONTROLS shows every function and gives it to another key, a joystick's button, hat or axis (several joysticks
-at once; an axis with its dead zone, curve and range).
+at once; an axis with its dead zone, curve and range, squared as in the original or straight).
 
 All the keys, the joystick, the gamepad and the settings:
 [the package's README.txt](tools/package/README.txt).
