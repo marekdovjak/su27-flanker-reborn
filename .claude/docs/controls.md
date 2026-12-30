@@ -99,7 +99,8 @@ is logged with its line and left out. The settings of `reborn.ini` stay as they 
 ## The page
 
 Eight parts on top: the seven groups and the options (`gamepad`, `joystick`, `outside-mouse`). A row: the function, its
-keys, its controls; an axis has a bar with what the flight reads now, and TUNE. A cell whose control is held is lit.
+keys, its controls; an axis has a bar with where it is now as tuned (the throttle's idle
+at the left, full at the right, though the flight reads it the other way round), and TUNE. A cell whose control is held is lit.
 Several devices go by their numbers in the line under the table, one gamepad is "Pad"; what only the pad's own layout
 does is dimmed.
 

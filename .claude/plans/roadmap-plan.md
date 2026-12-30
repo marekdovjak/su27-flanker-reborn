@@ -10,7 +10,7 @@ of its own) when it comes. What was learned goes into `.claude/docs`, never here
   1. Android: the blackout's pictures and the package for a player are built (2026-12-29); on Marek's tablet since
      that evening and measured there; left: step 10 (`android-plan.md`).
   2. The next release, for Windows and the Mac: Android's package stays on Marek's tablet for now (`decisions.md`, 2026-12-29).
-  3. The controls assigned by the player: built 2026-12-30 on `controls/assign`; left: Marek's try and his yes, the Mac
+  3. The controls assigned by the player: built (2026-12-30); left by hand: a real gamepad in the table, the Mac
      (`controls-plan.md`).
   4. The mission editor: several things selected by a box (`m9-editor-plan.md`, step 15).
   5. Android's Visual Studio solution (`android-plan.md`, step 11).

@@ -236,6 +236,20 @@ TEST_CASE("controls page: an axis assigned and tuned")
     CHECK_FALSE(t.table.isOpen());
 }
 
+TEST_CASE("controls page: the bars, the throttle's idle at the left and full at the right")
+{
+    Table t(1);
+    CHECK(t.says("idle\nfull"));
+    t.stick.axes = {-32768, 32767, 32767, 0}; // the lever pulled back
+    t.now();
+    CHECK(t.table.placeOf(data::kAxisRoll) == 0.0f);
+    CHECK(t.table.placeOf(data::kAxisPitch) == 1.0f);
+    CHECK(t.table.placeOf(data::kAxisThrottle) == 0.0f);
+    t.stick.axes[2] = -32768;
+    t.now();
+    CHECK(t.table.placeOf(data::kAxisThrottle) == 1.0f);
+}
+
 TEST_CASE("controls page: a gamepad beside a joystick")
 {
     Table t(2);

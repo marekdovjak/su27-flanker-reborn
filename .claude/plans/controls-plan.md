@@ -1,8 +1,7 @@
 # The controls: every function to a key, a button, a hat, an axis
 
 Asked for by Marek on 2026-12-30, for Windows and the Mac: in SETTINGS, CONTROLS a table with a function's name, its key
-and its joystick's button or axis; several joysticks; the hat; an axis's dead zone, curve, range and reverse. The branch
-`controls/assign`. How it works once built: `controls.md`; the choices: `decisions.md`.
+and its joystick's button or axis; several joysticks; the hat; an axis's dead zone, curve, range and reverse. How it works once built: `controls.md`; the choices: `decisions.md`.
 
 ## Decided
 
@@ -15,8 +14,8 @@ and its joystick's button or axis; several joysticks; the hat; an axis's dead zo
 
 ## Left
 
-Steps 1 to 5 are built (2026-12-30). Left: Marek's try with his T.16000M and his Xbox 360 pad, his yes to the page's
-look, then the Mac by hand and the merge into `main`.
+Steps 1 to 5 are built (2026-12-30). Marek likes the page. Left, by hand: his Xbox 360
+pad in the table and in a flight, and the Mac (its window, its keys, a joystick there).
 
 ## Not planned
 

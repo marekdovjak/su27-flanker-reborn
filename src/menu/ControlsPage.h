@@ -67,6 +67,9 @@ public:
         return open_ != Open::Nothing;
     }
     void buildOpen(ui::Ui& ui);
+    // Where the axis function's bar stands now by the device that has it: 0 its left end (the throttle's idle) to 1 its
+    // right one (full); below 0: none has it.
+    float placeOf(uint8_t function) const;
     void close()
     {
         open_ = Open::Nothing;
@@ -110,8 +113,6 @@ private:
     Words<96> keysOf(uint8_t function) const;
     // The controls that do it; `usual`: only its gamepad's own layout does.
     Words<96> controlsOf(uint8_t function, bool& usual) const;
-    // The axis function's reading by the device that has it, 0..1; below 0: none has.
-    float placeOf(uint8_t function) const;
     // The binding of the function that is tuned; null when it is gone.
     data::DeviceBinding* tuned();
     size_t axisSources(uint8_t function) const;

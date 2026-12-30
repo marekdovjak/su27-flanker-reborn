@@ -529,7 +529,9 @@ float ControlsPage::placeOf(uint8_t function) const
             {
                 const int16_t reading = data::tunedReading(
                     binding.tuning, devices_[i].state.axes[binding.control.number], function == data::kAxisThrottle);
-                return static_cast<float>(reading) / static_cast<float>(0x3FFF);
+                const float place = static_cast<float>(reading) / static_cast<float>(0x3FFF);
+                // The flight reads the throttle's full at the low end; a person looks for it at the right one.
+                return function == data::kAxisThrottle ? 1.0f - place : place;
             }
         }
     }
@@ -652,7 +654,7 @@ void ControlsPage::axisRow(ui::Ui& ui, const Box& box, uint8_t function, float k
     const data::ControlFunction& what = data::controlFunctions()[function];
     const float top = box.y + (box.h - kCell) / 2.0f;
     constexpr std::array<std::array<std::string_view, 2>, data::kAxisFunctions> kEnds{
-        {{"left", "right"}, {"nose down", "nose up"}, {"left", "right"}, {"full", "idle"}}};
+        {{"left", "right"}, {"nose down", "nose up"}, {"left", "right"}, {"idle", "full"}}};
     ui.label(box.x + 4.0f, box.y + box.h / 2.0f + 6.0f, what.name, 17.0f, Weight::Strong, 1.0f, Align::Left,
              key - box.x - 16.0f);
     // Where it is now, as tuned.
