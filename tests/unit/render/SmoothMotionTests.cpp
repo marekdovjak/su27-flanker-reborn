@@ -470,6 +470,71 @@ TEST_CASE("smooth motion: the outside view turned to the mouse's look shown, non
     CHECK_FALSE(f.motion->cameraMade());
 }
 
+TEST_CASE("smooth motion: the outside view turned at every refresh round an object that left the world")
+{
+    // The player's aircraft crashed and its smoke gone: the views still look at the place, the object's number 0 and
+    // the world's list without it (empty at last). The look shown moves on between two frames of the simulation.
+    for (const modern::SmoothWay way :
+         {modern::SmoothWay::Off, modern::SmoothWay::Interpolate, modern::SmoothWay::Predict})
+    {
+        for (const size_t left : {size_t{0}, size_t{1}})
+        {
+            CAPTURE(left);
+            Fixture f;
+            for (scene::FrameSnapshot* s : {f.a, f.b})
+            {
+                atStep(*s, s == f.a ? 100 : 101, 0);
+                s->objects[0] = s->objects[1];
+                s->objectCount = left;
+                s->camera.subject.id = 0;
+                scene::OutsidePlacement& placed = s->camera.outside;
+                placed.placed = true;
+                placed.heading = 0x2000;
+                placed.pitch = 514;
+                placed.distance = 102;
+                placed.baseDistance = 102;
+                placed.nearest = 16;
+                placed.farthest = 96000;
+                placed.floor = -1000000;
+                f.motion->takeFrame(*s);
+            }
+            f.motion->setWay(way);
+            f.motion->setOutsideLook(scene::OutsideLook{});
+            f.motion->refresh(*f.b, 0);
+            // No look: the camera as placed.
+            CHECK(f.motion->camera().pose.position.x == f.b->camera.pose.position.x);
+            CHECK(f.motion->camera().pose.position.y == f.b->camera.pose.position.y);
+            CHECK(f.motion->camera().pose.position.z == f.b->camera.pose.position.z);
+            sm::Vec3d before = f.motion->cameraPose().position;
+            for (int refresh = 1; refresh <= 8; ++refresh)
+            {
+                CAPTURE(refresh);
+                scene::OutsideLook look;
+                look.heading = 1024.0 * refresh; // an eighth of the half turn a refresh
+                f.motion->setOutsideLook(look);
+                f.motion->refresh(*f.b, 5000 * refresh);
+                CHECK(f.motion->cameraMade());
+                const sm::Vec3d now = f.motion->cameraPose().position;
+                CHECK(closeTo(sm::length(now - before), 39.0, 1.0));
+                CHECK(closeTo(sm::length(now - sm::Vec3d{0.0, 5000.0, 0.0}), 102.0, 1.0));
+                before = now;
+            }
+            // Half a turn round: on the other side of the place, looking back at it.
+            CHECK(closeTo(before.x, 100.0, 1.0));
+            CHECK(closeTo(before.y, 5020.0, 1.0));
+            CHECK(f.motion->cameraPose().axes[2].x < -0.95);
+            // Twice as near by the wheel, and the numpad's steps followed.
+            scene::OutsideLook look;
+            look.zoom = 0.5;
+            scene::OutsideLag lag;
+            lag.heading = 8192.0;
+            f.motion->setOutsideLook(look, lag);
+            f.motion->refresh(*f.b, 45000);
+            CHECK(closeTo(f.motion->cameraPose().position.x, 50.0, 1.0));
+        }
+    }
+}
+
 TEST_CASE("smooth motion: a lagging camera moves between its places of the two steps")
 {
     Fixture f;

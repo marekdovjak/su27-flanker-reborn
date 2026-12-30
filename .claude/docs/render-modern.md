@@ -837,7 +837,9 @@ its own moment, every object and the camera alike, by one of three ways (`smooth
   with every way of the smooth motion; the look shown equal to the placed one changes nothing (the classic modes'
   camera, the modern pictures' and the reference comparisons' as before). Beside it the lag of the numpad's steps
   followed (`scene.md` "The numpad's steps followed"), its shift turned from the subject's axes into the world's; none
-  but in the window. A camera so made (`cameraMade`) is refined as a smoothed one.
+  but in the window. An object that left the world (the player's aircraft after a crash, its smoke at last) is looked at
+  where it was: its number is 0 and the snapshot's list is without it, so its place is the placed eye less the subject's
+  offset, and the look and the lag's turn go on at every refresh (the lag's shift, in the object's axes, is left out). A camera so made (`cameraMade`) is refined as a smoothed one.
 - **The chase camera** (`CameraSubject::lags`, `scene.md` "The chase view") has a place and a look of its own at each
   step: they go between the two steps the poses are drawn between (`lagCamera`: the place straight, the look the
   shortest turn); with prediction, from the step before to the latest while the poses go on. A camera placed from

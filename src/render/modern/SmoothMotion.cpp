@@ -565,17 +565,24 @@ void SmoothMotion::turnToLook(const scene::FrameSnapshot& snapshot)
             break;
         }
     }
-    if (subject.id == 0 || index == snapshot.objectCount)
-    {
-        return;
-    }
-    const sm::Vec3d& at = poses_[index].position;
+    // An object that left the world is still looked at where it was (it has no number and is not in the list): its
+    // place the one the views placed the camera from. Without this the camera would turn only at the simulation's
+    // frames.
+    const bool gone = subject.id == 0 || index == snapshot.objectCount;
+    const sm::Vec3d at = gone ? cameraPose_.position - positionOf(subject.offset) : poses_[index].position;
     sm::Vec3d offset = cameraPose_.position - at;
     sm::Axes3d axes = cameraPose_.axes;
-    // The lag's shift from the subject's axes into the world's.
+    // The lag's shift from the subject's axes into the world's (one gone has none: its shift as placed).
     scene::OutsideLag lag = outsideLag_;
-    const sm::Axes3d& own = poses_[index].axes;
-    lag.shift = lag.shift.x * own[0] + lag.shift.y * own[1] + lag.shift.z * own[2];
+    if (gone)
+    {
+        lag.shift = sm::Vec3d{};
+    }
+    else
+    {
+        const sm::Axes3d& own = poses_[index].axes;
+        lag.shift = lag.shift.x * own[0] + lag.shift.y * own[1] + lag.shift.z * own[2];
+    }
     if (!scene::turnOutsideCamera(placed, outsideLook_, at.y, offset, axes, lag))
     {
         return;
