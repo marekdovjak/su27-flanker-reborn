@@ -121,6 +121,38 @@ TEST_CASE("joystick: an axis's deflection, squared, past the dead zone, held at 
     CHECK(joystickDeflection(flat, 8193) == 0x1000);
 }
 
+TEST_CASE("joystick: an axis not squared: its share of the way itself, the dead zone and the ends the same")
+{
+    const JoystickAxis axis = joystickAxis({8192, 0, 192, 16384}); // below 8000, above 8192
+    CHECK(joystickDeflection(axis, 8192, true) == 0);
+    CHECK(joystickDeflection(axis, 8192 + 4096, true) == 0x800);
+    CHECK(joystickDeflection(axis, 8192 - 4000, true) == -0x800);
+    CHECK(joystickDeflection(axis, 8194, true) == 1);
+    CHECK(joystickDeflection(axis, 16384, true) == 0x1000);
+    CHECK(joystickDeflection(axis, 20000, true) == 0x1000);
+    CHECK(joystickDeflection(axis, 0, true) == -0x1000);
+    JoystickAxis dead = axis;
+    dead.deadZone = 100;
+    CHECK(joystickDeflection(dead, 8192 + 100, true) == 0);
+    CHECK(joystickDeflection(dead, 8192 - 100 - 4000, true) == -0x800);
+
+    // The reader: each axis as its bit says, from the step it says it, about the centre taken at the start.
+    PlayerInput input = joystickInput(calibration(), {8000, 8000, 120, 255, 0});
+    input.joystick = {8000 + 4096, 8000 + 4096, 120, 255, 0};
+    input.readJoystick();
+    const int16_t squared = input.roll;
+    CHECK(squared < 0);
+    CHECK(input.pitch == squared);
+    input.joystick.linear = data::kJoystickAxisX;
+    input.readJoystick();
+    CHECK(input.roll == -joystickDeflection(input.joystickX, 8000 + 4096, true));
+    CHECK(input.roll < squared);
+    CHECK(input.pitch == squared);
+    input.joystick.linear = 0;
+    input.readJoystick();
+    CHECK(input.roll == squared);
+}
+
 TEST_CASE("joystick: the reader: the stick round the trims, the rudder, the throttle by its table, the buttons")
 {
     const data::JoystickCalibration c = calibration();
@@ -311,6 +343,9 @@ TEST_CASE("joystick: the script of readings and the trace's names")
     CHECK(out[2].value == 100);
     CHECK(out[3].input == data::JoystickInput::Buttons);
     CHECK_FALSE(data::parseJoystickScript("buttons=16@0", out, badAt).has_value());
+    CHECK(data::parseJoystickScript("linear=7@0", out, badAt).has_value());
+    CHECK_FALSE(data::parseJoystickScript("linear=8@0", out, badAt).has_value());
+    CHECK(data::traceJoystickInput("joy.linear") == data::JoystickInput::Linear);
     CHECK_FALSE(data::parseJoystickScript("x=32768@0", out, badAt).has_value());
     CHECK_FALSE(data::parseJoystickScript("x=1@0,z=1@0", out, badAt).has_value());
     CHECK(badAt == 6);

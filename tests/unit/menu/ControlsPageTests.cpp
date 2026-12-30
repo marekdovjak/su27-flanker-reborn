@@ -225,6 +225,9 @@ TEST_CASE("controls page: an axis assigned and tuned")
     CHECK(rudder()->tuning.curve > 40);
     CHECK(rudder()->tuning.range == 55);
     CHECK(rudder()->tuning.reversed);
+    CHECK_FALSE(rudder()->tuning.linear);
+    t.tap("tune-squared", 0.95f);
+    CHECK(rudder()->tuning.linear);
     t.tap("tune-straight");
     CHECK(rudder()->tuning == data::AxisTuning{});
     t.tap("tune-done");
@@ -248,6 +251,18 @@ TEST_CASE("controls page: the bars, the throttle's idle at the left and full at 
     t.stick.axes[2] = -32768;
     t.now();
     CHECK(t.table.placeOf(data::kAxisThrottle) == 1.0f);
+    // The stick half way: a quarter of the deflection, as the simulation squares it.
+    t.stick.axes[0] = 16384;
+    t.now();
+    CHECK(t.table.placeOf(data::kAxisRoll) == doctest::Approx(0.625).epsilon(0.001));
+    t.tap("tune-roll");
+    t.tap("tune-squared", 0.05f);
+    CHECK(t.table.placeOf(data::kAxisRoll) == doctest::Approx(0.75).epsilon(0.001));
+    t.tap("tune-done");
+    // The throttle is never squared: nothing to choose.
+    t.tap("tune-throttle");
+    ui::Box box;
+    CHECK_FALSE(t.ui.find("tune-squared", box));
 }
 
 TEST_CASE("controls page: a gamepad beside a joystick")

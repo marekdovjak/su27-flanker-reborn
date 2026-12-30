@@ -2,6 +2,7 @@
 // key or a button assigned gives the function's own key with its Ctrl, the axes of several devices one joystick.
 #include "app/ControlKeys.h"
 #include "app/FlightControls.h"
+#include "app/VirtualJoystick.h"
 
 #include <doctest/doctest.h>
 
@@ -335,6 +336,34 @@ TEST_CASE("flight controls: a stick, a lever and pedals of three devices are one
     // The lever alone: no stick.
     f.refresh(std::span(d).first(1), 3, true, true, g.keys);
     CHECK(f.device() == sim::JoystickDevice{false, true, false});
+}
+
+TEST_CASE("flight controls: an axis not squared says so to the simulation, a change of it at once")
+{
+    Game g;
+    data::DeviceProfile own;
+    own.id = stick(1).id;
+    data::AxisTuning straight;
+    straight.linear = true;
+    REQUIRE(own.bind(control("axis1"), data::kAxisRoll, straight));
+    REQUIRE(own.bind(control("axis2"), data::kAxisPitch));
+    REQUIRE(own.bind(control("axis3"), data::kAxisRudder, straight));
+    REQUIRE(g.controls.keep(own));
+    std::array<data::DeviceState, 1> d{stick(1)};
+    FlightControls f(g.controls, {});
+    f.refresh(d, 0, true, true, g.keys);
+    CHECK(f.reading().linear == (data::kJoystickAxisX | data::kJoystickAxisRudder));
+
+    // The virtual joystick beside a stick without a rudder: its own rudder is squared.
+    const scene::VirtualStick virtualStick;
+    CHECK(app::virtualReading(virtualStick, &f.reading(), {true, false, false}).linear == data::kJoystickAxisX);
+    CHECK(app::virtualReading(virtualStick, nullptr, {}).linear == 0);
+
+    REQUIRE(own.bind(control("axis1"), data::kAxisRoll));
+    REQUIRE(g.controls.keep(own));
+    f.changed();
+    f.refresh(d, 1, true, true, g.keys);
+    CHECK(f.reading().linear == data::kJoystickAxisRudder);
 }
 
 TEST_CASE("flight controls: what is assigned of a gamepad leaves its layout")

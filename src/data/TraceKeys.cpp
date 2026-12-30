@@ -256,8 +256,8 @@ std::optional<size_t> parseKeyScript(std::string_view script, std::span<Scripted
 
 namespace
 {
-constexpr std::array<std::string_view, kJoystickInputs> kJoystickNames{"joy.x", "joy.y", "joy.rudder", "joy.throttle",
-                                                                       "joy.buttons"};
+constexpr std::array<std::string_view, kJoystickInputs> kJoystickNames{"joy.x",        "joy.y",       "joy.rudder",
+                                                                       "joy.throttle", "joy.buttons", "joy.linear"};
 } // namespace
 
 std::string_view traceJoystickName(JoystickInput input)
@@ -279,7 +279,7 @@ std::optional<JoystickInput> traceJoystickInput(std::string_view name)
 
 int32_t joystickInputMost(JoystickInput input)
 {
-    return input == JoystickInput::Buttons ? 15 : 0x7FFF;
+    return input == JoystickInput::Buttons ? 15 : input == JoystickInput::Linear ? 7 : 0x7FFF;
 }
 
 std::optional<size_t> parseJoystickScript(std::string_view script, std::span<ScriptedJoystick> out, size_t& badAt)

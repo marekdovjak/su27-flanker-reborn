@@ -137,11 +137,12 @@ void PlayerInput::readJoystick()
         buttons = static_cast<uint16_t>(buttons | pressed);
         joystickButtons = pressed;
     }
-    roll = wrap16(trimRoll - joystickDeflection(joystickX, now.x));
-    pitch = wrap16(trimPitch - joystickDeflection(joystickY, now.y));
+    const auto linear = [&now](data::JoystickAxisBit axis) { return (now.linear & axis) != 0; };
+    roll = wrap16(trimRoll - joystickDeflection(joystickX, now.x, linear(data::kJoystickAxisX)));
+    pitch = wrap16(trimPitch - joystickDeflection(joystickY, now.y, linear(data::kJoystickAxisY)));
     if ((joystickAxes & data::kJoystickAxisRudder) != 0)
     {
-        rudder = wrap16(trimRudder - joystickDeflection(joystickRudder, now.rudder));
+        rudder = wrap16(trimRudder - joystickDeflection(joystickRudder, now.rudder, linear(data::kJoystickAxisRudder)));
     }
     else
     {

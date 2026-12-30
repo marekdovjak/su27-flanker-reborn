@@ -524,6 +524,7 @@ int16_t tunedReading(const AxisTuning& tuning, int16_t raw, bool lever)
     const int32_t turned = tuning.reversed ? kMost - plain : plain;
     AxisTuning straight;
     straight.reversed = tuning.reversed;
+    straight.linear = tuning.linear; // the simulation's part
     if (tuning == straight)
     {
         return static_cast<int16_t>(turned);
@@ -538,6 +539,20 @@ int16_t tunedReading(const AxisTuning& tuning, int16_t raw, bool lever)
     const int32_t from = low ? kMiddle - turned : turned - kMiddle;
     const int32_t out = static_cast<int32_t>(tunedDeflection(tuning, static_cast<double>(from) / half) * half + 0.5);
     return static_cast<int16_t>(low ? kMiddle - out : kMiddle + out);
+}
+
+double flownPlace(const AxisTuning& tuning, int16_t raw, bool lever)
+{
+    constexpr double kMost = 0x3FFF;
+    constexpr double kMiddle = 0x2000;
+    const double reading = tunedReading(tuning, raw, lever);
+    if (lever)
+    {
+        return 1.0 - reading / kMost;
+    }
+    const double way = reading < kMiddle ? (reading - kMiddle) / kMiddle : (reading - kMiddle) / (kMost - kMiddle);
+    const double flown = tuning.linear ? way : way < 0.0 ? -way * way : way * way;
+    return 0.5 + flown / 2.0;
 }
 
 // ---- the assignments
@@ -838,7 +853,7 @@ bool readChord(std::string_view text, KeyChord& chord)
     return chord.place != 0 && !isModifierPlace(chord.place);
 }
 
-// `axis1 reverse dead-zone 5 curve 20 range 90 output 100`
+// `axis1 reverse linear dead-zone 5 curve 20 range 90 output 100`
 bool readBinding(std::string_view text, bool axisFunction, DeviceBinding& binding)
 {
     binding.control = deviceControlOf(takeTo(text, ' '));
@@ -855,6 +870,11 @@ bool readBinding(std::string_view text, bool axisFunction, DeviceBinding& bindin
         if (same(word, "reverse"))
         {
             tuning.reversed = true;
+            continue;
+        }
+        if (same(word, "linear"))
+        {
+            tuning.linear = true;
             continue;
         }
         text = trimmed(text);
@@ -1047,12 +1067,14 @@ size_t readControls(std::string_view text, Controls& controls, std::span<Control
 size_t writeControls(const Controls& controls, std::span<char> out)
 {
     Text text{out};
-    text.add("# Su-27 Flanker Reborn: the keys, joysticks and gamepads as assigned in SETTINGS, CONTROLS.\n"
-             "# [keyboard] has only what differs from the usual keys: function = key, or none. A key is named by its\n"
-             "# place on a US keyboard, with Ctrl+, Shift+ or Alt+ before it; several keys with a comma between them.\n"
-             "# A device has all that it does: button3, hat1-up, axis2 (an axis as a button: axis3+ or axis3-). After an\n"
-             "# axis: reverse, dead-zone 0..50, curve -100..100, range 10..100, output 10..100.\n"
-             "# Without this file everything is as it was at the start.\n");
+    text.add(
+        "# Su-27 Flanker Reborn: the keys, joysticks and gamepads as assigned in SETTINGS, CONTROLS.\n"
+        "# [keyboard] has only what differs from the usual keys: function = key, or none. A key is named by its\n"
+        "# place on a US keyboard, with Ctrl+, Shift+ or Alt+ before it; several keys with a comma between them.\n"
+        "# A device has all that it does: button3, hat1-up, axis2 (an axis as a button: axis3+ or axis3-). After an\n"
+        "# axis: reverse, dead-zone 0..50, curve -100..100, range 10..100, output 10..100; linear: without the\n"
+        "# square the original takes of the stick's and the rudder's deflection.\n"
+        "# Without this file everything is as it was at the start.\n");
     bool any = false;
     for (size_t i = kAxisFunctions; i < kFunctions.size(); ++i)
     {
@@ -1104,6 +1126,7 @@ size_t writeControls(const Controls& controls, std::span<char> out)
                 const AxisTuning& tuning = binding.tuning;
                 const AxisTuning plain;
                 text.add(tuning.reversed ? " reverse" : "");
+                text.add(tuning.linear ? " linear" : "");
                 if (tuning.deadZone != plain.deadZone)
                 {
                     text.add(" dead-zone ").number(tuning.deadZone);

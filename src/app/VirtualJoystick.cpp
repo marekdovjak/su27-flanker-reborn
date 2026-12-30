@@ -69,6 +69,10 @@ sim::JoystickReading virtualReading(const scene::VirtualStick& stick, const sim:
         r.buttons = real->buttons;
         r.rudder = realHas.rudder ? real->rudder : r.rudder;
         r.throttle = realHas.throttle ? real->throttle : r.throttle;
+        // The virtual joystick's own axes are always squared, as the original's.
+        const int32_t given = (realHas.present ? data::kJoystickAxisX | data::kJoystickAxisY : 0) |
+                              (realHas.rudder ? data::kJoystickAxisRudder : 0);
+        r.linear = static_cast<uint8_t>(real->linear & given);
     }
     return r;
 }

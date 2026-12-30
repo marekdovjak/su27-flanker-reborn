@@ -550,7 +550,9 @@ the arithmetic **verified** the same day against the original's own routines (x8
 - **An axis's deflection**: the reading's distance from the centre (16 bits); past the dead zone above it, the
   distance less the dead zone, shifted up by 12 and divided by the distance above in 32 bits, doubled in 16 bits,
   squared and shifted down by 14: 0..`0x1000`, the whole past the end; the same below with its sign; 0 within the
-  dead zone.
+  dead zone. **This program's own option** (`JoystickReading::linear`, `controls.md` "The square"): of an axis whose bit
+  is set the distance shifted and divided is the deflection itself, not doubled and squared. No bit is ever set unless
+  the player chose it.
 - **The original's slips, kept**: the reader first adds the pitch trim to the pitch, which the stick then overwrites
   (nothing comes of it); a device without a throttle whose calibration reads the throttle reads 0 there, so the
   throttle is the table's first value; without a rudder the rudder is centred at 0. Its failed reading gives the

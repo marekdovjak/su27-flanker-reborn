@@ -527,11 +527,8 @@ float ControlsPage::placeOf(uint8_t function) const
         {
             if (binding.function == function && data::deviceHas(devices_[i].state, binding.control))
             {
-                const int16_t reading = data::tunedReading(
-                    binding.tuning, devices_[i].state.axes[binding.control.number], function == data::kAxisThrottle);
-                const float place = static_cast<float>(reading) / static_cast<float>(0x3FFF);
-                // The flight reads the throttle's full at the low end; a person looks for it at the right one.
-                return function == data::kAxisThrottle ? 1.0f - place : place;
+                return static_cast<float>(data::flownPlace(
+                    binding.tuning, devices_[i].state.axes[binding.control.number], function == data::kAxisThrottle));
             }
         }
     }
@@ -657,7 +654,7 @@ void ControlsPage::axisRow(ui::Ui& ui, const Box& box, uint8_t function, float k
     const float top = box.y + (box.h - kCell) / 2.0f;
     constexpr std::array<std::array<std::string_view, 2>, data::kAxisFunctions> kEnds{
         {{"left", "right"}, {"nose down", "nose up"}, {"left", "right"}, {"idle", "full"}}};
-    // Where it is now, as tuned.
+    // Where it is now, as the flight has it.
     const float place = placeOf(function);
     const bool later = place >= 0.0f && (flightAxes_ >> function & 1) == 0;
     ui.label(box.x + 4.0f, box.y + box.h / 2.0f + (later ? -3.0f : 6.0f), what.name, 17.0f, Weight::Strong, 1.0f,
@@ -808,7 +805,7 @@ void ControlsPage::tune(ui::Ui& ui)
     }
     const bool lever = function_ == data::kAxisThrottle;
     constexpr float kWide = 900.0f;
-    constexpr float kHigh = 500.0f;
+    constexpr float kHigh = 540.0f;
     const Box box{(ui.width() - kWide) / 2.0f, (ui.height() - kHigh) / 2.0f, kWide, kHigh};
     ui.panel(box, 1.0f, 18.0f);
     const float x = box.x + 36.0f;
@@ -851,8 +848,19 @@ void ControlsPage::tune(ui::Ui& ui)
         percent("tune-output", "Most the end gives", tuning.output, data::AxisTuning::kLeastRange, 100));
     ui.label(x, y + 27.0f, "Reversed", 16.0f, Weight::Strong);
     now = ui.toggle("tune-reversed", {x, y, 430.0f, 40.0f}, tuning.reversed) || now;
+    if (!lever)
+    {
+        y += 44.0f;
+        ui.label(x, y + 27.0f, "Squared, as the original does", 16.0f, Weight::Strong);
+        bool squared = !tuning.linear;
+        if (ui.toggle("tune-squared", {x, y, 430.0f, 40.0f}, squared))
+        {
+            tuning.linear = !squared;
+            now = true;
+        }
+    }
 
-    // The curve: across the way of the axis, up what the flight gets, and where both are now.
+    // The curve: across the way of the axis, up what the simulation has in the end, and where both are now.
     const Box graph{box.right() - 36.0f - 330.0f, box.y + 40.0f, 330.0f, 330.0f};
     ui::Canvas& canvas = ui.canvas();
     canvas.box(graph, ui::kWell, 6.0f, ui::kLight.with(0.35f), 1.0f);
@@ -865,9 +873,8 @@ void ControlsPage::tune(ui::Ui& ui)
     }
     const auto given = [&](int32_t raw)
     {
-        const float reading = static_cast<float>(data::tunedReading(tuning, static_cast<int16_t>(raw), lever)) /
-                              static_cast<float>(0x3FFF);
-        return graph.bottom() - graph.h * (lever ? 1.0f - reading : reading);
+        return graph.bottom() -
+               graph.h * static_cast<float>(data::flownPlace(tuning, static_cast<int16_t>(raw), lever));
     };
     const auto across = [&](int32_t raw)
     {
@@ -891,7 +898,7 @@ void ControlsPage::tune(ui::Ui& ui)
     look.size = 15.0f;
     const Box button{x, box.bottom() - 68.0f, 200.0f, 48.0f};
     bool straight = false;
-    if (ui.button("tune-straight", button, "AS THE DEVICE GIVES IT", look))
+    if (ui.button("tune-straight", button, "NO TUNING", look))
     {
         tuning = {};
         now = true;
