@@ -105,8 +105,29 @@ MissionSummary summariseMission(std::span<const uint8_t> file, MissionFileKind k
     return summary;
 }
 
-std::string_view missionSideName(uint8_t side)
+namespace
 {
+bool plainSides_ = false;
+}
+
+void namePlainSides(bool plain)
+{
+    plainSides_ = plain;
+}
+
+bool plainSides()
+{
+    return plainSides_;
+}
+
+std::string_view missionSideName(uint8_t side, uint8_t own)
+{
+    if (plainSides_ && side != 0 && side <= Mission::kMaxSide)
+    {
+        // The others are told apart by their order, as a list to choose from needs it.
+        constexpr std::array<std::string_view, Mission::kMaxSide> kOthers{"Enemy", "Enemy 2", "Enemy 3", "Enemy 4"};
+        return side == own ? std::string_view("Friend") : kOthers[side - (own != 0 && side > own ? 2u : 1u)];
+    }
     constexpr std::array<std::string_view, Mission::kMaxSide + 1> kNames{"Unknown", "Russia", "Ukraine", "USA",
                                                                          "Turkey"};
     return kNames[side < kNames.size() ? side : 0];

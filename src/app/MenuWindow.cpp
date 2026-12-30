@@ -9,6 +9,8 @@
 #include "app/EncyclopediaView.h"
 #include "app/FileSharing.h"
 #include "app/Files.h"
+#include "app/Film.h"
+#include "app/FilmHand.h"
 #include "app/GameFinder.h"
 #include "app/KeptFiles.h"
 #include "app/LastHost.h"
@@ -78,6 +80,7 @@ public:
 
     ~MenuProgram()
     {
+        endFilm();
         if (editor_ != nullptr)
         {
             editor_->keepWork(); // the program ends with it open
@@ -244,6 +247,7 @@ private:
             std::string_view notBegun = "The flight ended with an error")
     {
         // Nothing of the menu's scene is there while a flight runs, and no game is looked for.
+        endFilm();
         live_.stop();
         encyclopedia_.stop(*menu_);
         finder_.stop();
@@ -935,6 +939,10 @@ private:
             lettersRead_ = true; // the layout may have changed since the page was here last
             controls_.setLetters(keyLetters());
         }
+        if (scriptedDevice_)
+        {
+            sweep_.give(*scriptedDevice_, platform::microseconds());
+        }
         const data::DeviceState* const scripted = scriptedDevice_ ? &*scriptedDevice_ : nullptr;
         dirty_ = controls_.setDevices(scripted != nullptr ? std::span<const data::DeviceState>(scripted, 1)
                                       : devicesOn_        ? devices_.read()
@@ -960,6 +968,12 @@ private:
         if (pocket_)
         {
             setArea({640.0f, 360.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f});
+            return;
+        }
+        if (film_.isOpen())
+        {
+            setArea({static_cast<float>(film_.width()), static_cast<float>(film_.height()), film_.scale(), 0.0f, 0.0f,
+                     0.0f, 0.0f});
             return;
         }
         const platform::WindowEdges edges = window.safeEdges();
@@ -1068,6 +1082,10 @@ private:
         int32_t height = 0;
         for (;;)
         {
+            if (hand_.on())
+            {
+                hand_.step(film_.us(), made_);
+            }
             int32_t nowWidth = 0;
             int32_t nowHeight = 0;
             window.pixelSize(nowWidth, nowHeight);
@@ -1130,7 +1148,8 @@ private:
             {
                 dirty_ = encyclopedia_.refresh(folders_.game, *menu_) || dirty_;
             }
-            if (!options_.menuScript.empty() && platform::milliseconds() >= pausedTo_ &&
+            filmWaits_ = false;
+            if (!options_.menuScript.empty() && platform::milliseconds() >= pausedTo_ && !hand_.busy() &&
                 action_.what == menu::MenuAction::What::Nothing)
             {
                 feed({}); // the page as it is now, so that its elements and words are known
@@ -1139,6 +1158,28 @@ private:
                 {
                     return *ended;
                 }
+            }
+            if (film_.isOpen())
+            {
+                if (filmWaits_)
+                {
+                    platform::sleep(2); // what is read from the disk meanwhile is no part of the film
+                }
+                else if (action_.what == menu::MenuAction::What::Nothing && !filmTick(display, painter))
+                {
+                    return Shown::Failed;
+                }
+                keepChanged(window);
+                if (doHere(action_, window))
+                {
+                    action_ = {};
+                }
+                if (action_.what != menu::MenuAction::What::Nothing)
+                {
+                    action = action_;
+                    return Shown::Action;
+                }
+                continue;
             }
             const uint64_t now = platform::milliseconds();
             // Nothing is drawn for a window nobody sees, and the scene in it stands still.
@@ -1475,6 +1516,7 @@ private:
             (reading_ || (!editing_ && menu_->wantedBriefing()) || (editing_ && !editor_->ready()) ||
              (showsEncyclopedia() && !encyclopedia_.ready())))
         {
+            filmWaits_ = true;
             return std::nullopt;
         }
         const bool has = ui_->spoken().find(line.text) != std::string_view::npos;
@@ -1515,9 +1557,65 @@ private:
                 return failed("the graphics cannot be made anew");
             }
             break;
+        case What::Film:
+        {
+            std::string why;
+            if (!film_.open(line.text, why))
+            {
+                return failed(why);
+            }
+            hand_.start(static_cast<float>(film_.width()), static_cast<float>(film_.height()), film_.scale());
+            setArea(display.window, film_.width(), film_.height());
+            feed({});
+            break;
+        }
+        case What::FilmEnd:
+            if (!endFilm())
+            {
+                return Shown::Failed;
+            }
+            break;
+        case What::Aim:
+        case What::Stroke:
+        case What::Wheel:
+        case What::Label:
+        case What::Note:
+        case What::Pointer:
+        {
+            std::string why;
+            if (!filmWord(line, hand_, *ui_, why))
+            {
+                return failed(why);
+            }
+            break;
+        }
+        case What::Sweep:
+            if (!scriptedDevice_ || !sweep_.begin(line.text, platform::microseconds()))
+            {
+                return failed("sweep takes axis<n> <from %> <to %> <ms>, after a device");
+            }
+            break;
         case What::Editor:
         {
             std::string why = "the editor is not open";
+            if (editing_ && hand_.on() && line.text.compare(0, 4, "look") != 0)
+            {
+                std::array<float, 4> at{};
+                bool drags = false;
+                if (!editor_->scriptPlace(line.text, *ui_, at, drags, why))
+                {
+                    return failed(why);
+                }
+                if (drags)
+                {
+                    hand_.drag(at[0], at[1], at[2], at[3]);
+                }
+                else
+                {
+                    hand_.click(at[0], at[1]);
+                }
+                break;
+            }
             if (!editing_ || !editor_->script(line.text, *ui_, [this](const Input& input) { feed(input); }, why))
             {
                 return failed(why);
@@ -1530,14 +1628,17 @@ private:
         case What::Tap:
         case What::Finger:
         {
-            ui::Box place;
-            if (!ui_->find(line.text, place))
+            Input input;
+            input.finger = line.what == What::Finger;
+            if (!elementPlace(line.text, *ui_, input.x, input.y))
             {
                 return failed("nothing to press named " + line.text);
             }
-            Input input;
-            input.finger = line.what == What::Finger;
-            ui_->toPixels(place.x + place.w / 2.0f, place.y + place.h / 2.0f, input.x, input.y);
+            if (hand_.on())
+            {
+                hand_.click(input.x, input.y);
+                break;
+            }
             for (const Input::Kind kind : {Input::Kind::Move, Input::Kind::Down, Input::Kind::Up})
             {
                 input.kind = kind;
@@ -1547,6 +1648,10 @@ private:
         }
         case What::Key:
         {
+            if (hand_.on())
+            {
+                hand_.label(keyLabel(line.text));
+            }
             const std::optional<PageInput::Place> place = PageInput::placeNamed(line.text);
             if (controls_.waitsForKey())
             {
@@ -1576,11 +1681,20 @@ private:
                 return failed("no control of the script's joystick: " + wrong);
             }
             scriptedDevice_ = scriptedDevice(entries, 0);
+            if (hand_.on())
+            {
+                scriptedDevice_->name = "Joystick"; // as a real one is shown
+            }
             readDevices();
             break;
         }
         case What::Type:
         {
+            if (hand_.on())
+            {
+                hand_.type(line.text);
+                break;
+            }
             Input input;
             input.kind = Input::Kind::Text;
             input.text = line.text;
@@ -1644,6 +1758,58 @@ private:
             return Shown::Ended;
         }
         return std::nullopt;
+    }
+
+    // A tick of the film's clock: its picture, when it is one of those written, and the clock put on.
+    bool filmTick(Display& display, render::ui::UiPainter& painter)
+    {
+        const uint64_t now = platform::milliseconds();
+        if (!showsEncyclopedia())
+        {
+            live_.refresh(display.gl, now);
+        }
+        if (film_.wanted())
+        {
+            menu_->setLive(live_.shown(now));
+            feed({});
+            const int32_t width = film_.width();
+            const int32_t height = film_.height();
+            const bool drawn = pictureOffWindow(
+                display.gl, width, height,
+                [&](int32_t depthBits, int32_t stencilBits)
+                {
+                    drawPage(painter, width, height, depthBits, stencilBits, true);
+                    hand_.draw(painter, width, height);
+                },
+                filmed_);
+            if (!drawn)
+            {
+                log("The page cannot be drawn off the window");
+                return false;
+            }
+            if (!film_.picture(filmed_))
+            {
+                return false;
+            }
+        }
+        film_.tick();
+        return true;
+    }
+    // The film's file closed, with the times of what the hand did beside it.
+    bool endFilm()
+    {
+        if (!film_.isOpen())
+        {
+            return true;
+        }
+        std::string error;
+        const bool written = writeHeard(film_.path() + ".heard", hand_, error);
+        if (!written)
+        {
+            log(error);
+        }
+        hand_.stop();
+        return film_.close() && written;
     }
 
     // The page at a size of its own, drawn off the window and written.
@@ -1749,6 +1915,11 @@ private:
     uint64_t untilFrom_ = 0; // the script's `until` waits since
     uint64_t pausedTo_ = 0;  // the script's pause: drawn and moving as for a person meanwhile
     std::string nextFolder_;
+    Film film_;
+    FilmHand hand_;
+    AxisSweep sweep_;
+    bool filmWaits_ = false; // the script waits for files: nothing is filmed meanwhile
+    std::vector<uint8_t> filmed_;
 };
 } // namespace
 

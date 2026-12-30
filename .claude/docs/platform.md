@@ -146,6 +146,8 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
   are not given: the program sees the finger's own. On the desktop a touch screen's fingers come through SDL3 now; the
   phones' backends give the same events (**planned**, M7, M8). The program's use: the outside view turned and zoomed
   (`scene.md` "The outside view by the mouse and touch", `app.md`).
+- **The clock held** (`holdClock`): both clocks give that time until 0 lets them go: a film's (`menu.md` "A script
+  filmed").
 - **The time**: `milliseconds` a monotonic clock (SDL's ticks), `microseconds` the same clock finer (SDL's
   nanoseconds' ticks, for the frame times), `sleep` waits at least so many milliseconds, `sleepExactly` so many
   microseconds as exactly as the system can (`SDL_DelayPrecise`: its last part spins).

@@ -9,6 +9,7 @@
 #include "render/gl/Gl.h"
 #include "ui/Ui.h"
 
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -76,6 +77,10 @@ public:
     // A script's word: "look <north km> <east km> <metres a point>", "drag <name> <north km> <east km>"; false with
     // why. `feed` gives the page an input.
     bool script(std::string_view line, ui::Ui& ui, const std::function<void(const ui::Input&)>& feed, std::string& why);
+
+    // Where a script's "put", "press" or "drag" is on the page, in pixels: the place, and where it is drawn to.
+    bool scriptPlace(std::string_view line, const ui::Ui& ui, std::array<float, 4>& at, bool& drags,
+                     std::string& why) const;
 
 private:
     struct Parts;

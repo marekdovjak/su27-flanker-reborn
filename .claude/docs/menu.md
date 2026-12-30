@@ -26,6 +26,8 @@ the elements and their letters (`ui.md`), the encyclopedia, whose page and list 
 - `src/app/LastHost.h`, `src/app/LastHost.cpp` — the host joined last, this computer's own address.
 - `src/app/LastMission.h`, `src/app/LastMission.cpp` — the mission flown last, kept in a file.
 - `src/app/MenuScript.h`, `src/app/MenuScript.cpp` — `--menu-script`'s and `--graphics-script`'s lines read.
+- `src/app/Film.h`, `src/app/Film.cpp`, `src/app/FilmHand.h`, `src/app/FilmHand.cpp` — a script filmed: the video's
+  file with its held clock, the hand with its pointer ("A script filmed").
 - `src/app/FlightGraphics.h`, `src/app/FlightGraphics.cpp` — the pause's menu and the settings over a flight's picture ("The settings in
   a flight"); `src/app/PageInput.h`, `src/app/PageInput.cpp` (`ui.md` "The input").
 - `src/app/MissionFolders.h`, `src/app/MissionFolders.cpp` — the folders walked and the files read for the list.
@@ -334,6 +336,28 @@ With `--menu-script` `--callsign` and `--net-address` are taken too: for a netwo
 which a script's menu has only with `--net-address`.
 
 Past its last line the program ends with 0. A line that cannot be done is logged with the page's words, exit 1.
+
+### A script filmed
+
+For the project's videos (`video.md` "The menu and the pages filmed"), in `--menu-script`:
+
+- `film <width> <height> <scale> <hz>/<n> <file>`: from now on the pages drawn at that size off the window, every n-th
+  picture of a clock of `hz` into the file of `app.md` "The flight's video". The program's clock is held
+  (`platform::holdClock`) and goes on by a picture at a time, so nothing depends on how fast the machine draws; while an
+  unmet `wait` waits, nothing is written. `film-end`, a flight's start and the menu's end close it.
+- **The hand**: while filming, `tap`, `type`, `key` and the editor's `put`, `press` and `drag` are done as a person does
+  them: the pointer goes there, rests, presses; the next line waits for it. The pointer, a ring at a press and the key's
+  name are in the picture.
+- `aim <element> [<across> <down>]` the pointer only; `stroke <element> <a> <d> <a> <d> <ms>` a drag inside it; `wheel
+  <notches> <ms>`; `label <text>` a key's name shown; `note <heading> | <line>` a light band with a heading and a
+  line for 5.6 s, the page darkened under it; `pointer on|off`;
+  `sweep axis<n> <from %> <to %> <ms>` the script's joystick moved, after a `device`.
+- `tap` takes shares of an element too (`tap clock 0.36 0.5`), and `@` is the whole page: for a list's rows and a
+  choice's list, which have no names.
+- `<file>.heard`: when a button went down (`d`), up (`u`) and a key (`k`), in seconds, for the clicks' sound.
+
+A `--graphics-script` with `--video` is filmed the same way (all the words but `film` and `film-end`): the pages come
+over a video's flight only then. The picture has the video's size in every look (F12), laid out 720 points high.
 
 ## The debriefing
 

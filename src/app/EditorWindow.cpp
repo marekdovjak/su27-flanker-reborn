@@ -985,4 +985,53 @@ bool EditorWindow::script(std::string_view line, ui::Ui& ui, const std::function
     return true;
 }
 
+bool EditorWindow::scriptPlace(std::string_view line, const ui::Ui& ui, std::array<float, 4>& at, bool& drags,
+                               std::string& why) const
+{
+    editor::EditorPage& page = parts_->page;
+    std::istringstream words{std::string(line)};
+    std::string word;
+    words >> word;
+    const auto ground = [&](float& x, float& y)
+    {
+        double north = 0.0;
+        double east = 0.0;
+        if (!(words >> north >> east))
+        {
+            why = word + " takes <north km> <east km>";
+            return false;
+        }
+        editor::MapPoint to{north * 1000.0, east * 1000.0, 0.0};
+        to.up = page.ground()(to.north, to.east);
+        double pageX = 0.0;
+        double pageY = 0.0;
+        page.camera().toPage(to, pageX, pageY);
+        if (!page.overMap(pageX, pageY))
+        {
+            why = "the place is not on the map's part that is seen";
+            return false;
+        }
+        ui.toPixels(static_cast<float>(pageX), static_cast<float>(pageY), x, y);
+        return true;
+    };
+    drags = word == "drag";
+    if (word == "put")
+    {
+        return ground(at[0], at[1]);
+    }
+    std::string kind;
+    std::string number;
+    words >> kind >> number;
+    const std::optional<editor::Picked> picked = page.named(kind + " " + number);
+    double x = 0.0;
+    double y = 0.0;
+    if (!picked || !page.placeOf(*picked, x, y) || !page.overMap(x, y))
+    {
+        why = "nothing to press named " + kind + " " + number;
+        return false;
+    }
+    ui.toPixels(static_cast<float>(x), static_cast<float>(y), at[0], at[1]);
+    return !drags || ground(at[2], at[3]);
+}
+
 } // namespace reborn::app

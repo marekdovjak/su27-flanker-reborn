@@ -69,6 +69,8 @@ moments was at most 7 ms). So the video's words are "at every refresh", not "nev
   between them: a stop at each. `--outside-ease 300` makes one motion of them. The modern camera is then about 0.6 s
   behind the classic one, so in a shot with both pictures the classic flight gets its scripted taps 0.6 s later.
 - `--side-marks colours`: blue and red in place of the countries' flags (`scene.md` "The sides' markings").
+- `--side-names plain`: friend and enemy on the pages in place of the countries' names (`app.md`); the game's own titles
+  of missions and recordings that name a place stay off the picture by the script's choice of what it scrolls to.
 - Modern draws the same flight in a wider window, so a line moved across the two compares the same place only where
   both have the same scale: classic flat's picture at the window's height, in its middle.
 - The brake parachute has no sound (`snd08.snd` is not in SCE 1.5) and the sound is the same in every view
@@ -100,6 +102,15 @@ sound 44,100 or 48,000 a second (the modern style). It prints the pictures and t
   sound is read whole first, so it is written beforehand. Measured 2026-12-25 (this PC): 14 s with a moving line in 32 s,
   49 MB at 30,000 kbit/s.
 - `ctest`: `video-encode-flight`, on what `app-window-independence-video` wrote.
+
+## The menu and the pages filmed
+
+`menu.md` "A script filmed" gives the pictures of the menu, the editor and the pages over a flight, with a pointer. A
+piece of a video is one run each: `reborn --menu-script` with `film`, or `reborn --mission ... --controls-from <trace>
+--seed <n> --video ... --graphics-script ... --press escape@<picture>`. The flight of all the pieces is one trace, so
+they agree; a flight started from a filmed menu takes `--controls-from`, `--keys` and `--seed` too, for a debriefing of
+the same flight. The pieces of one size and rate are joined by their pictures' bytes; the clicks are put to the sound
+from `.heard`.
 
 ## The readme's pictures
 

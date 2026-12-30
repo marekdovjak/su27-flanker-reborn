@@ -5,14 +5,15 @@
 #include "app/CommandLine.h"
 #include "app/Display.h"
 #include "app/Files.h"
-#include "app/GameCopy.h"
 #include "app/Flight.h"
+#include "app/GameCopy.h"
 #include "app/MenuWindow.h"
 #include "app/Settings.h"
 #include "app/Start.h"
 #include "app/StartPlan.h"
 #include "app/ViewerPages.h"
 #include "app/WindowFlight.h"
+#include "data/MissionSummary.h"
 #include "platform/Platform.h"
 #include "render/classic/FramePresenter.h"
 #include "render/gl/Gl.h"
@@ -249,6 +250,7 @@ int runProgram(int argc, char** argv, reborn::app::Options& options, reborn::app
         logf("%s", error.c_str());
         return kExitCommandLine;
     }
+    data::namePlainSides(options.plainSideNames);
     if (options.help)
     {
         std::fputs(app::usage(), stdout);

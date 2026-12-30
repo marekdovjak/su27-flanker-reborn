@@ -702,7 +702,10 @@ MenuAction Menu::listPage(ui::Ui& ui, ListPage& page)
     {
         ui.label(flight, panel.y + 26.5f, tracks ? "LENGTH" : "YOUR FLIGHT", 13.0f, Weight::Regular, 0.65f);
     }
-    ui.label(side, panel.y + 26.5f, "SIDE", 13.0f, Weight::Regular, 0.65f);
+    if (!data::plainSides())
+    {
+        ui.label(side, panel.y + 26.5f, "SIDE", 13.0f, Weight::Regular, 0.65f);
+    }
 
     const float kRow = ui.largeLetters() ? 66.0f : 62.0f;
     const Box rows{panel.x + 8.0f, panel.y + 44.0f, panel.w - 12.0f, panel.h - 52.0f};
@@ -752,7 +755,10 @@ MenuAction Menu::listPage(ui::Ui& ui, ListPage& page)
                 addFlight(text, summary);
             }
             ui.label(page.hosts ? players : flight, base, text.text(), 18.0f);
-            ui.label(side, base, data::missionSideName(summary.side), 18.0f);
+            if (!data::plainSides()) // the player's own: a friend in every line
+            {
+                ui.label(side, base, data::missionSideName(summary.side), 18.0f);
+            }
         }
         else if (entry.read)
         {
@@ -851,10 +857,10 @@ MenuAction Menu::about(ui::Ui& ui, const Box& box, const ListPage& page)
             words = {};
             words.add(summary.against() ? "You fly for " : "You both fly for ");
         }
-        words.add(data::missionSideName(summary.side));
+        words.add(data::missionSideName(summary.side, summary.side));
         if (page.hosts && summary.against())
         {
-            words.add(", the other player for ").add(data::missionSideName(summary.otherSide));
+            words.add(", the other player for ").add(data::missionSideName(summary.otherSide, summary.side));
         }
         ui.label(x, y, words.text(), 16.0f, Weight::Regular, 0.85f, Align::Left, wide);
         y += under16;

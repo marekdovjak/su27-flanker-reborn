@@ -1672,14 +1672,25 @@ bool pollEvent(Event& event)
     return false;
 }
 
+namespace
+{
+std::atomic<uint64_t> heldUs{0};
+} // namespace
+
 uint64_t milliseconds()
 {
-    return SDL_GetTicks();
+    return microseconds() / 1000;
 }
 
 uint64_t microseconds()
 {
-    return SDL_GetTicksNS() / 1000;
+    const uint64_t held = heldUs;
+    return held != 0 ? held : SDL_GetTicksNS() / 1000;
+}
+
+void holdClock(uint64_t us)
+{
+    heldUs = us;
 }
 
 void sleep(uint32_t ms)
