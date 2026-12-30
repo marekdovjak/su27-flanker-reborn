@@ -48,6 +48,21 @@
     <ClCompile Include="..\..\src\render\modern\SeaLook.cpp">
       <Filter>src\render\modern</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\render\modern\SmokeLook.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\modern\SmokeLook.cpp">
+      <Filter>src\render\modern</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\modern\TileNoise.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\render\modern\ShadowGround.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\modern\ShadowGround.cpp">
+      <Filter>src\render\modern</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\src\render\modern\PictureFade.cpp">
       <Filter>src\render\modern</Filter>
     </ClCompile>
@@ -121,6 +136,12 @@
       <Filter>src\render\modern</Filter>
     </ClInclude>
     <ClCompile Include="..\..\src\render\modern\ObjectPainter.cpp">
+      <Filter>src\render\modern</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\modern\SmokePainter.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\modern\SmokePainter.cpp">
       <Filter>src\render\modern</Filter>
     </ClCompile>
     <None Include="..\..\src\render\modern\CMakeLists.txt">

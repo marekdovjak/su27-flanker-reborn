@@ -534,6 +534,12 @@
     <ClCompile Include="..\..\tests\unit\render\SeaLookTests.cpp">
       <Filter>tests\unit\render</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\render\SmokeLookTests.cpp">
+      <Filter>tests\unit\render</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\render\ShadowGroundTests.cpp">
+      <Filter>tests\unit\render</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\render\PictureTilesTests.cpp">
       <Filter>tests\unit\render</Filter>
     </ClCompile>

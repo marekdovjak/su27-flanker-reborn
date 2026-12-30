@@ -145,6 +145,11 @@
     <ClCompile Include="..\..\src\render\modern\HillRelief.cpp" />
     <ClInclude Include="..\..\src\render\modern\SeaLook.h" />
     <ClCompile Include="..\..\src\render\modern\SeaLook.cpp" />
+    <ClInclude Include="..\..\src\render\modern\SmokeLook.h" />
+    <ClCompile Include="..\..\src\render\modern\SmokeLook.cpp" />
+    <ClInclude Include="..\..\src\render\modern\TileNoise.h" />
+    <ClInclude Include="..\..\src\render\modern\ShadowGround.h" />
+    <ClCompile Include="..\..\src\render\modern\ShadowGround.cpp" />
     <ClCompile Include="..\..\src\render\modern\PictureFade.cpp" />
     <ClInclude Include="..\..\src\render\modern\GroundCells.h" />
     <ClCompile Include="..\..\src\render\modern\GroundCells.cpp" />
@@ -170,6 +175,8 @@
     <ClCompile Include="..\..\src\render\modern\ModernGround.cpp" />
     <ClInclude Include="..\..\src\render\modern\ObjectPainter.h" />
     <ClCompile Include="..\..\src\render\modern\ObjectPainter.cpp" />
+    <ClInclude Include="..\..\src\render\modern\SmokePainter.h" />
+    <ClCompile Include="..\..\src\render\modern\SmokePainter.cpp" />
     <None Include="..\..\src\render\modern\CMakeLists.txt" />
   </ItemGroup>
   <ItemGroup>

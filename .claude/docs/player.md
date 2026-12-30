@@ -355,7 +355,7 @@ What draws what, on every phone:
   objects, the detail, the world's sharpness, the night's lights, the soft detail. By default each is the least the page
   offers but for the sharpness, which is whole (Marek, 2026-12-29); more is the player's choice there. The edges are never
   smoothed (Marek, 2026-12-28), and the page has no choice for it. The modern picture's extras of the other platforms
-  (the hills' relief, the sea, and those to come) are neither drawn nor offered here (Marek, 2026-12-29): the renderer has
+  (the hills' relief, the sea, the soft smoke, the shadows on the ground's shape, and those to come) are neither drawn nor offered here (Marek, 2026-12-29): the renderer has
   them off until the program turns them on, and `src/app` alone does.
 - **The start**: the flight stands, its clock too, while the first pictures are drawn unseen, until every model in reach and
   the ground near the camera are made, at most a few seconds (`player.made=`); the rest of the ground comes within a budget a

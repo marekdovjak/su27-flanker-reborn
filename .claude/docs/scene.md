@@ -100,7 +100,8 @@ layout"), the frames' file (`frames.md`).
   and the meshes' styles.
 - `src/scene/GroundMeshes.h`, `src/scene/GroundMeshes.cpp` — the ground's meshes for the modern renderer: a chunk of
   the map as triangles, the layers' order, the meshes' colour by height, the original's reach by the altitude, the
-  drawn surface's height.
+  drawn surface's height; `OutlineCutter`, a face's outline cut into triangles (the shadows' too, `render-modern.md`
+  "The shadows on the ground's shape").
 - `src/scene/CockpitSides.h`, `src/scene/CockpitSides.cpp` — the cockpit's sides in a wide window: the clip widened,
   the cockpit's pictures that meet it composed into one.
 - `src/scene/PoseSmoothing.h`, `src/scene/PoseSmoothing.cpp` — the smooth motion's math: the square root and the
@@ -1166,7 +1167,7 @@ glare is not made for it.
 A smoke plume (`weapons.md` "The smoke plume") is an object of kind 0 with `plume` the index of its `DrawnPlume` (at most
 128 a picture; more counted in `plumesLeftOut`): where it rises from (its object's position, else its own), its size and
 age, whether it rises from an object, that one's velocity, axes and place in the snapshot. `farMark` marks what is drawn
-as a mark far away (an aircraft, a guided missile), `modelScale` an effect's scale, `playerShownClock` the last
+as a mark far away (an aircraft, a guided missile), `modelScale` an effect's scale, `stepsLeft` the steps until it is gone, `playerShownClock` the last
 picture that drew the player's aircraft ("The bodies' state words").
 
 A trail (`sim.md` "Trails") is in the snapshot as an object of kind 0 (no model) with `trail` the index of its

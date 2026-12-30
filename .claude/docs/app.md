@@ -674,8 +674,8 @@ does reaches the simulation.
 ### The pages over a flight
 
 The pause's menu and the settings it leads to (`menu.md` "The pause's menu", "The settings in a flight") change the flight's settings between two pictures:
-`setModernSettings` for the renderer's (the hills' and the sea's looks, which need programs of their own, only where
-they changed), `ModernRenderer::setWorldSamples` for `antialiasing`, the limit of pictures a second read at each picture,
+`setModernSettings` for the renderer's (the looks of the hills, the sea, the smoke and the shadows, which need
+programs of their own, only where they changed), `ModernRenderer::setWorldSamples` for `antialiasing`, the limit of pictures a second read at each picture,
 `FlightAudio::change` for the sound, F12's own switches for `renderer`, the window's fullscreen.
 
 - **The flight waits by the game's own pause for a window left** (`FrameClock::pause`, the sound with it): no frame runs,
@@ -739,6 +739,8 @@ they are.
 | `detail-fade` | `on`, `off` | `on` | the modern picture's detail coming and going over a quarter of a second, in the look `smooth` only (`render-modern.md` "The fade") |
 | `hill-relief` | `off`, `smooth`, `fine`, `strong` | `smooth` (`ProgramSettings::hillRelief`) | the modern picture's hills: each piece of the map lit by itself, joined over their borders, with gullies and ridges besides, with deeper ones; in the look `smooth` only (`render-modern.md` "The hills' relief") |
 | `sea` | `off`, `soft`, `waves`, `strong` | `soft` (`ProgramSettings::sea`) | the modern picture's sea: one colour as the original's, the sky in it and the sun's glint, small waves besides, patches of wind and foam besides; in the look `smooth` only (`render-modern.md` "The sea") |
+| `smoke` | `off`, `soft`, `strong` | `soft` (`ProgramSettings::smoke`) | the modern picture's trails, smoke plumes and explosions: ribbons, discs and flat faces as the original's, soft billows, deeper ones with the fire's light in the air; in the look `smooth` only (`render-modern.md` "The soft smoke") |
+| `ground-shadows` | `off`, `soft`, `strong` | `soft` (`ProgramSettings::groundShadows`) | the modern picture's shadows: on a level plane as the original's, on the ground's own shape, the same and darker; in the look `smooth` only (`render-modern.md` "The shadows on the ground's shape") |
 | `render-scale` | 25 to 100 | 100 | the modern picture's world drawn at so many percent of the window's width and height, the cockpit and the HUD at all of them (`render-modern.md` "The render scale") |
 | `field-of-view` | `original`, 20 to 120 | `original` | the modern picture's vertical angle in degrees; `original` the original's (its corners') |
 | `classic-size` | `height`, `whole` | `height` | the size of classic flat's and classic smooth's 640 x 480 in the window: the whole height (the whole width in a window narrower than 4:3), scaled sharply (`render-classic.md` "The frame presenter"), or by a whole factor, bars above and below where the height is no multiple of 480 (Marek, 2026-12-24). A file of version 2 written before the setting has no line for it: the default |

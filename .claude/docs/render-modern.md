@@ -54,6 +54,12 @@ the RGB comparison (`frames.md` "frame-diff").
   shades joined over their borders, the finer looks' tile ("The hills' relief"; portable, no GL).
 - `src/render/modern/SeaLook.h`, `src/render/modern/SeaLook.cpp` — the sea's look: the styles that are water, the numbers
   of a picture, where the whole map has sea, the waves' tile ("The sea"; portable, no GL).
+- `src/render/modern/SmokeLook.h`, `src/render/modern/SmokeLook.cpp` — the soft smoke: a picture's billows, sorted, an
+  effect's puffs between two steps, their light, the billows' tile ("The soft smoke"; portable, no GL);
+  `src/render/modern/SmokePainter.h`, `src/render/modern/SmokePainter.cpp` — they drawn.
+- `src/render/modern/TileNoise.h` — the noise the hills' and the smoke's tiles are made of (portable, no GL).
+- `src/render/modern/ShadowGround.h`, `src/render/modern/ShadowGround.cpp` — which faces of the ground a shadow lies on
+  and where it is cut ("The shadows on the ground's shape"; portable, no GL).
 - `src/render/modern/GroundCells.h`, `src/render/modern/GroundCells.cpp` — a region's triangles sorted into cells, the
   ranges a view may show (portable, no GL).
 - `src/render/modern/ModernRenderer.h`, `src/render/modern/ModernRenderer.cpp` — the renderer: its programs, the
@@ -95,6 +101,9 @@ the RGB comparison (`frames.md` "frame-diff").
 - `tests/unit/render/PackedCornersTests.cpp` — the corners packed and read back as the shader does (no context).
 - `tests/unit/render/HillReliefTests.cpp` — the hills' pieces joined, the relief's tile (no context).
 - `tests/unit/render/SeaLookTests.cpp` — the waves' tile, the map's sea, the sun's glint (no context).
+- `tests/unit/render/SmokeLookTests.cpp` — the billows' tile, the pieces' order and places, an effect between two steps
+  (no context).
+- `tests/unit/render/ShadowGroundTests.cpp` — the faces a shadow lies on, on a ridge the test writes (no context).
 - `tests/unit/render/GroundCellsTests.cpp` — the ground's cells: nothing seen is left out, the order kept (no context).
 - `tests/unit/render/PictureTilesTests.cpp` — a picture's tiles (no context).
 - `tests/gl/ModernOverlayTests.cpp` — the HUD's angles and attitude, the overlay drawn.
@@ -514,7 +523,8 @@ here is how they are drawn and the multipliers.
   shadow of its own flattened whole) flattened along the sun onto the ground's height under the object (`sim`'s
   `Ground`; a cell's object its own height), the sun at least `0x251E` high, black by pattern 8, a few layers over
   the ground, all of it in one layer (the faces' decal layers left out: a flattened part's decal would stand above
-  the rest and darken it twice); within the shadow's distance.
+  the rest and darken it twice); within the shadow's distance. In the smooth look the setting `ground-shadows` lays
+  them on the ground itself ("The shadows on the ground's shape").
 - **The layers**: a decal's pull towards the camera, a small share of its distance per layer (the faces' decals, the
   planar parts, the ground's flat kinds, the shadows): the original draws them in order; here the depth decides.
 - **Drawing** (each depth pass after the ground, `ObjectPainter::draw`): the models with depth (`LEQUAL`), then the
@@ -547,7 +557,8 @@ here is how they are drawn and the multipliers.
   `trailShade` through the colour entries' arithmetic). The smooth look translucent by its pattern's share (the
   pattern's set bits over 16, varying along the ribbon as classic's pattern steps), the flat look classic's 4 x 4
   pattern by the target's pixels; a short trail ends where its pattern runs out. Drawn after the marks with depth
-  tested, none written (`ObjectPainter`'s trail program), at most 64 trails' vertices a picture.
+  tested, none written (`ObjectPainter`'s trail program), at most 64 trails' vertices a picture. With the setting `smoke`
+  the smooth look draws billows at the same places ("The soft smoke"), the plumes' and the explosions' too.
 - **The smoke plumes** (M6c step 9; `render-classic.md` "The smoke plume"): the same puffs at the same places, each
   facing the eye: in the smooth look a soft disc, in the flat one classic's polygon of eight corners in its 4 x 4
   pattern. Between the original's 8 steps the column rises smoothly, its farthest puff coming in; a dark puff is its under
@@ -612,7 +623,7 @@ drawn by one call each:
   are gathered whatever their size, the shadows too, but for the parts of an object of which one moves. The mirrors' and the radar screen's objects are gathered the same
   way, each view for itself.
 - **Never gathered**: an object that fades, one with square lights, a marking drawn over the
-  faces that cover it, and what the list has no room for.
+  faces that cover it, a shadow cut at the ground's edges, and what the list has no room for.
 - **The corners** are what the models' vertex shader would make of them, counted once by the processor: the place with the
   layer's pull, the two shades, the pattern's share; faces that show their other side are left out. Whoever changes
   `kModelVertex` changes `GatheredObjects::add` too.
@@ -620,6 +631,65 @@ drawn by one call each:
 - **Kept for it**: a copy of each mesh's vertices and indices, which else only the GPU has.
 
 `tests/gl/MapObjectsTests.cpp` compares the pictures with and without it at three places of the game's map.
+
+### The soft smoke
+
+This program's own addition (the setting `smoke`; only in the look `smooth`): the trails, the smoke plumes and the
+explosions as billows in place of ribbons, discs and flat faces of eight corners. Where each puff is, how large, of what colour and how
+dense stays the original's course; only how it is drawn changes. Three settings (`Smoke`):
+
+| Setting | What | Texture reads a pixel |
+|---|---|---|
+| `off` | the discs, the ribbons and the faces: every pixel as without the look | none |
+| `soft` | billows with a side lit by the sun, as dense as the original's smoke | 1 |
+| `strong` | deeper billows, a plume's column closed between its puffs, a fire's light in the air around it | 2 |
+
+- **A billow** is a square facing the eye: a round body whose rim is eaten into by a tile of 256 x 256 (`makeBillowsTile`,
+  made by numbers when the look is first on; nothing of it from the game or another source), its slopes lit from the sun's
+  side, by night hardly. What glows adds its light. Which part of the tile a puff has goes by what it is, not by the
+  picture, so its shape stays with it; it drifts up in it with its age.
+- **An explosion** (and every other effect whose model has see-through faces of 8 to 12 corners about its origin; which
+  kinds do is looked at once, `softMesh`): each model of such faces is one puff, larger flat faces a patch on the ground, all
+  its other faces are drawn as they were. The model is posed at its age and a step later, and each puff goes evenly between the two, so it
+  moves at every refresh and not once a step. The original's draws of chance are made by the puff's place in the
+  model, the same in both. The smoke's grey is the mean of the original's white and black faces. It thins out over its last half second, where
+  the original's is there until it is gone; what a burst sends under the ground comes up from it.
+- **A plume**: the dark puffs near its source are fire that turns to smoke as it thins. **A trail**: one ribbon with the
+  billows along it, which stay where they were laid.
+- **The order**: every piece of a picture from the farthest, in each depth pass after the marks, the depth tested, none written; at most
+  8,192 pieces (`kMaxPieces`, the rest counted in `ObjectsReport::leftOut`). A puff thins toward the ground under it, so it has no
+  straight edge there.
+- **The eye in a puff**: it gives way to a haze over the view as the eye comes into it, so nothing jumps.
+- **Between two pictures** (`setSmoke`) another setting makes its program and the tile; without its program (a driver that
+  refuses it) the look is off and the log says so. The renderer's own default is off: Symbian's picture has none of it,
+  nor has the radar's screen. About 1.7 MB of memory where it is on.
+- **Known**: a billow has no thickness, so what is in the middle of it stands before or behind it as a whole; it throws no
+  shadow, and a fire lights the air around it but not the ground.
+
+### The shadows on the ground's shape
+
+This program's own addition (the setting `ground-shadows`; only in the look `smooth`). The original lays an object's shadow
+on a level plane: under an object of the list at the ground's height below it, under one of the map's at its own height. So on a slope it sinks into
+the hill or hangs over it, and a bridge, a tower or a parked aircraft has its shadow on its own deck, roof or wings. Here
+the same faces are laid on the ground they fall on. Three settings (`GroundShadows`):
+
+| Setting | What |
+|---|---|
+| `off` | the original's plane: every pixel as without the look |
+| `soft` | on the ground's faces, as dark as the original's pattern |
+| `strong` | the same, darker (`kStrongShadowShare`) |
+
+- **Which faces**: `ShadowGround` follows the sun's line from the object to the ground, takes the near faces of the map's
+  meshes in the shadow's reach (as the ground is drawn: `scene::OutlineCutter`, `scene.md` "The ground's meshes") and makes a piece
+  of each: the face's plane and up to four of its edges to cut at. Where no face lies the sea level is one more piece. At most 24
+  pieces (`kMaxPieces`); of a flat ground there is one, and nothing is cut.
+- **Drawn**: the model's shadow faces once a piece, flattened along the sun onto its plane, cut at its edges by the pixel
+  (`ObjectPainter`'s program for them). Each pixel is darkened once over all the pieces, as over all shadows.
+- **A face the sun only grazes** (`kLeastFacing`) takes none: it would be drawn out over all of it, and the face is dark by itself.
+- **Kept**: the near faces of 32 sub-blocks, read from the map's file as they come near.
+- **What it is not**: a shadow map. Nothing falls on another object (a hangar's shadow on an aircraft), an object throws none on
+  itself, a hill none on the ground. The renderer's own default is off: Symbian's picture has none of it, nor has the
+  editor's map.
 
 ## The night's lights
 
@@ -1026,7 +1096,7 @@ the `*GameTests.cpp`, in the Symbian unit program, `build.md` "The tests"); thos
 (Windows). For Symbian the large tables are blocks of their own, none above about 4 MB (`build.md` "Traps"):
 `ModelMeshes` (about 3.7 MB on x64) makes its build scratch at its first mesh (the vertices, 2 MB, and
 the indices and faces, about 1 MB), `ModernObjects` (about 4.5 MB on x64, 3.7 MB on ARM, its trails' vertices the
-smoke's too) its cells' cache with the map (about 2 MB) and its round lamps' list when they are turned on (0.3 MB), and
+smoke's too, but not the soft smoke's own block of 1.7 MB) its cells' cache with the map (about 2 MB) and its round lamps' list when they are turned on (0.3 MB), and
 the tests make each on the heap, a case's own (gone with
 it) and first in Symbian B's program.
 
@@ -1102,6 +1172,16 @@ look's within half a shade of it. Its third case (M6a step 9): `SHIP1.MIS` flown
 placed 600 m from a unit with state words: the snapshot holds the flight's changed cells (5, 174 objects, 3 units with
 state words), and classic's world and the modern objects each draw more models with them than without (20 and 17
 each, **verified** 2026-12-22): the mission's ground units drawn by both.
+
+`tests/unit/render/SmokeLookTests.cpp`: the billows' tile repeating, from its creases to its tops; a puff facing the eye, the
+farthest first, none behind or beside the view; the haze as the eye comes in; what a burst sends into the ground; an
+effect's puffs between two ages; more pieces than the room, counted. `ModernObjectsTests.cpp` has a plume, a trail and an explosion with the look, in the
+smooth look only. `ShadowGroundTests.cpp`, on a ridge it writes: without a mesh one piece at sea level, over one slope one
+piece in its plane, over the crest and the foot every ray along the sun on the ground, a slope turned away from the sun
+or above what throws the shadow left out. `GroundMeshesGameTests.cpp` lays shadows on the hills of the game's map: the rays
+end on the ground as it is drawn (all but a few in ten thousand, at its folds). `ModernTests.cpp`: smoke over the
+picture, brighter toward its fire; a shadow over a ridge's crest darkening each pixel of both slopes once; each of the two off
+the same in every pixel.
 
 `tests/unit/render/OverlayLayoutTests.cpp`: the overlay's mapping (centred, the status line across), the HUD's pitch
 line at 0 on the drawn horizon within a pixel at 640 x 480, 1920 x 1080 and 2560 x 1080 (computed: the cockpit's look

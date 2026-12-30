@@ -192,7 +192,7 @@ that cannot be written says why.
 | Page | What |
 |---|---|
 | Picture | `renderer`; `fullscreen`; `field-of-view` (its slider in degrees, at 47 the setting's `original`) |
-| Graphics | `ground-distance` (1, 4, 16, 64); `object-distance` and `detail` (1, 2, 4, 8, 16); `hill-relief` (off, smooth, fine, strong); `sea` (off, soft, waves, strong); `antialiasing`; `render-scale` (its slider from 25 to 100 %); `night-lights`; `detail-fade`; `frame-limit` (its slider from 30 to 240 pictures a second, 60 by default, its right end no limit) |
+| Graphics | `ground-distance` (1, 4, 16, 64); `object-distance` and `detail` (1, 2, 4, 8, 16); `hill-relief` (off, smooth, fine, strong); `sea` (off, soft, waves, strong); `smoke` and `ground-shadows` (off, soft, strong); `antialiasing`; `render-scale` (its slider from 25 to 100 %); `night-lights`; `detail-fade`; `frame-limit` (its slider from 30 to 240 pictures a second, 60 by default, its right end no limit) |
 | Sound | `sound`; `sound-volume` in steps of 5 % |
 | Controls | on Windows and the Mac the table of the keys and the devices (`controls.md`, its file `controls.ini`), under OPTIONS `gamepad`, `joystick`, `outside-mouse`; elsewhere `touch`, `gamepad`, `outside-mouse` and, where a joystick can be, `joystick` and `joystick-invert`, an axis each |
 | Game | the game's folder; `callsign`; `record`; `sharing` (at once, not from the next flight); `corrections` (`corrections.md`); `editor-map` |
@@ -205,8 +205,9 @@ that cannot be written says why.
   `object-distance` 1): these two cost the graphics card, the ground's reach and the models' detail (with a short reach)
   nearly nothing.
 - **On a phone** the rows of Graphics stand in two columns of five, each control under its name with a short note beside
-  the name, the two switches side by side in the last place, so that nothing is scrolled (elsewhere the two switches share a row,
-  and a low window has the rows closer together). The button of the defaults lies in the row of the page's name, on every
+  the name, the two switches side by side in the last place but one and the smoke and the shadows in the last, so that
+  nothing is scrolled (elsewhere each of these two pairs shares a row, but over a flight on a phone, whose rows scroll; a
+  low window has the rows closer together). The button of the defaults lies in the row of the page's name, on every
   page and every device.
 - **What a device has not is not shown**: the full screen, the joystick and the game's folder on the iPad, the iPhone
   and Android, the touch controls on a computer, `editor-map` on a phone. A device with classic flat alone, no sound,
