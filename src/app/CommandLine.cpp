@@ -139,6 +139,24 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
             }
             options.sideMarks = marks;
         }
+        else if (argument == "--watch-incoming")
+        {
+            options.watchIncoming = true;
+        }
+        else if (argument == "--side-names")
+        {
+            std::string_view names;
+            if (!value(names))
+            {
+                return false;
+            }
+            if (names != "countries" && names != "plain")
+            {
+                error = "--side-names takes countries or plain: " + std::string(names);
+                return false;
+            }
+            options.plainSideNames = names == "plain";
+        }
         else if (argument == "--look")
         {
             std::string_view look;
@@ -775,7 +793,7 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         error = "--irregular-refreshes needs --display-clock: it makes that clock's refreshes irregular";
         return false;
     }
-    if (options.mission.empty() && options.join.empty() &&
+    if (options.mission.empty() && options.join.empty() && options.menuScript.empty() &&
         (options.seed != 0 || options.split >= 0 || !options.controlsFrom.empty() || !options.keys.empty()))
     {
         error = "--seed, --split, --controls-from and --keys need --mission: a track carries its own";
@@ -924,6 +942,8 @@ const char* usage()
            "                    settings' mirrors in the window, the game's without it\n"
            "  --side-marks <how>  the sides' markings on the aircraft and the units: flags, or colours (the own side\n"
            "                    blue, the others red); default: the settings' in the window, flags without it\n"
+           "  --side-names <how>  the sides on the menu's and the editor's pages: countries, or plain (friend, enemy)\n"
+           "  --watch-incoming  the views F5 and F7 follow a missile that flies at the player, for a video\n"
            "  --pictures <folder>  the world's pictures (the sky, the sun, the ground) written as frames there\n"
            "  --picture-steps <manifest>  the steps whose pictures are written: a frames' manifest (step <n> lines)\n"
            "  --view <view>     with a flight: the view chosen at the first step: outside (the key F2), tower (F3),\n"

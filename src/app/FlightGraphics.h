@@ -5,6 +5,7 @@
 #pragma once
 
 #include "app/CommandLine.h"
+#include "app/FilmHand.h"
 #include "app/MenuScript.h"
 #include "app/PageInput.h"
 #include "data/Controls.h"
@@ -62,6 +63,13 @@ public:
     void dropGl();
     bool makeGl(const render::gl::Functions& gl);
 
+    // The pages are filmed (--video with --graphics-script): laid out for the video's picture, used by a hand that is
+    // seen. At every refresh, with the film's clock.
+    void film(int32_t width, int32_t height, uint64_t us);
+    const FilmHand& hand() const
+    {
+        return hand_;
+    }
     // The script's own events of the window, before the system's.
     bool scripted(platform::Event& event);
     // While it is open the window's events are its own.
@@ -137,6 +145,10 @@ private:
     uint64_t pausedTo_ = 0;
     uint64_t untilFrom_ = 0;
     std::deque<platform::Event> made_;
+    FilmHand hand_;
+    AxisSweep sweep_;
+    int32_t filmWidth_ = 0;
+    int32_t filmHeight_ = 0;
 };
 
 } // namespace reborn::app

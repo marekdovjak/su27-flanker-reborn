@@ -104,6 +104,7 @@ reborn --game <folder> (--play <track> | --mission <file>) [--trace <file>] [--s
        [--debriefing <file>] [--record <track>]
        [--controls-from <trace> | --keys <script>] [--press <script>] [--view <view>] [--capture <file>]
        [--joystick <script>] [--joystick-calibration <file>] [--mirrors off|game|on] [--side-marks flags|colours]
+       [--side-names countries|plain] [--watch-incoming]
        [--frames <n>]
        [--renderer modern|classic|classic-smooth] [--classic-size height|whole] [--fullscreen] [--size <w>x<h>]
        [--display-clock <hz> [--irregular-refreshes <seed>]] [--frame-times <file>]
@@ -152,6 +153,7 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
 - `--menu-script <file>` (for the tests, not in `--help`): the menu used by a script (`menu.md` "A script").
 - `--graphics-script <file>` (the same; needs a flight in the window): the pages over the flight used by a
   script whenever one is open (`menu.md` "A script").
+  With `--video` the pages and their pointer are in the video (`menu.md` "A script filmed").
 - `--packed-depth` (for the tests, not in `--help`; the modern pictures only, else exit 2): their target's depth packed
   with the stencil, 24 bits (`render-gl.md` "Drawing with the layer"), as on the drivers that take the two only
   together; a context without that form: the pictures cannot be made.
@@ -244,6 +246,11 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
 - `--side-marks flags|colours`: the sides' markings on the aircraft and the units: the original's flags and emblems, or
   one colour a side (`scene.md` "The sides' markings"); in the window above the setting `side-marks`, else `flags`.
   Anything else: exit 2.
+- `--watch-incoming`: the views F5 and F7 follow a missile that flies at the player, for a video (`scene.md` "The views
+  that follow a weapon"); the simulation is the same.
+- `--side-names countries|plain`: the sides on the pages (the lists, the editor, the debriefing) by their countries, or
+  in words of no country, for a video: the player's side `Friend`, the others `Enemy`, `Enemy 2`, `Enemy 3`
+  (`missionSideName`, `src/data/MissionSummary.h`); the lists of missions then leave the side out. Anything else: exit 2.
 - `--rates <player>+<world>` (any flight; `reborn-headless` too): the player's flight model's and the world's steps a
   second, `128+16` (the original's, the default), `128+128` or `256+256` (`sim.md` "The rates"); anything else: exit
   2. Another than the original's is a deliberate deviation for measurements (the CPU's cost of a faster world, M5 step
@@ -692,9 +699,9 @@ default, so a default changed later reaches every player who has not chosen othe
 and single lines: `game` when a person chooses the game's folder ("The start"), and any setting by its name
 (`keepSettings`, for the menu's pages: `menu.md` "The settings").
 **The defaults are the device's** (`deviceDefaults`, `src/app/Settings.h`; Marek, 2026-12-27): on a tablet and a phone
-(`platform::touchDevice`: Android, the iPad, the iPhone) the level Medium of the graphics (`menu.md` "The settings"),
-everywhere else `ProgramSettings{}`, whose graphics are High. High is too much for an Android tablet's graphics card
-(`verification.md` "Performance"). An iPad Pro (M4) and an iPhone 15 Plus hold it (`m7-apple-plan.md` step 15); an older
+(`platform::touchDevice`: Android, the iPad, the iPhone) `data::weakerDeviceSettings`, Medium below
+(`menu.md` "The settings"), everywhere else `ProgramSettings{}`, High below. High is too much for an Android tablet's
+graphics card (`verification.md` "Performance"). An iPad Pro (M4) and an iPhone 15 Plus hold it (`m7-apple-plan.md` step 15); an older
 one has not been measured and begins at Medium to be safe. That one function gives them to the file's comments, to what
 a setting the file does not set takes, and to the menu; `data` is given them and knows no device. A value in a player's
 file stays whatever the defaults are. A file written on such a device before that day has the other systems' defaults in

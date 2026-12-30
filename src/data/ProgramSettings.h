@@ -144,7 +144,7 @@ enum class InvertSetting : uint8_t
     Both
 };
 
-// The settings of a computer's new player; a weaker device's defaults differ (settingsAtLevel). What this file's
+// The settings of a computer's new player; a weaker device's defaults differ (weakerDeviceSettings). What this file's
 // functions call the defaults is given to them: only the application knows its device.
 struct ProgramSettings
 {
@@ -163,7 +163,7 @@ struct ProgramSettings
     static constexpr uint32_t kMinFrameLimit = 20;
     static constexpr uint32_t kMaxFrameLimit = 1000;
     uint32_t frameLimit = 60;
-    // The modern picture's; these and the antialiasing are GraphicsLevel::High, the highest that hold 144 Hz with room
+    // The modern picture's; these and the antialiasing are the highest that hold 144 Hz with room
     // on a PC (M5 step 11's measurement, .claude/docs/verification.md "Performance").
     uint32_t groundDistance = 64; // the ground's reach, times the original's
     uint32_t objectDistance = 8;  // the objects' draw distance, times the kind's
@@ -249,19 +249,8 @@ struct ProgramSettings
     bool operator==(const ProgramSettings&) const = default;
 };
 
-// How much the modern picture draws, four settings chosen at once (.claude/docs/menu.md "The settings"). What each of
-// them costs: .claude/docs/verification.md "Performance".
-enum class GraphicsLevel : uint8_t
-{
-    Low,
-    Medium, // the default on a tablet and a phone
-    High,   // the default elsewhere: ProgramSettings{}
-    Own,    // other numbers, the player's
-};
-void setGraphicsLevel(ProgramSettings& settings, GraphicsLevel level); // Own: nothing changed
-GraphicsLevel graphicsLevelOf(const ProgramSettings& settings);
-// The defaults of a device that begins at this level.
-ProgramSettings settingsAtLevel(GraphicsLevel level);
+// The defaults of a tablet and a phone, whose graphics card is weaker (.claude/docs/verification.md "Performance").
+ProgramSettings weakerDeviceSettings();
 
 // A line that did not read: its number (from 1) and why.
 struct ProgramSettingsProblem

@@ -32,8 +32,8 @@ _Last updated: 2026-12-29_
   pad, then an Xbox One's and a DualSense made in the emulator's system, taken away and back, each flight the same
   headless (`gamepad.md` "The tests"). A real pad: step 8, if Marek has one by hand.
 - **Step 8, in part** (2026-12-27): installed on Marek's tablet, a HONOR Pad 9 (Adreno 710, 2560 x 1600), flown by Marek
-  and measured; Android begins at the graphics' level Medium, which holds 60 there (`verification.md` "Performance",
-  `app.md` "The settings"), and the menu has each part of it by itself. The blackout's
+  and measured; Android begins with the weaker device's numbers (Medium), which hold 60 there (`verification.md` "Performance",
+  `app.md` "The settings"), and the menu has each of them by itself. The blackout's
   pictures, 60 ms a step there, are drawn there in 16 ms since 2026-12-29 and the pull holds 59 pictures a second instead of 23 (`verification.md` "The
   hitches in a hard pull"). The 1 ms more of the GPU in the calm part is found, and
   the phones' gathered objects take it from 9.4 to 5.4 ms (the same place, "The phones' ways of drawing on the tablet"): on for

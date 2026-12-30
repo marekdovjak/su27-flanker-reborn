@@ -300,15 +300,10 @@ file(READ "${user}/reborn.ini" before)
 start(0 "wait
 tap settings
 expect F12 changes it in flight too
-expect HIGH
 finger renderer
-tap level
-lacks Custom
 tap tab-graphics
 tap night-lights
 tap ground-distance
-tap tab-picture
-expect Custom
 tap tab-sound
 expect 100 %
 key tab
@@ -350,7 +345,7 @@ endif()
 file(READ "${user}/reborn.ini" after)
 set(expected "${before}")
 foreach(change "# renderer = modern|renderer = classic" "# ground-distance = 64|ground-distance = 16"
-    "# object-distance = 8|object-distance = 2" "# antialiasing = 4|antialiasing = 0" "# night-lights = on|night-lights = off"
+    "# night-lights = on|night-lights = off"
     "# outside-mouse = on|outside-mouse = off"
     "# record = off|record = on" "# callsign =|callsign = Viper" "# game =|game = ${GAME}")
   string(REPLACE "|" ";" change "${change}")

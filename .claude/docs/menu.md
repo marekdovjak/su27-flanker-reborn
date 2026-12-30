@@ -26,6 +26,8 @@ the elements and their letters (`ui.md`), the encyclopedia, whose page and list 
 - `src/app/LastHost.h`, `src/app/LastHost.cpp` — the host joined last, this computer's own address.
 - `src/app/LastMission.h`, `src/app/LastMission.cpp` — the mission flown last, kept in a file.
 - `src/app/MenuScript.h`, `src/app/MenuScript.cpp` — `--menu-script`'s and `--graphics-script`'s lines read.
+- `src/app/Film.h`, `src/app/Film.cpp`, `src/app/FilmHand.h`, `src/app/FilmHand.cpp` — a script filmed: the video's
+  file with its held clock, the hand with its pointer ("A script filmed").
 - `src/app/FlightGraphics.h`, `src/app/FlightGraphics.cpp` — the pause's menu and the settings over a flight's picture ("The settings in
   a flight"); `src/app/PageInput.h`, `src/app/PageInput.cpp` (`ui.md` "The input").
 - `src/app/MissionFolders.h`, `src/app/MissionFolders.cpp` — the folders walked and the files read for the list.
@@ -190,29 +192,23 @@ that cannot be written says why.
 
 | Page | What |
 |---|---|
-| Picture | `renderer`; `fullscreen`; the level of the graphics; `field-of-view` (its slider in degrees, at 47 the setting's `original`) |
+| Picture | `renderer`; `fullscreen`; `field-of-view` (its slider in degrees, at 47 the setting's `original`) |
 | Graphics | `ground-distance` (1, 4, 16, 64); `object-distance` and `detail` (1, 2, 4, 8, 16); `hill-relief` (off, smooth, fine, strong); `sea` (off, soft, waves, strong); `antialiasing`; `render-scale` (its slider from 25 to 100 %); `night-lights`; `detail-fade`; `frame-limit` (its slider from 30 to 240 pictures a second, 60 by default, its right end no limit) |
 | Sound | `sound`; `sound-volume` in steps of 5 % |
 | Controls | on Windows and the Mac the table of the keys and the devices (`controls.md`, its file `controls.ini`), under OPTIONS `gamepad`, `joystick`, `outside-mouse`; elsewhere `touch`, `gamepad`, `outside-mouse` and, where a joystick can be, `joystick` and `joystick-invert`, an axis each |
 | Game | the game's folder; `callsign`; `record`; `sharing` (at once, not from the next flight); `editor-map` |
 
-- **The level of the graphics** sets four settings together (`data::setGraphicsLevel`): `ground-distance`,
-  `object-distance`, `detail` and `antialiasing`. Other numbers show as Custom and stay until a level is pressed; on
-  the page Graphics a number that no choice has is said in its row and stays until one is pressed.
-
-  | Level | Ground | Objects | Detail | Smooth edges | The default |
-  |---|---|---|---|---|---|
-  | low | 64 | 1 | 8 | off | |
-  | medium | 64 | 2 | 8 | off | on a tablet and a phone (Android, the iPad, the iPhone) |
-  | high | 64 | 8 | 8 | 4x | elsewhere |
-
-  They follow what a tablet's measurement showed (`verification.md` "Performance"): the reach of the objects and the
-  smooth edges cost the graphics card, the ground's reach and the models' detail (with a short reach) nearly nothing.
-  So low has the original's reach of the objects and gives up nothing that would not make it faster. Each row of the
-  page says in a few words what more of it costs.
+- **No level of the graphics** (low, medium, high) stands over the numbers: there was one until 0.5.0, and it changed no
+  more than the reach of the objects and the smooth edges, whose own rows are there (Marek, 2026-12-30). Each row says in
+  a few words what more of it costs. A number that no choice has is said in its row and stays until one is pressed.
+- **A tablet and a phone** (Android, the iPad, the iPhone) begin with `object-distance` 2 and `antialiasing` 0 in place
+  of 8 and 4 (`data::weakerDeviceSettings`; "Medium" in `verification.md`'s measurements, the PC's "High", and "Low" is
+  `object-distance` 1): these two cost the graphics card, the ground's reach and the models' detail (with a short reach)
+  nearly nothing.
 - **On a phone** the rows of Graphics stand in two columns of five, each control under its name with a short note beside
-  the name, the two switches side by side in the last two places, so that nothing is scrolled (elsewhere the two switches share a row,
-  and a low window has the rows closer together); the button of the defaults lies in the row of the page's name on every page.
+  the name, the two switches side by side in the last place, so that nothing is scrolled (elsewhere the two switches share a row,
+  and a low window has the rows closer together). The button of the defaults lies in the row of the page's name, on every
+  page and every device.
 - **What a device has not is not shown**: the full screen, the joystick and the game's folder on the iPad, the iPhone
   and Android, the touch controls on a computer, `editor-map` on a phone. A device with classic flat alone, no sound,
   no controls to choose or no network says so in `SettingsFacts` (`modern`, `sound`, `controls`, `network`): the pages
@@ -251,7 +247,7 @@ with the world beside it, so that each change is seen as it is made. The rows ar
 built by `buildOverFlight`): a row that comes to a page is there in a flight by itself. They stand in one column, the two
 switches side by side: all of them are seen at once in a window of 1280 x 720, and by fingers of 1280 x 800 points. In a
 lower one (a phone's shows about half of them) their box scrolls; the page's button of the defaults and CLOSE stay in
-their place.
+the head.
 
 - **Opened** from the pause's menu, where BACK, Escape and the pad's East lead back to it. GRAPHICS also by itself: by U
   on a keyboard and by GRAPHICS in the touch controls' menu (`touch.md`), in a track played too; then its button is CLOSE
@@ -341,6 +337,28 @@ which a script's menu has only with `--net-address`.
 
 Past its last line the program ends with 0. A line that cannot be done is logged with the page's words, exit 1.
 
+### A script filmed
+
+For the project's videos (`video.md` "The menu and the pages filmed"), in `--menu-script`:
+
+- `film <width> <height> <scale> <hz>/<n> <file>`: from now on the pages drawn at that size off the window, every n-th
+  picture of a clock of `hz` into the file of `app.md` "The flight's video". The program's clock is held
+  (`platform::holdClock`) and goes on by a picture at a time, so nothing depends on how fast the machine draws; while an
+  unmet `wait` waits, nothing is written. `film-end`, a flight's start and the menu's end close it.
+- **The hand**: while filming, `tap`, `type`, `key` and the editor's `put`, `press` and `drag` are done as a person does
+  them: the pointer goes there, rests, presses; the next line waits for it. The pointer, a ring at a press and the key's
+  name are in the picture.
+- `aim <element> [<across> <down>]` the pointer only; `stroke <element> <a> <d> <a> <d> <ms>` a drag inside it; `wheel
+  <notches> <ms>`; `label <text>` a key's name shown; `note <heading> | <line>` a light band with a heading and a
+  line for 5.6 s, the page darkened under it; `pointer on|off`;
+  `sweep axis<n> <from %> <to %> <ms>` the script's joystick moved, after a `device`.
+- `tap` takes shares of an element too (`tap clock 0.36 0.5`), and `@` is the whole page: for a list's rows and a
+  choice's list, which have no names.
+- `<file>.heard`: when a button went down (`d`), up (`u`) and a key (`k`), in seconds, for the clicks' sound.
+
+A `--graphics-script` with `--video` is filmed the same way (all the words but `film` and `film-end`): the pages come
+over a video's flight only then. The picture has the video's size in every look (F12), laid out 720 points high.
+
 ## The debriefing
 
 The flight flown last, from the summary (`debriefing.md` "The summary") that `MenuWindow.cpp` makes after each flight
@@ -362,7 +380,7 @@ that ended without an error; another flight's start takes it away.
 ## Tests
 
 `menu: ...` in `reborn_unit_tests`: every page's actions, a recording deleted only after the question, the line kept,
-messages, the debriefing from each page that opens it and back, the graphics' levels and each of their numbers (also by
+messages, the debriefing from each page that opens it and back, each number of the graphics (also by
 the keys alone and with a weaker device's defaults), a network game hosted and joined, each page inside its window at six
 sizes and on two phones. `app-window-menu`: the live background's aircraft without a marking; the first
 flight, the same mission from the list and a track played, their traces the same byte for byte as from the command line,

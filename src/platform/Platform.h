@@ -543,6 +543,8 @@ void keyLetter(uint16_t scanCode, char (&letter)[16]);
 uint64_t milliseconds();
 // The same clock in microseconds (the frame times).
 uint64_t microseconds();
+// Both stand at a moment of the caller's from now on (a script filmed); 0: the system's again.
+void holdClock(uint64_t us);
 // The program waits at least so many milliseconds.
 void sleep(uint32_t ms);
 // The program waits so many microseconds as exactly as the system can (its last part without giving the core away).

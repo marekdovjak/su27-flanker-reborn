@@ -38,6 +38,23 @@ TEST_CASE("game text: one byte a letter made UTF-8, a title one line, a briefing
     CHECK(utf8("a\x85", GameTextLines::One, small) == "a\xE2\x80\xA6");
 }
 
+TEST_CASE("mission summary: the sides in words of no country")
+{
+    CHECK(missionSideName(1) == "Russia");
+    namePlainSides(true);
+    CHECK(missionSideName(0) == "Unknown");
+    CHECK(missionSideName(1) == "Friend");
+    CHECK(missionSideName(2) == "Enemy");
+    CHECK(missionSideName(3) == "Enemy 2");
+    CHECK(missionSideName(1, 2) == "Enemy");
+    CHECK(missionSideName(2, 2) == "Friend");
+    CHECK(missionSideName(4, 2) == "Enemy 3");
+    CHECK(missionSideName(4, 0) == "Enemy 4");
+    CHECK(missionSideName(200) == "Unknown");
+    namePlainSides(false);
+    CHECK(missionSideName(2) == "Ukraine");
+}
+
 TEST_CASE("mission summary: the title, the time of day and the player's aircraft")
 {
     MadeFile file;

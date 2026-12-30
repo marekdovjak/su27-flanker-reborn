@@ -73,8 +73,12 @@ struct MissionSummary
 // The summary of a file's bytes; every file gives one, a damaged one with what could be read of it.
 MissionSummary summariseMission(std::span<const uint8_t> file, MissionFileKind kind);
 
-// A side's name; "Unknown" for 0 and any past the last (Mission::kMaxSide).
-std::string_view missionSideName(uint8_t side);
+// The sides named in words of no country (--side-names plain): the side `own` a friend, every other an enemy. Set once,
+// at the program's start.
+void namePlainSides(bool plain);
+bool plainSides();
+// A side's name; "Unknown" for 0 and any past the last (Mission::kMaxSide). `own`: whose friend, for the plain names.
+std::string_view missionSideName(uint8_t side, uint8_t own = 1);
 
 // Why the file cannot be flown or played, for a person; empty when it can.
 std::string_view missionSummaryProblem(const MissionSummary& summary);

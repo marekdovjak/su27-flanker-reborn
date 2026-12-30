@@ -169,6 +169,10 @@
     <ClCompile Include="..\..\src\app\VirtualJoystick.cpp" />
     <ClInclude Include="..\..\src\app\FlightVideo.h" />
     <ClCompile Include="..\..\src\app\FlightVideo.cpp" />
+    <ClInclude Include="..\..\src\app\Film.h" />
+    <ClCompile Include="..\..\src\app\Film.cpp" />
+    <ClInclude Include="..\..\src\app\FilmHand.h" />
+    <ClCompile Include="..\..\src\app\FilmHand.cpp" />
     <ClInclude Include="..\..\src\app\NetGame.h" />
     <ClCompile Include="..\..\src\app\NetGame.cpp" />
     <ClInclude Include="..\..\src\app\NetSocket.h" />

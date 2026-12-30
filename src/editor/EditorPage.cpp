@@ -1197,7 +1197,7 @@ void EditorPage::missionPanel(ui::Ui& ui)
     const float x = panel_.x + 20.0f;
     ui.label(x, barHigh_ + 34.0f, "The mission", 22.0f, Weight::Bold);
     ui.label(x, barHigh_ + 58.0f,
-             std::string(data::missionSideName(document_.head().playerSide)) + kDot +
+             std::string(data::missionSideName(document_.head().playerSide, document_.head().playerSide)) + kDot +
                  (own_            ? file_
                   : file_.empty() ? "not saved yet"
                                   : "a copy of " + file_),
@@ -1253,7 +1253,8 @@ void EditorPage::flightPanel(ui::Ui& ui, const Item& item)
     heading(ui, flightName(item.id), facts_.rules.kindOf(group.record.type));
     ui.label(x, barHigh_ + 58.0f,
              aircraftName(group.record.type) + " \u00D7 " + std::to_string(group.record.countMinus1 + 1) + kDot +
-                 std::string(data::missionSideName(group.record.side)) + (player ? std::string(kDot) + "you lead" : ""),
+                 std::string(data::missionSideName(group.record.side, document_.head().playerSide)) +
+                 (player ? std::string(kDot) + "you lead" : ""),
              15.0f, Weight::Regular, 0.85f, Align::Left, panelWide_ - 34.0f - kInfoWide - 8.0f);
     const float high = facts_.touch ? 50.0f : 44.0f;
     constexpr std::array<std::string_view, 3> kTabs{"FLIGHT", "WEAPONS", "ROUTE"};
@@ -1352,7 +1353,7 @@ std::vector<EditorPage::Option> EditorPage::options() const
     case Pick::Side:
         for (uint8_t side = 1; side <= data::Mission::kMaxSide; ++side)
         {
-            add(data::missionSideName(side), side, group.record.side);
+            add(data::missionSideName(side, document_.head().playerSide), side, group.record.side);
         }
         break;
     case Pick::Task:
@@ -1494,7 +1495,8 @@ void EditorPage::flightTab(ui::Ui& ui, const Item& item, const Group& group, flo
                                 (bottom - y) / static_cast<float>(6 + MissionDocument::kMaxGroupAircraft));
     pickRow(ui, y, high, "Aircraft", "type", aircraftName(group.record.type), Pick::Aircraft);
     y += high;
-    pickRow(ui, y, high, "Side", "side", data::missionSideName(group.record.side), Pick::Side);
+    pickRow(ui, y, high, "Side", "side", data::missionSideName(group.record.side, document_.head().playerSide),
+            Pick::Side);
     y += high;
     pickRow(ui, y, high, "Task", "task", group.record.task < kTasks.size() ? kTasks[group.record.task] : "Unknown",
             Pick::Task);
@@ -1877,7 +1879,8 @@ void EditorPage::banner(ui::Ui& ui)
     {
         data::UnitRecord record{};
         facts_.units.setKind(record, newSign_, newKinds_[static_cast<size_t>(newSign_)]);
-        more = facts_.units.nameOf(record) + kDot + std::string(data::missionSideName(unitSide()));
+        more = facts_.units.nameOf(record) + kDot +
+               std::string(data::missionSideName(unitSide(), document_.head().playerSide));
     }
     else if (mark)
     {

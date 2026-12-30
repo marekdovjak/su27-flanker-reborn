@@ -214,7 +214,7 @@ void EditorPage::placingPanel(ui::Ui& ui)
              : !part.empty()              ? part
                                           : "Choose it, then tap the map",
              15.0f, Weight::Regular, 0.85f);
-    pickRow(ui, y, high, "Side", "side", data::missionSideName(unitSide()), Pick::NewSide);
+    pickRow(ui, y, high, "Side", "side", data::missionSideName(unitSide(), document_.head().playerSide), Pick::NewSide);
     y += high;
     int32_t course = courseOf(newHeading_);
     if (courseRow(ui, y, high, course))
@@ -304,7 +304,7 @@ void EditorPage::unitPanel(ui::Ui& ui, const Item& item)
     }
     ui.label(x, barHigh_ + 58.0f, about, 15.0f, Weight::Regular, 0.85f, Align::Left,
              panelWide_ - 34.0f - kInfoWide - 8.0f);
-    pickRow(ui, y, high, "Side", "side", data::missionSideName(unit.side), Pick::UnitSide);
+    pickRow(ui, y, high, "Side", "side", data::missionSideName(unit.side, document_.head().playerSide), Pick::UnitSide);
     y += high;
     if (fights)
     {
@@ -402,12 +402,12 @@ void EditorPage::rulesSheet(ui::Ui& ui, float y)
     y += high;
     if (somebodyPlays())
     {
-        row(ui, y, "Your side", data::missionSideName(head.playerSide));
+        row(ui, y, "Your side", data::missionSideName(head.playerSide, document_.head().playerSide));
     }
     else
     {
-        pickRow(ui, y, high, "Your side", "mission-side", data::missionSideName(head.playerSide), Pick::MissionSide, 0,
-                kWords);
+        pickRow(ui, y, high, "Your side", "mission-side",
+                data::missionSideName(head.playerSide, document_.head().playerSide), Pick::MissionSide, 0, kWords);
     }
     y += high;
     const auto skill = [](uint8_t value) { return value < 4 ? kSkills[value] : "Unknown"; };
@@ -539,11 +539,11 @@ void EditorPage::sheetOptions(std::vector<Option>& all) const
     {
         if (now == 0)
         {
-            add(data::missionSideName(0), 0, now);
+            add(data::missionSideName(0, document_.head().playerSide), 0, now);
         }
         for (uint8_t side = 1; side <= data::Mission::kMaxSide; ++side)
         {
-            add(data::missionSideName(side), side, now);
+            add(data::missionSideName(side, document_.head().playerSide), side, now);
         }
     };
     const auto skills = [&](uint8_t now)

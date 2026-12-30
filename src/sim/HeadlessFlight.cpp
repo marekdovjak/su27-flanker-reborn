@@ -1193,6 +1193,7 @@ bool FlightRun::open()
     world.joystick = p.joystick;
     world.mirrors = setup.mirrors == MirrorsUse::On || (setup.mirrors == MirrorsUse::Game && p.game->mirrorsOption);
     world.sideColours = setup.sideColours;
+    world.watchIncoming = setup.watchIncoming;
     world.input.joystick = !p.joystickReadings.empty() ? startReading(p.joystickReadings) : setup.windowJoystickStart;
     if (setup.network != nullptr)
     {

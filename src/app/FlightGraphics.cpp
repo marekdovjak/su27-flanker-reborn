@@ -26,6 +26,7 @@ constexpr size_t kMostWords = 8192;
 constexpr uint64_t kUntilMost = 30000; // ms a script waits for a text
 // The page's least size, in points: a window lower than it gets smaller letters.
 constexpr ui::Box kLeast{0.0f, 0.0f, 760.0f, 620.0f};
+constexpr float kFilmHigh = 720.0f; // a filmed picture's height in points
 } // namespace
 
 struct FlightGraphics::Page
@@ -124,6 +125,17 @@ void FlightGraphics::close()
     page_->controls.close();
     write();
     open_ = false;
+}
+
+void FlightGraphics::film(int32_t width, int32_t height, uint64_t us)
+{
+    if (!hand_.on())
+    {
+        filmWidth_ = width;
+        filmHeight_ = height;
+        hand_.start(static_cast<float>(width), static_cast<float>(height), static_cast<float>(height) / kFilmHigh);
+    }
+    hand_.step(us, made_);
 }
 
 bool FlightGraphics::scripted(platform::Event& event)
@@ -288,6 +300,10 @@ void FlightGraphics::readDevices(std::span<const data::DeviceState> devices)
     {
         page_->controls.setLetters(keyLetters());
     }
+    if (scriptedDevice_)
+    {
+        sweep_.give(*scriptedDevice_, platform::microseconds());
+    }
     page_->controls.setDevices(scriptedDevice_ ? std::span<const data::DeviceState>(&*scriptedDevice_, 1) : devices);
 }
 
@@ -308,10 +324,20 @@ bool FlightGraphics::refresh(const platform::Window& window, const menu::OverFli
     flight_.kept = kept;
     flight_.keyboard = !touch_;
     const scene::TouchArea touched = touchArea(window, options_.hiddenWindow);
-    const ui::Area area{static_cast<float>(touched.width), static_cast<float>(touched.height),
-                        static_cast<float>(touched.scale), static_cast<float>(touched.left),
-                        static_cast<float>(touched.top),   static_cast<float>(touched.right),
-                        static_cast<float>(touched.bottom)};
+    ui::Area area{static_cast<float>(touched.width), static_cast<float>(touched.height),
+                  static_cast<float>(touched.scale), static_cast<float>(touched.left),
+                  static_cast<float>(touched.top),   static_cast<float>(touched.right),
+                  static_cast<float>(touched.bottom)};
+    if (hand_.on())
+    {
+        area = {static_cast<float>(filmWidth_),
+                static_cast<float>(filmHeight_),
+                static_cast<float>(filmHeight_) / kFilmHigh,
+                0.0f,
+                0.0f,
+                0.0f,
+                0.0f};
+    }
     setArea(area, touch_);
     readDevices(devices);
     flushMove();
@@ -323,7 +349,8 @@ bool FlightGraphics::refresh(const platform::Window& window, const menu::OverFli
         feed({}); // another page: the rows' heights and the rows are told by the build before
         feed({});
     }
-    if (!script_.empty() && made_.empty() && !close_ && platform::milliseconds() >= pausedTo_ && !scriptStep(picture))
+    if (!script_.empty() && made_.empty() && !hand_.busy() && !close_ && platform::milliseconds() >= pausedTo_ &&
+        !scriptStep(picture))
     {
         return false;
     }
@@ -379,6 +406,7 @@ void FlightGraphics::draw(int32_t width, int32_t height)
     if (open_)
     {
         page_->painter.draw(page_->canvas.shapes(), width, height);
+        hand_.draw(page_->painter, width, height);
     }
 }
 
@@ -436,13 +464,16 @@ bool FlightGraphics::scriptStep(const Picture& picture)
     case What::Tap:
     case What::Finger:
     {
-        ui::Box place;
-        if (!page_->ui.find(line.text, place))
+        if (!elementPlace(line.text, page_->ui, event.x, event.y))
         {
             return failed(line, "nothing to press named " + line.text);
         }
-        page_->ui.toPixels(place.x + place.w / 2.0f, place.y + place.h / 2.0f, event.x, event.y);
         const bool finger = line.what == What::Finger;
+        if (hand_.on())
+        {
+            hand_.click(event.x, event.y);
+            return true;
+        }
         event.button = platform::MouseButton::Left;
         for (const Type type :
              {Type::MouseMotion, finger ? Type::FingerDown : Type::MouseDown, finger ? Type::FingerUp : Type::MouseUp})
@@ -464,6 +495,10 @@ bool FlightGraphics::scriptStep(const Picture& picture)
         {
             return failed(line, "no key named " + line.text);
         }
+        if (hand_.on())
+        {
+            hand_.label(keyLabel(line.text));
+        }
         for (const Type type : {Type::KeyDown, Type::KeyUp})
         {
             event.type = type;
@@ -480,8 +515,25 @@ bool FlightGraphics::scriptStep(const Picture& picture)
             return failed(line, "no control of the script's joystick: " + wrong);
         }
         scriptedDevice_ = scriptedDevice(entries, 0);
+        if (hand_.on())
+        {
+            scriptedDevice_->name = "Joystick"; // as a real one is shown
+        }
         return true;
     }
+    case What::Aim:
+    case What::Stroke:
+    case What::Wheel:
+    case What::Label:
+    case What::Note:
+    case What::Pointer:
+    {
+        std::string why;
+        return filmWord(line, hand_, page_->ui, why) || failed(line, why);
+    }
+    case What::Sweep:
+        return (scriptedDevice_ && sweep_.begin(line.text, platform::microseconds())) ||
+               failed(line, "sweep takes axis<n> <from %> <to %> <ms>, after a device");
     default:
         return failed(line, "no word of a script for the pages over a flight");
     }

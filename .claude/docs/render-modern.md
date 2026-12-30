@@ -321,7 +321,7 @@ only about a sixth of their corners lie on a corner of another piece. Four setti
 - **What it costs**: a pixel of a hill two texture reads and the light; more bytes for a corner, since a shade between
   two is no whole number ("The corners packed"). On this PC's integrated chip little (`verification.md`
   "Performance", the hills' relief); an Android tablet's GPU takes 1.1 ms more for `fine` and 0.3 for
-  `smooth` and holds its 60 pictures a second (the same place), so the levels of the graphics leave it alone. No phone is measured.
+  `smooth` and holds its 60 pictures a second (the same place), so a weaker device begins with it too. No phone is measured.
 - Between off and another setting every region is made anew, the nearest first and what is not made at all before it;
   each is drawn as it was until it is, so the ground stays whole (`Chunk::again`). Between the others only the programs
   change. Without its
@@ -364,7 +364,7 @@ settings (`Sea`; Marek chose the default and the others from pictures, `decision
   squares of 4 km by the regions' own polygons. The mask is made from the map's file, a region at each picture (all at
   once for a captured one), so the far sea comes in a few seconds after the start, over a second.
 - **What it costs**: `verification.md` "Performance", the sea: little on a PC, 2.8 ms of the GPU for `soft` on the
-  Android tablet, which keeps its 60 pictures a second; no phone is measured, and the levels of the graphics leave it alone. **Between two pictures** (`setSea`, the page of a flight) another setting makes its programs
+  Android tablet, which keeps its 60 pictures a second; no phone is measured, and a weaker device begins with it too. **Between two pictures** (`setSea`, the page of a flight) another setting makes its programs
   and, with waves, their tile; what is known of the map's water stays but for off, nothing of the ground is made anew,
   and the same setting again makes nothing. Without its programs (a driver that refuses them) it is off and the log says
   so; the flight's page does not try them again until its row is changed (`setModernSettings`' `before`). The renderer's
@@ -582,7 +582,7 @@ here is how they are drawn and the multipliers.
   trail's places are its step's, its beginning its object's drawn pose.
 - **Settings** (`app.md` "The settings file"): `object-distance` multiplies the reach, `detail` the size factor,
   `object-detail` keeps the cells' objects (0 to 3 or `game`). `ObjectsReport` counts what a picture drew. What they
-  cost a tablet's graphics card, and the menu's three levels of them: `verification.md` "Performance", `menu.md` "The
+  cost a tablet's graphics card, and what a weaker device begins with: `verification.md` "Performance", `menu.md` "The
   settings". They can be set between any two pictures (`setModernSettings`); nothing is made anew for them.
 
 ### The objects gathered
@@ -590,7 +590,7 @@ here is how they are drawn and the multipliers.
 Off by default (`ModernRenderer::setGathering`, before the models are given); for a driver that takes its time over
 every draw: on in Symbian's player, on Android and on the iPhone (`platform::drawsAreDear()`, given by `setUpModern`): a
 tablet's GPU needs 6.2 ms a picture with it and 9.3 without, an iPhone's processor 1.9 and 3.3 to 3.8. Off on a PC, which only
-loses by it, on the iPad, which gains little at Medium and loses a little at its higher level, and on the Mac, where it is not
+loses by it, on the iPad, which gains little at Medium and loses a little at High, and on the Mac, where it is not
 measured (`verification.md` "The phones' ways of drawing on the tablet", "The gathering on the iPad and the iPhone"). `--gathering on|off`
 (`app.md`) turns it for a comparison. In the smooth look the draws of the map cells' objects without states of their own (`ModelDraw::still`) are
 put into one list of triangles, the lines, the shadows and the faces seen through behind them (`GatheredObjects`), and

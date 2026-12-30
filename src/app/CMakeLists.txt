@@ -50,6 +50,8 @@ target_sources(reborn PRIVATE
   FlightGamepad.h FlightGamepad.cpp
   VirtualJoystick.h VirtualJoystick.cpp
   FlightVideo.h FlightVideo.cpp
+  Film.h Film.cpp
+  FilmHand.h FilmHand.cpp
   NetGame.h NetGame.cpp
   NetSocket.h NetSocket.cpp
   GameFinder.h GameFinder.cpp

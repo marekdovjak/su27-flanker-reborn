@@ -126,30 +126,16 @@ TEST_CASE("settings pages: the picture")
     CHECK(p.tap("renderer", 0.9f).empty());
 }
 
-TEST_CASE("settings pages: the levels of the graphics, the player's own numbers left alone")
+TEST_CASE("settings pages: the player's own numbers, which no choice has, left alone")
 {
-    constexpr std::string_view kFour = "ground-distance,object-distance,detail,antialiasing,";
-    Pages p;
-    CHECK(p.tap("level", 0.1f) == kFour);
-    CHECK(data::graphicsLevelOf(p.pages.settings()) == data::GraphicsLevel::Low);
-    CHECK(p.tap("level", 0.5f) == kFour);
-    CHECK(data::graphicsLevelOf(p.pages.settings()) == data::GraphicsLevel::Medium);
-    CHECK_FALSE(p.says("Custom"));
-
-    // One number of the level's another: the player's own, also when it is the antialiasing alone.
-    p.tap("tab-graphics");
-    CHECK(p.tap("antialiasing", 0.3f) == "antialiasing,");
-    p.tap("tab-picture");
-    CHECK(p.says("Custom"));
-
     data::ProgramSettings own;
     own.groundDistance = 20;
+    Pages p;
     p.pages.setSettings(own);
-    CHECK(p.says("Custom"));
-    CHECK(p.tap("fullscreen") == "fullscreen,");
+    p.tap("tab-graphics");
+    CHECK(p.says("your own number, 20"));
+    CHECK(p.tap("night-lights") == "night-lights,");
     CHECK(p.pages.settings().groundDistance == 20);
-    CHECK(p.tap("level", 0.9f) == kFour);
-    CHECK(data::graphicsLevelOf(p.pages.settings()) == data::GraphicsLevel::High);
 }
 
 TEST_CASE("settings pages: the graphics, each number by itself")
@@ -339,7 +325,6 @@ TEST_CASE("settings pages: a device whose small graphics chip draws the modern p
         return p.ui.find(name, box);
     };
     CHECK_FALSE(has("renderer"));
-    CHECK_FALSE(has("level"));
     CHECK(has("mirrors"));
     p.tap("tab-graphics");
     for (const std::string_view name :
@@ -378,7 +363,6 @@ TEST_CASE("settings pages: a device with classic flat alone, no sound and no oth
         CHECK_FALSE(has("tab-sound"));
         CHECK_FALSE(has("tab-controls"));
         CHECK_FALSE(has("renderer"));
-        CHECK_FALSE(has("level"));
         CHECK(p.tap("mirrors", 0.9f) == "mirrors,");
         CHECK(p.pages.settings().mirrors == data::MirrorsSetting::On);
         CHECK(p.tap("side-marks", 0.75f) == "side-marks,");
@@ -417,10 +401,12 @@ TEST_CASE("settings pages: back to the defaults, this page's alone")
     REQUIRE(own.setGameFolder("D:/Su27"));
     REQUIRE(own.setCallsign("Viper"));
     p.pages.setSettings(own);
-    CHECK(p.tap("defaults") ==
-          "renderer,fullscreen,ground-distance,object-distance,detail,antialiasing,field-of-view,");
+    CHECK(p.tap("defaults") == "renderer,fullscreen,field-of-view,");
     CHECK(p.pages.settings().renderer == data::RendererSetting::Modern);
-    CHECK(data::graphicsLevelOf(p.pages.settings()) == data::GraphicsLevel::High);
+    CHECK(p.pages.settings().detail == 3); // the graphics' page has it
+    p.tap("tab-graphics");
+    p.tap("defaults");
+    CHECK(p.pages.settings().detail == data::ProgramSettings{}.detail);
     CHECK(p.pages.settings().soundVolume == 20);
     p.tap("tab-game");
     CHECK(p.tap("defaults") == "callsign,record,sharing,editor-map,");
@@ -432,16 +418,13 @@ TEST_CASE("settings pages: back to the defaults, this page's alone")
 
 TEST_CASE("settings pages: back to the defaults of a weaker device")
 {
-    const data::ProgramSettings weaker = data::settingsAtLevel(data::GraphicsLevel::Medium);
+    const data::ProgramSettings weaker = data::weakerDeviceSettings();
     Pages p;
     p.pages.setDefaults(weaker);
-    for (const std::string_view tab : {"tab-picture", "tab-graphics"})
-    {
-        p.pages.setSettings({}); // High
-        p.tap(tab);
-        p.tap("defaults");
-        CHECK(p.pages.settings() == weaker);
-    }
+    p.pages.setSettings({});
+    p.tap("tab-graphics");
+    p.tap("defaults");
+    CHECK(p.pages.settings() == weaker);
 }
 
 TEST_CASE("settings pages: the graphics: the limit of pictures a second")
@@ -556,12 +539,11 @@ TEST_CASE("settings pages: every control inside its window")
             CHECK(defaults.right() <= p.ui.width());
             test::Vector<ui::Box> placed;
             for (const std::string_view name :
-                 {"renderer",        "fullscreen",  "level",        "field-of-view", "ground-distance",
-                  "object-distance", "detail",      "antialiasing", "render-scale",  "night-lights",
-                  "detail-fade",     "frame-limit", "sound",        "sound-volume",  "gamepad",
-                  "hill-relief",     "sea",         "joystick",     "invert-x",      "invert-rudder",
-                  "outside-mouse",   "game",        "callsign",     "record",        "sharing",
-                  "editor-map"})
+                 {"renderer",    "fullscreen",   "field-of-view", "ground-distance", "object-distance",
+                  "detail",      "antialiasing", "render-scale",  "night-lights",    "detail-fade",
+                  "frame-limit", "sound",        "sound-volume",  "gamepad",         "hill-relief",
+                  "sea",         "joystick",     "invert-x",      "invert-rudder",   "outside-mouse",
+                  "game",        "callsign",     "record",        "sharing",         "editor-map"})
             {
                 ui::Box box;
                 if (p.ui.find(name, box))
@@ -569,8 +551,8 @@ TEST_CASE("settings pages: every control inside its window")
                     CAPTURE(test::String(name));
                     CHECK(box.x >= (p.phone ? 154.0f : 264.0f));
                     CHECK(box.right() <= p.ui.width());
-                    CHECK(box.bottom() <= (p.phone ? p.ui.height() : defaults.y));
-                    CHECK((!p.phone || box.y >= defaults.bottom()));
+                    CHECK(box.bottom() <= p.ui.height());
+                    CHECK(box.y >= defaults.bottom());
                     for (const ui::Box& other : placed)
                     {
                         CHECK((box.x >= other.right() || other.x >= box.right() || box.y >= other.bottom() ||
@@ -674,7 +656,7 @@ TEST_CASE("settings pages: over a flight all of the graphics seen at once, none 
         ui::Box defaults;
         REQUIRE(p.ui.find("close", close));
         REQUIRE(p.ui.find("defaults", defaults));
-        const float bottom = phone ? p.ui.height() : defaults.y;
+        const float bottom = p.ui.height();
         test::Vector<ui::Box> placed;
         size_t inView = 0;
         for (const std::string_view name : kRows)
@@ -853,7 +835,7 @@ TEST_CASE("settings pages: over a flight the picture and the sound, their rows s
             p.pages.openOverFlight(page);
             p.send({});
             p.send({});
-            const std::initializer_list<std::string_view> picture{"renderer", "level", "field-of-view", "fullscreen"};
+            const std::initializer_list<std::string_view> picture{"renderer", "field-of-view", "fullscreen"};
             const std::initializer_list<std::string_view> sound{"sound", "sound-volume"};
             ui::Box above;
             REQUIRE(p.ui.find("close", above));

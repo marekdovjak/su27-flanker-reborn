@@ -6,6 +6,7 @@
 #include "app/ControlsFile.h"
 #include "app/Display.h"
 #include "app/Files.h"
+#include "app/Film.h"
 #include "app/Flight.h"
 #include "app/FlightAudio.h"
 #include "app/FlightControls.h"
@@ -50,6 +51,7 @@ namespace reborn::app
 namespace
 {
 constexpr int kExitFailed = 1;
+constexpr uint64_t kFilmStartUs = 1000000; // the clock at a filmed flight's start
 constexpr uint16_t kScanEscape = 0x01;
 constexpr uint16_t kScanF12 = 0x58; // F12's place (set 1): the program's key, never the game's
 // The report key's place: PrtScn (extended 0x37); Shift+F12 the same where Windows takes PrtScn. Never the game's.
@@ -927,6 +929,17 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
     {
         return kExitFailed;
     }
+    // The pages over the flight are there but in a video, whose flight nobody watches; a script's are filmed with it.
+    const bool filmed = video.isOpen() && !options.graphicsScript.empty();
+    const bool hasPages = !video.isOpen() || filmed;
+    std::optional<Mode> filmedMode; // of the film's last picture
+    struct ClockHeld
+    {
+        ~ClockHeld()
+        {
+            platform::holdClock(0);
+        }
+    } clockHeld;
     // (The players of a network game share the time: it goes on.)
     const bool pauseWhenLeft = options.frames < 0 && !video.isOpen() && !network;
     // The classic pictures' size in the window (the setting classic-size).
@@ -1297,11 +1310,10 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
             {
                 graphics.event(e);
             }
-            return pages || e.scanCode == FlightGraphics::kScanKey ||
-                   (e.key == platform::Key::Escape && !video.isOpen());
+            return pages || e.scanCode == FlightGraphics::kScanKey || (e.key == platform::Key::Escape && hasPages);
         }
         // Escape: the pause's menu (not in a video, whose flight nobody watches).
-        if (e.key == platform::Key::Escape && !graphics.isOpen() && !video.isOpen())
+        if (e.key == platform::Key::Escape && !graphics.isOpen() && hasPages)
         {
             if (held == pageKeys.end())
             {
@@ -1331,7 +1343,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
             {
                 closePages();
             }
-            else if (!e.repeat && !pageWanted && !video.isOpen())
+            else if (!e.repeat && !pageWanted && hasPages)
             {
                 pageWanted = OverPage::Graphics;
             }
@@ -1492,6 +1504,35 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
         }
         sound.change(options, before, settings, files.files, world, clock.paused);
     };
+    // The flight's picture of now into the framebuffer bound (a script's `shot`, a filmed page): the ground whole, so
+    // that the same settings give the same picture.
+    const auto picture = [&](int32_t width, int32_t height, int32_t depthBits, int32_t stencilBits)
+    {
+        if (mode == Mode::Modern)
+        {
+            modern.setDepthBits(depthBits);
+            modern.setStencilBits(stencilBits);
+            modern.setGroundWhole(true);
+            modern.draw(*shown, static_cast<int64_t>(loopClock.us() - latestDueUs), width, height);
+            modern.setGroundWhole(false);
+            modern.setDepthBits(display.window.depthBits());
+            modern.setStencilBits(display.window.stencilBits());
+            return;
+        }
+        // The classic pictures go into what they know as the window's framebuffer.
+        render::gl::GLint bound = 0;
+        display.gl.getIntegerv(render::gl::kFramebufferBinding, &bound);
+        const auto window = std::exchange(display.gl.windowFramebuffer, static_cast<render::gl::GLuint>(bound));
+        if (mode == Mode::Classic || smoothOnFrame)
+        {
+            display.presenter.draw(width, height, classicFit);
+        }
+        else
+        {
+            display.smooth.present(width, height, classicFit);
+        }
+        display.gl.windowFramebuffer = window;
+    };
     // The limit of pictures a second (app.md "The pictures' pace"), by the wall clock alone.
     PicturePace pace;
     while (running)
@@ -1507,6 +1548,13 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
             {
                 platform::sleepExactly((startNs - nowNs) / 1000);
             }
+        }
+        if (filmed)
+        {
+            const uint64_t filmUs = kFilmStartUs + refreshes * 1000000u / displayClock;
+            platform::holdClock(filmUs);
+            graphics.film(options.windowWidth != 0 ? options.windowWidth : FlightPictures::kWidth,
+                          options.windowWidth != 0 ? options.windowHeight : FlightPictures::kHeight, filmUs);
         }
         platform::Event event;
         while (graphics.scripted(event) || platform::pollEvent(event))
@@ -1633,34 +1681,6 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
             {
                 graphics.gamepad(pad);
             }
-            // A script's `shot`: the ground whole, so that the same settings give the same picture.
-            const auto picture = [&](int32_t width, int32_t height, int32_t depthBits, int32_t stencilBits)
-            {
-                if (mode == Mode::Modern)
-                {
-                    modern.setDepthBits(depthBits);
-                    modern.setStencilBits(stencilBits);
-                    modern.setGroundWhole(true);
-                    modern.draw(*shown, static_cast<int64_t>(loopClock.us() - latestDueUs), width, height);
-                    modern.setGroundWhole(false);
-                    modern.setDepthBits(display.window.depthBits());
-                    modern.setStencilBits(display.window.stencilBits());
-                    return;
-                }
-                // The classic pictures go into what they know as the window's framebuffer.
-                render::gl::GLint bound = 0;
-                display.gl.getIntegerv(render::gl::kFramebufferBinding, &bound);
-                const auto window = std::exchange(display.gl.windowFramebuffer, static_cast<render::gl::GLuint>(bound));
-                if (mode == Mode::Classic || smoothOnFrame)
-                {
-                    display.presenter.draw(width, height, classicFit);
-                }
-                else
-                {
-                    display.smooth.present(width, height, classicFit);
-                }
-                display.gl.windowFramebuffer = window;
-            };
             menu::OverFlight over;
             over.renderer = mode == Mode::Modern    ? data::RendererSetting::Modern
                             : mode == Mode::Classic ? data::RendererSetting::Classic
@@ -1954,9 +1974,40 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
                     width = options.windowWidth;
                     height = options.windowHeight;
                 }
-                videoPicture.resize(static_cast<size_t>(width) * static_cast<size_t>(height) * 4);
                 bool drawn = false;
-                if (mode == Mode::Modern)
+                if (filmed && options.windowWidth != 0)
+                {
+                    // Every mode as the window has it, at the video's one size, with the page and the hand over it.
+                    width = options.windowWidth;
+                    height = options.windowHeight;
+                    modern.setBackground(pictures.background(), pictures.backgroundVersion());
+                    if (mode == Mode::Classic)
+                    {
+                        pictures.drawLatest(world);
+                        display.presenter.setPicture(pictures.frame(), FlightPictures::kWidth, FlightPictures::kHeight);
+                        display.presenter.setPalette(pictures.palette());
+                    }
+                    else if (mode == Mode::ClassicSmooth)
+                    {
+                        // The refresh of the change itself may be one the video leaves out.
+                        if (mode != filmedMode && !frameDue)
+                        {
+                            pictures.drawLatestSmooth(world);
+                        }
+                        showSmooth(mode != filmedMode);
+                    }
+                    filmedMode = mode;
+                    drawn = pictureOffWindow(
+                        display.gl, width, height,
+                        [&](int32_t depthBits, int32_t stencilBits)
+                        {
+                            picture(width, height, depthBits, stencilBits);
+                            graphics.draw(width, height);
+                        },
+                        videoPicture);
+                }
+                else if (videoPicture.resize(static_cast<size_t>(width) * static_cast<size_t>(height) * 4);
+                         mode == Mode::Modern)
                 {
                     modern.setBackground(pictures.background(), pictures.backgroundVersion());
                     drawn = modern.capture(*shown, static_cast<int64_t>(refreshUs - latestDueUs), width, height,
@@ -2340,6 +2391,11 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
     }
     if (!video.close())
     {
+        failed = true;
+    }
+    if (std::string error; filmed && !writeHeard(options.video + ".heard", graphics.hand(), error))
+    {
+        platform::log(error.c_str());
         failed = true;
     }
     reports.poll(options.hiddenWindow || !display.window.isOpen() ? nullptr : &display.window, true);
