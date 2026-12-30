@@ -248,6 +248,45 @@ void writeModel(Bytes& b)
     b.set16(partAt + 1, nestedAt);
 }
 
+// A burst: one see-through face of eight corners about the model's middle, seen from every side.
+void writeBurst(Bytes& b)
+{
+    b.size = 0;
+    const size_t root = head(b, 800);
+    b.set16(root + 0x11, b.here());
+    constexpr std::array<std::array<int16_t, 2>, 8> kRound{
+        {{600, 0}, {424, 424}, {0, 600}, {-424, 424}, {-600, 0}, {-424, -424}, {0, -600}, {424, -424}}};
+    b.u16(static_cast<uint32_t>(kRound.size()));
+    for (const std::array<int16_t, 2>& v : kRound)
+    {
+        b.s16(v[0]);
+        b.s16(v[1]);
+        b.s16(0);
+    }
+    const uint16_t corners = b.here();
+    for (uint32_t i = 0; i < kRound.size(); ++i)
+    {
+        b.u16(i);
+    }
+    const uint16_t face = b.here();
+    b.u8(3);
+    b.u16(static_cast<uint32_t>(kRound.size()));
+    b.u16(corners);
+    b.u16(0x0F04);
+    b.u16(0xFFFF);
+    b.u16(0xFFFF);
+    b.u16(8);
+    b.set16(root + 0x13, b.here());
+    b.u16(1);
+    b.u16(face);
+    b.set16(root + 0x0F, b.here());
+    b.u16(1);
+    b.u16(0x7FFF);
+    b.u8(1);
+    b.u16(1);
+    b.u16(static_cast<uint32_t>(kRound.size()));
+}
+
 // The sine table of core's math (a quarter turn in 256 steps, 1.14), from the series.
 void sineTable(data::TrigTableData& trig)
 {
@@ -1776,4 +1815,94 @@ TEST_CASE("modern objects: a smoke plume's puffs, as many as the original's, lar
     g.tables.fillPatterns = patterns;
     g.snapshot.plumeCount = 0;
     objects.setSettings(modern::ObjectSettings{1, 1, 3});
+}
+
+TEST_CASE("modern objects: a plume, a trail and an explosion as soft smoke, in the smooth look with the setting only")
+{
+    const SharedCase sharedCase;
+    Shared& g = shared();
+    modern::ModernObjects& objects = g.objects;
+    for (auto& pattern : g.tables.fillPatterns)
+    {
+        pattern.fill(0xF);
+    }
+    for (size_t i = 0; i < 256; ++i)
+    {
+        g.snapshot.palette[i] = data::Rgb{uint8_t{100}, uint8_t{100}, uint8_t{100}};
+    }
+    objects.setMap(nullptr);
+    objects.setSettings(modern::ObjectSettings{1, 1, 3});
+    objects.setModels(&g.models, &g.meshes, &g.tables);
+    const auto pieces = [&] { return objects.smoke() == nullptr ? size_t{0} : objects.smoke()->count(); };
+
+    // A trail: a piece from each place to the next, none of the ribbon's corners.
+    trailSnapshot(g.snapshot, 1000, 1, true);
+    objects.build(g.snapshot, camera640(g.snapshot));
+    const size_t ribbons = objects.trailVertices().size() / 6;
+    CHECK(ribbons == 10);
+    CHECK(pieces() == 0);
+    objects.setSmoke(modern::Smoke::Soft);
+    objects.build(g.snapshot, camera640(g.snapshot));
+    CHECK(pieces() == ribbons);
+    CHECK(objects.trailVertices().empty());
+    CHECK_FALSE(objects.empty());
+    objects.setLook(modern::Look::Flat);
+    objects.build(g.snapshot, camera640(g.snapshot));
+    CHECK(pieces() == 0);
+    CHECK(objects.trailVertices().size() == ribbons * 6);
+    objects.setLook(modern::Look::Smooth);
+
+    // A plume: a piece a puff, where before a dark one was two discs.
+    place(g.snapshot, 4000, 3);
+    g.snapshot.objectCount = 0;
+    g.snapshot.plumeCount = 1;
+    g.snapshot.plumes[0] = scene::DrawnPlume{};
+    g.snapshot.plumes[0].size = 20;
+    g.snapshot.plumes[0].age = 68;
+    objects.build(g.snapshot, camera640(g.snapshot));
+    CHECK(pieces() == 3 + 5);
+    CHECK(objects.trailVertices().empty());
+    objects.setSmoke(modern::Smoke::Strong); // more between them, and the fire's light
+    objects.build(g.snapshot, camera640(g.snapshot));
+    CHECK(pieces() > 3 + 5);
+    objects.setSmoke(modern::Smoke::Off);
+    objects.build(g.snapshot, camera640(g.snapshot));
+    CHECK(pieces() == 0);
+    CHECK_FALSE(objects.trailVertices().empty());
+
+    // An effect: a see-through face with eight corners about the model's middle is a puff, not drawn as it is; it
+    // thins out over its last steps.
+    Bytes burst;
+    writeBurst(burst);
+    data::Model model;
+    REQUIRE(model.open(burst.bytes()) == data::ModelError::None);
+    g.models.models[kKind] = model;
+    g.meshes.build(g.models, nullptr, nullptr);
+    objects.setModels(&g.models, &g.meshes, &g.tables);
+    place(g.snapshot, 4000, 3);
+    scene::DrawnObject& o = g.snapshot.objects[0];
+    o.afterGround = true;
+    o.stateCount = 2;
+    o.states[1] = 5;
+    o.stepsLeft = 40;
+    objects.build(g.snapshot, camera640(g.snapshot));
+    CHECK(pieces() == 0);
+    CHECK(objects.draws().size() == 1);
+    objects.setSmoke(modern::Smoke::Soft);
+    objects.build(g.snapshot, camera640(g.snapshot));
+    REQUIRE(pieces() == 1);
+    CHECK(objects.draws().empty());
+    const float whole = objects.smoke()->piece(0)[0].share;
+    CHECK(whole > 0.5f);
+    o.stepsLeft = 4;
+    o.states[1] = 41;
+    objects.build(g.snapshot, camera640(g.snapshot));
+    REQUIRE(pieces() == 1);
+    CHECK(closeTo(objects.smoke()->piece(0)[0].share, whole / 2.0f, 0.01f));
+    // Any other object with such a face keeps it.
+    o.stepsLeft = -1;
+    o.afterGround = false;
+    objects.build(g.snapshot, camera640(g.snapshot));
+    CHECK(pieces() == 0);
+    CHECK(objects.draws().size() == 1);
 }

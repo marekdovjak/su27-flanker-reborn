@@ -189,6 +189,7 @@ bool ModernRenderer::create(const Functions& functions, char* log, size_t logSiz
         destroy();
         return false;
     }
+    objects_.setSmoke(painter_.smoke());
     backdropSize_ = f.getUniformLocation(backdropProgram_, "size");
     smoothBackdropSize_ = f.getUniformLocation(smoothBackdropProgram_, "size");
     // Four corners of (0, 0) to (1, 1), each its place and a colour (none is written).

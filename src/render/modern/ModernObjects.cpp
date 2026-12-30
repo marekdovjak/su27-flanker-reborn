@@ -84,6 +84,9 @@ uint8_t partOf255(float share)
     return static_cast<uint8_t>(share * 255.0f + 0.5f);
 }
 
+// The light a fire throws into the air around it (the strong smoke).
+constexpr SmokeColour kFireLight{1.0f, 0.42f, 0.14f, 1.0f};
+
 Vec3 cross(const Vec3& a, const Vec3& b)
 {
     return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
@@ -161,6 +164,7 @@ void ModernObjects::setModels(const scene::ObjectModels* models, const ModelMesh
     models_ = models;
     meshes_ = meshes;
     tables_ = tables;
+    softKinds_.fill(0);
     forgetCells();
     if (tables_ != nullptr)
     {
@@ -184,6 +188,7 @@ ModernObjects::~ModernObjects()
 {
     delete cells_;
     delete[] lamps_;
+    delete smoke_;
 }
 
 void ModernObjects::setLamps(bool on)
@@ -193,6 +198,15 @@ void ModernObjects::setLamps(bool on)
         lamps_ = new (std::nothrow) LampDraw[kMaxLamps];
     }
     lampsOn_ = on && lamps_ != nullptr;
+}
+
+void ModernObjects::setSmoke(Smoke look)
+{
+    if (look != Smoke::Off && smoke_ == nullptr)
+    {
+        smoke_ = new (std::nothrow) SoftSmoke;
+    }
+    smokeLook_ = smoke_ != nullptr ? look : Smoke::Off;
 }
 
 void ModernObjects::setMap(sim::MapFiles* files)
@@ -293,9 +307,17 @@ void ModernObjects::buildScene(const scene::FrameSnapshot& snapshot, const Moder
     seedMoment_ = moment;
     if (models_ == nullptr || meshes_ == nullptr || tables_ == nullptr || !snapshot.viewDrawn)
     {
+        if (smoke_ != nullptr)
+        {
+            smoke_->begin(camera, smokeLook_);
+        }
         return;
     }
     snapshot_ = &snapshot;
+    if (smoke_ != nullptr)
+    {
+        smoke_->begin(camera, smokeLook_);
+    }
     const std::array<float, 4> tangents{camera.tangentX(static_cast<float>(camera.width)), camera.tangentX(0.0f),
                                         camera.tangentY(static_cast<float>(camera.height)), camera.tangentY(0.0f)};
     for (size_t i = 0; i < sides_.size(); ++i)
@@ -353,7 +375,7 @@ void ModernObjects::buildScene(const scene::FrameSnapshot& snapshot, const Moder
 
     trailVertexCount_ = 0;
     // The picture's moment from the snapshot's step (the smoke rises between the steps).
-    const float steps =
+    const float steps = steps_ =
         smoothed ? static_cast<float>(int64_t{motion->momentSteps()} - static_cast<int64_t>(snapshot.timeSteps)) +
                        static_cast<float>(motion->momentFraction()) / 65536.0f
                  : 0.0f;
@@ -394,6 +416,12 @@ void ModernObjects::buildScene(const scene::FrameSnapshot& snapshot, const Moder
             continue;
         }
         listObject(object, smoothed ? &motion->object(i) : nullptr, camera);
+    }
+    if (softens())
+    {
+        smoke_->sort();
+        report_.puffs = static_cast<uint32_t>(smoke_->count());
+        report_.leftOut += smoke_->leftOut();
     }
     cellObjects(camera);
     report_.draws = static_cast<uint32_t>(drawCount_);
@@ -642,6 +670,20 @@ void ModernObjects::listObject(const scene::DrawnObject& object, const scene::sm
     rootKind_ = kind;
     rootCell_ = false;
     rootLod_ = lodInt;
+    if (softens() && object.afterGround && object.stateCount == 2 && object.stepsLeft >= 0)
+    {
+        uint8_t& soft = softKinds_[kind & 0x1FF];
+        if (soft == 0)
+        {
+            soft = softMesh(meshIndex, 0) ? 2 : 1;
+        }
+        if (soft == 2)
+        {
+            effect_.ground = groundUnder(p.x, p.z);
+            softEffect(object, meshIndex, frame, item);
+            return;
+        }
+    }
     model(meshIndex, frame, object.stateCount == 0 ? nullptr : &states, false, item, 0);
     (void)before;
 }
@@ -695,6 +737,7 @@ void ModernObjects::trail(const scene::DrawnTrail& t, const TrailStart* start, c
         float share = 1.0f;
         float pattern = 0.0f;
         bool ends = false; // a short trail's pattern ran out before it
+        int32_t laid = 0;  // the trail's step it was laid at
     };
     std::array<Place, scene::DrawnTrail::kPoints + 1> places{}; // the start and the ring's
     size_t count = 0;
@@ -714,6 +757,7 @@ void ModernObjects::trail(const scene::DrawnTrail& t, const TrailStart* start, c
         Place& place = places[count++];
         place.at = at;
         place.half = widthScale * static_cast<float>(width);
+        place.laid = static_cast<int32_t>(t.steps & 0xFFFFF) - (measure - static_cast<int16_t>(t.age));
         int32_t pattern = shortTrail ? 0xC - (measure >> 3) : 0xE - (measure >> 4);
         if (pattern < 1)
         {
@@ -793,6 +837,34 @@ void ModernObjects::trail(const scene::DrawnTrail& t, const TrailStart* start, c
                   along.x * eye.y - along.y * eye.x};
         const float length = squareRoot(dot(side, side));
         across[k] = length > 0.0f ? Vec3{side.x / length, side.y / length, side.z / length} : Vec3{};
+    }
+    if (softens())
+    {
+        // Its billows stay where they were laid: how far along they are goes by the step each place was laid at.
+        constexpr float kTilesAStep = 0.06f;
+        const SmokeColour smoke = colourOf(colour);
+        const uint32_t seed = 0x5A17u + static_cast<uint32_t>(t.colour);
+        std::array<SmokeRibbonPlace, scene::DrawnTrail::kPoints + 1> soft;
+        for (size_t k = 0; k < count; ++k)
+        {
+            const Place& place = places[k];
+            soft[k].at = place.at;
+            soft[k].across = across[k];
+            soft[k].half = place.half;
+            soft[k].share = place.share;
+            soft[k].along = kTilesAStep * static_cast<float>(place.laid);
+        }
+        if (start != nullptr && speed > 0.0f)
+        {
+            const Vec3 way = add(places[0].at, negated(places[1].at));
+            soft[0].along = soft[1].along + kTilesAStep * squareRoot(dot(way, way)) / speed;
+        }
+        for (size_t k = 0; k + 1 < count && !places[k].ends; ++k)
+        {
+            smoke_->ribbon(soft[k], soft[k + 1], smoke, seed);
+        }
+        ++report_.trails;
+        return;
     }
     for (size_t k = 0; k + 1 < count; ++k)
     {
@@ -896,6 +968,7 @@ void ModernObjects::plume(const scene::DrawnPlume& p, float steps, const Vec3* s
         float dense = 0.0f;
         float share = 1.0f;
         bool thin = false;
+        uint32_t born = 0; // which one of the plume's it is, the same all its life (0: the one at the source)
     };
     std::array<Puff, 24> puffs{};
     size_t count = 0;
@@ -919,6 +992,7 @@ void ModernObjects::plume(const scene::DrawnPlume& p, float steps, const Vec3* s
         puff.dense = puff.dense < 0.0f ? 0.0f : puff.dense;
         puff.share = left == 1 ? part : 1.0f;
         puff.thin = thin;
+        puff.born = static_cast<uint32_t>(left);
         if (!thin && dense < darkLast)
         {
             thin = true;
@@ -931,6 +1005,89 @@ void ModernObjects::plume(const scene::DrawnPlume& p, float steps, const Vec3* s
         at = sum(at, along);
         along = sum(along, growth);
         size *= 1.0f + grow;
+    }
+    const auto densityOf = [&](float dense)
+    {
+        const float place = dense + 1.0f > kFullPattern ? kFullPattern : dense + 1.0f;
+        const size_t lower = static_cast<size_t>(place);
+        const size_t upper = lower + 1 < data::kFillPatterns ? lower + 1 : lower;
+        return patternShare(lower) + (place - static_cast<float>(lower)) * (patternShare(upper) - patternShare(lower));
+    };
+    if (softens())
+    {
+        // The same puffs as billows: the dark ones fire that turns to smoke as it thins, the smoke's own drawn less
+        // near than the fire, which stands before what burns.
+        constexpr float kFireNearer = 4.0f;
+        constexpr float kSmokeNearer = 1.5f;
+        constexpr float kFireDrift = 0.02f; // tiles a step
+        constexpr float kSmokeDrift = 0.003f;
+        const uint32_t own = static_cast<uint32_t>(p.position.x >> 5) * 31u + static_cast<uint32_t>(p.position.z >> 5);
+        const uint32_t seed = p.followed >= 0 ? 977u : own;
+        SmokeColour red = colourOf(static_cast<float>(kEngineColourBase + kDarkUnder));
+        SmokeColour yellow = colourOf(static_cast<float>(kEngineColourBase + kDarkColour));
+        red.glow = yellow.glow = 1.0f;
+        const SmokeColour grey = colourOf(static_cast<float>(kEngineColourBase + kThinColour));
+        const SmokeColour black{0.35f * grey.r, 0.35f * grey.g, 0.35f * grey.b, 0.0f};
+        const float ground = p.rising ? kNoSmokeGround : puffs[0].at.y;
+        const auto softOf = [&](const Puff& s)
+        {
+            SmokePuff made;
+            made.at = s.at;
+            made.radius = s.size;
+            made.ground = ground;
+            made.seed = seed + 0x9E37u * s.born;
+            if (s.thin)
+            {
+                // Darker near the fire.
+                made.colour = mixed(grey, black, s.dense / kDenseFirst * 0.7f);
+                made.share = s.share * densityOf(s.dense);
+                made.nearer = kSmokeNearer;
+                made.drift = kSmokeDrift * age;
+            }
+            else
+            {
+                // It burns on above its source, redder, and turns to smoke only at its end.
+                constexpr float kBurns = 0.3f;
+                const float left = s.dense / kDenseFirst;
+                made.colour =
+                    mixed(black, mixed(red, yellow, densityOf(s.dense)), left < kBurns ? left / kBurns : 1.0f);
+                made.share = s.share * (0.6f + 0.4f * left);
+                made.ground = kNoSmokeGround;
+                made.nearer = kFireNearer;
+                made.drift = kFireDrift * age;
+            }
+            return made;
+        };
+        const bool strong = smokeLook_ == Smoke::Strong;
+        for (size_t i = 0; i < count; ++i)
+        {
+            SmokePuff made = softOf(puffs[i]);
+            // Strong: one more between it and the next, so the column has no gaps; both together as dense as one.
+            if (strong && i > 0 && i + 1 < count && puffs[i].thin && puffs[i + 1].thin)
+            {
+                const SmokePuff next = softOf(puffs[i + 1]);
+                SmokePuff middle = made;
+                middle.at = scaled(add(made.at, next.at), 0.5f);
+                middle.radius = 0.5f * (made.radius + next.radius);
+                middle.share = 0.6f * 0.5f * (made.share + next.share);
+                middle.colour = mixed(made.colour, next.colour, 0.5f);
+                middle.seed = made.seed + 0x51EDu;
+                smoke_->puff(middle);
+                made.share *= 0.8f;
+            }
+            smoke_->puff(made);
+        }
+        if (strong)
+        {
+            // The fire's light in the air around it.
+            SmokePuff halo = softOf(puffs[0]);
+            halo.radius *= 3.5f;
+            halo.share *= 0.22f;
+            halo.colour = kFireLight;
+            halo.halo = true;
+            smoke_->puff(halo);
+        }
+        return;
     }
     // The original draws a puff at the eye only while the plume's sphere (32 sizes) is not wholly before it.
     const bool anyAtEye = originalSphereSeen(camera, puffs[0].at, static_cast<float>(p.size) * 32.0f) != 0;
@@ -949,11 +1106,7 @@ void ModernObjects::plume(const scene::DrawnPlume& p, float steps, const Vec3* s
     for (size_t i = 0; i < count; ++i)
     {
         const Puff& s = puffs[order[i]];
-        const float place = s.dense + 1.0f > kFullPattern ? kFullPattern : s.dense + 1.0f;
-        const size_t lower = static_cast<size_t>(place);
-        const size_t upper = lower + 1 < data::kFillPatterns ? lower + 1 : lower;
-        const float share =
-            patternShare(lower) + (place - static_cast<float>(lower)) * (patternShare(upper) - patternShare(lower));
+        const float share = densityOf(s.dense);
         const float pattern = static_cast<float>((static_cast<int32_t>(s.dense) & 0xC) + 2); // the original's
         if (s.thin)
         {
@@ -1104,6 +1257,276 @@ float ModernObjects::patternShare(size_t pattern) const
         }
     }
     return static_cast<float>(bits) / 16.0f;
+}
+
+SmokeColour ModernObjects::colourOf(float index) const
+{
+    const int32_t whole = static_cast<int32_t>(index + 0.5f);
+    const data::Rgb c = snapshot_->palette[static_cast<size_t>(whole < 0 ? 0 : (whole > 255 ? 255 : whole))];
+    return {static_cast<float>(c.r) / 255.0f, static_cast<float>(c.g) / 255.0f, static_cast<float>(c.b) / 255.0f, 0.0f};
+}
+
+namespace
+{
+// A see-through face of an effect's model as a puff: round about the model's origin (its corners' mean distance), or
+// lying flat (its middle and half sides along the model's axes 0 and 2).
+struct SoftFace
+{
+    bool round = false;
+    bool flat = false;
+    float radius = 0.0f;
+    Vec3 middle{};
+    float sideX = 0.0f;
+    float sideZ = 0.0f;
+};
+
+SoftFace softFace(const data::ModelShape& shape, const data::ModelFace& face)
+{
+    SoftFace out;
+    const int32_t count = face.cornerCount();
+    if (face.kind() != data::ModelFaceKind::Patterned || count < 8)
+    {
+        return out;
+    }
+    const int16_t shift = shape.head().shift;
+    const float unitSize = shift > 0 && shift < 16 ? static_cast<float>(1u << shift) : 1.0f;
+    Vec3 sum{};
+    Vec3 least{1.0e9f, 1.0e9f, 1.0e9f};
+    Vec3 most{-1.0e9f, -1.0e9f, -1.0e9f};
+    float reach = 0.0f;
+    for (int32_t i = 0; i < count; ++i)
+    {
+        const data::ModelVertexRecord v = shape.vertex(face.corner(i));
+        const Vec3 p{v.x * unitSize, v.y * unitSize, v.z * unitSize};
+        sum = add(sum, p);
+        least = {lesser(least.x, p.x), lesser(least.y, p.y), lesser(least.z, p.z)};
+        most = {p.x > most.x ? p.x : most.x, p.y > most.y ? p.y : most.y, p.z > most.z ? p.z : most.z};
+        reach += squareRoot(dot(p, p));
+    }
+    out.radius = reach / static_cast<float>(count);
+    const Vec3 centre = scaled(sum, 1.0f / static_cast<float>(count));
+    // The puffs' faces have 8 to 12 corners about the origin; the larger ones lie on the ground.
+    constexpr int32_t kMostRound = 12;
+    constexpr float kOffMiddle = 0.4f;
+    if (count <= kMostRound && dot(centre, centre) < kOffMiddle * kOffMiddle * out.radius * out.radius)
+    {
+        out.round = true;
+    }
+    else if (most.y - least.y < 1.0f)
+    {
+        out.flat = true;
+        out.middle = scaled(add(least, most), 0.5f);
+        out.sideX = 0.5f * (most.x - least.x);
+        out.sideZ = 0.5f * (most.z - least.z);
+    }
+    return out;
+}
+
+// A number for a puff or a part's draws of an effect: the same whatever else of the effect is drawn.
+uint32_t mixedSeed(uint32_t own, uint64_t path)
+{
+    uint64_t h = (path ^ (uint64_t{own} << 32) ^ own) * 0x9E3779B97F4A7C15u;
+    h ^= h >> 29;
+    h *= 0xBF58476D1CE4E5B9u;
+    return static_cast<uint32_t>(h >> 32);
+}
+} // namespace
+
+bool ModernObjects::softMesh(int32_t index, int depth) const
+{
+    if (index < 0 || depth > kMaxDepth)
+    {
+        return false;
+    }
+    const ModelMesh& mesh = meshes_->mesh(index);
+    for (int32_t i = 0; i < mesh.shape.faceCount(); ++i)
+    {
+        if (softFace(mesh.shape, mesh.shape.face(i)).round)
+        {
+            return true;
+        }
+    }
+    for (size_t i = 0; i < mesh.partCount; ++i)
+    {
+        const MeshPart& part = meshes_->part(mesh, i);
+        if (part.inModel && part.face.kind() == data::ModelFaceKind::PartModel && softMesh(part.nested, depth + 1))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+void ModernObjects::softEffect(const scene::DrawnObject& object, int32_t mesh, const Frame& frame, const Item& given)
+{
+    const uint32_t seedBefore = seed_;
+    const float moment = static_cast<float>(object.states[1]) + steps_;
+    const float age = moment > 0.0f ? moment : 0.0f;
+    const int32_t whole = static_cast<int32_t>(age);
+    // It thins out before it is gone (the original's is there until then): over half a second, a short one's last
+    // third.
+    constexpr float kThins = 8.0f;
+    const float left = static_cast<float>(object.stepsLeft) + static_cast<float>(object.states[1]) - moment;
+    const float third = (moment + left) / 3.0f;
+    const float thins = lesser(kThins, third > 1.0f ? third : 1.0f);
+    effect_.on = true;
+    effect_.own = object.id;
+    effect_.share = left < thins ? (left > 0.0f ? left / thins : 0.0f) : 1.0f;
+    Item item = given;
+    item.shadows = false;
+    item.lodBefore = item.lodDistance;
+    SoftSmoke::Ages& ages = smoke_->ages;
+    ages.nowCount = ages.nextCount = 0;
+    const bool recorded = recordLevels_;
+    for (const bool next : {false, true})
+    {
+        std::array<uint8_t, 4> bytes{};
+        const uint16_t at = static_cast<uint16_t>(whole + (next ? 1 : 0));
+        bytes[0] = static_cast<uint8_t>(object.states[0]);
+        bytes[1] = static_cast<uint8_t>(static_cast<uint16_t>(object.states[0]) >> 8);
+        bytes[2] = static_cast<uint8_t>(at);
+        bytes[3] = static_cast<uint8_t>(at >> 8);
+        scene::ColourWords states;
+        states.bytes = bytes;
+        effect_.next = next;
+        effect_.path = 0;
+        effect_.age = static_cast<float>(at);
+        seed_ = mixedSeed(effect_.own, 0);
+        recordLevels_ = recorded && !next;
+        model(mesh, frame, &states, false, item, 0);
+    }
+    recordLevels_ = recorded;
+    effect_.on = false;
+    seed_ = seedBefore;
+    const float part = age - static_cast<float>(whole);
+    if (smokeLook_ == Smoke::Strong)
+    {
+        // The fire's light in the air around it: from its puffs' middle, as strong as the share of them that burns.
+        SmokePuff halo;
+        float burning = 0.0f;
+        float all = 0.0f;
+        float farthest = 0.0f;
+        for (size_t i = 0; i < ages.nowCount; ++i)
+        {
+            const SmokePuff& p = ages.now[i];
+            const float much = p.share * p.colour.glow;
+            all += p.share;
+            burning += much;
+            halo.at = add(halo.at, scaled(p.at, much));
+            if (much > 0.0f)
+            {
+                const Vec3 off = add(p.at, negated(frame.origin));
+                const float reach = squareRoot(dot(off, off)) + p.radius;
+                farthest = reach > farthest ? reach : farthest;
+            }
+        }
+        if (burning > 0.0f)
+        {
+            const float per = 1.0f / burning;
+            halo.at = scaled(halo.at, per);
+            halo.colour = kFireLight;
+            halo.halo = true;
+            halo.radius = 1.9f * farthest;
+            halo.share = 0.32f * burning / all;
+            halo.nearer = 0.5f;
+            halo.ground = effect_.ground;
+            halo.seed = effect_.own;
+            smoke_->puff(halo);
+        }
+    }
+    smoke_->addBetween(part);
+}
+
+void ModernObjects::addPuffs(const ModelMesh& mesh, const MeshLevel& level, const Frame& frame,
+                             const scene::ColourWords& colours, const Item& item, bool& others, bool& kept)
+{
+    others = false;
+    kept = false;
+    SoftSmoke::Ages& ages = smoke_->ages;
+    std::array<SmokePuff, SoftSmoke::kMaxPuffs>& list = effect_.next ? ages.next : ages.now;
+    size_t& count = effect_.next ? ages.nextCount : ages.nowCount;
+    SmokePuff made; // the round faces of one model stand in one place: one puff
+    // How much the model is flattened (an explosion's smoke sinks at its end): a puff stays round and thins instead.
+    const std::array<float, 3> lengths{squareRoot(dot(frame.axes[0], frame.axes[0])),
+                                       squareRoot(dot(frame.axes[1], frame.axes[1])),
+                                       squareRoot(dot(frame.axes[2], frame.axes[2]))};
+    float longest = lengths[0] > lengths[1] ? lengths[0] : lengths[1];
+    longest = lengths[2] > longest ? lengths[2] : longest;
+    const float volume = dot(cross(frame.axes[0], frame.axes[1]), frame.axes[2]);
+    const float squashed = longest > 0.0f ? (volume < 0.0f ? -volume : volume) / (longest * longest * longest) : 0.0f;
+    constexpr float kThinFrom = 0.45f;
+    const float thinned = squashed < kThinFrom ? squashed / kThinFrom : 1.0f;
+    const float share = effect_.share * thinned * (item.to - item.from);
+    for (int32_t i = 0; i < level.faceCount && i < mesh.shape.faceCount(); ++i)
+    {
+        const data::ModelFace face = mesh.shape.face(i);
+        if (face.kind() >= data::ModelFaceKind::PartModel)
+        {
+            continue;
+        }
+        const SoftFace soft = softFace(mesh.shape, face);
+        if (!soft.round && !soft.flat)
+        {
+            others = true;
+            kept = kept || face.kind() == data::ModelFaceKind::Patterned;
+            continue;
+        }
+        const data::ModelPatternedRecord record = face.patterned();
+        if (record.colour == data::kModelColourNone)
+        {
+            continue;
+        }
+        const auto coloured = [&](uint16_t word)
+        {
+            scene::SlotReads reads;
+            const uint16_t resolved = scene::resolveColour(word, colours, slots_, seed_, reads);
+            const ShadeEntry entry = shadeEntry(*tables_, resolved, false, static_cast<int16_t>(ambient_));
+            SmokeColour c = colourOf(entryShade(entry, ambient_, sunLight_, 0.0f, false));
+            // Red to yellow burns.
+            const float warm = (c.r - c.b) * 2.5f;
+            c.glow = warm < 0.0f ? 0.0f : (warm > 1.0f ? 1.0f : warm);
+            return c;
+        };
+        SmokeColour colour = coloured(record.colour);
+        float dense = patternShare(static_cast<size_t>(record.pattern));
+        if (record.secondColour != data::kModelColourNone)
+        {
+            colour = mixed(coloured(record.secondColour), colour, dense);
+            dense = 1.0f;
+        }
+        if (soft.flat)
+        {
+            SmokePuff patch;
+            patch.at = add(frame.origin, along(frame.axes, soft.middle));
+            patch.radius = 1.0f;
+            patch.colour = colour;
+            patch.share = dense * effect_.share * (item.to - item.from);
+            patch.seed = mixedSeed(effect_.own, effect_.path + static_cast<uint64_t>(i) + 1);
+            patch.drift = 0.004f * effect_.age;
+            if (!effect_.next)
+            {
+                smoke_->patch(patch, scaled(frame.axes[0], soft.sideX), scaled(frame.axes[2], soft.sideZ));
+            }
+            continue;
+        }
+        const float both = 1.0f - (1.0f - made.share) * (1.0f - dense);
+        made.colour = made.share > 0.0f ? mixed(made.colour, colour, dense / (made.share + dense)) : colour;
+        made.share = both;
+        made.radius = soft.radius > made.radius ? soft.radius : made.radius;
+    }
+    if (made.share <= 0.0f || !(share > 0.0f) || count == list.size())
+    {
+        return;
+    }
+    made.at = frame.origin;
+    made.radius *= longest;
+    made.share *= share;
+    made.nearer = 1.5f + made.colour.glow;
+    made.ground = effect_.ground;
+    made.seed = mixedSeed(effect_.own, effect_.path);
+    made.drift = (made.colour.glow > 0.5f ? 0.012f : 0.004f) * effect_.age;
+    made.path = effect_.path;
+    list[count++] = made;
 }
 
 void ModernObjects::forgetCells()
@@ -1912,9 +2335,17 @@ void ModernObjects::modelAtLevel(int32_t meshIndex, int32_t level, const Frame& 
     }
     const bool bySide = faceSide >= 0 && mesh.sideCount > 0;
     const MeshLevel& chosen = meshes_->level(mesh, static_cast<size_t>(level));
-    ModelDraw* draw = addDraw(meshIndex, frame, item);
+    bool faces = true;
+    bool sheer = true;
+    if (effect_.on)
+    {
+        addPuffs(mesh, chosen, frame, own, item, faces, sheer);
+        faces = faces && !effect_.next;
+    }
+    ModelDraw* draw = faces ? addDraw(meshIndex, frame, item) : nullptr;
     if (draw != nullptr)
     {
+        draw->puffs = !sheer;
         draw->level = static_cast<uint16_t>(level);
         draw->levelFlags = chosen.flags;
         draw->side = bySide ? faceSide : -1;
@@ -1964,13 +2395,23 @@ void ModernObjects::modelAtLevel(int32_t meshIndex, int32_t level, const Frame& 
         {
             continue;
         }
+        const uint64_t path = effect_.path;
+        if (effect_.on)
+        {
+            // Its draws of chance by its place in the model: the same at every picture and at both ages.
+            constexpr int kDigit = 7;
+            constexpr int kDigits = 8;
+            const int shift = depth < kDigits ? kDigit * (kDigits - depth) : 0;
+            effect_.path |= static_cast<uint64_t>((part.faceNumber + 1) & 0x7F) << shift;
+            seed_ = mixedSeed(effect_.own, effect_.path);
+        }
         scene::ColourWords moved = own;
         Frame posed;
-        if (!posePart(mesh, part, frame, moved, posed))
+        if (posePart(mesh, part, frame, moved, posed))
         {
-            continue;
+            childModel(part, posed, moved, item, depth, false, &flat);
         }
-        childModel(part, posed, moved, item, depth, false, &flat);
+        effect_.path = path;
     }
 }
 

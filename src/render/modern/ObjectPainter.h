@@ -12,6 +12,7 @@
 #include "render/modern/ModernCamera.h"
 #include "render/modern/ModernObjects.h"
 #include "render/modern/SkyBackdrop.h"
+#include "render/modern/SmokePainter.h"
 
 #include <array>
 #include <cstddef>
@@ -40,6 +41,14 @@ public:
     const ModelMeshes& meshes() const
     {
         return meshes_;
+    }
+
+    // The soft smoke's program and tile (ModernObjects::setSmoke makes its pieces); before create it is made with the
+    // rest. False (`log` filled) when it cannot be had: it is off then.
+    bool setSmoke(Smoke look, char* log = nullptr, size_t logSize = 0);
+    Smoke smoke() const
+    {
+        return smokeLook_;
     }
 
     // What the picture's objects need of the scene: the camera's light, the look, the depth's bits.
@@ -133,6 +142,8 @@ private:
     gl::GLint lampProjection_ = -1;
     gl::GLuint trailProgram_ = 0;
     gl::GLint trailProjection_ = -1, trailPatterns_ = -1, trailLook_ = -1;
+    Smoke smokeLook_ = Smoke::Off;
+    SmokePainter smoke_;
     std::array<float, 4 * data::kFillPatterns> patternValues_{};
     std::array<float, data::kFillPatterns> patternShares_{}; // the share of a pattern's pixels drawn
     ModelMeshes meshes_;

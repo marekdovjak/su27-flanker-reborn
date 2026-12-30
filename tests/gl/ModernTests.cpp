@@ -2115,3 +2115,71 @@ TEST_CASE("modern ground: another look of the sea in a flight: from the next pic
     gl::deleteTarget(f, target);
     drawn.renderer->setMapFiles(nullptr);
 }
+
+TEST_CASE("modern objects: soft smoke over the picture, its fire the brighter side, off is the picture as it was")
+{
+    reborn::render::gl::Functions* context = glTestContext();
+    REQUIRE(context != nullptr);
+    Drawn drawn;
+    REQUIRE(drawn.make(*context));
+    data::PictureTables tables = bandTables();
+    for (auto& pattern : tables.fillPatterns)
+    {
+        pattern.fill(0xF);
+    }
+    drawn.renderer->setTables(tables);
+    const auto made = std::make_unique<ShadowScene>();
+    made->models.trig = &made->trig;
+    drawn.renderer->setObjectModels(&made->models, nullptr);
+    scene::FrameSnapshot& snap = *drawn.snapshot;
+    snap.view = scene::ViewKind::Outside;
+    snap.palette.fill(data::Rgb{0, 90, 0});
+    snap.palette[data::kGameColourBase + 0x8] = data::Rgb{84, 84, 84};
+    snap.palette[modern::kEngineColourBase + 0x8] = data::Rgb{84, 84, 84};
+    snap.palette[modern::kEngineColourBase + 0xC] = data::Rgb{252, 84, 84};
+    snap.palette[modern::kEngineColourBase + 0xE] = data::Rgb{252, 252, 84};
+    snap.timeOfDay.cameraFlags = 0x2;
+    snap.timeOfDay.ambient = 0x2000;
+    snap.timeOfDay.sunDirection = {0, 0x4000, 0};
+    snap.objectCount = 0;
+    snap.plumeCount = 1;
+    snap.plumes[0] = scene::DrawnPlume{};
+    snap.plumes[0].size = 40;
+    snap.plumes[0].age = 100;
+    snap.plumes[0].position = snap.camera.pose.position;
+    snap.plumes[0].position.x += (int32_t{snap.camera.pose.axes.axis[2].x} * 2000) >> 14;
+    snap.plumes[0].position.y += (int32_t{snap.camera.pose.axes.axis[2].y} * 2000) >> 14;
+    snap.plumes[0].position.z += (int32_t{snap.camera.pose.axes.axis[2].z} * 2000) >> 14;
+    REQUIRE(drawn.capture());
+    const auto before = drawn.rgba;
+    char log[512] = {};
+    std::vector<uint8_t> soft;
+    for (const modern::Smoke smoke : {modern::Smoke::Soft, modern::Smoke::Strong})
+    {
+        CAPTURE(static_cast<int>(smoke));
+        REQUIRE_MESSAGE(drawn.renderer->setSmoke(smoke, log, sizeof log), log);
+        REQUIRE(drawn.capture());
+        CHECK(drawn.rgba != before);
+        CHECK(drawn.rgba != soft);
+        soft = drawn.rgba;
+        // The fire at its source: red and yellow; the corner of the picture as it was.
+        const Pixel fire = drawn.pixel(320, 240);
+        CHECK(fire.r > 150);
+        CHECK(fire.r > fire.b + 60);
+        const Pixel corner = drawn.pixel(5, 5);
+        const Pixel was = at(before, 640, 480, 5, 5);
+        CHECK(same(corner,
+                   data::Rgb{static_cast<uint8_t>(was.r), static_cast<uint8_t>(was.g), static_cast<uint8_t>(was.b)}));
+    }
+    // The flat look has none of it, and off again is every pixel as before.
+    drawn.renderer->setLook(modern::Look::Flat);
+    REQUIRE(drawn.capture());
+    const auto flat = drawn.rgba;
+    REQUIRE(drawn.renderer->setSmoke(modern::Smoke::Off));
+    REQUIRE(drawn.capture());
+    CHECK(drawn.rgba == flat);
+    drawn.renderer->setLook(modern::Look::Smooth);
+    REQUIRE(drawn.capture());
+    CHECK(drawn.rgba == before);
+    drawn.renderer->setObjectModels(nullptr, nullptr);
+}

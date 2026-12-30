@@ -251,6 +251,14 @@ public:
     {
         return ground_.setSea(sea, log, logSize);
     }
+    // The smoke, the trails and the explosions in the smooth look (render-modern.md "The soft smoke"); off (the
+    // default): discs, ribbons and faces. False (`log` filled) when it cannot be drawn: it is off then.
+    bool setSmoke(Smoke smoke, char* log = nullptr, size_t logSize = 0)
+    {
+        const bool made = painter_.setSmoke(smoke, log, logSize);
+        objects_.setSmoke(painter_.smoke());
+        return made;
+    }
     void setPictureTime(uint64_t us)
     {
         pictureUs_ = us;

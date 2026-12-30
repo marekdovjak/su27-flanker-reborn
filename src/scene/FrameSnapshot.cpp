@@ -281,6 +281,7 @@ bool bodyStateWords(const sim::World& world, const sim::SimObject& body, DrawnOb
         object.states[1] = static_cast<int16_t>(effect->age);
         object.stateCount = 2;
         object.modelScale = static_cast<int16_t>(effect->scale);
+        object.stepsLeft = effect->lifetime > effect->age ? effect->lifetime - effect->age : 0;
         return true;
     }
     if (const sim::EjectionSeat* seat = body.ejectionSeat())
@@ -355,6 +356,7 @@ void takeSnapshot(sim::World& world, const Views& views, int32_t glare, uint32_t
         out.pose = predicted ? object->pose : object->drawn;
         out.velocity = object == &world.player ? world.player.aircraftVelocity : object->velocity;
         out.afterGround = false;
+        out.stepsLeft = -1;
         out.states = {};
         out.stateCount = 0;
         out.modelTurned = false;

@@ -46,6 +46,21 @@ render::modern::Sea seaOf(data::SeaSetting setting)
     }
     return Sea::Off;
 }
+
+render::modern::Smoke smokeOf(data::SmokeSetting setting)
+{
+    using render::modern::Smoke;
+    switch (setting)
+    {
+    case data::SmokeSetting::Off:
+        return Smoke::Off;
+    case data::SmokeSetting::Soft:
+        return Smoke::Soft;
+    case data::SmokeSetting::Strong:
+        return Smoke::Strong;
+    }
+    return Smoke::Off;
+}
 } // namespace
 
 void setModernSettings(render::modern::ModernRenderer& modern, const FlightPictures& pictures,
@@ -69,6 +84,12 @@ void setModernSettings(render::modern::ModernRenderer& modern, const FlightPictu
         !modern.setSea(seaOf(settings.sea), problem.data(), problem.size()))
     {
         platform::log((std::string("The look of the sea cannot be drawn: ") + problem.data()).c_str());
+    }
+    problem.fill('\0');
+    if ((before == nullptr || before->smoke != settings.smoke) &&
+        !modern.setSmoke(smokeOf(settings.smoke), problem.data(), problem.size()))
+    {
+        platform::log((std::string("The soft smoke cannot be drawn: ") + problem.data()).c_str());
     }
     // The objects' distance and detail; the cells' objects' detail the settings' or the game's.
     render::modern::ObjectSettings objects;

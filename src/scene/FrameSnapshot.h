@@ -69,8 +69,9 @@ struct DrawnObject
     int16_t turnPitch = 0;
     // The model's axes scaled after its pose is composed (0x4000 = 1; 0: not): an effect made with a scale.
     int16_t modelScale = 0;
-    int16_t trail = -1; // a trail: its place in FrameSnapshot::trails (-1: none)
-    int16_t plume = -1; // a smoke plume: its place in FrameSnapshot::plumes (-1: none)
+    int32_t stepsLeft = -1; // an effect: the steps until it is gone (-1: not one)
+    int16_t trail = -1;     // a trail: its place in FrameSnapshot::trails (-1: none)
+    int16_t plume = -1;     // a smoke plume: its place in FrameSnapshot::plumes (-1: none)
 };
 
 // A smoke plume as its drawing reads it (weapons.md "The smoke plume"): where it rises from, its size and age; rising

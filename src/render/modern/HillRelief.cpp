@@ -1,6 +1,7 @@
 #include "render/modern/HillRelief.h"
 
 #include "render/modern/ModernCamera.h"
+#include "render/modern/TileNoise.h"
 
 namespace reborn::render::modern
 {
@@ -66,29 +67,6 @@ float nearest(const Vec3& p, const Vec3& a, const Vec3& b, const Vec3& c, float 
     const float t = along > 0.0f ? held(dot(minus(p, b), bc) / along) : 0.0f;
     offer(1.0f - t, t);
     return squareRoot(best);
-}
-
-// A value by chance at a lattice's point, the lattice `cells` wide and repeating.
-float chance(int32_t x, int32_t y, int32_t cells, uint32_t seed)
-{
-    const uint32_t cx = static_cast<uint32_t>(((x % cells) + cells) % cells);
-    const uint32_t cy = static_cast<uint32_t>(((y % cells) + cells) % cells);
-    uint32_t h = (cx * 374761393u + cy * 668265263u) ^ (seed * 2246822519u);
-    h = (h ^ (h >> 13)) * 1274126177u;
-    h ^= h >> 16;
-    return static_cast<float>(h & 0xFFFF) / 65535.0f;
-}
-
-float smoothValue(float x, float y, int32_t cells, uint32_t seed)
-{
-    const int32_t ix = static_cast<int32_t>(x);
-    const int32_t iy = static_cast<int32_t>(y);
-    const auto ease = [](float t) { return t * t * t * (t * (t * 6.0f - 15.0f) + 10.0f); };
-    const float fx = ease(x - static_cast<float>(ix));
-    const float fy = ease(y - static_cast<float>(iy));
-    const float a = chance(ix, iy, cells, seed) * (1.0f - fx) + chance(ix + 1, iy, cells, seed) * fx;
-    const float b = chance(ix, iy + 1, cells, seed) * (1.0f - fx) + chance(ix + 1, iy + 1, cells, seed) * fx;
-    return a * (1.0f - fy) + b * fy;
 }
 } // namespace
 
@@ -282,10 +260,10 @@ void makeReliefTile(std::span<uint8_t> rgba, std::span<float> work)
                 const float u = static_cast<float>(x) / side * static_cast<float>(cells);
                 const float v = static_cast<float>(y) / side * static_cast<float>(cells);
                 // Ridges: folded about the middle, so valleys run between sharp crests.
-                float n = smoothValue(u, v, cells, 11 + octave) * 2.0f - 1.0f;
+                float n = smoothNoise(u, v, cells, 11 + octave) * 2.0f - 1.0f;
                 n = 1.0f - (n < 0.0f ? -n : n);
                 h += share * n * n;
-                t += share * smoothValue(u, v, cells, 71 + octave);
+                t += share * smoothNoise(u, v, cells, 71 + octave);
             }
             height[y * side + x] = h;
             tint[y * side + x] = t;

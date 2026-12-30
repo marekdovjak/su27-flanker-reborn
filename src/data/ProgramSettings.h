@@ -135,6 +135,15 @@ enum class SeaSetting : uint8_t
     Strong
 };
 
+// The modern picture's smoke, trails and explosions in the smooth look (render-modern.md "The soft smoke"): discs,
+// ribbons and flat faces; soft billows; deeper and denser ones, with the fires' light in the air.
+enum class SmokeSetting : uint8_t
+{
+    Off,
+    Soft,
+    Strong
+};
+
 // Which ways of a drag of the outside view are turned round.
 enum class InvertSetting : uint8_t
 {
@@ -178,6 +187,7 @@ struct ProgramSettings
     bool detailFade = true;                 // its detail comes and goes softly, not at once (the smooth look)
     HillReliefSetting hillRelief = HillReliefSetting::Smooth; // the light on its hills (the smooth look)
     SeaSetting sea = SeaSetting::Soft;                        // the look of its sea (the smooth look)
+    SmokeSetting smoke = SmokeSetting::Soft;                  // its smoke and explosions (the smooth look)
     static constexpr uint32_t kLeastRenderScale = 25;
     uint32_t renderScale = 100; // its world drawn at so many percent of the window's width and height
     uint32_t fieldOfView = 0;   // the modern picture's vertical field of view in degrees; 0 the original's
@@ -331,6 +341,8 @@ std::string_view hillReliefSettingName(HillReliefSetting relief);
 bool hillReliefSettingOf(std::string_view name, HillReliefSetting& relief);
 std::string_view seaSettingName(SeaSetting sea);
 bool seaSettingOf(std::string_view name, SeaSetting& sea);
+std::string_view smokeSettingName(SmokeSetting smoke);
+bool smokeSettingOf(std::string_view name, SmokeSetting& smoke);
 
 // A setting's name the file knows (the command line takes `--<name> <value>` of the `outside-*` settings).
 bool isProgramSetting(std::string_view name);

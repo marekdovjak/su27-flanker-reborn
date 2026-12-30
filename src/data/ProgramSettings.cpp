@@ -509,6 +509,33 @@ bool seaSettingOf(std::string_view name, SeaSetting& sea)
     return false;
 }
 
+std::string_view smokeSettingName(SmokeSetting smoke)
+{
+    switch (smoke)
+    {
+    case SmokeSetting::Off:
+        return "off";
+    case SmokeSetting::Soft:
+        return "soft";
+    case SmokeSetting::Strong:
+        return "strong";
+    }
+    return "off";
+}
+
+bool smokeSettingOf(std::string_view name, SmokeSetting& smoke)
+{
+    for (const SmokeSetting value : {SmokeSetting::Off, SmokeSetting::Soft, SmokeSetting::Strong})
+    {
+        if (sameWord(name, smokeSettingName(value)))
+        {
+            smoke = value;
+            return true;
+        }
+    }
+    return false;
+}
+
 bool joystickSettingOf(std::string_view name, JoystickSetting& joystick)
 {
     for (const JoystickSetting value : {JoystickSetting::Off, JoystickSetting::Game, JoystickSetting::On})
@@ -648,6 +675,13 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
             if (!seaSettingOf(value, settings.sea))
             {
                 problem(lineNumber, "sea takes off, soft, waves or strong");
+            }
+        }
+        else if (sameWord(name, "smoke"))
+        {
+            if (!smokeSettingOf(value, settings.smoke))
+            {
+                problem(lineNumber, "smoke takes off, soft or strong");
             }
         }
         else if (sameWord(name, "render-scale"))
@@ -1061,7 +1095,7 @@ struct SettingLine
     std::string_view comment;
 };
 
-constexpr std::array<SettingLine, 44> kSettingLines = {{
+constexpr std::array<SettingLine, 45> kSettingLines = {{
     {"renderer", "# The picture at the start: modern, classic (classic flat, the original's software picture) or\n"
                  "# classic-smooth (the original's OpenGL picture). F12 cycles them.\n"},
     {"fullscreen", "\n# Borderless fullscreen at the start: on or off (Alt+Enter switches it).\n"},
@@ -1089,6 +1123,8 @@ constexpr std::array<SettingLine, 44> kSettingLines = {{
                     "slopes too) or strong (deeper ones).\n"},
     {"sea", "\n# The modern picture's sea in the smooth look: off (one colour, as the original's), soft (the sky in it "
             "and the\n# sun's glint), waves (small waves too) or strong (patches of wind and a little foam too).\n"},
+    {"smoke", "\n# The modern picture's smoke, trails and explosions in the smooth look: off (as the original's), "
+              "soft (billows) or\n# strong (denser ones, and the fires' light in the air).\n"},
     {"render-scale", "\n# The modern picture's world drawn at so many percent of the window's width and height, 25 to "
                      "100 (less:\n# faster on a weak graphics card, less sharp; the cockpit and the HUD stay "
                      "sharp).\n"},
@@ -1189,6 +1225,10 @@ void addValue(Text& text, const ProgramSettings& settings, std::string_view name
     else if (name == "sea")
     {
         text.add(seaSettingName(settings.sea));
+    }
+    else if (name == "smoke")
+    {
+        text.add(smokeSettingName(settings.smoke));
     }
     else if (name == "render-scale")
     {

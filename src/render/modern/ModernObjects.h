@@ -12,6 +12,7 @@
 #include "render/modern/ModernCamera.h"
 #include "render/modern/PictureFade.h"
 #include "render/modern/SkyBackdrop.h"
+#include "render/modern/SmokeLook.h"
 #include "render/modern/SmoothMotion.h"
 #include "scene/ModelColours.h"
 #include "scene/TerrainBlocks.h"
@@ -102,6 +103,7 @@ struct ModelDraw
     uint8_t levelFlags = 0;
     ShadowMode shadow = ShadowMode::None;
     bool still = false; // of a map cell's object without states of its own: GatheredObjects may take it
+    bool puffs = false; // its see-through faces are drawn as soft puffs, not as they are
     float layers =
         0.0f; // drawn over what lies under it: a flat kind on the ground, a flat part (a marking) on its model
     std::array<Vec3, 3> axes{}; // the model's axes in the world (their lengths its scale), relative to the camera
@@ -239,6 +241,9 @@ public:
     // The night's light points as glowing ones in the smooth look (render-modern.md "The night's lights"); off: as the
     // original's square dots. Turned on the first time it takes their list, a block of its own.
     void setLamps(bool on);
+    // The smoke, the trails and the explosions as soft billows in the smooth look (render-modern.md "The soft smoke");
+    // Off: as they are. Turned on the first time it takes its block; without the memory it stays off.
+    void setSmoke(Smoke look);
     // The eye's way since the fade's beginning (render-modern.md "The fade"): in the smooth look the next builds'
     // objects and their levels of detail come and go by it; a Fade that is not on: at once.
     void setFade(const Fade& fade)
@@ -293,7 +298,8 @@ public:
     // Nothing of the picture's objects to draw.
     bool empty() const
     {
-        return drawCount_ == 0 && markCount_ == 0 && trailVertexCount_ == 0 && lampCount_ == 0;
+        return drawCount_ == 0 && markCount_ == 0 && trailVertexCount_ == 0 && lampCount_ == 0 &&
+               (smoke_ == nullptr || smoke_->count() == 0);
     }
     std::span<const LampDraw> lamps() const
     {
@@ -312,6 +318,15 @@ public:
     std::span<const TrailVertex> trailVertices() const
     {
         return {trailVertices_.data(), trailVertexCount_};
+    }
+    // The soft smoke's pieces and their light (null: none in this picture; the trails' vertices hold it all then).
+    const SoftSmoke* smoke() const
+    {
+        return smoke_ != nullptr && smoke_->count() > 0 ? smoke_ : nullptr;
+    }
+    SmokeLight smokeLightOf(const ModernCamera& camera) const
+    {
+        return smokeLight(camera, sunWorld_, day_, smokeLook_);
     }
     std::span<const LevelChoice> levels() const
     {
@@ -378,6 +393,21 @@ private:
     // space): -1 out of the view, 0 wholly before the eye, 1 reaching it.
     static int32_t originalSphereSeen(const ModernCamera& camera, const Vec3& centre, float radius);
     float patternShare(size_t pattern) const;
+    // The picture's smoke is the soft one.
+    bool softens() const
+    {
+        return smokeLook_ != Smoke::Off && smoke_ != nullptr && look_ == Look::Smooth && screen_ == nullptr;
+    }
+    // A frame index's colour in the picture's palette.
+    SmokeColour colourOf(float index) const;
+    // An effect whose model has round see-through faces (an explosion, a fire): each of them a puff, moving evenly
+    // between the ages the model knows; what else it has is drawn as it is.
+    void softEffect(const scene::DrawnObject& object, int32_t mesh, const Frame& frame, const Item& item);
+    bool softMesh(int32_t mesh, int depth) const; // its model has such faces, its parts' too
+    // A model's faces at a level as puffs; false in `others` when it has no other faces, true in `kept` when one of
+    // the see-through ones is no puff.
+    void addPuffs(const ModelMesh& mesh, const MeshLevel& level, const Frame& frame, const scene::ColourWords& colours,
+                  const Item& item, bool& others, bool& kept);
     void cellObjects(const ModernCamera& camera);
     struct CellObject
     {
@@ -503,6 +533,23 @@ private:
     bool recordLevels_ = false;
     bool lampsOn_ = false;
     Fade fade_{};
+    Smoke smokeLook_ = Smoke::Off;
+    SoftSmoke* smoke_ = nullptr;
+    // An effect being drawn softly: which of its two ages, its own number, the way to the part drawn (a digit a
+    // level, so the parts' order is the numbers').
+    struct EffectWalk
+    {
+        bool on = false;
+        bool next = false; // the later age: its puffs alone
+        uint32_t own = 0;
+        uint64_t path = 0;
+        float age = 0.0f;
+        float share = 1.0f;
+        float ground = kNoSmokeGround;
+    };
+    EffectWalk effect_{};
+    std::array<uint8_t, 512> softKinds_{}; // whether a kind's model is drawn softly: 0 not known yet, 1 no, 2 yes
+    float steps_ = 0.0f;                   // the picture's moment from the snapshot's step
 
     // The picture's.
     const scene::FrameSnapshot* snapshot_ = nullptr;

@@ -4,7 +4,7 @@
 # the overlay, the renderer) (build.md "The libraries and their rules").
 set(sources
   ModernCamera.h ModernCamera.cpp SkyBackdrop.h SkyBackdrop.cpp Stars.h Stars.cpp LampGlow.h PictureFade.h
-  HillRelief.h HillRelief.cpp SeaLook.h SeaLook.cpp
+  HillRelief.h HillRelief.cpp SeaLook.h SeaLook.cpp SmokeLook.h SmokeLook.cpp TileNoise.h
   PictureFade.cpp GroundCells.h GroundCells.cpp PackedCorners.h PackedCorners.cpp
   SmoothMotion.h SmoothMotion.cpp OverlayLayout.h OverlayLayout.cpp PictureTiles.h PictureTiles.cpp
   ModelMeshes.h ModelMeshes.cpp ModernObjects.h ModernObjects.cpp GatheredObjects.h
@@ -13,7 +13,7 @@ set(sources
 set(depends core data sim scene)
 if(REBORN_GL_PARTS)
   list(APPEND sources ModernRenderer.h ModernRenderer.cpp ModernOverlay.h ModernOverlay.cpp
-    ModernGround.h ModernGround.cpp ObjectPainter.h ObjectPainter.cpp)
+    ModernGround.h ModernGround.cpp ObjectPainter.h ObjectPainter.cpp SmokePainter.h SmokePainter.cpp)
   list(APPEND depends render_gl)
 endif()
 reborn_add_library(render_modern PICTURE_FLOATS

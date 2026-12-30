@@ -697,6 +697,26 @@ TEST_CASE("program settings: the look of the sea in its four words")
     CHECK(settings.sea == SeaSetting::Strong);
 }
 
+TEST_CASE("program settings: the smoke in its three words")
+{
+    std::array<ProgramSettingsProblem, 1> problems{};
+    ProgramSettings settings;
+    CHECK(settings.smoke == SmokeSetting::Soft);
+    CHECK(readProgramSettings("smoke = off\n", settings, problems) == 0);
+    CHECK(settings.smoke == SmokeSetting::Off);
+    CHECK(readProgramSettings("smoke = soft\n", settings, problems) == 0);
+    CHECK(settings.smoke == SmokeSetting::Soft);
+    CHECK(readProgramSettings("smoke = strong\n", settings, problems) == 0);
+    CHECK(settings.smoke == SmokeSetting::Strong);
+    CHECK(smokeSettingName(SmokeSetting::Off) == std::string_view("off"));
+    CHECK(smokeSettingName(SmokeSetting::Soft) == std::string_view("soft"));
+    CHECK(smokeSettingName(SmokeSetting::Strong) == std::string_view("strong"));
+    // An unknown one is said and leaves the setting.
+    CHECK(readProgramSettings("smoke = thick\n", settings, problems) == 1);
+    CHECK(problems[0].reason == std::string_view("smoke takes off, soft or strong"));
+    CHECK(settings.smoke == SmokeSetting::Strong);
+}
+
 TEST_CASE("program settings: a weaker device that begins with other numbers")
 {
     const ProgramSettings medium = weakerDeviceSettings();
@@ -1091,6 +1111,7 @@ TEST_CASE("program settings: every setting written into the defaults' file and r
         "detail-fade = off",
         "hill-relief = strong",
         "sea = waves",
+        "smoke = strong",
         "render-scale = 60",
         "field-of-view = 65",
         "classic-size = whole",

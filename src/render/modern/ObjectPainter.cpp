@@ -369,6 +369,25 @@ bool ObjectPainter::create(const Functions& functions, char* log, size_t logSize
     lampProjection_ = f.getUniformLocation(lampProgram_, "projection");
     f.useProgram(lampProgram_);
     f.uniform1i(f.getUniformLocation(lampProgram_, "palette"), 1);
+    if (!smoke_.create(f, smokeLook_, log, logSize))
+    {
+        smokeLook_ = Smoke::Off;
+    }
+    return true;
+}
+
+bool ObjectPainter::setSmoke(Smoke look, char* log, size_t logSize)
+{
+    if (look == smokeLook_)
+    {
+        return true;
+    }
+    smokeLook_ = look;
+    if (gl_ != nullptr && !smoke_.create(*gl_, look, log, logSize))
+    {
+        smokeLook_ = Smoke::Off;
+        return false;
+    }
     return true;
 }
 
@@ -380,6 +399,7 @@ void ObjectPainter::destroy()
     }
     const Functions& f = *gl_;
     freeBuffers();
+    smoke_.destroy();
     if (program_ != 0)
     {
         f.deleteProgram(program_);
@@ -708,7 +728,8 @@ void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camer
     {
         const ModelDraw& d = objects.draws()[i];
         if (d.shadow != ShadowMode::None || d.depth + d.radius < pass.nearPlane || d.depth - d.radius > pass.farPlane ||
-            (gathering_ && gathered_.holds(i)) || meshes_.level(meshes_.mesh(d.mesh), d.level).ends[kListSheer] == 0)
+            d.puffs || (gathering_ && gathered_.holds(i)) ||
+            meshes_.level(meshes_.mesh(d.mesh), d.level).ends[kListSheer] == 0)
         {
             continue;
         }
@@ -818,6 +839,10 @@ void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camer
     f.disableVertexAttribArray(0);
     f.disableVertexAttribArray(1);
     f.bindBuffer(kArrayBuffer, 0);
+    if (const SoftSmoke* smoke = objects.smoke())
+    {
+        smoke_.draw(*smoke, objects.smokeLightOf(camera), projection);
+    }
     f.disable(kBlend);
 }
 
