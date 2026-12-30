@@ -362,8 +362,8 @@ settings (`Sea`; Marek chose the default and the others from pictures, `decision
   in (its own and the sky's): each pixel's place on the ground is looked up in `SeaMask`, the whole map in
   squares of 4 km by the regions' own polygons. The mask is made from the map's file, a region at each picture (all at
   once for a captured one), so the far sea comes in a few seconds after the start, over a second.
-- **What it costs**: `verification.md` "Performance", the sea; no phone or tablet is measured, so the levels of the
-  graphics leave it alone. **Between two pictures** (`setSea`, the page of a flight) another setting makes its programs
+- **What it costs**: `verification.md` "Performance", the sea: little on a PC, 2.8 ms of the GPU for `soft` on the
+  Android tablet, which keeps its 60 pictures a second; no phone is measured, and the levels of the graphics leave it alone. **Between two pictures** (`setSea`, the page of a flight) another setting makes its programs
   and, with waves, their tile; what is known of the map's water stays but for off, nothing of the ground is made anew,
   and the same setting again makes nothing. Without its programs (a driver that refuses them) it is off and the log says
   so; the flight's page does not try them again until its row is changed (`setModernSettings`' `before`). The renderer's

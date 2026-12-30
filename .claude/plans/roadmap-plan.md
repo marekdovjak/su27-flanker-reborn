@@ -10,11 +10,12 @@ of its own) when it comes. What was learned goes into `.claude/docs`, never here
   1. Android: the blackout's pictures and the package for a player are built (2026-12-29); on Marek's tablet since
      that evening and measured there; left: step 10 (`android-plan.md`).
   2. The next release, for Windows and the Mac: Android's package stays on Marek's tablet for now (`decisions.md`, 2026-12-29).
-  3. The rest of the relief first, then the sea (E1 and E3, "The modern picture's extras"); the relief begun beside Android.
-     Neither comes into `main` before Marek has seen its pictures and said yes.
-  4. The joystick's modern devices: the hat, the buttons past four, a calibration of the program's own.
-  5. The mission editor: several things selected by a box (`m9-editor-plan.md`, step 15).
-  6. Android's Visual Studio solution (`android-plan.md`, step 11).
+  3. The joystick's modern devices: the hat, the buttons past four, a calibration of the program's own.
+  4. The mission editor: several things selected by a box (`m9-editor-plan.md`, step 15).
+  5. Android's Visual Studio solution (`android-plan.md`, step 11).
+
+  Done since: the relief, the sea (E1 and E3, "The modern picture's extras") and the graphics' settings in a flight, all in
+  `main` with Marek's yes (2026-12-29 and 2026-12-30). A new look comes into `main` only after he has seen it and said yes.
 
   Beside it Marek tries by hand what is built: done on the iPad and the iPhone (2026-12-29); left: the Android tablet with
   its new package (the editor, sharing: `sharing-plan.md`), what is left on the Mac, a real gamepad.
@@ -72,9 +73,9 @@ optional per platform. Value for the player, cost of the work, risk; Marek choos
 
 | # | What | Value | Cost | Risk |
 |---|---|---|---|---|
-| E1 | **The relief lit by the sun**: the meshes' normals smoothed over the tiles' edges, lit by the time of day's sun and ambient (dawn's long light on the hills), the shape unchanged. Done: the far hills' colours (2026-12-27); the setting `hill-relief` in three strengths (2026-12-29, liked by Marek on his iPad; `fine` costs the Android tablet 1.1 ms and stays in every level of the graphics; no phone is measured) | high: the hills read at once | low | low |
+| E1 | **The relief lit by the sun**: the meshes' normals smoothed over the tiles' edges, lit by the time of day's sun and ambient (dawn's long light on the hills), the shape unchanged. Done: the far hills' colours (2026-12-27); the setting `hill-relief` in three strengths (2026-12-29, liked by Marek on his iPad; `fine` costs the Android tablet 1.1 ms and stays in every level of the graphics; no phone is measured; the default is `smooth`, Marek's choice) | high: the hills read at once | low | low |
 | E2 | **Lights at night**: the light points, the runways' and the objects' lamps as small round points that keep their size far away; stars in a night sky (generated). Done 2026-12-26, the glow around the lamps taken out 2026-12-27 (`render-modern.md` "The night's lights") | high at dusk and night | low | low: too bright, a setting |
-| E3 | **Water**: the sea's styles drawn with the sun's glint and the sky's colour by the angle (Fresnel), small waves from generated normals. Done 2026-12-29: the setting `sea` in three strengths, `soft` by default (`render-modern.md` "The sea"); left: its speed on the iPad and the Android tablet, then the levels of the graphics | high: much of the map is sea | medium | low: which styles are sea is checked in the data |
+| E3 | **Water**: the sea's styles drawn with the sun's glint and the sky's colour by the angle (Fresnel), small waves from generated normals. Done 2026-12-29: the setting `sea` in three strengths, `soft` by default (`render-modern.md` "The sea"); on the Android tablet `soft` costs the GPU 2.8 ms and `strong` 4.5 with 60 pictures a second kept, the iPad keeps 120 (2026-12-30); left: the levels of the graphics | high: much of the map is sea | medium | low: which styles are sea is checked in the data |
 | E4 | **Frame pacing for 144+ Hz and VRR** (G-Sync, FreeSync). Done 2026-12-26: the limit of pictures a second (`app.md` "The pictures' pace"); not tried on a display of a variable rate. Showing through DXGI left out: a large change | high on such displays | low to medium | low |
 | E5 | **A render scale and a fixed resolution**: drawn at a share of the window's pixels (weak GPUs, 4K) or at a fixed size scaled by whole factors with square pixels and bars; screenshots at full or larger resolution (a key, PNG). The scale done 2026-12-26 (`render-modern.md` "The render scale"); the fixed resolution and the larger screenshots not begun | medium | low | low |
 | E6 | **No popping**: the models' levels and the ground's tiles faded in over a few refreshes (dithered, ES 2.0) instead of switching. Done 2026-12-26 (`render-modern.md` "The fade") | medium | medium | low |

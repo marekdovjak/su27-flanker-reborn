@@ -2093,4 +2093,11 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
   So `soft` costs 0.1 to 0.2 ms, `waves` 0.3 to 0.4 and `strong` 0.4 to 0.6. The processor's time does not tell them apart (a
   median of 0.2 to 0.4 ms with each) and no refresh was missed, not in the first seconds either, when the map's sea
   is read. `off` is every pixel of the program before it, in both looks, the classic frames and classic smooth (three
-  missions, three steps of each). Not measured: a phone, a tablet, the Mac, a low flight in a steep turn.
+  missions, three steps of each). Not measured: a phone, the Mac, a low flight in a steep turn.
+
+  On the Android tablet (2026-12-30, HONOR Pad 9, 2560 x 1600, Medium, the hills `smooth`, 60 pictures a second at most; the
+  outside view with the sea about half of the picture, 12:00, two runs of each in turned order): the GPU's median is
+  7.65 ms with `off`, 10.43 to 10.48 with `soft` and 12.12 to 12.14 with `strong` (95 % of the pictures within 7.8, 11.0 and
+  15.0 ms), so 2.8 and 4.5 ms for the sea where the notebook pays a tenth of that; every run held 60 with 0 to 2
+  refreshes missed. On the iPad Pro (M4, no limit, `SHIP1` from outside, one or two runs of each) every setting held 120; its
+  GPU's time is not measured.
