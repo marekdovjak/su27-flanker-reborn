@@ -46,6 +46,14 @@ bool writeCallsign(TraceSink& sink, std::span<const uint8_t, sizeof(CallsignReco
     return write16(sink, kCallsignLength) && write16(sink, static_cast<uint16_t>(MissionRecordType::Callsign)) &&
            sink.write(callsign);
 }
+
+// Nothing in the faithful game: such a track is the original's to the byte.
+bool writeCorrections(TraceSink& sink, Corrections corrections)
+{
+    return !corrections.any() ||
+           (write16(sink, 2 + sizeof(uint32_t)) && write16(sink, static_cast<uint16_t>(kCorrectionsRecord)) &&
+            write32(sink, corrections.bits));
+}
 } // namespace
 
 bool writeNetworkGameMark(TraceSink& sink, int32_t player)
@@ -56,9 +64,10 @@ bool writeNetworkGameMark(TraceSink& sink, int32_t player)
 
 bool writeJoinedTrackHead(TraceSink& sink, const MissionHeadRecord& head, std::string_view title,
                           std::span<const uint8_t, sizeof(CallsignRecord)> callsign, const WeatherRecord* weather,
-                          const MissionFlightGroup& group)
+                          const MissionFlightGroup& group, Corrections corrections)
 {
-    if (!writeVersionAndHead(sink, head, title, {}) || !writeCallsign(sink, callsign))
+    if (!writeVersionAndHead(sink, head, title, {}) || !writeCallsign(sink, callsign) ||
+        !writeCorrections(sink, corrections))
     {
         return false;
     }
@@ -87,10 +96,11 @@ bool writeJoinedTrackHead(TraceSink& sink, const MissionHeadRecord& head, std::s
 }
 
 bool writeTrackHead(TraceSink& sink, const Mission& mission, const MissionHeadRecord& head,
-                    std::span<const uint8_t, sizeof(CallsignRecord)> callsign)
+                    std::span<const uint8_t, sizeof(CallsignRecord)> callsign, Corrections corrections)
 {
     // A mission flown: the recording player's callsign first.
-    if (!writeVersionAndHead(sink, head, mission.title(), mission.briefing()) || !writeCallsign(sink, callsign))
+    if (!writeVersionAndHead(sink, head, mission.title(), mission.briefing()) || !writeCallsign(sink, callsign) ||
+        !writeCorrections(sink, corrections))
     {
         return false;
     }
@@ -99,6 +109,10 @@ bool writeTrackHead(TraceSink& sink, const Mission& mission, const MissionHeadRe
     MissionRecord record;
     while (cursor.next(record))
     {
+        if (record.type == kCorrectionsRecord)
+        {
+            continue; // (another flight's)
+        }
         if (!write16(sink, record.length) || !sink.write(record.whole))
         {
             return false;

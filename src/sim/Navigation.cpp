@@ -270,8 +270,20 @@ void Navigation::route(PlayerAircraft& player, World& world)
         ++player.waypoint;
         if (player.waypoint == player.waypointCount)
         {
-            // After the last the first, whatever its kind.
+            // After the last the first, whatever its kind (the key above looks for one to fly to; corrected this too).
             player.waypoint = 0;
+            if (world.corrections.has(data::Correction::RouteRound))
+            {
+                for (int16_t i = 0; i < player.waypointCount; ++i)
+                {
+                    const int16_t kind = player.route[i].kind;
+                    if (kind != kWaypointTakeOff && kind != kWaypointLanding)
+                    {
+                        player.waypoint = i;
+                        break;
+                    }
+                }
+            }
         }
         else if (player.route[player.waypoint].kind == kWaypointLanding)
         {

@@ -271,6 +271,11 @@ enum class MissionRecordType : int16_t
     Callsign = 0x1E,
 };
 
+// This program's own record in a track recorded with the original's mistakes put right (Corrections.h): their bits, 32
+// of them. The original walks past a type it does not know, and so does every reader of the records here but a track
+// played. Not among MissionRecordType's, which the original reads.
+inline constexpr int16_t kCorrectionsRecord = 0x4352;
+
 // How the records ended.
 enum class MissionRecordsEnd : uint8_t
 {

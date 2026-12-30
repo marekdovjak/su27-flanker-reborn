@@ -78,7 +78,8 @@ Optional keys of version 1: `flight.sha256` (the flight file's SHA-256 in hexade
 simulation's random generators start from, in decimal: the mission head's stamp, fixed by the writer for a live
 flight, a track's own for a track), `rates` (`player <n>, world <n>`: the simulation's steps a second when not the
 original's 128 and 16, a deliberate deviation for measurements, `sim.md` "The rates"; written only then, so two traces
-of different rates differ in their heads), `joystick` and `joystick.calibration` (a flight whose controls a joystick
+of different rates differ in their heads), `corrections` (the names of the original's mistakes put right, with commas
+between them, `corrections.md`; written only when there are any), `joystick` and `joystick.calibration` (a flight whose controls a joystick
 read, `sim.md` "The joystick": the device's axes, `x y` then `throttle` and `rudder` when it has them, and the
 calibration's 86 bytes in lower-case hexadecimal; written only then, so a flight without one keeps its head). Keys starting `writer.` or `note.` are free and not compared; any other key is
 compared. The recorder writes `writer.code` (`the original`, or how much of the code was not the original's: a

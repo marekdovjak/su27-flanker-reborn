@@ -672,6 +672,22 @@ TEST_CASE("hits: a hit on the player goes through its systems until one stands")
     CHECK(world.systemStrengths[drawn[1]] == 10);
     CHECK(player.failures == 0);
 
+    // Corrected it fails, and no more is drawn.
+    world.corrections = {static_cast<uint32_t>(data::Correction::SystemFailure)};
+    hitPlayer(world, kSeed);
+    core::random::SimRandom one(kSeed);
+    one.draw(15);
+    player.receive(world, {0, 1, kMessageDamaged, 10});
+    CHECK(world.systemStrengths[drawn[0]] == 0);
+    CHECK(player.failures == 1u << drawn[0]);
+    CHECK(world.random.state() == one.state());
+    // Any other hit as before.
+    hitPlayer(world, kSeed);
+    player.receive(world, {0, 1, kMessageDamaged, 22});
+    CHECK(world.systemStrengths[drawn[2]] == 8);
+    CHECK(player.failures == ((1u << drawn[0]) | (1u << drawn[1])));
+    world.corrections = {};
+
     // Without health nothing.
     hitPlayer(world, kSeed);
     player.health = 0;

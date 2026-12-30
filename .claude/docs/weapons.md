@@ -137,7 +137,7 @@ station. Then cockpit `0x1000` (`kCockpitReload`) on; the fire control's selecti
 their rounds (`avionics.md` "The fire control"). **The reload**, on the ground at rest with `0x1000` on: the stations loaded again from the
 group's record, the mass the fuel, the empty mass and each of the layout's stations' stores `<< 10`, the stores' drag
 each station's drag × count **added to the drag there** (the original's slip: each reload after a jettison adds it
-again), the decoys filled (`0x20`), the mass `>> 12`, `0x1000` off, the empty mass ratio again; the jamming is not
+again; `corrections.md`), the decoys filled (`0x20`), the mass `>> 12`, `0x1000` off, the empty mass ratio again; the jamming is not
 restored.
 
 ## Shells and rockets

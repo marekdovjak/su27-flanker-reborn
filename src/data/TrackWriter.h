@@ -6,6 +6,7 @@
 #pragma once
 
 #include "core/Types.h"
+#include "data/Corrections.h"
 #include "data/Mission.h"
 #include "data/Trace.h"
 #include "data/TrackSteps.h"
@@ -19,9 +20,10 @@ namespace reborn::data
 {
 
 // The head of a track recorded from a mission flown (opened with MissionStart::Fly): `head` the head as the flight
-// applies it (its stamp the flight's seed). False when a write failed.
+// applies it (its stamp the flight's seed); with corrections on, their record after the callsign (one that the mission
+// itself carries, a track flown as a mission, is left out). False when a write failed.
 bool writeTrackHead(TraceSink& sink, const Mission& mission, const MissionHeadRecord& head,
-                    std::span<const uint8_t, sizeof(CallsignRecord)> callsign);
+                    std::span<const uint8_t, sizeof(CallsignRecord)> callsign, Corrections corrections = {});
 
 // A network game recorded (`player`: who records it, 0 the host): written before the head.
 bool writeNetworkGameMark(TraceSink& sink, int32_t player);
@@ -30,7 +32,7 @@ bool writeNetworkGameMark(TraceSink& sink, int32_t player);
 // weather (null: none) and the own flight group.
 bool writeJoinedTrackHead(TraceSink& sink, const MissionHeadRecord& head, std::string_view title,
                           std::span<const uint8_t, sizeof(CallsignRecord)> callsign, const WeatherRecord* weather,
-                          const MissionFlightGroup& group);
+                          const MissionFlightGroup& group, Corrections corrections = {});
 
 // The step records: the original's record being written (a byte of steps since the record before, a byte of flags,
 // the keys, the controls' mask and the controls), with the controls and look angles it last wrote.

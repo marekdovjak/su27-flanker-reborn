@@ -451,4 +451,9 @@ TEST_CASE("effects: Ctrl+W jettisons the first loaded pair of stations in the ai
     // Only once.
     world.handleKey(kKeyW);
     CHECK(player.aero.storesDrag == dragBefore + 9 + 9 + 3);
+    // Corrected: the stores' alone, whatever was there.
+    world.corrections = {static_cast<uint32_t>(data::Correction::ReloadDrag)};
+    player.cockpit = static_cast<uint16_t>(player.cockpit | kCockpitReload);
+    world.handleKey(kKeyW);
+    CHECK(player.aero.storesDrag == 9 + 9 + 3);
 }

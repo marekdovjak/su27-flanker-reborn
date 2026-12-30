@@ -625,6 +625,7 @@ struct FlightRun::Parts
     std::array<char, 65> sha{};
     Line split;
     Line rates;
+    Line corrections;
     Line seed;
     TraceRunInfo info;
     bool timing = false;
@@ -1179,6 +1180,7 @@ bool FlightRun::open()
         load.debriefing = &*p.debriefing;
     }
     load.seed = setup.seed;
+    load.corrections = setup.corrections;
     // With --clock-from the split is the clock's, unless one is forced too (a live reference recorded with the split
     // forced: its pictures' moments from its trace, its split the harness's).
     load.split = setup.split >= 0       ? static_cast<int8_t>(setup.split)
@@ -1232,10 +1234,11 @@ bool FlightRun::open()
         }
         const bool marked =
             setup.network == nullptr || data::writeNetworkGameMark(*setup.track, setup.network->ownPlayer());
-        if (!marked || !(setup.joined != nullptr
-                             ? data::writeJoinedTrackHead(*setup.track, world.head, setup.joined->title,
-                                                          p.game->callsign, setup.joined->weather, setup.joined->group)
-                             : data::writeTrackHead(*setup.track, *p.mission, world.head, p.game->callsign)))
+        if (!marked ||
+            !(setup.joined != nullptr
+                  ? data::writeJoinedTrackHead(*setup.track, world.head, setup.joined->title, p.game->callsign,
+                                               setup.joined->weather, setup.joined->group, world.corrections)
+                  : data::writeTrackHead(*setup.track, *p.mission, world.head, p.game->callsign, world.corrections)))
         {
             host.log("The track cannot be written");
             p.failed();
@@ -1308,6 +1311,14 @@ bool FlightRun::open()
                 << static_cast<uint32_t>(setup.rates.stepsPerSecond);
         p.info.rates = p.rates.view();
     }
+    for (const data::CorrectionName& one : data::kCorrectionNames)
+    {
+        if (world.corrections.has(one.correction))
+        {
+            p.corrections << std::string_view(p.corrections.view().empty() ? "" : ",") << one.name;
+        }
+    }
+    p.info.corrections = p.corrections.view();
     p.info.controls = p.controls;
     if (p.joystick.selected)
     {
@@ -1892,6 +1903,18 @@ FlightArgumentsError parseFlightArguments(std::span<const std::string_view> word
             }
             continue;
         }
+        if (word == "--corrections")
+        {
+            if (i + 1 >= words.size())
+            {
+                return {"a value is missing after ", word};
+            }
+            if (!data::readCorrections(words[++i], arguments.corrections))
+            {
+                return {"--corrections takes none, all or names with commas between them (corrections.md): ", words[i]};
+            }
+            continue;
+        }
         if (word == "--mirrors")
         {
             if (i + 1 >= words.size())
@@ -2102,7 +2125,8 @@ std::string_view flightArgumentsUsage()
            "    [--controls-from <trace> | --keys <script>] [--clock-from <trace>] [--irregular-pictures <seed>]\n"
            "    [--trace <file>] [--record <track>] [--time]\n"
            "both also [--pictures <folder> --picture-steps <manifest>] [--view <view>] [--rates <p>+<w>]\n"
-           "    [--debriefing <file>] [--joystick <script> [--joystick-calibration <file>]] [--mirrors <use>]\n"
+           "    [--corrections <which>] [--debriefing <file>] [--joystick <script> [--joystick-calibration <file>]] "
+           "[--mirrors <use>]\n"
            "  --game <folder>   the folder of Su-27 Flanker SCE 1.5\n"
            "  --play <track>    a track played (a path, or a name in the game folder or its MISSION folder)\n"
            "  --mission <file>  a mission flown (found as --play's track)\n"
@@ -2128,6 +2152,8 @@ std::string_view flightArgumentsUsage()
            "  --mirrors <use>   the cockpit's rear-view mirrors: off, game (as su27.ini says, default) or on\n"
            "  --rates <p>+<w>   the player's and the world's steps a second: 128+16 (the original's, default),\n"
            "                    128+128 or 256+256; for measurements: the per-step quantities are not scaled\n"
+           "  --corrections <which>  the original's mistakes put right in a mission flown: none (default), all, or\n"
+           "                    names with commas between them; a track recorded keeps them\n"
            "  --headless        taken and ignored, as reborn's command line has it\n";
 }
 

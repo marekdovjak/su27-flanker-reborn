@@ -3,6 +3,7 @@
 #pragma once
 
 #include "core/Random.h"
+#include "data/Corrections.h"
 #include "data/Mission.h"
 #include "data/TrackWriter.h"
 #include "sim/AiAircraft.h"
@@ -65,6 +66,8 @@ struct LoadOptions
 {
     data::MissionStart start = data::MissionStart::Play;
     uint32_t seed = 0; // a mission flown: the stamp the original takes from the system's time
+    // A mission flown: the original's mistakes put right (corrections.md). A track played has its own.
+    data::Corrections corrections{};
     // FM15: the flight-model sub-steps every step runs after its objects, 0 .. the sub-steps - 1 (`forced N`, as the
     // references are recorded); kSplitFromClock: the part of the time past the step, as the clock gives it.
     int8_t split = 0;
@@ -128,6 +131,7 @@ enum class LoadError : uint8_t
     TooManyFailures,      // more failure records than this code keeps
     TooManyGroundObjects, // more ground objects, units' channels or mounts than this code keeps, or no ground store
     TooManyTargetMarks,   // more target marks than this code keeps
+    UnknownCorrections,   // a track recorded with corrections that this program does not have
 };
 
 std::string_view loadErrorText(LoadError error);
@@ -248,6 +252,8 @@ public:
     const GameData& game;
     // The rates (the original's by default).
     const SimRates rates;
+    // The original's mistakes put right in this flight (corrections.md), set by the load: none in the faithful game.
+    data::Corrections corrections{};
 
     // The flight.
     data::MissionVersion version = data::MissionVersion::FM15;
@@ -475,6 +481,8 @@ private:
 
     // The parts the two loads share: the caller's stores taken and reset, the debriefing begun, the first picture.
     void takeStores(const LoadOptions& options);
+    // A track's own corrections; false for ones that this program does not have.
+    bool readCorrectionsRecord(const data::MissionRecord& record);
     void beginDebriefing(const LoadOptions& options, const data::MissionHeadRecord& missionHead,
                          std::string_view title);
     void startPictures();

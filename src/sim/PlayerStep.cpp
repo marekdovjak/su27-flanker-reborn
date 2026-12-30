@@ -213,7 +213,8 @@ StepResult PlayerAircraft::step(World& world)
             ++aero.limitRow;
         }
         const data::LimitRow& limit = tables.limitRows[aero.limitRow];
-        above = sub(int32_t{mach}, drag.mach); // the drag row's Mach: the original's slip, kept
+        // (The original goes on from the drag row's Mach number.)
+        above = sub(int32_t{mach}, world.corrections.has(data::Correction::AlphaLimit) ? limit.mach : drag.mach);
         aero.rollGain = add(sar(mul(limit.rollGainSlope, above), 12), limit.rollGain);
         aero.alphaLimit = add(sar(mul(limit.alphaLimitSlope, above), 12), limit.alphaLimit);
 

@@ -156,3 +156,45 @@ TEST_CASE("flight model: the controls' limits, the autopilot's release")
     CHECK(player.autopilot.trimPitch == 0);
     CHECK(player.autopilot.active == 0);
 }
+
+TEST_CASE("flight model: the limits by the Mach number, from the drag row's, corrected from their own")
+{
+    GameData& game = *new GameData(); // (large: on the heap)
+    data::FlightModelTables& t = game.tables.flight;
+    t.emptyMass = 16000 << 12;
+    // The Mach number falls between the drag's second row and the limits' first and second.
+    t.dragRows[0].mach = 0;
+    t.dragRows[1].mach = 0x400;
+    t.limitRows[0] = {0, 100, 0x1000, 1000, 0x2000};
+    for (size_t i = 2; i < t.dragRows.size(); ++i)
+    {
+        t.dragRows[i].mach = 0x40000000;
+    }
+    for (size_t i = 1; i < t.limitRows.size(); ++i)
+    {
+        t.limitRows[i].mach = 0x40000000;
+    }
+    for (const bool corrected : {false, true})
+    {
+        CAPTURE(corrected);
+        World& world = *new World(game);
+        world.atmosphere = standardAir();
+        world.corrections = {corrected ? static_cast<uint32_t>(data::Correction::AlphaLimit) : 0u};
+        PlayerAircraft& player = world.player;
+        player.health = 0; // (no regime's step: the tables' part alone)
+        player.mass = 16000;
+        player.massFine = 16000 << 12;
+        player.speedFine = 300 << 14;
+        player.pose.axes = core::fixed::identityAxes();
+        player.pose.position = {0, 32000, 0};
+        player.slowStepIn = 0;
+        player.step(world);
+        const int32_t mach = player.mach;
+        REQUIRE(mach > 0x400);
+        const int32_t above = corrected ? mach : mach - 0x400;
+        CHECK(player.aero.rollGain == 100 + above);
+        CHECK(player.aero.alphaLimit == 1000 + 2 * above);
+        delete &world;
+    }
+    delete &game;
+}

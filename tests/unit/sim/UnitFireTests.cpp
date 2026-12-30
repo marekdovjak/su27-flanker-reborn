@@ -409,6 +409,15 @@ TEST_CASE("unit fire: a launcher chosen and its launch")
     REQUIRE(world.objects.first() != nullptr);
     CHECK(world.objects.first()->trail() != nullptr);
 
+    // Corrected: the first, the nearer one.
+    TestWorld corrected;
+    corrected.world().corrections = {static_cast<uint32_t>(data::Correction::NearestMount)};
+    GroundObject& same = placeUnit(corrected.world(), kLauncherPair, 0, 0);
+    Mover aim;
+    place(corrected.world(), aim, 256000, 0);
+    run(corrected.world(), same, 1);
+    CHECK(corrected.world().unitChannel(same.firstChannel).targets[0].mount == 0);
+
     // Beyond its range nothing leaves; after 0xA0 tries it waits.
     TestWorld other;
     World& far = other.world();

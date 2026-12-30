@@ -56,7 +56,7 @@ aircraft").
    controls feel (doubled with the pitot failed), the pressure per mass, the body's acceleration and the slip ball.
 4. Every 16th step: the empty mass ratio (smoothed an eighth), the Mach number and the density ("The atmosphere"), the
    drag and limit tables' rows at the Mach number (the limit row interpolated by the drag row's Mach: the original's
-   slip, kept), the engines' thrust at the Mach number and height and the fuel burnt off the mass, the wind and the
+   slip, kept, `corrections.md`), the engines' thrust at the Mach number and height and the fuel burnt off the mass, the wind and the
    turbulence at the pose's height (over ground higher than half the aircraft's height a gust from the wind; below 2 km
    above it a wind up from the ground), the leading edge's target by Mach, the flaps and alpha.
 5. The leading edge a sixteenth towards its target.
@@ -208,8 +208,8 @@ the system's number):
 - A system is drawn (15, the simulation's generator) and loses the damage. With strength left the hit ends there. One
   that had less than the damage is at 0 and fails, and what is left of the damage goes on to the next drawn; one drawn
   again at 0 passes it on whole.
-- A system left with exactly 0 does not fail, and the draws go on with a damage of 0 (the original's slip); a later hit
-  that draws it fails it.
+- A system left with exactly 0 does not fail, and the draws go on with a damage of 0 (the original's slip,
+  `corrections.md`); a later hit that draws it fails it.
 - From `FM15` on a hit draws at most 16 times. `FM12` and older have no end but a system with strength left: with none
   the original would draw for ever; this code stops there.
 - Then the systems fail together (`fail`). A hit without health left does nothing here.

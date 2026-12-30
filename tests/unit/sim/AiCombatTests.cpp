@@ -36,6 +36,7 @@ enum : int8_t
     kGun = 1, // weapon types
     kLong = 2,
     kShort = 3,
+    kDrop = 4,
 };
 
 constexpr int32_t kHeight = 100000;
@@ -77,6 +78,7 @@ GameData& testGame()
     weapon(kGun, 0x101, 0, {1600, 1500, 0, 0, 0});                // its muzzle speed, its far range
     weapon(kLong, 0x410, 1400, {20, 0x1000, 0x1000, 1000, 1600}); // its range; the seeker's cone, the mean speed
     weapon(kShort, 0x410, 800, {20, 0x1000, 0x1000, 800, 1600});
+    weapon(kDrop, 0x200, 0, {0, 0, 0, 0, 0});
     return *game;
 }
 
@@ -268,6 +270,13 @@ TEST_CASE("AI combat: the search behind: 15 km, from FM12 on hardly at all")
     CHECK(a.findTarget(world, nullptr, 0) == nullptr);
     behind.pose.position.x = -2900;
     CHECK(a.findTarget(world, nullptr, 0) == &behind);
+    // Corrected: 3,000 of them 768,000.
+    world.corrections = {static_cast<uint32_t>(data::Correction::SearchReach)};
+    behind.pose.position.x = -760000;
+    CHECK(a.findTarget(world, nullptr, 0) == &behind);
+    behind.pose.position.x = -780000;
+    CHECK(a.findTarget(world, nullptr, 0) == nullptr);
+    world.corrections = {};
     // Its side's contacts: all round.
     world.contacts.forSide(world, 1).count = 1;
     behind.pose.position.x = -470000;
@@ -581,6 +590,70 @@ TEST_CASE("AI combat: a member free again: sent at the nearest enemy no other ha
     member.stations.selectedWeapon = -1;
     top.receive(world, free);
     CHECK(heard(world, member, kMessageRejoin).count == 1);
+}
+
+TEST_CASE("AI combat: a member free again with nothing to launch: whose stations choose again")
+{
+    // The member has the gun alone and the enemy is far: it goes back. The original then makes the member's choice, the
+    // gun, in its leader's stations; corrected in the member's.
+    for (const bool corrected : {false, true})
+    {
+        CAPTURE(corrected);
+        Sky sky;
+        World& world = sky.world();
+        world.corrections = {corrected ? static_cast<uint32_t>(data::Correction::WingmanWeapon) : 0u};
+        const auto flight = flightOfThree(sky);
+        AiAircraft& top = *flight[0];
+        AiAircraft& member = *flight[1];
+        sky.add(2, 250000);
+        REQUIRE(top.stations.choose(kShort, 3, world.game.tables));
+        REQUIRE(member.stations.choose(kLong, 3, world.game.tables));
+        member.stations.station[1].count = 0;
+        member.stations.station[2].count = 0;
+        const int32_t leaders = top.stations.selectedWeapon;
+        top.receive(world, {member.id, top.id, kMessageFree, static_cast<int16_t>(member.id)});
+        CHECK(heard(world, member, kMessageRejoin).count == 1);
+        CHECK((top.stations.selectedWeapon == leaders) == corrected);
+    }
+}
+
+TEST_CASE("AI combat: a drop body's aim scattered to one side, corrected to every side")
+{
+    for (const bool corrected : {false, true})
+    {
+        CAPTURE(corrected);
+        int32_t before = 0;
+        int32_t beyond = 0;
+        for (uint32_t seed = 1; seed <= 64; ++seed)
+        {
+            Sky sky;
+            World& world = sky.world();
+            world.corrections = {corrected ? static_cast<uint32_t>(data::Correction::DropScatter) : 0u};
+            AiAircraft& a = sky.add(1, 0);
+            a.stations.station[1] = {kDrop, 4};
+            REQUIRE(a.stations.choose(kDrop, 3, world.game.tables));
+            a.mode = kAiAttack;
+            a.phase = 4;    // the climb to the run's height, there already
+            a.turnStep = 4; // the nose level
+            for (size_t i = 0; i < 3; ++i)
+            {
+                a.poseFine.axes.axis[i] = core::fixed::toFine(a.pose.axes.axis[i]);
+            }
+            a.startHeight = kHeight;
+            a.aimPoint = {4000000, kHeight, 0};
+            world.random.seed(seed * 7919);
+            for (int32_t n = 0; n < 200 && a.phase == 4; ++n)
+            {
+                a.step(world);
+            }
+            REQUIRE(a.phase == 5);
+            before += (a.aimPoint.x < 4000000 ? 1 : 0) + (a.aimPoint.z < 0 ? 1 : 0);
+            beyond += (a.aimPoint.x > 4000000 ? 1 : 0) + (a.aimPoint.z > 0 ? 1 : 0);
+        }
+        CHECK(beyond > 30);
+        CHECK((before > 30) == corrected);
+        CHECK((before == 0) == !corrected);
+    }
 }
 
 TEST_CASE("AI combat: a missile told of: its near leader's, its own to evade, or kept in mind")

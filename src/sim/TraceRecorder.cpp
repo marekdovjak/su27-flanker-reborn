@@ -1147,7 +1147,7 @@ void setAiValues(data::TraceRecordValues& o, const AiAircraft* a)
 
 data::TraceWriteError TraceRecorder::begin(const TraceRunInfo& info)
 {
-    std::array<data::TraceProperty, 11> properties{{
+    std::array<data::TraceProperty, 12> properties{{
         {data::kTraceWriter, info.writer},
         {data::kTraceFlight, info.flight},
         {data::kTraceFlightFile, info.flightFile},
@@ -1158,11 +1158,16 @@ data::TraceWriteError TraceRecorder::begin(const TraceRunInfo& info)
         {"writer.code", "this program's simulation"},
     }};
     size_t count = 8;
-    // The rates only when not the original's (a deliberate deviation, sim.md "The rates"); the joystick only when it
+    // The rates and the corrections only when not the original's (deliberate deviations, sim.md "The rates",
+    // corrections.md); the joystick only when it
     // read the controls (sim.md "The joystick").
     if (!info.rates.empty())
     {
         properties[count++] = {"rates", info.rates};
+    }
+    if (!info.corrections.empty())
+    {
+        properties[count++] = {"corrections", info.corrections};
     }
     if (!info.joystick.empty())
     {

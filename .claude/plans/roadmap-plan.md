@@ -6,7 +6,15 @@ of its own) when it comes. What was learned goes into `.claude/docs`, never here
 
 ## Now
 
-- **Next, in this order** (Marek, 2026-12-29), each in a session and on a branch of its own:
+- **Next, in this order** (Marek, 2026-12-30: of all that is left only these interest him now):
+  1. The original's mistakes put right as options: eight built, off, by `--corrections` (`corrections.md`). Measured: a
+     player hardly notices any, so no setting in the menu unless he wants one (`decisions.md` "Waiting for Marek"), and
+     no more of them are looked for.
+  2. Soft smoke and explosions in the modern picture (E17, "The modern picture's extras").
+  3. The shadows on the ground's shape (E11): laid on the meshes first; real shadows only after that.
+
+  2 and 3 are a new look: into `main` only after he has seen it and said yes; never on Symbian.
+- **Put off by that** (the order of 2026-12-29), each in a session and on a branch of its own:
   1. Android: the blackout's pictures and the package for a player are built (2026-12-29); on Marek's tablet since
      that evening and measured there; left: step 10 (`android-plan.md`).
   2. The releases 0.5.0 and 0.5.1 for Windows and the Mac: 2026-12-30 (`decisions.md`).

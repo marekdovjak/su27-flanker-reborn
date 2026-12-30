@@ -568,6 +568,7 @@ int main(int argc, char** argv)
     setup.seed = arguments.seed;
     setup.split = arguments.split;
     setup.rates = arguments.rates;
+    setup.corrections = arguments.corrections;
     setup.writer = writer;
     setup.trace = traceFile != nullptr ? &sink : nullptr;
     setup.debriefing = debriefingFile != nullptr ? &debriefingSink : nullptr;

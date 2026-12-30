@@ -106,12 +106,13 @@ void PlayerAircraft::hitSystems(World& world, int32_t damage)
         int16_t& strength = world.systemStrengths[system];
         strength = static_cast<int16_t>(x86::sub(int32_t{strength}, left));
         left = -int32_t{strength};
-        if (left > 0)
+        const bool toNothing = left == 0 && world.corrections.has(data::Correction::SystemFailure);
+        if (left > 0 || toNothing)
         {
             strength = 0;
             failed |= 1u << system;
         }
-        if (strength > 0 || (world.version > data::MissionVersion::FM12 && draws == kHitDraws))
+        if (strength > 0 || toNothing || (world.version > data::MissionVersion::FM12 && draws == kHitDraws))
         {
             break;
         }

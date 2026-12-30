@@ -64,13 +64,27 @@ void Aircraft::freeWingman(World& world, uint16_t memberId)
     }
     const auto attack = [this, &world, member](uint16_t object)
     { world.messages.send({id, member->id, kMessageAttack, static_cast<int16_t>(object)}); };
-    // Its own stations' choice made again (this aircraft's, in place of the member's: the original's slip).
+    // The choice before it made again, in this aircraft's stations. For the member's own choice the original does so
+    // too, though it is the member's stations that chose; corrected in those.
     const auto chooseOwn = [this, &world](int32_t weapon)
     {
         if (weapon >= 0)
         {
             const data::SimTables& tables = world.game.tables;
             stations.choose(weapon, static_cast<size_t>(tables.aircraftTypes[typeIndex].stationCount), tables);
+        }
+    };
+    const auto chooseMembers = [&world, member, &chooseOwn](int32_t weapon)
+    {
+        if (!world.corrections.has(data::Correction::WingmanWeapon))
+        {
+            chooseOwn(weapon);
+        }
+        else if (weapon >= 0)
+        {
+            const data::SimTables& tables = world.game.tables;
+            const size_t count = static_cast<size_t>(tables.aircraftTypes[member->typeIndex].stationCount);
+            member->stations.choose(weapon, count, tables);
         }
     };
     bool back = true; // back to its place, past the leaders let go before it
@@ -104,7 +118,7 @@ void Aircraft::freeWingman(World& world, uint16_t memberId)
                     attack(nearest->id);
                     return;
                 }
-                chooseOwn(membersChoice);
+                chooseMembers(membersChoice);
             }
         }
         else
@@ -160,7 +174,7 @@ void Aircraft::freeWingman(World& world, uint16_t memberId)
                     attack(nearest->id);
                     return;
                 }
-                chooseOwn(membersChoice);
+                chooseMembers(membersChoice);
             }
         }
         back = (top->flags & kObjectPlayer) != 0 || top->targetId == 0;

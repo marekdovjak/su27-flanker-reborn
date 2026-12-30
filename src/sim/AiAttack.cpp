@@ -141,12 +141,13 @@ void renormalize(const World& world, AiAircraft& aircraft)
     }
 }
 
-// One way of the scatter: a draw's square, by the skill and the height, held to its most (its low end never comes:
-// the square is never below 0, the original's).
+// One way of the scatter: a draw's square, by the skill and the height, held to its most. The square is never below 0,
+// so the original's aim only ever moves to one side; corrected it keeps the draw's sign.
 int32_t scattered(World& world, int32_t skill, int32_t height)
 {
     const int32_t off = 0x40 - static_cast<int32_t>(static_cast<uint16_t>(world.random.draw(kScatterDraw)));
-    return mul(mul(sar(mul(off, off), 6), skill), height);
+    const int32_t by = mul(mul(sar(mul(off, off), 6), skill), height);
+    return off < 0 && world.corrections.has(data::Correction::DropScatter) ? x86::neg(by) : by;
 }
 
 void scatterOne(int32_t& coordinate, int32_t by)
