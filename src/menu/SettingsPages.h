@@ -31,10 +31,12 @@ struct SettingsFacts
     bool smallChip = false;
 };
 
-// The page GRAPHICS laid over a flight's picture: what that flight is like.
+// The pages laid over a flight's picture: what that flight is like.
 struct OverFlight
 {
-    bool modern = true;   // the modern picture is shown; a classic one has nothing of these settings
+    data::RendererSetting renderer = data::RendererSetting::Modern; // the picture shown, F12's too
+    bool fullscreen = false;                                        // the window as it is, Alt+Enter's too
+    bool keyboard = true;                                           // the keys are said beside what they do
     bool waits = true;    // the flight stands still meanwhile (not a network game's)
     bool edgesNow = true; // another smoothness of the edges is drawn at once, else from the next flight on
     bool kept = true;     // the last change was written into the settings' file
@@ -65,13 +67,38 @@ public:
     // chosen. `folder`: the one in use.
     bool build(ui::Ui& ui, const SettingsFacts& facts, std::string_view folder, bool phone = false);
 
-    // The page GRAPHICS alone in a narrow column at the window's left side, over the picture of a flight: the same
-    // rows, whatever they are, in a box that scrolls where they do not fit. What was pressed beside them.
+    // The pages over the picture of a flight: the pause's menu in the middle, and from it (or by itself) one page of
+    // the settings in a narrow column at the window's left side: the same rows as in the menu, whatever they are, in a
+    // box that scrolls where they do not fit.
+    enum class OverPage : uint8_t
+    {
+        Pause,
+        Picture,
+        Graphics,
+        Sound,
+    };
+    // The page to begin with. The way back from a page of the settings is the pause's menu when that was the first.
+    void openOverFlight(OverPage page);
+    OverPage overPage() const
+    {
+        return overPage_;
+    }
+    // The picture and the window changed by another way than these pages: what their rows show.
+    void showRenderer(data::RendererSetting renderer)
+    {
+        settings_.renderer = renderer;
+    }
+    void showFullscreen(bool fullscreen)
+    {
+        settings_.fullscreen = fullscreen;
+    }
+    // What was pressed beside the rows.
     enum class OverAnswer : uint8_t
     {
         Nothing,
-        Close,      // its button, Escape, the pad's right button
+        Close,      // back to the flight: RESUME, the page's button, Escape, the pad's right button
         ShowModern, // the modern picture in place of the classic one
+        EndFlight,
     };
     OverAnswer buildOverFlight(ui::Ui& ui, const SettingsFacts& facts, const OverFlight& flight, bool phone = false);
 
@@ -85,6 +112,7 @@ private:
         Game,
     };
 
+    OverAnswer pauseMenu(ui::Ui& ui, const OverFlight& flight);
     void picture(ui::Ui& ui, const SettingsFacts& facts);
     void classicPicture(ui::Ui& ui);
     void graphics(ui::Ui& ui, const SettingsFacts& facts);
@@ -93,7 +121,7 @@ private:
     bool game(ui::Ui& ui, const SettingsFacts& facts, std::string_view folder);
     void defaults(const SettingsFacts& facts);
     void dropTaken();
-    // A row's name and what it is; the place of its control, `wide` at its right end.
+    // A row's name and what it is; the place of its control, `wide` at its right end. Over a flight closeRow's.
     ui::Box row(ui::Ui& ui, std::string_view name, std::string_view note, float wide = 0.0f);
     // The same on the page of the graphics, whose rows are closer, its two switches in one; on a phone two columns,
     // the control under its name; over a flight one narrow column of the same.
@@ -103,6 +131,8 @@ private:
     void number(ui::Ui& ui, std::string_view name, std::string_view title, std::string_view note,
                 std::span<const uint32_t> values, std::span<const std::string_view> texts, uint32_t& setting);
     void changed(std::string_view name);
+    // A slider's value in words at the right end of its row's control.
+    void valueAt(ui::Ui& ui, const ui::Box& control, std::string_view text);
 
     data::ProgramSettings settings_;
     data::ProgramSettings defaults_;
@@ -112,8 +142,11 @@ private:
     bool large_ = false;     // larger letters (Ui::largeLetters): fewer words, more room for each
     bool smallChip_ = false; // SettingsFacts::smallChip: fewer rows
     bool over_ = false;      // the page over a flight is being built
-    bool edgesNow_ = true;   // OverFlight::edgesNow
-    float overTall_ = 0.0f;  // the height of a row there, of the switches' and of all of them, by the build before
+    OverPage overPage_ = OverPage::Graphics;
+    bool overPause_ = false;     // the pause's menu was the first page
+    std::string_view overFocus_; // an element the keys come to at the next build
+    bool edgesNow_ = true;       // OverFlight::edgesNow
+    float overTall_ = 0.0f;      // the height of a row there, of the switches' and of all of them, by the build before
     float overSwitch_ = 0.0f;
     float overAll_ = 0.0f;
     float y_ = 0.0f;  // the next row's top

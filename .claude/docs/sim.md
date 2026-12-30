@@ -402,7 +402,7 @@ the original exists at those rates):
 ## The flight's end
 
 **Read.** The end code (`World::flightEnd`) is set during the frame: 2 crashed, 3 and 6 collided, 4 ejected, 7 quit
-(Escape, Ctrl+Q), 8 nothing of the mission left, 11 a track's end (5 asks the route back to waypoint 0 and is no
+(Escape, Ctrl+Q; the window keeps Escape for its own menu, `menu.md` "The pause's menu"), 8 nothing of the mission left, 11 a track's end (5 asks the route back to waypoint 0 and is no
 end). At the frame's end (`World::endFrame`) only 7 (the end dialog) and 11 end the flight; any other code is cleared
 and the flight goes on, the view outside after a crash. A network game ends by 7 and by 10, the host's leaving
 (`network.md`). Headless a mission flown runs to its `--steps` whatever happens in it; a track to its end or its own quit.

@@ -55,6 +55,7 @@ constexpr uint16_t kScanLeftShift = 0x2A;
 constexpr uint16_t kScanRightShift = 0x36;
 constexpr uint16_t kScanCtrl = 0x1D;
 constexpr uint16_t kScanRightCtrl = platform::kScanCodeExtended | 0x1D;
+constexpr uint16_t kScanQ = 0x10; // with Ctrl the game's own end of the flight
 // --press's name of the report key (the window's own, not a key of the trace's names).
 constexpr std::string_view kPressReportName = "prtscn";
 constexpr std::string_view kPressRenewName = "renew";
@@ -67,7 +68,7 @@ constexpr uint16_t kScanLeftAlt = 0x38;
 // How long --press holds a key given in seconds without its own time.
 constexpr int64_t kPressHeldMs = 30;
 // The ground made anew for another relief of the hills while the flight waits at the page of the graphics: this much of
-// a picture's time and so many of its larger steps (app.md "The graphics in a flight").
+// a picture's time and so many of its larger steps (app.md "The pages over a flight").
 constexpr uint64_t kGroundWaitingUs = 6000;
 constexpr uint32_t kGroundWaitingSteps = 64;
 
@@ -675,7 +676,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
             setup.joystickUse = sim::JoystickUse::On;
         }
     }
-    // The page of the graphics over the picture (app.md "The graphics in a flight"): the flight waits while it is open,
+    // The pages over the picture (app.md "The pages over a flight"): the flight waits while one is open,
     // but not the players of a network game, nor a run of so many frames without a script that closes it.
     const bool waitsForPage = !network && (options.frames < 0 || !options.graphicsScript.empty());
     FlightGraphics graphics(options, touch.on(), waitsForPage);
@@ -1167,14 +1168,26 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
             ++lookPinches;
         }
     };
-    // The page of the graphics opened and closed. While the flight waits for it the loop's clock stands, so the flight
-    // goes on from the moment it was left at, as if it had never been open.
-    bool graphicsWanted = false;
-    std::vector<uint16_t> pageKeys; // the keys pressed on the page: none of the flight's until they are let go
-    const auto openGraphics = [&]()
+    // The pages over the picture opened and closed. While the flight waits for them the loop's clock stands, so the
+    // flight goes on from the moment it was left at, as if they had never been open.
+    using OverPage = menu::SettingsPages::OverPage;
+    std::optional<OverPage> pageWanted;
+    std::vector<uint16_t> pageKeys; // the keys pressed on a page: none of the flight's until they are let go
+    std::array<bool, 2> ctrlDown{}; // on a page too, where the flight's own ctrlHeld does not see it
+    // The flight ended by the game's own key, whoever may command (the players of a network game are told).
+    const auto endFlight = [&]()
     {
-        if (video.isOpen() || !graphics.open(display.gl))
+        giveKey(kScanCtrl, true, true);
+        giveKey(kScanQ, true, true); // the next frame is the last: nothing is left to be let go
+    };
+    const auto openPage = [&](OverPage page)
+    {
+        if (!graphics.open(display.gl, page))
         {
+            if (page == OverPage::Pause)
+            {
+                endFlight(); // no menu to end it from
+            }
             return;
         }
         touch.windowLeft();
@@ -1190,9 +1203,9 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
             sound.pause();
             modern.setGroundBudget(kGroundWaitingUs, kGroundWaitingSteps);
         }
-        platform::log("The page of the graphics is open");
+        platform::log(page == OverPage::Pause ? "The pause's menu is open" : "The page of the graphics is open");
     };
-    const auto closeGraphics = [&]()
+    const auto closePages = [&]()
     {
         graphics.close();
         gamepad.setAside(false);
@@ -1206,12 +1219,16 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
                 sound.resume();
             }
         }
-        platform::log("The page of the graphics is closed");
+        platform::log("Back to the flight");
     };
     // The keyboard's keys that are the program's or the page's; false: the flight's.
     const auto takesKey = [&](const platform::Event& e)
     {
         const bool down = e.type == platform::EventType::KeyDown;
+        if (e.scanCode == kScanCtrl || e.scanCode == kScanRightCtrl)
+        {
+            ctrlDown[e.scanCode == kScanRightCtrl ? 1 : 0] = down;
+        }
         const auto held = std::find(pageKeys.begin(), pageKeys.end(), e.scanCode);
         if (!down)
         {
@@ -1224,7 +1241,29 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
             {
                 graphics.event(e);
             }
-            return pages || e.scanCode == FlightGraphics::kScanKey;
+            return pages || e.scanCode == FlightGraphics::kScanKey ||
+                   (e.key == platform::Key::Escape && !video.isOpen());
+        }
+        // Escape: the pause's menu (not in a video, whose flight nobody watches).
+        if (e.key == platform::Key::Escape && !graphics.isOpen() && !video.isOpen())
+        {
+            if (held == pageKeys.end())
+            {
+                pageKeys.push_back(e.scanCode);
+            }
+            if (!e.repeat)
+            {
+                pageWanted = OverPage::Pause;
+            }
+            return true;
+        }
+        // Ctrl+Q ends the flight from a page as from the flight.
+        if (e.scanCode == kScanQ && (ctrlDown[0] || ctrlDown[1]) && graphics.isOpen() && !e.repeat)
+        {
+            pageKeys.push_back(e.scanCode);
+            closePages();
+            endFlight();
+            return true;
         }
         if (e.scanCode == FlightGraphics::kScanKey)
         {
@@ -1232,10 +1271,13 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
             {
                 pageKeys.push_back(e.scanCode);
             }
-            graphicsWanted = graphicsWanted || (!e.repeat && !graphics.isOpen());
             if (!e.repeat && graphics.isOpen())
             {
-                closeGraphics();
+                closePages();
+            }
+            else if (!e.repeat && !pageWanted && !video.isOpen())
+            {
+                pageWanted = OverPage::Graphics;
             }
             return true;
         }
@@ -1268,6 +1310,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
         {
             modern.setWorldSamples(static_cast<int32_t>(settings.antialiasing));
         }
+        sound.change(options, before, settings, files.files, world, clock.paused);
     };
     // The limit of pictures a second (app.md "The pictures' pace"), by the wall clock alone.
     PicturePace pace;
@@ -1324,6 +1367,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
                 cameraKeys.clear();
                 numpad.clear();
                 ctrlHeld = {};
+                ctrlDown = {};
                 windowLeft = true;
                 break;
             case platform::EventType::FocusGained:
@@ -1349,7 +1393,14 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
                     }
                     else if (event.type == platform::EventType::KeyDown && !event.repeat)
                     {
-                        touch.back();
+                        if (touch.on())
+                        {
+                            touch.back(); // the touch controls' own menu
+                        }
+                        else if (!video.isOpen())
+                        {
+                            pageWanted = OverPage::Pause;
+                        }
                     }
                 }
                 else if (event.key == platform::Key::F12 || event.scanCode == kScanF12 ||
@@ -1425,14 +1476,14 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
                 break;
             }
         }
-        // The page of the graphics: asked for once there is a picture to lie over; what it changed is of this refresh's
+        // A page over the flight: asked for once there is a picture to lie over; what it changed is of this refresh's
         // picture.
-        if (graphicsWanted && shown != nullptr)
+        if (pageWanted && shown != nullptr)
         {
-            graphicsWanted = false;
+            const OverPage page = *std::exchange(pageWanted, std::nullopt);
             if (!graphics.isOpen())
             {
-                openGraphics();
+                openPage(page);
             }
         }
         if (graphics.isOpen())
@@ -1471,7 +1522,10 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
                 display.gl.windowFramebuffer = window;
             };
             menu::OverFlight over;
-            over.modern = mode == Mode::Modern;
+            over.renderer = mode == Mode::Modern    ? data::RendererSetting::Modern
+                            : mode == Mode::Classic ? data::RendererSetting::Classic
+                                                    : data::RendererSetting::ClassicSmooth;
+            over.fullscreen = display.window.fullscreen();
             over.waits = waitsForPage;
             over.edgesNow = display.gl.features.multisample;
             takeGraphics(); // before the script's `shot`
@@ -1481,13 +1535,30 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
                 break;
             }
             takeGraphics();
-            if (graphics.modernAsked())
+            if (const std::optional<data::RendererSetting> asked = graphics.rendererAsked())
             {
-                switches += mode == Mode::Classic ? 2 : mode == Mode::ClassicSmooth ? 1 : 0;
+                // As often as F12 takes to come to it.
+                const Mode wanted = *asked == data::RendererSetting::Classic         ? Mode::Classic
+                                    : *asked == data::RendererSetting::ClassicSmooth ? Mode::ClassicSmooth
+                                                                                     : Mode::Modern;
+                switches = 0;
+                for (Mode at = mode; at != wanted; at = nextMode(at))
+                {
+                    ++switches;
+                }
+            }
+            if (const std::optional<bool> asked = graphics.fullscreenAsked();
+                asked && !options.hiddenWindow && *asked != display.window.fullscreen())
+            {
+                display.window.setFullscreen(*asked);
             }
             if (graphics.closeAsked())
             {
-                closeGraphics();
+                closePages();
+                if (graphics.endAsked())
+                {
+                    endFlight();
+                }
             }
         }
         const uint64_t refreshUs = loopClock.us();
@@ -1543,6 +1614,10 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
             {
                 touch.hide();
             }
+            if (pad.pauseAsked() && !graphics.isOpen() && !video.isOpen())
+            {
+                pageWanted = OverPage::Pause;
+            }
             if (turned && pad.turnReset())
             {
                 look.reset();
@@ -1566,7 +1641,14 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
                 touch.giveKeys(world, [&](uint16_t place, bool pressed) { giveKey(place, pressed, true); });
             }
             switches += touch.pictureSwitches();
-            graphicsWanted = touch.graphicsAsked() || graphicsWanted;
+            if (touch.pauseAsked() && !video.isOpen())
+            {
+                pageWanted = OverPage::Pause;
+            }
+            if (touch.graphicsAsked() && !pageWanted && !video.isOpen())
+            {
+                pageWanted = OverPage::Graphics;
+            }
         }
         // --press's report key at its picture's refresh.
         for (; nextReport < pressedReports.size() && pressedReports[nextReport] <= frames; ++nextReport)

@@ -688,7 +688,7 @@ This program's own addition (the setting `render-scale`, 25 to 100 % of the wind
 ## The world's own samples
 
 `ModernRenderer::setWorldSamples`: the world drawn with another number of samples than the window has, for a change in
-a flight (`menu.md` "The graphics in a flight"), since a window's are settled when it opens. Where the two differ the
+a flight (`menu.md` "The settings in a flight"), since a window's are settled when it opens. Where the two differ the
 world goes through the render scale's target at the window's size (at 100 % too), with so many samples, cut to what the
 driver has; the overlay over it keeps the window's. The same number as the window's is the picture of every other test
 (`kWindowSamples`, the default, asks nothing). Without multisampled framebuffers the window's stay.

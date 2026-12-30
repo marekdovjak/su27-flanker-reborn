@@ -25,8 +25,8 @@ double past(double v, double quiet, double whole)
     return v < 0.0 ? -left : left;
 }
 
-// A stick's axes: without the quiet middle of each; and since its way is a circle, which into a corner gives both of its
-// axes only in part, the circle made a square, so a corner gives both whole.
+// A stick's axes: without the quiet middle of each; and since its way is a circle, which into a corner gives both of
+// its axes only in part, the circle made a square, so a corner gives both whole.
 void stickAxes(double& x, double& y)
 {
     x = past(x, GamepadControls::kStickQuiet, GamepadControls::kStickWhole);
@@ -195,15 +195,7 @@ void GamepadControls::refresh(const GamepadState& given, const GamepadFlight& fl
     {
         act(TouchAction::Kind::Tap, flight.view == ViewKind::Cockpit ? sim::kKeyF2 : sim::kKeyF1);
     }
-    if (now(GamepadButton::Start))
-    {
-        // From a faster time the key first brings the usual one back.
-        if (flight.speed > 1)
-        {
-            act(TouchAction::Kind::Tap, sim::kKeyS);
-        }
-        act(TouchAction::Kind::Tap, sim::kKeyS);
-    }
+    pauseAsked_ = now(GamepadButton::Start);
     if (!flight.flies)
     {
         throttleBy_ = 0.0;

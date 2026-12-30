@@ -89,8 +89,18 @@ void SettingsPages::changed(std::string_view name)
     }
 }
 
+void SettingsPages::valueAt(ui::Ui& ui, const Box& control, std::string_view text)
+{
+    ui.label(control.right(), over_ ? control.y + control.h / 2.0f + 5.0f : control.y + 32.0f, text, 15.0f,
+             Weight::Strong, 1.0f, Align::Right);
+}
+
 Box SettingsPages::row(ui::Ui& ui, std::string_view name, std::string_view note, float wide)
 {
+    if (over_)
+    {
+        return closeRow(ui, name, note, wide);
+    }
     if (large_)
     {
         // The name beside its control, the note under both.
@@ -261,15 +271,100 @@ void SettingsPages::dropTaken()
     }
 }
 
+void SettingsPages::openOverFlight(OverPage page)
+{
+    overPage_ = page;
+    overPause_ = page == OverPage::Pause;
+    overFocus_ = overPause_ ? "resume" : std::string_view();
+    over_ = false; // the rows' heights are another page's
+}
+
+// The pause's menu, in the middle of the window.
+SettingsPages::OverAnswer SettingsPages::pauseMenu(ui::Ui& ui, const OverFlight& flight)
+{
+    struct Entry
+    {
+        std::string_view name;
+        std::string_view text;
+        std::string_view key; // the keyboard's own way to it
+        OverPage page;
+    };
+    constexpr std::array<Entry, 5> kEntries{{{"resume", "RESUME", "Esc", OverPage::Pause},
+                                             {"pause-picture", "PICTURE", "", OverPage::Picture},
+                                             {"pause-graphics", "GRAPHICS", "U", OverPage::Graphics},
+                                             {"pause-sound", "SOUND", "", OverPage::Sound},
+                                             {"end-flight", "END FLIGHT", "Ctrl+Q", OverPage::Pause}}};
+    if (!overFocus_.empty())
+    {
+        ui.focus(overFocus_);
+        overFocus_ = {};
+    }
+    const float inside = phone_ ? 14.0f : 20.0f;
+    const float high = phone_ ? 48.0f : 54.0f;
+    const float between = phone_ ? 8.0f : 10.0f;
+    const float head = phone_ ? 54.0f : 66.0f;
+    const float wide = phone_ ? 320.0f : 360.0f;
+    constexpr float kCount = static_cast<float>(kEntries.size());
+    const float tall = head + kCount * high + (kCount - 1.0f) * between + inside;
+    const Box page{(ui.width() - wide) / 2.0f, (ui.height() - tall) / 2.0f, wide, tall};
+    ui.panel(page, 0.82f);
+    const float left = page.x + inside;
+    const float room = page.w - 2.0f * inside;
+    const float base = page.y + (phone_ ? 34.0f : 41.0f);
+    const float named = ui.label(left, base, flight.waits ? "PAUSED" : "MENU", phone_ ? 20.0f : 24.0f, Weight::Strong);
+    ui.label(page.right() - inside, base,
+             !flight.kept   ? "Not kept: see the log"
+             : flight.waits ? "The flight waits"
+                            : "The flight goes on",
+             14.0f, Weight::Regular, 0.8f, Align::Right, room - named - 12.0f);
+
+    OverAnswer answer = OverAnswer::Nothing;
+    float y = page.y + head;
+    for (const Entry& entry : kEntries)
+    {
+        const bool resume = entry.name == "resume";
+        const bool end = entry.name == "end-flight";
+        ButtonLook look;
+        look.size = 18.0f;
+        look.kind = resume ? ButtonKind::Go : end ? ButtonKind::Red : ButtonKind::Plain;
+        const Box box{left, y, room, high};
+        if (ui.button(entry.name, box, entry.text, look))
+        {
+            if (resume || end)
+            {
+                answer = resume ? OverAnswer::Close : OverAnswer::EndFlight;
+            }
+            else
+            {
+                overPage_ = entry.page;
+                overFocus_ = entry.name; // where the way back comes to
+            }
+        }
+        if (flight.keyboard && !entry.key.empty())
+        {
+            ui.label(box.right() - 14.0f, box.y + box.h / 2.0f + 5.0f, entry.key, 14.0f, Weight::Regular, 0.7f,
+                     Align::Right);
+        }
+        y += high + between;
+    }
+    return ui.back() ? OverAnswer::Close : answer;
+}
+
 SettingsPages::OverAnswer SettingsPages::buildOverFlight(ui::Ui& ui, const SettingsFacts& facts,
                                                          const OverFlight& flight, bool phone)
 {
     phone_ = phone;
     large_ = false;
     smallChip_ = facts.smallChip;
-    tab_ = Tab::Graphics;
     dropTaken();
+    if (overPage_ == OverPage::Pause)
+    {
+        over_ = false;
+        return pauseMenu(ui, flight);
+    }
+    tab_ = overPage_ == OverPage::Picture ? Tab::Picture : overPage_ == OverPage::Sound ? Tab::Sound : Tab::Graphics;
     OverAnswer answer = OverAnswer::Nothing;
+    const bool modern = flight.renderer == data::RendererSetting::Modern || overPage_ != OverPage::Graphics;
 
     const float edge = phone_ ? 8.0f : 16.0f;
     const float inside = phone_ ? 12.0f : 16.0f;
@@ -283,7 +378,7 @@ SettingsPages::OverAnswer SettingsPages::buildOverFlight(ui::Ui& ui, const Setti
     constexpr float kButton = ui::Ui::kFinger;
     float top = head + kButton + (phone_ ? 6.0f : 12.0f);
     const float classic = top;
-    top += flight.modern ? 0.0f : 20.0f + kButton + 14.0f;
+    top += modern ? 0.0f : 20.0f + kButton + 14.0f;
     const float bottom = page.bottom() - (phone_ ? 6.0f : 12.0f + kButton + 12.0f);
 
     // The rows first: the keys come to them first.
@@ -303,11 +398,23 @@ SettingsPages::OverAnswer SettingsPages::buildOverFlight(ui::Ui& ui, const Setti
     panel_ = {left, 0.0f, right - left, 0.0f};
     rows_ = 0;
     switches_ = 0;
-    graphics(ui, facts);
+    switch (tab_)
+    {
+    case Tab::Picture:
+        picture(ui, facts);
+        break;
+    case Tab::Sound:
+        sound(ui);
+        break;
+    default:
+        graphics(ui, facts);
+        break;
+    }
+    y_ += switches_ % 2 == 1 ? overSwitch_ : 0.0f; // a switch without another beside it
     ui.endScroll();
     overAll_ = y_ - from;
 
-    if (!flight.modern)
+    if (!modern)
     {
         ui.label(left, classic + 14.0f, "These settings are the modern picture's", 14.0f, Weight::Strong, 1.0f,
                  Align::Left, right - left);
@@ -329,12 +436,23 @@ SettingsPages::OverAnswer SettingsPages::buildOverFlight(ui::Ui& ui, const Setti
         defaults(facts);
     }
     const float close = phone_ ? 84.0f : 96.0f;
-    if (ui.button("close", {right - close, head, close, kButton}, "CLOSE", look) || ui.back())
+    if (ui.button("close", {right - close, head, close, kButton}, overPause_ ? "BACK" : "CLOSE", look) || ui.back())
     {
-        answer = OverAnswer::Close;
+        if (overPause_)
+        {
+            overPage_ = OverPage::Pause;
+        }
+        else
+        {
+            answer = OverAnswer::Close;
+        }
     }
     const float widest = (phone_ ? back.x : right - close) - left - 10.0f;
-    ui.label(left, head + 19.0f, "GRAPHICS", phone_ ? 17.0f : 20.0f, Weight::Strong, 1.0f, Align::Left, widest);
+    ui.label(left, head + 19.0f,
+             tab_ == Tab::Picture ? "PICTURE"
+             : tab_ == Tab::Sound ? "SOUND"
+                                  : "GRAPHICS",
+             phone_ ? 17.0f : 20.0f, Weight::Strong, 1.0f, Align::Left, widest);
     ui.label(left, head + 38.0f,
              !flight.kept   ? "Not kept: see the log"
              : flight.waits ? "The flight waits"
@@ -409,10 +527,13 @@ bool SettingsPages::build(ui::Ui& ui, const SettingsFacts& facts, std::string_vi
     {
         defaults(facts);
     }
-    const bool inFlight = tab_ == Tab::Graphics && !smallChip_; // buildOverFlight
+    // buildOverFlight: by the pause's menu on a keyboard and a gamepad, by the touch controls' own menu.
+    const bool inFlight =
+        !smallChip_ &&
+        (tab_ == Tab::Graphics || (!facts.touch && facts.modern && (tab_ == Tab::Picture || tab_ == Tab::Sound)));
     ui.label(phone_ ? button.x - 14.0f : panel_.right() - 26.0f, phone_ ? 39.0f : panel_.bottom() - 42.0f,
              !inFlight      ? "Holds from the next flight on"
-             : !facts.touch ? "Holds from the next flight on; in flight press U"
+             : !facts.touch ? "Holds from the next flight on; in flight: Esc"
              : phone_       ? "In flight too: its menu, GRAPHICS"
                             : "Holds from the next flight on; in flight: its menu, GRAPHICS",
              phone_ ? 14.0f : 15.0f, Weight::Regular, 0.75f, Align::Right);
@@ -498,21 +619,33 @@ void SettingsPages::picture(ui::Ui& ui, const SettingsFacts& facts)
     constexpr std::array<std::string_view, 3> kRenderers{"MODERN", "CLASSIC", "CLASSIC SMOOTH"};
     size_t chosen = static_cast<size_t>(settings_.renderer);
     if (ui.choice("renderer",
-                  row(ui, "Picture", facts.touch ? "how the world is drawn" : "F12 changes it in flight too"),
+                  row(ui, "Picture",
+                      facts.touch ? "how the world is drawn"
+                      : over_     ? "F12: the next one"
+                                  : "F12 changes it in flight too"),
                   kRenderers, chosen, 14.0f))
     {
         settings_.renderer = static_cast<data::RendererSetting>(chosen);
         changed("renderer");
     }
-    if (facts.fullscreen && ui.toggle("fullscreen", row(ui, "Full screen", "Alt+Enter", 160.0f), settings_.fullscreen))
+    const auto fullscreen = [&]()
     {
-        changed("fullscreen");
+        if (facts.fullscreen &&
+            ui.toggle("fullscreen", row(ui, "Full screen", "Alt+Enter", 160.0f), settings_.fullscreen))
+        {
+            changed("fullscreen");
+        }
+    };
+    if (!over_) // where the switches come last
+    {
+        fullscreen();
     }
     constexpr std::array<std::string_view, 3> kLevels{"LOW", "MEDIUM", "HIGH"};
     chosen = static_cast<size_t>(data::graphicsLevelOf(settings_));
     // The player's own numbers are left alone until a level is pressed.
-    const std::string_view note =
-        chosen < kLevels.size() ? "lower: faster; each part in GRAPHICS" : "Custom: your own choice in GRAPHICS";
+    const std::string_view note = chosen < kLevels.size()
+                                      ? (over_ ? "lower: faster" : "lower: faster; each part in GRAPHICS")
+                                      : (over_ ? "Custom: in GRAPHICS" : "Custom: your own choice in GRAPHICS");
     if (ui.choice("level", row(ui, "Level of graphics", note), kLevels, chosen))
     {
         data::setGraphicsLevel(settings_, static_cast<data::GraphicsLevel>(chosen));
@@ -524,7 +657,8 @@ void SettingsPages::picture(ui::Ui& ui, const SettingsFacts& facts)
     // Its scale in degrees; at the original's place it is the setting's `original`.
     using Settings = data::ProgramSettings;
     constexpr float kRange = static_cast<float>(Settings::kMaxFieldOfView - Settings::kMinFieldOfView);
-    const Box view = row(ui, "Field of view", "how much of the world fits in the window");
+    const Box view =
+        row(ui, "Field of view", over_ ? "of the modern picture" : "how much of the world fits in the window");
     const uint32_t degrees = settings_.fieldOfView == 0 ? kUsualFieldOfView : settings_.fieldOfView;
     float value = static_cast<float>(degrees - Settings::kMinFieldOfView) / kRange;
     if (ui.slider("field-of-view", {view.x + 14.0f, view.y, view.w - 130.0f, view.h}, value, 1.0f / kRange))
@@ -542,7 +676,11 @@ void SettingsPages::picture(ui::Ui& ui, const SettingsFacts& facts)
     {
         words.number(settings_.fieldOfView).add("\u00B0");
     }
-    ui.label(view.right(), view.y + 32.0f, words.text(), 15.0f, Weight::Strong, 1.0f, Align::Right);
+    valueAt(ui, view, words.text());
+    if (over_)
+    {
+        fullscreen();
+    }
 }
 
 void SettingsPages::classicPicture(ui::Ui& ui)
@@ -624,8 +762,7 @@ void SettingsPages::graphics(ui::Ui& ui, const SettingsFacts& facts)
     }
     Words<8> percent;
     percent.number(settings_.renderScale).add(" %");
-    ui.label(scale.right(), over_ ? scale.y + scale.h / 2.0f + 5.0f : scale.y + 32.0f, percent.text(), 15.0f,
-             Weight::Strong, 1.0f, Align::Right);
+    valueAt(ui, scale, percent.text());
     if (ui.toggle(
             "night-lights",
             closeRow(ui, "Night lights", half("small round lamps, and stars; cost little", "lamps and stars"), 160.0f),
@@ -665,15 +802,16 @@ void SettingsPages::graphics(ui::Ui& ui, const SettingsFacts& facts)
     {
         words.number(settings_.frameLimit);
     }
-    ui.label(limit.right(), over_ ? limit.y + limit.h / 2.0f + 5.0f : limit.y + 32.0f, words.text(), 15.0f,
-             Weight::Strong, 1.0f, Align::Right);
+    valueAt(ui, limit, words.text());
 }
 
 void SettingsPages::sound(ui::Ui& ui)
 {
     constexpr std::array<std::string_view, 3> kStyles{"OFF", "ORIGINAL", "MODERN"};
     size_t chosen = static_cast<size_t>(settings_.sound);
-    if (ui.choice("sound", row(ui, "Sound", "the game's own sounds, as they were or clearer"), kStyles, chosen, 14.0f))
+    if (ui.choice("sound",
+                  row(ui, "Sound", over_ ? "as it was or clearer" : "the game's own sounds, as they were or clearer"),
+                  kStyles, chosen, 14.0f))
     {
         settings_.sound = static_cast<data::SoundSetting>(chosen);
         changed("sound");
@@ -687,7 +825,7 @@ void SettingsPages::sound(ui::Ui& ui)
     }
     Words<8> words;
     words.number(settings_.soundVolume).add(" %");
-    ui.label(volume.right(), volume.y + 32.0f, words.text(), 15.0f, Weight::Strong, 1.0f, Align::Right);
+    valueAt(ui, volume, words.text());
 }
 
 void SettingsPages::controls(ui::Ui& ui, const SettingsFacts& facts)

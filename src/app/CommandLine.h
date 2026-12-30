@@ -79,8 +79,8 @@ struct Options
     // --gamepad-script <script>: a gamepad's sticks, triggers and buttons given
     // (control@picture[=values][+pictures],...; gamepad.md "A script's pad")
     std::string gamepadScript;
-    // --graphics-script <file>: the page of the graphics over the flight's picture used by it, from its opening on
-    // (for the tests; menu.md "The graphics in a flight")
+    // --graphics-script <file>: the pages over the flight's picture (the pause's menu, the settings) used by it, from
+    // their opening on (for the tests; menu.md "The settings in a flight")
     std::string graphicsScript;
 
     // The display (app.md "A flight in the window", "The settings"): above the settings file's.

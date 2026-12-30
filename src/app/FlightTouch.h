@@ -102,6 +102,11 @@ public:
     {
         return std::exchange(graphics_, false);
     }
+    // The pause's button pressed since the last call.
+    bool pauseAsked()
+    {
+        return std::exchange(pause_, false);
+    }
 
     void draw(int32_t width, int32_t height);
     // The log's line at the flight's end.
@@ -132,6 +137,7 @@ private:
     std::vector<Moving> script_;
     uint32_t switches_ = 0;
     bool graphics_ = false;
+    bool pause_ = false;
     uint64_t touches_ = 0;
     uint64_t keysGiven_ = 0;
 };

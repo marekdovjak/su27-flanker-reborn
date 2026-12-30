@@ -26,7 +26,7 @@ the elements and their letters (`ui.md`), the encyclopedia, whose page and list 
 - `src/app/LastHost.h`, `src/app/LastHost.cpp` — the host joined last, this computer's own address.
 - `src/app/LastMission.h`, `src/app/LastMission.cpp` — the mission flown last, kept in a file.
 - `src/app/MenuScript.h`, `src/app/MenuScript.cpp` — `--menu-script`'s and `--graphics-script`'s lines read.
-- `src/app/FlightGraphics.h`, `src/app/FlightGraphics.cpp` — the page GRAPHICS over a flight's picture ("The graphics in
+- `src/app/FlightGraphics.h`, `src/app/FlightGraphics.cpp` — the pause's menu and the settings over a flight's picture ("The settings in
   a flight"); `src/app/PageInput.h`, `src/app/PageInput.cpp` (`ui.md` "The input").
 - `src/app/MissionFolders.h`, `src/app/MissionFolders.cpp` — the folders walked and the files read for the list.
 - `tests/unit/menu/MissionListTests.cpp` — the list on made entries; every platform.
@@ -182,8 +182,8 @@ bytes in memory, which gives the common Su-27, and its side is 0 once it is load
 
 `SettingsPages` changes a copy of the settings as the file has them (`loadFileSettings`, never with the command line's
 options) and names what changed; the application writes those lines alone and at once (`keepSettings`, `app.md` "The
-settings"), a slider's when it is let go. They hold from the next flight on, which each page says (those of Graphics can be
-changed in a flight too, below, and that page says how); the full screen is
+settings"), a slider's when it is let go. They hold from the next flight on, which each page says (those of Picture,
+Graphics and Sound can be changed in a flight too, below, and these pages say how); the full screen is
 also the menu's own at once, and what the live background shows of them is seen behind the page at the next picture
 (`LiveBackground::setSettings`). The smooth edges need the window made anew, so they come with the flight. A setting
 that cannot be written says why.
@@ -227,24 +227,42 @@ that cannot be written says why.
 - **The callsign** that cannot be one (`data::isCallsign`) is not kept, the last good one stays. A flight takes
   `--callsign`, else this one, else the game's own (`playerCallsign`).
 
-## The graphics in a flight
+## The pause's menu
 
-The page GRAPHICS opens over a flight's picture too, at the window's left side, half seen through, with the world
-beside it, so that each change is seen as it is made. The rows are the menu's own (`SettingsPages::graphics`, built by
-`buildOverFlight`): a row that comes to the page is there in a flight by itself. They stand in one column, the two
+Escape in a flight, a track played too, opens a menu in the middle of the picture (`SettingsPages::pauseMenu`): RESUME,
+which has the keys, PICTURE, GRAPHICS, SOUND and END FLIGHT, with the keyboard's own key beside each that has one. So
+nobody has to know a key to find the settings, and one Escape ends no flight.
+
+- **Opened** by Escape, by the touch controls' pause button (`touch.md`), by the pad's Start (`gamepad.md`), and by Android's "back" when the touch controls are off (with
+  them on it opens their own menu, `touch.md`, which has END FLIGHT and GRAPHICS). Also when the player may no longer
+  command (shot down, ejected), where the game's own Escape does nothing. **Closed** by RESUME, Escape, the pad's East or
+  Start: the flight goes on. A pause of the player's own (S) stays.
+- **END FLIGHT** ends it as Escape does in the original, and what comes after a flight comes (the debriefing). It gives
+  the game its Ctrl+Q, which ends a flight whoever may command, a network game's and a track's too.
+- **Ctrl+Q ends the flight at once**, without the menu, and from any of these pages.
+- **In a network game** the time is shared: the menu is there, named MENU in place of PAUSED, and the flight goes on.
+- **Not with `--video`**, and not where it cannot be drawn: there Escape ends the flight.
+- The controls are not among its pages yet: a flight takes them at its load.
+
+## The settings in a flight
+
+The pages PICTURE, GRAPHICS and SOUND open over a flight's picture too, at the window's left side, half seen through,
+with the world beside it, so that each change is seen as it is made. The rows are the menu's own (`SettingsPages`' pages,
+built by `buildOverFlight`): a row that comes to a page is there in a flight by itself. They stand in one column, the two
 switches side by side: all of them are seen at once in a window of 1280 x 720, and by fingers of 1280 x 800 points. In a
 lower one (a phone's shows about half of them) their box scrolls; the page's button of the defaults and CLOSE stay in
 their place.
 
-- **Opened** by U on a keyboard and by GRAPHICS in the touch controls' menu (`touch.md`), in a track played too. **U**
+- **Opened** from the pause's menu, where BACK, Escape and the pad's East lead back to it. GRAPHICS also by itself: by U
+  on a keyboard and by GRAPHICS in the touch controls' menu (`touch.md`), in a track played too; then its button is CLOSE
+  and Escape goes back to the flight. **U**
   because neither the game nor this program has it, it lies at the same place on a Slovak and a German keyboard (Y does
-  not), farther from Space, which fires, than N, the other free letter, and a Mac needs no Fn for it. A gamepad opens
-  nothing: every button of it is the flight's (`gamepad.md`). **Closed** by U, Escape, Android's "back", the pad's East or
-  CLOSE. Not with `--video`.
+  not), farther from Space, which fires, than N, the other free letter, and a Mac needs no Fn for it. U closes any of the pages, the
+  pad's Start too. Not with `--video`.
 - **Used** by the mouse, a finger, the keys and a gamepad as in the menu. The flight gets nothing of them: a key
   pressed on the page is the page's until it is let go; one held since before it is let go in the flight when the finger
   lifts; the pad lies untouched for the flight meanwhile (`FlightGamepad::setAside`). F12 and the report key work on.
-- **The flight waits** (`app.md` "The graphics in a flight") and the page says so; the players of a network game share
+- **The flight waits** (`app.md` "The pages over a flight") and the page says so; the players of a network game share
   the time, so there it goes on.
 - **A change holds from the next picture on** and is written into `reborn.ini` as from the menu, a slider's when it is
   let go. An option of the command line above the file's stays until its row is changed. **The smooth edges** too,
@@ -252,7 +270,10 @@ their place.
   samples"); where the driver cannot, the row says "from the next flight on". **The sea** too; of it only the far sea,
   turned on from off, comes a few seconds later (`render-modern.md` "The sea"). A look the driver refuses is off, the log
   says why, the flight goes on.
-- **Over a classic picture** (F12) the page says that the settings are the modern picture's and has a button that shows it.
+- **PICTURE** shows the picture as it is, whoever chose it (F12, Alt+Enter): another one is drawn from the next picture
+  on, and unlike F12's it is written, so the next flight begins with it. **SOUND**: the volume at once; another style is
+  begun anew (`FlightAudio::change`), heard once the flight goes on.
+- **Over a classic picture** (F12) the page GRAPHICS says that the settings are the modern picture's and has a button that shows it.
 
 ## The window
 
@@ -309,10 +330,10 @@ the menu comes even with `--hidden-window` or `--frames` (which each flight then
 - `write`: a text of 8,000 letters in a field over the whole window (`ui.md` "Fields of text"), to be tried by hand with
   a long `pause` after it.
 
-`--graphics-script <file>` (for the tests) uses the page of the graphics in a flight by the same
+`--graphics-script <file>` (for the tests) uses the pages over a flight, the pause's menu too, by the same
 words, those of a page alone (`tap`, `finger`, `key` with `u` and `f12` too, `expect`, `lacks`, `until`, `pause`, `shot`: the flight's
-picture with the page over it), a line at each refresh from the page's opening; a page opened again goes on with the next
-line, and past the last one it is closed.
+picture with the page over it), a line at each refresh from the opening; opened again they go on with the next
+line, and past the last one they are closed.
 
 With `--menu-script` `--callsign` and `--net-address` are taken too: for a network game started from the menu, and for the sharing,
 which a script's menu has only with `--net-address`.
@@ -359,7 +380,7 @@ other lines of `reborn.ini` the same byte for byte, the next flight in the pictu
 `settings pages: ...` in `reborn_unit_tests`: each control of the settings, the page over a flight too (every row by the
 keys alone at five sizes, all of them at once without one over another at four and scrolled on a phone, what closes it, a
 classic picture). `app-window-graphics-keys`, `app-window-graphics-touch`: the page opened twice in a flight and used by a
-script: the picture behind it another at once and the same again, `reborn.ini`, the trace and the track the same as without
+script (`app-window-graphics-pause`: the pause's menu, its pages, the flight ended by it as by Ctrl+Q): the picture behind it another at once and the same again, `reborn.ini`, the trace and the track the same as without
 it. `app-window-graphics-sea`: the same by the sea's four looks, over a coast. `mission list: ...` there too, `missions'
 folders: ...` in `reborn_gl_tests`. With `REBORN_GAME_DIR` the
 second also reads the game's own folder and prints how long the finding, the reading and one showing take.

@@ -207,10 +207,13 @@ TEST_CASE("gamepad buttons: the game's keys")
     CHECK(f.taps(GamepadButton::Back, sim::kKeyF2));
     f.flight.view = scene::ViewKind::Outside;
     CHECK(f.taps(GamepadButton::Back, sim::kKeyF1));
-    CHECK(f.taps(GamepadButton::Start, sim::kKeyS));
-    f.flight.speed = 4;
-    f.push(GamepadButton::Start);
-    CHECK(f.count == 2);
+    // The pause's menu is the window's: no key of the game, once a press.
+    f.pad.buttons = scene::gamepadBit(GamepadButton::Start);
+    f.refresh();
+    CHECK(f.count == 0);
+    CHECK(f.controls.pauseAsked());
+    f.refresh();
+    CHECK_FALSE(f.controls.pauseAsked());
     // Held when the pad is taken away: let go.
     f.pad.buttons = scene::gamepadBit(GamepadButton::A);
     f.refresh();

@@ -212,6 +212,7 @@ struct TouchAction
         CtrlTap,
         NextPicture,
         Graphics,
+        PauseMenu,
     };
     Kind kind = Kind::Tap;
     uint16_t place = 0;
