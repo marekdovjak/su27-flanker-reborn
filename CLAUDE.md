@@ -58,7 +58,7 @@ knowledge lives: `.claude/rules/where-to-look.md` (always loaded).
 - **The docs stay true**: a change of the code updates its docs in the same step. The hooks name a file's docs when
   you open it and stop the end of a turn once when sources changed and no doc did.
 - **Repository files in English**; the conversation with Marek in Slovak.
-- **Commits**: locally, after each finished step; never a push, never a change of remotes (Marek pushes).
+- **Commits**: locally, after each finished step; a push to `origin` is allowed; never a change of remotes.
 - **Local notes** of this machine (`.claude/rules/local-*.md`, `.claude/local/`) are not in git; never copy from
   them into a tracked file.
 - **Related**: `../su27-flanker-sce-remastered` (MIT): the shim that runs the original on Windows 11, Marek's own

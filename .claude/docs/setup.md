@@ -35,7 +35,7 @@ CODA and the emulator work and their traps (`architecture.md` "Building for Symb
 
 ## Windows: the host
 
-1. **Git**, and the repository cloned (Marek pushes; agents never do).
+1. **Git**, and the repository cloned.
 2. **Visual Studio 2022 or later** with the C++ desktop workload (its CMake and Ninja are used). Building and testing:
    `build.md` "Building on Windows". Check: `tools\msvc.cmd ctest --preset windows-msvc-x64-debug` passes.
 3. **Python 3** (the Microsoft Store's or python.org's) for the tools in `tools/symbian/` (`coda.py`, `compare.py`,
