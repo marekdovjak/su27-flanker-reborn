@@ -123,6 +123,12 @@
     <ClCompile Include="..\..\src\app\PageInput.cpp" />
     <ClInclude Include="..\..\src\app\NumpadByAlt.h" />
     <ClCompile Include="..\..\src\app\NumpadByAlt.cpp" />
+    <ClInclude Include="..\..\src\app\ControlKeys.h" />
+    <ClCompile Include="..\..\src\app\ControlKeys.cpp" />
+    <ClInclude Include="..\..\src\app\FlightControls.h" />
+    <ClCompile Include="..\..\src\app\FlightControls.cpp" />
+    <ClInclude Include="..\..\src\app\ControlsFile.h" />
+    <ClCompile Include="..\..\src\app\ControlsFile.cpp" />
     <ClInclude Include="..\..\src\app\Seconds.h" />
     <ClCompile Include="..\..\src\app\Seconds.cpp" />
     <ClInclude Include="..\..\src\app\PicturePace.h" />

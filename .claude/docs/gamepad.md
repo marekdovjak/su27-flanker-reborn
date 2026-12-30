@@ -6,6 +6,9 @@ The flight with a standard pad (Xbox, PlayStation, MFi), on every platform the w
 by its own ways: the sticks, the triggers and the shoulders as a joystick's readings, the buttons as the game's keys.
 The simulation knows nothing of it, so a flight by a pad is recorded and replayed as any other.
 
+On Windows and the Mac any of its controls can be given to another function; it then leaves this layout
+(`controls.md`).
+
 Built; tried by a script's pad, by SDL's virtual one on Windows and by two that Android's emulator has in its system
 (an Xbox One's, a DualSense). No real pad has flown it yet: how a stick feels,
 the paces of the throttle and the head and each system's button names wait for one.
@@ -51,8 +54,8 @@ The names are an Xbox pad's; another pad has the same places.
 | Back / View | the outside view, and from any view the cockpit |
 | Start / Menu | the pause (from a faster time too: the key given twice, as the touch controls do) |
 
-The gear, the flaps, the brakes, the autopilot, the ejection and the rest have no button: the keyboard's or the touch
-controls'. A track played (`--play`) takes the right stick, Back and Start.
+The gear, the flaps, the brakes, the autopilot, the ejection and the rest have no button here: the keyboard's, the touch
+controls', or an assigned one (`controls.md`). A track played (`--play`) takes the right stick, Back and Start.
 
 While the page of the graphics is open (`menu.md` "The graphics in a flight") the pad is the page's and to the flight lies
 untouched (`FlightGamepad::setAside`); a button still held at its closing does nothing until it is let go.

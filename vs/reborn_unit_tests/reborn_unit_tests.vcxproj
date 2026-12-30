@@ -211,6 +211,7 @@
       <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\menu\SettingsPagesTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\menu\ControlsPageTests.cpp" />
     <ClCompile Include="..\..\tests\unit\editor\MissionDocumentTests.cpp">
       <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
@@ -279,6 +280,7 @@
     <ClCompile Include="..\..\tests\unit\sim\FlightModelTests.cpp" />
     <ClCompile Include="..\..\tests\unit\data\TraceKeysTests.cpp" />
     <ClCompile Include="..\..\tests\unit\data\ProgramFilesTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\data\ControlsTests.cpp" />
     <ClCompile Include="..\..\tests\unit\data\FrameTests.cpp" />
     <ClCompile Include="..\..\tests\unit\data\FrameCompareTests.cpp" />
     <ClCompile Include="..\..\tests\unit\data\ModelTests.cpp" />
@@ -361,6 +363,10 @@
     <ClCompile Include="..\..\src\app\StartPlan.cpp" />
     <ClInclude Include="..\..\src\app\NumpadByAlt.h" />
     <ClCompile Include="..\..\src\app\NumpadByAlt.cpp" />
+    <ClInclude Include="..\..\src\app\ControlKeys.h" />
+    <ClCompile Include="..\..\src\app\ControlKeys.cpp" />
+    <ClInclude Include="..\..\src\app\FlightControls.h" />
+    <ClCompile Include="..\..\src\app\FlightControls.cpp" />
     <ClInclude Include="..\..\src\app\Seconds.h" />
     <ClCompile Include="..\..\src\app\Seconds.cpp" />
     <ClInclude Include="..\..\src\app\PicturePace.h" />
@@ -370,6 +376,7 @@
     <ClCompile Include="..\..\src\app\PageInput.cpp" />
     <ClCompile Include="..\..\tests\unit\app\StartPlanTests.cpp" />
     <ClCompile Include="..\..\tests\unit\app\NumpadByAltTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\app\FlightControlsTests.cpp" />
     <ClCompile Include="..\..\tests\unit\app\SecondsTests.cpp" />
     <ClCompile Include="..\..\tests\unit\app\PicturePaceTests.cpp" />
     <ClCompile Include="..\..\tests\unit\app\LoopClockTests.cpp" />

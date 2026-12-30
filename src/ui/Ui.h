@@ -182,6 +182,10 @@ public:
     {
         enabled_ = on;
     }
+    bool enabled() const
+    {
+        return enabled_;
+    }
 
     // ---- the elements. A name is the element's for good, unlike on the page; where it was pressed is kept by it.
 

@@ -193,7 +193,7 @@ that cannot be written says why.
 | Picture | `renderer`; `fullscreen`; the level of the graphics; `field-of-view` (its slider in degrees, at 47 the setting's `original`) |
 | Graphics | `ground-distance` (1, 4, 16, 64); `object-distance` and `detail` (1, 2, 4, 8, 16); `hill-relief` (off, smooth, fine, strong); `sea` (off, soft, waves, strong); `antialiasing`; `render-scale` (its slider from 25 to 100 %); `night-lights`; `detail-fade`; `frame-limit` (its slider from 30 to 240 pictures a second, 60 by default, its right end no limit) |
 | Sound | `sound`; `sound-volume` in steps of 5 % |
-| Controls | `touch`; `gamepad`; `joystick` and `joystick-invert`, an axis each; `outside-mouse` |
+| Controls | on Windows and the Mac the table of the keys and the devices (`controls.md`, its file `controls.ini`), under OPTIONS `gamepad`, `joystick`, `outside-mouse`; elsewhere `touch`, `gamepad`, `outside-mouse` and, where a joystick can be, `joystick` and `joystick-invert`, an axis each |
 | Game | the game's folder; `callsign`; `record`; `sharing` (at once, not from the next flight); `editor-map` |
 
 - **The level of the graphics** sets four settings together (`data::setGraphicsLevel`): `ground-distance`,
@@ -290,6 +290,7 @@ the menu comes even with `--hidden-window` or `--frames` (which each flight then
   system's own events do.
 - `tap <element>`, `finger <element>` in its middle; `key <name>` (`escape enter space tab backspace up down left right
   home end pageup pagedown`); `type <text>`. The elements' names are those `Menu.cpp` gives them.
+- `device <entries>`: a script's joystick for the page CONTROLS, moved so (`controls.md` "The page").
 - `expect <text>`, `lacks <text>`: the page's words (`Ui::spoken`). `until <text>`: waits until they have it, 30 s at
   most (a game found on the network).
 - `drop <file>`, `open <file>`: files given as the system gives them, dropped onto the window or opened with the program

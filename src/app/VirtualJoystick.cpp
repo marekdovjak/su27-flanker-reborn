@@ -1,6 +1,5 @@
 #include "app/VirtualJoystick.h"
 
-#include "data/JoystickCalibration.h"
 #include "sim/Keys.h"
 
 namespace reborn::app
@@ -63,10 +62,10 @@ sim::JoystickReading virtualReading(const scene::VirtualStick& stick, const sim:
     r.y = own.y;
     r.rudder = own.rudder;
     r.throttle = own.throttle;
-    if (real != nullptr && realHas.present)
+    if (real != nullptr)
     {
-        r.x = real->x;
-        r.y = real->y;
+        r.x = realHas.present ? real->x : r.x;
+        r.y = realHas.present ? real->y : r.y;
         r.buttons = real->buttons;
         r.rudder = realHas.rudder ? real->rudder : r.rudder;
         r.throttle = realHas.throttle ? real->throttle : r.throttle;
@@ -92,27 +91,6 @@ bool virtualJoystickKey(scene::VirtualStick& stick, uint16_t place, bool pressed
         return true;
     }
     return false;
-}
-
-bool JoystickWatch::moved(const sim::JoystickReading& now)
-{
-    if (!seen_)
-    {
-        seen_ = true;
-        last_ = now;
-        return false;
-    }
-    // A hand's move, not the device's tremble.
-    constexpr int32_t kMoved = data::kJoystickReadingMost / 16;
-    const auto far = [](int16_t a, int16_t b) { return a - b > kMoved || b - a > kMoved; };
-    const bool moved = far(now.x, last_.x) || far(now.y, last_.y) || far(now.rudder, last_.rudder) ||
-                       far(now.throttle, last_.throttle) || (now.buttons & ~last_.buttons) != 0;
-    if (moved)
-    {
-        last_ = now;
-    }
-    last_.buttons = now.buttons;
-    return moved;
 }
 
 } // namespace reborn::app

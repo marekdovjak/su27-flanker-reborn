@@ -151,6 +151,7 @@ None.
 | 2026-12-29 | **The sea in three strengths, `soft` the default** (Marek, after the pictures of the trial on `modern/sea`: "1"): the gentlest one; the stronger ones and today's picture stay choices on the page GRAPHICS (`render-modern.md` "The sea"). |
 | 2026-12-29 | **None of the modern picture's extras on Symbian** (Marek): "na symbiane nech tieto vylepsenia niesu dostupne (kopce, more, ani dalsie buduce vylepsenia)": not drawn there and not on its page GRAPHICS, the later ones neither. |
 | 2026-12-30 | **At most 60 pictures a second by default** (Marek): "default fps nastav vsade (asi okrem symbianu) na 60, nech setrime baterku. bez limitu je zbytocny luxus, kto chce, tak si nastavi": on every platform but Symbian, which has the original's pace; no limit stays a choice, and a file that says `frame-limit = off` keeps it (`app.md` "The pictures' pace"). |
+| 2026-12-30 | **Every function to a key, a button, a hat or an axis** (Marek), on Windows and the Mac: a table of the function, its key and its joystick's control, several joysticks, the hat for certain, an axis tuned as in DCS World. The small choices made without him (`controls.md`): the assignments in a file of their own, `controls.ini`; what is taken from another function is said, not asked about; a gamepad keeps its layout but for what is assigned; a joystick's first four buttons and its hat do something from the start; a T.16000M has its own axes; no table on touch devices and Symbian; no curve point by point, no head by an axis. |
 
 ## Waiting for Marek
 

@@ -85,6 +85,14 @@ public:
         aside_ = aside;
     }
 
+    // Its buttons and axes that are assigned to a function (controls.md): bits by their numbers there. They are no more
+    // the layout's.
+    void setAssigned(uint32_t buttons, uint32_t axes)
+    {
+        assignedButtons_ = buttons;
+        assignedAxes_ = axes;
+    }
+
     // At every refresh: the pad as it is before that picture, what the flight shows, the time that went by; whether a
     // real joystick is there beside it.
     void refresh(int64_t picture, const sim::World& world, scene::ViewKind view, bool turnsLook, double us,
@@ -115,6 +123,8 @@ private:
     bool scripted_ = false;
     bool aside_ = false;
     uint32_t held_ = 0; // the buttons held since it was a page's
+    uint32_t assignedButtons_ = 0;
+    uint32_t assignedAxes_ = 0;
     std::vector<GamepadEntry> script_;
     scene::GamepadControls controls_;
     scene::GamepadByKeys byKeys_;

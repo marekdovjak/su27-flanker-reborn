@@ -350,6 +350,8 @@ bool SettingsPages::build(ui::Ui& ui, const SettingsFacts& facts, std::string_vi
     smallChip_ = facts.smallChip;
     over_ = false;
     dropTaken();
+    const bool enabled = ui.enabled();
+    ui.enable(enabled && !asks());
     const float top = phone_ ? 68.0f : 92.0f;
     const float edge = phone_ ? 12.0f : 24.0f;
     const Box tabs = phone_ ? Box{edge, top, large_ ? 150.0f : 130.0f, 52.0f} : Box{edge, top, 220.0f, 58.0f};
@@ -416,6 +418,11 @@ bool SettingsPages::build(ui::Ui& ui, const SettingsFacts& facts, std::string_vi
              : phone_       ? "In flight too: its menu, GRAPHICS"
                             : "Holds from the next flight on; in flight: its menu, GRAPHICS",
              phone_ ? 14.0f : 15.0f, Weight::Regular, 0.75f, Align::Right);
+    ui.enable(enabled);
+    if (asks() && enabled)
+    {
+        table_->buildOpen(ui);
+    }
     return choose;
 }
 
@@ -472,6 +479,10 @@ void SettingsPages::defaults(const SettingsFacts& facts)
         settings_.joystickInvert = usual.joystickInvert;
         settings_.outsideMouse = usual.outsideMouse;
         names = kControlsNames;
+        if (table_ != nullptr)
+        {
+            table_->defaults();
+        }
         break;
     case Tab::Game:
         settings_.record = usual.record;
@@ -692,6 +703,17 @@ void SettingsPages::sound(ui::Ui& ui)
 
 void SettingsPages::controls(ui::Ui& ui, const SettingsFacts& facts)
 {
+    if (table_ != nullptr)
+    {
+        table_->setPadLayout(settings_.gamepad == data::GamepadSetting::On);
+        Box rest;
+        const Box box{panel_.x + 28.0f, panel_.y + 16.0f, panel_.w - 54.0f, panel_.h - 16.0f - 86.0f};
+        if (table_->build(ui, box, rest) != ControlsPage::kOptions)
+        {
+            return;
+        }
+        y_ = rest.y + 8.0f;
+    }
     size_t chosen = 0;
     if (facts.touch)
     {
@@ -720,6 +742,9 @@ void SettingsPages::controls(ui::Ui& ui, const SettingsFacts& facts)
             settings_.joystick = static_cast<data::JoystickSetting>(chosen);
             changed("joystick");
         }
+    }
+    if (facts.joystick && table_ == nullptr) // the table tunes each axis
+    {
         constexpr std::array<std::string_view, 4> kAxes{"SIDE", "PITCH", "THROTTLE", "RUDDER"};
         constexpr std::array<std::string_view, 4> kAxisNames{"invert-x", "invert-y", "invert-throttle",
                                                              "invert-rudder"};

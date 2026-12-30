@@ -1044,7 +1044,10 @@ MenuAction Menu::settingsPage(ui::Ui& ui)
         ui.focus("tab-picture");
         entered_ = false;
     }
+    const bool enabled = ui.enabled();
+    ui.enable(enabled && !settings_.asks());
     const bool leave = ui.button("back", {edge(), headTop(), 110.0f, kHeadHigh}, "\u2039  MENU");
+    ui.enable(enabled);
     ui.label(edge() + 136.0f, headTop() + 33.0f, "SETTINGS", 26.0f, Weight::Bold);
     if (settings_.build(ui, facts_.settings, folder_.text(), phone_))
     {

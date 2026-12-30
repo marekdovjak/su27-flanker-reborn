@@ -4,6 +4,7 @@
 #pragma once
 
 #include "data/ProgramSettings.h"
+#include "menu/ControlsPage.h"
 #include "ui/Ui.h"
 
 #include <array>
@@ -56,6 +57,21 @@ public:
     {
         return settings_;
     }
+    // The table of the keys and the devices, the application's; null: the page CONTROLS has only its few rows (a phone).
+    void setControls(ControlsPage* controls)
+    {
+        table_ = controls;
+    }
+    // The page CONTROLS with its table is the one shown: the devices are worth reading.
+    bool showsControls() const
+    {
+        return table_ != nullptr && tab_ == Tab::Controls;
+    }
+    // Something is asked over the page: Escape and the page's other elements are not for anybody else.
+    bool asks() const
+    {
+        return showsControls() && table_->isOpen();
+    }
     // The sound's volume, %, as a flight left it (the phone's keys): changed as on its page.
     void setSoundVolume(uint32_t percent);
     // The settings changed since the last call, by their names in the file; good until the next build.
@@ -104,6 +120,7 @@ private:
                 std::span<const uint32_t> values, std::span<const std::string_view> texts, uint32_t& setting);
     void changed(std::string_view name);
 
+    ControlsPage* table_ = nullptr;
     data::ProgramSettings settings_;
     data::ProgramSettings defaults_;
     Tab tab_ = Tab::Picture;

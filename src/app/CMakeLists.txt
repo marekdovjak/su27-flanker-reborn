@@ -27,6 +27,9 @@ target_sources(reborn PRIVATE
   FlightGraphics.h FlightGraphics.cpp
   PageInput.h PageInput.cpp
   NumpadByAlt.h NumpadByAlt.cpp
+  ControlKeys.h ControlKeys.cpp
+  FlightControls.h FlightControls.cpp
+  ControlsFile.h ControlsFile.cpp
   Seconds.h Seconds.cpp
   PicturePace.h PicturePace.cpp
   Settings.h Settings.cpp

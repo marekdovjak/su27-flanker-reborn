@@ -111,7 +111,7 @@ reborn --game <folder> (--play <track> | --mission <file>) [--trace <file>] [--s
        [--rates <player>+<world>] [--sound off|original|modern] [--sound-volume <0..100>]
        [--sound-latency <ms>] [--sound-interpolation nearest|linear|cubic] [--audio-driver <name>]
        [--video <file> --video-to <s> [--video-from <s>] [--video-every <n>] [--video-sound <file>]]
-       [--touch auto|on|off] [--gamepad on|joystick] [--gamepad-script <script>] [--mouse <script>] [--outside-<setting> <value>]     (a flight in the window)
+       [--touch auto|on|off] [--gamepad on|joystick] [--gamepad-script <script>] [--device-script <script>] [--mouse <script>] [--outside-<setting> <value>]     (a flight in the window)
 reborn --game <folder> (--mission <file> --host | --join <address>[:<port>] [--mission <own file>])
        [--callsign <name>] [--net-address <own address>] [the window's options above]     (a network game)
 reborn --game <folder> --play <track> --headless [--trace <file>] [--steps <n>] [--clock-from <trace>]
@@ -287,6 +287,8 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
   the window: exit 2.
 - `--gamepad on|joystick` (a flight in the window): a gamepad read as one or as a plain joystick, above the settings'
   `gamepad`; anything else, or without a flight in the window: exit 2.
+- `--device-script <script>` (a flight in the window): a joystick given by picture (`controls.md` "A script's
+  joystick"), for the tests; a wrong entry: said, exit 1. Without a window: exit 2.
 - `--gamepad-script <script>` (a flight in the window): the pad's state by picture (`gamepad.md` "A script's pad"), for
   the tests; a wrong entry: its text, exit 1; without a flight in the window: exit 2.
 - `--look smooth|flat` (a flight in the window or its modern pictures): the modern picture's look, above the
@@ -740,8 +742,8 @@ they are.
 | `mirrors` | `off`, `game`, `on` | `game` | the original's rear-view mirrors in the cockpit, seen with the cockpit turned up or to the sides by the numpad: never, when the game's `su27.ini` says so (the original's option), or always; in every picture, the cockpit's pictures then the set with them (`scene.md` "The mirrors") |
 | `side-marks` | `flags`, `colours` | `flags` | the sides' markings on the aircraft and the units, in every picture: the original's flags and emblems, or the own side's blue and the others' red (`scene.md` "The sides' markings") |
 | `joystick` | `off`, `game`, `on` | `on` | whether a joystick connected flies the aircraft: never, when the game's `su27.ini` says so (the original's option, the original's style), or whenever one is (the default: a player who plugs one in flies with it; `decisions.md` "Waiting for Marek") ("The joystick") |
-| `joystick-axes` | four of 0 to 7 or `none` | `0 1 2 3` | the device's axes that are the stick across (x) and along (y), the throttle and the rudder; without the stick's two the joystick is not used |
-| `joystick-invert` | `none`, or any of `x`, `y`, `throttle`, `rudder` | `none` | which of those four are turned round on this device (a throttle whose lever back reads high, a stick the wrong way): the device's lowest the original's highest reading; the window's trace holds the readings turned, so its replay is the same |
+| `joystick-axes` | four of 0 to 7 or `none` | `0 1 2 3` | the device's axes that are the stick across (x) and along (y), the throttle and the rudder; of a joystick with nothing of its own in `controls.ini`; at the default a T.16000M has `0 1 3 2` (`controls.md`) |
+| `joystick-invert` | `none`, or any of `x`, `y`, `throttle`, `rudder` | `none` | which of those four are turned round on such a joystick (a throttle whose lever back reads high, a stick the wrong way): the device's lowest the original's highest reading; the window's trace holds the readings turned, so its replay is the same |
 | `menu-background` | `live`, `calm` | `live` | the menu's background: the aircraft on its runway, or a plain sky and ground (`menu.md` "The live background") |
 | `editor-map` | `perspective`, `flat` | `perspective` | the mission editor's map seen with perspective or without (`mission-editor.md` "The map") |
 | `gamepad` | `on`, `joystick` | `on` | a gamepad connected flies the aircraft with the layout of `gamepad.md`, or is read as a joystick like any other (`joystick-axes`); never with `joystick` = `off` |
@@ -762,17 +764,17 @@ characters and a 0, and a `#` begins a comment in `reborn.ini`. A network game's
 
 ### The joystick
 
-A flight in the window not scripted (no `--keys`, `--controls-from`, `--press`, `--mouse`, `--joystick`, `--gamepad-script`: a script
+A flight in the window not scripted (no `--keys`, `--controls-from`, `--press`, `--mouse`, `--joystick`, `--gamepad-script`, `--device-script`: a script
 is the pilot), shown (not `--hidden-window`: the tests'), with pictures (not `--frames 0`) and the setting `joystick` not
-`off`: the platform's joysticks started and the first one read (`platform.md` "The joystick"); its axes by
-`joystick-axes` made the original's readings (`sim.md` "The joystick"), turned round by `joystick-invert`, its calibration `--joystick-calibration`'s,
-else the user's folder's `joywin.ini`, else the default. Logged: "The joystick: <name>, <n> axes, <n> buttons" (and
-whether it is not used for want of the stick's two axes, the calibration's path), then whether it flies the aircraft
-by the setting and `su27.ini`. Before each frame its readings go to the flight (`FlightRun::windowJoystick`) and into
+`off`: the platform's joysticks started and every device read (`platform.md` "Every device"); its buttons, hats and axes
+as the player assigned them (`controls.md`), a joystick nobody assigned by `joystick-axes` and `joystick-invert`; the
+calibration `--joystick-calibration`'s, else the user's folder's `joywin.ini`, else the default. Logged for each: "The
+joystick: <name>, <n> axes, <n> buttons, <n> hats, <n> controls assigned", the calibration's path, then whether it flies
+the aircraft by the setting and `su27.ini`; a device taken away. Before each frame its readings go to the flight (`FlightRun::windowJoystick`) and into
 the trace's controls; a joystick gone keeps its last readings until it is back (with the touch controls on, its axes
 are theirs meanwhile, and so are the axes it has not: `touch.md` "The virtual joystick"). A gamepad is read beside it
 and flies by its own layout (`gamepad.md`). Ctrl+C centres it where it is. Tried
-with a real device: `platform.md` "The joystick".
+with real devices: `platform.md` "The joystick".
 
 ### The sound
 

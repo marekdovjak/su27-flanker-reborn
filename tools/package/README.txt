@@ -253,8 +253,8 @@ address, it does not appear by itself.
 Keys
 ----
 
-The keys of the flight are the original's, by their place on a US keyboard. The
-most needed:
+The keys of the flight are the original's, by their place on a US keyboard.
+SETTINGS, CONTROLS shows all of them and changes any. The most needed:
 
   Arrows              the stick (Down pulls the nose up)
   Z, X                the rudder
@@ -341,10 +341,15 @@ This program's own:
 Joystick
 --------
 
-A joystick that is connected flies the aircraft. Ctrl+C centres it where it is.
-If an axis goes the wrong way, press its name at "Turned round" in SETTINGS,
-CONTROLS; if it does another thing than it should, set joystick-axes in
-reborn.ini (below).
+A joystick that is connected flies the aircraft, several of them together. The
+buttons 1 to 4 are the trigger, the next weapon, the gun and the air brake, the
+hat looks round. Ctrl+C centres the stick where it is.
+
+SETTINGS, CONTROLS has every function with its key and its joystick's button or
+axis:
+- Press a cell, then the key, the button or the hat, or move the axis.
+- TUNE beside an axis: its dead zone, curve, range and reverse.
+- What is taken from another function is said under the table.
 
 
 @end
@@ -402,7 +407,8 @@ A gamepad that is connected (Xbox, PlayStation or alike) flies the aircraft:
 
 At full power hold RT pulled for the afterburner. The gear, the flaps and the
 @if windows mac
-brakes are on the keyboard. The gamepad is new and was tried only with a
+brakes are on the keyboard, or on a button you choose in SETTINGS, CONTROLS. The
+gamepad is new and was tried only with a
 @end
 @if android
 brakes are on the picture. The gamepad is new and was tried only with a
@@ -425,7 +431,13 @@ next flight on.
             pictures a second (60 unless you change it). This page opens in a
             flight too
   SOUND     modern, the original's or off; the volume
-  CONTROLS  the gamepad, the joystick, the outside view by the mouse
+@if windows mac
+  CONTROLS  every key, joystick button and axis; the gamepad, the outside view
+            by the mouse
+@end
+@if android
+  CONTROLS  the gamepad, the outside view by a finger
+@end
   GAME      the folder of your game, your callsign, the recording of flights,
             missions taken from others on your home network, the mission
             editor's map seen with perspective or flat
@@ -452,13 +464,14 @@ A computer connected with a USB cable sees it in the device's storage as:
   those the menu has not:
     classic-size     the classic pictures: height (fills the screen's height)
                      or whole (every pixel the same whole size)
-    joystick-axes    the axes of the stick (across, along), the throttle and
-                     the rudder: 0 1 2 3, or none for one that is missing
     mirrors          the cockpit's mirrors: on, off, or game (as the game is
                      set)
     side-marks       the markings on the aircraft: flags, or colours (your side
                      blue, the others red)
     menu-background  behind the menu: live (an aircraft on its runway) or calm
+@if windows mac
+- controls.ini: the keys, joysticks and gamepads as you assigned them.
+@end
 - missions: your own missions; the editor makes this folder, or you do.
 - tracks: your recorded flights.
 @if windows mac

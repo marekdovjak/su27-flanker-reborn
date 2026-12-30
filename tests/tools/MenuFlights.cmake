@@ -313,7 +313,18 @@ tap tab-sound
 expect 100 %
 key tab
 tap tab-controls
-tap invert-throttle
+lacks invert-throttle
+device axis1@0=40
+wait
+tap group-weapons
+tap key-ripple
+key N
+expect N is now Ripple
+tap joy-ripple
+device button7@0
+expect Button 7 is now Ripple
+tap group-options
+tap outside-mouse
 tap tab-game
 expect ${GAME}
 tap callsign
@@ -340,7 +351,7 @@ file(READ "${user}/reborn.ini" after)
 set(expected "${before}")
 foreach(change "# renderer = modern|renderer = classic" "# ground-distance = 64|ground-distance = 16"
     "# object-distance = 8|object-distance = 2" "# antialiasing = 4|antialiasing = 0" "# night-lights = on|night-lights = off"
-    "# joystick-invert = none|joystick-invert = throttle"
+    "# outside-mouse = on|outside-mouse = off"
     "# record = off|record = on" "# callsign =|callsign = Viper" "# game =|game = ${GAME}")
   string(REPLACE "|" ";" change "${change}")
   list(GET change 0 from)
@@ -353,6 +364,10 @@ foreach(change "# renderer = modern|renderer = classic" "# ground-distance = 64|
 endforeach()
 if(NOT after STREQUAL expected)
   message(FATAL_ERROR "reborn.ini is not as expected:\n${after}\n--- expected:\n${expected}")
+endif()
+file(READ "${user}/controls.ini" controls)
+if(NOT controls MATCHES "ripple = N\n" OR NOT controls MATCHES "ripple = button7\n" OR NOT controls MATCHES "roll = axis1\n")
+  message(FATAL_ERROR "controls.ini is not as assigned:\n${controls}")
 endif()
 start(0 "wait
 tap settings

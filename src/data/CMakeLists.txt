@@ -15,6 +15,6 @@ reborn_add_library(data
     EditorTables.h EditorTables.cpp TechTexts.h TechTexts.cpp
     HudLayout.h HudLayout.cpp ViewTables.h ViewTables.cpp OverlayTables.h OverlayTables.cpp MapTables.h MapTables.cpp
     InstrumentTables.h InstrumentTables.cpp
-    MirrorFile.h MirrorFile.cpp Settings.h Settings.cpp JoystickCalibration.h JoystickCalibration.cpp ProgramSettings.h ProgramSettings.cpp FrameTimes.h FrameTimes.cpp Png.h Png.cpp
+    MirrorFile.h MirrorFile.cpp Settings.h Settings.cpp JoystickCalibration.h JoystickCalibration.cpp Controls.h Controls.cpp ProgramSettings.h ProgramSettings.cpp FrameTimes.h FrameTimes.cpp Png.h Png.cpp
     Sound.h Sound.cpp
 )

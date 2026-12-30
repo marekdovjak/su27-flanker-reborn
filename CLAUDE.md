@@ -36,7 +36,7 @@ knowledge lives: `.claude/rules/where-to-look.md` (always loaded).
 | The touch controls' picture, the menu's drawing, the editor's map, one model | `src/render/touch/`, `ui/`, `map/`, `model/` | `touch.md`, `ui.md`, `render-map.md`, `encyclopedia.md` |
 | Sound | `src/audio/` | `audio.md` |
 | The network game | `src/net/` | `network.md` |
-| The start menu, the settings' pages, the encyclopedia | `src/menu/` | `menu.md`, `encyclopedia.md`, `debriefing.md` |
+| The start menu, the settings' pages, the encyclopedia | `src/menu/` | `menu.md`, `controls.md`, `encyclopedia.md`, `debriefing.md` |
 | The menu's and the editor's own elements | `src/ui/` | `ui.md` |
 | The mission editor | `src/editor/` | `mission-editor.md`, `editor.md` |
 | Window, input, files, sound output | `src/platform/` | `platform.md` |

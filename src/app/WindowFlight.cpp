@@ -2,10 +2,13 @@
 
 #include "app/Callsign.h"
 #include "app/Capture.h"
+#include "app/ControlKeys.h"
+#include "app/ControlsFile.h"
 #include "app/Display.h"
 #include "app/Files.h"
 #include "app/Flight.h"
 #include "app/FlightAudio.h"
+#include "app/FlightControls.h"
 #include "app/FlightGamepad.h"
 #include "app/FlightGraphics.h"
 #include "app/FlightNotice.h"
@@ -441,6 +444,20 @@ namespace
 {
 // While the host is waited for in the menu's window: false once the person closed it, pressed Escape or
 // clicked or touched it.
+bool readDevices(const std::string& script, std::vector<DeviceEntry>& entries)
+{
+    std::string wrong;
+    if (!readDeviceScript(script, entries, wrong))
+    {
+        platform::log(("--device-script: '" + wrong +
+                       "' is no button1@picture[+pictures], hat1-up@picture[+pictures] or "
+                       "axis1@picture=percent[+pictures] of a joystick with 16 buttons, a hat and 4 axes")
+                          .c_str());
+        return false;
+    }
+    return true;
+}
+
 bool stillWaits()
 {
     platform::Event event;
@@ -498,10 +515,11 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
     std::vector<MouseEntry> mouseScript; // --mouse
     std::vector<TouchEntry> touchScript; // its fingers at the touch controls
     std::vector<GamepadEntry> gamepadScript;
+    std::vector<DeviceEntry> deviceScript;
     if (!readFlightFiles(options, files, setup) ||
         !readPresses(options.press, presses, pressedReports, renewals, timedPresses) ||
         !readMouse(options.mouse, mouseScript, touchScript) ||
-        !readGamepadScript(options.gamepadScript, gamepadScript) || !capturePath(options, capture))
+        !readGamepadScript(options.gamepadScript, gamepadScript) || !readDevices(options.deviceScript, deviceScript) || !capturePath(options, capture))
     {
         return kExitFailed;
     }
@@ -527,17 +545,29 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
     // The debriefing, as the original leaves its debrf.tmp after every flight.
     setup.debriefing = &files.debriefing;
     setup.notes = news != nullptr ? news->notes : nullptr;
-    // The joystick (app.md "The joystick"): the first one connected, unless the flight is scripted (a script is the
-    // pilot: --keys, --controls-from, --press, --joystick), the window hidden (the tests') or the setting says off;
-    // its calibration --joystick-calibration's, else the user's folder's joywin.ini, else the default one.
-    const sim::JoystickAxisMap axisMap{
-        settings.joystickAxes[0],   settings.joystickAxes[1],   settings.joystickAxes[2],   settings.joystickAxes[3],
-        settings.joystickInvert[0], settings.joystickInvert[1], settings.joystickInvert[2], settings.joystickInvert[3]};
+    // The joysticks (app.md "The joystick", controls.md): every one connected, unless the flight is scripted (a script
+    // is the pilot: --keys, --controls-from, --press, --joystick), the window hidden (the tests') or the setting says
+    // off; the calibration --joystick-calibration's, else the user's folder's joywin.ini, else the default one.
     const bool scripted = !options.keys.empty() || !options.controlsFrom.empty() || !options.press.empty() ||
-                          !options.joystick.empty() || !options.mouse.empty() || !options.gamepadScript.empty();
+                          !options.joystick.empty() || !options.mouse.empty() || !options.gamepadScript.empty() ||
+                          !options.deviceScript.empty();
+    // The player's assignments, and the devices they are for: the platform's, or --device-script's one.
+    data::Controls controls;
+    loadControls(options, controls);
+    FlightControls flightControls(controls, usualAxes(settings));
+    Devices devices;
+    bool devicesRead = false;
+    const auto devicesNow = [&](int64_t picture, data::DeviceState& given) -> std::span<const data::DeviceState>
+    {
+        if (!deviceScript.empty())
+        {
+            given = scriptedDevice(deviceScript, picture);
+            return {&given, 1};
+        }
+        return devicesRead ? devices.read() : std::span<const data::DeviceState>();
+    };
     // A gamepad (gamepad.md): read as one beside the joysticks, unless the setting has it a joystick like any other.
     bool gamepadRead = false;
-    platform::JoystickState joystickNow;
     // The mirrors: --mirrors' (readFlightFiles), else the settings'.
     if (options.mirrors.empty())
     {
@@ -555,41 +585,44 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
     if (settings.joystick != data::JoystickSetting::Off && !scripted && !options.hiddenWindow && options.frames != 0)
     {
         const bool gamepads = settings.gamepad == data::GamepadSetting::On;
-        const bool started = platform::startJoysticks(gamepads);
-        gamepadRead = started && gamepads;
-        if (!started)
+        devicesRead = platform::startJoysticks(gamepads);
+        gamepadRead = devicesRead && gamepads;
+        if (!devicesRead)
         {
             platform::log((std::string("No joystick: ") + platform::lastError()).c_str());
         }
-        else
+    }
+    const auto logDevices = [&flightControls]()
+    {
+        for (const std::string& line : flightControls.takeNews())
         {
-            platform::joystickState(joystickNow);
+            platform::log(line.c_str());
         }
-        if (joystickNow.connected)
+    };
+    {
+        // The axes the flight begins with; no function is asked for yet.
+        ControlKeys nobody(controls, [](uint16_t, bool, bool) {});
+        data::DeviceState given;
+        flightControls.refresh(devicesNow(0, given), 0, false, true, nobody);
+        logDevices();
+        if (flightControls.device().present)
         {
-            setup.windowJoystick = sim::joystickDeviceOf(joystickNow.axisCount, axisMap);
-            setup.windowJoystickStart = sim::joystickReadingOf(
-                std::span<const int16_t>(joystickNow.axes,
-                                         std::min<size_t>(joystickNow.axisCount, platform::JoystickState::kMaxAxes)),
-                joystickNow.pressed, axisMap);
-            std::string user;
-            if (options.joystickCalibration.empty() && userFolder(options, user))
+            setup.windowJoystick = flightControls.device();
+            setup.windowJoystickStart = flightControls.reading();
+        }
+        std::string user;
+        if (flightControls.anyAxis() && deviceScript.empty() && options.joystickCalibration.empty() &&
+            userFolder(options, user))
+        {
+            std::string error;
+            const std::string path = pathIn(user, data::kJoystickCalibrationName);
+            if (readWholeFile(path, files.joystickCalibration, error))
             {
-                std::string error;
-                const std::string path = pathIn(user, data::kJoystickCalibrationName);
-                if (readWholeFile(path, files.joystickCalibration, error))
-                {
-                    files.joystickCalibrationPath = path;
-                    setup.joystickCalibrationPath = files.joystickCalibrationPath;
-                    setup.joystickCalibration = files.joystickCalibration;
-                }
+                files.joystickCalibrationPath = path;
+                setup.joystickCalibrationPath = files.joystickCalibrationPath;
+                setup.joystickCalibration = files.joystickCalibration;
+                platform::log(("The joystick's calibration: " + path).c_str());
             }
-            platform::log(
-                (std::string("The joystick: ") + joystickNow.name + ", " + std::to_string(joystickNow.axisCount) +
-                 " axes, " + std::to_string(joystickNow.buttonCount) + " buttons" +
-                 (setup.windowJoystick.present ? "" : ": not the stick's two axes, not used") +
-                 (setup.joystickCalibration.empty() ? "" : "; the calibration " + files.joystickCalibrationPath))
-                    .c_str());
         }
     }
     // A network game: a player who joins waits for the host's mission here (for its objects once the world is loaded).
@@ -648,8 +681,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
         touch.start(flies, inAir, options.hiddenWindow, std::move(touchScript));
         if (flies && options.joystick.empty() && options.controlsFrom.empty())
         {
-            const sim::JoystickReading real = setup.windowJoystickStart;
-            setup.windowJoystickStart = touch.reading(&real, realJoystick);
+            setup.windowJoystickStart = touch.reading(&flightControls.reading(), flightControls.device());
             setup.windowJoystick = virtualJoystick();
             setup.joystickUse = sim::JoystickUse::On;
         }
@@ -662,15 +694,19 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
     // The gamepad moves the touch controls' virtual joystick, or one of its own when it is there at the start and no
     // joystick is.
     FlightGamepad gamepad;
-    if (gamepadRead || !gamepadScript.empty())
+    // Axes without a stick (pedals, a throttle's lever): the virtual joystick has the stick, for the keys.
+    const bool loneAxes = flightControls.anyAxis() && !realJoystick.present && !touch.on() &&
+                          setup.joystickUse == sim::JoystickUse::On;
+    if (gamepadRead || !gamepadScript.empty() || loneAxes)
     {
         const bool flies = options.play.empty();
+        gamepad.setAssigned(flightControls.padButtons(), flightControls.padAxes());
         gamepad.start(flies, inAir, std::move(gamepadScript), touch.on() ? &touch.stick() : nullptr);
-        if (flies && !touch.on() && gamepad.connected() && !realJoystick.present && options.joystick.empty() &&
+        if (flies && !touch.on() && (gamepad.connected() || loneAxes) && !realJoystick.present && options.joystick.empty() &&
             options.controlsFrom.empty())
         {
             gamepad.flyAlone();
-            setup.windowJoystickStart = gamepad.reading(nullptr, realJoystick);
+            setup.windowJoystickStart = gamepad.reading(&flightControls.reading(), flightControls.device());
             setup.windowJoystick = virtualJoystick();
             setup.joystickUse = sim::JoystickUse::On;
         }
@@ -925,7 +961,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
             break;
         }
     };
-    JoystickWatch joystickWatch;
+    bool joystickMoved = false; // by a hand, since the last frame
     sim::WindowKeys windowKeys;
     NumpadByAlt numpad;          // the numpad's keys by the others (app.md "Without a numpad")
     sim::WindowKeys pastAltKeys; // what it gives past the window's rule of the Alts: never told of one
@@ -1254,6 +1290,89 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
         }
         return true;
     };
+    // A key as the game's own keyboard has it, whatever the player pressed for it: the program's first, then the game's.
+    const auto keyGiven = [&](const platform::Event& event)
+    {
+        if (event.scanCode == kScanLeftShift || event.scanCode == kScanRightShift)
+        {
+            shiftHeld[event.scanCode == kScanRightShift ? 1 : 0] = event.type == platform::EventType::KeyDown;
+        }
+        if (event.key == platform::Key::Back)
+        {
+            if (graphics.isOpen())
+            {
+                graphics.event(event);
+            }
+            else if (event.type == platform::EventType::KeyDown && !event.repeat)
+            {
+                touch.back();
+            }
+        }
+        else if (event.key == platform::Key::F12 || event.scanCode == kScanF12 ||
+                 event.scanCode == kScanPrintScreen)
+        {
+            // F12 is the program's: the picture's mode at this refresh, never the game's; PrtScn and
+            // Shift+F12 the report key.
+            if (event.type == platform::EventType::KeyDown && !event.repeat)
+            {
+                if (event.scanCode == kScanPrintScreen || shiftHeld[0] || shiftHeld[1])
+                {
+                    ++reportsWanted;
+                }
+                else
+                {
+                    ++switches;
+                }
+            }
+        }
+        else if (event.scanCode != 0 && !takesKey(event))
+        {
+            windowKey(event.scanCode, event.type == platform::EventType::KeyDown, event.repeat);
+        }
+    };
+    // The player's assignments before it (controls.md "Before the game"). An event that passes keeps what the platform
+    // said of it (its key by the layout, for a page over the flight).
+    const platform::Event* fromKeyboard = nullptr;
+    ControlKeys controlKeys(controls,
+                            [&](uint16_t place, bool pressed, bool repeat)
+                            {
+                                platform::Event given;
+                                if (fromKeyboard != nullptr && fromKeyboard->scanCode == place)
+                                {
+                                    given = *fromKeyboard;
+                                }
+                                given.type = pressed ? platform::EventType::KeyDown : platform::EventType::KeyUp;
+                                given.scanCode = place;
+                                given.repeat = repeat;
+                                if (given.key == platform::Key::Unknown && place == kScanEscape)
+                                {
+                                    given.key = platform::Key::Escape;
+                                }
+                                keyGiven(given);
+                            });
+    const uint8_t graphicsFunction = data::controlFunctionOf("graphics");
+    const auto keyFromKeyboard = [&](const platform::Event& event)
+    {
+        const bool down = event.type == platform::EventType::KeyDown;
+        if (event.scanCode == 0 || event.key == platform::Key::Back)
+        {
+            keyGiven(event);
+            return;
+        }
+        // The page over the flight has the keyboard as it is, but for the key that opens and closes it.
+        if (graphics.isOpen() && down && !data::isModifierPlace(event.scanCode) &&
+            controlKeys.functionOf(event.scanCode) != graphicsFunction)
+        {
+            if (event.scanCode != FlightGraphics::kScanKey)
+            {
+                keyGiven(event);
+            }
+            return;
+        }
+        fromKeyboard = &event;
+        controlKeys.key(event.scanCode, down, event.repeat);
+        fromKeyboard = nullptr;
+    };
     // What the page changed: from this picture on. The window's own samples are settled when it opens, so another
     // number of them is the world's (ModernRenderer::setWorldSamples).
     const auto takeGraphics = [&]()
@@ -1323,6 +1442,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
                 gamepad.windowLeft();
                 cameraKeys.clear();
                 numpad.clear();
+                controlKeys.clear();
                 ctrlHeld = {};
                 windowLeft = true;
                 break;
@@ -1337,42 +1457,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
                 break;
             case platform::EventType::KeyDown:
             case platform::EventType::KeyUp:
-                if (event.scanCode == kScanLeftShift || event.scanCode == kScanRightShift)
-                {
-                    shiftHeld[event.scanCode == kScanRightShift ? 1 : 0] = event.type == platform::EventType::KeyDown;
-                }
-                if (event.key == platform::Key::Back)
-                {
-                    if (graphics.isOpen())
-                    {
-                        graphics.event(event);
-                    }
-                    else if (event.type == platform::EventType::KeyDown && !event.repeat)
-                    {
-                        touch.back();
-                    }
-                }
-                else if (event.key == platform::Key::F12 || event.scanCode == kScanF12 ||
-                         event.scanCode == kScanPrintScreen)
-                {
-                    // F12 is the program's: the picture's mode at this refresh, never the game's; PrtScn and
-                    // Shift+F12 the report key.
-                    if (event.type == platform::EventType::KeyDown && !event.repeat)
-                    {
-                        if (event.scanCode == kScanPrintScreen || shiftHeld[0] || shiftHeld[1])
-                        {
-                            ++reportsWanted;
-                        }
-                        else
-                        {
-                            ++switches;
-                        }
-                    }
-                }
-                else if (event.scanCode != 0 && !takesKey(event))
-                {
-                    windowKey(event.scanCode, event.type == platform::EventType::KeyDown, event.repeat);
-                }
+                keyFromKeyboard(event);
                 break;
             }
         }
@@ -1499,29 +1584,11 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
             // --press: the keys given before this frame, as the window gives them (F12 the program's).
             const auto press = [&](uint8_t code, bool pressed)
             {
-                const uint16_t place = code == kPressAltCode ? kScanLeftAlt : sim::windowScanCode(code);
-                if (place == kScanLeftShift || place == kScanRightShift)
-                {
-                    shiftHeld[place == kScanRightShift ? 1 : 0] = pressed;
-                }
-                if (place == kScanF12)
-                {
-                    if (pressed)
-                    {
-                        ++(shiftHeld[0] || shiftHeld[1] ? reportsWanted : switches);
-                    }
-                }
-                else
-                {
-                    platform::Event given;
-                    given.type = pressed ? platform::EventType::KeyDown : platform::EventType::KeyUp;
-                    given.scanCode = place;
-                    given.key = place == kScanEscape ? platform::Key::Escape : platform::Key::Unknown;
-                    if (!takesKey(given))
-                    {
-                        windowKey(place, pressed, false);
-                    }
-                }
+                platform::Event given;
+                given.type = pressed ? platform::EventType::KeyDown : platform::EventType::KeyUp;
+                given.scanCode = code == kPressAltCode ? kScanLeftAlt : sim::windowScanCode(code);
+                given.key = given.scanCode == kScanEscape ? platform::Key::Escape : platform::Key::Unknown;
+                keyFromKeyboard(given);
             };
             for (; nextPress < presses.size() && presses[nextPress].step <= static_cast<uint64_t>(frames); ++nextPress)
             {
@@ -1533,11 +1600,21 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
                 press(timedPresses[nextTimed].code, timedPresses[nextTimed].pressed);
             }
         }
+        // The devices: what was pressed on them since the last refresh. (The first one was read before the load.)
+        if (devicesRead || !deviceScript.empty())
+        {
+            data::DeviceState given;
+            const bool joysticksToo = settings.joystick != data::JoystickSetting::Game || run.joystickReads();
+            flightControls.refresh(devicesNow(frames, given), refreshUs, !graphics.isOpen(), joysticksToo, controlKeys);
+            logDevices();
+            gamepad.setAssigned(flightControls.padButtons(), flightControls.padAxes());
+            joystickMoved = joystickMoved || flightControls.moved();
+        }
         const double sinceLastUs = lastRefreshUs == 0 ? 0.0 : static_cast<double>(refreshUs - lastRefreshUs);
         if (gamepad.on())
         {
             const bool turned = lookTurned();
-            gamepad.refresh(frames, world, pictures.snapshot().view, turned, sinceLastUs, joystickNow.connected);
+            gamepad.refresh(frames, world, pictures.snapshot().view, turned, sinceLastUs, flightControls.device().present);
             const scene::GamepadControls& pad = gamepad.controls();
             if (pad.moved())
             {
@@ -1642,23 +1719,14 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
             {
                 // A joystick gone keeps its last readings (until it comes back), or leaves them to the touch controls
                 // and the gamepad, which also flies in its place once it was the last one moved.
-                platform::joystickState(joystickNow);
-                sim::JoystickReading real;
-                if (joystickNow.connected)
-                {
-                    real = sim::joystickReadingOf(
-                        std::span<const int16_t>(joystickNow.axes, std::min<size_t>(joystickNow.axisCount,
-                                                                                    platform::JoystickState::kMaxAxes)),
-                        joystickNow.pressed, axisMap);
-                }
-                if (joystickNow.connected && joystickWatch.moved(real))
+                if (joystickMoved)
                 {
                     touch.hide();
                     gamepad.joystickMoved();
                 }
+                const sim::JoystickDevice realHas = flightControls.device();
                 const sim::JoystickReading* const flying =
-                    joystickNow.connected && !gamepad.overJoystick() ? &real : nullptr;
-                const sim::JoystickDevice realHas = sim::joystickDeviceOf(joystickNow.axisCount, axisMap);
+                    flightControls.anyAxis() && !gamepad.overJoystick() ? &flightControls.reading() : nullptr;
                 if (touch.on())
                 {
                     run.windowJoystick(touch.reading(flying, realHas));
@@ -1667,10 +1735,11 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
                 {
                     run.windowJoystick(sim::joystickRead(setup.windowJoystick, gamepad.reading(flying, realHas)));
                 }
-                else if (joystickNow.connected)
+                else if (realHas.present)
                 {
-                    run.windowJoystick(real);
+                    run.windowJoystick(flightControls.reading());
                 }
+                joystickMoved = false;
             }
             // The frame was due at the pacing's moment (none yet at the first, or later than a second: now).
             const int32_t lateMs = static_cast<int32_t>(now - clock.nextDueMs);

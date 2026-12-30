@@ -21,7 +21,7 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
   `audioDriver`, `audioDeviceRate`, `AudioFormat`, `AudioStream`, `GlContext`,
   `SwapInterval`, `WindowSettings`, `Window`, `AltEnter`,
   `glProcAddress`, `Key`, `Event`, `MouseButton`, `kScanCodeExtended`, `pollEvent`, `quitAsked`, `startJoysticks`, `JoystickState`,
-  `stopJoysticks`, `joystickState`, `GamepadState`, `gamepadState`, `milliseconds`, `microseconds`, `sleep`, `sleepExactly`, `userFolder`, `programFolder`,
+  `stopJoysticks`, `joystickState`, `DeviceState`, `deviceStates`, `keyLetter`, `GamepadState`, `gamepadState`, `milliseconds`, `microseconds`, `sleep`, `sleepExactly`, `userFolder`, `programFolder`,
   `sharedFolder`, `listFolder`, `makeFolder`, `renameFile`, `removeFile`, `environment`, `hasConsole`, `openLogFile`, `lastLogLine`, the dialogs (`askFolder`,
   `askFile`, `copiesFolders`, `copyFolder`, `showMessage`, `askQuestion`), `InputFile`, `OutputFile`; `Window::copyPicture` ("The clipboard"); `Window::startText`, `clipboardText`, `copyText` ("Typed text");
   `GivenFile`, `GivenState`, `kMostGivenBytes`, `nextGivenFile`, `Window::takeDrops`, `Window::giveFile` ("A file given by the system").
@@ -177,7 +177,7 @@ an alarm pauses it and it goes on after.
 none to be had), `stopJoysticks` closes the one open and stops them (after each flight); `joystickState` gives the first joystick connected as it is after the frame's events were polled:
 opened when it comes (the first of SDL's list), closed when it goes, its name, its axes' count and the first eight
 axes (each -32768..32767: SDL scales the device's own range so), its buttons' count and the first 32 held as bits.
-The hat is not used. A gamepad is a joystick here only when the gamepads are not asked for ("The gamepad").
+A flight reads every device instead ("Every device"). A gamepad is a joystick here only when the gamepads are not asked for ("The gamepad").
 On Android a keyboard with a cross of arrows and a television's remote control call themselves gamepads too; SDL is told
 to leave out what has no stick (`SDL_HINT_TV_REMOTE_AS_JOYSTICK`).
 The program's use: `sim.md` "The joystick" makes the axes the original's readings (a quarter, 0..`0x3FFF`), the setting
@@ -186,7 +186,13 @@ device's lowest the highest, every step the same step back; `app.md` "The settin
 matter, before the readings are the original's: the trace holds them turned, the flight's replay needs no setting. **Verified** 2026-12-23 with Marek's
 stick (a twist and a slider): it flies the aircraft; SDL numbers its twist 2 and its throttle 3, so his settings say
 `joystick-axes = 0 1 3 2` (the default stays `0 1 2 3`), and with them the throttle and the rudder go the right way;
-Ctrl+C centres it; pulled out and plugged back in, it flies on. The hat is not read (the original reads none).
+Ctrl+C centres it; pulled out and plugged back in, it flies on.
+
+**Every device.** `deviceStates` (after `startJoysticks`) gives all joysticks and gamepads, at most eight, in the order
+they came, each opened when it comes and closed when it goes: the USB's vendor and product, the name, up to 16 axes, 64
+buttons and 4 hats (bits: 1 up, 2 right, 4 down, 8 left). A gamepad has its six axes and its buttons in
+`GamepadState`'s order and no hat. `keyLetter` gives what the keyboard's layout writes with the key at a place.
+**Verified** 2026-12-30 with a T.16000M: 4 axes, 16 buttons, a hat. The use: `controls.md`.
 
 The original's own (**read** 2026-12-23): `winmm`'s `joyGetPosEx` of joystick 0 with raw data, X, Y, Z, R and the
 buttons asked: X and Y the stick, Z the throttle (a slider), R the rudder (a twist), the buttons' four bits; no hat
