@@ -457,7 +457,7 @@ private:
     gl::GLint smoothBackdropSize_ = -1;
     gl::StreamBuffer backdropStream_;
     gl::GLuint wholeBuffer_ = 0; // a viewport's four corners
-    std::array<BackdropVertex, kMaxBackdropVertices> backdrop_{};
+    std::array<BackdropVertex, kMaxBackdropVertices> backdrop_;
 
     bool fades_ = false;
     bool pictureTimed_ = false;

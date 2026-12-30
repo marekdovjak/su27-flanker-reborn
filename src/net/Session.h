@@ -257,7 +257,7 @@ private:
     data::MissionFlightGroup otherGroup_{};
     bool hasOtherGroup_ = false;
     static constexpr size_t kMostGroundHits = 4096;
-    std::array<GroundHit, kMostGroundHits> groundHits_{};
+    std::array<GroundHit, kMostGroundHits> groundHits_;
     size_t groundHitCount_ = 0;
     std::array<uint32_t, 2> contactsAt_{}; // the steps every contact is told again at (0: not)
 

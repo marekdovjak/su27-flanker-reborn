@@ -196,8 +196,8 @@ private:
     double easeUs_ = kEaseStep; // > 0 a time, kEaseStep a step's length, 0 by refreshes
 
     // The latest steps' frames and their objects as step poses; each one's objects paired with the one before.
-    std::array<scene::FrameSnapshot, kKeptSteps> frames_{};
-    std::array<std::array<scene::smooth::StepPose, kMaxObjects>, kKeptSteps> steps_{};
+    std::array<scene::FrameSnapshot, kKeptSteps> frames_;
+    std::array<std::array<scene::smooth::StepPose, kMaxObjects>, kKeptSteps> steps_;
     std::array<std::array<uint16_t, kMaxObjects>, kKeptSteps> paired_{}; // index + 1 in the step before, 0 none
     size_t newest_ = 0;
     size_t kept_ = 0;                          // steps kept, the latest among them
@@ -215,13 +215,13 @@ private:
     double lastMomentUs_ = 0.0;
     double lastDrawnUs_ = 0.0;
     bool shownValid_ = false;
-    std::array<scene::smooth::SmoothPose, kMaxObjects> shown_{}; // the last refresh's poses, by the latest's index
+    std::array<scene::smooth::SmoothPose, kMaxObjects> shown_; // the last refresh's poses, by the latest's index
     std::array<uint16_t, kMaxObjects> shownIds_{};
     size_t shownCount_ = 0;
-    std::array<scene::smooth::Correction, kMaxObjects> corrections_{};
+    std::array<scene::smooth::Correction, kMaxObjects> corrections_;
     double correctedAtUs_ = 0.0; // the picture's moment the corrections were made at
 
-    std::array<scene::smooth::SmoothPose, kMaxObjects> poses_{};
+    std::array<scene::smooth::SmoothPose, kMaxObjects> poses_;
     size_t poseCount_ = 0;
     scene::ViewCamera camera_{};
     scene::smooth::SmoothPose cameraPose_{};

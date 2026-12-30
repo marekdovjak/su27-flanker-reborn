@@ -149,7 +149,7 @@ private:
     std::array<Peer, kPlayers> peers_{};
     // Each player's packets waiting are at most kMostWaiting; one to everyone is kept once.
     static constexpr size_t kKept = 1024;
-    std::array<Kept, kKept> kept_{};
+    std::array<Kept, kKept> kept_;
 };
 
 } // namespace reborn::net

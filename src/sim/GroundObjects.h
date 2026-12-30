@@ -186,20 +186,20 @@ struct GroundStore
     GroundObject* newPassing();
 
     MapCells cells;
-    std::array<GroundObject, kMaxObjects> objects{};
+    std::array<GroundObject, kMaxObjects> objects;
     size_t objectCount = 0;
-    std::array<UnitChannel, kMaxChannels> channels{};
+    std::array<UnitChannel, kMaxChannels> channels;
     size_t channelCount = 0;
-    std::array<UnitMount, kMaxMounts> mounts{};
+    std::array<UnitMount, kMaxMounts> mounts;
     size_t mountCount = 0;
     // The map's own objects while something holds them (holdGroundObject, heldGroundObject): a slot is used again once
     // its object is let go; those before passingCount have been used.
-    std::array<GroundObject, kMaxPassing> passing{};
+    std::array<GroundObject, kMaxPassing> passing;
     size_t passingCount = 0;
     uint32_t passingNotMade = 0;
-    std::array<MountReload, kMaxReloads> reloads{};
+    std::array<MountReload, kMaxReloads> reloads;
     uint32_t reloadsNotMade = 0;
-    std::array<TargetClaim, kMaxClaims> claims{};
+    std::array<TargetClaim, kMaxClaims> claims;
     uint32_t claimsNotMade = 0;
     bool full = false; // an object, channel or mount found no room (the load fails)
 };

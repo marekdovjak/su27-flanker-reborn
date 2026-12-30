@@ -125,13 +125,13 @@ private:
     };
     struct Room
     {
-        std::array<GatheredVertex, kMaxVertices> vertices{};
+        std::array<GatheredVertex, kMaxVertices> vertices;
         std::array<uint16_t, kMaxIndices> indices{};
         std::array<uint32_t, ModernObjects::kMaxDraws> keys{}; // of the last picture's draws looked at, in their order
         std::array<uint8_t, ModernObjects::kMaxDraws> moved{}; // beside it: the pictures it stays out of the list yet
         std::array<bool, ModernObjects::kMaxDraws> steady{};   // by the draw's number: as in the last picture
         std::array<bool, ModernObjects::kMaxDraws> held{};
-        std::array<Kept, ModelMeshes::kMaxMeshes> meshes{};
+        std::array<Kept, ModelMeshes::kMaxMeshes> meshes;
         // A mesh's vertex in the list: the draw's mark above, its number below.
         std::array<uint32_t, ModelMeshes::kScratchVertices> places{};
     };

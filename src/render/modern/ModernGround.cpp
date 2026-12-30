@@ -670,13 +670,13 @@ bool holds(const data::TerrainPolygon& polygon, float z, float x)
 struct ModernGround::Scratch
 {
     scene::GroundChunkBuilder builder;
-    std::array<scene::GroundVertex, kChunkVertices> vertices{};
+    std::array<scene::GroundVertex, kChunkVertices> vertices;
     std::array<uint32_t, kChunkIndices> indices{};
     std::array<uint32_t, kChunkIndices> sorted{};
     std::array<uint32_t, kChunkVertices> vertexMap{};
     std::array<uint32_t, kMaxPartVertices> partVertices{};
     std::array<uint16_t, kChunkIndices> partIndices{};
-    std::array<scene::GroundVertex, kMaxPartVertices> partData{};
+    std::array<scene::GroundVertex, kMaxPartVertices> partData;
     std::array<int32_t, scene::GroundChunkBuilder::kMaxContested> keys{};
     std::array<uint8_t, scene::GroundChunkBuilder::kMaxContested> layers{};
 };

@@ -299,7 +299,7 @@ private:
     Transform world_{};
     Transform terrain_{};
     DrawList list_;
-    std::array<Item, kDrawListLength> items_{};
+    std::array<Item, kDrawListLength> items_;
     std::array<int16_t, kArena> arena_{};
     size_t arenaUsed_ = 0;
     int32_t glare_ = 0;

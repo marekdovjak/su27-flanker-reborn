@@ -19,6 +19,8 @@ and reasons: `.claude/docs/architecture.md` "The language and the rules of the c
 - Anything of the original in fixed-width types (`int32_t`, `uint16_t`); never `long` (64-bit on macOS).
 - The original's arithmetic goes through the x86 layer of `core` (wrapping, shifts, 64-bit products, faulting
   division). Never rely on signed overflow, on `long double`, or on the compiler contracting `a * b + c`.
+- An array of a few hundred structs or more is declared without `{}` (`std::array<T, N> x;`), every member of `T` with
+  its own initialiser: with the `{}` MSVC takes gigabytes for each file that includes it (`build.md` "Traps").
 - File structs: packed twice (`#pragma pack(push, 1)` and `struct REBORN_PACKED Name`, so GCC and Clang refuse a
   pointer to a member), `static_assert` on the size and every offset, read with `memcpy`, never a pointer to a
   packed member.

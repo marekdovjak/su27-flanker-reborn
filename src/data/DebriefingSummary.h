@@ -267,11 +267,11 @@ private:
     std::array<std::array<DebriefingLoss, kDebriefingLossGroups>, kDebriefingSides> losses_{};
     std::array<uint32_t, kDebriefingSides> marked_{};
     std::array<DebriefingLoss, kDebriefingSides> markedLosses_{};
-    std::array<DebriefingLine, kMaxLines> lines_{};
+    std::array<DebriefingLine, kMaxLines> lines_;
     size_t lineCount_ = 0;
-    std::array<Victim, kMaxVictims> victims_{};
+    std::array<Victim, kMaxVictims> victims_;
     size_t victimCount_ = 0;
-    std::array<Known, kIds> known_{};
+    std::array<Known, kIds> known_;
     uint32_t leftOut_ = 0;
 };
 

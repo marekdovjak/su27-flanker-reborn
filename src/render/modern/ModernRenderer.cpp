@@ -207,7 +207,7 @@ bool ModernRenderer::create(const Functions& functions, char* log, size_t logSiz
     starProjection_ = f.getUniformLocation(starProgram_, "projection");
     starLook_ = f.getUniformLocation(starProgram_, "look");
     {
-        std::array<Star, kStars> stars{};
+        std::array<Star, kStars> stars;
         makeStars(stars);
         f.genBuffers(1, &starBuffer_);
         f.bindBuffer(kArrayBuffer, starBuffer_);

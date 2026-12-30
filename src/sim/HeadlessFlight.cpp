@@ -197,7 +197,7 @@ private:
 
     const data::Library& library_;
     FlightHost& host_;
-    std::array<Block, kMaxBlocks> blocks_{};
+    std::array<Block, kMaxBlocks> blocks_;
     size_t count_ = 0;
     bool full_ = false;
 };

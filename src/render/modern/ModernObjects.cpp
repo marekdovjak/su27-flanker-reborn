@@ -175,8 +175,8 @@ void ModernObjects::setModels(const scene::ObjectModels* models, const ModelMesh
 
 struct ModernObjects::CellCache
 {
-    std::array<CellSlot, size_t{kCellSlotsSide} * kCellSlotsSide> slots{};
-    std::array<CellObject, kMaxCachedObjects> pool{};
+    std::array<CellSlot, size_t{kCellSlotsSide} * kCellSlotsSide> slots;
+    std::array<CellObject, kMaxCachedObjects> pool;
     size_t used = 0;
 };
 

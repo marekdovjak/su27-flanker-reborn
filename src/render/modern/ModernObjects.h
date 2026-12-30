@@ -529,15 +529,17 @@ private:
     std::array<float, 3> lightSizes_{}; // the light points' symbols' sides (1 x 1, the middle, the largest)
     float markSize_ = 1.0f;
 
-    std::array<ModelDraw, kMaxDraws> draws_{};
+    // The large arrays without {}: each element has its own defaults; with it MSVC takes gigabytes (build.md
+    // "Traps").
+    std::array<ModelDraw, kMaxDraws> draws_;
     size_t drawCount_ = 0;
-    std::array<MeshFace, kMaxCovers> covers_{};
+    std::array<MeshFace, kMaxCovers> covers_;
     size_t coverCount_ = 0;
-    std::array<MarkDraw, kMaxMarks> marks_{};
+    std::array<MarkDraw, kMaxMarks> marks_;
     size_t markCount_ = 0;
     LampDraw* lamps_ = nullptr; // kMaxLamps of them
     size_t lampCount_ = 0;
-    std::array<ShadeEntry, kMaxEntries> entries_{};
+    std::array<ShadeEntry, kMaxEntries> entries_;
     size_t entryCount_ = 0;
     // Entries resolved in this picture, by the mesh (a slot for several of them), found again by all they come from.
     struct Resolved
@@ -552,9 +554,8 @@ private:
     std::array<Resolved, 64> resolved_{};
     size_t lastEntryFirst_ = 0; // the entries of the draw resolved last (a draw's equal ones share its range)
     size_t lastEntryCount_ = 0;
-    std::array<LevelChoice, kMaxLevelChoices> levels_{};
+    std::array<LevelChoice, kMaxLevelChoices> levels_;
     size_t levelCount_ = 0;
-    // Default-initialised (each vertex its own defaults): MSVC x86 runs out of heap on a value-initialised one.
     std::array<TrailVertex, kMaxTrailVertices> trailVertices_;
     size_t trailVertexCount_ = 0;
 

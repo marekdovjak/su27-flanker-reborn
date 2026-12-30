@@ -402,7 +402,7 @@ private:
 
     const data::Library& library_;
     sim::FlightHost& host_;
-    std::array<Block, kMaxMapBlocks> blocks_{};
+    std::array<Block, kMaxMapBlocks> blocks_;
     size_t count_ = 0;
 };
 

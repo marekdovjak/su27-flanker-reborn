@@ -806,6 +806,14 @@ spaces, 120 columns. Names: types `PascalCase`, functions and variables `camelCa
   script's gesture given by a later picture never comes (`app-window-map`: "Neither the outside view, the map ..."
   after some 110 pictures). Nothing is wrong with the program: run those tests again unlocked (`ctest -C Release -R
   app-window` in the build folder).
+- **A large array of structs written with `{}` costs MSVC gigabytes** (measured 2026-12-30, MSVC of VS 2026):
+  `std::array<T, N> x{};` as a member, `T` a struct with default member initialisers, is written out element by element
+  by the compiler, about 18 KB each: 131,072 of four floats took 2.4 GB, without the `{}` 58 MB. Every file that only
+  includes such a class pays: `World.h` alone cost each of about 80 files over 900 MB, `WindowFlight.cpp` took 11 GB and
+  27 s beside other builds (now 0.4 GB and 2 s), and a build in Visual Studio took the whole PC. So an array of a few
+  hundred structs or more is declared without `{}`: `std::array<T, N> x;`. It holds the same values as long as every
+  member of `T`, and of the structs in it, has its own initialiser; a `T` without them (`DrawEntry`, `ClipCorner`,
+  `ScreenPoint`, `Rasteriser`'s `Edge`) keeps the `{}`. Arrays of plain numbers cost nothing and keep it too.
 - **LNK1235, a corrupt library the linker had just written**, now and then on this machine while other builds run: deleting the library and building again cures it; `tools/check.sh` does that once by itself (`msvc_build`, and the `windows-vs` part).
 - **A Debug build's assert dialog**: MSVC's debug C runtime stops a program on a modal "Debug Assertion Failed!"
   dialog (an index out of range of `std::array`, a bad iterator) that waits for a click, so a test or a tool run by a

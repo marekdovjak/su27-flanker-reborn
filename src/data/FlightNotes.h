@@ -76,9 +76,9 @@ struct FlightNotes
     // Each in the order it happened; what found no room is missing.
     std::array<Moment, kMaxMoments> moments{};
     size_t momentCount = 0;
-    std::array<Aim, kMaxAims> aims{};
+    std::array<Aim, kMaxAims> aims;
     size_t aimCount = 0;
-    std::array<GroundHit, kMaxGroundHits> groundHits{}; // the nth of the nth such event
+    std::array<GroundHit, kMaxGroundHits> groundHits; // the nth of the nth such event
     size_t groundHitCount = 0;
     std::array<Mark, kMaxMarks> marks{};
     size_t markCount = 0;

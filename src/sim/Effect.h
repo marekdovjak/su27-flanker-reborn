@@ -91,7 +91,7 @@ struct EffectStore
     // A new flight: every slot free.
     void reset();
 
-    std::array<Effect, kMaxEffects> effects{};
+    std::array<Effect, kMaxEffects> effects;
     std::array<bool, kMaxEffects> made{};
 };
 

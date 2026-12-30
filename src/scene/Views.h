@@ -259,7 +259,7 @@ struct MapPicture
     static constexpr size_t kMaxMarks = 1024;
 
     bool redrawn = false;
-    std::array<MapMark, kMaxMarks> marks{};
+    std::array<MapMark, kMaxMarks> marks;
     size_t markCount = 0;
     size_t marksLeftOut = 0;
 };

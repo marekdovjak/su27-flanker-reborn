@@ -295,7 +295,7 @@ public:
 private:
     OverlayItem* add(OverlayKind kind);
 
-    std::array<OverlayItem, kMaxItems> items_{};
+    std::array<OverlayItem, kMaxItems> items_;
     size_t count_ = 0;
     size_t dropped_ = 0;
     OverlayState state_{};

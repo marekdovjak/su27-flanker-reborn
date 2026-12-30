@@ -200,7 +200,7 @@ struct FrameSnapshot
     int16_t fade = 0;
     data::FramePalette palette{};
 
-    std::array<DrawnObject, kMaxObjects> objects{};
+    std::array<DrawnObject, kMaxObjects> objects;
     size_t objectCount = 0;
     size_t objectsLeftOut = 0;
 
@@ -225,9 +225,9 @@ struct FrameSnapshot
     static constexpr size_t kMaxCells = 512;
     static constexpr size_t kMaxCellEntries = 4096;
     static constexpr size_t kMaxUnitWords = 8192;
-    std::array<DrawnCell, kMaxCells> cells{};
+    std::array<DrawnCell, kMaxCells> cells;
     size_t cellCount = 0;
-    std::array<DrawnCellEntry, kMaxCellEntries> cellEntries{};
+    std::array<DrawnCellEntry, kMaxCellEntries> cellEntries;
     size_t cellEntryCount = 0;
     std::array<int16_t, kMaxUnitWords> unitWords{};
     size_t unitWordCount = 0;

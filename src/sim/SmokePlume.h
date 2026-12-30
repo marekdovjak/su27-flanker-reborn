@@ -57,7 +57,7 @@ struct PlumeStore
         made = {};
     }
 
-    std::array<SmokePlume, kMaxPlumes> plumes{};
+    std::array<SmokePlume, kMaxPlumes> plumes;
     std::array<bool, kMaxPlumes> made{};
 };
 

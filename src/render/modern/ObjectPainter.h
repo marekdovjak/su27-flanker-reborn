@@ -143,7 +143,7 @@ private:
     gl::GLint gatheredProjection_ = -1;
     gl::StreamBuffer gatheredVertices_;
     gl::StreamBuffer gatheredIndices_;
-    std::array<Buffers, kMaxBuffers> buffers_{};
+    std::array<Buffers, kMaxBuffers> buffers_;
     size_t bufferCount_ = 0;
     std::array<float, 4 * 2048> markVertices_{};
     size_t drawn_ = 0;

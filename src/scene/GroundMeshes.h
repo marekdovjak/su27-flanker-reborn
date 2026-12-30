@@ -269,7 +269,7 @@ private:
         uint32_t uses = 0;
     };
     static constexpr size_t kMaxMeshEdges = 8192;
-    std::array<MeshEdge, kMaxMeshEdges> edges_{};
+    std::array<MeshEdge, kMaxMeshEdges> edges_;
     void addSkirts(const data::TerrainMesh& mesh, const MeshShading& shading, float offsetZ, float offsetX,
                    float centreX, float centreY, float centreZ);
     // The faces of the sub-block being added, for its rivals.
@@ -297,15 +297,15 @@ private:
     void addFace(uint32_t firstVertex, size_t corners, size_t triangles, const ContestedFace& sorted);
     bool rivalFaces(const Face& a, const Face& b) const;
     std::array<const GroundVertex*, 3> meshCorners(uint32_t triangle) const;
-    std::array<Face, kMaxSubBlockFaces> faces_{};
+    std::array<Face, kMaxSubBlockFaces> faces_;
     size_t faceCount_ = 0;
     std::array<FaceSet, kMaxSubBlockSets> sets_{};
     size_t setCount_ = 0;
     std::array<uint16_t, kMaxSubBlockFaces> reaching_{}; // findRivals'
-    std::array<ContestedFace, kMaxContested> contested_{};
+    std::array<ContestedFace, kMaxContested> contested_;
     size_t contestedCount_ = 0;
     size_t contestedIndices_ = 0;
-    std::array<FaceRivals, kMaxRivals> rivals_{};
+    std::array<FaceRivals, kMaxRivals> rivals_;
     size_t rivalCount_ = 0;
     std::array<bool, kChunkIndices / 3> triangleContested_{}; // the meshes' triangles, while the chunk is made
 };

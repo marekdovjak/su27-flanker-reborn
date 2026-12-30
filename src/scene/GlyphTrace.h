@@ -127,15 +127,15 @@ private:
     std::array<int16_t, kPixels> part_{};   // per pixel: 0 not set, -1 not numbered yet, else its part's number
     std::array<uint8_t, kPixels> used_{};   // per pixel: the directions already followed, 1 << direction
     std::array<uint8_t, kCorners> starts_{}; // per pixel corner: the outline's sides that start there
-    std::array<uint32_t, kPixels> todo_{};  // the flood's stack (x | y << 16)
-    std::array<Edge, kMaxEdges> edges_{};
+    std::array<uint32_t, kPixels> todo_{};   // the flood's stack (x | y << 16)
+    std::array<Edge, kMaxEdges> edges_;
     size_t edgeCount_ = 0;
-    std::array<Side, kMaxSides> sides_{};
-    std::array<Point, 2 * kMaxSides> points_{};
+    std::array<Side, kMaxSides> sides_;
+    std::array<Point, 2 * kMaxSides> points_;
     std::array<float, kMaxEdges> ys_{};
-    std::array<Crossing, kMaxEdges> crossings_{};
-    std::array<Point, kMaxLine> line_{};
-    std::array<Point, kMaxLine> straight_{};
+    std::array<Crossing, kMaxEdges> crossings_;
+    std::array<Point, kMaxLine> line_;
+    std::array<Point, kMaxLine> straight_;
     std::array<int32_t, kMaxLine> corners_{};
     std::array<float, kMaxTriangles * 6> out_{};
     size_t count_ = 0;

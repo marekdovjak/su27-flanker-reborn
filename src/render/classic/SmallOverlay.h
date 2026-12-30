@@ -109,7 +109,7 @@ private:
     scene::CockpitPictures pictures_;
     std::span<uint8_t> stamp_;
     std::array<std::span<uint8_t>, kFonts> fonts_{}; // by OverlayFont - 1
-    std::array<SymbolEntry, kSymbols> symbols_{};
+    std::array<SymbolEntry, kSymbols> symbols_;
     std::span<int16_t> work_;
     std::span<uint8_t> scratch_; // a small picture before its size is known
     std::span<uint8_t> symbolBytes_;

@@ -216,7 +216,7 @@ struct ModelMeshes::Scratch
 {
     std::array<Piece, kMaxPieces> pieces{};
     std::array<uint16_t, kScratchIndices> indices{};
-    std::array<FaceSpan, 8192> faces{};
+    std::array<FaceSpan, 8192> faces;
     std::array<std::array<uint32_t, kMeshLists>, 8193> faceStarts{};
     std::array<uint32_t, 8192> faceSides{};
 };

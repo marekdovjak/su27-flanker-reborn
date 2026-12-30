@@ -145,11 +145,11 @@ struct HitStore
     // A new flight: nothing kept, every slot free.
     void reset();
 
-    std::array<MapHit, kMaxMapHits> mapHits{};
+    std::array<MapHit, kMaxMapHits> mapHits;
     size_t mapHitCount = 0;
-    std::array<Crater, kMaxCraters> craters{};
+    std::array<Crater, kMaxCraters> craters;
     size_t craterCount = 0;
-    std::array<DestructionEvent, kMaxDestructions> destructions{};
+    std::array<DestructionEvent, kMaxDestructions> destructions;
     std::array<AircraftDestructionEvent, kMaxAircraftDestructions> aircraftDestructions{};
     PlumeStore plumes;
     SeatStore seats;

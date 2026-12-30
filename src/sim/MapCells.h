@@ -142,9 +142,10 @@ private:
     MapFiles* files_ = nullptr;
     const data::ObjectKindTable* kinds_ = nullptr;
     int32_t objectDetail_ = 3;
-    std::array<SubBlock, kMaxSubBlocks> subBlocks_{};
+    // Both without {}: MSVC takes a gigabyte with it for every file that includes this (build.md "Traps").
+    std::array<SubBlock, kMaxSubBlocks> subBlocks_;
     size_t subBlockCount_ = 0;
-    std::array<CellEntry, kMaxEntries> entries_{};
+    std::array<CellEntry, kMaxEntries> entries_;
     uint32_t used_ = 0;
     uint32_t lost_ = 0;
 };

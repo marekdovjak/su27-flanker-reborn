@@ -281,7 +281,7 @@ private:
     bool joinStep(std::span<Piece> pieces, float distance, MeshScratch& scratch, const MeshCounts& first,
                   MeshCounts& counts, MeshLevel& step) const;
 
-    std::array<ModelMesh, kMaxMeshes> meshes_{};
+    std::array<ModelMesh, kMaxMeshes> meshes_;
     size_t meshCount_ = 0;
     // A kind's mesh, -1 (none), or as needed: not asked for yet, then waiting (each kind once).
     static constexpr int32_t kNotBuilt = -2;
@@ -290,15 +290,15 @@ private:
     mutable std::array<uint16_t, 512> waiting_{};
     mutable size_t waitingCount_ = 0;
     const scene::ObjectModels* asNeeded_ = nullptr;
-    std::array<MeshLevel, kMaxLevels> levels_{};
+    std::array<MeshLevel, kMaxLevels> levels_;
     size_t levelCount_ = 0;
-    std::array<ColourEntry, kMaxEntryTable> entries_{};
+    std::array<ColourEntry, kMaxEntryTable> entries_;
     size_t entryCount_ = 0;
-    std::array<MeshPart, kMaxParts> parts_{};
+    std::array<MeshPart, kMaxParts> parts_;
     size_t partCount_ = 0;
-    std::array<MeshFace, kMaxFaces> faces_{};
+    std::array<MeshFace, kMaxFaces> faces_;
     size_t faceCount_ = 0;
-    std::array<MeshLamp, kMaxLamps> lamps_{};
+    std::array<MeshLamp, kMaxLamps> lamps_;
     size_t lampCount_ = 0;
 
     // The scratch of one mesh (its vertices, its lists' indices) and of its faces while it is built: blocks of their

@@ -63,7 +63,7 @@ private:
     int32_t changedFirst_ = 0;
     int32_t changedLast_ = 0;
     size_t used_ = 0;
-    std::array<Entry, kRoom> entries_{};
+    std::array<Entry, kRoom> entries_;
 };
 
 } // namespace reborn::ui

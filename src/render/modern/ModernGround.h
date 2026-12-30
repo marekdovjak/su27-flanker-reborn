@@ -326,7 +326,7 @@ private:
     uint64_t (*timer_)() = nullptr;
     uint32_t chunksMade_ = 0;
 
-    std::array<Chunk, kChunks> chunks_{};
+    std::array<Chunk, kChunks> chunks_;
     Chunk* building_ = nullptr; // the chunk being made, its next step
     int32_t buildStep_ = 0;
     Scratch* scratch_ = nullptr;
@@ -353,12 +353,12 @@ private:
     std::array<Chunk*, (2 * kMaxRings + 1) * (2 * kMaxRings + 1)> drawn_{};
     size_t drawnCount_ = 0;
     std::array<bool, (2 * kMaxRings + 1) * (2 * kMaxRings + 1)> shownAny_{};
-    std::array<scene::GroundVertex, 4 * kMaxDots> dots_{};
+    std::array<scene::GroundVertex, 4 * kMaxDots> dots_;
     size_t dotVertices_ = 0;
     uint8_t dotColour_ = 0;
     scene::GroundSquares squares_{};
     std::array<Chunk*, scene::GroundSquares::kMaxSquares> squareChunks_{};
-    std::array<scene::GroundVertex, 4 * scene::GroundSquares::kMaxSquares> sea_{};
+    std::array<scene::GroundVertex, 4 * scene::GroundSquares::kMaxSquares> sea_;
     size_t seaVertices_ = 0;
     core::fixed::Vector3i seaEye_{};
     data::Rgb haze_{}; // the smooth look's haze colour (the ground's at the horizon)

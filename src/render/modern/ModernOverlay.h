@@ -342,7 +342,7 @@ private:
     gl::GLuint atlasFramebuffer_ = 0;
     int32_t atlasSide_ = 0;
     uint32_t atlasStarts_ = 0; // how many times it was emptied
-    std::array<Cell, kMaxCells> cells_{};
+    std::array<Cell, kMaxCells> cells_;
     size_t cellCount_ = 0;
     static constexpr int32_t kMaxColumns = 2048 / 4;
     std::array<int32_t, kMaxColumns> filled_{}; // to which row each column of blocks is taken
@@ -352,7 +352,7 @@ private:
 
     std::array<Kept, kMaxKept> kept_{};
     const uint8_t* uploaded_ = nullptr; // where the picture just uploaded is drawn, until it is rendered
-    std::array<PictureTile, kMaxTiles> tiles_{};
+    std::array<PictureTile, kMaxTiles> tiles_;
     std::array<const Kept*, kMaxKept + 1> covers_{}; // of this picture's, those that hide something
     size_t coverCount_ = 0;
     // The map's or the clock's picture: given, and kept at the target's size.
