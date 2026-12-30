@@ -67,8 +67,9 @@ struct Options
     // --side-marks flags|colours: the sides' markings (scene.md "The sides' markings"); empty: the settings' in the
     // window, flags without it.
     std::string sideMarks;
-    bool plainSideNames = false;    // --side-names plain: friend and enemy on the pages, no country's name
-    std::string clockFrom;          // --clock-from <trace>: each step's frame at the time that trace's time.ms gives
+    bool watchIncoming = false;  // --watch-incoming: F5 and F7 follow a missile that flies at the player, for a video
+    bool plainSideNames = false; // --side-names plain: friend and enemy on the pages, no country's name
+    std::string clockFrom;       // --clock-from <trace>: each step's frame at the time that trace's time.ms gives
     int64_t irregularPictures = -1; // --irregular-pictures <seed>: pictures that move no step put between, by chance
     std::string pictures;           // --pictures <folder>: the world's pictures written there as frames; empty: none
     std::string pictureSteps; // --picture-steps <manifest>: the steps whose pictures are written (a frames' manifest)

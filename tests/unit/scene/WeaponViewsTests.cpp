@@ -5,6 +5,7 @@
 // to build. The recorded flights show the same views (verification.md "The pictures' ratchet").
 #include "data/TrackSteps.h"
 #include "scene/Views.h"
+#include "sim/GuidedBody.h"
 #include "sim/Keys.h"
 #include "sim/World.h"
 
@@ -154,6 +155,37 @@ TEST_CASE("weapon views: F5 and F7 take the body the watched aircraft releases a
         f.picture(2);
         CHECK(state.object.get() == &f.world().player);
         CHECK(state.distance == before);
+    }
+}
+
+TEST_CASE("weapon views: a missile at the player is followed for a video alone")
+{
+    for (const bool asked : {false, true})
+    {
+        CAPTURE(asked);
+        Flight f;
+        f.world().watchIncoming = asked;
+        f.world().playerSide = 1;
+        sim::GuidedBody incoming;
+        incoming.kind = kBodyKind;
+        incoming.side = 2;
+        f.place(incoming, sim::kObjectAlive | sim::kObjectSteps | sim::kObjectMoving, {60000, kHeight, 0});
+        f.key(sim::kKeyF5);
+        f.picture();
+        CHECK(f.views.outsidePlus.object.get() == &f.world().player); // it flies at nobody
+
+        incoming.target.set(&f.world().player);
+        incoming.side = 1;
+        f.picture();
+        CHECK(f.views.outsidePlus.object.get() == &f.world().player); // of the player's own side
+        incoming.side = 2;
+        f.picture();
+        const sim::SimObject* const watched = f.views.outsidePlus.object.get();
+        CHECK(watched == (asked ? static_cast<const sim::SimObject*>(&incoming) : &f.world().player));
+        incoming.target.set(nullptr);
+        f.views.outsidePlus.object.set(nullptr);
+        f.views.weaponsOf.set(nullptr);
+        f.world().objects.remove(incoming);
     }
 }
 

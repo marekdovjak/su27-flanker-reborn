@@ -96,6 +96,7 @@ struct FlightSetup
     JoystickReading windowJoystickStart;   // its readings when the flight starts
     MirrorsUse mirrors = MirrorsUse::Game; // the rear-view mirrors (World::mirrors)
     bool sideColours = false;              // the sides' markings in colours (World::sideColours)
+    bool watchIncoming = false;            // World::watchIncoming
     std::string_view clockPath;            // --clock-from's file, for messages
     std::span<const uint8_t> clock; // its bytes: each step's frame at its time.ms; empty: a picture after each step
     int64_t irregularPictures = -1; // --irregular-pictures: the seed of the pictures put between; -1: none

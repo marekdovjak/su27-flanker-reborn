@@ -296,6 +296,9 @@ the frames recorded in them (`PINPOINT` step 1,040 in F5; `GATTACK1` step 1,040 
   the aircraft that released it when that is alive, at the distance before; else the next object.
 - Left for another view, both forget the weapon and its aircraft.
 
+**For a video alone** (`--watch-incoming`, `World::watchIncoming`; not the original's): F5 and F7 while they look at the
+player take a missile of another side whose target the player is, and go back as above at its end.
+
 F2 never follows one. The mouse's and touch's look ("The outside view by the mouse and touch") turns Outside+ too (and
 F4 and F8, the same camera), not the chase views and not the tower.
 

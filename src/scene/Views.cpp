@@ -985,6 +985,19 @@ void Views::objectNext(sim::World& world, ViewKind view)
 void Views::objectFollowWeapon(sim::World& world, ViewKind view)
 {
     OutsideViewState& state = *objectView(view);
+    if (world.watchIncoming && state.followsWeapons() && state.object.get() == &world.player)
+    {
+        for (sim::SimObject* object = world.objects.first(); object != nullptr; object = object->next())
+        {
+            const sim::Weapon* const flying = alive(object) ? object->weapon() : nullptr;
+            const sim::GuidedBody* const guided = flying != nullptr ? flying->guidedBody() : nullptr;
+            if (guided != nullptr && guided->target.get() == &world.player && object->side != world.playerSide)
+            {
+                weaponReleasedNow.set(object);
+                break;
+            }
+        }
+    }
     sim::SimObject* const weapon = weaponReleasedNow.get();
     if (!state.followsWeapons() || weapon == nullptr)
     {

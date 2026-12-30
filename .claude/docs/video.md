@@ -69,6 +69,8 @@ moments was at most 7 ms). So the video's words are "at every refresh", not "nev
   between them: a stop at each. `--outside-ease 300` makes one motion of them. The modern camera is then about 0.6 s
   behind the classic one, so in a shot with both pictures the classic flight gets its scripted taps 0.6 s later.
 - `--side-marks colours`: blue and red in place of the countries' flags (`scene.md` "The sides' markings").
+- `--watch-incoming` with F5 or F7: a missile fired at the player followed on its way (`app.md`). From outside it is not
+  seen: its motor has burnt out long before, so it leaves no smoke, and a 5 m body is a pixel or two at a kilometre.
 - `--side-names plain`: friend and enemy on the pages in place of the countries' names (`app.md`); the game's own titles
   of missions and recordings that name a place stay off the picture by the script's choice of what it scrolls to.
 - Modern draws the same flight in a wider window, so a line moved across the two compares the same place only where

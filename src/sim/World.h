@@ -369,6 +369,8 @@ public:
     bool mirrors = false;
     // The picture's: the sides' markings in one colour each in place of the flags (FlightSetup::sideColours).
     bool sideColours = false;
+    // The views': F5 and F7 follow a missile of another side that flies at the player (a video's; not the original's).
+    bool watchIncoming = false;
     // The contacts that screen shows: the radar's search step writes them, as the original's, and the picture that
     // draws them takes them again when their clock has run out (scene.md "The radar screen").
     RadarScreenContacts radarScreenContacts;
