@@ -480,6 +480,35 @@ bool hillReliefSettingOf(std::string_view name, HillReliefSetting& relief)
     return false;
 }
 
+std::string_view seaSettingName(SeaSetting sea)
+{
+    switch (sea)
+    {
+    case SeaSetting::Off:
+        return "off";
+    case SeaSetting::Soft:
+        return "soft";
+    case SeaSetting::Waves:
+        return "waves";
+    case SeaSetting::Strong:
+        return "strong";
+    }
+    return "off";
+}
+
+bool seaSettingOf(std::string_view name, SeaSetting& sea)
+{
+    for (const SeaSetting value : {SeaSetting::Off, SeaSetting::Soft, SeaSetting::Waves, SeaSetting::Strong})
+    {
+        if (sameWord(name, seaSettingName(value)))
+        {
+            sea = value;
+            return true;
+        }
+    }
+    return false;
+}
+
 bool joystickSettingOf(std::string_view name, JoystickSetting& joystick)
 {
     for (const JoystickSetting value : {JoystickSetting::Off, JoystickSetting::Game, JoystickSetting::On})
@@ -649,6 +678,13 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
             if (!hillReliefSettingOf(value, settings.hillRelief))
             {
                 problem(lineNumber, "hill-relief takes off, smooth, fine or strong");
+            }
+        }
+        else if (sameWord(name, "sea"))
+        {
+            if (!seaSettingOf(value, settings.sea))
+            {
+                problem(lineNumber, "sea takes off, soft, waves or strong");
             }
         }
         else if (sameWord(name, "render-scale"))
@@ -1055,7 +1091,7 @@ struct SettingLine
     std::string_view comment;
 };
 
-constexpr std::array<SettingLine, 42> kSettingLines = {{
+constexpr std::array<SettingLine, 43> kSettingLines = {{
     {"renderer", "# The picture at the start: modern, classic (classic flat, the original's software picture) or\n"
                  "# classic-smooth (the original's OpenGL picture). F12 cycles them.\n"},
     {"fullscreen", "\n# Borderless fullscreen at the start: on or off (Alt+Enter switches it).\n"},
@@ -1081,6 +1117,8 @@ constexpr std::array<SettingLine, 42> kSettingLines = {{
     {"hill-relief", "\n# The light on the modern picture's hills in the smooth look: off (each piece of the map by "
                     "itself, with edges\n# between them), smooth (over their borders), fine (gullies and ridges on the "
                     "slopes too) or strong (deeper ones).\n"},
+    {"sea", "\n# The modern picture's sea in the smooth look: off (one colour, as the original's), soft (the sky in it "
+            "and the\n# sun's glint), waves (small waves too) or strong (patches of wind and a little foam too).\n"},
     {"render-scale", "\n# The modern picture's world drawn at so many percent of the window's width and height, 25 to "
                      "100 (less:\n# faster on a weak graphics card, less sharp; the cockpit and the HUD stay "
                      "sharp).\n"},
@@ -1171,6 +1209,10 @@ void addValue(Text& text, const ProgramSettings& settings, std::string_view name
     else if (name == "hill-relief")
     {
         text.add(hillReliefSettingName(settings.hillRelief));
+    }
+    else if (name == "sea")
+    {
+        text.add(seaSettingName(settings.sea));
     }
     else if (name == "render-scale")
     {

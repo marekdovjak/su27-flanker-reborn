@@ -191,7 +191,7 @@ that cannot be written says why.
 | Page | What |
 |---|---|
 | Picture | `renderer`; `fullscreen`; the level of the graphics; `field-of-view` (its slider in degrees, at 47 the setting's `original`) |
-| Graphics | `ground-distance` (1, 4, 16, 64); `object-distance` and `detail` (1, 2, 4, 8, 16); `hill-relief` (off, smooth, fine, strong); `antialiasing`; `render-scale` (its slider from 25 to 100 %); `night-lights`; `detail-fade`; `frame-limit` (its slider from 30 to 240 pictures a second, its right end no limit) |
+| Graphics | `ground-distance` (1, 4, 16, 64); `object-distance` and `detail` (1, 2, 4, 8, 16); `hill-relief` (off, smooth, fine, strong); `sea` (off, soft, waves, strong); `antialiasing`; `render-scale` (its slider from 25 to 100 %); `night-lights`; `detail-fade`; `frame-limit` (its slider from 30 to 240 pictures a second, its right end no limit) |
 | Sound | `sound`; `sound-volume` in steps of 5 % |
 | Controls | `touch`; `gamepad`; `joystick` and `joystick-invert`, an axis each; `outside-mouse` |
 | Game | the game's folder; `callsign`; `record`; `sharing` (at once, not from the next flight); `editor-map` |
@@ -210,8 +210,9 @@ that cannot be written says why.
   smooth edges cost the graphics card, the ground's reach and the models' detail (with a short reach) nearly nothing.
   So low has the original's reach of the objects and gives up nothing that would not make it faster. Each row of the
   page says in a few words what more of it costs.
-- **On a phone** the rows of Graphics stand in two columns of four, each control under its name, the two switches
-  side by side in the last place, so that nothing is scrolled (elsewhere the two switches share a row); the button of the defaults lies in the row of the page's name on every page.
+- **On a phone** the rows of Graphics stand in two columns of five, each control under its name with a short note beside
+  the name, the two switches side by side in the last two places, so that nothing is scrolled (elsewhere the two switches share a row,
+  and a low window has the rows closer together); the button of the defaults lies in the row of the page's name on every page.
 - **What a device has not is not shown**: the full screen, the joystick and the game's folder on the iPad, the iPhone
   and Android, the touch controls on a computer, `editor-map` on a phone. A device with classic flat alone, no sound,
   no controls to choose or no network says so in `SettingsFacts` (`modern`, `sound`, `controls`, `network`): the pages
@@ -230,8 +231,10 @@ that cannot be written says why.
 
 The page GRAPHICS opens over a flight's picture too, at the window's left side, half seen through, with the world
 beside it, so that each change is seen as it is made. The rows are the menu's own (`SettingsPages::graphics`, built by
-`buildOverFlight`): a row that comes to the page is there in a flight by itself. They stand in one column in a box that
-scrolls where the window is too low for all of them; the page's button of the defaults and CLOSE stay in their place.
+`buildOverFlight`): a row that comes to the page is there in a flight by itself. They stand in one column, the two
+switches side by side: all of them are seen at once in a window of 1280 x 720, and by fingers of 1280 x 800 points. In a
+lower one (a phone's shows about half of them) their box scrolls; the page's button of the defaults and CLOSE stay in
+their place.
 
 - **Opened** by U on a keyboard and by GRAPHICS in the touch controls' menu (`touch.md`), in a track played too. **U**
   because neither the game nor this program has it, it lies at the same place on a Slovak and a German keyboard (Y does
@@ -246,7 +249,9 @@ scrolls where the window is too low for all of them; the page's button of the de
 - **A change holds from the next picture on** and is written into `reborn.ini` as from the menu, a slider's when it is
   let go. An option of the command line above the file's stays until its row is changed. **The smooth edges** too,
   though a window's samples are settled when it opens: the world is then drawn with its own (`render-modern.md` "The world's own
-  samples"); where the driver cannot, the row says "from the next flight on".
+  samples"); where the driver cannot, the row says "from the next flight on". **The sea** too; of it only the far sea,
+  turned on from off, comes a few seconds later (`render-modern.md` "The sea"). A look the driver refuses is off, the log
+  says why, the flight goes on.
 - **Over a classic picture** (F12) the page says that the settings are the modern picture's and has a button that shows it.
 
 ## The window
@@ -352,8 +357,9 @@ other lines of `reborn.ini` the same byte for byte, the next flight in the pictu
 `app-window-received-refused`: files the system gives (`sharing.md` "Tests").
 
 `settings pages: ...` in `reborn_unit_tests`: each control of the settings, the page over a flight too (every row by the
-keys alone at five sizes, what closes it, a classic picture). `app-window-graphics-keys`, `app-window-graphics-touch`: the page opened
-twice in a flight and used by a script: the picture behind it another at once and the same again, `reborn.ini`, the trace and the
-track the same as without it. `mission list: ...` there too, `missions'
+keys alone at five sizes, all of them at once without one over another at four and scrolled on a phone, what closes it, a
+classic picture). `app-window-graphics-keys`, `app-window-graphics-touch`: the page opened twice in a flight and used by a
+script: the picture behind it another at once and the same again, `reborn.ini`, the trace and the track the same as without
+it. `app-window-graphics-sea`: the same by the sea's four looks, over a coast. `mission list: ...` there too, `missions'
 folders: ...` in `reborn_gl_tests`. With `REBORN_GAME_DIR` the
 second also reads the game's own folder and prints how long the finding, the reading and one showing take.

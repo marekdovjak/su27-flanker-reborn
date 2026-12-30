@@ -6,6 +6,7 @@
 #include "render/modern/LampGlow.h"
 #include "scene/FrameSnapshot.h"
 #include "scene/PictureLooks.h"
+#include "scene/PoseSmoothing.h"
 
 #include <new>
 
@@ -56,6 +57,11 @@ constexpr const char* kAttributes[] = {"place", "normalStyle", "colours", "centr
 //   made         how much of the region shows
 //   horizon      the elevation at the target's pixel (from its top left), the horizon's level
 //   target       its height, the haze's start and end (km)
+// The sea's look (REBORN_SEA; SeaLook.h's SeaNumbers):
+//   waterColours the colours of the styles that are water (frame indices)
+//   skyLow, skyHigh, seaHaze, glint, waveEye, windEye   its numbers of the picture
+//   waves, mask  its textures: the waves' tile, the map's sea
+//   maskEye      the eye's place in the mask, the mask's share a km, the eye's height (km)
 
 // The flat look, all of it: the two colours chosen per pixel by the 4 x 4 pattern in the target's pixels.
 constexpr const char* kFlatVertex =
@@ -192,6 +198,10 @@ constexpr const char* kLevelVertex =
     "varying vec2 first;\n"
     "varying vec2 second;\n"
     "varying float share;\n"
+    "#ifdef REBORN_SEA\n"
+    "uniform vec4 waterColours;\n"
+    "varying float water;\n"
+    "#endif\n"
     "#ifdef REBORN_POINTS\n"
     "attribute vec4 corner;\n"
     "uniform vec3 pixel;\n"
@@ -224,6 +234,10 @@ constexpr const char* kLevelVertex =
     "    first = vec2((floor(colours.y + 0.5) + 0.5) / 256.0, 0.5);\n"
     "    second = vec2((floor(colours.z + 0.5) + 0.5) / 256.0, 0.5);\n"
     "    share = patternShare[int(colours.w + 0.5)];\n"
+    "#ifdef REBORN_SEA\n"
+    "    vec4 apart = abs(waterColours - colours.y);\n"
+    "    water = place.w < 0.5 && min(min(apart.x, apart.y), min(apart.z, apart.w)) < 0.5 ? 1.0 : 0.0;\n"
+    "#endif\n"
     "    gl_Position = matrix * vec4(rel, 1.0);\n"
     "#ifdef REBORN_LAMPS\n"
     "    lamp = vec3(0.0);\n"
@@ -258,9 +272,83 @@ constexpr const char* kLevelVertex =
     "        gl_Position = vec4(0.0, 0.0, 2.0, 1.0);\n"
     "    }\n"
     "}\n";
-#define REBORN_GROUND_HAZE                                                                                             \
+#define REBORN_GROUND_HAZE(beyond)                                                                                     \
     "    float t = clamp((length(relative) - target.y) / (target.z - target.y), 0.0, 1.0);\n"                          \
-    "    fragmentColour = vec4(mix(c, hazeColour, t * t * (3.0 - 2.0 * t)), 1.0);\n"
+    "    fragmentColour = vec4(mix(c, " beyond ", t * t * (3.0 - 2.0 * t)), 1.0);\n"
+// The sea's look (render-modern.md "The sea"): the water's own colour and the sky in it, how much of each by the angle
+// it is looked at from and by how rough it is; the sun's glint, the share of the small faces of the water that turn it
+// to the eye. REBORN_SEA 1: rough everywhere alike; 2: waves of two sizes, whose slopes too small to show make it
+// rougher; 3: patches of wind, and foam where the waves are steepest.
+#define REBORN_SEA_LOOK                                                                                                \
+    "#ifdef REBORN_SEA\n"                                                                                              \
+    "varying float water;\n"                                                                                           \
+    "uniform vec3 sun;\n"                                                                                              \
+    "uniform vec3 skyLow;\n"                                                                                           \
+    "uniform vec3 skyHigh;\n"                                                                                          \
+    "uniform vec3 seaHaze;\n"                                                                                          \
+    "uniform vec4 glint;\n"                                                                                            \
+    "#if REBORN_SEA > 1\n"                                                                                             \
+    "uniform sampler2D waves;\n"                                                                                       \
+    "uniform vec4 waveEye;\n"                                                                                          \
+    "uniform vec4 windEye;\n"                                                                                          \
+    "#endif\n"                                                                                                         \
+    "vec3 seaSeen(vec3 own)\n"                                                                                         \
+    "{\n"                                                                                                              \
+    "    vec3 v = relative / -length(relative);\n"                                                                     \
+    "    vec2 slope = vec2(0.0);\n"                                                                                    \
+    "#if REBORN_SEA == 1\n"                                                                                            \
+    "    float rough = 0.036;\n"                                                                                       \
+    "#else\n"                                                                                                          \
+    "    vec2 p = relative.xz;\n"                                                                                      \
+    "    vec4 a = texture2D(waves, vec2(dot(p, vec2(4.55, 2.65)), dot(p, vec2(-2.65, 4.55))) + waveEye.xy);\n"         \
+    "    vec4 b = texture2D(waves, vec2(dot(p, vec2(1.13, -0.37)), dot(p, vec2(0.37, 1.13))) + waveEye.zw);\n"         \
+    "    vec2 ga = a.xy * 2.0 - 1.0;\n"                                                                                \
+    "    vec2 gb = b.xy * 2.0 - 1.0;\n"                                                                                \
+    "    vec2 lost = vec2(max(a.z * 0.5 - dot(ga, ga), 0.0), max(b.z * 0.5 - dot(gb, gb), 0.0));\n"                    \
+    "    vec2 much = vec2(0.38, 0.33);\n"                                                                              \
+    "    float rough = 0.012;\n"                                                                                       \
+    "#if REBORN_SEA > 2\n"                                                                                             \
+    "    float gusts = 0.55 * texture2D(waves, vec2(dot(p, vec2(0.071, 0.043)), dot(p, vec2(-0.043, 0.071)))\n"        \
+    "        + windEye.xy).a + 0.45 * texture2D(waves, vec2(dot(p, vec2(0.019, -0.031)), dot(p, vec2(0.031, "          \
+    "0.019)))\n"                                                                                                       \
+    "        + windEye.zw).a;\n"                                                                                       \
+    "    float wind = mix(0.55 + smoothstep(0.3, 0.75, gusts), 1.0, smoothstep(12.0, 55.0, length(p)) * 0.8);\n"       \
+    "    much *= wind;\n"                                                                                              \
+    "    rough *= 0.4 + 0.6 * wind;\n"                                                                                 \
+    "#endif\n"                                                                                                         \
+    "    slope = vec2(dot(ga, vec2(4.55, -2.65)), dot(ga, vec2(2.65, 4.55))) * (much.x / 5.265)\n"                     \
+    "        + vec2(dot(gb, vec2(1.13, 0.37)), dot(gb, vec2(-0.37, 1.13))) * (much.y / 1.189);\n"                      \
+    "    rough += dot(lost, much * much);\n"                                                                           \
+    "#endif\n"                                                                                                         \
+    "    vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));\n"                                                         \
+    "    float facing = max(dot(n, v), 0.0);\n"                                                                        \
+    "    float sigma = sqrt(rough);\n"                                                                                 \
+    "    float mirror = 0.02 + 0.98 * pow(1.0 - facing, 5.0 * exp(-2.69 * sigma))\n"                                   \
+    "        / (1.0 + 22.7 * sigma * sqrt(sigma));\n"                                                                  \
+    "    float up = clamp(2.0 * facing * n.y - v.y, 0.0, 1.0);\n"                                                      \
+    "    vec3 c = mix(own, mix(skyLow, skyHigh, clamp((up + sigma) * 1.6 - 0.1, 0.0, 1.0)), mirror);\n"                \
+    "#if REBORN_SEA > 2\n"                                                                                             \
+    "    float foam = smoothstep(0.34, 0.56, ga.x + 0.5 * gb.x + 0.30 * (wind - 1.25)) * smoothstep(0.42, 0.62, "      \
+    "b.w);\n"                                                                                                          \
+    "    c = mix(c, own * 0.2 + skyLow * 0.82, foam * 0.8);\n"                                                         \
+    "#endif\n"                                                                                                         \
+    "    vec3 h = normalize(v + sun);\n"                                                                               \
+    "    vec2 off = -h.xz / h.y - slope;\n"                                                                            \
+    "    float turned = 0.02 + 0.98 * pow(1.0 - max(dot(h, v), 0.0), 5.0);\n"                                          \
+    "    float shine = turned * exp(-dot(off, off) / rough)\n"                                                         \
+    "        / (12.57 * rough * max(v.y, 0.08) * h.y * h.y * h.y * h.y);\n"                                            \
+    "    return mix(c, glint.rgb, glint.w * (1.0 - exp(-shine * glint.w)));\n"                                         \
+    "}\n"                                                                                                              \
+    "#endif\n"
+// Its haze: the water goes to a colour of its own.
+#define REBORN_LEVEL_HAZE                                                                                              \
+    "#ifdef REBORN_SEA\n"                                                                                              \
+    "    vec3 beyond = hazeColour;\n"                                                                                  \
+    "    if (water > 0.5)\n"                                                                                           \
+    "    {\n"                                                                                                          \
+    "        beyond = seaHaze;\n"                                                                                      \
+    "        c = seaSeen(c);\n"                                                                                        \
+    "    }\n" REBORN_GROUND_HAZE("beyond") "#else\n" REBORN_GROUND_HAZE("hazeColour") "#endif\n"
 constexpr const char* kLevelFragment = REBORN_FRAGMENT_PRECISION
     "uniform sampler2D palette;\n"
     "uniform vec4 horizon;\n"
@@ -277,8 +365,7 @@ constexpr const char* kLevelFragment = REBORN_FRAGMENT_PRECISION
     "varying float point;\n"
     "#else\n"
     "const float point = 0.0;\n"
-    "#endif\n"
-    "void main()\n"
+    "#endif\n" REBORN_SEA_LOOK "void main()\n"
     "{\n"
     "    vec3 c = texture2D(palette, first).rgb;\n"
     "#ifdef REBORN_LAMPS\n"
@@ -298,7 +385,7 @@ constexpr const char* kLevelFragment = REBORN_FRAGMENT_PRECISION
     "    {\n"
     "        discard;\n"
     "    }\n"
-    "    c = mix(texture2D(palette, second).rgb, c, share);\n" REBORN_GROUND_HAZE
+    "    c = mix(texture2D(palette, second).rgb, c, share);\n" REBORN_LEVEL_HAZE
     "    fragmentColour.a = part < 0.996 ? part : 1.0;\n"
     "}\n";
 // The meshes over it, near and far alike, the contested faces with them.
@@ -414,7 +501,7 @@ constexpr const char* kMeshFragment =
                               "varying vec3 relative;\n"
                               "varying vec3 shaded;\n" REBORN_HILL_LIGHT "void main()\n"
                               "{\n"
-                              "    vec3 c = seenAs(shaded);\n" REBORN_GROUND_HAZE "}\n";
+                              "    vec3 c = seenAs(shaded);\n" REBORN_GROUND_HAZE("hazeColour") "}\n";
 // Those that come or go: each in its share of the pixels.
 constexpr const char* kMeshComesFragment =
     REBORN_FRAGMENT_PRECISION "uniform vec3 target;\n"
@@ -427,7 +514,7 @@ constexpr const char* kMeshComesFragment =
                               "    {\n"
                               "        discard;\n"
                               "    }\n"
-                              "    vec3 c = seenAs(shaded);\n" REBORN_GROUND_HAZE "}\n";
+                              "    vec3 c = seenAs(shaded);\n" REBORN_GROUND_HAZE("hazeColour") "}\n";
 
 // The dots near the camera (kind 6): a square of so many of the original's pixels.
 constexpr const char* kDotVertex = "attribute vec4 place;\n"
@@ -459,8 +546,42 @@ constexpr const char* kDotFragment =
                               "varying vec2 first;\n"
                               "void main()\n"
                               "{\n"
-                              "    vec3 c = texture2D(palette, first).rgb;\n" REBORN_GROUND_HAZE "}\n";
+                              "    vec3 c = texture2D(palette, first).rgb;\n" REBORN_GROUND_HAZE("hazeColour") "}\n";
 
+// The sea from the ground's reach to the horizon, in the haze's colour: a wall round the eye (`place`: the way to it,
+// 0 at its foot and 1 at its top), each pixel's place on the sea found by its line from the eye, on it the map's mask.
+constexpr const char* kFarSeaVertex = "attribute vec4 place;\n"
+                                      "uniform mat4 matrix;\n"
+                                      "uniform vec3 offset;\n" // its distance, its foot and its top
+                                      "varying vec3 relative;\n"
+                                      "void main()\n"
+                                      "{\n"
+                                      "    vec3 rel = vec3(place.x * offset.x, mix(offset.y, offset.z, place.z),\n"
+                                      "        place.y * offset.x);\n"
+                                      "    relative = rel / 32000.0;\n"
+                                      "    gl_Position = matrix * vec4(rel, 1.0);\n"
+                                      "}\n";
+constexpr const char* kFarSeaFragment = REBORN_FRAGMENT_PRECISION
+    "uniform sampler2D mask;\n"
+    "uniform vec4 maskEye;\n"
+    "uniform vec4 horizon;\n"
+    "uniform vec3 target;\n"
+    "uniform vec3 seaHaze;\n"
+    "uniform float made;\n"
+    "varying vec3 relative;\n"
+    "void main()\n"
+    "{\n"
+    "    vec2 spot = relative.xz * min(maskEye.w / max(-relative.y, 0.001), 1500.0 / length(relative.xz));\n"
+    "    float sea = texture2D(mask, maskEye.xy + spot * maskEye.z).r;\n"
+    "    if (horizon.x + horizon.y * gl_FragCoord.x + horizon.z * (target.x - gl_FragCoord.y) > horizon.w)\n"
+    "    {\n"
+    "        discard;\n"
+    "    }\n"
+    "    fragmentColour = vec4(seaHaze, made * sea * smoothstep(0.9 * target.z, target.z, length(spot)));\n"
+    "}\n";
+
+#undef REBORN_SEA_LOOK
+#undef REBORN_LEVEL_HAZE
 #undef REBORN_HILL_LIGHT
 #undef REBORN_GROUND_HAZE
 #undef REBORN_FRAGMENT_PRECISION
@@ -499,7 +620,11 @@ constexpr float kMeshNear = 4000.0f;
 constexpr float kMeshNearMost = 5000.0f;
 constexpr float kMeshFarStep = 1750.0f;
 constexpr size_t kMeshFarStyles = 9; // the low faces' and the far ones'
-constexpr uint8_t kDotsLight = 7;    // the dots' colours: light grey over two of the day's colours, else black
+// The far sea's wall: how far (within the farthest pass's depths), of how many sides; how many pictures it comes in.
+constexpr float kSeaWall = 200000.0f * 32.0f;
+constexpr size_t kSeaWallSides = 24;
+constexpr float kSeaComes = 1.0f / 64.0f;
+constexpr uint8_t kDotsLight = 7; // the dots' colours: light grey over two of the day's colours, else black
 constexpr uint8_t kDotsDark = 0;
 
 const void* offsetPointer(size_t bytes)
@@ -564,6 +689,37 @@ struct ModernGround::Hills
     size_t joined = 0; // of the building chunk's mesh indices
 };
 
+// What the sea's look needs besides, only while it is on.
+struct ModernGround::Water
+{
+    GLuint waves = 0; // the tile, with waves
+    GLuint map = 0;   // the mask, once every region was looked at
+    GLuint wall = 0;
+    SeaMask mask;
+    data::MapRegion region;
+    int32_t next = 0;   // the mask's region looked at next
+    float share = 0.0f; // of the far sea, that comes in
+    // The dots left out: of the tiles near the eye, which lie on water.
+    struct Tile
+    {
+        bool known = false;
+        bool filled = false; // the polygons were
+        int32_t z = 0;
+        int32_t x = 0;
+        uint32_t onWater = 0; // a bit for each dot
+    };
+    std::array<Tile, 64> tiles{};
+
+    // The map's again.
+    void forget()
+    {
+        mask.clear();
+        next = 0;
+        share = 0.0f;
+        tiles.fill(Tile{});
+    }
+};
+
 ModernGround::Contested::~Contested()
 {
     delete[] faces;
@@ -606,6 +762,16 @@ void ModernGround::Program::findUniforms(const Functions& f)
     u.palette = at("palette");
     u.tile = at("tile");
     u.strength = at("strength");
+    u.waterColours = at("waterColours");
+    u.skyLow = at("skyLow");
+    u.skyHigh = at("skyHigh");
+    u.seaHaze = at("seaHaze");
+    u.glint = at("glint");
+    u.waves = at("waves");
+    u.waveEye = at("waveEye");
+    u.windEye = at("windEye");
+    u.mask = at("mask");
+    u.maskEye = at("maskEye");
 }
 
 bool ModernGround::create(const Functions& functions, char* log, size_t logSize, bool smoothAlone)
@@ -686,6 +852,10 @@ bool ModernGround::create(const Functions& functions, char* log, size_t logSize,
     if (relief_ != Relief::Off && !makeHills(log, logSize))
     {
         relief_ = Relief::Off;
+    }
+    if (seaLook_ != Sea::Off && !makeSea(log, logSize))
+    {
+        seaLook_ = Sea::Off;
     }
     return true;
 }
@@ -797,6 +967,181 @@ void ModernGround::freeHills(bool all)
     }
 }
 
+bool ModernGround::setSea(Sea sea, char* log, size_t logSize)
+{
+    if (sea == seaLook_)
+    {
+        return true;
+    }
+    seaLook_ = sea;
+    if (gl_ == nullptr)
+    {
+        return true; // made with the rest
+    }
+    freeSea(sea == Sea::Off);
+    if (sea != Sea::Off && !makeSea(log, logSize))
+    {
+        seaLook_ = Sea::Off;
+        return false;
+    }
+    return true;
+}
+
+bool ModernGround::makeSea(char* log, size_t logSize)
+{
+    const Functions& f = *gl_;
+#define REBORN_SEA_PROGRAMS(look)                                                                                      \
+    {"#define REBORN_SEA " look "\n", "#define REBORN_SEA " look "\n#define REBORN_POINTS\n",                          \
+     "#define REBORN_SEA " look "\n#define REBORN_LAMPS\n"}
+    constexpr const char* kDefines[3][3] = {REBORN_SEA_PROGRAMS("1"), REBORN_SEA_PROGRAMS("2"),
+                                            REBORN_SEA_PROGRAMS("3")};
+#undef REBORN_SEA_PROGRAMS
+    const auto& defines = kDefines[static_cast<size_t>(seaLook_) - 1];
+    const std::array<const char*, 4> own{defines[0], defines[1], defines[2], ""};
+    for (size_t i = 0; i < own.size(); ++i)
+    {
+        const bool far = i == 3;
+        Program& program = programs_[static_cast<size_t>(ProgramKind::Sea) + i];
+        program.id = makeProgram(f, far ? kFarSeaVertex : kLevelVertex, far ? kFarSeaFragment : kLevelFragment,
+                                 kAttributes, 5, log, logSize, own[i]);
+        if (program.id == 0)
+        {
+            freeSea();
+            return false;
+        }
+        program.findUniforms(f);
+        program.reads = far ? 0x01 : (i == 0 ? 0x0D : 0x1D);
+    }
+    if (water_ == nullptr)
+    {
+        water_ = new (std::nothrow) Water;
+        if (water_ == nullptr)
+        {
+            freeSea();
+            return false;
+        }
+        water_->forget();
+        std::array<std::array<GLfloat, 4>, 4 * kSeaWallSides> corners{};
+        for (size_t i = 0; i < corners.size(); ++i)
+        {
+            const size_t k = i & 3;
+            const double turn = static_cast<double>(i / 4 + (k == 1 || k == 2 ? 1 : 0)) / kSeaWallSides;
+            double sine = 0.0;
+            double cosine = 0.0;
+            scene::smooth::sineCosine(6.283185307179586 * turn, sine, cosine);
+            corners[i] = {static_cast<GLfloat>(sine), static_cast<GLfloat>(cosine), k > 1 ? 1.0f : 0.0f, 0.0f};
+        }
+        f.genBuffers(1, &water_->wall);
+        f.bindBuffer(kArrayBuffer, water_->wall);
+        f.bufferData(kArrayBuffer, static_cast<GLsizeiptr>(sizeof corners), corners.data(), kStaticDraw);
+    }
+    if (seaLook_ == Sea::Soft)
+    {
+        return true;
+    }
+    constexpr size_t kPixels = kWavesTile * kWavesTile;
+    uint8_t* const rgba = new (std::nothrow) uint8_t[4 * kPixels];
+    float* const work = new (std::nothrow) float[2 * kPixels];
+    const bool made = rgba != nullptr && work != nullptr;
+    if (made)
+    {
+        makeWavesTile({rgba, 4 * kPixels}, {work, 2 * kPixels});
+        f.genTextures(1, &water_->waves);
+        f.activeTexture(kTexture0 + 1);
+        f.bindTexture(kTexture2d, water_->waves);
+        setSampling(f, Filter::Mipmaps, Wrap::Repeat, 4.0f);
+        f.pixelStorei(kUnpackAlignment, 4);
+        f.texImage2D(kTexture2d, 0, static_cast<GLint>(kRgba), static_cast<GLsizei>(kWavesTile),
+                     static_cast<GLsizei>(kWavesTile), 0, kRgba, kUnsignedByte, rgba);
+        f.generateMipmap(kTexture2d);
+        f.activeTexture(kTexture0);
+    }
+    delete[] rgba;
+    delete[] work;
+    if (!made)
+    {
+        freeSea();
+    }
+    return made;
+}
+
+// The programs and the waves; with `all` what is known of the map's water too.
+void ModernGround::freeSea(bool all)
+{
+    for (const ProgramKind kind :
+         {ProgramKind::Sea, ProgramKind::SeaPoints, ProgramKind::SeaLamps, ProgramKind::FarSea})
+    {
+        Program& program = programs_[static_cast<size_t>(kind)];
+        if (program.id != 0)
+        {
+            gl_->deleteProgram(program.id);
+        }
+        program = Program{};
+    }
+    if (water_ == nullptr)
+    {
+        return;
+    }
+    if (water_->waves != 0)
+    {
+        gl_->deleteTextures(1, &water_->waves);
+        water_->waves = 0;
+    }
+    if (all)
+    {
+        if (water_->map != 0)
+        {
+            gl_->deleteTextures(1, &water_->map);
+        }
+        gl_->deleteBuffers(1, &water_->wall);
+        delete water_;
+        water_ = nullptr;
+    }
+}
+
+// Where the whole map has sea: a region read at each picture (all with `complete`), then the mask to the chip.
+void ModernGround::lookForSea(bool complete)
+{
+    constexpr int32_t kAll = SeaMask::kRegions * SeaMask::kRegions;
+    Water& water = *water_;
+    bool read = false;
+    while (water.next < kAll && (complete || !read))
+    {
+        const int32_t z = water.next / SeaMask::kRegions;
+        const int32_t x = water.next % SeaMask::kRegions;
+        ++water.next;
+        const auto block = [](int32_t i) { return static_cast<uint16_t>(16 * (i - SeaMask::kRegions / 2)); };
+        const data::MapFileName name = data::mapFileName(block(z), block(x), data::MapLevel::Region);
+        const std::span<const uint8_t> bytes = files_->mapFile(name.view());
+        read = !bytes.empty();
+        if (read && water.region.open(bytes) == data::MapError::None)
+        {
+            water.mask.set(z, x, water.region.tile());
+        }
+        if (water.next == kAll)
+        {
+            const Functions& f = *gl_;
+            if (water.map == 0)
+            {
+                f.genTextures(1, &water.map);
+            }
+            f.activeTexture(kTexture0 + 1);
+            f.bindTexture(kTexture2d, water.map);
+            setSampling(f, Filter::Mipmaps, Wrap::ClampToEdge);
+            f.pixelStorei(kUnpackAlignment, 4);
+            constexpr GLsizei kSide = static_cast<GLsizei>(SeaMask::kSide);
+            f.texImage2D(kTexture2d, 0, static_cast<GLint>(f.singleChannelFormat), kSide, kSide, 0,
+                         f.singleChannelFormat, kUnsignedByte, water.mask.pixels().data());
+            f.generateMipmap(kTexture2d);
+            f.activeTexture(kTexture0);
+        }
+    }
+    if (water.next == kAll)
+    {
+        water.share = complete || water.share + kSeaComes >= 1.0f ? 1.0f : water.share + kSeaComes;
+    }
+}
+
 void ModernGround::destroy()
 {
     if (gl_ != nullptr)
@@ -806,6 +1151,7 @@ void ModernGround::destroy()
             freeChunk(chunk);
         }
         freeHills();
+        freeSea();
         const Functions& f = *gl_;
         for (const Program& program : programs_)
         {
@@ -866,6 +1212,10 @@ void ModernGround::setMapFiles(sim::MapFiles* files)
     if (files_ != nullptr)
     {
         blocks_.emplace(*files_);
+    }
+    if (water_ != nullptr)
+    {
+        water_->forget();
     }
 }
 
@@ -1372,7 +1722,7 @@ void ModernGround::prepare(const ModernCamera& camera, const scene::ViewCamera& 
     report_.chunksMade = made;
     drawnCount_ = 0;
     dotVertices_ = 0;
-    seaSent_ = dotsSent_ = false;
+    seaSent_ = dotsSent_ = farSeaPassed_ = false;
     shownAny_ = {};
     if (gl_ == nullptr || !haveTables_)
     {
@@ -1485,6 +1835,10 @@ void ModernGround::prepare(const ModernCamera& camera, const scene::ViewCamera& 
         seaEye_ = eye;
     }
     report_.seaSquares = static_cast<uint32_t>(seaVertices_ / 4);
+    if (smooth && water_ != nullptr && styleColours_ == nullptr)
+    {
+        lookForSea(complete);
+    }
 }
 
 bool ModernGround::visible(const ModernCamera& camera, const Chunk& chunk, const DepthPass& pass) const
@@ -1509,16 +1863,12 @@ bool ModernGround::visible(const ModernCamera& camera, const Chunk& chunk, const
              outside(camera.tangentY(0.0f), c.y, -1.0f));
 }
 
-uint8_t ModernGround::underFirstDot(const ModernCamera& camera, const scene::FrameSnapshot& snapshot, int32_t z,
-                                    int32_t x)
+int32_t ModernGround::topmostStyle(uint16_t flags, int32_t z, int32_t x)
 {
-    // The frame index the original's picture has under the first dot when the dots are drawn: the topmost polygon
-    // there (the tiles at sea level; the meshes are drawn after the dots), else the ground's band at its elevation.
-    const uint16_t flags = cameraFlags(snapshot);
     const uint16_t blockZ = data::mapBlockOf(z);
     const uint16_t blockX = data::mapBlockOf(x);
     int32_t bestRank = -1;
-    const data::GroundStyleRecord* best = nullptr;
+    int32_t best = -1;
     const auto look = [&](const data::TerrainTile& tile, uint16_t bz, uint16_t bx, data::MapLevel level, float unit)
     {
         const float pz = floatOf(int64_t{z} - data::mapBlockCentre(bz, level)) / unit;
@@ -1533,15 +1883,14 @@ uint8_t ModernGround::underFirstDot(const ModernCamera& camera, const scene::Fra
             }
             const data::TerrainPolygon polygon = item.polygon();
             const int16_t style = polygon.head().style;
-            const data::GroundStyleRecord* record = scene::groundStyle(tables_, style);
-            if (record == nullptr || style == scene::kStyleNeverDrawn || polygon.head().detailSize < 2 ||
-                ((flags & kFlagUnfilled) != 0 && style != scene::kStyleAlwaysFilled) ||
+            if (scene::groundStyle(tables_, style) == nullptr || style == scene::kStyleNeverDrawn ||
+                polygon.head().detailSize < 2 || ((flags & kFlagUnfilled) != 0 && style != scene::kStyleAlwaysFilled) ||
                 layers_.rank[static_cast<size_t>(style)] <= bestRank || !holds(polygon, pz, px))
             {
                 continue;
             }
             bestRank = layers_.rank[static_cast<size_t>(style)];
-            best = record;
+            best = style;
         }
     };
     if (const data::MapRegion* region = blocks_->region(blockZ, blockX))
@@ -1554,6 +1903,15 @@ uint8_t ModernGround::underFirstDot(const ModernCamera& camera, const scene::Fra
         look(sub->cell(static_cast<size_t>(((blockX & 3) << 2) | (blockZ & 3))).tile, blockZ, blockX,
              data::MapLevel::Cell, 8.0f);
     }
+    return best;
+}
+
+uint8_t ModernGround::underFirstDot(const ModernCamera& camera, const scene::FrameSnapshot& snapshot, int32_t z,
+                                    int32_t x)
+{
+    // The frame index the original's picture has under the first dot when the dots are drawn: the topmost polygon
+    // there (the tiles at sea level; the meshes are drawn after the dots), else the ground's band at its elevation.
+    const data::GroundStyleRecord* const best = scene::groundStyle(tables_, topmostStyle(cameraFlags(snapshot), z, x));
     float px = 0.0f;
     float py = 0.0f;
     const Vec3 c = camera.toCamera(camera.relative({x, 0, z}));
@@ -1594,6 +1952,25 @@ uint16_t ModernGround::cameraFlags(const scene::FrameSnapshot& snapshot) const
     return static_cast<uint16_t>(scene::kScreenCameraFlags | (view & (kFlagMeshes | kFlagMeshesFar)));
 }
 
+// The dots of a tile of level 6 that lie on water, a bit for each: looked for once while the tile is near.
+uint32_t ModernGround::dotsOnWater(uint16_t flags, int32_t tileZ, int32_t tileX)
+{
+    Water::Tile& tile = water_->tiles[static_cast<size_t>((tileZ & 7) * 8 + (tileX & 7))];
+    const bool filled = (flags & kFlagUnfilled) == 0;
+    if (!tile.known || tile.filled != filled || tile.z != tileZ || tile.x != tileX)
+    {
+        tile = {true, filled, tileZ, tileX, 0};
+        for (size_t p = 0; p < data::kGroundDotPoints; ++p)
+        {
+            const int64_t z = (int64_t{tileZ} << 15) + (1 << 14) + 2 * int64_t{tables_.groundDotPoints[p][0]};
+            const int64_t x = (int64_t{tileX} << 15) + (1 << 14) + 2 * int64_t{tables_.groundDotPoints[p][1]};
+            const bool on = isWaterStyle(topmostStyle(flags, static_cast<int32_t>(z), static_cast<int32_t>(x)));
+            tile.onWater |= on ? 1u << p : 0u;
+        }
+    }
+    return tile.onWater;
+}
+
 void ModernGround::makeDots(const ModernCamera& camera, const scene::FrameSnapshot& snapshot)
 {
     // The original's dots (render-classic.md "The tiles' items"): on the tiles of level 6 (1 km) near the camera
@@ -1608,6 +1985,7 @@ void ModernGround::makeDots(const ModernCamera& camera, const scene::FrameSnapsh
     const int64_t tileUnits = int64_t{1} << 15;
     const int32_t tz = floorDiv(eye.z, tileUnits);
     const int32_t tx = floorDiv(eye.x, tileUnits);
+    const bool waves = water_ != nullptr && seaLook_ > Sea::Soft && look_ == Look::Smooth && styleColours_ == nullptr;
     for (int32_t i = -3; i <= 3; ++i)
     {
         for (int32_t k = -3; k <= 3; ++k)
@@ -1636,6 +2014,8 @@ void ModernGround::makeDots(const ModernCamera& camera, const scene::FrameSnapsh
                 continue;
             }
             const size_t count = distance6 / 8.0f > 62.0f ? 8 : data::kGroundDotPoints;
+            // The sea's waves stand for the dots there.
+            const uint32_t left = waves ? dotsOnWater(cameraFlags(snapshot), tz + i, tx + k) : 0;
             size_t first = dotVertices_;
             for (size_t p = 0; p < count && dotVertices_ + 4 <= dots_.size(); ++p)
             {
@@ -1645,8 +2025,8 @@ void ModernGround::makeDots(const ModernCamera& camera, const scene::FrameSnapsh
                 const Vec3 c = camera.toCamera(rel);
                 float px = 0.0f;
                 float py = 0.0f;
-                if (!camera.project(c, px, py) || px < 0.0f || py < 0.0f || px >= static_cast<float>(camera.width) ||
-                    py >= static_cast<float>(camera.height))
+                if (((left >> p) & 1) != 0 || !camera.project(c, px, py) || px < 0.0f || py < 0.0f ||
+                    px >= static_cast<float>(camera.width) || py >= static_cast<float>(camera.height))
                 {
                     continue;
                 }
@@ -1757,6 +2137,12 @@ void ModernGround::use(ProgramKind kind, const ModernCamera& camera, const scene
     {
         f.activeTexture(kTexture0 + 1);
         f.bindTexture(kTexture2d, reliefTile_);
+        f.activeTexture(kTexture0);
+    }
+    if (program.u.waves >= 0 || program.u.mask >= 0)
+    {
+        f.activeTexture(kTexture0 + 1);
+        f.bindTexture(kTexture2d, program.u.waves >= 0 ? water_->waves : water_->map);
         f.activeTexture(kTexture0);
     }
     if (program.setFor == clock_)
@@ -1929,6 +2315,29 @@ void ModernGround::setUniforms(const Uniforms& u, const ModernCamera& camera, co
     {
         f.uniform1i(u.tile, 1);
     }
+    if (u.seaHaze >= 0)
+    {
+        const SeaNumbers sea = seaNumbers(seaLook_, camera.position, moment_, snapshot, tables_);
+        const std::array<uint8_t, 4> water = waterColours(tables_);
+        send4(u.waterColours, water[0], water[1], water[2], water[3]);
+        send3(u.skyLow, sea.skyLow[0], sea.skyLow[1], sea.skyLow[2]);
+        send3(u.skyHigh, sea.skyHigh[0], sea.skyHigh[1], sea.skyHigh[2]);
+        send3(u.seaHaze, sea.haze[0], sea.haze[1], sea.haze[2]);
+        send4(u.glint, sea.glint[0], sea.glint[1], sea.glint[2], sea.glint[3]);
+        send4(u.waveEye, sea.waves[0], sea.waves[1], sea.waves[2], sea.waves[3]);
+        send4(u.windEye, sea.wind[0], sea.wind[1], sea.wind[2], sea.wind[3]);
+        constexpr float kSide = static_cast<float>(SeaMask::kRegions);
+        send4(u.maskEye, 0.5f + floatOf(camera.position.x) / kRegionUnits / kSide,
+              0.5f + floatOf(camera.position.z) / kRegionUnits / kSide, 32000.0f / kRegionUnits / kSide,
+              floatOf(camera.position.y) / 32000.0f);
+        for (const GLint texture : {u.waves, u.mask})
+        {
+            if (texture >= 0)
+            {
+                f.uniform1i(texture, 1);
+            }
+        }
+    }
     send1(u.strength, relief_ == Relief::Strong ? 1.0f : 0.5f);
     send1(u.under, 0.0f);
 }
@@ -1981,6 +2390,39 @@ float ModernGround::shareOf(const Chunk& chunk) const
     return age >= kFadeUs ? 1.0f : static_cast<float>(age) / static_cast<float>(kFadeUs);
 }
 
+void ModernGround::drawQuads(size_t count) const
+{
+    gl_->bindBuffer(kElementArrayBuffer, quadIndices_);
+    gl_->drawElements(kTriangles, static_cast<GLsizei>(count * 6), kUnsignedShort,
+                      quadIndices_ != 0 ? nullptr : quads_.data());
+}
+
+// The sea from the ground's reach to the horizon: in the farthest pass, before all else.
+void ModernGround::drawFarSea(const ModernCamera& camera, const scene::FrameSnapshot& snapshot, const DepthPass& pass,
+                              bool covered)
+{
+    if (!(water_->share > 0.0f) || camera.position.y <= 0)
+    {
+        return;
+    }
+    const Functions& f = *gl_;
+    use(ProgramKind::FarSea, camera, snapshot, pass);
+    // Its foot where the sea begins to show, its top a little over the eye's level: the horizon's cut ends it.
+    const float foot = -floatOf(camera.position.y) * kSeaWall / (0.9f * meshReach_ * 32.0f);
+    f.uniform3f(used_->u.offset, kSeaWall, foot, 0.002f * kSeaWall);
+    f.uniform1f(used_->u.made, water_->share);
+    f.bindBuffer(kArrayBuffer, water_->wall);
+    f.vertexAttribPointer(0, 4, kFloat, kFalse, 0, nullptr);
+    covered ? f.enable(kDepthTest) : f.disable(kDepthTest);
+    f.depthFunc(kLequal);
+    f.depthMask(kFalse);
+    f.enable(kBlend);
+    f.blendFunc(kSrcAlpha, kOneMinusSrcAlpha);
+    drawQuads(kSeaWallSides);
+    f.disable(kBlend);
+    report_.farSea = true;
+}
+
 void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& snapshot, const DepthPass& pass,
                         bool covered)
 {
@@ -2028,12 +2470,18 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
     // The programs of this picture.
     const bool smooth = look_ == Look::Smooth;
     const bool points = (cameraFlags(snapshot) & (kFlagPoints | kFlagStyleOneDots)) != 0;
+    const bool sea = smooth && water_ != nullptr && styleColours_ == nullptr; // the radar's screen without
     const ProgramKind level = !smooth             ? ProgramKind::Flat
-                              : !points           ? ProgramKind::Level
-                              : glowing(snapshot) ? ProgramKind::LevelLamps
-                                                  : ProgramKind::LevelPoints;
+                              : !points           ? (sea ? ProgramKind::Sea : ProgramKind::Level)
+                              : glowing(snapshot) ? (sea ? ProgramKind::SeaLamps : ProgramKind::LevelLamps)
+                                                  : (sea ? ProgramKind::SeaPoints : ProgramKind::LevelPoints);
     const bool relieved = smooth && hills_ != nullptr && styleColours_ == nullptr; // the radar's screen without
     const ProgramKind meshes = relieved ? ProgramKind::Hills : smooth ? ProgramKind::Meshes : ProgramKind::Flat;
+    if (sea && !farSeaPassed_)
+    {
+        farSeaPassed_ = true;
+        drawFarSea(camera, snapshot, pass, covered);
+    }
     use(level, camera, snapshot, pass);
 
     std::array<bool, (2 * kMaxRings + 1) * (2 * kMaxRings + 1)> shown{};
@@ -2162,12 +2610,6 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
                                stream != nullptr ? stream->at(from) : offsetPointer(from));
             }
         }
-    };
-    const auto drawQuads = [&](size_t count)
-    {
-        f.bindBuffer(kElementArrayBuffer, quadIndices_);
-        f.drawElements(kTriangles, static_cast<GLsizei>(count * 6), kUnsignedShort,
-                       quadIndices_ != 0 ? nullptr : quads_.data());
     };
     // The ground at sea level in its layers' order, without depth: nothing lies below it, so it hides nothing. First
     // the sea past the map's last regions (only where no region is), as a region's tile's polygons.

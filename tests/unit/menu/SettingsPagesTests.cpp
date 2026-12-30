@@ -209,7 +209,7 @@ TEST_CASE("settings pages: the graphics by the keys alone, on a phone too")
         };
         if (phone)
         {
-            down({"object-distance", "detail", "hill-relief"});
+            down({"object-distance", "detail", "hill-relief", "sea"});
             CHECK(p.taken().empty());
             p.ui.focus("ground-distance"); // at its right end already
             go(ui::Direction::Right);
@@ -220,7 +220,7 @@ TEST_CASE("settings pages: the graphics by the keys alone, on a phone too")
         }
         else
         {
-            down({"object-distance", "detail", "hill-relief", "antialiasing", "render-scale", "detail-fade"});
+            down({"object-distance", "detail", "hill-relief", "sea", "antialiasing", "render-scale", "detail-fade"});
             go(ui::Direction::Left);
             CHECK(p.ui.focused("night-lights"));
             down({"frame-limit"});
@@ -353,7 +353,8 @@ TEST_CASE("settings pages: a device whose small graphics chip draws the modern p
     }
     CHECK_FALSE(has("antialiasing"));
     CHECK_FALSE(has("frame-limit"));
-    CHECK_FALSE(has("hill-relief")); // its hills stay as they are
+    CHECK_FALSE(has("hill-relief")); // its hills and its sea stay as they are
+    CHECK_FALSE(has("sea"));
     CHECK(p.tap("ground-distance", 0.1f) == "ground-distance,");
     CHECK(p.pages.settings().groundDistance == 1);
     CHECK(p.tap("defaults") == "ground-distance,object-distance,detail,render-scale,night-lights,detail-fade,");
@@ -446,7 +447,7 @@ TEST_CASE("settings pages: back to the defaults of a weaker device")
 TEST_CASE("settings pages: the graphics: the limit of pictures a second")
 {
     constexpr std::string_view kPage =
-        "ground-distance,object-distance,detail,hill-relief,antialiasing,render-scale,night-lights,detail-fade,"
+        "ground-distance,object-distance,detail,hill-relief,sea,antialiasing,render-scale,night-lights,detail-fade,"
         "frame-limit,";
     Pages p;
     p.tap("tab-graphics");
@@ -504,8 +505,8 @@ TEST_CASE("settings pages: the graphics: the relief of the hills in four steps, 
         Pages p(phone ? ui::Area{2442, 1227, 3.0f} : ui::Area{}, phone);
         p.tap("tab-graphics");
         using data::HillReliefSetting;
-        constexpr HillReliefSetting kSteps[] = {HillReliefSetting::Off, HillReliefSetting::Smooth,
-                                                HillReliefSetting::Strong, HillReliefSetting::Fine};
+        constexpr HillReliefSetting kSteps[] = {HillReliefSetting::Off, HillReliefSetting::Fine,
+                                                HillReliefSetting::Strong, HillReliefSetting::Smooth};
         for (const HillReliefSetting step : kSteps)
         {
             CHECK(p.tap("hill-relief", (static_cast<float>(step) + 0.5f) / 4.0f) == "hill-relief,");
@@ -514,6 +515,25 @@ TEST_CASE("settings pages: the graphics: the relief of the hills in four steps, 
         p.tap("hill-relief", 0.1f);
         p.tap("defaults");
         CHECK(p.pages.settings().hillRelief == data::ProgramSettings{}.hillRelief);
+    }
+}
+
+TEST_CASE("settings pages: the graphics: the look of the sea in four steps, and back to the default")
+{
+    for (const bool phone : {false, true})
+    {
+        CAPTURE(phone);
+        Pages p(phone ? ui::Area{2442, 1227, 3.0f} : ui::Area{}, phone);
+        p.tap("tab-graphics");
+        using data::SeaSetting;
+        for (const SeaSetting step : {SeaSetting::Off, SeaSetting::Waves, SeaSetting::Strong, SeaSetting::Soft})
+        {
+            CHECK(p.tap("sea", (static_cast<float>(step) + 0.5f) / 4.0f) == "sea,");
+            CHECK(p.pages.settings().sea == step);
+        }
+        p.tap("sea", 0.1f);
+        p.tap("defaults");
+        CHECK(p.pages.settings().sea == data::ProgramSettings{}.sea);
     }
 }
 
@@ -532,15 +552,13 @@ TEST_CASE("settings pages: every control inside its window")
             REQUIRE(p.ui.find("defaults", defaults));
             CHECK(defaults.right() <= p.ui.width());
             test::Vector<ui::Box> placed;
-            for (const std::string_view name : {"renderer",      "fullscreen",      "level",
-                                                "field-of-view", "ground-distance", "object-distance",
-                                                "detail",        "antialiasing",    "render-scale",
-                                                "night-lights",  "detail-fade",     "frame-limit",
-                                                "sound",         "sound-volume",    "gamepad",
-                                                "hill-relief",   "joystick",        "invert-x",
-                                                "invert-rudder", "outside-mouse",   "game",
-                                                "callsign",      "record",          "sharing",
-                                                "editor-map"})
+            for (const std::string_view name :
+                 {"renderer",        "fullscreen",  "level",        "field-of-view", "ground-distance",
+                  "object-distance", "detail",      "antialiasing", "render-scale",  "night-lights",
+                  "detail-fade",     "frame-limit", "sound",        "sound-volume",  "gamepad",
+                  "hill-relief",     "sea",         "joystick",     "invert-x",      "invert-rudder",
+                  "outside-mouse",   "game",        "callsign",     "record",        "sharing",
+                  "editor-map"})
             {
                 ui::Box box;
                 if (p.ui.find(name, box))
@@ -567,8 +585,8 @@ TEST_CASE("settings pages: every control inside its window")
 namespace
 {
 // Every name of the page GRAPHICS that a setting has.
-constexpr std::string_view kRows[]{"ground-distance", "object-distance", "detail",      "hill-relief", "antialiasing",
-                                   "render-scale",    "night-lights",    "detail-fade", "frame-limit"};
+constexpr std::string_view kRows[]{"ground-distance", "object-distance", "detail",       "hill-relief", "sea",
+                                   "antialiasing",    "render-scale",    "night-lights", "detail-fade", "frame-limit"};
 } // namespace
 
 TEST_CASE("settings pages: over a flight every row of the graphics, by the keys, each in view when it has them")
@@ -593,6 +611,8 @@ TEST_CASE("settings pages: over a flight every row of the graphics, by the keys,
         REQUIRE(p.ui.find("close", close));
         const float right = close.right();
         CHECK(right <= p.ui.width() / 2.0f); // the world is seen beside it
+        // Down through the rows; of the two switches side by side the other one by the key to its side.
+        bool both = false;
         p.ui.focus("ground-distance");
         size_t seen = 0;
         for (size_t step = 0; step < 16; ++step)
@@ -612,6 +632,17 @@ TEST_CASE("settings pages: over a flight every row of the graphics, by the keys,
                     ++seen;
                 }
             }
+            const bool lights = p.ui.focused("night-lights");
+            if (!both && (lights || p.ui.focused("detail-fade")))
+            {
+                ui::Input side;
+                side.kind = Kind::Go;
+                side.direction = lights ? ui::Direction::Right : ui::Direction::Left;
+                p.send(side);
+                CHECK(p.ui.focused(lights ? "detail-fade" : "night-lights"));
+                both = true;
+                continue;
+            }
             p.send(down);
         }
         CHECK(seen >= std::size(kRows));
@@ -620,6 +651,43 @@ TEST_CASE("settings pages: over a flight every row of the graphics, by the keys,
             CHECK(p.has(name) == menu.has(name));
         }
         CHECK(p.taken().empty());
+    }
+}
+
+TEST_CASE("settings pages: over a flight all of the graphics seen at once, none over another, but on a phone")
+{
+    const menu::OverFlight flight;
+    // A PC's window, two tablets', an iPad's; last a phone's, whose rows scroll.
+    for (const ui::Area& area : {ui::Area{1280, 720, 1.0f}, ui::Area{1280, 800, 1.0f}, ui::Area{1376, 1032, 1.0f},
+                                 ui::Area{2360, 1640, 2.0f}, ui::Area{914, 411, 1.0f}})
+    {
+        CAPTURE(area.width);
+        const bool phone = area.width == 914.0f;
+        Pages p(area, phone, &flight);
+        p.facts.touch = area.height != 720.0f;
+        p.send({});
+        p.send({});
+        ui::Box close;
+        ui::Box defaults;
+        REQUIRE(p.ui.find("close", close));
+        REQUIRE(p.ui.find("defaults", defaults));
+        const float bottom = phone ? p.ui.height() : defaults.y;
+        test::Vector<ui::Box> placed;
+        size_t inView = 0;
+        for (const std::string_view name : kRows)
+        {
+            CAPTURE(test::String(name));
+            ui::Box box;
+            REQUIRE(p.ui.find(name, box));
+            inView += box.y >= close.bottom() && box.bottom() <= bottom ? 1 : 0;
+            for (const ui::Box& other : placed)
+            {
+                CHECK((box.x >= other.right() || other.x >= box.right() || box.y >= other.bottom() ||
+                       other.y >= box.bottom()));
+            }
+            placed.push_back(box);
+        }
+        CHECK((inView == std::size(kRows)) == !phone);
     }
 }
 
@@ -633,6 +701,8 @@ TEST_CASE("settings pages: over a flight a row changes what it does in the menu,
     CHECK(p.pages.settings().groundDistance == 1);
     CHECK(p.tap("hill-relief", 0.9f) == "hill-relief,");
     CHECK(p.pages.settings().hillRelief == data::HillReliefSetting::Strong);
+    CHECK(p.tap("sea", 0.6f) == "sea,");
+    CHECK(p.pages.settings().sea == data::SeaSetting::Waves);
     p.ui.focus("night-lights");
     p.send({});
     const bool lights = p.pages.settings().nightLights;
@@ -640,6 +710,7 @@ TEST_CASE("settings pages: over a flight a row changes what it does in the menu,
     CHECK(p.pages.settings().nightLights != lights);
     p.tap("defaults");
     CHECK(p.pages.settings().hillRelief == data::ProgramSettings{}.hillRelief);
+    CHECK(p.pages.settings().sea == data::ProgramSettings{}.sea);
     CHECK(p.pages.settings().nightLights == data::ProgramSettings{}.nightLights);
 
     CHECK(p.says("The flight waits"));

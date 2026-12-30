@@ -209,7 +209,8 @@ target_link_libraries(reborn_unit_tests PRIVATE reborn::core reborn::data reborn
 target_sources(reborn_unit_tests PRIVATE unit/render/ModernCameraTests.cpp unit/render/SmoothMotionTests.cpp
   unit/render/OverlayLayoutTests.cpp unit/render/ModernObjectsTests.cpp unit/render/ModernObjectsGameTests.cpp
   unit/render/StarsTests.cpp unit/render/PictureFadeTests.cpp unit/render/GroundCellsTests.cpp
-  unit/render/PackedCornersTests.cpp unit/render/HillReliefTests.cpp unit/render/PictureTilesTests.cpp)
+  unit/render/PackedCornersTests.cpp unit/render/HillReliefTests.cpp unit/render/SeaLookTests.cpp
+  unit/render/PictureTilesTests.cpp)
 target_link_libraries(reborn_unit_tests PRIVATE reborn::render_modern)
 if(REBORN_GAME_DIR)
   set_property(SOURCE unit/render/ModernObjectsGameTests.cpp APPEND PROPERTY
@@ -1250,8 +1251,8 @@ if(REBORN_BUILD_APP)
       # The page of the graphics opened twice in a flight (menu.md "The graphics in a flight"), by U and by a finger in
       # the touch controls' menu, a key and the throttle held over it; its settings changed, seen in the picture behind
       # it at once (the relief off again: the picture of before) and written; the trace and the track the same as of the
-      # flight without it.
-      set(graphics_ways keys touch)
+      # flight without it. The sea by itself where it is seen beside the page: another at once, off again the same.
+      set(graphics_ways keys touch sea)
       set(graphics_keys "ctrl@1+4,a@1,a@2,a@3,pageup@5,pageup@7,down@47+4,up@58+3,g@67,leftshift@70+3,f@71,h@80,f2@85,num4@88+2,f1@95,escape@100")
       set(graphics_flight_keys "--seed 1234 --display-clock 60 --press ${graphics_keys}")
       set(graphics_open_keys ",u@49,u@86")
@@ -1267,6 +1268,16 @@ if(REBORN_BUILD_APP)
       set(graphics_settings_touch "hill-relief=off,ground-distance=4")
       set(graphics_script_touch "expect The flight waits|shot 2360 1640 2 touch @OUT@-off.bmp|finger ground-distance|finger hill-relief|shot 2360 1640 2 touch @OUT@-fine.bmp|shot 2442 1227 3 touch @OUT@-phone.bmp|key escape|finger hill-relief|key right|finger close")
       set(graphics_kept_touch "hill-relief=strong,ground-distance=16")
+      set(graphics_flight_sea "--seed 1234 --display-clock 60 --press ctrl@200+4")
+      set(graphics_open_sea ",u@40")
+      set(graphics_mission_sea T_FREEF.MIS)
+      set(graphics_mode_sea press)
+      set(graphics_settings_sea "sea=off")
+      set(graphics_script_sea "expect The flight waits|shot 1280 720 1 mouse @OUT@-off.bmp|tap sea|shot 1280 720 1 mouse @OUT@-waves.bmp|key left|shot 1280 720 1 mouse @OUT@-soft.bmp|key left|shot 1280 720 1 mouse @OUT@-again.bmp|key right|key right|key right|tap close")
+      set(graphics_kept_sea "sea=strong")
+      set(graphics_same_sea "off.bmp again.bmp")
+      set(graphics_other_sea "off.bmp waves.bmp|off.bmp soft.bmp|soft.bmp waves.bmp")
+      set(graphics_beside_sea 430)
       set(graphics_same_keys "off.bmp again.bmp")
       set(graphics_same_touch "")
       set(graphics_other_keys "off.bmp fine.bmp")

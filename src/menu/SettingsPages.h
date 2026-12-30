@@ -113,7 +113,8 @@ private:
     bool smallChip_ = false; // SettingsFacts::smallChip: fewer rows
     bool over_ = false;      // the page over a flight is being built
     bool edgesNow_ = true;   // OverFlight::edgesNow
-    float overTall_ = 0.0f;  // the height of a row there, and of all of them, by the build before
+    float overTall_ = 0.0f;  // the height of a row there, of the switches' and of all of them, by the build before
+    float overSwitch_ = 0.0f;
     float overAll_ = 0.0f;
     float y_ = 0.0f;  // the next row's top
     size_t rows_ = 0; // the closer ones so far (on a phone without the switches)

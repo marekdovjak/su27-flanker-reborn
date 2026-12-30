@@ -37,8 +37,8 @@
 #include <memory>
 #include <optional>
 #include <string>
-#include <utility>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace reborn::app
@@ -1258,13 +1258,13 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
     // number of them is the world's (ModernRenderer::setWorldSamples).
     const auto takeGraphics = [&]()
     {
-        const uint32_t samples = settings.antialiasing;
+        const data::ProgramSettings before = settings;
         if (!graphics.takeChanges(settings))
         {
             return;
         }
-        setModernSettings(modern, pictures, settings);
-        if (settings.antialiasing != samples)
+        setModernSettings(modern, pictures, settings, &before);
+        if (settings.antialiasing != before.antialiasing)
         {
             modern.setWorldSamples(static_cast<int32_t>(settings.antialiasing));
         }

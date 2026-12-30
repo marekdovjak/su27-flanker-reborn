@@ -397,11 +397,16 @@ std::array<float, 3> farHillColour(const std::array<float, 3>& colour, const dat
     return {colour[0] * share, colour[1] * share, colour[2] * share};
 }
 
+bool sunSeen(int32_t eyeY, const scene::FrameSnapshot& snapshot)
+{
+    return (snapshot.timeOfDay.cameraFlags & kCameraFlagSun) != 0 &&
+           !(snapshot.cloudLayer && eyeY < x86::add(snapshot.cloudHeight, kSunAboveClouds));
+}
+
 SunPlace sunPlace(const ModernCamera& camera, const scene::FrameSnapshot& snapshot)
 {
     SunPlace place;
-    if ((snapshot.timeOfDay.cameraFlags & kCameraFlagSun) == 0 ||
-        (snapshot.cloudLayer && camera.position.y < x86::add(snapshot.cloudHeight, kSunAboveClouds)))
+    if (!sunSeen(camera.position.y, snapshot))
     {
         return place;
     }

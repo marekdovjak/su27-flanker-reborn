@@ -123,6 +123,10 @@ centre in its level's units: a region's tile 4 m (`2^7` world units), a sub-bloc
 renderer's tiles' tree scales them so, `render-classic.md`); a points item: its colour (8 bits, its low 5 a colour ramp), the count, the points. `TerrainItem::polygon()`
 and `points()` give their heads and points. `TerrainTile::ofItems` makes a tile of items written elsewhere (the tiles cut convex).
 
+**The water** is told by the style alone, each with a colour of its own in the palette: 0 the sea (the only one a region's
+own tile has), 6 the shallow sea at a coast, 4 lakes, 3 rivers. Who draws water in its own way asks for these
+(`render-modern.md` "The sea").
+
 **Read** 2026-12-23: the original's tile reader keeps a tile's items as the file holds them under its software driver
 and, under its OpenGL driver, cuts each polygon item into convex pieces as it reads the tile (the pieces polygon items
 of the polygon's style, word and detail size in its place; the polygon of 202 corners cut without its corners 101 to

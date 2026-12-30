@@ -108,6 +108,9 @@ inline constexpr uint16_t kCameraFlagSun = 2;
 // How high above the cloud layer's height the camera must be to see the sun (the original's).
 inline constexpr int32_t kSunAboveClouds = 0x3200;
 
+// Whether the sun is seen from the height of an eye: the camera's flags show it and no cloud layer is over the eye.
+bool sunSeen(int32_t eyeY, const scene::FrameSnapshot& snapshot);
+
 struct SunPlace
 {
     bool shown = false;
@@ -115,8 +118,8 @@ struct SunPlace
     float y = 0.0f;
 };
 
-// The sun's place: shown when the camera's flags show it, the camera is not below the clouds' top and the sun is
-// ahead of it (whether its picture reaches the target is the drawing's).
+// The sun's place: shown when it is seen from the camera's height and is ahead of it (whether its picture reaches the
+// target is the drawing's).
 SunPlace sunPlace(const ModernCamera& camera, const scene::FrameSnapshot& snapshot);
 
 } // namespace reborn::render::modern

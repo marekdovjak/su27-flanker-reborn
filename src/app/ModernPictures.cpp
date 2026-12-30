@@ -29,10 +29,27 @@ render::modern::Relief reliefOf(data::HillReliefSetting relief)
     }
     return Relief::Off;
 }
+
+render::modern::Sea seaOf(data::SeaSetting setting)
+{
+    using render::modern::Sea;
+    switch (setting)
+    {
+    case data::SeaSetting::Off:
+        return Sea::Off;
+    case data::SeaSetting::Soft:
+        return Sea::Soft;
+    case data::SeaSetting::Waves:
+        return Sea::Waves;
+    case data::SeaSetting::Strong:
+        return Sea::Strong;
+    }
+    return Sea::Off;
+}
 } // namespace
 
 void setModernSettings(render::modern::ModernRenderer& modern, const FlightPictures& pictures,
-                       const data::ProgramSettings& settings)
+                       const data::ProgramSettings& settings, const data::ProgramSettings* before)
 {
     modern.setLook(settings.look == data::LookSetting::Flat ? render::modern::Look::Flat
                                                             : render::modern::Look::Smooth);
@@ -42,9 +59,16 @@ void setModernSettings(render::modern::ModernRenderer& modern, const FlightPictu
     modern.setRenderScale(settings.renderScale);
     modern.setGroundDistance(settings.groundDistance);
     std::array<char, 512> problem{};
-    if (!modern.setRelief(reliefOf(settings.hillRelief), problem.data(), problem.size()))
+    if ((before == nullptr || before->hillRelief != settings.hillRelief) &&
+        !modern.setRelief(reliefOf(settings.hillRelief), problem.data(), problem.size()))
     {
         platform::log((std::string("The relief of the hills cannot be drawn: ") + problem.data()).c_str());
+    }
+    problem.fill('\0');
+    if ((before == nullptr || before->sea != settings.sea) &&
+        !modern.setSea(seaOf(settings.sea), problem.data(), problem.size()))
+    {
+        platform::log((std::string("The look of the sea cannot be drawn: ") + problem.data()).c_str());
     }
     // The objects' distance and detail; the cells' objects' detail the settings' or the game's.
     render::modern::ObjectSettings objects;

@@ -1843,3 +1843,275 @@ TEST_CASE(
     CHECK(rough != window);
     drawn.renderer->setMapFiles(nullptr);
 }
+
+namespace
+{
+// One region of the map: water where x is below the middle, land (style 1) on the other side, its middle at
+// (WallMap::kAcross, 0). All around it is no region: sea.
+struct CoastMap final : reborn::sim::MapFiles
+{
+    std::unique_ptr<reborn::test::MapBytes> region = std::make_unique<reborn::test::MapBytes>();
+
+    CoastMap()
+    {
+        region->u16(0);
+        const reborn::test::MapBytes::TileMark tile = region->beginTile(2);
+        const std::array<std::array<int16_t, 2>, 4> west{{{-8192, -8192}, {8192, -8192}, {8192, 0}, {-8192, 0}}};
+        const std::array<std::array<int16_t, 2>, 4> east{{{-8192, 0}, {8192, 0}, {8192, 8192}, {-8192, 8192}}};
+        region->polygonAt(0, 0x4000, west);
+        region->polygonAt(1, 0x4000, east);
+        region->endTile(tile);
+    }
+
+    std::span<const uint8_t> mapFile(std::string_view name) override
+    {
+        return name == data::mapFileName(0, 0, data::MapLevel::Region).view() ? region->bytes()
+                                                                              : std::span<const uint8_t>{};
+    }
+};
+} // namespace
+
+TEST_CASE("modern ground: the sea's look changes the water alone, as far as the horizon; off is the picture as it was")
+{
+    reborn::render::gl::Functions* context = glTestContext();
+    REQUIRE(context != nullptr);
+    CoastMap map;
+    Drawn drawn;
+    REQUIRE(drawn.make(*context));
+    data::PictureTables tables = bandTables();
+    for (size_t style = 0; style < data::kGroundStyles; ++style)
+    {
+        tables.groundStyles[style].colour = static_cast<uint8_t>(0x30 + style);
+    }
+    drawn.renderer->setTables(tables);
+    scene::FrameSnapshot& snapshot = *drawn.snapshot;
+    snapshot.palette[data::kGameColourBase + 0x30] = data::Rgb{10, 60, 110};
+    snapshot.palette[data::kGameColourBase + 0x31] = data::Rgb{90, 120, 50};
+    drawn.renderer->setMapFiles(&map);
+    drawn.renderer->setGroundDistance(4);
+    constexpr int32_t kHigh = 3000;
+    snapshot.camera = levelCamera(kHigh * 32);
+    snapshot.camera.pose.position.x = 0x100000; // over the coast
+    snapshot.camera.pose.position.z = 0x20000;
+    snapshot.timeOfDay.cameraFlags = 0x2;
+    snapshot.timeOfDay.sunDirection = {0, 0x1090, 0x3DD1}; // 15 degrees high ahead
+    snapshot.timeOfDay.sunLight = 0x4000;
+    modern::ModernCamera camera;
+    REQUIRE(camera.place(snapshot.camera, modern::CameraTarget{640, 480, 0}));
+    // The picture's place of a point of the sea, so many metres to the right and ahead.
+    const auto pixelAt = [&](int32_t across, int32_t ahead)
+    {
+        float x = 0.0f;
+        float y = 0.0f;
+        REQUIRE(camera.project(camera.toCamera(camera.relative({snapshot.camera.pose.position.x + across * 32, 0,
+                                                                snapshot.camera.pose.position.z + ahead * 32})),
+                               x, y));
+        return drawn.pixel(static_cast<int>(x), static_cast<int>(y));
+    };
+    const auto light = [](const Pixel& p) { return static_cast<int>(p.r) + p.g + p.b; };
+    constexpr int32_t kGlint = 11196; // ahead: where the sea turns the sun to the eye
+
+    REQUIRE(drawn.capture());
+    const auto before = drawn.rgba;
+    const Pixel land = pixelAt(1000, kGlint);
+    const Pixel plain = pixelAt(-1000, kGlint);
+    const Pixel far = pixelAt(-150000, 300000);
+    CHECK_FALSE(drawn.renderer->report().ground.farSea);
+
+    char log[512] = {};
+    for (const modern::Sea sea : {modern::Sea::Soft, modern::Sea::Waves, modern::Sea::Strong})
+    {
+        CAPTURE(static_cast<int>(sea));
+        REQUIRE_MESSAGE(drawn.renderer->setSea(sea, log, sizeof log), std::string(log));
+        // Without the points of the ground and with them: a program each.
+        for (const uint16_t flags : {uint16_t{0x2}, uint16_t{0xA}})
+        {
+            snapshot.timeOfDay.cameraFlags = flags;
+            REQUIRE(drawn.capture());
+            CHECK(drawn.renderer->report().ground.farSea);
+            CHECK(light(pixelAt(-1000, kGlint)) > light(plain) + 60); // the sun's glint
+            const Pixel still = pixelAt(1000, kGlint);
+            CHECK(still.r == land.r); // the land as it was
+            CHECK(still.g == land.g);
+            CHECK(still.b == land.b);
+        }
+        snapshot.timeOfDay.cameraFlags = 0x2;
+        // Past the ground's reach, where the original's ground was seen: the sea's haze, on both sides of the coast's
+        // line, for past the region there is no other.
+        const Pixel strip = pixelAt(-150000, 300000);
+        CHECK(std::abs(int{strip.r} - far.r) + std::abs(int{strip.g} - far.g) + std::abs(int{strip.b} - far.b) > 40);
+        const Pixel other = pixelAt(150000, 300000);
+        CHECK(std::abs(int{strip.r} - other.r) <= 2);
+        CHECK(std::abs(int{strip.g} - other.g) <= 2);
+        CHECK(std::abs(int{strip.b} - other.b) <= 2);
+    }
+
+    // The flat look has none of it, and off again is every pixel as before.
+    drawn.renderer->setLook(modern::Look::Flat);
+    REQUIRE(drawn.capture());
+    const auto flat = drawn.rgba;
+    REQUIRE(drawn.renderer->setSea(modern::Sea::Off));
+    REQUIRE(drawn.capture());
+    CHECK(drawn.rgba == flat);
+    drawn.renderer->setLook(modern::Look::Smooth);
+    REQUIRE(drawn.capture());
+    CHECK(drawn.rgba == before);
+    drawn.renderer->setMapFiles(nullptr);
+}
+
+namespace
+{
+// The context's functions with what a look makes counted, and a driver that refuses every program when told to.
+const reborn::render::gl::Functions* realGl = nullptr;
+uint32_t programsLinked = 0;
+uint32_t texturesFilled = 0;
+bool programsRefused = false;
+
+void REBORN_GL_API countedLinkProgram(reborn::render::gl::GLuint program)
+{
+    ++programsLinked;
+    realGl->linkProgram(program);
+}
+
+void REBORN_GL_API countedTexImage2D(reborn::render::gl::GLenum target, reborn::render::gl::GLint level,
+                                     reborn::render::gl::GLint internalFormat, reborn::render::gl::GLsizei width,
+                                     reborn::render::gl::GLsizei height, reborn::render::gl::GLint border,
+                                     reborn::render::gl::GLenum format, reborn::render::gl::GLenum type,
+                                     const void* pixels)
+{
+    ++texturesFilled;
+    realGl->texImage2D(target, level, internalFormat, width, height, border, format, type, pixels);
+}
+
+void REBORN_GL_API refusingGetProgramiv(reborn::render::gl::GLuint program, reborn::render::gl::GLenum name,
+                                        reborn::render::gl::GLint* value)
+{
+    realGl->getProgramiv(program, name, value);
+    if (programsRefused && name == reborn::render::gl::kLinkStatus)
+    {
+        *value = 0;
+    }
+}
+} // namespace
+
+TEST_CASE("modern ground: another look of the sea in a flight: from the next picture on, whole after any other, "
+          "nothing made for the same again")
+{
+    namespace gl = reborn::render::gl;
+    gl::Functions* context = glTestContext();
+    REQUIRE(context != nullptr);
+    realGl = context;
+    programsRefused = false;
+    gl::Functions f = *context;
+    f.linkProgram = countedLinkProgram;
+    f.texImage2D = countedTexImage2D;
+    f.getProgramiv = refusingGetProgramiv;
+    while (f.getError() != gl::kNoError)
+    {
+    }
+    CoastMap map;
+    Drawn drawn;
+    REQUIRE(drawn.make(f));
+    data::PictureTables tables = bandTables();
+    for (size_t style = 0; style < data::kGroundStyles; ++style)
+    {
+        tables.groundStyles[style].colour = static_cast<uint8_t>(0x30 + style);
+    }
+    drawn.renderer->setTables(tables);
+    scene::FrameSnapshot& snapshot = *drawn.snapshot;
+    snapshot.palette[data::kGameColourBase + 0x30] = data::Rgb{10, 60, 110};
+    snapshot.palette[data::kGameColourBase + 0x31] = data::Rgb{90, 120, 50};
+    drawn.renderer->setMapFiles(&map);
+    drawn.renderer->setGroundDistance(4);
+    snapshot.camera = levelCamera(300 * 32);
+    snapshot.camera.pose.position.x = 0x100000; // over the coast
+    snapshot.camera.pose.position.z = 0x20000;
+    snapshot.timeOfDay.cameraFlags = 0x2;
+    snapshot.timeOfDay.sunDirection = {0, 0x1090, 0x3DD1};
+    snapshot.timeOfDay.sunLight = 0x4000;
+
+    constexpr std::array<modern::Sea, 4> kSeas{modern::Sea::Off, modern::Sea::Soft, modern::Sea::Waves,
+                                               modern::Sea::Strong};
+    std::array<std::vector<uint8_t>, kSeas.size()> whole;
+    for (size_t i = 0; i < kSeas.size(); ++i)
+    {
+        REQUIRE(drawn.renderer->setSea(kSeas[i]));
+        REQUIRE(drawn.capture());
+        whole[i] = drawn.rgba;
+        for (size_t k = 0; k < i; ++k)
+        {
+            CHECK(whole[i] != whole[k]);
+        }
+    }
+
+    // A flight's pictures, into a target as a capture's: its depth passes too, so that every edge falls alike.
+    gl::Target target;
+    REQUIRE(gl::makeTarget(f, target, 640, 480, 0, true));
+    const auto draw = [&]
+    {
+        f.bindFramebuffer(gl::kFramebuffer, target.framebuffer);
+        drawn.renderer->setDepthBits(16);
+        drawn.renderer->setStencilBits(target.stencilBits);
+        drawn.renderer->draw(snapshot, 0, 640, 480);
+        std::vector<uint8_t> rgba(640 * 480 * 4);
+        f.pixelStorei(gl::kPackAlignment, 4);
+        f.readPixels(0, 0, 640, 480, gl::kRgba, gl::kUnsignedByte, rgba.data());
+        f.bindFramebuffer(gl::kFramebuffer, f.windowFramebuffer);
+        return rgba;
+    };
+    // The bottom rows (the first of them): the water and the land before the eye.
+    const auto near = [](const std::vector<uint8_t>& rgba)
+    { return std::vector<uint8_t>(rgba.begin(), rgba.begin() + 640 * 100 * 4); };
+    const uint32_t chunks = drawn.renderer->report().ground.chunksMade;
+    for (size_t from = 0; from < kSeas.size(); ++from)
+    {
+        for (size_t to = 0; to < kSeas.size(); ++to)
+        {
+            CAPTURE(from);
+            CAPTURE(to);
+            REQUIRE(drawn.renderer->setSea(kSeas[from]));
+            draw();
+            REQUIRE(drawn.renderer->setSea(kSeas[to]));
+            CHECK(near(draw()) == near(whole[to])); // the very next picture
+            draw(); // from off: the rest of the map looked at and its water given to the chip, once
+            const uint32_t programs = programsLinked;
+            const uint32_t textures = texturesFilled;
+            REQUIRE(drawn.renderer->setSea(kSeas[to]));
+            CHECK(near(draw()) == near(whole[to]));
+            CHECK(programsLinked == programs);
+            CHECK(texturesFilled == textures);
+            REQUIRE(drawn.capture());
+            CHECK(drawn.rgba == whole[to]); // whatever was before
+        }
+    }
+    CHECK(drawn.renderer->report().ground.chunksMade == chunks); // the land stays as it is
+
+    // From off the far sea comes in when the map's regions have been looked at, one a picture.
+    REQUIRE(drawn.renderer->setSea(modern::Sea::Off));
+    draw();
+    REQUIRE(drawn.renderer->setSea(modern::Sea::Soft));
+    draw();
+    CHECK_FALSE(drawn.renderer->report().ground.farSea);
+    uint32_t pictures = 1;
+    for (; !drawn.renderer->report().ground.farSea && pictures < 600; ++pictures)
+    {
+        draw();
+    }
+    CHECK(pictures < 600);
+
+    // A driver that refuses it: said, and the flight goes on with the sea off; then as if nothing had been.
+    programsRefused = true;
+    char log[512] = {};
+    CHECK_FALSE(drawn.renderer->setSea(modern::Sea::Strong, log, sizeof log));
+    CHECK(std::string(log).find("program") != std::string::npos);
+    CHECK(near(draw()) == near(whole[0]));
+    REQUIRE(drawn.capture());
+    CHECK(drawn.rgba == whole[0]);
+    programsRefused = false;
+    REQUIRE(drawn.renderer->setSea(modern::Sea::Strong));
+    REQUIRE(drawn.capture());
+    CHECK(drawn.rgba == whole[3]);
+    CHECK(f.getError() == gl::kNoError);
+    gl::deleteTarget(f, target);
+    drawn.renderer->setMapFiles(nullptr);
+}

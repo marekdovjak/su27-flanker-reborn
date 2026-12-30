@@ -28,9 +28,11 @@ bool gathersDraws(const Options& options);
 // and field of view, and whether it puts the small draws together.
 void setUpModern(render::modern::ModernRenderer& modern, const FlightPictures& pictures,
                  const data::ProgramSettings& settings, bool gathers);
-// Of it what the settings alone change: from the next picture on, nothing made anew.
+// Of it what the settings alone change: from the next picture on. With the settings set `before`, the looks that need
+// programs and textures of their own (the hills' and the sea's) are set only where they are others now: one that the
+// graphics driver refused is not tried again at each change of another setting.
 void setModernSettings(render::modern::ModernRenderer& modern, const FlightPictures& pictures,
-                       const data::ProgramSettings& settings);
+                       const data::ProgramSettings& settings, const data::ProgramSettings* before = nullptr);
 
 class ModernPictures final : public sim::PictureListener
 {

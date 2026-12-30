@@ -24,8 +24,8 @@
 # graphics is used in the window's flight (menu.md "The graphics in a flight"; opened by --press u@picture or by a finger,
 # --mouse touch@picture=graphics); the flight then runs once more in the window without it (WITHOUT: its arguments):
 # the trace, and with MODE record the track, the same; the settings KEPT (name=value,...) stand in the user's folder's
-# reborn.ini after it, the pictures SAME (two of the script's shots) are the same from the column BESIDE on, those of
-# OTHER are not (reborn_capture_check --beside, CHECK).
+# reborn.ini after it, the pictures SAME (two of the script's shots, "|" between two pairs) are the same from the column
+# BESIDE on, those of OTHER are not (reborn_capture_check --beside, CHECK).
 # The window's own options (--press, --renderer, --display-clock, --irregular-refreshes, --size, --frame-times, --smooth,
 # --frame-pacing, --mouse, --touch, --gamepad, --gamepad-script, --graphics-script, --outside-*, --video, --video-*, --classic-size, --fullscreen, --hidden-window) are left out of the headless run; with --mouse
 # the window's flight must say it took some of the gestures (the outside view's, the map's clicks). SETTINGS
@@ -174,15 +174,16 @@ if(GRAPHICS)
     endif()
   endforeach()
   foreach(pair IN ITEMS SAME OTHER)
-    if(${pair})
-      separate_arguments(shots UNIX_COMMAND "${${pair}}")
+    string(REPLACE "|" ";" pairs "${${pair}}")
+    foreach(two IN LISTS pairs)
+      separate_arguments(shots UNIX_COMMAND "${two}")
       list(TRANSFORM shots PREPEND "${OUT}/${NAME}-")
       execute_process(COMMAND "${CHECK}" --beside ${BESIDE} ${shots}
         RESULT_VARIABLE result OUTPUT_VARIABLE beside_output ERROR_VARIABLE beside_errors TIMEOUT 60)
       if((pair STREQUAL "SAME" AND NOT result STREQUAL "0") OR (pair STREQUAL "OTHER" AND NOT result STREQUAL "3"))
         message(FATAL_ERROR "The pictures ${shots}: compared ${result}, wanted ${pair}: ${beside_output}${beside_errors}")
       endif()
-    endif()
+    endforeach()
   endforeach()
   # The same flight without the page.
   separate_arguments(without UNIX_COMMAND "${WITHOUT}")
