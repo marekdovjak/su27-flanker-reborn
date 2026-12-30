@@ -7,8 +7,8 @@ of its own) when it comes. What was learned goes into `.claude/docs`, never here
 ## Now
 
 - **Next, in this order** (Marek, 2026-12-30: of all that is left only these interest him now):
-  1. The original's bugs fixed as options: eight built, off by default, by one switch of the menu's page GAME
-     or by `--corrections` (`corrections.md`). A player hardly notices any; the other known ones only if he asks.
+  1. The original's bugs fixed as options: built (24), off by default, by one switch of the menu's page GAME
+     or by `--corrections` (`corrections.md`). The battles stay as hard; nothing left but the network's and the track's.
   2. Soft smoke and explosions in the modern picture (E17, "The modern picture's extras").
   3. The shadows on the ground's shape (E11): laid on the meshes first; real shadows only after that.
 

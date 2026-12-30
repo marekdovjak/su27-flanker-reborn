@@ -222,7 +222,9 @@ void AiAircraft::attackGround(World& world, SimObject& object)
     targetId = object.id;
     if (GroundObject* const ground = object.groundObject(); ground != nullptr)
     {
-        ground->claim(world, object); // (It names itself as the attacker: the original's slip.)
+        // (The object named as its own attacker, the original's slip: its claim outlives the aircraft.)
+        ground->claim(world,
+                      world.corrections.has(data::Correction::GroundClaim) ? static_cast<SimObject&>(*this) : object);
     }
     phase = kRocketsChoose;
     shots = 1;

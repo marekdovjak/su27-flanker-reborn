@@ -427,13 +427,16 @@ void GuidedBody::turnTo(const World& world, Sight& sight)
     }
 }
 
-// Before it guides: the nose to the velocity. (The limit is measured by the target's direction: the original's slip.)
-void GuidedBody::straighten(Sight& sight)
+// Before it guides: the nose to the velocity. (The limit is measured by the target's direction: the original's slip;
+// corrected, by the velocity's.)
+void GuidedBody::straighten(const World& world, Sight& sight)
 {
     Vector3s& nose = pose.axes.axis[0];
     Vector3s along = velocity;
     normalize(along);
-    if (sub(int32_t{0x4000}, sight.noseCosine) > kStraightenTurn)
+    const int32_t cosine =
+        world.corrections.has(data::Correction::FirstTurn) ? int32_t{dot14(nose, along)} : int32_t{sight.noseCosine};
+    if (sub(int32_t{0x4000}, cosine) > kStraightenTurn)
     {
         Vector3s turn = difference(along, nose);
         normalize(turn);
@@ -607,7 +610,7 @@ StepResult GuidedBody::step(World& world)
     }
     else
     {
-        straighten(sight);
+        straighten(world, sight);
     }
     fly(world, sight.direction);
     return StepResult::Going;

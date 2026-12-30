@@ -79,7 +79,7 @@ private:
     void aim(World& world, Sight& sight);
     void climb(int32_t guidance, core::fixed::Vector3i& away) const;
     void turnTo(const World& world, Sight& sight);
-    void straighten(Sight& sight);
+    void straighten(const World& world, Sight& sight);
     void fly(const World& world, core::fixed::Vector3s along);
     void walkMotor(const World& world);
     void changeSpeed(const World& world);

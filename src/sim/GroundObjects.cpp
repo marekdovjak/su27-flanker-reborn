@@ -389,7 +389,12 @@ void detachCell(World& world, GroundObject& object)
     MapCells& cells = world.groundStore->cells;
     if (const CellList* list = cells.cell(object.cellZ, object.cellX, true))
     {
-        cells.entry(*list, object.cellIndex).object = nullptr;
+        CellEntry& entry = cells.entry(*list, object.cellIndex);
+        entry.object = nullptr;
+        if (world.corrections.has(data::Correction::Destruction))
+        {
+            entry.health = 0; // (the original's entry is whole again until the wreck)
+        }
     }
 }
 
@@ -623,8 +628,10 @@ uint32_t TargetClaim::run(World& world)
             return kPeriod;
         }
         // (The end's 16 bits against the whole clock: past 0xFFFF steps every end is past, the original's.)
-        const int32_t left =
-            static_cast<int32_t>(static_cast<uint32_t>(static_cast<uint16_t>(object.claimEnd)) - world.clock);
+        const uint32_t end = static_cast<uint16_t>(object.claimEnd);
+        const int32_t left = world.corrections.has(data::Correction::GroundClaim)
+                                 ? int32_t{static_cast<int16_t>(static_cast<uint16_t>(end - world.clock))}
+                                 : static_cast<int32_t>(end - world.clock);
         if (left > 0)
         {
             return static_cast<uint32_t>(left);

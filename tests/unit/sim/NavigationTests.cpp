@@ -219,3 +219,21 @@ TEST_CASE("navigation: after the route's last waypoint the first, corrected the 
         CHECK(player.waypoint == (corrected ? 1 : 0));
     }
 }
+
+TEST_CASE("navigation: the drift's lost bits, corrected kept")
+{
+    World& world = freshWorld();
+    PlayerAircraft& player = world.player;
+    Navigation& navigation = player.navigation;
+    player.pressureControl = 2000;
+    player.speedFine = 1 << 10;
+    player.wind = {0, 0, 0};
+    // 0x3000 across: a drift of 3, which the original masks away.
+    player.fmPose.axes.axis[0] = {0x2000, 0, 0x3000};
+    navigation.approach.across = {0, 0, 0x4000};
+    navigation.lateral = 4000;
+    navigation.alignRunway(player);
+    CHECK(player.autopilot.targetBank == -500);
+    navigation.alignRunway(player, true);
+    CHECK(player.autopilot.targetBank == -501);
+}

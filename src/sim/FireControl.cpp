@@ -565,8 +565,13 @@ void FireControl::trigger(World& world)
                 return static_cast<size_t>(n) < Stations::kCount &&
                        stations.station[static_cast<size_t>(n)].weapon == selected;
             };
+            const bool corrected = world.corrections.has(data::Correction::SpentStations);
             for (int32_t next = station + 1; same(next); ++next)
             {
+                if (corrected && stations.station[static_cast<size_t>(next)].count == 0)
+                {
+                    continue; // an empty neighbour: the original counts a round off for it
+                }
                 dropFrom(world, next, nullptr);
                 toggleSpent(world, next);
                 if ((flags & kRipple) == 0)
@@ -605,15 +610,18 @@ void FireControl::toggleSpent(World& world, int32_t station)
     {
         return;
     }
-    // The original turns the bits over instead of clearing them (a slip, kept).
+    // The original turns the bits over instead of clearing them (a slip): one already clear is set again.
+    const bool corrected = world.corrections.has(data::Correction::SpentStations);
+    const auto without = [corrected, station](uint16_t bits)
+    { return static_cast<uint16_t>(corrected ? bits & ~stationBit(station) : bits ^ stationBit(station)); };
     const Station& s = world.player.stations.station[static_cast<size_t>(station)];
     if (s.weapon < 0)
     {
-        selectedStations = static_cast<uint16_t>(selectedStations ^ stationBit(station));
+        selectedStations = without(selectedStations);
     }
     if (s.count == 0)
     {
-        readyStations = static_cast<uint16_t>(readyStations ^ stationBit(station));
+        readyStations = without(readyStations);
     }
 }
 

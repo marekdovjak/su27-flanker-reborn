@@ -839,3 +839,95 @@ TEST_CASE("AI combat: the player: a launch at it or at a wingman near it warned 
         CHECK(told == std::array<int32_t, 3>{clock == 128 ? 1 : 0, 0, 0});
     }
 }
+
+TEST_CASE("AI combat: a target its finder takes itself: its leader sent at it too, corrected not")
+{
+    for (const bool corrected : {false, true})
+    {
+        CAPTURE(corrected);
+        Sky sky;
+        World& world = sky.world();
+        world.corrections = {corrected ? static_cast<uint32_t>(data::Correction::FlightOrders) : 0u};
+        const auto flight = flightOfThree(sky);
+        AiAircraft& at = sky.add(2, 300000);
+        // The middle one looks (parted from the formation, the tail without a guided body).
+        flight[2]->stations = {};
+        AiAircraft& middle = *flight[1];
+        middle.tailId = static_cast<int16_t>(flight[2]->id);
+        middle.flightFlags = kFlightCanLead;
+        flight[0]->flightFlags |= kFlightJoined;
+        middle.mode = kAiAirCombat;
+        CHECK(middle.modeAirCombat(world) == 0);
+        CHECK(middle.target.get() == &at);
+        CHECK(heard(world, *flight[0], kMessageAttack).count == (corrected ? 0 : 1));
+    }
+}
+
+TEST_CASE("AI combat: a target handed on: the wingmen after it asked, corrected its leaders too")
+{
+    for (const bool corrected : {false, true})
+    {
+        CAPTURE(corrected);
+        Sky sky;
+        World& world = sky.world();
+        world.corrections = {corrected ? static_cast<uint32_t>(data::Correction::FlightOrders) : 0u};
+        const auto flight = flightOfThree(sky);
+        AiAircraft& attacker = sky.add(2, -200000);
+        flight[0]->flightFlags |= kFlightJoined;
+        flight[1]->stations = {};
+        flight[2]->stations = {};
+        flight[1]->receive(world, {attacker.id, flight[1]->id, kMessageHandedOn, 0});
+        CHECK(heard(world, *flight[0], kMessageAttack).count == (corrected ? 1 : 0));
+    }
+}
+
+TEST_CASE("AI combat: the missile defence of a flight's fifth: its last manoeuvre, corrected the first place's")
+{
+    for (const bool corrected : {false, true})
+    {
+        CAPTURE(corrected);
+        Sky sky;
+        World& world = sky.world();
+        world.corrections = {corrected ? static_cast<uint32_t>(data::Correction::FlightOrders) : 0u};
+        std::array<AiAircraft*, 5> flight{};
+        for (size_t n = 0; n < flight.size(); ++n)
+        {
+            flight[n] = &sky.add(1, 0, static_cast<int32_t>(6400 * n));
+            flight[n]->flightFlags = n == 0 ? kFlightCanLead : uint32_t{kFlightCanLead} | kFlightJoined;
+            flight[n]->leader = n == 0 ? nullptr : flight[n - 1];
+        }
+        flight[0]->tailId = static_cast<int16_t>(flight[4]->id);
+        REQUIRE(flight[4]->flightPosition() == 5);
+        GuidedBody& body = sky.launchedAt(*flight[4], 200000);
+        AiAircraft& fifth = *flight[4];
+        fifth.manoeuvre = kManoeuvreLevelOff;
+        fifth.defendAgainst(world, &body);
+        const int32_t before = fifth.manoeuvre;
+        CHECK(fifth.modeDefence(world) == 0);
+        CHECK(fifth.manoeuvre == (corrected ? int32_t{kManoeuvreBeamLevelB} : before));
+    }
+}
+
+TEST_CASE("AI combat: a tail gunner's next look: by the lock's age, corrected by the distance")
+{
+    GameData& game = testGame();
+    data::AircraftTypeData& type = game.tables.aircraftTypes[kLarge];
+    const data::AircraftTypeData kept = type;
+    type.flags = 0x1 | 0x40; // (a tail gunner)
+    for (const bool corrected : {false, true})
+    {
+        CAPTURE(corrected);
+        Sky sky;
+        World& world = sky.world();
+        world.corrections = {corrected ? static_cast<uint32_t>(data::Correction::GunnerWait) : 0u};
+        AiAircraft& a = sky.add(1, 0, 0, kLarge);
+        AiAircraft& at = sky.add(2, -60000);
+        a.lockTime = 7;
+        CHECK(a.findTarget(world, &at, kMessageAttack) == nullptr);
+        CHECK(a.radarIn == (corrected ? (60000 - 16000) >> 10 : 7));
+        at.pose.position.x = -20000;
+        CHECK(a.findTarget(world, &at, kMessageAttack) == &at);
+        CHECK(a.radarIn == 0);
+    }
+    type = kept;
+}

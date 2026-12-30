@@ -112,7 +112,7 @@ channel.
   mount, no owner, phase 0, timer 0, not seen yet.
 - **The aim**: from the unit to the first slot's target; each later target within 60° of that adds the *first* one's
   direction again, a half of it (a quarter when the target is no longer one, kind flag 8), then made a unit vector: so
-  the aim stays on the first target (the original's slip). Without a target none.
+  the aim stays on the first target (the original's slip, `corrections.md`). Without a target none.
 - **The track**, every `0x20` steps, with an aim: the player's aircraft, alive, of another side, nearer than half the search
   range of a radar (type flag `0x10`) and within 2° of the aim, is told of the emission (message 4 with the radar's
   warning kind). Then each slot's target: seen by the track's numbers (no elevation asked, the jamming left out) and
@@ -177,7 +177,8 @@ velocity and nose along the line to it. By its type (bit 0 of its reach) a gun o
 - **The gun's aim**: the lead (`weapons.md` "Shells and rockets") from the muzzle, never below the horizon; none above
   the type's highest elevation, on the side the mount is kept off, or within its cone of the nose (for a negative one: of
   the tail). The cone is the length of the difference of the two unit vectors in 16 bits: opposite its middle, near twice
-  a unit vector, it wraps below 0 and the gun does not fire there either (the original's slip).
+  a unit vector, it wraps below 0 and the gun does not fire there either (the original's slip,
+  `corrections.md`).
 - **A missile's aim**: at the target's place after `distance >> 13` steps of its velocity (x and z alone), none below that
   distance; held between the type's elevations, off its side and out of its cone.
 - **The reload** is an event after the mount type's time: full again if the unit is still there. A gun fires on
@@ -410,7 +411,7 @@ radars that drops decoys (Kh-31P).
 - **An attack on an object on the ground** (`attackGround`, from the beam and an attack answered): with fuel and a guided
   body at radars (`chooseBest(0x480)`; none: not free to attack the ground any more) its shots kept (on its route), its
   target dropped, its mode reset, the object its target and its target's id, claimed — naming the object itself as the
-  attacker (the original's slip: the claim then lasts while the object is a target) —, mode 7 phase 3, one shot; off its
+  attacker (the original's slip, `corrections.md`: the claim then lasts while the object is a target) —, mode 7 phase 3, one shot; off its
   route (flag 2), up to `FM12` busy too.
 - **A target dropped** (`dropTarget(hold)`; an attack answered, a missile evaded, the aircraft destroyed): in an attack
   past its first phase the object at the aim (`0xA0`) is the target first; a ground target's claim held for `hold` steps;

@@ -91,7 +91,7 @@ void Autopilot::reset()
     modes = kEngage | kRelease | kHoldAltitude;
 }
 
-void Autopilot::run(const PlayerAircraft& player, const fixed::TrigTables& trig)
+void Autopilot::run(const PlayerAircraft& player, const fixed::TrigTables& trig, bool whole)
 {
     const uint16_t running = modes & active;
     if (active == 0)
@@ -108,7 +108,7 @@ void Autopilot::run(const PlayerAircraft& player, const fixed::TrigTables& trig)
     }
     if ((running & kHoldAltitude) != 0)
     {
-        holdAltitude(player, trig);
+        holdAltitude(player, trig, whole);
     }
     if ((running & kHoldBank) != 0)
     {
@@ -120,10 +120,10 @@ void Autopilot::run(const PlayerAircraft& player, const fixed::TrigTables& trig)
     }
 }
 
-void Controls::update(PlayerAircraft& player, PlayerInput& input, const fixed::TrigTables& trig)
+void Controls::update(PlayerAircraft& player, PlayerInput& input, const fixed::TrigTables& trig, bool whole)
 {
     Autopilot& autopilot = player.autopilot;
-    autopilot.run(player, trig);
+    autopilot.run(player, trig, whole);
     const int32_t limit = (player.failures & kFailEngines) != 0 ? kFailedThrottle : 0x1000;
     const int32_t wanted = add(int32_t{autopilot.trimThrottle}, int32_t{input.throttle});
     throttle = wanted < 0 ? int16_t{0} : static_cast<int16_t>(limit < wanted ? limit : wanted);
@@ -186,7 +186,7 @@ void Autopilot::holdPitch(const PlayerAircraft& player)
     moveTrim(trimPitch, clampChange(change, kPitchChange));
 }
 
-void Autopilot::holdAltitude(const PlayerAircraft& player, const fixed::TrigTables& trig)
+void Autopilot::holdAltitude(const PlayerAircraft& player, const fixed::TrigTables& trig, bool whole)
 {
     const int32_t error = sub(player.pose.position.y, targetAltitude);
     int32_t half = 0;
@@ -203,11 +203,12 @@ void Autopilot::holdAltitude(const PlayerAircraft& player, const fixed::TrigTabl
         }
     }
     const int32_t nearness = sub(kHeightError, half < 0 ? x86::neg(half) : half);
-    // The climb's product with bits 12 and 13 cleared before the shift (the original's slip, kept).
-    const int32_t climb = sar(
-        static_cast<int32_t>(
-            static_cast<uint32_t>(mul(sar(player.speedFine, 10), int32_t{player.fmPose.axes.axis[0].y})) & 0xFFFFCFFFu),
-        12);
+    // The climb's product with bits 12 and 13 cleared before the shift (the original's slip), or whole.
+    const uint32_t kept = whole ? 0xFFFFFFFFu : 0xFFFFCFFFu;
+    const int32_t climb =
+        sar(static_cast<int32_t>(
+                static_cast<uint32_t>(mul(sar(player.speedFine, 10), int32_t{player.fmPose.axes.axis[0].y})) & kept),
+            12);
     half = add(half, divide(mul(divide(mul(climb, nearness), kHeightError), nearness), kHeightError));
     int32_t cosBank = static_cast<int16_t>(fixed::cosine(trig, player.bank));
     if (cosBank < kLeastCosine)

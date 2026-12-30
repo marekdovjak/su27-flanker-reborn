@@ -54,7 +54,8 @@ int32_t nearCellObjects(World& world, SimObject& object, int32_t ownRadius, uint
     normalize(direction);
     const data::ObjectKindTable& kinds = world.game.kinds;
     GroundQuery query(world.groundStore->cells, kinds, object.pose.position,
-                      x86::mul(x86::add(x86::add(object.speed, x86::mul(ownRadius, 4)), 600), 8), 0);
+                      x86::mul(x86::add(x86::add(object.speed, x86::mul(ownRadius, 4)), 600), 8), 0,
+                      world.corrections.has(data::Correction::HighGround));
     while (query.next())
     {
         CellEntry& entry = query.entry();

@@ -178,7 +178,9 @@ StepResult PlayerAircraft::step(World& world)
     pressurePerMass = divide(shl(divide(pressureArea, mass), kAreaShift), kPerMassDivisor);
     pressurePerMass4 = shl(pressurePerMass, 2);
     bodyAccel = toInner(bodyAxes, accel);
-    const int32_t sideways = bodyAccel.z != -1 ? int32_t{bodyAccel.z} : 0; // -1 counts as 0: the original's slip
+    const bool wholeNumbers = world.corrections.has(data::Correction::Rounding);
+    const int32_t sideways =
+        bodyAccel.z != -1 || wholeNumbers ? int32_t{bodyAccel.z} : 0; // -1 counts as 0: the original's slip
     slip = arctangent(trig, sideways, magnitude16(bodyAccel.y));
 
     if (slowStepIn == 0)
@@ -342,7 +344,9 @@ StepResult PlayerAircraft::step(World& world)
         }
         else
         {
-            aero.liftSlope = lift >= 0x8000 ? 0x8000 : lift; // 0x8000 at the top: the original's
+            // 0x8000 at the top: the original's.
+            const int32_t most = world.corrections.has(data::Correction::Rounding) ? 0x7FFF : 0x8000;
+            aero.liftSlope = lift >= most ? most : lift;
         }
         aero.pitchStability = add(sar(divide(shl(aero.groundPitch, 12), height), 1), aero.pitchStabilityBase);
     }
@@ -519,7 +523,7 @@ int32_t PlayerAircraft::update(World& world)
     {
         fireControl.step(world);
     }
-    controls.update(*this, world.input, world.game.trigTables());
+    controls.update(*this, world.input, world.game.trigTables(), world.corrections.has(data::Correction::Rounding));
     world.radio.tick();
     radarWarningStep(world);
     if ((world.clock & 3) == 0)

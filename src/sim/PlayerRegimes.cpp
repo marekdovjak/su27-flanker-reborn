@@ -127,8 +127,9 @@ int32_t PlayerAircraft::ground(World& world)
                 mul(sar(mul(pressureControl, int32_t{controls.pitch}), 13), divide(shl(aero.liftSlopeBase, 12), 15000)),
                 12);
             load = x86::neg(mul(load, emptyMassRatio));
-            // The load masked before its shift: the original's slip, kept.
-            load = sar(static_cast<int32_t>(static_cast<uint32_t>(load) & 0xFFFFC00Fu), 4);
+            // The load masked before its shift: the original's slip.
+            const uint32_t kept = world.corrections.has(data::Correction::TakeoffLoad) ? 0xFFFFFFFFu : 0xFFFFC00Fu;
+            load = sar(static_cast<int32_t>(static_cast<uint32_t>(load) & kept), 4);
             wanted = add(divide(shl(divide(load, pressurePerMass), 12), aero.liftSlope), target);
         }
         else
@@ -573,11 +574,12 @@ int32_t PlayerAircraft::departure(World& world)
     const int32_t roll = rates.x;
     const int32_t up1 = bodyAxes.axis[1].y;
     const int32_t up0 = bodyAxes.axis[0].y;
-    // The roll rate squared masked before its shift: the original's slip, kept.
-    int32_t target = add(sar(mul(sar(static_cast<int32_t>(static_cast<uint32_t>(mul(roll, roll)) & 0xFFFFF3FFu), 10),
-                                 sar(mul(up0, up1), 14)),
-                             14),
-                         sar(x86::neg(int32_t{controls.pitch}), 4));
+    // The roll rate squared masked before its shift: the original's slip.
+    const uint32_t kept = world.corrections.has(data::Correction::Rounding) ? 0xFFFFFFFFu : 0xFFFFF3FFu;
+    int32_t target = add(
+        sar(mul(sar(static_cast<int32_t>(static_cast<uint32_t>(mul(roll, roll)) & kept), 10), sar(mul(up0, up1), 14)),
+            14),
+        sar(x86::neg(int32_t{controls.pitch}), 4));
     alphaTarget = target;
     target = add(target, alpha > 0 ? int32_t{0x4FA} : int32_t{-0x4FA});
     alphaTarget = target;

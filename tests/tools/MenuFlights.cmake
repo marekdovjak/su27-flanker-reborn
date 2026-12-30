@@ -343,9 +343,9 @@ expect Recorded as T_FREEF-1.TRK
 if(NOT log MATCHES "The picture: classic flat|The picture: the classic|classic flat")
   message(FATAL_ERROR "The flight after the change is not in the picture chosen")
 endif()
-# The flight had the corrections, and its track keeps them (corrections.md): their record, all eight.
+# The flight had the corrections, and its track keeps them (corrections.md): their record, all of them.
 file(READ "${user}/tracks/T_FREEF-1.TRK" track HEX)
-if(NOT log MATCHES "bugs fixed" OR NOT track MATCHES "06005243ff000000")
+if(NOT log MATCHES "bugs fixed" OR NOT track MATCHES "06005243ffffff00")
   message(FATAL_ERROR "The flight after the change was not flown with the original's bugs fixed")
 endif()
 file(READ "${user}/reborn.ini" after)

@@ -133,12 +133,13 @@ void PlayerAircraft::hitSystems(World& world, int32_t damage)
 void PlayerAircraft::receive(World& world, const Message& message)
 {
     const SimObject* sender = world.objects.find(message.from);
-    if (id != message.to && sender != nullptr)
+    const bool wingmansHit = message.kind == kMessageDamaged && world.corrections.has(data::Correction::WingmanHit);
+    if (id != message.to && (sender != nullptr || wingmansHit))
     {
         // A wingman's message forwarded to the player: the radio says it with the wingman's number; a launch at a
         // wingman near by warns the player too. Any other kind goes on as the player's own. (A hit names no sender: a
         // wingman's in formation with the player goes on below and damages the player's own systems, the original's
-        // slip.)
+        // slip; corrected, the radio says it as the wingman's.)
         SimObject* const receiver = world.objects.find(message.to);
         if (receiver == nullptr)
         {
@@ -261,8 +262,12 @@ void PlayerAircraft::receive(World& world, const Message& message)
     {
         return;
     }
-    // The radar's kind: its lamp, and lamp 0's time (its bit only for a lock or a beam: the original's way).
-    rw.lampUntil[0] = until;
+    // The radar's kind: its lamp, and lamp 0's time (its bit only for a lock or a beam: the original's way, so a search
+    // keeps the lamp of a lock that is over; corrected, its time as its bit).
+    if (message.kind != kMessageSearched || !world.corrections.has(data::Correction::WarningLamp))
+    {
+        rw.lampUntil[0] = until;
+    }
     const int32_t kindLamp = message.arg + kKindLamps;
     if (kindLamp >= 0xB && kindLamp < 0x10)
     {

@@ -54,14 +54,15 @@ struct Autopilot
     void reset();
     // The functions allowed and running, in the original's order: engage, release, the altitude, the bank, the pitch
     // (`active` taken once before any of them changes it).
-    void run(const PlayerAircraft& player, const core::fixed::TrigTables& trig);
+    // (`whole`: Correction::Rounding.)
+    void run(const PlayerAircraft& player, const core::fixed::TrigTables& trig, bool whole = false);
 
 private:
     void engage(const PlayerAircraft& player);
     void release();
     void holdBank(const PlayerAircraft& player);
     void holdPitch(const PlayerAircraft& player);
-    void holdAltitude(const PlayerAircraft& player, const core::fixed::TrigTables& trig);
+    void holdAltitude(const PlayerAircraft& player, const core::fixed::TrigTables& trig, bool whole);
 };
 
 // The systems that fail (PlayerAircraft::failures) the flight model and the keys look at.

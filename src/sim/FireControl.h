@@ -201,7 +201,7 @@ private:
     void trackByRadar(World& world);
 
     // The aim modes (FireControlAim.cpp).
-    void aimCleared();
+    void aimCleared(const World& world);
     void aimMissile(World& world, const data::WeaponType& weapon);
     void aimSeeker(World& world, const data::WeaponType& weapon);
     void aimTvMissile(World& world, const data::WeaponType& weapon);

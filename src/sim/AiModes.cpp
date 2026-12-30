@@ -295,9 +295,9 @@ void AiAircraft::flyFinal(World& world)
     }
     const int32_t acrossNose = dot14(pose.axes.axis[0], approach.across);
     // (The original masks bits 12 and 13 of the product away before its shift.)
+    const uint32_t kept = world.corrections.has(data::Correction::Rounding) ? 0xFFFFFFFFu : 0xFFFFCFFFu;
     int32_t drift =
-        sar(static_cast<int32_t>(static_cast<uint32_t>(mul(int32_t{lowWord(shl(speed, 4))}, acrossNose)) & 0xFFFFCFFFu),
-            12);
+        sar(static_cast<int32_t>(static_cast<uint32_t>(mul(int32_t{lowWord(shl(speed, 4))}, acrossNose)) & kept), 12);
     if (drift < -0x4B00)
     {
         drift = -0x4B00;

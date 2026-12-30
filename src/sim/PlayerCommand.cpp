@@ -221,7 +221,8 @@ void PlayerAircraft::orderAttack(World& world, uint8_t key)
         }
     }
     // The nearest enemy aircraft its side's radars see within 15 km ahead or behind: first one no member has as its
-    // target, then any. Each round without one: its first member that answers says no (so twice, the original's).
+    // target, then any. Each round without one: its first member that answers says no (so twice, the original's;
+    // corrected, after the last).
     for (int32_t round = 0;;)
     {
         SimObject* best = nullptr;
@@ -244,6 +245,10 @@ void PlayerAircraft::orderAttack(World& world, uint8_t key)
             best = object;
         }
         ++round;
+        if (best == nullptr && round < 2 && world.corrections.has(data::Correction::FlightOrders))
+        {
+            continue;
+        }
         if (best == nullptr)
         {
             for (Aircraft* member = flightTail(world); member != nullptr && member != this; member = member->leader)

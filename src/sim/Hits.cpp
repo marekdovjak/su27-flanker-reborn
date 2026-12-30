@@ -588,7 +588,11 @@ uint32_t DestructionEvent::runStage(World& world)
             plume->makeAt(world, at, x86::shl(int32_t{kind.radius}, 5), ship ? kShipPlumeAge : kPlumeAge);
             world.objects.add(*plume);
         }
-        [[fallthrough]]; // the stage is the explosion's now: the next run makes a second one
+        if (world.corrections.has(data::Correction::Destruction))
+        {
+            ++stage;
+        }
+        [[fallthrough]]; // the stage is the explosion's now: the next run makes a second one (corrected, the wreck)
     case kExplosion:
         if ((kind.flags & data::kKindDetailBits) != 0)
         {

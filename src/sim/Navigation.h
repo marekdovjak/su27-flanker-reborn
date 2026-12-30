@@ -60,11 +60,12 @@ public:
     void toPoint(const PlayerAircraft& player, const core::fixed::TrigTables& trig,
                  const core::fixed::Vector3i& point);
     // The pitch the autopilot wants for `wantedAltitude`.
-    void holdAltitude(PlayerAircraft& player, const core::fixed::TrigTables& trig);
+    // (`whole`: Correction::Rounding, here and below.)
+    void holdAltitude(PlayerAircraft& player, const core::fixed::TrigTables& trig, bool whole = false);
     // The bank (or the rudder's trim when nearly on course) the autopilot wants for `courseError`.
     void holdCourse(PlayerAircraft& player);
     // On the glide path: the bank against the side offset and the drift across the runway.
-    void alignRunway(PlayerAircraft& player);
+    void alignRunway(PlayerAircraft& player, bool whole = false);
     // The HSI's leg: the route's leg from the previous waypoint in МАРШ, else the runway's heading.
     void setLegCourse(const PlayerAircraft& player, const core::fixed::TrigTables& trig);
 

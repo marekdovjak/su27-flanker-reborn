@@ -401,7 +401,11 @@ void FireControl::closeCombat(World& world)
         return;
     }
     const data::PlayerRadar& radar = world.game.weapons.radar;
-    // Every moving object, though one is locked already: the last that fits is kept (the original's slip).
+    // Every moving object, though one is locked already: the last that fits is kept (the original's slip; corrected,
+    // the first, its speed within the search's bounds).
+    const bool first = world.corrections.has(data::Correction::LockSearch);
+    const auto speedFits = [first](int32_t speed)
+    { return first ? speed >= kSlowest && speed <= kFastest : speed > kSlowest && speed < kFastest; };
     for (SimObject* object = world.objects.first(); object != nullptr; object = object->next())
     {
         if ((object->flags & kObjectMoving) == 0)
@@ -449,7 +453,7 @@ void FireControl::closeCombat(World& world)
                 flags = static_cast<uint16_t>(flags | kEosOn);
             }
         }
-        else if ((object->flags & kObjectSeenByRadar) != 0 && object->speed > kSlowest && object->speed < kFastest &&
+        else if ((object->flags & kObjectSeenByRadar) != 0 && speedFits(object->speed) &&
                  object->pose.position.y > kLowest)
         {
             flags = static_cast<uint16_t>(flags | kRadarOn);
@@ -461,6 +465,10 @@ void FireControl::closeCombat(World& world)
             setAimMode(world);
             input.keys = static_cast<uint16_t>(input.keys & ~kButtonLock);
             world.player.hudSymbols |= kHudSymbolNoRange;
+            if (first)
+            {
+                break;
+            }
         }
     }
     scanClock = x86::add(world.clock, static_cast<uint32_t>(radar.closeCombatPeriod));
@@ -503,6 +511,12 @@ void FireControl::groundCursor(World& world)
     if (groundStep == 0)
     {
         groundPointAngles(world);
+        if (pointSeen == 0 && world.corrections.has(data::Correction::GroundPoint))
+        {
+            // The beam meets no ground: the original holds the point of the last time it did.
+            groundStep = 1;
+            return;
+        }
         radarMode = kRadarGroundLocked;
         return;
     }

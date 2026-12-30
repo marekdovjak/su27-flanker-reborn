@@ -163,7 +163,7 @@ bool channelWords(sim::World& world, const sim::GroundObject& owner, sim::UnitCh
     int16_t heading = 0;
     int16_t pitch = kAntennaSearchPitch;
     core::fixed::Vector3s direction{};
-    if (channel.aim(owner, direction))
+    if (channel.aim(owner, direction, world.corrections.has(data::Correction::AntennaAim)))
     {
         aimAngles(world, owner, direction, heading, pitch);
     }

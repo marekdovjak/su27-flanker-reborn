@@ -255,8 +255,8 @@ void AiAircraft::answerForFlight(World& world, const Message& message, SimObject
             }
             member = aiAircraft(world, way == 0 ? member->wingman(world) : member->leader);
         }
-        // (One handed on goes on from where the first way ended.)
-        if (message.kind != kMessageHandedOn)
+        // (One handed on goes on from where the first way ended: so its leaders are never asked; corrected, they are.)
+        if (message.kind != kMessageHandedOn || world.corrections.has(data::Correction::FlightOrders))
         {
             member = first;
         }
@@ -296,7 +296,7 @@ void AiAircraft::answerOnGround(World& world, const Message& message, SimObject&
             }
             member->aiFlags &= ~kAiCanAttackGround;
         }
-        if (message.kind != kMessageHandedOn)
+        if (message.kind != kMessageHandedOn || world.corrections.has(data::Correction::FlightOrders))
         {
             member = &first;
         }

@@ -574,10 +574,78 @@ TEST_CASE("unit fire: the aim kept off a side and out of a cone")
     // difference's 16 bits (the original's slip).
     gunPlace.coneCosine = -0x2000;
     CHECK(gun.aimGun(world, unit, direction, muzzle) == 0);
+    world.corrections = {static_cast<uint32_t>(data::Correction::GunCone)};
+    CHECK(gun.aimGun(world, unit, direction, muzzle) > 3);
+    target.pose.position = {-200000, 0, 0}; // in the cone
+    CHECK(gun.aimGun(world, unit, direction, muzzle) == 0);
+    world.corrections = {};
     target.pose.position = {0, 0, 200000};
     CHECK(gun.aimGun(world, unit, direction, muzzle) > 3);
     gunPlace.coneCosine = 0;
     launcherPlace.coneCosine = 0;
     gun.giveTarget(nullptr);
     launcher.giveTarget(nullptr);
+}
+
+TEST_CASE("unit fire: a channel's antenna with two targets looks at the first, corrected between them")
+{
+    TestWorld fixture;
+    World& world = fixture.world();
+    GroundObject& unit = placeUnit(world, kGunType, 0, 0);
+    Mover first;
+    Mover second;
+    place(world, first, 200000, 0);
+    place(world, second, 160000, 120000); // 37 degrees aside
+    UnitChannel& channel = world.unitChannel(unit.firstChannel);
+    channel.targets[0].take(world, first);
+    Vector3s direction{};
+    REQUIRE(channel.aim(unit, direction, true));
+    CHECK(direction.x > 0x3FF0); // one alone
+    channel.targets[1].take(world, second);
+    REQUIRE(channel.aim(unit, direction));
+    CHECK(direction.x > 0x3FF0);
+    CHECK(direction.z < 0x10);
+    REQUIRE(channel.aim(unit, direction, true));
+    CHECK(direction.x > 15900); // 12 degrees: the second weighs half
+    CHECK(direction.x < 16100);
+    CHECK(direction.z > 3300);
+    CHECK(direction.z < 3600);
+    // More than 60 degrees aside: the first alone.
+    second.pose.position = {50000, 1500, 200000};
+    REQUIRE(channel.aim(unit, direction, true));
+    CHECK(direction.x > 0x3FF0);
+    channel.targets[0].clear(world);
+    channel.targets[1].clear(world);
+}
+
+TEST_CASE("unit fire: a target's claim goes with its attacker, its end past 65535 steps")
+{
+    for (const bool corrected : {false, true})
+    {
+        CAPTURE(corrected);
+        TestWorld fixture;
+        World& world = fixture.world();
+        world.corrections = {corrected ? static_cast<uint32_t>(data::Correction::GroundClaim) : 0u};
+        world.clock = 0x10000 + 1000;
+        GroundObject& unit = placeUnit(world, kGunType, 0, 0);
+        unit.flags |= kObjectTarget;
+        Mover attacker;
+        place(world, attacker, 100000, 0);
+        unit.claim(world, attacker);
+        CHECK(unit.claimEnd == -1);
+        world.clock += TargetClaim::kPeriod;
+        world.events.runDue(world);
+        CHECK(unit.claimEnd == -1);
+        // Let go with 500 steps to hold: the original's 16 bits against the whole clock are long past.
+        unit.releaseClaim(world, 500);
+        world.clock += TargetClaim::kPeriod;
+        world.events.runDue(world);
+        CHECK((unit.claimEnd != 0) == corrected);
+        for (int32_t n = 0; n < 500; ++n)
+        {
+            ++world.clock;
+            world.events.runDue(world);
+        }
+        CHECK(unit.claimEnd == 0);
+    }
 }

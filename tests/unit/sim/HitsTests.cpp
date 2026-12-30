@@ -734,6 +734,15 @@ TEST_CASE("hits: a wingman's hit in formation goes to its leader's systems, an F
     world.objects.add(*wingman);
     wingman->receive(world, {0, wingman->id, kMessageDamaged, 4});
     CHECK(world.systemStrengths[systemsDrawn<1>(0x1234)[0]] == 6);
+    CHECK(player.shake.hits == 1);
+    // Corrected its leader hears of it by the radio and keeps its systems; its own hit as ever.
+    world.corrections = {static_cast<uint32_t>(data::Correction::WingmanHit)};
+    wingman->receive(world, {0, wingman->id, kMessageDamaged, 4});
+    CHECK(player.shake.hits == 1);
+    CHECK(world.systemStrengths[systemsDrawn<1>(0x1234)[0]] == 6);
+    player.receive(world, {0, player.id, kMessageDamaged, 4});
+    CHECK(player.shake.hits == 2);
+    world.corrections = {};
 
     // Alone it only draws its answer's chance.
     wingman->leader = nullptr;
@@ -818,4 +827,57 @@ TEST_CASE("hits: a missile launched at the player lights its warning, not with t
     player.failures = kFailLaunchWarning;
     player.receive(world, {0, 1, kMessageLaunched, 0});
     CHECK((player.warnings.bits & Warnings::kLaunchBit) == 0);
+}
+
+TEST_CASE("hits: a building destroyed: corrected with one explosion, its entry without health until the wreck")
+{
+    FreshWorld fresh;
+    World& world = fresh.world();
+    world.corrections = {static_cast<uint32_t>(data::Correction::Destruction)};
+    GroundObject& building = build(world, kBuilding, 1000, 2000);
+    Mover source;
+    source.pose.position = {1000, 0, 2000};
+    explode(world, source, source.pose.position, {kWarheadPenetrating, 120, 20}, nullptr);
+    CHECK(building.health == -20);
+    const auto newBy = [&world](uint32_t steps)
+    {
+        const uint32_t before = world.objects.added();
+        world.clock = 1000 + steps;
+        world.events.runDue(world);
+        return world.objects.added() - before;
+    };
+    CHECK(newBy(1) == 0);
+    CHECK(newBy(2) == 1); // the fire
+    CHECK(entryOf(building).kind == kBuilding);
+    CHECK(entryOf(building).health == 0);
+    CHECK(newBy(22) == 2); // the plume, the explosion
+    CHECK(entryOf(building).kind == kBuilding);
+    // Another hit finds nothing whole there: no second destruction.
+    explode(world, source, source.pose.position, {kWarheadPenetrating, 120, 20}, nullptr);
+    CHECK(newBy(26) == 0);
+    CHECK(newBy(54) == 0); // the wreck, 32 steps sooner than the original's
+    CHECK(entryOf(building).kind == kRuin);
+    CHECK(newBy(86) == 0);
+    CHECK(world.events.first() == nullptr);
+}
+
+TEST_CASE("hits: an object on high ground: looked for by the height above the sea, corrected above the object")
+{
+    // A house of the map 80 m above the sea, a body 5 m over it moving on: nearCellObjects as the collision asks it.
+    for (const bool corrected : {false, true})
+    {
+        CAPTURE(corrected);
+        FreshWorld fresh;
+        MapCells& cells = stores().ground.cells;
+        cells.addObject(kHouse, {1000, 0, 2000}, 0, 80 * 32);
+        GroundQuery query(cells, hitsGame().kinds, {1000, 85 * 32, 2000}, 200 * 32, 0, corrected);
+        REQUIRE(query.next());
+        CHECK(query.distance() == (corrected ? 5 * 32 : 85 * 32));
+        CHECK_FALSE(query.next());
+        // On the low ground both see the same.
+        cells.addObject(kBuilding, {1000 + 0x40000, 0, 2000}, 0, 0);
+        GroundQuery low(cells, hitsGame().kinds, {1000 + 0x40000, 5 * 32, 2000}, 200 * 32, 0, corrected);
+        REQUIRE(low.next());
+        CHECK(low.distance() == 5 * 32);
+    }
 }

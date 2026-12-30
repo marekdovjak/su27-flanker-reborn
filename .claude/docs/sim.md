@@ -790,7 +790,7 @@ handled as the load reads it, in the file's order (`readUnitRecord`):
   stay claimed, counted and logged at the flight's end): `ai.md` "A ground target's claim".
 - **The query** (`GroundQuery`): the cells of the square of the radius around a point, x outer, z inner, each list in
   its order; an entry of a kind with every flag asked (the flags sign-extended against the kind's), whose distance
-  (`ApproxLength3` of the z and x differences and the point's height, each `>> 3`) is below the radius `>> 3`; the
+  (`ApproxLength3` of the z and x differences and the point's height, not the difference (`corrections.md`), each `>> 3`) is below the radius `>> 3`; the
   distance `<< 3`. A cell's object (the map's own) found becomes a ground object of its entry for the while: in the
   world, never added, let go by its finder, its health left in the entry. **The nearest** (`findNearestGround`, the
   point's height 0): an entry strictly nearer than the last, with `0x800` among the flags one no attacker has claimed,

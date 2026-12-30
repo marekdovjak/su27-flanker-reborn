@@ -184,16 +184,20 @@ void FireControl::aimStep(World& world)
         aimGuidedBomb(world, weapon);
         break;
     case kAimCleared:
-        aimCleared();
+        aimCleared(world);
         break;
     default:
         break;
     }
 }
 
-void FireControl::aimCleared()
+void FireControl::aimCleared(const World& world)
 {
     aimMarkX = 0; // (its height stays: the original's slip)
+    if (world.corrections.has(data::Correction::AimMarks))
+    {
+        aimMarkY = 0;
+    }
     flightTime = 0;
     markElevation = 0;
     markAzimuth = 0;
@@ -320,10 +324,13 @@ void FireControl::aimSeeker(World& world, const data::WeaponType& weapon)
     {
         return;
     }
-    // Every moving object with heat, the player's own too: the last that fits is kept (the original's slips).
+    // Every moving object with heat, the player's own too: the last that fits is kept (the original's slips; corrected,
+    // the first, and never its own).
+    const bool first = world.corrections.has(data::Correction::LockSearch);
     for (SimObject* object = world.objects.first(); object != nullptr; object = object->next())
     {
-        if ((object->flags & kObjectMoving) == 0 || (object->flags & kObjectSeenByInfrared) == 0)
+        if ((object->flags & kObjectMoving) == 0 || (object->flags & kObjectSeenByInfrared) == 0 ||
+            (first && object == &player))
         {
             continue;
         }
@@ -349,6 +356,10 @@ void FireControl::aimSeeker(World& world, const data::WeaponType& weapon)
         takeLockKey(world);
         readyStations = selectedStations;
         groundTarget.set(object);
+        if (first)
+        {
+            return;
+        }
     }
 }
 
@@ -439,6 +450,12 @@ void FireControl::aimAntiRadar(World& world, const data::WeaponType& weapon)
             takeLockKey(world);
             groundTarget.set(found);
             readyStations = selectedStations;
+            if (world.corrections.has(data::Correction::LockSearch))
+            {
+                // (The search left the last radar's; corrected, the one found.)
+                directionTo(world, *found);
+                bodyAngles(world);
+            }
         }
         return;
     }
@@ -618,7 +635,15 @@ void FireControl::aimGunGround(World& world, const data::WeaponType& weapon)
                 unit({mul(int32_t{v.x}, t), sub(mul(int32_t{v.y}, t), shotDrop(t)), mul(int32_t{v.z}, t)}));
     markAzimuth = sideAngle(trig, inBody);
     markElevation = upAngle(trig, inBody);
-    aimMarkX = markElevation; // (the height into the side's field, its own left as it was: the original's slip)
+    if (world.corrections.has(data::Correction::AimMarks))
+    {
+        aimMarkX = markAzimuth;
+        aimMarkY = markElevation;
+    }
+    else
+    {
+        aimMarkX = markElevation; // (the height into the side's field, its own left as it was: the original's slip)
+    }
     maxRange = far16;
     minRange = near16;
     const int16_t range = rangeOf(distance);

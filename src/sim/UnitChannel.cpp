@@ -75,7 +75,7 @@ ChannelTarget* UnitChannel::freePlace()
     return nullptr;
 }
 
-bool UnitChannel::aim(const GroundObject& owner, Vector3s& direction) const
+bool UnitChannel::aim(const GroundObject& owner, Vector3s& direction, bool between) const
 {
     int32_t i = 0;
     while (i < slots && !targets[static_cast<size_t>(i)].used())
@@ -91,12 +91,18 @@ bool UnitChannel::aim(const GroundObject& owner, Vector3s& direction) const
     for (++i; i < slots; ++i)
     {
         const SimObject* other = targets[static_cast<size_t>(i)].target.get();
-        if (other == nullptr || dot14(direction, directionFrom(owner, *other)) <= kAimTogether)
+        if (other == nullptr)
         {
             continue;
         }
+        const Vector3s toOther = directionFrom(owner, *other);
+        if (dot14(direction, toOther) <= kAimTogether)
+        {
+            continue;
+        }
+        const Vector3s& added = between ? toOther : direction;
         const int32_t less = (other->flags & kObjectTarget) != 0 ? 1 : 2;
-        sum = add(sum, Vector3i{direction.x >> less, direction.y >> less, direction.z >> less});
+        sum = add(sum, Vector3i{added.x >> less, added.y >> less, added.z >> less});
     }
     directionTo(direction, sum, {});
     return true;
@@ -111,7 +117,7 @@ void UnitChannel::track(World& world, const GroundObject& owner)
     }
     countdown = kTrackPeriod;
     Vector3s beam{};
-    if (!aim(owner, beam))
+    if (!aim(owner, beam, world.corrections.has(data::Correction::AntennaAim)))
     {
         return;
     }

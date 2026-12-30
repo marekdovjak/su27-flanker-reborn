@@ -152,12 +152,13 @@ private:
 // The ground's objects within a radius of a point, cell by cell (GroundQuery_init, GroundQuery_next): the cells of the
 // square around it, x outer and z inner, each cell's entries in order; an entry of a kind with all of `flags` (0: any)
 // whose distance from the point (each way in 1/8 units, the third term the point's height, not the difference) is
-// within the radius. The map's sub-blocks are read on the way.
+// within the radius; with `aboveEntry` (Correction::HighGround) the third term is the height above the entry. The map's
+// sub-blocks are read on the way.
 class GroundQuery
 {
 public:
     GroundQuery(MapCells& cells, const data::ObjectKindTable& kinds, const core::fixed::Vector3i& centre,
-                int32_t radius, uint16_t flags);
+                int32_t radius, uint16_t flags, bool aboveEntry = false);
 
     // The next entry; false after the last. `entry()`, `object()` (its ground object, null for a map's object that
     // has none: the original makes one for the while) and `distance()` (whole units) describe it.
@@ -195,6 +196,7 @@ private:
     MapCells& cells_;
     const data::ObjectKindTable& kinds_;
     uint16_t flags_ = 0;
+    bool aboveEntry_ = false;
     int16_t zMin_ = 0;
     int16_t zMax_ = 0;
     int16_t xMax_ = 0;

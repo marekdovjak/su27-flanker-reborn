@@ -436,3 +436,34 @@ TEST_CASE("weapons: a guided body is launched with its trail and reaches its tar
     first.owner.set(nullptr);
     world.objects.remove(target);
 }
+
+TEST_CASE("weapons: a guided body before it guides: turned at once with its target ahead, corrected by its own angle")
+{
+    for (const bool corrected : {false, true})
+    {
+        CAPTURE(corrected);
+        World& world = freshWorld();
+        world.corrections = {corrected ? static_cast<uint32_t>(data::Correction::FirstTurn) : 0u};
+        PlayerAircraft& player = world.player;
+        player.flags |= kObjectMoving;
+        OtherObject target;
+        target.pose.axes = core::fixed::identityAxes();
+        target.pose.position = {player.pose.position.x + 60000, player.pose.position.y, player.pose.position.z};
+        world.objects.add(target);
+        player.stations.station[1] = {kGuided, 1};
+        player.stations.launch(world, player, 1, &target);
+        GuidedBody& body = weapons().guidedBodies.slots[0];
+        uint8_t& guideAfter = weaponsGame().weapons.types[static_cast<size_t>(kGuided)].guideAfter;
+        const uint8_t kept = guideAfter;
+        guideAfter = 100;
+        body.velocity = {300, 0, 300}; // 45 degrees off its nose
+        body.pose.axes = core::fixed::identityAxes();
+        body.step(world);
+        guideAfter = kept;
+        CHECK((body.pose.axes.axis[0].z > 11000) == !corrected);
+        CHECK(body.pose.axes.axis[0].z > 0);
+        body.target.set(nullptr);
+        body.owner.set(nullptr);
+        world.objects.remove(target);
+    }
+}

@@ -3,7 +3,7 @@
 namespace reborn::data
 {
 
-const std::array<CorrectionName, 8> kCorrectionNames{{
+const std::array<CorrectionName, 24> kCorrectionNames{{
     {Correction::DropScatter, "drop-scatter"},
     {Correction::SearchReach, "search-reach"},
     {Correction::WingmanWeapon, "wingman-weapon"},
@@ -12,6 +12,22 @@ const std::array<CorrectionName, 8> kCorrectionNames{{
     {Correction::SystemFailure, "system-failure"},
     {Correction::RouteRound, "route-round"},
     {Correction::NearestMount, "nearest-mount"},
+    {Correction::LockSearch, "lock-search"},
+    {Correction::GroundPoint, "ground-point"},
+    {Correction::SpentStations, "spent-stations"},
+    {Correction::AimMarks, "aim-marks"},
+    {Correction::Rounding, "rounding"},
+    {Correction::TakeoffLoad, "takeoff-load"},
+    {Correction::WarningLamp, "warning-lamp"},
+    {Correction::WingmanHit, "wingman-hit"},
+    {Correction::FlightOrders, "flight-orders"},
+    {Correction::GunnerWait, "gunner-wait"},
+    {Correction::GroundClaim, "ground-claim"},
+    {Correction::FirstTurn, "first-turn"},
+    {Correction::AntennaAim, "antenna-aim"},
+    {Correction::GunCone, "gun-cone"},
+    {Correction::Destruction, "destruction"},
+    {Correction::HighGround, "high-ground"},
 }};
 
 bool readCorrections(std::string_view text, Corrections& corrections)

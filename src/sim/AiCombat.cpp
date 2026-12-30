@@ -67,6 +67,10 @@ void AiAircraft::lookForTarget(World& world)
         if (own)
         {
             take();
+            if (target.get() == found && world.corrections.has(data::Correction::FlightOrders))
+            {
+                break; // (the original sends a leader above it at the same one too)
+            }
         }
         else if (member->chooseGuided(world))
         {

@@ -20,7 +20,7 @@ struct Controls
 
     // The autopilot's functions run, then the controls: as given plus the autopilot's trims, clamped; the given pitch
     // itself held at most 0x800.
-    void update(PlayerAircraft& player, PlayerInput& input, const core::fixed::TrigTables& trig);
+    void update(PlayerAircraft& player, PlayerInput& input, const core::fixed::TrigTables& trig, bool whole = false);
 };
 
 } // namespace reborn::sim

@@ -107,7 +107,7 @@ held to their ranges (the throttle to `0xDE8` with an engine failed), and the pi
 Engage starts the altitude hold (its target the height, at least `0x640`) or the bank and pitch hold, by the lamp the
 key lit. Release takes the roll and rudder trims off at once and the pitch trim by 3 a step, off below `0x30`. The
 holds move the roll and pitch trims by their errors and rates, a step at most `0x40` and `0x30`; the altitude hold
-aims the pitch by the height's error and the climb (a product with two bits cleared: the original's slip, kept),
+aims the pitch by the height's error and the climb (a product with two bits cleared: the original's slip, `corrections.md`),
 within `-0x222` (lower with speed) .. `0x555`.
 
 The pilot's controls are read at the step's start (the keyboard's and the joystick's, `sim.md` "The pilot's
@@ -214,7 +214,7 @@ the system's number):
   the original would draw for ever; this code stops there.
 - Then the systems fail together (`fail`). A hit without health left does nothing here.
 - **A wingman's hit**: in formation it passes its message to its top leader (`sim.md` "AI aircraft"). A hit names no
-  sender, so a leading player takes it as its own and its own systems are damaged, its health not (the original's slip,
+  sender, so a leading player takes it as its own and its own systems are damaged, its health not (the original's slip, `corrections.md`,
   **verified** by x86 for the message as it comes).
 - **The shake**: 5 pictures for a damage under 11, else 9 ("The cockpit's shake").
 

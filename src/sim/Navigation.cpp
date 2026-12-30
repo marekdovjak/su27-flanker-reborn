@@ -107,10 +107,11 @@ int32_t halfWithin(int32_t value, int32_t most)
     return half >= most ? most : half;
 }
 
-// A product with bits 12 and 13 cleared before the shift by 12 (as the autopilot's climb: the original's slip, kept).
-int32_t productShift12(int32_t a, int32_t b)
+// A product with bits 12 and 13 cleared before the shift by 12 (as the autopilot's climb: the original's slip), or
+// whole.
+int32_t productShift12(int32_t a, int32_t b, bool whole)
 {
-    return sar(static_cast<int32_t>(static_cast<uint32_t>(mul(a, b)) & 0xFFFFCFFFu), 12);
+    return sar(static_cast<int32_t>(static_cast<uint32_t>(mul(a, b)) & (whole ? 0xFFFFFFFFu : 0xFFFFCFFFu)), 12);
 }
 
 // A point's distance at which its speed takes it within reach: speed / 35 (in 16 bits) × speed × 16.
@@ -296,7 +297,7 @@ void Navigation::route(PlayerAircraft& player, World& world)
     wantedAltitude = height;
     wantedAltitudeM = static_cast<int16_t>(sar(height, 5));
     holdCourse(player);
-    holdAltitude(player, trig);
+    holdAltitude(player, trig, world.corrections.has(data::Correction::Rounding));
     stepDirectorPitch(player);
     directorBank = static_cast<int16_t>(neg(int32_t{courseError}));
     player.autopilot.modes |= Autopilot::kHoldBank;
@@ -341,7 +342,7 @@ void Navigation::returnHome(PlayerAircraft& player, World& world)
     const int32_t height = add(approach.entry.y, above);
     wantedAltitude = height;
     wantedAltitudeM = static_cast<int16_t>(sar(height, 5));
-    holdAltitude(player, trig);
+    holdAltitude(player, trig, world.corrections.has(data::Correction::Rounding));
     holdCourse(player);
     stepDirectorPitch(player);
     directorBank = static_cast<int16_t>(neg(int32_t{courseError}));
@@ -442,8 +443,8 @@ void Navigation::landing(PlayerAircraft& player, World& world)
             autopilot.trimRoll = 0;
             autopilot.modes = static_cast<uint16_t>(autopilot.modes & ~kBankAndPitch);
         }
-        alignRunway(player);
-        holdAltitude(player, trig);
+        alignRunway(player, world.corrections.has(data::Correction::Rounding));
+        holdAltitude(player, trig, world.corrections.has(data::Correction::Rounding));
         stepDirectorPitch(player);
         directorBank = courseError;
         if (dot14(direction, approach.along) > 0)
@@ -466,7 +467,7 @@ void Navigation::landing(PlayerAircraft& player, World& world)
         const uint16_t course = static_cast<uint16_t>(0x4000 - approach.heading);
         wantedCourse = course;
         courseError = static_cast<int16_t>(wrapCourse(static_cast<uint16_t>(course - player.heading)));
-        holdAltitude(player, trig);
+        holdAltitude(player, trig, world.corrections.has(data::Correction::Rounding));
         holdCourse(player);
         stepDirectorPitch(player);
         directorBank = static_cast<int16_t>(neg(int32_t{courseError}));
@@ -497,11 +498,11 @@ void Navigation::toPoint(const PlayerAircraft& player, const TrigTables& trig, c
     distance = approxLength3(to.x, to.y, to.z);
 }
 
-void Navigation::holdAltitude(PlayerAircraft& player, const TrigTables& trig)
+void Navigation::holdAltitude(PlayerAircraft& player, const TrigTables& trig, bool whole)
 {
     const int32_t half = halfWithin(sub(player.pose.position.y, wantedAltitude), kHeightError);
     const int32_t nearness = sub(kHeightError, half < 0 ? neg(half) : half);
-    const int32_t climb = productShift12(sar(player.speedFine, 10), int32_t{player.fmPose.axes.axis[0].y});
+    const int32_t climb = productShift12(sar(player.speedFine, 10), int32_t{player.fmPose.axes.axis[0].y}, whole);
     const int32_t lead = add(half, divide(mul(divide(mul(climb, nearness), kHeightError), nearness), kHeightError));
     const bool near = lead >= 0 ? lead < kNearHeight : lead > -kNearHeight;
     if (!near && !(mode == kLanding && landingPhase == kGlidePath))
@@ -590,12 +591,12 @@ void Navigation::holdCourse(PlayerAircraft& player)
     }
 }
 
-void Navigation::alignRunway(PlayerAircraft& player)
+void Navigation::alignRunway(PlayerAircraft& player, bool whole)
 {
     const int32_t offset = halfWithin(lateral, kOffsetMost);
     const int32_t side = dot14(player.fmPose.axes.axis[0], approach.across);
     const int16_t wind = static_cast<int16_t>(length(player.wind));
-    int32_t drift = productShift12(add(shl(int32_t{wind}, 4), sar(player.speedFine, 10)), side);
+    int32_t drift = productShift12(add(shl(int32_t{wind}, 4), sar(player.speedFine, 10)), side, whole);
     if (drift < -kDriftMost)
     {
         drift = -kDriftMost;

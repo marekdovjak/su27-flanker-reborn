@@ -277,7 +277,9 @@ int32_t UnitMount::aimGun(const World& world, const GroundObject& owner, Vector3
     {
         const Cone cone = coneOf(owner, place.coneCosine);
         const Vector3s off = difference(direction, cone.middle);
-        if (low16(approxLength3(off.x, off.y, off.z)) < cone.size)
+        // (In 16 bits, so away from the cone too, near twice a unit vector: the original's slip.)
+        const int32_t size = approxLength3(off.x, off.y, off.z);
+        if ((world.corrections.has(data::Correction::GunCone) ? size : int32_t{low16(size)}) < cone.size)
         {
             return 0;
         }
@@ -319,7 +321,8 @@ int32_t UnitMount::aimLauncher(const World& world, const GroundObject& owner, Ve
         Vector3s level{direction.x, 0, direction.z};
         normalize(level);
         Vector3s off = difference(level, cone.middle);
-        const int16_t size = low16(static_cast<int32_t>(length(off)));
+        const int32_t apart = static_cast<int32_t>(length(off)); // (in 16 bits, as the gun's)
+        const int32_t size = world.corrections.has(data::Correction::GunCone) ? apart : int32_t{low16(apart)};
         if (size < cone.size)
         {
             if (size == 0)

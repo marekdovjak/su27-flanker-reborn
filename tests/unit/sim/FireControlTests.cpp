@@ -485,3 +485,178 @@ TEST_CASE("fire control: a counted reference keeps its object and tells it when 
     one.set(nullptr);
     CHECK(b.times == 1);
 }
+
+TEST_CASE("fire control: the seeker's and close combat's lock: the last that fits, corrected the first")
+{
+    for (const bool corrected : {false, true})
+    {
+        CAPTURE(corrected);
+        for (const int16_t mode : {kMasterBoresight, kMasterCloseCombat})
+        {
+            CAPTURE(mode);
+            Sky sky;
+            World& w = sky.world();
+            w.corrections = {corrected ? static_cast<uint32_t>(data::Correction::LockSearch) : 0u};
+            FireControl& f = sky.fire();
+            Target other;
+            other.flags = kObjectSteps;
+            w.objects.add(other);
+            other.side = 2;
+            other.speed = 300;
+            other.health = 50;
+            other.pose = sky.target.pose;
+            other.pose.position.x = 30000;
+            other.flags = sky.target.flags;
+            SimObject* const first = w.objects.first();
+            REQUIRE((first == &other || first == &sky.target));
+            SimObject* const last = first == &other ? static_cast<SimObject*>(&sky.target) : &other;
+            sky.load(1, kHeatMissile, 1);
+            sky.enter(mode);
+            if (mode == kMasterBoresight)
+            {
+                sky.step(3202, kButtonLock);
+                CHECK(f.groundTarget.get() == (corrected ? first : last));
+            }
+            else
+            {
+                f.flags = static_cast<uint16_t>(f.flags | FireControl::kEosSearching);
+                sky.step(3216, kButtonLock);
+                CHECK(f.target.get() == (corrected ? first : last));
+            }
+            f.groundTarget.set(nullptr);
+            f.target.set(nullptr);
+            w.objects.remove(other);
+        }
+    }
+}
+
+TEST_CASE("fire control: the anti-radar missile's lock keeps the last radar's distance, corrected the one found's")
+{
+    for (const bool corrected : {false, true})
+    {
+        CAPTURE(corrected);
+        Sky sky;
+        World& w = sky.world();
+        w.corrections = {corrected ? static_cast<uint32_t>(data::Correction::LockSearch) : 0u};
+        FireControl& f = sky.fire();
+        PlayerAircraft& player = sky.player();
+        sky.load(1, kRadarKiller, 1);
+        sky.target.flags = kObjectAlive | kObjectSteps | kObjectOnGround;
+        Target aside; // 45 degrees off the nose
+        aside.flags = kObjectSteps;
+        w.objects.add(aside);
+        aside.side = 2;
+        aside.health = 50;
+        aside.pose.position = {20000, 60000, 20000};
+        aside.flags = sky.target.flags;
+        sky.enter(kMasterGround);
+        player.radarWarning.radar[0] = sky.target.id;
+        player.radarWarning.radar[1] = aside.id;
+        player.radarWarning.radarCount = 2;
+        sky.step(3202, kButtonLock);
+        CHECK(f.groundTarget.get() == &sky.target);
+        CHECK(f.offNose == (corrected ? 0x4000 : core::fixed::dot14(f.direction, player.pose.axes.axis[0])));
+        CHECK((f.direction.z == 0) == corrected);
+        f.groundTarget.set(nullptr);
+        w.objects.remove(aside);
+    }
+}
+
+TEST_CASE("fire control: the radar holds a point of the ground its beam never met, corrected it stays with the cursor")
+{
+    for (const bool corrected : {false, true})
+    {
+        CAPTURE(corrected);
+        Sky sky;
+        sky.world().corrections = {corrected ? static_cast<uint32_t>(data::Correction::GroundPoint) : 0u};
+        FireControl& f = sky.fire();
+        sky.enter(kMasterGround);
+        f.flags = static_cast<uint16_t>(f.flags | FireControl::kRadarSearching);
+        f.radarMode = FireControl::kRadarGroundCursor;
+        f.cursorY = 0; // level: no ground there
+        f.groundStep = 0;
+        sky.step(3201);
+        CHECK(f.pointSeen == 0);
+        CHECK(f.radarMode == (corrected ? FireControl::kRadarGroundCursor : FireControl::kRadarGroundLocked));
+        if (corrected)
+        {
+            CHECK(f.groundStep == 1);
+        }
+    }
+}
+
+TEST_CASE("fire control: an empty neighbour: a round counted off for it, corrected none and never selected again")
+{
+    for (const bool corrected : {false, true})
+    {
+        CAPTURE(corrected);
+        Sky sky;
+        World& w = sky.world();
+        w.corrections = {corrected ? static_cast<uint32_t>(data::Correction::SpentStations) : 0u};
+        FireControl& f = sky.fire();
+        sky.load(1, kBomb, 3);
+        sky.load(2, kBomb, 3);
+        sky.load(3, kBomb, 3);
+        w.keys.masterMode = kMasterCloseCombat;
+        f.selectStation(w, 1);
+        sky.load(2, kBomb, 0); // emptied, its place kept
+        f.rounds = 6;
+        f.readyStations = 0xA;
+        f.aimMode = FireControl::kAimGunAir;
+        f.radarMode = FireControl::kRadarOff;
+        f.lastShotClock = 3200;
+        sky.step(3205, kButtonFire);
+        CHECK(f.rounds == 4);
+        CHECK(sky.player().stations.station[1].count == 2);
+        CHECK(sky.player().stations.station[3].count == (corrected ? 2 : 3));
+        CHECK(f.readyStations == (corrected ? 0xA : 0xE)); // the empty one ready again
+    }
+}
+
+TEST_CASE("fire control: the gun's mark on the ground: its height in the side's field, corrected each in its own")
+{
+    for (const bool corrected : {false, true})
+    {
+        CAPTURE(corrected);
+        Sky sky;
+        sky.world().corrections = {corrected ? static_cast<uint32_t>(data::Correction::AimMarks) : 0u};
+        FireControl& f = sky.fire();
+        sky.load(0, kGun, 100);
+        sky.enter(kMasterGround);
+        f.selectStation(sky.world(), 0);
+        f.aimMode = FireControl::kAimGunGround;
+        f.aimMarkX = 5;
+        f.aimMarkY = 77;
+        sky.step(3201);
+        CHECK(f.aimMarkX == (corrected ? f.markAzimuth : f.markElevation));
+        CHECK(f.aimMarkY == (corrected ? f.markElevation : 77));
+
+        f.aimMode = FireControl::kAimCleared;
+        f.aimMarkX = 5;
+        f.aimMarkY = 77;
+        sky.step(3202);
+        CHECK(f.aimMarkX == 0);
+        CHECK(f.aimMarkY == (corrected ? 0 : 77));
+    }
+}
+
+TEST_CASE("fire control: the warning's lock lamp lit on by a search, corrected out with the lock")
+{
+    for (const bool corrected : {false, true})
+    {
+        CAPTURE(corrected);
+        Sky sky;
+        World& w = sky.world();
+        w.corrections = {corrected ? static_cast<uint32_t>(data::Correction::WarningLamp) : 0u};
+        PlayerAircraft& player = sky.player();
+        player.receive(w, {sky.target.id, player.id, kMessageLocked, 1});
+        const int32_t locked = player.radarWarning.lampUntil[0];
+        CHECK((player.radarWarning.lamps & 1) != 0);
+        CHECK(locked > 3200);
+        w.clock = 3210;
+        player.receive(w, {sky.target.id, player.id, kMessageSearched, 1});
+        CHECK(player.radarWarning.lampUntil[0] == (corrected ? locked : locked + 10));
+        player.receive(w, {sky.target.id, player.id, kMessageLocked, 1});
+        CHECK(player.radarWarning.lampUntil[0] == locked + 10);
+    }
+}

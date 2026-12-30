@@ -288,8 +288,8 @@ void MapCells::applyHit(const fixed::Vector3i& at, int16_t damage, int16_t radiu
 }
 
 GroundQuery::GroundQuery(MapCells& cells, const data::ObjectKindTable& kinds, const fixed::Vector3i& centre,
-                         int32_t radius, uint16_t flags)
-    : cells_(cells), kinds_(kinds), flags_(flags)
+                         int32_t radius, uint16_t flags, bool aboveEntry)
+    : cells_(cells), kinds_(kinds), flags_(flags), aboveEntry_(aboveEntry)
 {
     z_ = centre.z;
     x_ = centre.x;
@@ -333,7 +333,8 @@ bool GroundQuery::next()
                             continue;
                         }
                     }
-                    distance_ = fixed::approxLength3(x86::sub(z8, int32_t{e.z}), x86::sub(x8, int32_t{e.x}), y8_);
+                    distance_ = fixed::approxLength3(x86::sub(z8, int32_t{e.z}), x86::sub(x8, int32_t{e.x}),
+                                                     aboveEntry_ ? x86::sub(y8_, int32_t{e.y}) : y8_);
                     if (radius8_ <= distance_)
                     {
                         continue;

@@ -187,7 +187,7 @@ at the launcher, along its aim at speed 10 or straight up at `0x3C` (guidance 4)
 **Its step** (each 1/16 s):
 
 1. Before its straight steps are over the nose turns to the velocity (at most `0x99`; the original compares with the
-   line of sight's dot: its slip, kept).
+   line of sight's dot: its slip, `corrections.md`).
 2. From step 36 (not for another computer's) the seeker by its kind: infrared (`0x411`, `0x412`): with the sun's light
    not 0 and the line of sight within cosine `0x3DD1` of the sun it takes the sun (state 1, it flies at the sun from
    then on, along the sun's direction as the picture last refreshed it, every 9th picture: so its path follows the
@@ -372,7 +372,7 @@ object there). Then the stage, and the steps to the next:
 |---|---|---|
 | 0 the wait | nothing | 24 |
 | 1 the fire | `0x112` (`0x18`), scaled by the kind's radius `<< 7` | 20 |
-| 2 the plume | a smoke plume at its place, size its radius `<< 5`, age 16, a ship's -128; then stage 3 at once, which comes once more (the original's slip: two explosions) | 32 |
+| 2 the plume | a smoke plume at its place, size its radius `<< 5`, age 16, a ship's -128; then stage 3 at once, which comes once more (the original's slip: two explosions, `corrections.md`) | 32 |
 | 3 the explosion | `0x106`, a ship's `0x107` (`0xD8`), scaled by the radius `<< 8`; none for a kind of a detail level | 32, or 12 |
 | 4 the wreck | the entry its wreck's kind (none: taken out of its cell) | the end |
 

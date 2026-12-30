@@ -156,8 +156,8 @@ category: the gun (two rounds off the selection, one off the station, sound 10),
 neighbouring stations with the same weapon first, all with the ripple, the KAB `0x222` alone, at the aim point's
 object), missiles (at the lock, else at the aim point's object; sound `0xB`) (`weapons.md` "Stations and their
 release"). Out of rounds the preferred weapon is chosen again; else an emptied station leaves the selection and a spent
-one the ready ones. The original's slips, kept: those bits are toggled, not cleared; a bomb's neighbours are looked at
-past the last station.
+one the ready ones. The original's slips (`corrections.md`): those bits are toggled, not cleared; an empty neighbour of a
+bomb costs a round. A bomb's neighbours are looked at past the last station.
 
 **The seam to the released weapons**: the trigger hands the station to `Stations::release` (the gun, rockets, bombs,
 with the aim point's object for a bomb) or `Stations::launch` (missiles, with their target). What they
@@ -194,7 +194,7 @@ cursor limits ±`0xAAA`; 10 contacts.
 |---|---|
 | 0 off | nothing |
 | 1 search (ДВБ) | the contacts in the zone (level, by the heading only), each told it is searched (message 3); the cursor's buttons move the cursor; the lock on a contact sets the target and mode 3 |
-| 2 close combat (БВБ, ШЛЕМ) | the lock key: an object in the cone locked, mode 3; nothing with the gun mode. The search goes on after a find, so the last object in the cone stays (the original's slip). In ШЛЕМ the cone is around the pilot's look; the helmet's failure `0x400` stops the search at once, its next clock not set |
+| 2 close combat (БВБ, ШЛЕМ) | the lock key: an object in the cone locked, mode 3; nothing with the gun mode. The search goes on after a find, so the last object in the cone stays (the original's slip, `corrections.md`). In ШЛЕМ the cone is around the pilot's look; the helmet's failure `0x400` stops the search at once, its next clock not set |
 | 3 track | the target's direction, distance, closing speed, crossing rate, aspect; the target told it is locked (message 1) and, with the EOS, tracked (8) every 32 steps; lost: both sensors off |
 | 4 ground start (ЗЕМЛЯ) | the cursor reset, the radar off, then 5 |
 | 5 ground cursor | the cursor moved by the buttons; at the ground step 0 the point locked: 6 |
@@ -226,16 +226,16 @@ search; their keys do nothing from then on.
 | Aim mode | For | What it does |
 |---|---|---|
 | 1 | air-to-air missiles with a sensor | the mark from alpha and the zone; ready inside the seeker's cone, for `0x411`/`0x412` within 2/3 of the infrared range, others with the radar on, `0x414` within `0x753 << 8`; the time of flight distance / (mean speed − closing), 200..`0x3C0`; the far range shortened by the aspect and the closing speed; ПР, ОТВ inside the near range |
-| 2 | infrared missiles in ФИ0, ШЛЕМ without the radar | the seeker finds its own target: the lock looks for an object with flag 1 within 320,000 in its cone (ФИ0 near the nose, `0x3FE9`; else within `0x88` of the look angles); the last that fits is kept (the original's slip); lost leaving the cone or 320,000, dead, or the key again |
+| 2 | infrared missiles in ФИ0, ШЛЕМ without the radar | the seeker finds its own target: the lock looks for an object with flag 1 within 320,000 in its cone (ФИ0 near the nose, `0x3FE9`; else within `0x88` of the look angles); the last that fits is kept (the original's slip, `corrections.md`); lost leaving the cone or 320,000, dead, or the key again |
 | 3 | `0x425`, `0x426`, `0x428` (TV, laser) | without a target the seeker steered; the lock takes the ground object nearest the aim point (within distance × `0x593` / `0x4000`, the seeker's kinds) when within the far range; the aim point follows it; lost or the key again: the aim chosen again |
 | 4 | `0x489`, `0x48A` (anti-radar) | the far range grown with the height (`>> 19`, not with `0x208`); with the radar searching nothing; the lock takes the radar warning's radar nearest the nose in the cone; lost when the warning no longer has it |
 | 5 | `0x467` (Kh-31A, Kh-35) | needs the radar's lock; the zone |
 | 6 | the gun outside ЗЕМЛЯ | may fire always; with a sensor the mark on the target and the zone; within `0xAF00` the gun's lead (`weapons.md`) as the aim mark, the time its result `>> 4`; beyond it the mark 0 and the time `0x14`. (Whole seconds, here only: the lead's result is in 1/16 s, as every other aim's time.) |
-| 7 | the gun, rockets in ЗЕМЛЯ | the time to the ground of the shot (the path's step plus the muzzle speed along the nose) under gravity, held to the two ranges' times; the impact's body angles as the mark (its aim mark's y stays the last aim's: the original writes the height into x); ОТВ inside the near range, ПР inside the far one diving (pitch below `-0x5B`) with a station ready |
+| 7 | the gun, rockets in ЗЕМЛЯ | the time to the ground of the shot (the path's step plus the muzzle speed along the nose) under gravity, held to the two ranges' times; the impact's body angles as the mark (its aim mark's y stays the last aim's: the original writes the height into x, `corrections.md`); ОТВ inside the near range, ПР inside the far one diving (pitch below `-0x5B`) with a station ready |
 | 8 | bombs, the radar off | the impact point (the bombs' fall, `weapons.md`) as the aim point; phase 1 (upright, the point between two elevations, slower than 600): ПР and may-fire while climbing; phase 2: the trigger held (`0x20` steps after the last shot) lays a ray to the ground: found, mode 9 |
 | 9 | bombs at the radar's point | the lock key back to 8; the time to the release, the far range the distance to the impact, the mark's azimuth; may fire upright, climbing and under 8 to go; back to 8 beyond `0x5F0`, when may-fire went off, or the angle beyond `0x1000` |
 | 10 | the KAB `0x222` | the seeker steered until a station is ready; with its point seen within `0x9C400` the lock takes the nearest ground object; then the two ranges from the fall with both drags; may fire between them with the mark within `0xE3`, upright and climbing |
-| 11 | nothing chosen | the marks and ranges cleared but the aim mark's y (the original's slip), aim mode 0 from the next step |
+| 11 | nothing chosen | the marks and ranges cleared but the aim mark's y (the original's slip, `corrections.md`), aim mode 0 from the next step |
 
 **The seeker** (modes 3, 10): unless the radar searches, the cursor's buttons move it by 4 (within ±500, below its
 limit); every 16th step its axis laid to the ground (a ray along it within about 32 km, against the sea's 0 for its

@@ -203,7 +203,11 @@ void AiAircraft::beginDefence(World& world)
                                                            kManoeuvreBeamClimbB, kManoeuvreBeamLevelB};
         constexpr std::array<int32_t, kPlaces> kFromAhead{kManoeuvreBeamLevelB, kManoeuvreBeamClimbB,
                                                           kManoeuvreBeamClimbA, kManoeuvreBeamLevelA};
-        const int32_t place = flightPosition() - 1;
+        int32_t place = flightPosition() - 1;
+        if (world.corrections.has(data::Correction::FlightOrders))
+        {
+            place &= kPlaces - 1; // (one beyond the fourth keeps the manoeuvre it had; corrected, the four again)
+        }
         if (place < kPlaces)
         {
             manoeuvre = (targetCos > 0 ? kFromAhead : kFromBehind)[static_cast<size_t>(place)];

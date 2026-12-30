@@ -201,7 +201,10 @@ SimObject* AiAircraft::findTarget(World& world, SimObject* attacker, int32_t why
             radarIn = 0;
             return found;
         }
-        radarIn = lockTime < kTailGunnerWait ? lockTime : kTailGunnerWait;
+        const int32_t wait = world.corrections.has(data::Correction::GunnerWait)
+                                 ? sar(sub(distance, kTailGunnerReach / 2), 10)
+                                 : lockTime;
+        radarIn = wait < kTailGunnerWait ? wait : kTailGunnerWait;
         return nullptr;
     }
     if (found != nullptr)

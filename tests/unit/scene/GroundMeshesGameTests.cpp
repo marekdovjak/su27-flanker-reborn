@@ -202,7 +202,8 @@ TEST_CASE("ground meshes game: every chunk of both maps made")
         std::set<std::pair<uint16_t, uint16_t>> regions;
         for (uint16_t e = 0; e < files->library().count(); ++e)
         {
-            const std::string_view file = files->library().entry(e).nameView();
+            const LibraryEntry entry = files->library().entry(e); // (the name is a view into it)
+            const std::string_view file = entry.nameView();
             if (file.size() < 10 || file.substr(file.size() - 4) != ".map")
             {
                 continue;

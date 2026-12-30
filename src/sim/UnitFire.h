@@ -71,8 +71,9 @@ struct UnitChannel
     // The first place without a target; null: none.
     ChannelTarget* freePlace();
     // Where it looks (1.14): at its first target, whatever the others (the original's slip: each later one within 60
-    // degrees adds the first one's direction again). False without a target.
-    bool aim(const GroundObject& owner, core::fixed::Vector3s& direction) const;
+    // degrees adds the first one's direction again); `between` (Correction::AntennaAim): between it and those. False
+    // without a target.
+    bool aim(const GroundObject& owner, core::fixed::Vector3s& direction, bool between = false) const;
     // The track, every 0x20 steps: which targets it still sees; the radar warning to them and to the player in its
     // beam.
     void track(World& world, const GroundObject& owner);
