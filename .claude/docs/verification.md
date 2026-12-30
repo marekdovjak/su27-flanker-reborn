@@ -2087,7 +2087,8 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
 
   Windows' own list of the pictures shown (PresentMon, 12 s, one run of each): 72 of 1,650 stayed for two refreshes before
   (4.4 %), 1 of 1,032 now. HIGH: 141.9 and 142.7 pictures a second before, 143.9 now, the GPU 4.5 and 1.4 ms. BACK: 143.8 and
-  143.9, 1.6 and 1.4 ms.
+  143.9, 1.6 and 1.4 ms. LOW with `swap = off`: 203 pictures a second before, 392 now. With 8 and 8 LOW and HIGH held 144
+  before as now, the GPU 1.9 and 0.7 ms in LOW, 1.1 and 0.6 in HIGH.
 
   With `object-distance` and `detail` 8 (hidden, 0.5.0 and the trees too, the worse of two runs, in LOW one run; nothing left out by either):
 
