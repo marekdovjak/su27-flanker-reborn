@@ -714,3 +714,24 @@ from these numbers (`app.md` "The settings", `menu.md` "The settings").
   15.0 ms), so 2.8 and 4.5 ms for the sea where the notebook pays a tenth of that; every run held 60 with 0 to 2
   refreshes missed. On the iPad Pro (M4, no limit, `SHIP1` from outside, one or two runs of each) every setting held 120; its
   GPU's time is not measured.
+
+## The soft smoke and the shadows on the ground's shape
+
+2026-12-30 (`render-modern.md`), the PC with the RX 6800, Release, a hidden window of 2560 x 1440 with the world in a target of its
+own (`render-scale = 99`, so that its pixels are shaded), 4 samples, no limit of pictures, the display clock 60 Hz, the outside
+view of tracks of the game; `smoke` and `ground-shadows` both at the same setting, two runs of each, the second in the
+other order. The median, ms (the two runs within 0.02):
+
+| | GPU `off` | `soft` | `strong` | CPU `off` | `soft` | `strong` |
+|---|---|---|---|---|---|---|
+| `CAS_1`, the steps 840 to 905: the smoke over a third of the picture | 0.44 | 0.51 | 0.54 | 0.58 | 0.53 | 0.53 |
+| `CAS_3`, 1160 to 1195: fires and columns near by | 0.37 | 0.37 | 0.40 | 0.31 | 0.34 | 0.35 |
+| `GATTACK1`, 270 to 320: an explosion | 0.38 | 0.38 | 0.39 | 0.36 | 0.36 | 0.35 |
+| `AIR4`, 20 to 400: an airfield, its shadows on the ground | 0.33 | 0.33 | 0.33 | 0.31 | 0.32 | 0.33 |
+| `GATTACK4`, 225 to 260: a bridge | 0.38 | 0.37 | 0.37 | 0.22 | 0.24 | 0.23 |
+
+So on a PC neither shows: at most 0.1 ms of the GPU where the smoke fills much of the picture, and hundredths of a
+millisecond of the processor for the shadows. `off` is the program before it, in time as in every pixel. A shadow's faces of the
+ground take 0.005 ms to find, 0.16 ms where the map's blocks are read for it first. A hidden window's times compare the
+settings, they are not a fullscreen flight's. **Not measured**: a tablet, a phone, the Mac; the sea costs the Android
+tablet about ten times what it costs the notebook (above), and the smoke over the whole picture may too.
