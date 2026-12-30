@@ -14,10 +14,11 @@ namespace reborn::app
 {
 
 // A page at a size of its own, off the window: `draw` draws into the framebuffer bound; the picture R, G, B, A, the
-// bottom row first. False: the driver cannot.
+// bottom row first, its edges by so many samples (fewer where the driver has not so many; 0: none). False: the
+// driver cannot.
 bool pictureOffWindow(const render::gl::Functions& gl, int32_t width, int32_t height,
                       const std::function<void(int32_t depthBits, int32_t stencilBits)>& draw,
-                      std::vector<uint8_t>& rgba);
+                      std::vector<uint8_t>& rgba, int32_t samples);
 
 class Film
 {

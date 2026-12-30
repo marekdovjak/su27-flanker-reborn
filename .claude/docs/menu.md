@@ -341,7 +341,8 @@ Past its last line the program ends with 0. A line that cannot be done is logged
 
 For the project's videos (`video.md` "The menu and the pages filmed"), in `--menu-script`:
 
-- `film <width> <height> <scale> <hz>/<n> <file>`: from now on the pages drawn at that size off the window, every n-th
+- `film <width> <height> <scale> <hz>/<n> <file>`: from now on the pages drawn at that size off the window (the
+  edges by the setting `antialiasing`), every n-th
   picture of a clock of `hz` into the file of `app.md` "The flight's video". The program's clock is held
   (`platform::holdClock`) and goes on by a picture at a time, so nothing depends on how fast the machine draws; while an
   unmet `wait` waits, nothing is written. `film-end`, a flight's start and the menu's end close it.

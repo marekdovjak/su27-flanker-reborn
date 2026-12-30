@@ -871,9 +871,9 @@ each refresh's picture from `--video-from` (default 0) to `--video-to` (its own 
 however long it takes: a video of the display's own motion, no refresh missed. `--video-every <n>` (1 to 1000) writes
 every n-th of them alone: the flight, its frames and what the keys do stay those of the clock, so a sketch at
 60 Hz / 6 and a full video at 60 Hz show the same moments. The refreshes not written are not drawn. The picture is the
-mode's as F12 has it, drawn off the window: modern at `--size` (default 640 x 480), classic flat and classic smooth
-640 x 480; the size may not change in one file (F12 between modern and classic at another size ends the run with
-exit 1). The flight ends at `--video-to` or at its own end, whichever comes first.
+mode's as F12 has it, drawn off the window: modern at `--size` (default 640 x 480) with the edges smoothed by the
+setting `antialiasing` (fewer samples where the driver has not so many), classic flat and classic smooth 640 x 480;
+the size may not change in one file (F12 between modern and classic at another size ends the run with exit 1). The flight ends at `--video-to` or at its own end, whichever comes first.
 
 The file: a line `reborn-video 1 <width> <height> <hz>/<n>`, then the pictures, R, G, B, A, 8 bits each, the top row
 first, nothing between them. 2560 x 1440 at 60 Hz is about 0.9 GB a second. `--video-sound <file>`: the sound of the

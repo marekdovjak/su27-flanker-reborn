@@ -1781,7 +1781,7 @@ private:
                     drawPage(painter, width, height, depthBits, stencilBits, true);
                     hand_.draw(painter, width, height);
                 },
-                filmed_);
+                filmed_, static_cast<int32_t>(menu_->settings().settings().antialiasing));
             if (!drawn)
             {
                 log("The page cannot be drawn off the window");

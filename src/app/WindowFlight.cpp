@@ -2004,14 +2004,14 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
                             picture(width, height, depthBits, stencilBits);
                             graphics.draw(width, height);
                         },
-                        videoPicture);
+                        videoPicture, static_cast<int32_t>(settings.antialiasing));
                 }
                 else if (videoPicture.resize(static_cast<size_t>(width) * static_cast<size_t>(height) * 4);
                          mode == Mode::Modern)
                 {
                     modern.setBackground(pictures.background(), pictures.backgroundVersion());
                     drawn = modern.capture(*shown, static_cast<int64_t>(refreshUs - latestDueUs), width, height,
-                                           videoPicture);
+                                           videoPicture, static_cast<int32_t>(settings.antialiasing));
                 }
                 else if (mode == Mode::Classic)
                 {

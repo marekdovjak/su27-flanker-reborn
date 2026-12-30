@@ -1204,7 +1204,7 @@ void ModernRenderer::drawSun(const ModernCamera& camera, const scene::FrameSnaps
 }
 
 bool ModernRenderer::capture(const scene::FrameSnapshot& snapshot, int64_t sinceStepUs, int32_t width, int32_t height,
-                             std::span<uint8_t> rgba)
+                             std::span<uint8_t> rgba, int32_t samples)
 {
     if (gl_ == nullptr || width <= 0 || height <= 0 ||
         rgba.size() < static_cast<size_t>(width) * static_cast<size_t>(height) * 4)
@@ -1213,7 +1213,7 @@ bool ModernRenderer::capture(const scene::FrameSnapshot& snapshot, int64_t since
     }
     const Functions& f = *gl_;
     Target target;
-    if (!makeTarget(f, target, width, height, 0, true))
+    if (!makeTarget(f, target, width, height, samples, true))
     {
         return false;
     }

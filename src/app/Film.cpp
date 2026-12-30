@@ -8,11 +8,11 @@ namespace reborn::app
 
 bool pictureOffWindow(const render::gl::Functions& gl, int32_t width, int32_t height,
                       const std::function<void(int32_t depthBits, int32_t stencilBits)>& draw,
-                      std::vector<uint8_t>& rgba)
+                      std::vector<uint8_t>& rgba, int32_t samples)
 {
     namespace layer = render::gl;
     layer::Target target;
-    if (!layer::makeTarget(gl, target, width, height, 4, true))
+    if (!layer::makeTarget(gl, target, width, height, samples, true))
     {
         return false;
     }

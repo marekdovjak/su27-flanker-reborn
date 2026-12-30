@@ -335,11 +335,12 @@ public:
     // smooth motion's), into the bound framebuffer's area of the size given.
     void draw(const scene::FrameSnapshot& snapshot, int64_t sinceStepUs, int32_t width, int32_t height);
 
-    // The same picture drawn off the window at the size given (no multisampling, a 16-bit depth) and read back:
+    // The same picture drawn off the window at the size given (a 16-bit depth; the edges by `samples`, none by
+    // default, fewer where the driver has not so many) and read back:
     // width x height pixels of R, G, B, A, the bottom row first. false when `rgba` is too small or the driver cannot
     // draw off the window.
     bool capture(const scene::FrameSnapshot& snapshot, int64_t sinceStepUs, int32_t width, int32_t height,
-                 std::span<uint8_t> rgba);
+                 std::span<uint8_t> rgba, int32_t samples = 0);
 
     const DrawReport& report() const
     {
