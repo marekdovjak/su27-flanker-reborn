@@ -30,7 +30,7 @@ here only while its proof holds; the defaults are the settings' (`app.md` "The s
 |---|---|---|---|
 | Resolution, the window's shape | 640 x 480 | the window's own size, any shape | `render-modern.md` "The camera", "The overlay" |
 | The cockpit in a wide window | 4:3 | its side pictures beside the panel (to 8:3 straight ahead), the world beyond | `render-modern.md` "The cockpit's sides" |
-| Smooth motion | at most 32 pictures a second (the first pacing level 31 ms, `sim.md` "The time loop"); the world itself moves 16 times a second | a picture at each refresh, each at its own moment by prediction, no delay added | `verification.md` "Performance": the camera's turn uneven by 0.014 degrees a refresh at 60 Hz against 0.128 without it; 144 Hz held fullscreen at 2560 x 1440 |
+| Smooth motion | at most 32 pictures a second (the first pacing level 31 ms, `sim.md` "The time loop"); the world itself moves 16 times a second | a picture at each refresh, each at its own moment by prediction, no delay added | `performance.md`: the camera's turn uneven by 0.014 degrees a refresh at 60 Hz against 0.128 without it; 144 Hz held fullscreen at 2560 x 1440 |
 | Edges, what hides what | hard edges; the farthest drawn first | 4 samples; a depth buffer | `render-modern.md` "The objects", "Drawing and capturing" |
 | The ground's distance | its detail by the altitude, 8 to 24 km | 64 times that, at most 380 km | `render-modern.md` "The ground" |
 | The objects' distance and detail | by the kind | 8 times each | `render-modern.md` "The objects" |

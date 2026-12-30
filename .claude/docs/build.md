@@ -71,7 +71,7 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
 - `tools/headless/` — `reborn-headless`, the headless simulation without a window or SDL (`sim.md` "A flight run
   headless").
 - `tools/smooth-measure/CMakeLists.txt` — the desktop tool's target, on `render_modern`'s portable smooth motion
-  (`verification.md` "Performance").
+  (`performance.md`).
 - `tools/video/` — `video-encode`, a flight's video into an MP4, on Windows alone (`video.md` "The encoder").
 - `tools/symbian/headless/` — the headless simulation as a Symbian program, and `run-flights.sh`, the reference
   flights run by it in EKA2L1 or on a phone and compared here, the budget's flights timed ("Building for Symbian").
@@ -234,7 +234,7 @@ with M8.
   (the SDK's own headers warn); the link takes Open C's `libc.dso` for the `memcmp` and `memcpy` the compiler calls
   for comparisons and copies (`std::array ==`, `std::string_view ==`).
 - **The processor's instructions** (since 2026-12-28): ARM, not Thumb, of ARMv6, the phones' own processors (ARM11):
-  the flight's drawing took a third less of the processor (`verification.md` "Performance"). No unaligned
+  the flight's drawing took a third less of the processor (`performance.md`). No unaligned
   access. Floating-point numbers are counted by the compilers' routines, in the simulation everywhere (the unit gave the
   flight only about 4 %), except in the libraries only the picture or the sound is made of (`scene`, `render_modern`, `audio`: `PICTURE_FLOATS`
   of `reborn_add_library`, `:compile` in `build-gcc14.cmd`): there the processor's unit counts them (VFPv2), four to six
@@ -294,7 +294,7 @@ with M8.
   Windows x64 Release's (`REBORN_PICTURES_BASE`, else `build/windows-msvc-x64/tests/frames/Release`) by
   `tools/compare-pictures.sh`: from EKA2L1 the frames come back too (and are checked against their digests), from a
   phone only the two lists (the frames, about 200 MB, stay on its card). `REBORN_PICTURES=0` leaves them out. Last
-  the budget's flights (`verification.md` "Performance"): the seven tracks of the New missions' `TB_VS_MB` (736 units,
+  the budget's flights (`performance.md`): the seven tracks of the New missions' `TB_VS_MB` (736 units,
   115,000 to 128,000 steps each) played whole with `--time` and no trace, each required to end by its track's end
   (`REBORN_BUDGET=0` leaves them out; so does a game folder without them). Then the joystick's flight
   (`tests/joystick/T_FREEF.txt`, as `joystick-flight` flies it on the desktop), its `Traces\joystick.trace` compared

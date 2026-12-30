@@ -58,8 +58,7 @@ the RGB comparison (`frames.md` "frame-diff").
   ranges a view may show (portable, no GL).
 - `src/render/modern/ModernRenderer.h`, `src/render/modern/ModernRenderer.cpp` — the renderer: its programs, the
   tables, the sun's picture and the map's files given, the frames handed over, a picture drawn, a picture captured.
-- `tools/smooth-measure/` — the smooth motion measured on a recorded flight's steps (`verification.md`
-  "Performance").
+- `tools/smooth-measure/` — the smooth motion measured on a recorded flight's steps (`performance.md`).
 - `src/render/modern/SmoothMotion.h`, `src/render/modern/SmoothMotion.cpp` — the smooth motion: the latest steps
   kept and paired, the picture's moment, the three ways, the camera composed, the report for the frame times.
 - `src/render/modern/OverlayLayout.h`, `src/render/modern/OverlayLayout.cpp` — the overlay's mapping onto a target,
@@ -319,9 +318,8 @@ only about a sixth of their corners lie on a corner of another piece. Four setti
   toward the sun and what is brighter than flat ground held back, so that the relief reads in the shade too. The hills are
   up to about 6 % lighter by it.
 - **What it costs**: a pixel of a hill two texture reads and the light; more bytes for a corner, since a shade between
-  two is no whole number ("The corners packed"). On this PC's integrated chip little (`verification.md`
-  "Performance", the hills' relief); an Android tablet's GPU takes 1.1 ms more for `fine` and 0.3 for
-  `smooth` and holds its 60 pictures a second (the same place), so a weaker device begins with it too. No phone is measured.
+  two is no whole number ("The corners packed"). On this PC's integrated chip little (`performance.md`, the hills' relief);
+  an Android tablet's GPU takes 1.1 ms more for `fine` and 0.3 for `smooth` and holds its 60 pictures a second (the same place), so a weaker device begins with it too. No phone is measured.
 - Between off and another setting every region is made anew, the nearest first and what is not made at all before it;
   each is drawn as it was until it is, so the ground stays whole (`Chunk::again`). Between the others only the programs
   change. Without its
@@ -363,7 +361,7 @@ settings (`Sea`; Marek chose the default and the others from pictures, `decision
   in (its own and the sky's): each pixel's place on the ground is looked up in `SeaMask`, the whole map in
   squares of 4 km by the regions' own polygons. The mask is made from the map's file, a region at each picture (all at
   once for a captured one), so the far sea comes in a few seconds after the start, over a second.
-- **What it costs**: `verification.md` "Performance", the sea: little on a PC, 2.8 ms of the GPU for `soft` on the
+- **What it costs**: `performance.md`, the sea: little on a PC, 2.8 ms of the GPU for `soft` on the
   Android tablet, which keeps its 60 pictures a second; no phone is measured, and a weaker device begins with it too. **Between two pictures** (`setSea`, the page of a flight) another setting makes its programs
   and, with waves, their tile; what is known of the map's water stays but for off, nothing of the ground is made anew,
   and the same setting again makes nothing. Without its programs (a driver that refuses them) it is off and the log says
@@ -437,7 +435,7 @@ here is how they are drawn and the multipliers.
   lines of its own (joined, they come after the parts' faces that lie on them: seen on a crane); more parts than
   `kMaxPieces`, more entries than a draw's; and levels that ends cannot say (a part seen from farther than its model, one
   that draws less of a list near than far, a list lit at some of the levels only). So the houses with parts (sides) and the power
-  line's masts (turned parts) are as they were: the goal was reached without them (`verification.md` "The trees as one mesh").
+  line's masts (turned parts) are as they were: the goal was reached without them (`performance.md` "The trees as one mesh").
 - **The colour entries**: the model's colour words, each once by its use (a polygon's, a flat one's, a light's),
   resolved per draw with the object's state words and the scene's slots (`scene`'s `resolveColour`) into a ramp, a
   base and a light: own colours fixed, flat ones by the ambient, lit ones by the ambient and the sun per normal, as
@@ -580,9 +578,9 @@ here is how they are drawn and the multipliers.
 - **With the smooth motion** the object list's objects are drawn at its poses (their distances from the position
   rounded to the integers), the scene's slots and the time of day at its moment; the cells' objects do not move; a
   trail's places are its step's, its beginning its object's drawn pose.
-- **Settings** (`app.md` "The settings file"): `object-distance` multiplies the reach, `detail` the size factor,
+- **Settings** (`app.md` "The settings"): `object-distance` multiplies the reach, `detail` the size factor,
   `object-detail` keeps the cells' objects (0 to 3 or `game`). `ObjectsReport` counts what a picture drew. What they
-  cost a tablet's graphics card, and what a weaker device begins with: `verification.md` "Performance", `menu.md` "The
+  cost a tablet's graphics card, and what a weaker device begins with: `performance.md`, `menu.md` "The
   settings". They can be set between any two pictures (`setModernSettings`); nothing is made anew for them.
 
 ### The objects gathered
@@ -591,7 +589,7 @@ Off by default (`ModernRenderer::setGathering`, before the models are given); fo
 every draw: on in Symbian's player, on Android and on the iPhone (`platform::drawsAreDear()`, given by `setUpModern`): a
 tablet's GPU needs 6.2 ms a picture with it and 9.3 without, an iPhone's processor 1.9 and 3.3 to 3.8. Off on a PC, which only
 loses by it, on the iPad, which gains little at Medium and loses a little at High, and on the Mac, where it is not
-measured (`verification.md` "The phones' ways of drawing on the tablet", "The gathering on the iPad and the iPhone"). `--gathering on|off`
+measured (`performance.md` "The phones' ways of drawing on the tablet", "The gathering on the iPad and the iPhone"). `--gathering on|off`
 (`app.md`) turns it for a comparison. In the smooth look the draws of the map cells' objects without states of their own (`ModelDraw::still`) are
 put into one list of triangles, the lines, the shadows and the faces seen through behind them (`GatheredObjects`), and
 drawn by one call each:
@@ -715,7 +713,7 @@ The simulation's state moves once a step (1/16 s; our live flights' split is 0, 
 frames come at most 32 times a second; a display refreshes 60 to 240 times. The smooth motion draws each refresh at
 its own moment, every object and the camera alike, by one of three ways (`smooth` in the settings, `--smooth`;
 `app.md`). Prediction is the default (Marek, 2026-12-20, after M5 step 8's measurement: `decisions.md`; the numbers in
-`verification.md` "Performance").
+`performance.md`).
 
 - **The hand-over** (`takeFrame`): the window gives each simulation frame's snapshot as it ran, whatever is shown
   (`app.md` "A flight in the window"). A frame with a new step is kept beside the latest steps (`kKeptSteps`), its
@@ -783,7 +781,7 @@ its own moment, every object and the camera alike, by one of three ways (`smooth
   poses stand for, how far behind the picture's moment they are in the wall clock's µs, the reach, and prediction's
   correction when a step came (the camera's subject's in units and degrees, the largest of any object, how many).
   M5 step 8 measures by it and by `tools/smooth-measure` (the same `SmoothMotion` fed a recorded flight's steps,
-  `verification.md` "Performance"). The player's eight 128 Hz poses of a step are not handed over: they lie on the
+  `performance.md`). The player's eight 128 Hz poses of a step are not handed over: they lie on the
   line between two steps, and interpolation's curve is within 0.02 m of them (measured).
 - **The time sped up** (Ctrl+A, speed 2 to 12): the moment goes on by the clock's speed, the steps a few apart a frame,
   so the smoothing goes on (the delay in the wall clock's time the steps' over the speed); the window's frames are by
@@ -849,7 +847,7 @@ resolution, after the depth's passes; without a placed camera (no tables, no vie
   one target a side): the long search, the same for all the target's pixels within one of the picture's; then the
   target's pixels by four pixels of the picture and those numbers. The two targets on the way are one each for all the
   pictures and only grow. The pixels are those of the search made at each of the target's pixels, to the last bit
-  of a colour (`verification.md` "The hitches in a hard pull"). In ES these shaders ask for their textures in high precision
+  of a colour (`performance.md` "The hitches in a hard pull"). In ES these shaders ask for their textures in high precision
   (`precision highp sampler2D`): a sampler is `lowp` there by itself, and where an edge lies between colours nearly as far from
   both sides the lost bits decide it another way (seen on both of the notebook's cards, up to 113 of 255 in a pixel). A kept picture cannot be darkened instead: which neighbours are blended and what is an
   edge is decided by how far the colours lie apart, which the fade changes.
@@ -933,7 +931,7 @@ What is drawn into a picture of its own (the mirrors, the radar screen's
 camera picture, the cockpit's pictures, the glyphs of the atlas) is drawn before the frame's own target is cleared
 (`ModernOverlay::prepare`, which goes through the list as the drawing will), not where the list has it. A chip that draws
 in tiles puts the unfinished frame away and takes it back at every such change, and a PC's driver takes its time over it too
-(`verification.md` "Performance"). `ModernRenderer::setApartFirst(false)` draws each where the list has it, for a comparison: the
+(`performance.md`). `ModernRenderer::setApartFirst(false)` draws each where the list has it, for a comparison: the
 pixels are the same but for a few in the radar screen's camera picture, at the edges of what it shows (a target of its own rounds them
 another way). So:
 
@@ -1136,7 +1134,7 @@ look shown (off and interpolating), the look none the snapshot's camera, the coc
 
 - **A palette that changes makes the cockpit's pictures again**, each step while it does: the blackout and the redout
   by the player's g, the sun's glare. They are smoothed over the whole window, so what is done there for each of the
-  target's pixels shows as a stutter in a hard pull on a tablet ("The edges in three draws"; `verification.md` "The hitches in
+  target's pixels shows as a stutter in a hard pull on a tablet ("The edges in three draws"; `performance.md` "The hitches in
   a hard pull"). Tried and left out, as neither gained a tenth of a millisecond on a PC: the search begun past the pixels
   alike beside it (told once from the picture's indices), and only the tiles drawn that show anything.
 - `near` and `far` are macros of the Windows headers: no name of that spelling in a header a Windows file includes

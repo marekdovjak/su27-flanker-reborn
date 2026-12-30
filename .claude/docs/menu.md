@@ -2,10 +2,9 @@
 
 ## Overview
 
-What a player sees before and after a flight: the missions and the recordings to choose from, the settings
-(`.claude/plans/m9-editor-plan.md`). A person's start (`app.md` "The start") comes into it once the game's folder is
-found, and every flight returns to it. Built: the first page, the missions, the recordings, a flight and what
-comes after it, the network game, the settings, the live background, the ways into the mission editor, the debriefing,
+What a player sees before and after a flight: the missions and the recordings to choose from, the settings.
+A person's start (`app.md` "The start") comes into it once the game's folder is found, and every flight returns to it.
+Built: the first page, the missions, the recordings, a flight and what comes after it, the network game, the settings, the live background, the ways into the mission editor, the debriefing,
 the encyclopedia.
 
 ## Scope

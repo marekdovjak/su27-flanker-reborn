@@ -704,7 +704,7 @@ and single lines: `game` when a person chooses the game's folder ("The start"), 
 **The defaults are the device's** (`deviceDefaults`, `src/app/Settings.h`; Marek, 2026-12-27): on a tablet and a phone
 (`platform::touchDevice`: Android, the iPad, the iPhone) `data::weakerDeviceSettings`, Medium below
 (`menu.md` "The settings"), everywhere else `ProgramSettings{}`, High below. High is too much for an Android tablet's
-graphics card (`verification.md` "Performance"). An iPad Pro (M4) and an iPhone 15 Plus hold it (`m7-apple-plan.md` step 15); an older
+graphics card (`performance.md`). An iPad Pro (M4) and an iPhone 15 Plus hold it (the same place); an older
 one has not been measured and begins at Medium to be safe. That one function gives them to the file's comments, to what
 a setting the file does not set takes, and to the menu; `data` is given them and knows no device. A value in a player's
 file stays whatever the defaults are. A file written on such a device before that day has the other systems' defaults in
@@ -733,7 +733,7 @@ they are.
 | `antialiasing` | 0, 2, 4, 8, 16 | 4; on a tablet and a phone 0 | the window's samples (fewer where the driver has not so many) |
 | `swap` | `vsync`, `adaptive`, `off` | `adaptive` | how the swap waits for the display |
 | `frame-limit` | `off`, 20 to 1000 | 60 | the most pictures a second in a flight ("The pictures' pace") |
-| `ground-distance`, `object-distance`, `detail` | 1 to 64 | 64, 8, 8; on a tablet and a phone 64, 2, 8 | the modern picture's reach and detail, times the original's (1: the original's); `ground-distance` the ground's (`render-modern.md` "The ground"), `object-distance` and `detail` the objects' (`render-modern.md` "The objects"); their defaults the highest the desktop PC holds at 144 Hz fullscreen with room, by M5 step 11's measurement (`decisions.md` 2026-12-20, the modern mode's look; the numbers in `verification.md` "Performance"); a file of version 1 whose values were the defaults then (4, 4, 2) takes today's |
+| `ground-distance`, `object-distance`, `detail` | 1 to 64 | 64, 8, 8; on a tablet and a phone 64, 2, 8 | the modern picture's reach and detail, times the original's (1: the original's); `ground-distance` the ground's (`render-modern.md` "The ground"), `object-distance` and `detail` the objects' (`render-modern.md` "The objects"); their defaults the highest the desktop PC holds at 144 Hz fullscreen with room, by M5 step 11's measurement (`decisions.md` 2026-12-20, the modern mode's look; the numbers in `performance.md`); a file of version 1 whose values were the defaults then (4, 4, 2) takes today's |
 | `object-detail` | 0 to 3, `game` | 3 | the modern picture's cells' objects kept as the original's object detail keeps them (3 all); `game` the game's `su27.ini` |
 | `look` | `smooth`, `flat` | `smooth` | the modern picture's sky and ground: smooth gradients between the bands, or the original's flat bands in their patterns (`render-modern.md`; `decisions.md` 2026-12-20) |
 | `night-lights` | `on`, `off` | `on` | the modern picture's lamps as small round points seen from far and the stars, in the look `smooth` only (`render-modern.md` "The night's lights") |
@@ -767,7 +767,7 @@ they are.
 | `sharing` | `on`, `off` | `off` | with the menu open, other devices of the home network find this one and may offer it a mission or a recording, which is asked about first; off: nobody finds it, files can still be given (`sharing.md` "What a device tells of itself") |
 | `corrections` | `on`, `off` | `off` | the original's bugs fixed in each mission flown in the window, a network game's too, all of them (`corrections.md`); `--corrections` stands above it; a track played has its own |
 | `game` | a folder | none | the folder of the player's Su-27 Flanker SCE 1.5 ("The start"), in UTF-8, taken whole to the line's end (spaces, diacritics and `#` too), under 1024 bytes |
-| `smooth` | `off`, `interpolate`, `predict` | `predict` | the modern picture's motion between the simulation's steps: the latest frame as it is, between the steps a step behind (with the frames on the steps), or ahead of the latest step and corrected (`render-modern.md` "Smooth motion"); prediction by default, Marek's choice after M5 step 8's measurement (`decisions.md` 2026-12-20, `verification.md` "Performance") |
+| `smooth` | `off`, `interpolate`, `predict` | `predict` | the modern picture's motion between the simulation's steps: the latest frame as it is, between the steps a step behind (with the frames on the steps), or ahead of the latest step and corrected (`render-modern.md` "Smooth motion"); prediction by default, Marek's choice after M5 step 8's measurement (`decisions.md` 2026-12-20, `performance.md`) |
 
 ### The callsign
 
@@ -897,8 +897,7 @@ src\app\Release\reborn.exe --game <game> --mission T_FREEF.MIS --trace freef.tra
 src\app\Release\reborn.exe --game <game> --mission T_FTOFF.MIS --trace ftoff.trace --capture ftoff.bmp
 ```
 
-The smooth motion's ways side by side (`render-modern.md` "Smooth motion", the numbers in `verification.md`
-"Performance"): the same flight with `--smooth off`, `--smooth interpolate` and `--smooth predict`, best fullscreen at
+The smooth motion's ways side by side (`render-modern.md` "Smooth motion", the numbers in `performance.md`): the same flight with `--smooth off`, `--smooth interpolate` and `--smooth predict`, best fullscreen at
 the display's own rate (`--frame-times`' head names it: `display_millihz`; `frame-limit = off` in the settings).
 
 `T_FREEF.MIS` starts in the air, `T_FTOFF.MIS` on the runway. The keys are the original's, by their place on a US

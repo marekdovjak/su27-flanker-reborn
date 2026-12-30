@@ -123,8 +123,7 @@ the frames' loop (`sim::PictureListener`, `scene.md` "A picture"; built M4 step 
   between the frames (so far the sky, the ground's bands and the sun) by the smooth motion's way. The loop's clock is
   the wall clock, or with `--display-clock <hz>` a refresh of that rate per picture without waiting (the tests: a
   window flight at 60, 144 or 240 Hz, fast and the same each time).
-- **Smooth motion** (built, M5 step 7, `render-modern.md` "Smooth motion"; measured, M5 step 8, `verification.md`
-  "Performance"; prediction by default, Marek 2026-12-20, `decisions.md`). Our live flights force the split to 0
+- **Smooth motion** (built, M5 step 7, `render-modern.md` "Smooth motion"; measured, M5 step 8, `performance.md`; prediction by default, Marek 2026-12-20, `decisions.md`). Our live flights force the split to 0
   (`decisions.md` 2026-12-19): all eight 128 Hz steps run with each 1/16 s step, so the whole state, the player's
   included, moves once a step (62.5 ms), and a step's state is known only at the first frame after its moment (frames
   at most 32 a second). The window moves its frames onto the steps' moments (each frame's due moment shifted to the
@@ -141,7 +140,7 @@ the frames' loop (`sim::PictureListener`, `scene.md` "A picture"; built M4 step 
   but a correction where the motion changed (at most 0.1 m and 0.7 degrees, 9 pixels at 720 lines, as a roll begins
   or ends). A key shows after a step at these rates whatever the way (about 78 ms). The step's length is always the
   snapshots' (the simulation's rates are parameters, `decisions.md` 2026-12-19): the world at 128 Hz with a frame at
-  each step (modelled, `verification.md` "Performance") brings every way within a few ms (4 to 9 ms behind, a key in
+  each step (modelled, `performance.md`) brings every way within a few ms (4 to 9 ms behind, a key in
   12 to 17 ms), but it is not built (`sim.md` "The rates"). Mixing the ways (the player interpolated, the others
   predicted) would shift the others against the player by up to a step (19 m at 300 m/s): bad for formation flying
   and the gunsight. Nothing of it reaches the simulation: the same trace with each way and each pacing
@@ -464,7 +463,7 @@ x64):
 - **A screen turn** (808, by hand, four turns): setting the mode and the window 5 to 7 ms, the new EGL surface 95 to
   145 ms, the first swap under 4 ms; three frames later one frame of 510 to 575 ms, which is not the test's own work
   (the system's turn, as it seems). The simulation's clock by deadlines carries it.
-- **The classic frame** (M4 step 11, measured 2026-12-20 with the reference frames; `verification.md` "Performance"):
+- **The classic frame** (M4 step 11, measured 2026-12-20 with the reference frames; `performance.md`):
   the 3D world 24 to 42 ms on average on the E7 (slowest 36 to 128 ms), 12 to 21 ms on the 808 (slowest 19 to
   40 ms); the cockpit view's overlay 10 to 27 ms more on the E7, 6 to 15 ms on the 808, outside about 1 ms. With the
   simulation's step (its worst a sixth of its quarter), the 808 draws the original's 16 pictures a second in classic

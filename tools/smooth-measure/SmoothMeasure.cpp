@@ -1,4 +1,4 @@
-// tools/smooth-measure: the modern picture's smooth motion measured (.claude/docs/verification.md "Performance",
+// tools/smooth-measure: the modern picture's smooth motion measured (.claude/docs/performance.md,
 // render-modern.md "Smooth motion"). A recorded flight's steps (a state trace: the original's references or this
 // program's) are handed, as the window hands its frames, to render/modern's SmoothMotion at a display clock of 60, 144
 // or 240 Hz, with the window loop's pacing (sim's FrameClock with FSIM.LBB's levels), under each way (off,
@@ -710,7 +710,7 @@ void usage()
         "                      [--hz 60,144,240] [--world 16,128,256] [--pacing original,aligned,each-step]\n"
         "                      [--ways off,interpolate,predict] [--ease step|<refreshes>|<ms>ms,...] [--size <w>x<h>]\n"
         "\n"
-        "The modern picture's smooth motion measured on a recorded flight's steps (verification.md \"Performance\"):\n"
+        "The modern picture's smooth motion measured on a recorded flight's steps (performance.md):\n"
         "a line per configuration: the delay behind the picture's moment, prediction's corrections (m, degrees,\n"
         "pixels), the unevenness (each refresh's camera turn and horizon move less the truth's), a key's latency and\n"
         "another moving object's error on the screen and in place against the truth.");

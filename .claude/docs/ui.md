@@ -46,6 +46,8 @@ scrolled, where the keys are, the cursor) `Ui` keeps by the element's name; a na
 | Scroll | the wheel, the bar | a drag; it runs on | Page Up and Down, Home, End; in a long text the arrows | the cross, the left stick; the shoulders by a page |
 | Back | the page's button | the page's button | Escape | the right button |
 
+- **Everything by fingers, without a keyboard**: no page has anything only under the right button, only for a pointer at
+  rest, or only on the numpad and the F-keys.
 - A finger that moved a little scrolls and presses nothing. A mouse's drag scrolls only by the bar.
 - A list moved for a row (`show`, the keys) begins with a whole row, also at its end; the wheel and a finger leave it
   where they do.

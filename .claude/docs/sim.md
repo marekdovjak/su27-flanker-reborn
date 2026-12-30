@@ -385,7 +385,7 @@ the original exists at those rates):
 - **The world's own step at 128 Hz or more**: the objects' and the AI's moves and decisions (M6), the older modes'
   once-a-step move, the tracks' step records (a track's records are 1/16 s steps: a track plays at 16 Hz whatever the
   rate), the frame pacing (at most 32 frames a second batch four or eight steps: a frame at each step's moment is
-  needed for the smaller delay, `verification.md` "Performance").
+  needed for the smaller delay, `performance.md`).
 
 - **Speeds per step**: an object's velocity (1/8 unit per 128 Hz step; the older modes add it once a step), an
   aircraft's velocity and speed (units per 1/16 s), the fine speed and the path's step (an eighth of it a sub-step: the
