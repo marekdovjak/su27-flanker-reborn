@@ -22,6 +22,11 @@ of its own) when it comes. What was learned goes into `.claude/docs`, never here
   its new package (the editor, sharing: `sharing-plan.md`), what is left on the Mac, a real gamepad.
 - **M9** is done (2026-12-29); its small open points: `m9-editor-plan.md` "Status".
 - **Left from what is done**:
+  - The towns' speed (2026-12-30, in `main`; `verification.md` "The trees as one mesh"): measured on the PC alone. Compare
+    the version before it (`a9601340`) with it on an iPad and on the Android tablet over a town (`CAS_1.TRK`, the steps 30 to
+    199); there also `kSmallDraw` at about 510 against 300 (`GatheredObjects.h`: the nearest trees have up to 505 corners and are
+    drawn by themselves now). On the Mac the whole ground before a flight's first picture: how long it takes.
+  - Single stalls of 100 to 210 ms in some hidden runs, before and after it, none fullscreen: the cause is not known.
   - The Nokia 808: the flights and pictures of M6b to M6f there, with `T_DSHIP`'s worst step (`verification.md`
     "Performance"); every other platform has them.
   - A run on an N8 (Symbian Anna) once Marek has the phone; B leaving out of system code; A on Linux, without the VM.
