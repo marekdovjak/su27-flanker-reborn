@@ -203,10 +203,12 @@ TEST_CASE("settings pages: the graphics by the keys alone, on a phone too")
             down({"render-scale", "frame-limit", "night-lights"});
             go(ui::Direction::Right);
             CHECK(p.ui.focused("detail-fade"));
+            down({"ground-shadows"});
         }
         else
         {
-            down({"object-distance", "detail", "hill-relief", "sea", "antialiasing", "render-scale", "detail-fade"});
+            down({"object-distance", "detail", "hill-relief", "sea", "ground-shadows", "antialiasing", "render-scale",
+                  "detail-fade"});
             go(ui::Direction::Left);
             CHECK(p.ui.focused("night-lights"));
             down({"frame-limit"});
@@ -343,6 +345,8 @@ TEST_CASE("settings pages: a device whose small graphics chip draws the modern p
     CHECK_FALSE(has("frame-limit"));
     CHECK_FALSE(has("hill-relief")); // its hills and its sea stay as they are
     CHECK_FALSE(has("sea"));
+    CHECK_FALSE(has("smoke"));
+    CHECK_FALSE(has("ground-shadows"));
     CHECK(p.tap("ground-distance", 0.1f) == "ground-distance,");
     CHECK(p.pages.settings().groundDistance == 1);
     CHECK(p.tap("defaults") == "ground-distance,object-distance,detail,render-scale,night-lights,detail-fade,");
@@ -437,8 +441,8 @@ TEST_CASE("settings pages: back to the defaults of a weaker device")
 TEST_CASE("settings pages: the graphics: the limit of pictures a second")
 {
     constexpr std::string_view kPage =
-        "ground-distance,object-distance,detail,hill-relief,sea,antialiasing,render-scale,night-lights,detail-fade,"
-        "frame-limit,";
+        "ground-distance,object-distance,detail,hill-relief,sea,smoke,ground-shadows,antialiasing,render-scale,"
+        "night-lights,detail-fade,frame-limit,";
     Pages p;
     p.tap("tab-graphics");
     CHECK(p.pages.settings().frameLimit == 60);
@@ -530,6 +534,34 @@ TEST_CASE("settings pages: the graphics: the look of the sea in four steps, and 
     }
 }
 
+TEST_CASE("settings pages: the graphics: the smoke and the shadows in three steps, and back to the default")
+{
+    for (const bool phone : {false, true})
+    {
+        CAPTURE(phone);
+        Pages p(phone ? ui::Area{2442, 1227, 3.0f} : ui::Area{}, phone);
+        p.tap("tab-graphics");
+        using data::GroundShadowsSetting;
+        using data::SmokeSetting;
+        for (const SmokeSetting step : {SmokeSetting::Off, SmokeSetting::Strong, SmokeSetting::Soft})
+        {
+            CHECK(p.tap("smoke", (static_cast<float>(step) + 0.5f) / 3.0f) == "smoke,");
+            CHECK(p.pages.settings().smoke == step);
+        }
+        for (const GroundShadowsSetting step :
+             {GroundShadowsSetting::Off, GroundShadowsSetting::Strong, GroundShadowsSetting::Soft})
+        {
+            CHECK(p.tap("ground-shadows", (static_cast<float>(step) + 0.5f) / 3.0f) == "ground-shadows,");
+            CHECK(p.pages.settings().groundShadows == step);
+        }
+        p.tap("smoke", 0.1f);
+        p.tap("ground-shadows", 0.9f);
+        p.tap("defaults");
+        CHECK(p.pages.settings().smoke == data::ProgramSettings{}.smoke);
+        CHECK(p.pages.settings().groundShadows == data::ProgramSettings{}.groundShadows);
+    }
+}
+
 TEST_CASE("settings pages: every control inside its window")
 {
     // The last two an Android tablet's (its edge at the bottom kept) and the iPhone 15 Plus' without its edges.
@@ -551,7 +583,7 @@ TEST_CASE("settings pages: every control inside its window")
                   "frame-limit", "sound",        "sound-volume",  "gamepad",         "hill-relief",
                   "sea",         "joystick",     "invert-x",      "invert-rudder",   "outside-mouse",
                   "game",        "callsign",     "record",        "sharing",         "editor-map",
-                  "corrections"})
+                  "corrections", "smoke",        "ground-shadows"})
             {
                 ui::Box box;
                 if (p.ui.find(name, box))
@@ -578,8 +610,9 @@ TEST_CASE("settings pages: every control inside its window")
 namespace
 {
 // Every name of the page GRAPHICS that a setting has.
-constexpr std::string_view kRows[]{"ground-distance", "object-distance", "detail",       "hill-relief", "sea",
-                                   "antialiasing",    "render-scale",    "night-lights", "detail-fade", "frame-limit"};
+constexpr std::string_view kRows[]{"ground-distance", "object-distance", "detail",       "hill-relief",  "sea",
+                                   "smoke",           "ground-shadows",  "antialiasing", "render-scale", "night-lights",
+                                   "detail-fade",     "frame-limit"};
 } // namespace
 
 TEST_CASE("settings pages: over a flight every row of the graphics, by the keys, each in view when it has them")

@@ -62,7 +62,8 @@ public:
     {
         return settings_;
     }
-    // The table of the keys and the devices, the application's; null: the page CONTROLS has only its few rows (a phone).
+    // The table of the keys and the devices, the application's; null: the page CONTROLS has only its few rows (a
+    // phone).
     void setControls(ControlsPage* controls)
     {
         table_ = controls;
@@ -147,6 +148,10 @@ private:
     // The same on the page of the graphics, whose rows are closer, its two switches in one; on a phone two columns,
     // the control under its name; over a flight one narrow column of the same.
     ui::Box closeRow(ui::Ui& ui, std::string_view name, std::string_view note, float wide = 0.0f);
+    // One of two choices that share a row, each under or beside its name.
+    ui::Box halfRow(ui::Ui& ui, std::string_view name, std::string_view note);
+    float closePitch() const; // the PC's page: from row to row, and a control's height in it
+    static float closeHeight(float pitch);
     // A setting's number as a choice of a few, named as the setting; another one, the player's own, is said in the
     // note and stays until one is pressed.
     void number(ui::Ui& ui, std::string_view name, std::string_view title, std::string_view note,
@@ -174,6 +179,7 @@ private:
     float y_ = 0.0f;  // the next row's top
     size_t rows_ = 0; // the closer ones so far (on a phone without the switches)
     size_t switches_ = 0;
+    size_t halves_ = 0; // the choices that share a row so far
     float foot_ = 0.0f; // what the page keeps under the controls' table
     std::array<char, data::kCallsignSize - 1> callsign_{};
     size_t callsignLength_ = 0;

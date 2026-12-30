@@ -21,10 +21,10 @@ constexpr uint32_t kMostLimit = 240;
 // What each page's button puts back; the game's folder never.
 constexpr std::array<std::string_view, 3> kPictureNames{"renderer", "fullscreen", "field-of-view"};
 constexpr std::array<std::string_view, 2> kClassicNames{"mirrors", "side-marks"};
-constexpr std::array<std::string_view, 10> kGraphicsNames{
-    "ground-distance", "object-distance", "detail",       "hill-relief", "sea",
-    "antialiasing",    "render-scale",    "night-lights", "detail-fade", "frame-limit"};
-constexpr size_t kGraphicsRows = 9; // the two switches in one of them
+constexpr std::array<std::string_view, 12> kGraphicsNames{
+    "ground-distance", "object-distance", "detail",       "hill-relief",  "sea",         "smoke",
+    "ground-shadows",  "antialiasing",    "render-scale", "night-lights", "detail-fade", "frame-limit"};
+constexpr size_t kGraphicsRows = 10; // the two switches in one of them, the smoke and the shadows in another
 constexpr std::array<std::string_view, 6> kSmallChipNames{"ground-distance", "object-distance", "detail",
                                                           "render-scale",    "night-lights",    "detail-fade"};
 constexpr std::array<std::string_view, 2> kSoundNames{"sound", "sound-volume"};
@@ -35,10 +35,12 @@ constexpr std::array<std::string_view, 1> kGameAloneNames{"record"}; // without 
 
 // Over a flight: a row's height (its name above its control) and that of the two switches'. The least ones leave
 // room for all of them in a window of 1280 x 720, and by fingers of 1280 x 800.
-constexpr float kOverLeastRow = 63.0f;
-constexpr float kOverLeastFingerRow = 73.0f;
+constexpr float kOverLeastRow = 62.0f;
+constexpr float kOverLeastFingerRow = 71.0f;
 constexpr float kOverMostRow = 84.0f;
-constexpr float kOverName = 23.0f;
+constexpr float kOverName = 22.0f;
+constexpr float kOverUnder = 7.0f; // under a control
+constexpr float kOverGap = 18.0f;  // between two in one row
 constexpr float kOverSwitch = 46.0f;
 } // namespace
 
@@ -142,10 +144,9 @@ Box SettingsPages::closeRow(ui::Ui& ui, std::string_view name, std::string_view 
         if (wide > 0.0f)
         {
             // The two switches share a row, each pressed by the whole of its half.
-            constexpr float kGap = 18.0f;
-            const float half = (panel_.w - kGap) / 2.0f;
+            const float half = (panel_.w - kOverGap) / 2.0f;
             const bool second = switches_++ % 2 == 1;
-            const Box own{panel_.x + (second ? half + kGap : 0.0f), y_, half, ui::Ui::kFinger};
+            const Box own{panel_.x + (second ? half + kOverGap : 0.0f), y_, half, ui::Ui::kFinger};
             const float text = own.w - 62.0f; // the switch is drawn at its box's right end
             ui.label(own.x, own.y + 19.0f, name, 16.0f, Weight::Strong, 1.0f, Align::Left, text);
             ui.label(own.x, own.y + 36.0f, note, 13.0f, Weight::Regular, 0.8f, Align::Left, text);
@@ -157,7 +158,7 @@ Box SettingsPages::closeRow(ui::Ui& ui, std::string_view name, std::string_view 
         const float named = ui.label(panel_.x, base, name, 16.0f, Weight::Strong, 1.0f, Align::Left, panel_.w);
         ui.label(panel_.right(), base, note, 13.0f, Weight::Regular, 0.8f, Align::Right, panel_.w - named - 12.0f);
         ++rows_;
-        const float room = overTall_ - kOverName - 8.0f;
+        const float room = overTall_ - kOverName - kOverUnder;
         const Box control{panel_.x, y_ + kOverName, panel_.w, room < ui::Ui::kFinger ? room : ui::Ui::kFinger};
         y_ += overTall_;
         return control;
@@ -179,8 +180,8 @@ Box SettingsPages::closeRow(ui::Ui& ui, std::string_view name, std::string_view 
     }
     if (phone_ && !smallChip_)
     {
-        // Two columns of five controls, each under its name with the note beside it; the last place is the two
-        // switches', side by side, their notes under their names.
+        // Two columns of five controls, each under its name with the note beside it; the last place but one is the two
+        // switches', side by side, each at its half's right end, the last one the two choices' of halfRow.
         constexpr float kGap = 24.0f;
         constexpr float kBetween = 12.0f;
         const float width = (panel_.w - 32.0f - kGap) / 2.0f;
@@ -194,8 +195,9 @@ Box SettingsPages::closeRow(ui::Ui& ui, std::string_view name, std::string_view 
         const float named = ui.label(x, y + 14.0f, name, 17.0f, Weight::Strong, 1.0f, Align::Left, own);
         if (isSwitch)
         {
-            ui.label(x, y + 29.0f, note, 13.0f, Weight::Regular, 0.75f, Align::Left, own);
-            return {x, y + 33.0f, 56.0f, ui::Ui::kFinger}; // as wide as it is drawn
+            // Pressed by the whole of its half; the switch is drawn at its box's right end.
+            ui.label(x, y + 44.0f, note, 13.0f, Weight::Regular, 0.75f, Align::Left, own - 60.0f);
+            return {x, y + 18.0f, own, ui::Ui::kFinger};
         }
         ui.label(x + own, y + 14.0f, note, 13.0f, Weight::Regular, 0.75f, Align::Right, own - named - 8.0f);
         return {x, y + 18.0f, own, ui::Ui::kFinger};
@@ -217,11 +219,9 @@ Box SettingsPages::closeRow(ui::Ui& ui, std::string_view name, std::string_view 
         ui.label(x, y + (isSwitch ? 38.0f : 31.0f), note, 13.0f, Weight::Regular, 0.75f, Align::Left, widest);
         return isSwitch ? Box{x + width - 120.0f, y, 120.0f, kSwitch} : Box{x, y + 37.0f, width, 46.0f};
     }
-    // As far from one another as the page is high. The two switches share a row.
-    constexpr float kLeast = ui::Ui::kFinger + 3.0f;
-    const float room = (panel_.h - 40.0f) / static_cast<float>(kGraphicsRows);
-    const float pitch = room < kLeast ? kLeast : room > 77.0f ? 77.0f : room;
-    const float high = pitch < ui::Ui::kFinger + 6.0f ? ui::Ui::kFinger : pitch < 58.0f ? pitch - 6.0f : 52.0f;
+    // The two switches share a row.
+    const float pitch = closePitch();
+    const float high = closeHeight(pitch);
     const float half = (panel_.w - 54.0f - 40.0f) / 2.0f;
     const bool second = wide > 0.0f && switches_++ % 2 == 1;
     const float x = panel_.x + 28.0f + (second ? half + 40.0f : 0.0f);
@@ -238,6 +238,67 @@ Box SettingsPages::closeRow(ui::Ui& ui, std::string_view name, std::string_view 
     ui.line(panel_.x + 28.0f, y_ + (high + pitch) / 2.0f, panel_.right() - 26.0f);
     y_ += pitch;
     return control;
+}
+
+Box SettingsPages::halfRow(ui::Ui& ui, std::string_view name, std::string_view note)
+{
+    if (over_ && phone_) // whose rows scroll: each has its own
+    {
+        return closeRow(ui, name, note);
+    }
+    const bool second = halves_++ % 2 == 1;
+    if (over_ || phone_)
+    {
+        // The name and its note above the control.
+        const float width = over_ ? panel_.w : (panel_.w - 32.0f - 24.0f) / 2.0f;
+        const float gap = over_ ? kOverGap : 12.0f;
+        const float half = (width - gap) / 2.0f;
+        const float left = (over_ ? panel_.x : panel_.right() - 16.0f - width) + (second ? half + gap : 0.0f);
+        const float high = (panel_.h - 12.0f) / 5.0f;
+        const float top = over_ ? y_ : panel_.y + 6.0f + high * 4.0f;
+        const float base = top + (over_ ? 16.0f : 14.0f);
+        const float named = ui.label(left, base, name, over_ ? 16.0f : 17.0f, Weight::Strong, 1.0f, Align::Left, half);
+        ui.label(left + half, base, note, 13.0f, Weight::Regular, over_ ? 0.8f : 0.75f, Align::Right,
+                 half - named - 4.0f);
+        if (!over_)
+        {
+            return {left, top + 18.0f, half, ui::Ui::kFinger};
+        }
+        const float room = overTall_ - kOverName - kOverUnder;
+        const Box control{left, y_ + kOverName, half, room < ui::Ui::kFinger ? room : ui::Ui::kFinger};
+        rows_ += second ? 1 : 0;
+        y_ += second ? overTall_ : 0.0f;
+        return control;
+    }
+    // Beside its name, as high as the page's other rows.
+    const float half = (panel_.w - 54.0f - 40.0f) / 2.0f;
+    const float x = panel_.x + 28.0f + (second ? half + 40.0f : 0.0f);
+    const float wide = half * 0.56f < 250.0f ? half * 0.56f : 250.0f;
+    const float pitch = closePitch();
+    const float high = closeHeight(pitch);
+    const Box control{x + half - wide, y_, wide, high};
+    const float middle = y_ + high / 2.0f;
+    ui.label(x, middle - 3.0f, name, 20.0f, Weight::Strong, 1.0f, Align::Left, control.x - x - 12.0f);
+    ui.label(x, middle + 19.0f, note, 15.0f, Weight::Regular, 0.75f, Align::Left, control.x - x - 12.0f);
+    if (second)
+    {
+        ui.line(panel_.x + 28.0f, y_ + (high + pitch) / 2.0f, panel_.right() - 26.0f);
+        y_ += pitch;
+    }
+    return control;
+}
+
+// As far from one another as the page is high.
+float SettingsPages::closePitch() const
+{
+    constexpr float kLeast = ui::Ui::kFinger + 3.0f;
+    const float room = (panel_.h - 40.0f) / static_cast<float>(kGraphicsRows);
+    return room < kLeast ? kLeast : room > 77.0f ? 77.0f : room;
+}
+
+float SettingsPages::closeHeight(float pitch)
+{
+    return pitch < ui::Ui::kFinger + 6.0f ? ui::Ui::kFinger : pitch < 58.0f ? pitch - 6.0f : 52.0f;
 }
 
 void SettingsPages::number(ui::Ui& ui, std::string_view name, std::string_view title, std::string_view note,
@@ -470,6 +531,7 @@ SettingsPages::OverAnswer SettingsPages::buildOverFlight(ui::Ui& ui, const Setti
     panel_ = {left, 0.0f, right - left, 0.0f};
     rows_ = 0;
     switches_ = 0;
+    halves_ = 0;
     switch (tab_)
     {
     case Tab::Picture:
@@ -571,6 +633,7 @@ bool SettingsPages::build(ui::Ui& ui, const SettingsFacts& facts, std::string_vi
     y_ = panel_.y + (phone_ ? 10.0f : 20.0f);
     rows_ = 0;
     switches_ = 0;
+    halves_ = 0;
     foot_ = 16.0f;
     bool choose = false;
     switch (tab_)
@@ -653,6 +716,8 @@ void SettingsPages::defaults(const SettingsFacts& facts)
         settings_.frameLimit = usual.frameLimit;
         settings_.hillRelief = usual.hillRelief;
         settings_.sea = usual.sea;
+        settings_.smoke = usual.smoke;
+        settings_.groundShadows = usual.groundShadows;
         names = kGraphicsNames;
         break;
     case Tab::Sound:
@@ -790,7 +855,7 @@ void SettingsPages::graphics(ui::Ui& ui, const SettingsFacts& facts)
            settings_.objectDistance);
     number(ui, "detail", "Detail of the models", either("finer shapes; slower with a far reach", "finer: slower"),
            kTimes, kTimesTexts, settings_.detail);
-    if (!facts.smallChip) // which keeps the hills and the sea as they are
+    if (!facts.smallChip) // which keeps the hills, the sea, the smoke and the shadows as they are
     {
         constexpr std::array<std::string_view, 4> kReliefs{"OFF", "SMOOTH", "FINE", "STRONG"};
         size_t chosen = static_cast<size_t>(settings_.hillRelief);
@@ -810,6 +875,22 @@ void SettingsPages::graphics(ui::Ui& ui, const SettingsFacts& facts)
         {
             settings_.sea = static_cast<data::SeaSetting>(chosen);
             changed("sea");
+        }
+        constexpr std::array<std::string_view, 3> kThree{"OFF", "SOFT", "STRONG"};
+        const float letters = phone_ && !over_ ? 11.0f : 13.0f;
+        chosen = static_cast<size_t>(settings_.smoke);
+        if (ui.choice("smoke", halfRow(ui, "Smoke", either("trails and explosions", "and explosions")), kThree, chosen,
+                      letters))
+        {
+            settings_.smoke = static_cast<data::SmokeSetting>(chosen);
+            changed("smoke");
+        }
+        chosen = static_cast<size_t>(settings_.groundShadows);
+        if (ui.choice("ground-shadows", halfRow(ui, "Shadows", either("lying on the ground", "on the ground")), kThree,
+                      chosen, letters))
+        {
+            settings_.groundShadows = static_cast<data::GroundShadowsSetting>(chosen);
+            changed("ground-shadows");
         }
     }
     constexpr std::array<uint32_t, 5> kSamples{0, 2, 4, 8, 16};
@@ -834,13 +915,13 @@ void SettingsPages::graphics(ui::Ui& ui, const SettingsFacts& facts)
     valueAt(ui, scale, percent.text());
     if (ui.toggle(
             "night-lights",
-            closeRow(ui, "Night lights", half("small round lamps, and stars; cost little", "lamps and stars"), 160.0f),
+            closeRow(ui, "Night lights", half("small round lamps, and stars; cost little", "lamps, stars"), 160.0f),
             settings_.nightLights))
     {
         changed("night-lights");
     }
     if (ui.toggle("detail-fade",
-                  closeRow(ui, "Soft detail", half("what comes nearer appears softly", "it appears softly"), 160.0f),
+                  closeRow(ui, "Soft detail", half("what comes nearer appears softly", "appears softly"), 160.0f),
                   settings_.detailFade))
     {
         changed("detail-fade");
