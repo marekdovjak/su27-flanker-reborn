@@ -19,13 +19,12 @@ constexpr uint32_t kLeastLimit = 30;
 constexpr uint32_t kMostLimit = 240;
 
 // What each page's button puts back; the game's folder never.
-constexpr std::array<std::string_view, 7> kPictureNames{
-    "renderer", "fullscreen", "ground-distance", "object-distance", "detail", "antialiasing", "field-of-view"};
+constexpr std::array<std::string_view, 3> kPictureNames{"renderer", "fullscreen", "field-of-view"};
 constexpr std::array<std::string_view, 2> kClassicNames{"mirrors", "side-marks"};
 constexpr std::array<std::string_view, 10> kGraphicsNames{
     "ground-distance", "object-distance", "detail",       "hill-relief", "sea",
     "antialiasing",    "render-scale",    "night-lights", "detail-fade", "frame-limit"};
-constexpr size_t kGraphicsRows = 9; // the two switches in one of them
+constexpr size_t kGraphicsRows = 10; // the two switches in one of them
 constexpr std::array<std::string_view, 6> kSmallChipNames{"ground-distance", "object-distance", "detail",
                                                           "render-scale",    "night-lights",    "detail-fade"};
 constexpr std::array<std::string_view, 2> kSoundNames{"sound", "sound-volume"};
@@ -36,10 +35,11 @@ constexpr std::array<std::string_view, 1> kGameAloneNames{"record"}; // without 
 
 // Over a flight: a row's height (its name above its control) and that of the two switches'. The least ones are what
 // all of them in a window of 1280 x 720, and by fingers of 1280 x 800, leave each.
-constexpr float kOverLeastRow = 63.0f;
-constexpr float kOverLeastFingerRow = 73.0f;
+constexpr float kOverLeastRow = 62.0f;
+constexpr float kOverLeastFingerRow = 71.0f;
 constexpr float kOverMostRow = 84.0f;
-constexpr float kOverName = 23.0f;
+constexpr float kOverName = 22.0f;
+constexpr float kOverBetween = 7.0f; // a control and the next name
 constexpr float kOverSwitch = 46.0f;
 } // namespace
 
@@ -158,7 +158,7 @@ Box SettingsPages::closeRow(ui::Ui& ui, std::string_view name, std::string_view 
         const float named = ui.label(panel_.x, base, name, 16.0f, Weight::Strong, 1.0f, Align::Left, panel_.w);
         ui.label(panel_.right(), base, note, 13.0f, Weight::Regular, 0.8f, Align::Right, panel_.w - named - 12.0f);
         ++rows_;
-        const float room = overTall_ - kOverName - 8.0f;
+        const float room = overTall_ - kOverName - kOverBetween;
         const Box control{panel_.x, y_ + kOverName, panel_.w, room < ui::Ui::kFinger ? room : ui::Ui::kFinger};
         y_ += overTall_;
         return control;
@@ -180,14 +180,14 @@ Box SettingsPages::closeRow(ui::Ui& ui, std::string_view name, std::string_view 
     }
     if (phone_ && !smallChip_)
     {
-        // Two columns of five controls, each under its name with the note beside it; the last two places are the two
+        // Two columns of five controls, each under its name with the note beside it; the last place is the two
         // switches', side by side, their notes under their names.
         constexpr float kGap = 24.0f;
         constexpr float kBetween = 12.0f;
         const float width = (panel_.w - 32.0f - kGap) / 2.0f;
         const float height = (panel_.h - 12.0f) / 5.0f;
         const bool isSwitch = wide > 0.0f;
-        const size_t place = isSwitch ? 8 : rows_++;
+        const size_t place = isSwitch ? 9 : rows_++;
         const float own = isSwitch ? (width - kBetween) / 2.0f : width;
         const float x = panel_.x + 16.0f + (width + kGap) * static_cast<float>(place / 5) +
                         (isSwitch ? (own + kBetween) * static_cast<float>(switches_++) : 0.0f);
@@ -218,10 +218,11 @@ Box SettingsPages::closeRow(ui::Ui& ui, std::string_view name, std::string_view 
         ui.label(x, y + (isSwitch ? 38.0f : 31.0f), note, 13.0f, Weight::Regular, 0.75f, Align::Left, widest);
         return isSwitch ? Box{x + width - 120.0f, y, 120.0f, kSwitch} : Box{x, y + 37.0f, width, 46.0f};
     }
-    // As far from one another as the page is high, above the button of the defaults. The two switches share a row.
-    const float room = (panel_.h - 20.0f - 86.0f) / static_cast<float>(kGraphicsRows);
-    const float pitch = room < 50.0f ? 50.0f : room > 77.0f ? 77.0f : room;
-    const float high = pitch < 58.0f ? pitch - 6.0f : 52.0f;
+    // As far from one another as the page is high. The two switches share a row.
+    constexpr float kLeast = ui::Ui::kFinger + 3.0f;
+    const float room = (panel_.h - 40.0f) / static_cast<float>(kGraphicsRows);
+    const float pitch = room < kLeast ? kLeast : room > 77.0f ? 77.0f : room;
+    const float high = pitch < ui::Ui::kFinger + 6.0f ? ui::Ui::kFinger : pitch < 58.0f ? pitch - 6.0f : 52.0f;
     const float half = (panel_.w - 54.0f - 40.0f) / 2.0f;
     const bool second = wide > 0.0f && switches_++ % 2 == 1;
     const float x = panel_.x + 28.0f + (second ? half + 40.0f : 0.0f);
@@ -371,6 +372,7 @@ SettingsPages::OverAnswer SettingsPages::overControls(ui::Ui& ui, const Settings
     const Box page{kEdge, kEdge, room < kMost ? room : kMost, ui.height() - 2.0f * kEdge};
     ui.panel(page, 0.86f);
     panel_ = {page.x, page.y + kHead, page.w, page.h - kHead};
+    foot_ = 86.0f;       // the defaults' button
     controls(ui, facts); // the keys come to it first
     ButtonLook look;
     look.size = 15.0f;
@@ -445,12 +447,12 @@ SettingsPages::OverAnswer SettingsPages::buildOverFlight(ui::Ui& ui, const Setti
     const float right = page.right() - inside;
     const float head = page.y + (phone_ ? 6.0f : 12.0f);
 
-    // Under the head what a classic picture has to say, at the bottom (on a phone in the head) the defaults' button.
+    // In the head the defaults' button too: the page's height is the rows'. Under it what a classic picture has to say.
     constexpr float kButton = ui::Ui::kFinger;
     float top = head + kButton + (phone_ ? 6.0f : 12.0f);
     const float classic = top;
     top += modern ? 0.0f : 20.0f + kButton + 14.0f;
-    const float bottom = page.bottom() - (phone_ ? 6.0f : 12.0f + kButton + 12.0f);
+    const float bottom = page.bottom() - (phone_ ? 6.0f : 12.0f);
 
     // The rows first: the keys come to them first.
     const Box view{page.x + 4.0f, top, page.w - 8.0f, bottom - top};
@@ -499,14 +501,13 @@ SettingsPages::OverAnswer SettingsPages::buildOverFlight(ui::Ui& ui, const Setti
     }
     ButtonLook look;
     look.size = 14.0f;
-    const float wide = phone_ ? 104.0f : right - left;
-    const Box back = phone_ ? Box{right - 84.0f - 8.0f - wide, head, wide, kButton}
-                            : Box{left, page.bottom() - 12.0f - kButton, wide, kButton};
-    if (ui.button("defaults", back, phone_ ? "DEFAULTS" : "BACK TO THE DEFAULTS", look))
+    const float close = phone_ ? 84.0f : 96.0f;
+    constexpr float kDefaults = 104.0f;
+    const Box back{right - close - 8.0f - kDefaults, head, kDefaults, kButton};
+    if (ui.button("defaults", back, "DEFAULTS", look))
     {
         defaults(facts);
     }
-    const float close = phone_ ? 84.0f : 96.0f;
     if (ui.button("close", {right - close, head, close, kButton}, overPause_ ? "BACK" : "CLOSE", look) || ui.back())
     {
         if (overPause_)
@@ -518,7 +519,7 @@ SettingsPages::OverAnswer SettingsPages::buildOverFlight(ui::Ui& ui, const Setti
             answer = OverAnswer::Close;
         }
     }
-    const float widest = (phone_ ? back.x : right - close) - left - 10.0f;
+    const float widest = back.x - left - 10.0f;
     ui.label(left, head + 19.0f,
              tab_ == Tab::Picture ? "PICTURE"
              : tab_ == Tab::Sound ? "SOUND"
@@ -571,6 +572,7 @@ bool SettingsPages::build(ui::Ui& ui, const SettingsFacts& facts, std::string_vi
     y_ = panel_.y + (phone_ ? 10.0f : 20.0f);
     rows_ = 0;
     switches_ = 0;
+    foot_ = 16.0f;
     bool choose = false;
     switch (tab_)
     {
@@ -590,22 +592,20 @@ bool SettingsPages::build(ui::Ui& ui, const SettingsFacts& facts, std::string_vi
         choose = game(ui, facts, folder);
         break;
     }
-    // On a phone in the row of the page's name: the panel is the rows' alone.
+    // In the row of the page's name: the panel is the rows' alone.
     ButtonLook look;
     look.size = 15.0f;
     const float wide = large_ ? 130.0f : 220.0f;
-    const Box button = phone_ ? Box{panel_.right() - wide, 10.0f, wide, 48.0f}
-                              : Box{panel_.x + 28.0f, panel_.bottom() - 74.0f, 260.0f, 52.0f};
+    const Box button{panel_.right() - wide, phone_ ? 10.0f : 20.0f, wide, 48.0f};
     if (ui.button("defaults", button, large_ ? "DEFAULTS" : "BACK TO THE DEFAULTS", look))
     {
         defaults(facts);
     }
     // buildOverFlight: by the pause's menu on a keyboard and a gamepad, by the touch controls' own menu.
     const bool inFlight =
-        !smallChip_ &&
-        (tab_ == Tab::Graphics || (tab_ == Tab::Controls && table_ != nullptr) ||
-         (!facts.touch && facts.modern && (tab_ == Tab::Picture || tab_ == Tab::Sound)));
-    ui.label(phone_ ? button.x - 14.0f : panel_.right() - 26.0f, phone_ ? 39.0f : panel_.bottom() - 42.0f,
+        !smallChip_ && (tab_ == Tab::Graphics || (tab_ == Tab::Controls && table_ != nullptr) ||
+                        (!facts.touch && facts.modern && (tab_ == Tab::Picture || tab_ == Tab::Sound)));
+    ui.label(button.x - 14.0f, button.y + 29.0f,
              !inFlight      ? "Holds from the next flight on"
              : !facts.touch ? "Holds from the next flight on; in flight: Esc"
              : phone_       ? "In flight too: its menu, GRAPHICS"
@@ -635,10 +635,6 @@ void SettingsPages::defaults(const SettingsFacts& facts)
         }
         settings_.renderer = usual.renderer;
         settings_.fullscreen = usual.fullscreen;
-        settings_.groundDistance = usual.groundDistance;
-        settings_.objectDistance = usual.objectDistance;
-        settings_.detail = usual.detail;
-        settings_.antialiasing = usual.antialiasing;
         settings_.fieldOfView = usual.fieldOfView;
         names = kPictureNames;
         break;
@@ -723,20 +719,6 @@ void SettingsPages::picture(ui::Ui& ui, const SettingsFacts& facts)
     {
         fullscreen();
     }
-    constexpr std::array<std::string_view, 3> kLevels{"LOW", "MEDIUM", "HIGH"};
-    chosen = static_cast<size_t>(data::graphicsLevelOf(settings_));
-    // The player's own numbers are left alone until a level is pressed.
-    const std::string_view note = chosen < kLevels.size()
-                                      ? (over_ ? "lower: faster" : "lower: faster; each part in GRAPHICS")
-                                      : (over_ ? "Custom: in GRAPHICS" : "Custom: your own choice in GRAPHICS");
-    if (ui.choice("level", row(ui, "Level of graphics", note), kLevels, chosen))
-    {
-        data::setGraphicsLevel(settings_, static_cast<data::GraphicsLevel>(chosen));
-        changed("ground-distance");
-        changed("object-distance");
-        changed("detail");
-        changed("antialiasing");
-    }
     // Its scale in degrees; at the original's place it is the setting's `original`.
     using Settings = data::ProgramSettings;
     constexpr float kRange = static_cast<float>(Settings::kMaxFieldOfView - Settings::kMinFieldOfView);
@@ -794,6 +776,22 @@ void SettingsPages::graphics(ui::Ui& ui, const SettingsFacts& facts)
     // The switches stand two in a row.
     const auto half = [&](std::string_view note, std::string_view shorter)
     { return facts.smallChip ? either(note, shorter) : shorter; };
+    if (!facts.smallChip) // whose level is the only one
+    {
+        // Four of the numbers below at once. The player's own are left alone until a level is pressed.
+        constexpr std::array<std::string_view, 3> kLevels{"LOW", "MEDIUM", "HIGH"};
+        size_t chosen = static_cast<size_t>(data::graphicsLevelOf(settings_));
+        const std::string_view note =
+            chosen < kLevels.size() ? either("sets four of these at once; lower: faster", "lower: faster") : "Custom";
+        if (ui.choice("level", closeRow(ui, "Level of graphics", note), kLevels, chosen, 14.0f))
+        {
+            data::setGraphicsLevel(settings_, static_cast<data::GraphicsLevel>(chosen));
+            changed("ground-distance");
+            changed("object-distance");
+            changed("detail");
+            changed("antialiasing");
+        }
+    }
     number(ui, "ground-distance", "Reach of the ground",
            either("how far it is seen; costs nearly nothing", "how far it is seen"), kGround, kGroundTexts,
            settings_.groundDistance);
@@ -918,7 +916,7 @@ void SettingsPages::controls(ui::Ui& ui, const SettingsFacts& facts)
         table_->setPadLayout(settings_.gamepad == data::GamepadSetting::On);
         table_->setDevicesOff(settings_.joystick == data::JoystickSetting::Off);
         Box rest;
-        const Box box{panel_.x + 28.0f, panel_.y + 16.0f, panel_.w - 54.0f, panel_.h - 16.0f - 86.0f};
+        const Box box{panel_.x + 28.0f, panel_.y + 16.0f, panel_.w - 54.0f, panel_.h - 16.0f - foot_};
         if (table_->build(ui, box, rest) != ControlsPage::kOptions)
         {
             return;

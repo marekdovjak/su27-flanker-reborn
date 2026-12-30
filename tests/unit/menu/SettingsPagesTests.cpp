@@ -130,6 +130,8 @@ TEST_CASE("settings pages: the levels of the graphics, the player's own numbers 
 {
     constexpr std::string_view kFour = "ground-distance,object-distance,detail,antialiasing,";
     Pages p;
+    CHECK_FALSE(p.says("Level of graphics")); // the graphics' page has it, with what it sets
+    p.tap("tab-graphics");
     CHECK(p.tap("level", 0.1f) == kFour);
     CHECK(data::graphicsLevelOf(p.pages.settings()) == data::GraphicsLevel::Low);
     CHECK(p.tap("level", 0.5f) == kFour);
@@ -137,16 +139,14 @@ TEST_CASE("settings pages: the levels of the graphics, the player's own numbers 
     CHECK_FALSE(p.says("Custom"));
 
     // One number of the level's another: the player's own, also when it is the antialiasing alone.
-    p.tap("tab-graphics");
     CHECK(p.tap("antialiasing", 0.3f) == "antialiasing,");
-    p.tap("tab-picture");
     CHECK(p.says("Custom"));
 
     data::ProgramSettings own;
     own.groundDistance = 20;
     p.pages.setSettings(own);
     CHECK(p.says("Custom"));
-    CHECK(p.tap("fullscreen") == "fullscreen,");
+    CHECK(p.tap("night-lights") == "night-lights,");
     CHECK(p.pages.settings().groundDistance == 20);
     CHECK(p.tap("level", 0.9f) == kFour);
     CHECK(data::graphicsLevelOf(p.pages.settings()) == data::GraphicsLevel::High);
@@ -189,7 +189,7 @@ TEST_CASE("settings pages: the graphics by the keys alone, on a phone too")
         CAPTURE(phone);
         Pages p(phone ? ui::Area{2442, 1227, 3.0f} : ui::Area{}, phone);
         p.tap("tab-graphics");
-        p.ui.focus("ground-distance");
+        p.ui.focus("level");
         const auto go = [&p](ui::Direction direction)
         {
             ui::Input key;
@@ -209,18 +209,19 @@ TEST_CASE("settings pages: the graphics by the keys alone, on a phone too")
         };
         if (phone)
         {
-            down({"object-distance", "detail", "hill-relief", "sea"});
+            down({"ground-distance", "object-distance", "detail", "hill-relief"});
             CHECK(p.taken().empty());
-            p.ui.focus("ground-distance"); // at its right end already
+            p.ui.focus("level"); // at its right end already
             go(ui::Direction::Right);
-            CHECK(p.ui.focused("antialiasing"));
-            down({"render-scale", "frame-limit", "night-lights"});
+            CHECK(p.ui.focused("sea"));
+            down({"antialiasing", "render-scale", "frame-limit", "night-lights"});
             go(ui::Direction::Right);
             CHECK(p.ui.focused("detail-fade"));
         }
         else
         {
-            down({"object-distance", "detail", "hill-relief", "sea", "antialiasing", "render-scale", "detail-fade"});
+            down({"ground-distance", "object-distance", "detail", "hill-relief", "sea", "antialiasing", "render-scale",
+                  "detail-fade"});
             go(ui::Direction::Left);
             CHECK(p.ui.focused("night-lights"));
             down({"frame-limit"});
@@ -417,9 +418,11 @@ TEST_CASE("settings pages: back to the defaults, this page's alone")
     REQUIRE(own.setGameFolder("D:/Su27"));
     REQUIRE(own.setCallsign("Viper"));
     p.pages.setSettings(own);
-    CHECK(p.tap("defaults") ==
-          "renderer,fullscreen,ground-distance,object-distance,detail,antialiasing,field-of-view,");
+    CHECK(p.tap("defaults") == "renderer,fullscreen,field-of-view,");
     CHECK(p.pages.settings().renderer == data::RendererSetting::Modern);
+    CHECK(p.pages.settings().detail == 3); // the graphics' page has it
+    p.tap("tab-graphics");
+    p.tap("defaults");
     CHECK(data::graphicsLevelOf(p.pages.settings()) == data::GraphicsLevel::High);
     CHECK(p.pages.settings().soundVolume == 20);
     p.tap("tab-game");
@@ -435,13 +438,10 @@ TEST_CASE("settings pages: back to the defaults of a weaker device")
     const data::ProgramSettings weaker = data::settingsAtLevel(data::GraphicsLevel::Medium);
     Pages p;
     p.pages.setDefaults(weaker);
-    for (const std::string_view tab : {"tab-picture", "tab-graphics"})
-    {
-        p.pages.setSettings({}); // High
-        p.tap(tab);
-        p.tap("defaults");
-        CHECK(p.pages.settings() == weaker);
-    }
+    p.pages.setSettings({}); // High
+    p.tap("tab-graphics");
+    p.tap("defaults");
+    CHECK(p.pages.settings() == weaker);
 }
 
 TEST_CASE("settings pages: the graphics: the limit of pictures a second")
@@ -569,8 +569,8 @@ TEST_CASE("settings pages: every control inside its window")
                     CAPTURE(test::String(name));
                     CHECK(box.x >= (p.phone ? 154.0f : 264.0f));
                     CHECK(box.right() <= p.ui.width());
-                    CHECK(box.bottom() <= (p.phone ? p.ui.height() : defaults.y));
-                    CHECK((!p.phone || box.y >= defaults.bottom()));
+                    CHECK(box.bottom() <= p.ui.height());
+                    CHECK(box.y >= defaults.bottom());
                     for (const ui::Box& other : placed)
                     {
                         CHECK((box.x >= other.right() || other.x >= box.right() || box.y >= other.bottom() ||
@@ -588,8 +588,9 @@ TEST_CASE("settings pages: every control inside its window")
 namespace
 {
 // Every name of the page GRAPHICS that a setting has.
-constexpr std::string_view kRows[]{"ground-distance", "object-distance", "detail",       "hill-relief", "sea",
-                                   "antialiasing",    "render-scale",    "night-lights", "detail-fade", "frame-limit"};
+constexpr std::string_view kRows[]{"level",      "ground-distance", "object-distance", "detail",       "hill-relief",
+                                   "sea",        "antialiasing",    "render-scale",    "night-lights", "detail-fade",
+                                   "frame-limit"};
 } // namespace
 
 TEST_CASE("settings pages: over a flight every row of the graphics, by the keys, each in view when it has them")
@@ -616,7 +617,7 @@ TEST_CASE("settings pages: over a flight every row of the graphics, by the keys,
         CHECK(right <= p.ui.width() / 2.0f); // the world is seen beside it
         // Down through the rows; of the two switches side by side the other one by the key to its side.
         bool both = false;
-        p.ui.focus("ground-distance");
+        p.ui.focus("level");
         size_t seen = 0;
         for (size_t step = 0; step < 16; ++step)
         {
@@ -674,7 +675,7 @@ TEST_CASE("settings pages: over a flight all of the graphics seen at once, none 
         ui::Box defaults;
         REQUIRE(p.ui.find("close", close));
         REQUIRE(p.ui.find("defaults", defaults));
-        const float bottom = phone ? p.ui.height() : defaults.y;
+        const float bottom = p.ui.height();
         test::Vector<ui::Box> placed;
         size_t inView = 0;
         for (const std::string_view name : kRows)
@@ -853,7 +854,7 @@ TEST_CASE("settings pages: over a flight the picture and the sound, their rows s
             p.pages.openOverFlight(page);
             p.send({});
             p.send({});
-            const std::initializer_list<std::string_view> picture{"renderer", "level", "field-of-view", "fullscreen"};
+            const std::initializer_list<std::string_view> picture{"renderer", "field-of-view", "fullscreen"};
             const std::initializer_list<std::string_view> sound{"sound", "sound-volume"};
             ui::Box above;
             REQUIRE(p.ui.find("close", above));

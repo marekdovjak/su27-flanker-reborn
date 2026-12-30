@@ -300,14 +300,13 @@ file(READ "${user}/reborn.ini" before)
 start(0 "wait
 tap settings
 expect F12 changes it in flight too
-expect HIGH
 finger renderer
+tap tab-graphics
+expect HIGH
 tap level
 lacks Custom
-tap tab-graphics
 tap night-lights
 tap ground-distance
-tap tab-picture
 expect Custom
 tap tab-sound
 expect 100 %

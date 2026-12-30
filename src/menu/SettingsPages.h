@@ -172,6 +172,7 @@ private:
     float y_ = 0.0f;  // the next row's top
     size_t rows_ = 0; // the closer ones so far (on a phone without the switches)
     size_t switches_ = 0;
+    float foot_ = 0.0f; // what the page keeps under the controls' table
     std::array<char, data::kCallsignSize - 1> callsign_{};
     size_t callsignLength_ = 0;
     std::array<std::string_view, kMostNames> changed_{};

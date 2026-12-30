@@ -190,15 +190,16 @@ that cannot be written says why.
 
 | Page | What |
 |---|---|
-| Picture | `renderer`; `fullscreen`; the level of the graphics; `field-of-view` (its slider in degrees, at 47 the setting's `original`) |
-| Graphics | `ground-distance` (1, 4, 16, 64); `object-distance` and `detail` (1, 2, 4, 8, 16); `hill-relief` (off, smooth, fine, strong); `sea` (off, soft, waves, strong); `antialiasing`; `render-scale` (its slider from 25 to 100 %); `night-lights`; `detail-fade`; `frame-limit` (its slider from 30 to 240 pictures a second, 60 by default, its right end no limit) |
+| Picture | `renderer`; `fullscreen`; `field-of-view` (its slider in degrees, at 47 the setting's `original`) |
+| Graphics | the level of the graphics; `ground-distance` (1, 4, 16, 64); `object-distance` and `detail` (1, 2, 4, 8, 16); `hill-relief` (off, smooth, fine, strong); `sea` (off, soft, waves, strong); `antialiasing`; `render-scale` (its slider from 25 to 100 %); `night-lights`; `detail-fade`; `frame-limit` (its slider from 30 to 240 pictures a second, 60 by default, its right end no limit) |
 | Sound | `sound`; `sound-volume` in steps of 5 % |
 | Controls | on Windows and the Mac the table of the keys and the devices (`controls.md`, its file `controls.ini`), under OPTIONS `gamepad`, `joystick`, `outside-mouse`; elsewhere `touch`, `gamepad`, `outside-mouse` and, where a joystick can be, `joystick` and `joystick-invert`, an axis each |
 | Game | the game's folder; `callsign`; `record`; `sharing` (at once, not from the next flight); `editor-map` |
 
-- **The level of the graphics** sets four settings together (`data::setGraphicsLevel`): `ground-distance`,
-  `object-distance`, `detail` and `antialiasing`. Other numbers show as Custom and stay until a level is pressed; on
-  the page Graphics a number that no choice has is said in its row and stays until one is pressed.
+- **The level of the graphics**, the page Graphics' first row, sets four settings below it together
+  (`data::setGraphicsLevel`): `ground-distance`, `object-distance`, `detail` and `antialiasing`. Other numbers show as
+  Custom and stay until a level is pressed; a number that no choice has is said in its row and stays until one is
+  pressed.
 
   | Level | Ground | Objects | Detail | Smooth edges | The default |
   |---|---|---|---|---|---|
@@ -211,8 +212,9 @@ that cannot be written says why.
   So low has the original's reach of the objects and gives up nothing that would not make it faster. Each row of the
   page says in a few words what more of it costs.
 - **On a phone** the rows of Graphics stand in two columns of five, each control under its name with a short note beside
-  the name, the two switches side by side in the last two places, so that nothing is scrolled (elsewhere the two switches share a row,
-  and a low window has the rows closer together); the button of the defaults lies in the row of the page's name on every page.
+  the name, the two switches side by side in the last place, so that nothing is scrolled (elsewhere the two switches share a row,
+  and a low window has the rows closer together). The button of the defaults lies in the row of the page's name, on every
+  page and every device.
 - **What a device has not is not shown**: the full screen, the joystick and the game's folder on the iPad, the iPhone
   and Android, the touch controls on a computer, `editor-map` on a phone. A device with classic flat alone, no sound,
   no controls to choose or no network says so in `SettingsFacts` (`modern`, `sound`, `controls`, `network`): the pages
@@ -251,7 +253,7 @@ with the world beside it, so that each change is seen as it is made. The rows ar
 built by `buildOverFlight`): a row that comes to a page is there in a flight by itself. They stand in one column, the two
 switches side by side: all of them are seen at once in a window of 1280 x 720, and by fingers of 1280 x 800 points. In a
 lower one (a phone's shows about half of them) their box scrolls; the page's button of the defaults and CLOSE stay in
-their place.
+the head.
 
 - **Opened** from the pause's menu, where BACK, Escape and the pad's East lead back to it. GRAPHICS also by itself: by U
   on a keyboard and by GRAPHICS in the touch controls' menu (`touch.md`), in a track played too; then its button is CLOSE
