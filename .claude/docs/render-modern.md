@@ -427,6 +427,17 @@ here is how they are drawn and the multipliers.
   tower view at step 2,160 showed a wall of a large object near the tower, 300 m away, that its side's list leaves
   out (the original's sides are chosen from the model's middle, for a viewer far off). A face lying on an earlier overlapping face of the same plane is a decal a layer over it; a mesh whose polygons are
   all in one plane is planar (a marking).
+- **A model whose parts only stand is one mesh** (`ModelMeshes::joinParts`, since 2026-12-30): the map's groups of trees
+  (`DEREVO0` to `DEREVO2`, 3 to 11 times one nested tree; most of the map's objects) are one draw where they were 4 to
+  12. The parts' faces go into their model's lists at their pivots, their colour words into its entries. Its levels are
+  the steps between the distances at which the model or a part changes its own (`MeshLevel::own` is the model's, the one
+  compared with classic's), each with all the flags set: what a step draws is said by its lists' ends, and a polygon that
+  no level lights is a flat entry. The parts of any other model stay draws of their own: one hidden by a slot, or moved, turned or
+  coloured by a command; a model or a part with sides, a shadow or light points; a part that is a marking; a model with
+  lines of its own (joined, they come after the parts' faces that lie on them: seen on a crane); more parts than
+  `kMaxPieces`, more entries than a draw's; and levels that ends cannot say (a part seen from farther than its model, one
+  that draws less of a list near than far, a list lit at some of the levels only). So the houses with parts (sides) and the power
+  line's masts (turned parts) are as they were: the goal was reached without them (`verification.md` "The trees as one mesh").
 - **The colour entries**: the model's colour words, each once by its use (a polygon's, a flat one's, a light's),
   resolved per draw with the object's state words and the scene's slots (`scene`'s `resolveColour`) into a ramp, a
   base and a light: own colours fixed, flat ones by the ambient, lit ones by the ambient and the sun per normal, as
@@ -477,9 +488,9 @@ here is how they are drawn and the multipliers.
 - **Marks**: an aircraft beyond half its kind's draw distance (a kind nearer than 20,000) a point, past three
   quarters a pixel's, else the far glyph's size times the target's scale; a cell's object too small for its model
   the same. Points of the palette's colour, at least a pixel.
-- **The parts** posed each picture: the tree of nested models, object kinds and colour slots' kinds (`models.md`
-  "The parts"), each part's pivot, then its commands decoded by `scene`'s `PartCommands` (the state words, the
-  slots, the random values; the same seed as classic's) composed in floats with the game's sine table; a flipped axis
+- **The parts** (of a model not joined) posed each picture: the tree of nested models, object kinds and colour slots'
+  kinds (`models.md` "The parts"), each part's pivot, then its commands decoded by `scene`'s `PartCommands` (the state
+  words, the slots, the random values; the same seed as classic's) composed in floats with the game's sine table; a flipped axis
   mirrors. A part past the level's faces is not drawn. A planar part's model (a flag, a number) is drawn
   `kFlatPartLayers` layers over what it lies on, and the same again over each flat part drawn before it in the same
   plane (the original draws a model's faces and parts in order, the later over the earlier; with depth they would
@@ -592,7 +603,8 @@ drawn by one call each:
 - **While the camera moves too**, with `setGathering(true, corners)` (the phones' and Android's flight, `kSmallDraw`): every
   object of at most so many corners a draw, one of its own states too, the list made anew for each picture that is not the
   one before: over an airfield some 450 to 770 draws become 8 to 70. A larger model stays a draw of its own, sooner taken
-  by the driver than counted by the processor.
+  by the driver than counted by the processor. A group of trees, one draw, is in the list but for the nearest level of the two
+  larger ones (452 and 505 corners).
 - **An object's parts together or none** (`keepWhole`, since 2026-12-29): all of them when they have at most so many corners each
   on the average (an aircraft near by: 46 parts, some 3,100 corners), else each by itself. With the small ones alone in the
   list single pixels of what is behind showed through along the seams (up to 18 in a picture of the player's aircraft from
@@ -1074,7 +1086,9 @@ off, where the dots stay); the
 cockpit's subject and the objects on the ground not drawn; a trail's beginning at its object's offset point in the four
 phases, at the smooth motion's pose, without an offset, let go and on an object standing still; a smoke plume's puffs by
 its age and distance; more of the cells' objects than the draws' room, looked at along each axis: the farthest cell's left out,
-all of the list's and the nearer cells' drawn. Every colour word (16 brightnesses, 32 ramps) flat
+all of the list's and the nearer cells' drawn; groups of one model three times, with levels as the game's trees have them, as
+one draw that shows at 69 distances the triangles and lines, in place and colour, that the same group with its parts apart
+shows, and each kind of group whose parts stay apart. Every colour word (16 brightnesses, 32 ramps) flat
 and lit at lights from none to past the brightest: the flat look's shade classic's index (`render/classic`'s
 `flatColour` and its lit arithmetic; lit within 1, the floats' rounding), the smooth look's within the ramp and within
 half a shade of classic's, both at the ramp's top at the brightest light. `tests/unit/render/ModernObjectsGameTests.cpp` with the
@@ -1132,9 +1146,9 @@ look shown (off and interpolating), the look none the snapshot's camera, the coc
 - More layers do not mend a marking its hull hides: what it needs grows without end as the eye comes near the hull's
   plane, and pulled that far it shows through whatever is near above it (the MiG-29's wing, seen from above).
 - The meshes' tables are fixed arrays of several megabytes: `ModelMeshes` and `ModernObjects` live on the heap.
-- A picture draws at most `ModernObjects::kMaxDraws` (8,192) models (more counted in `leftOut`): the multipliers 16 and 16
-  already reach it over a town, a tree being 11 or 12 draws; the defaults (8, 8) keep a quarter of it free there. The
-  farthest are left out, at once and without a fade ("The cells' cache").
+- A picture draws at most `ModernObjects::kMaxDraws` (8,192) models (more counted in `leftOut`); over the densest town
+  found 16 and 16 ask for at most 4,779 (16,650 while a group of trees was 4 to 12 draws). The farthest are left out, at
+  once and without a fade ("The cells' cache").
 - A hidden window's GPU time (`--hidden-window`, timer queries) leaves out most of the pixels' cost (none of its pixels
   is shown): measure a setting's GPU time fullscreen, the hidden window for the CPU's.
 - The renderer holds the backdrop's corners, the tables and the smooth motion's kept steps (about a megabyte): make

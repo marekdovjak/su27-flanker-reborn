@@ -77,6 +77,7 @@ struct MeshLevel
 {
     uint16_t distance = 0;
     uint8_t flags = 0;
+    uint8_t own = 0; // the model's own level it is a step of (a joined mesh has more), else its number
     uint16_t faceCount = 0;
     std::array<uint32_t, kMeshLists> ends{};
 };
@@ -123,6 +124,7 @@ struct ModelMesh
     uint16_t entryCount = 0;
     uint32_t firstPart = 0;
     uint16_t partCount = 0;
+    bool joined = false;    // its parts' faces are among its own (ModelMeshes::joinParts): it has no parts
     uint32_t firstFace = 0; // its faces' triangles, by their numbers
     uint32_t faceCount = 0; // 0: none kept (the table full)
     uint32_t firstLamp = 0; // its light points kept (as many as the list's, fewer with the table full)
@@ -166,6 +168,9 @@ size_t triangulate(std::span<const Vec3> corners, const Vec3& normal, std::span<
 
 // The normal of a polygon's corners by Newell's sum (any winding, concave too), its length twice their area.
 Vec3 newellNormal(std::span<const Vec3> corners);
+
+// So many indices of each list.
+using MeshCounts = std::array<uint32_t, kMeshLists>;
 
 // What a mesh is built into: the scratch of its vertices and of each list's indices.
 struct MeshScratch
@@ -236,6 +241,9 @@ public:
     {
         return levels_[mesh.firstLevel + index];
     }
+    // A level of detail of a mesh for a distance (the original's: the last of the leading levels whose distance is
+    // above it; none of them: the first, or none when `nested` asks for none then), -1 when none.
+    int32_t chooseLevel(const ModelMesh& mesh, float distance, bool nested) const;
     const ColourEntry& entry(const ModelMesh& mesh, size_t index) const
     {
         return entries_[mesh.firstEntry + index];
@@ -265,7 +273,13 @@ public:
 
 private:
     int32_t find(const data::ModelShape& shape) const;
-    MeshError buildOne(ModelMesh& mesh, MeshScratch& scratch, std::array<uint32_t, kMeshLists>& counts);
+    struct Piece;
+    // The model's faces, its origin at `from`, after the vertices, the indices and the colour entries there are.
+    MeshError buildOne(ModelMesh& mesh, const Vec3& from, MeshScratch& scratch, MeshCounts& counts);
+    bool partsStand(const ModelMesh& mesh) const;
+    bool joinParts(ModelMesh& mesh, MeshScratch& scratch, MeshCounts& first);
+    bool joinStep(std::span<Piece> pieces, float distance, MeshScratch& scratch, const MeshCounts& first,
+                  MeshCounts& counts, MeshLevel& step) const;
 
     std::array<ModelMesh, kMaxMeshes> meshes_{};
     size_t meshCount_ = 0;

@@ -200,8 +200,21 @@ size_t triangulate(std::span<const Vec3> corners, const Vec3& normal, std::span<
     return made;
 }
 
+// The most models joined into one mesh (joinParts).
+constexpr size_t kMaxPieces = 16;
+
+// A model whose faces go into a joined mesh: the mesh's own, or a part's.
+struct ModelMeshes::Piece
+{
+    ModelMesh mesh;
+    uint16_t faceNumber = 0; // the part's in its model
+    MeshCounts first{};      // where its indices begin in the scratch
+    MeshCounts next{};       // and the first of them the joined lists do not have yet
+};
+
 struct ModelMeshes::Scratch
 {
+    std::array<Piece, kMaxPieces> pieces{};
     std::array<uint16_t, kScratchIndices> indices{};
     std::array<FaceSpan, 8192> faces{};
     std::array<std::array<uint32_t, kMeshLists>, 8193> faceStarts{};
@@ -322,6 +335,7 @@ int32_t ModelMeshes::add(const data::ModelShape& shape, UploadFunction upload, v
     ModelMesh& mesh = meshes_[meshCount_];
     mesh = ModelMesh{};
     mesh.shape = shape;
+    mesh.firstEntry = static_cast<uint32_t>(entryCount_);
     MeshScratch scratch;
     scratch.vertices = std::span<MeshVertex>(scratchVertices_, kScratchVertices);
     const size_t share = kScratchIndices / kMeshLists;
@@ -329,13 +343,14 @@ int32_t ModelMeshes::add(const data::ModelShape& shape, UploadFunction upload, v
     {
         scratch.indices[l] = std::span<uint16_t>(scratch_->indices.data() + l * share, share);
     }
-    std::array<uint32_t, kMeshLists> counts{};
-    const MeshError error = buildOne(mesh, scratch, counts);
+    const MeshError error = buildOne(mesh, Vec3{}, scratch, mesh.indexCount);
     if (error != MeshError::None)
     {
         ++errors[static_cast<size_t>(error)];
     }
-    mesh.indexCount = counts;
+    MeshCounts first{};
+    mesh.joined = partsStand(mesh) && joinParts(mesh, scratch, first);
+    const MeshCounts& counts = mesh.indexCount;
     mostVertices = mesh.vertexCount > mostVertices ? mesh.vertexCount : mostVertices;
     mostEntries = mesh.entryCount > mostEntries ? mesh.entryCount : mostEntries;
     vertices += mesh.vertexCount;
@@ -345,14 +360,220 @@ int32_t ModelMeshes::add(const data::ModelShape& shape, UploadFunction upload, v
         std::array<std::span<const uint16_t>, kMeshLists> lists;
         for (size_t l = 0; l < kMeshLists; ++l)
         {
-            lists[l] = std::span<const uint16_t>(scratch.indices[l].data(), counts[l]);
+            lists[l] = std::span<const uint16_t>(scratch.indices[l].data() + first[l], counts[l]);
         }
         mesh.gpu = upload(context, mesh, std::span<const MeshVertex>(scratch.vertices.data(), mesh.vertexCount), lists);
     }
     return static_cast<int32_t>(meshCount_++);
 }
 
-MeshError ModelMeshes::buildOne(ModelMesh& mesh, MeshScratch& scratch, std::array<uint32_t, kMeshLists>& counts)
+int32_t ModelMeshes::chooseLevel(const ModelMesh& mesh, float distance, bool nested) const
+{
+    if (!mesh.hasLevels)
+    {
+        return 0;
+    }
+    const auto above = [&](int32_t n)
+    { return static_cast<float>(level(mesh, static_cast<size_t>(n)).distance) > distance; };
+    int32_t n = 0;
+    while (n < mesh.levelCount && above(n))
+    {
+        ++n;
+    }
+    return n > 0 || nested ? n - 1 : 0;
+}
+
+namespace
+{
+// Whether a level draws a list: one without its lines or its detail draws none of them.
+bool levelDraws(uint8_t flags, uint8_t list)
+{
+    return (list != kListDetail || (flags & data::kModelLevelDetail) != 0) &&
+           (list != kListLines || (flags & data::kModelLevelLines) != 0);
+}
+
+// Whether the polygons of a list are lit by their normals at a level that draws it.
+bool listLit(const data::ModelShape& shape, uint8_t list)
+{
+    const int32_t levels = shape.head().levels == 0 ? 0 : shape.levelCount();
+    bool lit = levels == 0;
+    for (int32_t i = 0; i < levels; ++i)
+    {
+        const uint8_t flags = shape.level(i).flags;
+        lit = lit || (levelDraws(flags, list) && (flags & data::kModelLevelLit) != 0);
+    }
+    return lit;
+}
+} // namespace
+
+// Whether all the parts of a mesh only stand at their places in it (a group of trees): always there, not turned, moved
+// or coloured by a command, plain models. What goes by the part's own model (its sides, its shadow, a marking's
+// layers, the lamps' reach) keeps the parts apart, and so do lines of the mesh's own: a part's face that lies on one is
+// drawn over it, but a joined mesh's lines come after all its faces.
+bool ModelMeshes::partsStand(const ModelMesh& mesh) const
+{
+    if (mesh.partCount == 0 || mesh.partCount >= kMaxPieces || mesh.shape.head().sides != 0 || mesh.hasShadow ||
+        mesh.indexCount[kListLines] != 0 || mesh.indexCount[kListLights] != 0)
+    {
+        return false;
+    }
+    for (size_t i = 0; i < mesh.partCount; ++i)
+    {
+        const MeshPart& p = part(mesh, i);
+        const data::ModelPartRecord record = p.face.part();
+        if (p.nested < 0 || record.visibility != 0)
+        {
+            return false;
+        }
+        for (int32_t c = 0; c < record.commandCount; ++c)
+        {
+            if (p.face.command(c).word != 0)
+            {
+                return false;
+            }
+        }
+        const ModelMesh& nested = meshes_[static_cast<size_t>(p.nested)];
+        if (nested.partCount != 0 || nested.joined || nested.shape.head().sides != 0 || nested.hasShadow ||
+            nested.planar || nested.indexCount[kListLights] != 0)
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+// The parts' faces into their model's mesh, so that all of it is one draw. Its levels are the steps between the
+// distances at which the model or a part changes its own. Where its lists begin in the scratch in `first`. False, with
+// the mesh as it was, where that cannot be.
+bool ModelMeshes::joinParts(ModelMesh& mesh, MeshScratch& scratch, MeshCounts& first)
+{
+    const std::span<Piece> pieces(scratch_->pieces.data(), size_t{mesh.partCount} + 1);
+    pieces[0] = Piece{};
+    pieces[0].mesh = mesh;
+    const int16_t shift = mesh.shape.head().shift;
+    const float unit = shift > 0 && shift < 16 ? static_cast<float>(1u << shift) : 1.0f;
+    MeshCounts built = mesh.indexCount;
+    float radius = mesh.radius;
+    for (size_t i = 1; i < pieces.size(); ++i)
+    {
+        const MeshPart& p = part(mesh, i - 1);
+        const data::ModelPartRecord record = p.face.part();
+        const ModelMesh& before = pieces[i - 1].mesh;
+        Piece& piece = pieces[i];
+        piece = Piece{};
+        piece.faceNumber = p.faceNumber;
+        piece.first = piece.next = built;
+        piece.mesh.shape = mesh.shape.nested(record.reference);
+        piece.mesh.firstEntry = mesh.firstEntry;
+        piece.mesh.entryCount = before.entryCount;
+        piece.mesh.vertexCount = before.vertexCount;
+        const Vec3 at{record.pivot[0] * unit, record.pivot[1] * unit, record.pivot[2] * unit};
+        if (buildOne(piece.mesh, at, scratch, built) != MeshError::None)
+        {
+            return false;
+        }
+        radius = piece.mesh.radius > radius ? piece.mesh.radius : radius;
+    }
+    // The farthest distance under `below` at which one of them changes its level (0: none).
+    const auto changeUnder = [&](uint32_t below)
+    {
+        uint32_t farthest = 0;
+        for (const Piece& piece : pieces)
+        {
+            for (size_t k = 0; piece.mesh.hasLevels && k < piece.mesh.levelCount; ++k)
+            {
+                const uint32_t distance = level(piece.mesh, k).distance;
+                farthest = distance < below && distance > farthest ? distance : farthest;
+            }
+        }
+        return farthest;
+    };
+    const uint32_t farthest = level(mesh, 0).distance;
+    if (changeUnder(0x10000) > farthest)
+    {
+        return false; // a part seen from farther than its model
+    }
+    const size_t firstLevel = levelCount_;
+    MeshCounts joined{};
+    for (uint32_t distance = farthest; distance > 0;)
+    {
+        const uint32_t nearest = changeUnder(distance);
+        MeshLevel step;
+        if (levelCount_ >= levels_.size() ||
+            !joinStep(pieces, static_cast<float>(nearest), scratch, built, joined, step))
+        {
+            return false;
+        }
+        step.distance = static_cast<uint16_t>(distance);
+        levels_[levelCount_++] = step;
+        distance = nearest;
+    }
+    mesh.firstLevel = static_cast<uint32_t>(firstLevel);
+    mesh.levelCount = static_cast<uint16_t>(levelCount_ - firstLevel);
+    mesh.hasLevels = mesh.hasLevels || mesh.levelCount > 1;
+    mesh.entryCount = pieces.back().mesh.entryCount;
+    mesh.vertexCount = pieces.back().mesh.vertexCount;
+    mesh.radius = radius;
+    mesh.partCount = 0;
+    mesh.faceCount = 0;
+    mesh.indexCount = joined;
+    first = built;
+    return true;
+}
+
+// A step of a joined mesh: what each piece draws at the distance, put after what the farther steps drew, with all the
+// flags set (a list not drawn ends at 0). False where a piece draws less of a list than farther away beside others that
+// draw it, or lights it at some of its levels only.
+bool ModelMeshes::joinStep(std::span<Piece> pieces, float distance, MeshScratch& scratch, const MeshCounts& first,
+                           MeshCounts& counts, MeshLevel& step) const
+{
+    std::array<const MeshLevel*, kMaxPieces> drawn{};
+    for (size_t i = 0; i < pieces.size(); ++i)
+    {
+        const int32_t chosen = chooseLevel(pieces[i].mesh, distance, i > 0);
+        const bool there = chosen >= 0 && (i == 0 || pieces[i].faceNumber < drawn[0]->faceCount);
+        drawn[i] = there ? &level(pieces[i].mesh, static_cast<size_t>(chosen)) : nullptr;
+    }
+    step = *drawn[0];
+    step.flags = data::kModelLevelDetail | data::kModelLevelLines | data::kModelLevelLit;
+    for (uint8_t list = 0; list < kMeshLists; ++list)
+    {
+        bool any = false;
+        bool less = false;
+        for (size_t i = 0; i < pieces.size(); ++i)
+        {
+            Piece& piece = pieces[i];
+            const uint32_t end =
+                drawn[i] != nullptr && levelDraws(drawn[i]->flags, list) ? drawn[i]->ends[list] : piece.first[list];
+            const bool shows = end > piece.first[list];
+            if (shows && (list == kListFaces || list == kListDetail) &&
+                ((drawn[i]->flags & data::kModelLevelLit) != 0) != listLit(piece.mesh.shape, list))
+            {
+                return false;
+            }
+            any = any || shows;
+            less = less || end < piece.next[list];
+            for (; piece.next[list] < end; ++piece.next[list])
+            {
+                const size_t to = size_t{first[list]} + counts[list];
+                if (to >= scratch.indices[list].size())
+                {
+                    return false;
+                }
+                scratch.indices[list][to] = scratch.indices[list][piece.next[list]];
+                ++counts[list];
+            }
+        }
+        if (any && less)
+        {
+            return false;
+        }
+        step.ends[list] = any ? counts[list] : 0;
+    }
+    return true;
+}
+
+MeshError ModelMeshes::buildOne(ModelMesh& mesh, const Vec3& from, MeshScratch& scratch, MeshCounts& counts)
 {
     const data::ModelShape& shape = mesh.shape;
     const data::ModelHeadRecord& head = shape.head();
@@ -372,9 +593,8 @@ MeshError ModelMeshes::buildOne(ModelMesh& mesh, MeshScratch& scratch, std::arra
             return {};
         }
         const data::ModelVertexRecord v = shape.vertex(index);
-        return {v.x * unit, v.y * unit, v.z * unit};
+        return {v.x * unit + from.x, v.y * unit + from.y, v.z * unit + from.z};
     };
-    mesh.firstEntry = static_cast<uint32_t>(entryCount_);
     mesh.firstPart = static_cast<uint32_t>(partCount_);
     mesh.firstLamp = static_cast<uint32_t>(lampCount_);
     const auto entryOf = [&](uint16_t word, EntryUse use) -> float
@@ -395,7 +615,7 @@ MeshError ModelMeshes::buildOne(ModelMesh& mesh, MeshScratch& scratch, std::arra
         entries_[entryCount_++] = ColourEntry{word, use};
         return static_cast<float>(mesh.entryCount++);
     };
-    uint32_t made = 0;
+    uint32_t made = mesh.vertexCount;
     const auto vertex = [&](const MeshVertex& v) -> bool
     {
         if (made >= scratch.vertices.size() || made >= 65536)
@@ -621,14 +841,14 @@ MeshError ModelMeshes::buildOne(ModelMesh& mesh, MeshScratch& scratch, std::arra
                 break;
             }
             const bool smooth = face.smooth();
+            const MeshList list = face.kind() == data::ModelFaceKind::Detail ? kListDetail : kListFaces;
+            const EntryUse use = listLit(shape, list) ? EntryUse::Polygon : EntryUse::Flat;
             MeshVertex base;
-            base.front = record.colour == data::kModelColourNone ? -1.0f : entryOf(record.colour, EntryUse::Polygon);
-            base.back =
-                record.backColour == data::kModelColourNone ? -1.0f : entryOf(record.backColour, EntryUse::Polygon);
+            base.front = record.colour == data::kModelColourNone ? -1.0f : entryOf(record.colour, use);
+            base.back = record.backColour == data::kModelColourNone ? -1.0f : entryOf(record.backColour, use);
             const Vec3 normal{record.normal[0] / kOne, record.normal[1] / kOne, record.normal[2] / kOne};
             const int32_t count = smooth ? face.cornerCount() - 1 : face.cornerCount();
-            (void)polygon(face, face.kind() == data::ModelFaceKind::Detail ? kListDetail : kListFaces, count, smooth,
-                          normal, base, &span);
+            (void)polygon(face, list, count, smooth, normal, base, &span);
             break;
         }
         case data::ModelFaceKind::Patterned:
@@ -857,6 +1077,7 @@ MeshError ModelMeshes::buildOne(ModelMesh& mesh, MeshScratch& scratch, std::arra
         MeshLevel& level = levels_[levelCount_++];
         level.distance = distance;
         level.flags = flags;
+        level.own = static_cast<uint8_t>(mesh.levelCount);
         level.faceCount = static_cast<int32_t>(faces) > faceTotal ? static_cast<uint16_t>(faceTotal) : faces;
         level.ends = scratch_->faceStarts[level.faceCount];
         level.ends[kListShadow] = counts[kListShadow];

@@ -229,24 +229,6 @@ float ModernObjects::cosine(int32_t angle) const
     return seriesSine(angle + 0x1000);
 }
 
-int32_t ModernObjects::chooseLevel(const ModelMeshes& meshes, const ModelMesh& mesh, float distance, bool nested)
-{
-    if (!mesh.hasLevels)
-    {
-        return 0;
-    }
-    size_t n = 0;
-    while (n<mesh.levelCount&& static_cast<float>(meshes.level(mesh, n).distance)> distance)
-    {
-        ++n;
-    }
-    if (n > 0)
-    {
-        return static_cast<int32_t>(n - 1);
-    }
-    return nested ? -1 : 0;
-}
-
 scene::ColourWords ModernObjects::ownColours(const data::ModelShape& shape) const
 {
     scene::ColourWords own;
@@ -1875,13 +1857,14 @@ void ModernObjects::model(int32_t meshIndex, const Frame& frame, const scene::Co
     {
         shadow(meshIndex, frame, own, item, 0);
     }
-    const int32_t level = chooseLevel(*meshes_, mesh, item.lodDistance, nested);
+    const int32_t level = meshes_->chooseLevel(mesh, item.lodDistance, nested);
     if (depth == 0 && recordLevels_ && levelCount_ < levels_.size())
     {
-        levels_[levelCount_++] = LevelChoice{rootKind_, level, rootLod_, rootCell_};
+        const int32_t original = level < 0 ? level : int32_t{meshes_->level(mesh, static_cast<size_t>(level)).own};
+        levels_[levelCount_++] = LevelChoice{rootKind_, original, rootLod_, rootCell_};
     }
     const int32_t before =
-        item.lodBefore == item.lodDistance ? level : chooseLevel(*meshes_, mesh, item.lodBefore, nested);
+        item.lodBefore == item.lodDistance ? level : meshes_->chooseLevel(mesh, item.lodBefore, nested);
     if (before == level)
     {
         modelAtLevel(meshIndex, level, frame, own, item, depth);
