@@ -73,6 +73,7 @@ nav a:first-child{margin-right:auto}
 .better p{margin-top:4px}
 
 .pics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.touch{display:grid;grid-template-columns:1376fr 1376fr;gap:14px;margin-top:14px}
 figcaption{padding-top:8px;color:var(--soft);font-size:15px}
 
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:36px 56px}
@@ -84,7 +85,7 @@ figcaption{padding-top:8px;color:var(--soft);font-size:15px}
 .text p+p{margin-top:14px}
 footer{background:#000;color:var(--soft);font-size:15px}
 footer .in{padding:30px max(5vw,16px);max-width:calc(1160px + 10vw)}
-@media(max-width:640px){nav{position:static}html{scroll-padding-top:0}.pics{grid-template-columns:minmax(0,1fr)}nav .in{gap:0 18px}nav a{font-size:15px}nav a:first-child{width:100%;padding-bottom:4px}}
+@media(max-width:640px){nav{position:static}html{scroll-padding-top:0}.pics,.touch{grid-template-columns:minmax(0,1fr)}nav .in{gap:0 18px}nav a{font-size:15px}nav a:first-child{width:100%;padding-bottom:4px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
@@ -145,6 +146,11 @@ footer .in{padding:30px max(5vw,16px);max-width:calc(1160px + 10vw)}
 <figure><img src="pictures/over-the-base.png" width="1600" height="900" loading="lazy" alt="The aircraft from outside over a base"><figcaption>Over a base</figcaption></figure>
 <figure><img src="pictures/on-the-runway.png" width="1600" height="900" loading="lazy" alt="The aircraft on the runway in the evening"><figcaption>On the runway in the evening</figcaption></figure>
 </div>
+<div class="touch">
+<figure><img src="pictures/ipad-turn.png" width="1376" height="1032" loading="lazy" alt="The touch controls on an iPad: the stick, the throttle and the buttons around the aircraft in a turn"><figcaption>On an iPad, flown by touch</figcaption></figure>
+<figure><img src="pictures/ipad-runway.png" width="1376" height="1032" loading="lazy" alt="The touch controls on an iPad with the aircraft on the runway"><figcaption>Before the take-off</figcaption></figure>
+</div>
+<p class="note">It flies on an iPad and an iPhone too. There is nothing to download for them: you <a href="https://github.com/marekdovjak/su27-flanker-reborn/blob/main/.claude/docs/build.md#the-application-on-the-ipad-and-the-iphone">build it yourself</a> on a Mac. It flies on an Android tablet as well; there is no package for it yet.</p>
 </div></section>
 
 <section class="band" id="editor"><div class="in">
