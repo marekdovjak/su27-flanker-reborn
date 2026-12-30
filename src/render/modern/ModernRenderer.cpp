@@ -382,11 +382,12 @@ void ModernRenderer::setPalette(const data::FramePalette& palette)
 void ModernRenderer::takeFade(const scene::FrameSnapshot& snapshot, const ModernCamera& camera)
 {
     fade_ = Fade{};
+    const double steps = motion_.report().smoothed ? static_cast<double>(motion_.momentSteps()) +
+                                                         static_cast<double>(motion_.momentFraction()) / 65536.0
+                                                   : static_cast<double>(snapshot.timeSteps);
+    ground_.setMoment(snapshot.stepsPerSecond != 0 ? steps / snapshot.stepsPerSecond : 0.0);
     if (fades_ && pictureTimed_ && look_ == Look::Smooth)
     {
-        const double steps = motion_.report().smoothed ? static_cast<double>(motion_.momentSteps()) +
-                                                             static_cast<double>(motion_.momentFraction()) / 65536.0
-                                                       : static_cast<double>(snapshot.timeSteps);
         const uint32_t view = static_cast<uint32_t>(snapshot.view) << 16 | snapshot.camera.subject.id;
         fade_ = eyes_.take(pictureUs_, camera, steps, view);
     }

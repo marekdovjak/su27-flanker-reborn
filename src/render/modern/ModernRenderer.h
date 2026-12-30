@@ -236,6 +236,12 @@ public:
     {
         return ground_.setRelief(relief, log, logSize);
     }
+    // The sea's look in the smooth look (render-modern.md "The sea"); off (the default): one colour, as the original's.
+    // False (`log` filled) when it cannot be drawn: it is off then.
+    bool setSea(Sea sea, char* log = nullptr, size_t logSize = 0)
+    {
+        return ground_.setSea(sea, log, logSize);
+    }
     void setPictureTime(uint64_t us)
     {
         pictureUs_ = us;

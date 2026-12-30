@@ -388,6 +388,7 @@
     <ClCompile Include="..\..\tests\unit\render\GroundCellsTests.cpp" />
     <ClCompile Include="..\..\tests\unit\render\PackedCornersTests.cpp" />
     <ClCompile Include="..\..\tests\unit\render\HillReliefTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\render\SeaLookTests.cpp" />
     <ClCompile Include="..\..\tests\unit\render\PictureTilesTests.cpp" />
     <ClCompile Include="..\..\tests\unit\player\PlayerKeysTests.cpp" />
     <ClCompile Include="..\..\tests\unit\player\HandScriptTests.cpp" />

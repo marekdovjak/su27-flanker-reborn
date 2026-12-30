@@ -188,7 +188,7 @@ that cannot be written says why.
 | Page | What |
 |---|---|
 | Picture | `renderer`; `fullscreen`; the level of the graphics; `field-of-view` (its slider in degrees, at 47 the setting's `original`) |
-| Graphics | `ground-distance` (1, 4, 16, 64); `object-distance` and `detail` (1, 2, 4, 8, 16); `hill-relief` (off, smooth, fine, strong); `antialiasing`; `render-scale` (its slider from 25 to 100 %); `night-lights`; `detail-fade`; `frame-limit` (its slider from 30 to 240 pictures a second, its right end no limit) |
+| Graphics | `ground-distance` (1, 4, 16, 64); `object-distance` and `detail` (1, 2, 4, 8, 16); `hill-relief` (off, smooth, fine, strong); `sea` (off, soft, waves, strong); `antialiasing`; `render-scale` (its slider from 25 to 100 %); `night-lights`; `detail-fade`; `frame-limit` (its slider from 30 to 240 pictures a second, its right end no limit) |
 | Sound | `sound`; `sound-volume` in steps of 5 % |
 | Controls | `touch`; `gamepad`; `joystick` and `joystick-invert`, an axis each; `outside-mouse` |
 | Game | the game's folder; `callsign`; `record`; `sharing` (at once, not from the next flight); `editor-map` |
@@ -207,8 +207,9 @@ that cannot be written says why.
   smooth edges cost the graphics card, the ground's reach and the models' detail (with a short reach) nearly nothing.
   So low has the original's reach of the objects and gives up nothing that would not make it faster. Each row of the
   page says in a few words what more of it costs.
-- **On a phone** the rows of Graphics stand in two columns of four, each control under its name, the two switches
-  side by side in the last place, so that nothing is scrolled (elsewhere the two switches share a row); the button of the defaults lies in the row of the page's name on every page.
+- **On a phone** the rows of Graphics stand in two columns of five, each control under its name with a short note beside
+  the name, the two switches side by side in the last two places, so that nothing is scrolled (elsewhere the two switches share a row,
+  and a low window has the rows closer together); the button of the defaults lies in the row of the page's name on every page.
 - **What a device has not is not shown**: the full screen, the joystick and the game's folder on the iPad, the iPhone
   and Android, the touch controls on a computer, `editor-map` on a phone. A device with classic flat alone, no sound,
   no controls to choose or no network says so in `SettingsFacts` (`modern`, `sound`, `controls`, `network`): the pages

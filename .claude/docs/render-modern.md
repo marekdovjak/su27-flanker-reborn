@@ -52,6 +52,8 @@ the RGB comparison (`frames.md` "frame-diff").
   that hold them ("The corners packed"; portable).
 - `src/render/modern/HillRelief.h`, `src/render/modern/HillRelief.cpp` — the hills' relief: the pieces' normals and
   shades joined over their borders, the finer looks' tile ("The hills' relief"; portable, no GL).
+- `src/render/modern/SeaLook.h`, `src/render/modern/SeaLook.cpp` — the sea's look: the styles that are water, the numbers
+  of a picture, where the whole map has sea, the waves' tile ("The sea"; portable, no GL).
 - `src/render/modern/GroundCells.h`, `src/render/modern/GroundCells.cpp` — a region's triangles sorted into cells, the
   ranges a view may show (portable, no GL).
 - `src/render/modern/ModernRenderer.h`, `src/render/modern/ModernRenderer.cpp` — the renderer: its programs, the
@@ -93,6 +95,7 @@ the RGB comparison (`frames.md` "frame-diff").
 - `tests/unit/render/PictureFadeTests.cpp` — the fade's shares and the eye's history (no context).
 - `tests/unit/render/PackedCornersTests.cpp` — the corners packed and read back as the shader does (no context).
 - `tests/unit/render/HillReliefTests.cpp` — the hills' pieces joined, the relief's tile (no context).
+- `tests/unit/render/SeaLookTests.cpp` — the waves' tile, the map's sea, the sun's glint (no context).
 - `tests/unit/render/GroundCellsTests.cpp` — the ground's cells: nothing seen is left out, the order kept (no context).
 - `tests/unit/render/PictureTilesTests.cpp` — a picture's tiles (no context).
 - `tests/gl/ModernOverlayTests.cpp` — the HUD's angles and attitude, the overlay drawn.
@@ -279,6 +282,8 @@ ground has a program with what it needs and no more (`ModernGround::ProgramKind`
 | `MeshesCome` | those that may ("The fade") | in the pixels not theirs |
 | `Dots` | the dots near the camera | none |
 | `Hills`, `HillsCome` | the two of the meshes with the hills' relief (below); made only while it is on | as theirs |
+| `Sea`, `SeaPoints`, `SeaLamps` | the three of the sea level with the sea's look ("The sea"); made only while it is on | as theirs |
+| `FarSea` | the sea from the ground's reach to the horizon, with them | above the horizon |
 
 The smooth look's have the same numbers one by one, from texts they share; the vectors a program does not read are off while
 it draws. The sea past the map and the dots are the same in each depth pass and sent once a picture.
@@ -323,6 +328,43 @@ only about a sixth of their corners lie on a corner of another piece. Four setti
 - **Known**: down a steep slope seen from the ground the gullies are drawn out, since the tile is laid from above. Tried
   2026-12-29 and left: taken from the slope's sides too they are not, but it doubles the texture reads and softens the
   gullies everywhere, which is not the look chosen.
+
+### The sea
+
+This program's own addition (the setting `sea`; only in the look `smooth`). The map's water is flat polygons of one colour a
+style; here the sky is seen in it and the sun glints on it. The shape, the place and the order of what is drawn stay. Four
+settings (`Sea`; Marek chose the default and the others from pictures, `decisions.md` 2026-12-29):
+
+| Setting | What | Texture reads a pixel besides |
+|---|---|---|
+| `off` | one colour, by the programs of the sea level: every pixel as without the look | none |
+| `soft` | the sky in the water and the sun's glint, the water as rough everywhere | none |
+| `waves` | waves of two sizes besides, and the dots near the camera left out over water | 2 |
+| `strong` | patches of wind that make the waves higher and lower, and a little foam on them | 4 |
+
+- **Which polygons are water**: those of the styles 0, 3, 4 and 6 (`map.md` "The format", the water). A corner does not
+  say its style, so the shader knows them by their colour's place in the palette, one for each style.
+- **The colour**: the water's own from the frame's palette, and the more of the sky the flatter it is looked at
+  (Fresnel, less for a rough sea, as a wind's slopes average it). The sky is two of its bands' colours, the lowest one and one
+  high up, by where the pixel's mirrored line goes. So it follows the hour and the pilot's sight by itself.
+- **The sun's glint**: how many of the small slopes turn the sun to the eye (a normal spread of them), only where the sun
+  is seen (`sunSeen`: the camera's flags, no clouds above the eye), warmer and weaker toward the horizon, held to a
+  share a setting has, so that a low sun makes no white column. It fades to black or red as the palette does.
+- **The waves**: a tile of 512 x 512 slopes (`makeWavesTile`, made by numbers when they are first on; nothing of it from the
+  game or another source), laid twice, its sides 190 m and 840 m, drifting with the flight's time (`setMoment`, the smooth
+  motion's). Each level of the texture keeps how steep the level before was, and what no longer shows as a wave makes
+  the water rougher: far away the glint is wide and calm, and nothing flickers. The patches of wind are the same tile's
+  noise, 12 and 28 km, turned against one another and weaker with the distance, so that they do not repeat to the eye.
+- **The far sea**: past the ground's reach the picture has the ground's band alone, land's colour. With the look on, a wall
+  round the eye drawn first in the farthest pass shows the sea there up to the horizon, in the colour the sea's haze ends
+  in (its own and the sky's): each pixel's place on the ground is looked up in `SeaMask`, the whole map in
+  squares of 4 km by the regions' own polygons. The mask is made from the map's file, a region at each picture (all at
+  once for a captured one), so the far sea comes in a few seconds after the start, over a second.
+- **What it costs**: `verification.md` "Performance", the sea; no phone or tablet is measured, so the levels of the
+  graphics leave it alone. Between off and another setting nothing of the ground is made anew. Without its programs (a
+  driver that refuses them) it is off and the log says so. The renderer's own default is off: Symbian's picture has none of
+  it, nor has the radar's screen or the editor's map (`render-map.md`).
+- **Known**: the sky in the water is two colours, not the picture of the sky: no clouds, no hills and no lamps in it.
 
 ### The ground in cells
 
@@ -985,6 +1027,8 @@ the same ratchets. The ground's triangles: `scene.md` "Tests". On a map written 
 at night, the same at the ground's distances 64 and 24, and in the flat look at 64 the near face's own.
 On another (a valley of two pieces in one colour) the hills' relief: a jump of the light at their border before, none after
 it, a slope uneven in `fine` and more in `strong`, none of it in the flat look, and off again every byte as at first.
+On a third (a coast, no region round it) the sea: in each setting the glint on the water, the land as it was, the far sea up to
+the horizon; none of it in the flat look, and off again every byte as at first.
 
 The render scale in `ModernTests.cpp`: at 100 the picture the same to the byte, at 50, 25 and below the least the world
 in its place (at most one colour in 50 off by more than 12), and 100 again the first one.

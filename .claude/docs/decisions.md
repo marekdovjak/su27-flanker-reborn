@@ -147,6 +147,8 @@ None.
 | 2026-12-29 | **The hills into `main`** (Marek, after seeing them on his iPad Pro): he likes them. The default stays `fine`, what he saw there; he named no other. |
 | 2026-12-29 | **The hills' default `smooth`** (Marek, later the same evening, choosing the gentlest sea: "1, aj tie kopce treba zmenit na 1"): the finer ones stay choices on the page GRAPHICS. |
 | 2026-12-29 | **Android's package for Marek's tablet alone for now** (Marek): not given to others and in no shop, so it stays signed by the tests' key and no key for a release is made. That key comes before the first package for others (`build.md` "The key of Android's package"). |
+| 2026-12-29 | **The sea in three strengths, `soft` the default** (Marek, after the pictures of the trial on `modern/sea`: "1"): the gentlest one; the stronger ones and today's picture stay choices on the page GRAPHICS (`render-modern.md` "The sea"). |
+| 2026-12-29 | **None of the modern picture's extras on Symbian** (Marek): "na symbiane nech tieto vylepsenia niesu dostupne (kopce, more, ani dalsie buduce vylepsenia)": not drawn there and not on its page GRAPHICS, the later ones neither. |
 
 ## Waiting for Marek
 
