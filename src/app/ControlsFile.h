@@ -5,6 +5,7 @@
 #include "app/CommandLine.h"
 #include "data/Controls.h"
 #include "data/ProgramSettings.h"
+#include "menu/ControlsPage.h"
 #include "platform/Platform.h"
 
 #include <array>
@@ -21,6 +22,9 @@ bool keepControls(const Options& options, const data::Controls& controls, std::s
 
 // What reborn.ini says of the axes of a joystick nobody assigned yet.
 data::UsualAxes usualAxes(const data::ProgramSettings& settings);
+
+// What the keyboard's layout writes with each key now, for the table.
+menu::ControlsPage::Letters keyLetters();
 
 // The devices connected; the states' names live here.
 class Devices

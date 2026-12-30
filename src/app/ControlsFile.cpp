@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <filesystem>
+#include <iterator>
 #include <span>
 #include <system_error>
 #include <vector>
@@ -88,6 +89,18 @@ data::UsualAxes usualAxes(const data::ProgramSettings& settings)
     axes.axes = settings.joystickAxes;
     axes.reversed = settings.joystickInvert;
     return axes;
+}
+
+menu::ControlsPage::Letters keyLetters()
+{
+    menu::ControlsPage::Letters letters{};
+    for (uint16_t place = 1; place < letters.size(); ++place)
+    {
+        char letter[16];
+        platform::keyLetter(place, letter);
+        std::copy(std::begin(letter), std::end(letter), letters[place].begin());
+    }
+    return letters;
 }
 
 std::span<const data::DeviceState> Devices::read()

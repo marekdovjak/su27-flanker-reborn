@@ -45,6 +45,18 @@ public:
     void refresh(std::span<const data::DeviceState> devices, uint64_t us, bool listens, bool joysticks,
                  ControlKeys& keys);
 
+    // The assignments are others: what is held is let go at the next refresh, and the devices are met anew.
+    void changed()
+    {
+        fresh_ = true;
+    }
+    // The axes are somebody else's (the page that assigns them): the stick and the rudder in their middle, the
+    // throttle as it was.
+    void setAside(bool aside)
+    {
+        aside_ = aside;
+    }
+
     // The flight's joystick as the devices give it: which axes there are, their readings.
     const sim::JoystickDevice& device() const
     {
@@ -100,6 +112,10 @@ private:
     sim::JoystickDevice device_;
     sim::JoystickReading reading_;
     bool moved_ = false;
+    bool fresh_ = false;
+    bool aside_ = false;
+    // What an axis without a device reads: at first nothing; once it had one, the middle, the throttle's last place.
+    std::array<int16_t, data::kAxisFunctions> rest_{data::kJoystickReadingCentre, data::kJoystickReadingCentre, 0, 0};
     uint32_t padButtons_ = 0;
     uint32_t padAxes_ = 0;
     std::vector<std::string> news_;

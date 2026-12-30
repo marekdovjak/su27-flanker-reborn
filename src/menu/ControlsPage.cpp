@@ -34,7 +34,7 @@ constexpr std::array<PadUsual, 19> kPadUsual{{{"roll", "axis1"},
                                               {"look-ahead", "button8"},
                                               {"mode-navigation", "button10"},
                                               {"next-target", "button11"},
-                                              {"pause", "button14"},
+                                              {"menu", "button14"},
                                               {"throttle-down", "axis5+"},
                                               {"throttle-up", "axis6+"},
                                               {"look-up", "axis4-"},
@@ -589,7 +589,9 @@ size_t ControlsPage::build(ui::Ui& ui, const Box& box, Box& rest)
         named.add(devices_[i].state.name);
     }
     ui.label(box.x + 4.0f, box.bottom() - 6.0f,
-             deviceCount_ != 0 ? named.text() : "No joystick or gamepad is connected; one plugged in is seen at once",
+             deviceCount_ != 0 ? named.text()
+             : devicesOff_     ? "The joystick is off: OPTIONS turns it on"
+                               : "No joystick or gamepad is connected; one plugged in is seen at once",
              14.0f, Weight::Regular, 0.75f, Align::Left, box.w - 8.0f);
     ui.label(box.x + 4.0f, box.bottom() - 28.0f,
              told_.empty() ? "Press a cell to change it. A control held now is lit." : told_.text(), 14.0f,
@@ -655,10 +657,16 @@ void ControlsPage::axisRow(ui::Ui& ui, const Box& box, uint8_t function, float k
     const float top = box.y + (box.h - kCell) / 2.0f;
     constexpr std::array<std::array<std::string_view, 2>, data::kAxisFunctions> kEnds{
         {{"left", "right"}, {"nose down", "nose up"}, {"left", "right"}, {"idle", "full"}}};
-    ui.label(box.x + 4.0f, box.y + box.h / 2.0f + 6.0f, what.name, 17.0f, Weight::Strong, 1.0f, Align::Left,
-             key - box.x - 16.0f);
     // Where it is now, as tuned.
     const float place = placeOf(function);
+    const bool later = place >= 0.0f && (flightAxes_ >> function & 1) == 0;
+    ui.label(box.x + 4.0f, box.y + box.h / 2.0f + (later ? -3.0f : 6.0f), what.name, 17.0f, Weight::Strong, 1.0f,
+             Align::Left, key - box.x - 16.0f);
+    if (later)
+    {
+        ui.label(box.x + 4.0f, box.y + box.h / 2.0f + 17.0f, "from the next flight on", 14.0f, Weight::Regular, 0.75f,
+                 Align::Left, key - box.x - 16.0f);
+    }
     const Box bar{key + 4.0f, box.y + box.h / 2.0f - 12.0f, device - key - 24.0f, 10.0f};
     ui.canvas().box(bar, ui::kWell, 5.0f, ui::kLight.with(0.35f), 1.0f);
     if (place >= 0.0f)

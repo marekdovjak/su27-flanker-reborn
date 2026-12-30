@@ -289,10 +289,11 @@ SettingsPages::OverAnswer SettingsPages::pauseMenu(ui::Ui& ui, const OverFlight&
         std::string_view key; // the keyboard's own way to it
         OverPage page;
     };
-    constexpr std::array<Entry, 5> kEntries{{{"resume", "RESUME", "Esc", OverPage::Pause},
+    constexpr std::array<Entry, 6> kEntries{{{"resume", "RESUME", "Esc", OverPage::Pause},
                                              {"pause-picture", "PICTURE", "", OverPage::Picture},
                                              {"pause-graphics", "GRAPHICS", "U", OverPage::Graphics},
                                              {"pause-sound", "SOUND", "", OverPage::Sound},
+                                             {"pause-controls", "CONTROLS", "", OverPage::Controls},
                                              {"end-flight", "END FLIGHT", "Ctrl+Q", OverPage::Pause}}};
     if (!overFocus_.empty())
     {
@@ -304,8 +305,8 @@ SettingsPages::OverAnswer SettingsPages::pauseMenu(ui::Ui& ui, const OverFlight&
     const float between = phone_ ? 8.0f : 10.0f;
     const float head = phone_ ? 54.0f : 66.0f;
     const float wide = phone_ ? 320.0f : 360.0f;
-    constexpr float kCount = static_cast<float>(kEntries.size());
-    const float tall = head + kCount * high + (kCount - 1.0f) * between + inside;
+    const float count = static_cast<float>(kEntries.size() - (table_ == nullptr ? 1 : 0));
+    const float tall = head + count * high + (count - 1.0f) * between + inside;
     const Box page{(ui.width() - wide) / 2.0f, (ui.height() - tall) / 2.0f, wide, tall};
     ui.panel(page, 0.82f);
     const float left = page.x + inside;
@@ -322,6 +323,10 @@ SettingsPages::OverAnswer SettingsPages::pauseMenu(ui::Ui& ui, const OverFlight&
     float y = page.y + head;
     for (const Entry& entry : kEntries)
     {
+        if (entry.page == OverPage::Controls && table_ == nullptr)
+        {
+            continue;
+        }
         const bool resume = entry.name == "resume";
         const bool end = entry.name == "end-flight";
         ButtonLook look;
@@ -350,6 +355,64 @@ SettingsPages::OverAnswer SettingsPages::pauseMenu(ui::Ui& ui, const OverFlight&
     return ui.back() ? OverAnswer::Close : answer;
 }
 
+// The table of the controls over a flight: as in the menu, in a page as wide as it needs.
+SettingsPages::OverAnswer SettingsPages::overControls(ui::Ui& ui, const SettingsFacts& facts, const OverFlight& flight)
+{
+    constexpr float kEdge = 16.0f;
+    constexpr float kMost = 1080.0f;
+    constexpr float kHead = 52.0f;
+    phone_ = false;
+    over_ = false; // its rows are the menu's
+    tab_ = Tab::Controls;
+    table_->setFlightAxes(flight.axes);
+    const bool enabled = ui.enabled();
+    ui.enable(enabled && !asks());
+    const float room = ui.width() - 2.0f * kEdge;
+    const Box page{kEdge, kEdge, room < kMost ? room : kMost, ui.height() - 2.0f * kEdge};
+    ui.panel(page, 0.86f);
+    panel_ = {page.x, page.y + kHead, page.w, page.h - kHead};
+    controls(ui, facts); // the keys come to it first
+    ButtonLook look;
+    look.size = 15.0f;
+    if (ui.button("defaults", {page.x + 28.0f, page.bottom() - 74.0f, 260.0f, 52.0f}, "BACK TO THE DEFAULTS", look))
+    {
+        defaults(facts);
+    }
+    ui.label(page.right() - 26.0f, page.bottom() - 42.0f,
+             table_->showsOptions() ? "Gamepad and joystick: from the next flight on" : "Holds at once", 15.0f,
+             Weight::Regular, 0.75f, Align::Right);
+    constexpr float kClose = 96.0f;
+    look.size = 14.0f;
+    OverAnswer answer = OverAnswer::Nothing;
+    const Box close{page.right() - 26.0f - kClose, page.y + 12.0f, kClose, ui::Ui::kFinger};
+    if (ui.button("close", close, overPause_ ? "BACK" : "CLOSE", look) || ui.back())
+    {
+        table_->close();
+        if (overPause_)
+        {
+            overPage_ = OverPage::Pause;
+        }
+        else
+        {
+            answer = OverAnswer::Close;
+        }
+    }
+    const float left = page.x + 28.0f;
+    const float widest = close.x - left - 10.0f;
+    ui.label(left, page.y + 31.0f, "CONTROLS", 20.0f, Weight::Strong, 1.0f, Align::Left, widest);
+    ui.label(left, page.y + 50.0f,
+             !flight.kept   ? "Not kept: see the log"
+             : flight.waits ? "The flight waits"
+                            : "The flight goes on",
+             13.0f, Weight::Regular, 0.8f, Align::Left, widest);
+    ui.enable(enabled);
+    if (asks() && enabled)
+    {
+        table_->buildOpen(ui);
+    }
+    return answer;
+}
+
 SettingsPages::OverAnswer SettingsPages::buildOverFlight(ui::Ui& ui, const SettingsFacts& facts,
                                                          const OverFlight& flight, bool phone)
 {
@@ -361,6 +424,14 @@ SettingsPages::OverAnswer SettingsPages::buildOverFlight(ui::Ui& ui, const Setti
     {
         over_ = false;
         return pauseMenu(ui, flight);
+    }
+    if (overPage_ == OverPage::Controls)
+    {
+        if (table_ != nullptr)
+        {
+            return overControls(ui, facts, flight);
+        }
+        overPage_ = OverPage::Graphics;
     }
     tab_ = overPage_ == OverPage::Picture ? Tab::Picture : overPage_ == OverPage::Sound ? Tab::Sound : Tab::Graphics;
     OverAnswer answer = OverAnswer::Nothing;
@@ -532,7 +603,8 @@ bool SettingsPages::build(ui::Ui& ui, const SettingsFacts& facts, std::string_vi
     // buildOverFlight: by the pause's menu on a keyboard and a gamepad, by the touch controls' own menu.
     const bool inFlight =
         !smallChip_ &&
-        (tab_ == Tab::Graphics || (!facts.touch && facts.modern && (tab_ == Tab::Picture || tab_ == Tab::Sound)));
+        (tab_ == Tab::Graphics || (tab_ == Tab::Controls && table_ != nullptr) ||
+         (!facts.touch && facts.modern && (tab_ == Tab::Picture || tab_ == Tab::Sound)));
     ui.label(phone_ ? button.x - 14.0f : panel_.right() - 26.0f, phone_ ? 39.0f : panel_.bottom() - 42.0f,
              !inFlight      ? "Holds from the next flight on"
              : !facts.touch ? "Holds from the next flight on; in flight: Esc"
@@ -844,6 +916,7 @@ void SettingsPages::controls(ui::Ui& ui, const SettingsFacts& facts)
     if (table_ != nullptr)
     {
         table_->setPadLayout(settings_.gamepad == data::GamepadSetting::On);
+        table_->setDevicesOff(settings_.joystick == data::JoystickSetting::Off);
         Box rest;
         const Box box{panel_.x + 28.0f, panel_.y + 16.0f, panel_.w - 54.0f, panel_.h - 16.0f - 86.0f};
         if (table_->build(ui, box, rest) != ControlsPage::kOptions)

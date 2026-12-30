@@ -14,7 +14,7 @@ and its joystick's button or axis; several joysticks; the hat; an axis's dead zo
 
 ## Left
 
-Steps 1 to 5 are built (2026-12-30). Marek likes the page. Left, by hand: his Xbox 360
+Steps 1 to 5 are built (2026-12-30), the pause's menu's page too. Marek likes the page. Left, by hand: his Xbox 360
 pad in the table and in a flight, and the Mac (its window, its keys, a joystick there).
 
 ## Not planned

@@ -1,9 +1,12 @@
 #include "app/FlightGraphics.h"
 
 #include "app/Capture.h"
+#include "app/ControlsFile.h"
 #include "app/Files.h"
+#include "app/FlightControls.h"
 #include "app/FlightTouch.h"
 #include "app/Settings.h"
+#include "menu/ControlsPage.h"
 #include "menu/Menu.h"
 
 #include <algorithm>
@@ -18,8 +21,8 @@ namespace
 {
 using ui::Input;
 
-constexpr size_t kMostShapes = 2048;
-constexpr size_t kMostWords = 4096;
+constexpr size_t kMostShapes = 8192;
+constexpr size_t kMostWords = 8192;
 constexpr uint64_t kUntilMost = 30000; // ms a script waits for a text
 // The page's least size, in points: a window lower than it gets smaller letters.
 constexpr ui::Box kLeast{0.0f, 0.0f, 760.0f, 620.0f};
@@ -32,6 +35,7 @@ struct FlightGraphics::Page
     ui::Canvas canvas{shapes};
     ui::Ui ui{canvas, spoken};
     menu::SettingsPages pages;
+    menu::ControlsPage controls;
     render::ui::UiPainter painter;
 };
 
@@ -84,6 +88,13 @@ bool FlightGraphics::open(const render::gl::Functions& gl, menu::SettingsPages::
     }
     page_->pages.setDefaults(deviceDefaults());
     page_->pages.setSettings(loadFileSettings(options_));
+    page_->pages.setControls(controls_ != nullptr ? &page_->controls : nullptr);
+    if (controls_ != nullptr)
+    {
+        page_->controls.close();
+        page_->controls.setControls(*controls_);
+        page_->controls.setUsualAxes(axes_);
+    }
     page_->pages.openOverFlight(page);
     input_ = {};
     platform::GamepadState pad;
@@ -110,6 +121,7 @@ void FlightGraphics::close()
     Input input;
     input.kind = Input::Kind::Cancel; // what is held is let go
     feed(input);
+    page_->controls.close();
     write();
     open_ = false;
 }
@@ -125,8 +137,29 @@ bool FlightGraphics::scripted(platform::Event& event)
     return true;
 }
 
+bool FlightGraphics::showsControls() const
+{
+    return open_ && controls_ != nullptr && page_->pages.overPage() == menu::SettingsPages::OverPage::Controls;
+}
+
+bool FlightGraphics::asks() const
+{
+    return showsControls() && page_->controls.isOpen();
+}
+
+bool FlightGraphics::waitsForKey() const
+{
+    return showsControls() && page_->controls.waitsForKey();
+}
+
 void FlightGraphics::event(const platform::Event& event)
 {
+    if (waitsForKey() && (event.type == platform::EventType::KeyDown || event.type == platform::EventType::KeyUp))
+    {
+        input_.read(event, false); // it goes on knowing whether Shift is held
+        page_->controls.key(event.scanCode, event.type == platform::EventType::KeyDown, event.repeat);
+        return;
+    }
     const std::optional<Input> input = input_.read(event, false);
     if (!input)
     {
@@ -153,9 +186,16 @@ void FlightGraphics::flushMove()
 
 void FlightGraphics::gamepad(const platform::GamepadState& pad)
 {
+    if (showsControls() && page_->controls.waitsForDevice())
+    {
+        input_.startGamepad(pad); // what is pressed now is what the page waits for
+        padBefore_ = pad.pressed;
+        return;
+    }
+    const bool asked = asks();
     input_.gamepad(pad, platform::milliseconds(), [this](const Input& input) { feed(input); });
     // The button that opened the pause's menu ends it, from any of the pages.
-    close_ = close_ || (pad.pressed & ~padBefore_ & platform::GamepadState::kStart) != 0;
+    close_ = close_ || (!asked && (pad.pressed & ~padBefore_ & platform::GamepadState::kStart) != 0);
     padBefore_ = pad.pressed;
 }
 
@@ -164,7 +204,8 @@ void FlightGraphics::setArea(const ui::Area& area, bool touch)
     area_ = area;
     pageTouch_ = touch;
     phone_ = touch && (area.height - area.top - area.bottom) / area.scale < menu::Menu::kPhoneHigh;
-    page_->ui.setArea(area, phone_ ? menu::Menu::kPhone : kLeast, menu::Menu::kUsual);
+    page_->ui.setArea(area, showsControls() ? menu::Menu::kLeast : phone_ ? menu::Menu::kPhone : kLeast,
+                      menu::Menu::kUsual);
 }
 
 void FlightGraphics::feed(const Input& input)
@@ -179,6 +220,12 @@ void FlightGraphics::feed(const Input& input)
     const Answer answer = page_->pages.buildOverFlight(ui, facts, flight_, phone_);
     ui.end();
     fresh_ = fresh_ || page_->pages.overPage() != before;
+    if (page_->controls.takeChanged())
+    {
+        controlsChanged_ = true;
+        controlsKept_ = false;
+        ++changes_;
+    }
     end_ = end_ || answer == Answer::EndFlight;
     close_ = close_ || answer == Answer::Close || end_;
     if (answer == Answer::ShowModern)
@@ -208,11 +255,19 @@ void FlightGraphics::feed(const Input& input)
 
 void FlightGraphics::write()
 {
+    std::string error;
+    if (!std::exchange(controlsKept_, true))
+    {
+        flight_.kept = keepControls(options_, page_->controls.controls(), error);
+        if (!flight_.kept)
+        {
+            platform::log(("The controls are not kept: " + error).c_str());
+        }
+    }
     if (kept_.empty())
     {
         return;
     }
-    std::string error;
     flight_.kept = keepSettings(options_, page_->pages.settings(), kept_, error);
     if (!flight_.kept)
     {
@@ -221,7 +276,23 @@ void FlightGraphics::write()
     kept_.clear();
 }
 
-bool FlightGraphics::refresh(const platform::Window& window, const menu::OverFlight& flight, const Picture& picture)
+// The devices as they are now for the table, and what its keys write.
+void FlightGraphics::readDevices(std::span<const data::DeviceState> devices)
+{
+    if (!showsControls())
+    {
+        lettersRead_ = false;
+        return;
+    }
+    if (!std::exchange(lettersRead_, true))
+    {
+        page_->controls.setLetters(keyLetters());
+    }
+    page_->controls.setDevices(scriptedDevice_ ? std::span<const data::DeviceState>(&*scriptedDevice_, 1) : devices);
+}
+
+bool FlightGraphics::refresh(const platform::Window& window, const menu::OverFlight& flight,
+                             std::span<const data::DeviceState> devices, const Picture& picture)
 {
     // The rows show the picture and the window as they are, whoever changed them.
     if (fresh_ || flight.renderer != flight_.renderer)
@@ -236,15 +307,19 @@ bool FlightGraphics::refresh(const platform::Window& window, const menu::OverFli
     flight_ = flight;
     flight_.kept = kept;
     flight_.keyboard = !touch_;
-    const scene::TouchArea area = touchArea(window, options_.hiddenWindow);
-    setArea({static_cast<float>(area.width), static_cast<float>(area.height), static_cast<float>(area.scale),
-             static_cast<float>(area.left), static_cast<float>(area.top), static_cast<float>(area.right),
-             static_cast<float>(area.bottom)},
-            touch_);
+    const scene::TouchArea touched = touchArea(window, options_.hiddenWindow);
+    const ui::Area area{static_cast<float>(touched.width), static_cast<float>(touched.height),
+                        static_cast<float>(touched.scale), static_cast<float>(touched.left),
+                        static_cast<float>(touched.top),   static_cast<float>(touched.right),
+                        static_cast<float>(touched.bottom)};
+    setArea(area, touch_);
+    readDevices(devices);
     flushMove();
     feed({});
     if (std::exchange(fresh_, false))
     {
+        setArea(area, touch_); // the table's least size is another
+        readDevices(devices);
         feed({}); // another page: the rows' heights and the rows are told by the build before
         feed({});
     }
@@ -287,6 +362,16 @@ bool FlightGraphics::takeChanges(data::ProgramSettings& settings)
         data::takeProgramSetting(settings, page_->pages.settings(), name);
     }
     return !std::exchange(changed_, {}).empty();
+}
+
+bool FlightGraphics::takeControls(data::Controls& controls)
+{
+    if (!std::exchange(controlsChanged_, false))
+    {
+        return false;
+    }
+    controls = page_->controls.controls();
+    return true;
 }
 
 void FlightGraphics::draw(int32_t width, int32_t height)
@@ -373,17 +458,28 @@ bool FlightGraphics::scriptStep(const Picture& picture)
     case What::Key:
     {
         const std::optional<PageInput::Place> key = PageInput::placeNamed(line.text);
-        if (!key)
+        event.key = key ? key->key : platform::Key::Unknown;
+        event.scanCode = key ? key->scan : data::keyPlaceOf(line.text);
+        if (event.scanCode == 0)
         {
             return failed(line, "no key named " + line.text);
         }
-        event.key = key->key;
-        event.scanCode = key->scan;
         for (const Type type : {Type::KeyDown, Type::KeyUp})
         {
             event.type = type;
             made_.push_back(event);
         }
+        return true;
+    }
+    case What::Device:
+    {
+        std::vector<DeviceEntry> entries;
+        std::string wrong;
+        if (!readDeviceScript(line.text, entries, wrong))
+        {
+            return failed(line, "no control of the script's joystick: " + wrong);
+        }
+        scriptedDevice_ = scriptedDevice(entries, 0);
         return true;
     }
     default:

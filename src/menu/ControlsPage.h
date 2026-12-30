@@ -21,6 +21,7 @@ class ControlsPage
 {
 public:
     static constexpr size_t kPlaces = 0x60; // the keys that may write a letter
+    static constexpr uint32_t kEveryAxis = (1u << data::kAxisFunctions) - 1;
     using Letters = std::array<std::array<char, 16>, kPlaces>;
 
     // The assignments as the file has them, and the axes reborn.ini says a joystick nobody assigned has.
@@ -43,6 +44,17 @@ public:
         padLayout_ = on;
     }
 
+    // The setting `joystick` is off: said where no device is seen.
+    void setDevicesOff(bool off)
+    {
+        devicesOff_ = off;
+    }
+    // Over a flight: the axes its joystick has, a bit each (data::kAxisRoll...); another one assigned is the next's.
+    void setFlightAxes(uint32_t axes)
+    {
+        flightAxes_ = axes;
+    }
+
     // The devices as they are now; true: the page is to be drawn anew. One waited for is assigned.
     bool setDevices(std::span<const data::DeviceState> devices);
     // Whether the keyboard, or a device, belongs to the page now: a key or a control is waited for.
@@ -61,6 +73,10 @@ public:
     // box given back) and its functions.
     static constexpr size_t kOptions = data::kControlGroups;
     size_t build(ui::Ui& ui, const ui::Box& box, ui::Box& rest);
+    bool showsOptions() const
+    {
+        return group_ == kOptions;
+    }
     // Something is asked over the page: a key, a control, an axis's tuning.
     bool isOpen() const
     {
@@ -122,6 +138,8 @@ private:
     data::UsualAxes axes_;
     Letters letters_{};
     bool padLayout_ = true;
+    bool devicesOff_ = false;
+    uint32_t flightAxes_ = kEveryAxis;
     bool changed_ = false;
     size_t deviceCount_ = 0;
     std::array<Device, kMostDevices> devices_{};

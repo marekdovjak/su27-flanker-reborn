@@ -276,7 +276,7 @@ SETTINGS, CONTROLS shows all of them and changes any. The most needed:
   Ctrl+E              eject
   S, Ctrl+A           pause, faster time (S again: normal)
   Escape              pause with a menu: the picture, the graphics, the sound,
-                      the end of the flight
+                      the controls, the end of the flight
   Ctrl+Q              the end of the flight at once
 
 @end

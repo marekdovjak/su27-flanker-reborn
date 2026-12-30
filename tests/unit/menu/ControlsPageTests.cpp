@@ -271,3 +271,64 @@ TEST_CASE("controls page: a gamepad beside a joystick")
     t.now();
     CHECK(t.table.controls().device(t.pad.id)->findFunction(data::kAxisThrottle)->control == control("axis4"));
 }
+
+TEST_CASE("controls page: over a flight by the pause's menu, a panel's Escape and the way back")
+{
+    using Pages = menu::SettingsPages;
+    Table t(1);
+    menu::OverFlight flight;
+    flight.axes = 1u << data::kAxisRoll | 1u << data::kAxisPitch;
+    Pages::OverAnswer answer{};
+    const auto send = [&](const ui::Input& input)
+    {
+        t.ui.begin(input, 1000);
+        answer = t.pages.buildOverFlight(t.ui, t.facts, flight);
+        t.ui.end();
+        CHECK(t.canvas.leftOut() == 0);
+    };
+    const auto tap = [&](std::string_view name)
+    {
+        send({});
+        ui::Box box;
+        REQUIRE(t.ui.find(name, box));
+        CHECK(box.x >= 0.0f);
+        CHECK(box.right() <= t.ui.width());
+        CHECK(box.bottom() <= t.ui.height());
+        ui::Input input;
+        t.ui.toPixels(box.x + box.w / 2.0f, box.y + box.h / 2.0f, input.x, input.y);
+        for (const Kind kind : {Kind::Move, Kind::Down, Kind::Up})
+        {
+            input.kind = kind;
+            send(input);
+        }
+        send({});
+    };
+    const auto says = [&](std::string_view text)
+    {
+        send({});
+        return t.ui.spoken().find(text) != std::string_view::npos;
+    };
+    ui::Input back;
+    back.kind = Kind::Back;
+    for (const ui::Area& area : {ui::Area{1280, 720, 1.0f}, ui::Area{1000, 680, 1.0f}, ui::Area{2560, 1440, 1.0f}})
+    {
+        t.ui.setArea(area, {0, 0, 1000, 680}, {0, 0, 1280, 720});
+        t.pages.openOverFlight(Pages::OverPage::Pause);
+        tap("pause-controls");
+        CHECK(t.pages.overPage() == Pages::OverPage::Controls);
+        CHECK(says("from the next flight on")); // the throttle the flight's joystick has not
+        flight.axes = ControlsPage::kEveryAxis;
+        CHECK_FALSE(says("from the next flight on"));
+        flight.axes = 1u << data::kAxisRoll | 1u << data::kAxisPitch;
+        tap("tune-roll");
+        CHECK(t.pages.asks());
+        send(back); // the panel's alone
+        CHECK_FALSE(t.pages.asks());
+        CHECK(t.pages.overPage() == Pages::OverPage::Controls);
+        send(back);
+        CHECK(answer == Pages::OverAnswer::Nothing);
+        CHECK(t.pages.overPage() == Pages::OverPage::Pause);
+        CHECK(says("PAUSED"));
+        CHECK(t.ui.focused("pause-controls"));
+    }
+}

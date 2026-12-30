@@ -35,7 +35,7 @@ the simulation and its calibration (`sim.md` "The joystick"), a gamepad's own la
 
 ## The functions
 
-`data::controlFunctions()`: 92 in seven groups. The four axes come first (roll, pitch, rudder, throttle). Each other one
+`data::controlFunctions()`: 93 in seven groups. The four axes come first (roll, pitch, rudder, throttle). Each other one
 has the original's key it gives (or this program's own: the picture, the graphics, the report), and the keys it has at
 the start, up to three. The trims are held with Ctrl; the views' and the cursor's go on while they are held.
 
@@ -44,7 +44,7 @@ A key is its place on the keyboard, the PC's scan code. The page shows what the 
 ## Before the game
 
 `ControlKeys`, before everything else in the window that looks at keys (F12, the page of the graphics, the numpad by
-Alt):
+Alt, the pause's menu's Escape):
 
 - A chord (a key with Ctrl, Shift or Alt) is looked up as it is; with Shift and nothing of its own, as the key alone.
 - A chord that is the usual one of the function that has it, or that nobody ever had, passes untouched.
@@ -55,7 +55,8 @@ Alt):
 - After a right Shift let go so, a key nobody has is let go: the original swallows the next release then.
 - A function held by two things is let go with the last one. The window left: nothing is held.
 
-While the page of the graphics is open the keys are the page's, but for the one that opens and closes it.
+While a page is open over the flight the keys are the page's as they are, but for the one that opens and closes
+GRAPHICS (unless the page itself uses it) and Ctrl+Q, while that still ends the flight.
 
 ## The devices in a flight
 
@@ -118,6 +119,25 @@ gamepad does not move about the page while a control is waited for. Each change 
 A menu's script has `device <entries>` (a script's joystick in place of the real ones, moved as they say, all at the
 picture 0), and `key <name>` gives the key a panel waits for.
 
+## Over a flight
+
+CONTROLS is in the pause's menu too (`menu.md` "The pause's menu"), on Windows and the Mac: the same table and panels,
+in a page of their own width (`SettingsPages::overControls`), whose least size is the menu's, not the narrow pages'.
+
+- **A panel that asks has everything**: while it waits for a key, all of them but Ctrl, Shift and Alt first are the
+  answer, Escape leaves it, and U, F12, PrtScn and Ctrl+Q do nothing else; while it waits for a control, the pad's Start is one.
+  With a panel open neither U nor Start closes the page.
+- **A change holds at once** and is written at once. A function held by a device is let go (`FlightControls::changed`)
+  and a button still held does nothing until it is pressed anew; a key held lets go of what it began.
+- **The axes are the page's meanwhile** (`setAside`): where the flight goes on behind it (a network game), the stick and
+  the rudder read their middle, the throttle its last place. So reads an axis taken from its device, too.
+- **An axis the flight's joystick was not loaded with** (no joystick at the start, a throttle without one) flies from the next flight on; its
+  row says so. The simulation's joystick is settled at the load, for the trace and the track.
+- The options: the outside view by the mouse at once, the gamepad and the joystick from the next flight on.
+- The menu reads the file again after a flight.
+
+A `--graphics-script` has the menu's `device` and `key` too; its `device` is for the page alone.
+
 ## A script's joystick
 
 `--device-script <entry>[,<entry>...]` (a flight in the window, for the tests): a joystick with four axes, sixteen
@@ -129,4 +149,6 @@ buttons and a hat; each entry for two pictures or `+<pictures>`: `button1@<pictu
 - `reborn_unit_tests`: "controls: ..." (the table, the names, the tuning, the file), "control keys: ..." (every key and
   every key with each modifier passes when nothing is assigned), "flight controls: ...", "controls page: ...".
 - `app-window-controls`: `T_FREEF.MIS` by assigned keys and the script's joystick, replayed headless the same.
-- `app-menu-settings`' flights: a page's change written.
+- `app-window-menu`: a change on the menu's page written.
+- `app-window-graphics-controls`: the table by the pause's menu, U, F12 and Escape given to a panel, a button of the script's
+  joystick; written, there again at the next opening, the flight, its trace and its track the same as without it.

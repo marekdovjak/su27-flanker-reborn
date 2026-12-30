@@ -100,10 +100,7 @@ public:
         menu_->settings().setSettings(loadFileSettings(options_));
         if (!platform::touchDevice())
         {
-            data::Controls controls;
-            loadControls(options_, controls);
-            controls_.setControls(controls);
-            controls_.setUsualAxes(usualAxes(menu_->settings().settings()));
+            takeControls();
             menu_->settings().setControls(&controls_);
         }
         if (!userFolder(options_, folders_.player))
@@ -274,6 +271,7 @@ private:
         news.notes = &flown_->notes;
         const int ended = runWindowFlight(flight, &display_, &news);
         menu_->settings().setSettings(loadFileSettings(options_)); // changed in the flight, maybe
+        takeControls();
         live_.setSettings(loadSettings(options_));
         if (ended != 0)
         {
@@ -916,6 +914,13 @@ private:
     {
         return !editing_ && menu_->page() == menu::MenuPage::Settings && menu_->settings().showsControls();
     }
+    void takeControls()
+    {
+        data::Controls controls;
+        loadControls(options_, controls);
+        controls_.setControls(controls);
+        controls_.setUsualAxes(usualAxes(menu_->settings().settings()));
+    }
     // The devices as they are now for the page of the controls, and what its keys write.
     void readDevices()
     {
@@ -928,14 +933,7 @@ private:
         if (!lettersRead_)
         {
             lettersRead_ = true; // the layout may have changed since the page was here last
-            menu::ControlsPage::Letters letters{};
-            for (uint16_t place = 1; place < letters.size(); ++place)
-            {
-                char letter[16];
-                platform::keyLetter(place, letter);
-                std::copy(std::begin(letter), std::end(letter), letters[place].begin());
-            }
-            controls_.setLetters(letters);
+            controls_.setLetters(keyLetters());
         }
         const data::DeviceState* const scripted = scriptedDevice_ ? &*scriptedDevice_ : nullptr;
         dirty_ = controls_.setDevices(scripted != nullptr ? std::span<const data::DeviceState>(scripted, 1)

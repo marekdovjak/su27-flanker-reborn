@@ -230,7 +230,7 @@ that cannot be written says why.
 ## The pause's menu
 
 Escape in a flight, a track played too, opens a menu in the middle of the picture (`SettingsPages::pauseMenu`): RESUME,
-which has the keys, PICTURE, GRAPHICS, SOUND and END FLIGHT, with the keyboard's own key beside each that has one. So
+which has the keys, PICTURE, GRAPHICS, SOUND, CONTROLS (where its table is: Windows and the Mac) and END FLIGHT, with the keyboard's own key beside each that has one. So
 nobody has to know a key to find the settings, and one Escape ends no flight.
 
 - **Opened** by Escape, by the touch controls' pause button (`touch.md`), by the pad's Start (`gamepad.md`), and by Android's "back" when the touch controls are off (with
@@ -242,7 +242,7 @@ nobody has to know a key to find the settings, and one Escape ends no flight.
 - **Ctrl+Q ends the flight at once**, without the menu, and from any of these pages.
 - **In a network game** the time is shared: the menu is there, named MENU in place of PAUSED, and the flight goes on.
 - **Not with `--video`**, and not where it cannot be drawn: there Escape ends the flight.
-- The controls are not among its pages yet: a flight takes them at its load.
+- **CONTROLS** is no narrow column but the menu's own table (`controls.md` "Over a flight").
 
 ## The settings in a flight
 

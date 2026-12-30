@@ -40,6 +40,7 @@ struct OverFlight
     bool keyboard = true;                                           // the keys are said beside what they do
     bool waits = true;    // the flight stands still meanwhile (not a network game's)
     bool edgesNow = true; // another smoothness of the edges is drawn at once, else from the next flight on
+    uint32_t axes = 0xF;  // of the flight's joystick, a bit each as data's axis functions; others: the next flight's
     bool kept = true;     // the last change was written into the settings' file
 };
 
@@ -92,6 +93,7 @@ public:
         Picture,
         Graphics,
         Sound,
+        Controls, // only with the table (setControls), wide
     };
     // The page to begin with. The way back from a page of the settings is the pause's menu when that was the first.
     void openOverFlight(OverPage page);
@@ -128,6 +130,7 @@ private:
         Game,
     };
 
+    OverAnswer overControls(ui::Ui& ui, const SettingsFacts& facts, const OverFlight& flight);
     OverAnswer pauseMenu(ui::Ui& ui, const OverFlight& flight);
     void picture(ui::Ui& ui, const SettingsFacts& facts);
     void classicPicture(ui::Ui& ui);

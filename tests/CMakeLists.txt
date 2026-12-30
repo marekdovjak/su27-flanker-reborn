@@ -1266,7 +1266,21 @@ if(REBORN_BUILD_APP)
       # By Escape the pause's menu (menu.md "The pause's menu"): each of its pages by the mouse and by the keys, the
       # sound begun anew, the picture chosen, the way back; the third time the flight's end by it, the same as by Ctrl+Q
       # at that picture.
-      set(graphics_ways keys touch sea pause)
+      set(graphics_ways keys touch sea pause controls)
+      # The table of the controls by the pause's menu (controls.md "Over a flight"): a panel waits for a key and gets
+      # U, F12 and Escape, for a control and gets the script's joystick's; the assignments written. The second opening
+      # has them; the flight goes on the same as without.
+      set(graphics_flight_controls "--seed 1234 --display-clock 60 --press pageup@5,pageup@7")
+      set(graphics_open_controls ",escape@40,escape@80")
+      set(graphics_mission_controls T_FREEF.MIS)
+      set(graphics_mode_controls record)
+      set(graphics_settings_controls "record=on")
+      set(graphics_script_controls "expect PAUSED|tap pause-controls|lacks PAUSED|expect CONTROLS|expect Holds at once|shot 1280 720 1 mouse @OUT@-table.bmp|tap group-program|tap key-smoke|expect Press a key|key u|expect U is now Smoke trails|tap key-smoke|key f12|expect F12 is now Smoke trails|tap key-smoke|key escape|lacks Press a key|expect CONTROLS|tap key-sound|key n|expect N is now Sound|device axis1@0=0|tap joy-smoke|expect Press a button|device button7@0|until Button 7 is now Smoke trails|device axis1@0=0|tap group-axes|tap tune-roll|tap tune-reversed|shot 1280 720 1 mouse @OUT@-tune.bmp|key escape|expect AS THE FLIGHT|tap group-options|expect Gamepad and joystick|tap outside-mouse|key escape|expect PAUSED|key enter|expect CONTROLS|tap close|tap resume|expect PAUSED|tap pause-controls|tap group-program|expect F12|expect Button 7|key u|expect Button 7|key escape|expect PAUSED|tap resume")
+      set(graphics_kept_controls "record=on,outside-mouse=off")
+      set(graphics_controls_controls "smoke = F12|sound = N|smoke = button7|roll = axis1 reverse")
+      set(graphics_same_controls "")
+      set(graphics_other_controls "table.bmp tune.bmp")
+      set(graphics_beside_controls 100)
       set(graphics_flight_pause "--seed 1234 --display-clock 60 --press pageup@5,pageup@7,g@67")
       set(graphics_open_pause ",escape@40,escape@70,escape@90")
       set(graphics_end_pause ",ctrl@90,q@90") # of the flight without the menu
@@ -1315,7 +1329,7 @@ if(REBORN_BUILD_APP)
             -DNAME=app-window-graphics-${way} -DFRAMES=300
             "-DARGS=${graphics_flight_${way}}${graphics_open_${way}}" "-DWITHOUT=${graphics_flight_${way}}${graphics_end_${way}}"
             "-DSETTINGS=${graphics_settings_${way}}" "-DGRAPHICS=${graphics_script_${way}}"
-            "-DKEPT=${graphics_kept_${way}}" "-DSAME=${graphics_same_${way}}" "-DOTHER=${graphics_other_${way}}"
+            "-DKEPT=${graphics_kept_${way}}" "-DCONTROLS_KEPT=${graphics_controls_${way}}" "-DSAME=${graphics_same_${way}}" "-DOTHER=${graphics_other_${way}}"
             -DBESIDE=${graphics_beside_${way}}
             -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/WindowFlight.cmake)
         set_tests_properties(app-window-graphics-${way} PROPERTIES

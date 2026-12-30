@@ -71,7 +71,7 @@ enum AxisFunction : uint8_t
     kAxisThrottle,
 };
 inline constexpr size_t kAxisFunctions = 4;
-inline constexpr size_t kControlFunctions = 92;
+inline constexpr size_t kControlFunctions = 93;
 inline constexpr uint8_t kNoFunction = 0xFF;
 
 std::span<const ControlFunction, kControlFunctions> controlFunctions();

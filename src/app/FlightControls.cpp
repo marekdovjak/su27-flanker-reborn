@@ -120,7 +120,7 @@ std::vector<std::string> FlightControls::takeNews()
 void FlightControls::meet(std::span<const data::DeviceState> devices, ControlKeys& keys)
 {
     const auto same = [](const Known& known, const data::DeviceState& device) { return known.id == device.id; };
-    if (std::equal(known_.begin(), known_.end(), devices.begin(), devices.end(), same))
+    if (!std::exchange(fresh_, false) && std::equal(known_.begin(), known_.end(), devices.begin(), devices.end(), same))
     {
         return;
     }
@@ -187,7 +187,7 @@ void FlightControls::readAxes(std::span<const data::DeviceState> devices, bool j
     device_ = {};
     reading_ = {};
     std::array<bool, data::kAxisFunctions> has{};
-    std::array<int16_t, data::kAxisFunctions> readings{data::kJoystickReadingCentre, data::kJoystickReadingCentre, 0, 0};
+    std::array<int16_t, data::kAxisFunctions> readings = rest_;
     for (size_t function = 0; function < data::kAxisFunctions; ++function)
     {
         Source& source = sources_[function];
@@ -205,7 +205,7 @@ void FlightControls::readAxes(std::span<const data::DeviceState> devices, bool j
                 int16_t& last = known_[d].last[b];
                 const bool hand = now - last > kMoved || last - now > kMoved;
                 last = hand ? now : last;
-                moved_ = moved_ || (hand && !devices[d].id.gamepad);
+                moved_ = moved_ || (hand && !aside_ && !devices[d].id.gamepad);
                 if (hand || !source.any)
                 {
                     source = {d, b, true};
@@ -216,8 +216,13 @@ void FlightControls::readAxes(std::span<const data::DeviceState> devices, bool j
         {
             const data::DeviceBinding& binding = profiles_[source.device].bindings[source.binding];
             has[function] = true;
-            readings[function] = data::tunedReading(binding.tuning, devices[source.device].axes[binding.control.number],
-                                                    function == data::kAxisThrottle);
+            const bool lever = function == data::kAxisThrottle;
+            if (!aside_)
+            {
+                readings[function] =
+                    data::tunedReading(binding.tuning, devices[source.device].axes[binding.control.number], lever);
+                rest_[function] = lever ? readings[function] : data::kJoystickReadingCentre;
+            }
         }
     }
     device_.present = has[data::kAxisRoll] || has[data::kAxisPitch];

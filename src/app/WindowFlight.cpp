@@ -716,6 +716,11 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
     // but not the players of a network game, nor a run of so many frames without a script that closes it.
     const bool waitsForPage = !network && (options.frames < 0 || !options.graphicsScript.empty());
     FlightGraphics graphics(options, touch.on(), waitsForPage);
+    if (!platform::touchDevice())
+    {
+        graphics.setControls(&controls, usualAxes(settings));
+    }
+    const bool joystickAsGame = settings.joystick == data::JoystickSetting::Game; // until the next flight
     if (!graphics.readScript())
     {
         return kExitFailed;
@@ -1241,9 +1246,21 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
         }
         platform::log(page == OverPage::Pause ? "The pause's menu is open" : "The page of the graphics is open");
     };
+    // The controls assigned on the page: the flight's from now on. What a device held is let go; a key held lets go of
+    // what it began.
+    bool controlsChanged = false;
+    const auto takeControls = [&]()
+    {
+        if (graphics.takeControls(controls))
+        {
+            flightControls.changed();
+            controlsChanged = true;
+        }
+    };
     const auto closePages = [&]()
     {
         graphics.close();
+        takeControls();
         gamepad.setAside(false);
         if (waitsForPage)
         {
@@ -1400,6 +1417,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
                                 keyGiven(given);
                             });
     const uint8_t graphicsFunction = data::controlFunctionOf("graphics");
+    const uint8_t endFunction = data::controlFunctionOf("end");
     const auto keyFromKeyboard = [&](const platform::Event& event)
     {
         const bool down = event.type == platform::EventType::KeyDown;
@@ -1408,19 +1426,52 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
             keyGiven(event);
             return;
         }
-        // The page over the flight has the keyboard as it is, but for the key that opens and closes it.
-        if (graphics.isOpen() && down && !data::isModifierPlace(event.scanCode) &&
-            controlKeys.functionOf(event.scanCode) != graphicsFunction)
+        // A page over the flight has the keyboard as it is, but for the key that opens and closes GRAPHICS (unless the
+        // page uses it) and Ctrl+Q, where it still ends the flight. One that waits for a key has them all.
+        if (graphics.isOpen() && down && !data::isModifierPlace(event.scanCode))
         {
-            if (event.scanCode != FlightGraphics::kScanKey)
+            if (graphics.waitsForKey())
             {
-                keyGiven(event);
+                if (std::find(pageKeys.begin(), pageKeys.end(), event.scanCode) == pageKeys.end())
+                {
+                    pageKeys.push_back(event.scanCode);
+                }
+                graphics.event(event);
+                return;
             }
-            return;
+            const uint8_t function = controlKeys.functionOf(event.scanCode);
+            const bool pages = PageInput().key(event.key, event.scanCode, false, false).has_value();
+            if (function != graphicsFunction || pages)
+            {
+                const bool ends = event.scanCode == kScanQ && (ctrlDown[0] || ctrlDown[1]);
+                if (event.scanCode != FlightGraphics::kScanKey && (!ends || function == endFunction))
+                {
+                    keyGiven(event);
+                }
+                return;
+            }
+            if (graphics.asks())
+            {
+                return;
+            }
         }
         fromKeyboard = &event;
         controlKeys.key(event.scanCode, down, event.repeat);
         fromKeyboard = nullptr;
+    };
+    // The axes the flight's joystick was loaded with: another one assigned is the next flight's. A track played has none
+    // of the player's.
+    const auto flightAxes = [&]() -> uint32_t
+    {
+        const sim::JoystickDevice& has = setup.windowJoystick;
+        if (!options.play.empty())
+        {
+            return menu::ControlsPage::kEveryAxis;
+        }
+        const uint32_t stick = has.present ? 1u << data::kAxisRoll | 1u << data::kAxisPitch : 0u;
+        const uint32_t others = (has.rudder ? 1u << data::kAxisRudder : 0u) |
+                                (has.throttle ? 1u << data::kAxisThrottle : 0u);
+        return run.joystickReads() ? stick | others : 0u;
     };
     // What the page changed: from this picture on. The window's own samples are settled when it opens, so another
     // number of them is the world's (ModernRenderer::setWorldSamples).
@@ -1614,12 +1665,15 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
             over.waits = waitsForPage;
             over.edgesNow = display.gl.features.multisample;
             takeGraphics(); // before the script's `shot`
-            if (!graphics.refresh(display.window, over, picture))
+            over.axes = flightAxes();
+            data::DeviceState givenNow;
+            if (!graphics.refresh(display.window, over, devicesNow(frames, givenNow), picture))
             {
                 failed = true;
                 break;
             }
             takeGraphics();
+            takeControls();
             if (const std::optional<data::RendererSetting> asked = graphics.rendererAsked())
             {
                 // As often as F12 takes to come to it.
@@ -1675,7 +1729,8 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
         if (devicesRead || !deviceScript.empty())
         {
             data::DeviceState given;
-            const bool joysticksToo = settings.joystick != data::JoystickSetting::Game || run.joystickReads();
+            const bool joysticksToo = !joystickAsGame || run.joystickReads();
+            flightControls.setAside(graphics.showsControls());
             flightControls.refresh(devicesNow(frames, given), refreshUs, !graphics.isOpen(), joysticksToo, controlKeys);
             logDevices();
             gamepad.setAssigned(flightControls.padButtons(), flightControls.padAxes());
@@ -1817,7 +1872,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
                 {
                     run.windowJoystick(sim::joystickRead(setup.windowJoystick, gamepad.reading(flying, realHas)));
                 }
-                else if (realHas.present)
+                else if (realHas.present || (controlsChanged && realJoystick.present))
                 {
                     run.windowJoystick(flightControls.reading());
                 }

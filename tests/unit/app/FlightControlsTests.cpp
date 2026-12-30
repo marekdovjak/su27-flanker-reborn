@@ -256,6 +256,53 @@ TEST_CASE("flight controls: a button held since before, or for a page, does noth
     CHECK(g.given == "+Space -Space ");
 }
 
+TEST_CASE("flight controls: assigned anew in the flight, nothing stays held and the axes wait in their middle")
+{
+    Game g;
+    FlightControls f(g.controls, {});
+    std::array<data::DeviceState, 1> d{stick()};
+    d[0].axes = {20000, -20000, 8000, 9000};
+    f.refresh(d, 0, true, true, g.keys);
+    CHECK(f.takeNews().size() == 1);
+    const sim::JoystickReading before = f.reading();
+    d[0].pressed = 1;
+    f.refresh(d, 10, true, true, g.keys);
+    CHECK(g.given == "+Space ");
+    // The page: the stick and the rudder in the middle, the throttle as it was, whatever is moved.
+    f.setAside(true);
+    d[0].axes = {-30000, 30000, -30000, -30000};
+    f.refresh(d, 20, false, true, g.keys);
+    CHECK_FALSE(f.moved());
+    CHECK(f.reading().x == data::kJoystickReadingCentre);
+    CHECK(f.reading().y == data::kJoystickReadingCentre);
+    CHECK(f.reading().rudder == data::kJoystickReadingCentre);
+    CHECK(f.reading().throttle == before.throttle);
+    // The button is another function's, the throttle nobody's.
+    data::DeviceProfile profile;
+    profile.id = d[0].id;
+    profile.setName("Stick");
+    REQUIRE(profile.bind(control("axis1"), data::kAxisRoll, {}));
+    REQUIRE(profile.bind(control("axis2"), data::kAxisPitch, {}));
+    REQUIRE(profile.bind(control("button1"), fn("gear"), {}));
+    REQUIRE(g.controls.keep(profile));
+    f.changed();
+    g.given.clear();
+    f.refresh(d, 30, false, true, g.keys);
+    CHECK(g.given == "-Space ");
+    f.setAside(false);
+    f.refresh(d, 40, true, true, g.keys);
+    CHECK(g.given == "-Space "); // still held since the page
+    CHECK(f.reading().x < data::kJoystickReadingCentre);
+    CHECK(f.reading().rudder == data::kJoystickReadingCentre);
+    CHECK(f.reading().throttle == before.throttle);
+    CHECK(f.takeNews().empty());
+    d[0].pressed = 0;
+    f.refresh(d, 50, true, true, g.keys);
+    d[0].pressed = 1;
+    f.refresh(d, 60, true, true, g.keys);
+    CHECK(g.given == "-Space +G ");
+}
+
 TEST_CASE("flight controls: a stick, a lever and pedals of three devices are one joystick")
 {
     Game g;
