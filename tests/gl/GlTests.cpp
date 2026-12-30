@@ -30,6 +30,7 @@ namespace
 {
 gl::Functions* context = nullptr; // the hidden window's functions; null in the cases that need none
 platform::Window* testWindow = nullptr;
+int32_t mostSamples = 0; // what a window that asked for 16 samples got
 } // namespace
 
 // The hidden window's functions for the other files' cases (tests/gl/GlTestContext.h); null without.
@@ -248,6 +249,13 @@ constexpr Rgba kWhite{255, 255, 255, 255};
 } // namespace
 
 // ---- with no context
+
+TEST_CASE("a window asked for more samples than the driver has gets the most it has, not none")
+{
+    REQUIRE(testWindow != nullptr);
+    INFO("asked for 16: " << mostSamples << ", asked for 4: " << testWindow->samples());
+    CHECK(mostSamples >= testWindow->samples());
+}
 
 TEST_CASE("A mesh's 16-bit parts keep its triangles' order and stay within the limit")
 {
@@ -1071,8 +1079,15 @@ int reborn::platform::programMain(int argc, char** argv)
         settings.hidden = true;
         settings.resizable = false;
         settings.context = es2 ? platform::GlContext::Es2 : platform::GlContext::Core33;
-        settings.samples = 4;
         settings.swapInterval = platform::SwapInterval::Off;
+        // One more than most drivers have, opened and closed before the tests' own (its context would take theirs).
+        settings.samples = 16;
+        if (window.open(settings))
+        {
+            mostSamples = window.samples();
+            window.close();
+        }
+        settings.samples = 4;
         if (!window.open(settings))
         {
             std::printf("GL skipped: no window with %s: %s\n", es2 ? "OpenGL ES 2.0" : "OpenGL 3.3",

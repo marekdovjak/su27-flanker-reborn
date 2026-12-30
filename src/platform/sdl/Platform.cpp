@@ -777,8 +777,9 @@ bool Window::open(const WindowSettings& settings)
         // window is the whole screen anyway, and so without the system's line of the time and the battery.
         flags |= SDL_WINDOW_FULLSCREEN;
     }
-    // The samples asked, else half as many, down to none: a driver without them refuses the pixel format; then the
-    // same again without the stencil buffer.
+    // The samples asked, else half as many, down to none: a driver without them refuses the pixel format, or gives a
+    // context with none at all (Windows: SDL then takes a format chosen without them); then the same again without the
+    // stencil buffer.
     SDL_Window* window = nullptr;
     SDL_GLContext context = nullptr;
     for (int32_t stencilBits = settings.stencilBits; context == nullptr; stencilBits = 0)
@@ -790,9 +791,17 @@ bool Window::open(const WindowSettings& settings)
             if (window != nullptr)
             {
                 context = SDL_GL_CreateContext(window);
-                if (context != nullptr)
+                int got = 0;
+                const bool without = context != nullptr && samples > 1 &&
+                                     SDL_GL_GetAttribute(SDL_GL_MULTISAMPLESAMPLES, &got) && got <= 1;
+                if (context != nullptr && !without)
                 {
                     break;
+                }
+                if (context != nullptr)
+                {
+                    SDL_GL_DestroyContext(context);
+                    context = nullptr;
                 }
                 SDL_DestroyWindow(window);
                 window = nullptr;

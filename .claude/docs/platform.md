@@ -73,7 +73,8 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
     `Core33`. There the window is the whole screen, whatever `fullscreen` says.
   - `samples` (the window's own multisampling, 0 none), `depthBits` (24 by default) and `stencilBits` (8 by
     default; the modern picture's shadows use it, `render-modern.md` "The objects"): a driver without the samples
-    refuses the pixel format, so `open` tries half as many down to none, then the same again without the stencil;
+    refuses the pixel format, or on Windows gives a context with none at all (a Radeon RX 6800 asked for 16: it has 8),
+    so `open` tries half as many down to none, then the same again without the stencil;
     `samples()`, `depthBits()` and `stencilBits()` give what the context got.
   - `swapInterval`: `Off` (as fast as it draws), `Vsync` (each refresh), `Adaptive` (each refresh, a late picture shown
     at once; the default): Adaptive where the driver has it, else Vsync; else the window runs without. 
