@@ -191,7 +191,7 @@ that cannot be written says why.
 | Page | What |
 |---|---|
 | Picture | `renderer`; `fullscreen`; the level of the graphics; `field-of-view` (its slider in degrees, at 47 the setting's `original`) |
-| Graphics | `ground-distance` (1, 4, 16, 64); `object-distance` and `detail` (1, 2, 4, 8, 16); `hill-relief` (off, smooth, fine, strong); `sea` (off, soft, waves, strong); `antialiasing`; `render-scale` (its slider from 25 to 100 %); `night-lights`; `detail-fade`; `frame-limit` (its slider from 30 to 240 pictures a second, its right end no limit) |
+| Graphics | `ground-distance` (1, 4, 16, 64); `object-distance` and `detail` (1, 2, 4, 8, 16); `hill-relief` (off, smooth, fine, strong); `sea` (off, soft, waves, strong); `antialiasing`; `render-scale` (its slider from 25 to 100 %); `night-lights`; `detail-fade`; `frame-limit` (its slider from 30 to 240 pictures a second, 60 by default, its right end no limit) |
 | Sound | `sound`; `sound-volume` in steps of 5 % |
 | Controls | `touch`; `gamepad`; `joystick` and `joystick-invert`, an axis each; `outside-mouse` |
 | Game | the game's folder; `callsign`; `record`; `sharing` (at once, not from the next flight); `editor-map` |

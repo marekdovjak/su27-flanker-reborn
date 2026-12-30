@@ -1213,7 +1213,7 @@ the same flight headless at every step and field (`tests/tools/WindowFlight.cmak
 |---|---|
 | `headless` | headless with `--irregular-pictures 7` (about 1,200 pictures put between) against headless without |
 | `classic`, `modern` | each renderer from the start, by the wall clock (about 90 frames, 5 s) |
-| `frame-limit` | `modern` with at most 40 pictures a second (`frame-limit=40`) |
+| `frame-limit`, `frame-limit-off` | `modern` with at most 40 pictures a second (`frame-limit=40`), and with no limit; the other ways by the wall clock have the default's 60 |
 | `f12` | from classic flat, F12 pressed seven times during the flight (`--press`), at a display clock of 60 Hz |
 | `clock-60`, `clock-144`, `clock-240` | `--display-clock` at each rate |
 | `irregular` | `--display-clock 144 --irregular-refreshes 7`: each refresh after a chance interval of a quarter to three refreshes; F12 twice |

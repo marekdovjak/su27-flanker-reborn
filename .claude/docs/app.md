@@ -544,16 +544,19 @@ frames (paced as the original, at most 32 a second) from the display's refreshes
 
 ### The pictures' pace
 
-The setting `frame-limit` (off by default) gives the flight's window at most so many pictures a second, in every mode;
-the menu and the editor draw only when something changes and have no need of it. It holds back the pictures alone: the
-simulation follows the clock, and the smooth motion draws each picture for its own moment.
+The setting `frame-limit` gives the flight's window at most so many pictures a second, in every mode: 60 by default on
+every platform, for the battery and less heat (`decisions.md` 2026-12-30); `off` as many as the display shows. The menu
+and the editor draw only when something changes and have no need of it. It holds back the pictures alone: the simulation
+follows the clock, and the smooth motion draws each picture for its own moment. The program on Symbian has the original's
+pace instead (`player.md`).
 
 - **The wait** is at the start of a refresh, before the keys and the clock are read, so the picture shows the latest of
   both; `platform::sleepExactly`, on an even grid (`PicturePace`): a picture late by less than a period does not move
   the ones after it, after a longer stop the grid begins again. None with the display clock or `--video`.
 - **A display of a fixed rate** with a swap that waits: a limit at its rate or above does nothing; a whole share of it
   (72, 48 or 36 of 144, within 1 %) takes exactly that share, so each picture stays as many refreshes; any other limit
-  shows some pictures a refresh longer than others, so a share looks the smoother.
+  shows some pictures a refresh longer than others, so a share looks the smoother. The default is a share of 60, 120
+  and 240 Hz; of 75, 90, 100, 144 and 165 it is not ("Computed" below): there `off` or a share is even.
 - **A display of a variable rate** (G-Sync, FreeSync, ProMotion) shows a picture when it comes, if the driver lets a
   window's OpenGL do so (the program cannot ask). There a limit a few under the highest rate (141 of 144) keeps the
   swap from waiting: the pace is then the limit's, even, and the keys' way to the picture the shortest.
@@ -561,6 +564,23 @@ simulation follows the clock, and the smooth motion draws each picture for its o
 - **Measured** (2026-12-26, a notebook's 60 Hz display, a hidden window, 12 s each): 30 gives each of 357 pictures two
   refreshes, their starts 33.33 ms apart (standard deviation 0.06 ms); 40 one and two refreshes by turns; off the same
   as before the setting. Not measured: a display of a variable rate, 144 Hz.
+- **Computed** (2026-12-30, `PicturePace` against a display of a fixed rate, a picture drawn in 3 to 4 ms), the default
+  60: how many refreshes the pictures stay, and how far a picture's motion is from the time it is seen for, on average
+  (root mean square). Without a limit, and on 60, 120 and 240 Hz, every picture stays alike and that is 0.
+
+  | Display | One refresh | Two | Three | The motion off by |
+  |---|---|---|---|---|
+  | 75 Hz | 75 % | 25 % | | 5.8 ms |
+  | 90 Hz | 50 % | 50 % | | 5.6 ms |
+  | 144 Hz | | 60 % | 40 % | 3.4 ms |
+  | 165 Hz | | 25 % | 75 % | 2.6 ms |
+
+  **Measured** the same day by the same ratios on a 60 Hz display (`T_FREEF.MIS`, a hidden window, vsync,
+  `--frame-times`): 48 of 60 as 60 of 75, 197 pictures one refresh and 64 two; 40 as 60 of 90, 107 and 106; 25 as 60 of
+  144, 71 two refreshes and 47 three; the default 60 there one refresh each, as without a limit. Not tried on a display
+  of 75, 90, 144 or 165 Hz.
+- **A measurement of what the device can do** sets `frame-limit = off` in its user's folder (`--user`); with the display
+  clock there is no limit anyway.
 
 ### Without a numpad
 
@@ -696,7 +716,7 @@ they are.
 | `fullscreen` | `on`, `off` | `off` | borderless fullscreen at the start |
 | `antialiasing` | 0, 2, 4, 8, 16 | 4; on a tablet and a phone 0 | the window's samples (fewer where the driver has not so many) |
 | `swap` | `vsync`, `adaptive`, `off` | `adaptive` | how the swap waits for the display |
-| `frame-limit` | `off`, 20 to 1000 | `off` | the most pictures a second in a flight ("The pictures' pace") |
+| `frame-limit` | `off`, 20 to 1000 | 60 | the most pictures a second in a flight ("The pictures' pace") |
 | `ground-distance`, `object-distance`, `detail` | 1 to 64 | 64, 8, 8; on a tablet and a phone 64, 2, 8 | the modern picture's reach and detail, times the original's (1: the original's); `ground-distance` the ground's (`render-modern.md` "The ground"), `object-distance` and `detail` the objects' (`render-modern.md` "The objects"); their defaults the highest the desktop PC holds at 144 Hz fullscreen with room, by M5 step 11's measurement (`decisions.md` 2026-12-20, the modern mode's look; the numbers in `verification.md` "Performance"); a file of version 1 whose values were the defaults then (4, 4, 2) takes today's |
 | `object-detail` | 0 to 3, `game` | 3 | the modern picture's cells' objects kept as the original's object detail keeps them (3 all); `game` the game's `su27.ini` |
 | `look` | `smooth`, `flat` | `smooth` | the modern picture's sky and ground: smooth gradients between the bands, or the original's flat bands in their patterns (`render-modern.md`; `decisions.md` 2026-12-20) |
@@ -862,7 +882,7 @@ src\app\Release\reborn.exe --game <game> --mission T_FTOFF.MIS --trace ftoff.tra
 
 The smooth motion's ways side by side (`render-modern.md` "Smooth motion", the numbers in `verification.md`
 "Performance"): the same flight with `--smooth off`, `--smooth interpolate` and `--smooth predict`, best fullscreen at
-the display's own rate (`--frame-times`' head names it: `display_millihz`).
+the display's own rate (`--frame-times`' head names it: `display_millihz`; `frame-limit = off` in the settings).
 
 `T_FREEF.MIS` starts in the air, `T_FTOFF.MIS` on the runway. The keys are the original's, by their place on a US
 keyboard (on a Slovak one Z is where Y is printed): the arrows the stick (Down pulls the nose up), Z and X the rudder,

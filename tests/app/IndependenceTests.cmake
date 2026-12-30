@@ -19,8 +19,9 @@ set(reborn_independence_ways
   # Each renderer by the wall clock, as a player's window.
   "classic|keys|--renderer classic||"
   "modern|keys|--renderer modern||"
-  # The pictures limited to so many a second (by the wall clock, as a player's).
+  # The pictures limited to so many a second, and not at all (by the wall clock, as a player's).
   "frame-limit|keys|--renderer modern|frame-limit=40|"
+  "frame-limit-off|keys|--renderer modern|frame-limit=off|"
   # F12 pressed during the flight, from classic flat (the frames 10 to 70 of about 90).
   "f12|keys|--renderer classic --display-clock 60 --press f12@10,f12@30,f12@31,f12@50,f12@51,f12@52,f12@70||"
   # The flight drawn into a file with its sound (--video), the outside view turned by a key given in seconds

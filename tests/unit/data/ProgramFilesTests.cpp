@@ -607,7 +607,7 @@ TEST_CASE("program settings: record, off by default")
 
 TEST_CASE("program settings: the limit of pictures a second, off or a number in its range")
 {
-    CHECK(ProgramSettings{}.frameLimit == 0);
+    CHECK(ProgramSettings{}.frameLimit == 60);
     std::array<ProgramSettingsProblem, 2> problems{};
     ProgramSettings settings;
     CHECK(readProgramSettings("frame-limit = 141\n", settings, problems) == 0);
@@ -617,6 +617,16 @@ TEST_CASE("program settings: the limit of pictures a second, off or a number in 
     CHECK(settings.frameLimit == 141);
     CHECK(readProgramSettings("frame-limit = off\n", settings, problems) == 0);
     CHECK(settings.frameLimit == 0);
+    // The file made with the defaults names it as a comment; no limit is the player's own, in an older file too.
+    std::array<char, kMaxProgramSettingsText> out{};
+    const std::string_view usual(out.data(), writeProgramSettings({}, {}, out));
+    CHECK(countOf(usual, "\n# frame-limit = 60\n") == 1);
+    const std::string_view own(out.data(), writeProgramSettings(settings, {}, out));
+    CHECK(countOf(own, "\nframe-limit = off\n") == 1);
+    size_t changed = 0;
+    const std::string_view upgraded(out.data(), upgradeProgramSettings("frame-limit = off\n", {}, out, changed));
+    CHECK(changed == 0);
+    CHECK(countOf(upgraded, "\nframe-limit = off\n") == 1);
 }
 
 TEST_CASE("program settings: the night's lights on or off")
@@ -1179,7 +1189,7 @@ TEST_CASE("program settings: one setting taken from others by its name")
 {
     ProgramSettings from;
     from.hillRelief = HillReliefSetting::Strong;
-    from.frameLimit = 60;
+    from.frameLimit = 72;
     from.nightLights = !from.nightLights;
     ProgramSettings settings;
     takeProgramSetting(settings, from, "hill-relief");
