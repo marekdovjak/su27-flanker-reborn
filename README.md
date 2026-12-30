@@ -15,32 +15,33 @@ known about how the original works. No code of the original program is in this r
 - A player of the original game can join your network game, or host it.
 - The game's folder is only read, so your original stays as it is.
 
-The same flight in two pictures: the original's own 640 x 480 look, and a modern one at your display's resolution and
-refresh rate. One key (F12) switches between them, at any moment of the flight.
+The same flight in two pictures: the original's own 640 x 480 look, and a modern one at your display's resolution. One key (F12) switches between them, at any moment of the flight.
 
 **[Watch the video](https://youtu.be/h3CC8qD9UbE)** (5 minutes): one mission from the take-off to the landing, the two
 pictures compared.
 
 ![The aircraft from outside, over the land](docs/pictures/over-the-land.png)
 
-**Status: version 0.4.2, for Windows 11 and macOS.** Choose one of the original's missions in the menu, or make your own
-on the map, and fly it, alone or with others on your home network, or watch one of the recorded flights: the player's aircraft with its cockpit,
-avionics and weapons, the computer's aircraft, the ground units and ships, the sound, a joystick or a gamepad. It flies
-on an iPad and an iPhone too, by touch; that one you [build yourself](#on-an-ipad-or-an-iphone).
+**Status: version 0.5.0, for Windows 11 and macOS.** Choose one of the original's missions in the menu, or make your own
+on the map, and fly it, alone or with others on your home network, or watch one of the recorded flights: the player's
+aircraft with its cockpit, avionics and weapons, the computer's aircraft, the ground units and ships, the sound, a
+joystick or a gamepad.
 
 ## What is better than the original
 
 - The picture at your window's own resolution and shape; the original's is 640 x 480. In a wide window the cockpit
   goes on to the sides.
-- Smooth motion: a new picture at every refresh of your display; the original draws at most 32 a second.
+- Smooth motion: 60 pictures a second, or as many as your display shows when you set it so; the original draws at most
+  32 a second.
 - Smooth edges, and near things always hide far ones (antialiasing, a depth buffer).
 - The ground, the towns and the aircraft drawn in detail much farther away, under a sky without visible bands.
+- Light on the hills, and a sea with the sky and the sun in it; each as strong as you like, or off.
 - At night small round lamps seen from far, and stars.
 - The HUD, the cockpit's needles and the texts sharp at any size, the mirrors at the window's resolution.
 - The outside view turned and zoomed smoothly by the keys, and by the mouse too; the original's moves in steps.
 - The sound mixed at your sound card's quality.
 - A program for Windows 11 (64 bits) and for the Mac, with a joystick or a gamepad; no emulator, no patched game.
-- An iPad and an iPhone flown by touch.
+- Every function on the key, the joystick's button, hat or axis you choose, with several joysticks at once.
 - The original's own picture one key away (F12), and the same flight in both.
 - One mission flown by several players on a home network, together or against each other; one of them may even fly the
   original game.
@@ -151,34 +152,11 @@ cmake --build --preset macos-release
 and how its flight is compared with the original's: [the docs](.claude/docs/architecture.md),
 [the verification](.claude/docs/verification.md).
 
-### On an iPad or an iPhone
-
-There is nothing to download: Apple lets an application run only when it is signed for the device, so you build it on a
-Mac with Xcode and sign it with your own Apple account
-([how](.claude/docs/build.md#the-application-on-the-ipad-and-the-iphone)). Copy the game's folder into the
-application's folder with the Files app, and choose a mission in the menu. The stick is under the right thumb, all the
-rest under the left; a tap on the HUD opens its modes; one finger turns the outside view, two zoom it. A gamepad or a
-keyboard connected to it should fly it as well; neither was tried on a device yet.
-
-The controls on an iPad, in a turn and on the runway:
-
-| ![An iPad's controls, the stick held to the right](docs/pictures/ipad-turn.png) | ![An iPad's controls on the runway](docs/pictures/ipad-runway.png) |
-|---|---|
-
-And on an iPhone:
-
-![An iPhone's controls, the stick held to the left](docs/pictures/iphone-turn.png)
-
 ## The game's data
 
 The program reads the terrain, the models, the missions and the aircraft's data from your installed game, so nothing of
 the game is in this repository or in the zips, and nothing works without your own copy. The pictures on this page were
 drawn by this program from such a copy.
-
-## Platforms
-
-Windows and macOS; iPadOS and iOS from the source. Android, tablets and phones, is next: it flies on a tablet already,
-but there is no package for a player yet. Later, for old times' sake, Symbian (Nokia Belle: E7, N8, 808).
 
 ## Related
 

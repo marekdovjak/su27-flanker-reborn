@@ -440,6 +440,21 @@ command line. Checked at the end: the version, that processor alone, one signer 
 a page of 16 KB, nothing in it but what is listed there (so nothing of the game), no folder of this machine named in the
 library. `--test-key` signs it by the tests' key (`...-android-test.apk`): the same package to try, never for a player.
 
+### The release
+
+A release is made from the command line by GitHub's own tool `gh` (`winget install GitHub.cli`), signed in once by
+Marek (`gh auth login`: he confirms a code in the browser; no key or token is kept by this project). Nothing here goes
+out without his yes to that very release.
+
+1. The version in `CMakeLists.txt`'s `project()` and in the defines of `vs/*/*.vcxproj`; the readme, the page
+   (`website.md`) and `tools/package/README.txt` true to it; a commit "Version <version>: ...".
+2. The checks of "Local checks" (`verification.md`), then `tools/package.sh` and `tools/package-mac.sh USER@HOST` from
+   that very commit, and each package started from its zip.
+3. `main` and the tag `v<version>` pushed; `gh release create v<version> --verify-tag --title "Su-27 Flanker Reborn
+   <version>" --notes-file <file>` with the two zips. The notes: what is new for a player, what is needed, how it is
+   opened the first time, what is not there yet, only about the platforms the release has a package for.
+4. The zips downloaded again from GitHub and their SHA-256 compared with the ones built here.
+
 ### The key of Android's package
 
 Android takes an update only from the key that signed what is installed; who loses the key can never update a player's

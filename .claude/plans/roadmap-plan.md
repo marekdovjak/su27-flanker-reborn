@@ -9,7 +9,7 @@ of its own) when it comes. What was learned goes into `.claude/docs`, never here
 - **Next, in this order** (Marek, 2026-12-29), each in a session and on a branch of its own:
   1. Android: the blackout's pictures and the package for a player are built (2026-12-29); on Marek's tablet since
      that evening and measured there; left: step 10 (`android-plan.md`).
-  2. The next release, for Windows and the Mac: Android's package stays on Marek's tablet for now (`decisions.md`, 2026-12-29).
+  2. The next release, 0.5.0 for Windows and the Mac: prepared 2026-12-30 (`decisions.md`).
   3. The controls assigned by the player: built (2026-12-30); left by hand: a real gamepad in the table, the Mac
      (`controls-plan.md`).
   4. The mission editor: several things selected by a box (`m9-editor-plan.md`, step 15).
@@ -60,6 +60,7 @@ written and closed: `git show f26c2b3:.claude/plans/roadmap-plan.md`.
 | R4: 0.4.0, the mission editor | 2026-12-26 | `mission-editor.md` |
 | R5: 0.4.1, the debriefing's page, the encyclopedia, games on the home network found, the night's lights | 2026-12-27 | `menu.md`, `encyclopedia.md`, `network.md`, `render-modern.md` |
 | R6: 0.4.2, missions and recordings shared and received, the page GRAPHICS | 2026-12-27 | `sharing.md`, `menu.md` |
+| R7: 0.5.0, the controls assigned, the pause's menu, the graphics in a flight, the hills and the sea | 2026-12-30 | `controls.md`, `menu.md`, `render-modern.md` |
 
 ## The modern picture's extras: optional
 

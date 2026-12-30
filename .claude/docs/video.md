@@ -106,7 +106,8 @@ sound 44,100 or 48,000 a second (the modern style). It prints the pictures and t
 `README.md` and the project's page (`website.md`) show this program's own pictures of flights from the player's copy
 of the game, the only such pictures in the repository (Marek, `decisions.md`): the modern picture from outside, never
 the original's look or a frame of the original. For Windows and the Mac without the touch controls, for an iPad and an
-iPhone with them. All are drawn on Windows in a hidden window, whose pixel is one point, so the controls lie as on a
+iPhone with them (these three, `ipad-*` and `iphone-turn`, are shown nowhere since 0.5.0: the readme and the page speak
+of Windows and the Mac only, `decisions.md`). All are drawn on Windows in a hidden window, whose pixel is one point, so the controls lie as on a
 device of that size without its safe edges:
 
 `reborn --game <folder> <flight> --steps <n> --mouse <script> --size <size> --touch on|off --view outside
