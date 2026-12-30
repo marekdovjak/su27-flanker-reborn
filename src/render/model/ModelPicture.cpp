@@ -74,22 +74,39 @@ template <typename Visit>
 void corners(const modern::ModelMeshes& meshes, const ModelDraw& draw, Visit&& visit)
 {
     const modern::ModelMesh& mesh = meshes.mesh(draw.mesh);
-    const data::ModelShape& shape = mesh.shape;
-    const int16_t shift = shape.head().shift;
-    const float scale = shift > 0 && shift < 16 ? static_cast<float>(1u << shift) : 1.0f;
-    const int32_t faces = std::min<int32_t>(shape.faceCount(), meshes.level(mesh, draw.level).faceCount);
-    for (int32_t i = 0; i < faces; ++i)
+    const int16_t shift = mesh.shape.head().shift;
+    const float unit = shift > 0 && shift < 16 ? static_cast<float>(1u << shift) : 1.0f;
+    const auto cornersOf = [&](const data::ModelShape& shape, int32_t faces, const Vec3& from)
     {
-        const data::ModelFace face = shape.face(i);
-        if (!hasCorners(face.kind()))
+        const int16_t ownShift = shape.head().shift;
+        const float scale = ownShift > 0 && ownShift < 16 ? static_cast<float>(1u << ownShift) : 1.0f;
+        for (int32_t i = 0; i < faces; ++i)
         {
-            continue;
+            const data::ModelFace face = shape.face(i);
+            if (!hasCorners(face.kind()))
+            {
+                continue;
+            }
+            for (int32_t k = 0; k < face.cornerCount(); ++k)
+            {
+                const data::ModelVertexRecord v = shape.vertex(face.corner(k));
+                const Vec3 at = plus(from, {v.x * scale, v.y * scale, v.z * scale});
+                visit(plus(draw.origin, plus(times(draw.axes[0], at.x),
+                                             plus(times(draw.axes[1], at.y), times(draw.axes[2], at.z)))));
+            }
         }
-        for (int32_t k = 0; k < face.cornerCount(); ++k)
+    };
+    const int32_t faces = std::min<int32_t>(mesh.shape.faceCount(), meshes.level(mesh, draw.level).faceCount);
+    cornersOf(mesh.shape, faces, Vec3{});
+    // A joined mesh draws its parts' models with its own faces.
+    for (int32_t i = 0; mesh.joined && i < faces; ++i)
+    {
+        const data::ModelFace face = mesh.shape.face(i);
+        if (face.kind() == data::ModelFaceKind::PartModel)
         {
-            const data::ModelVertexRecord v = shape.vertex(face.corner(k));
-            visit(plus(draw.origin, plus(times(draw.axes[0], v.x * scale),
-                                         plus(times(draw.axes[1], v.y * scale), times(draw.axes[2], v.z * scale)))));
+            const data::ModelPartRecord part = face.part();
+            const data::ModelShape nested = mesh.shape.nested(part.reference);
+            cornersOf(nested, nested.faceCount(), {part.pivot[0] * unit, part.pivot[1] * unit, part.pivot[2] * unit});
         }
     }
 }

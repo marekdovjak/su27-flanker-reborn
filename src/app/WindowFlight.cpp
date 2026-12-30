@@ -1003,6 +1003,9 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
     bool first = true;
     bool failed = false;
     bool windowLeft = false;
+    // The next modern picture of the world is drawn with its whole ground (app.md "A flight in the window"): a flight's
+    // first, and the first after the graphics were made anew. Not on a tablet or a phone, where it takes too long.
+    bool wholeGround = !platform::touchDevice();
     std::array<uint8_t, 2> codes{};
     // The loop's clock (app/LoopClock.h): it stands while the flight waits for the page of the graphics.
     LoopClock loopClock(&platform::microseconds, displayClock, options.irregularRefreshes);
@@ -1642,6 +1645,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
             smoothSeen = 0;
             smoothDrawn = 0;
             smoothOnFrame = false;
+            wholeGround = !platform::touchDevice();
             platform::log("The graphics were made anew");
         }
         // Left before its first picture, the flight pauses once that is shown: else the window stays black.
@@ -2051,6 +2055,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
         modern.setBackground(pictures.background(), pictures.backgroundVersion());
         ReportPictures report;
         uint64_t reportUs = 0;
+        bool waitsForGround = false;
         if (mode == Mode::Classic)
         {
             if (reportNow)
@@ -2093,7 +2098,18 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
         }
         else
         {
+            // The flight does not go on until the picture with its whole ground is shown (the players of a network game
+            // share the time).
+            const bool whole = wholeGround && shown->worldDrawn;
+            waitsForGround = whole && !network && !loopClock.stands();
+            if (waitsForGround)
+            {
+                loopClock.stand();
+            }
+            modern.setGroundWhole(whole);
             modern.draw(*shown, static_cast<int64_t>(refreshUs - latestDueUs), width, height);
+            modern.setGroundWhole(false);
+            wholeGround = wholeGround && !whole;
             if (reportNow)
             {
                 const uint64_t start = platform::microseconds();
@@ -2119,6 +2135,10 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
         const uint64_t swapStart = platform::microseconds();
         display.window.swap();
         const uint64_t swapEnd = platform::microseconds();
+        if (waitsForGround)
+        {
+            loopClock.goOn();
+        }
         // The report's classic picture and frame after the swap (the picture shown waits for none of it).
         if (reportNow)
         {

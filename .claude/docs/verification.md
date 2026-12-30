@@ -1201,7 +1201,7 @@ frames). F12 and the display's rate (M5 step 3): `app-window-f12`, the same flig
 `reborn_frame_times_check` (five switches, each the mode's change, a refresh of 1/144 s per line, nothing missed).
 The smooth motion (M5 step 7): `app-window-smooth-off`, `-interpolate`, `-predict`, the same flight at 144 Hz with
 `--smooth <way>` and F12 twice, the same trace as headless; their `--frame-times` read back with `--smooth <way>`
-(every modern refresh drawn by the way, the drawn state's delay measured). The window tests run their window hidden
+(every modern refresh drawn by the way, the drawn state's delay measured, the whole ground made before the first). The window tests run their window hidden
 (`--hidden-window`), each in its own user's folder (`--user`: the settings' defaults, so the modern picture at the
 start).
 
@@ -1839,7 +1839,8 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
   picture on Windows (the desktop's composition and the driver), not from the program; more of them while the PC is
   used beside the run. A switch's refresh (F12) costs at most 2.4 ms of CPU at the defaults (the first modern picture
   after classic flat) and fits; at the highest multipliers it does not (5 to 7 ms). The highest multipliers draw at
-  about 90 Hz on this PC, GPU-bound, and reach the objects' table's room (`ModernObjects::kMaxDraws`, 8,192 models).
+  about 90 Hz on this PC, GPU-bound, and reach the objects' table's room (`ModernObjects::kMaxDraws`, 8,192 models;
+  measured before a group of trees was one draw, "The trees as one mesh").
 
   **The hidden window** (`--hidden-window --size 2560x1440`, MSAA 4x, `--display-clock`, the same flights) measures
   the CPU but not the GPU's whole cost: its GPU times are a third to a half of fullscreen's at the same settings (no
@@ -2046,6 +2047,68 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
 
   So the editor is no slower than `render-map.md` has it (1.2 to 2.7 and 2.4 to 4.7 ms) and the living menu costs the
   processor what `menu.md` has (2 to 4 ms a picture, about 16 pictures a second). Not measured on the iPad.
+- **The whole ground before a flight's first picture** (2026-12-30, `app.md` "A flight in the window"; Marek-PC, a hidden
+  window of 2560 x 1440, the defaults, `T_FREEF` and `T_FTOFF`, four runs each): 58 to 62 ms of the picture's 63 to 68, after
+  the graphics were made anew 54 to 57, and nothing left to build at the pictures after it; made a part a picture it was
+  complete after some 1,030 pictures (7 s at 144 Hz). From the picture's start to the next one's 74 to 85 ms by the wall clock
+  (113 the first time, in the driver's swap); by the flight's 0.2 ms at most (the last run of each).
+- **The trees as one mesh** (2026-12-30, `render-modern.md` "The meshes"; the PC with the RX 6800, 2560 x 1440, 144 Hz, MSAA 4x,
+  Release, `object-distance` and `detail` 16, the ground 64, `frame-limit = off`). Three flights of 20 s of `T_FREEF` moved over the
+  densest town: LOW 72 m high through it, HIGH 1,990 m high towards it, BACK 72 m high looking to lower z. Three programs:
+  0.5.0; the cells walked from the camera outward ("The cells' cache"); that and the trees joined. Two runs of each, in turned
+  order, the first 30 steps left out; a hidden window drawn into a target of its own with 4 samples, so that its pixels are
+  shaded. The GPU's and the processor's time, median / 99th percentile in ms, of the worse run:
+
+  | Flight | Program | GPU | CPU | models | left out, most | `glDrawElements` |
+  |---|---|---|---|---|---|---|
+  | LOW | 0.5.0 | 4.50 / 6.51 | 4.46 / 7.25 | 8,192 (full) | 5,431 | 12,389 |
+  | | the order | 4.47 / 5.06 | 2.07 / 4.99 | 8,192 (full) | 5,431 | 12,448 |
+  | | the trees too | 1.78 / 2.20 | 1.41 / 1.60 | 4,416 | 0 | 5,927 |
+  | HIGH | 0.5.0 | 4.45 / 5.05 | 4.10 / 5.33 | 8,192 (full) | 8,022 | 12,535 |
+  | | the order | 4.48 / 4.96 | 4.26 / 5.24 | 8,192 (full) | 8,022 | 12,535 |
+  | | the trees too | 1.97 / 2.43 | 1.49 / 1.90 | 4,552 | 0 | 6,573 |
+  | BACK | 0.5.0 | 2.67 / 3.46 | 3.00 / 3.38 | 8,192 (full) | 8,458 | 9,602 |
+  | | the order | 4.49 / 4.95 | 2.15 / 4.96 | 8,192 (full) | 8,458 | 12,354 |
+  | | the trees too | 1.87 / 2.17 | 1.29 / 1.49 | 4,160 | 0 | 6,345 |
+
+  So the order alone changes what is missing (the nearest object ever left out in BACK 7.1 km away, 84 m before) and saves no
+  time: BACK's GPU has more to do, the near things that were missing. The trees bring the time and the room. What was dear was
+  not the triangles but the change from faces to lines and back, once for each tree of a group: about 4,000 such draws a
+  picture, 0.6 us of the GPU each (LOW without its lines took 1.8 ms instead of 4.4; that is also why `detail` 8 cost 1.5 ms
+  less than 16 with nearly as many draws).
+
+  Fullscreen with `swap = adaptive`, LOW, two runs of each: a GPU's time past about 4.9 ms made the next picture late.
+
+  | Program | GPU | interval, median / 95th / 99th | intervals over 7.4 ms | pictures a second |
+  |---|---|---|---|---|
+  | 0.5.0 | 4.34, 4.41 | 7.01 / 7.64 / 7.91 | 21.0, 21.9 % | 140.1, 139.9 |
+  | the order | 4.67, 4.58 | 7.01 / 7.57 / 7.82 | 19.8, 15.5 % | 140.2, 140.5 |
+  | the trees too | 1.08, 1.08 | 6.95 / 7.04 / 7.10 | 0.3, 0.3 % | 143.9, 143.6 |
+
+  Windows' own list of the pictures shown (PresentMon, 12 s, one run of each): 72 of 1,650 stayed for two refreshes before
+  (4.4 %), 1 of 1,032 now. HIGH: 141.9 and 142.7 pictures a second before, 143.9 now, the GPU 4.5 and 1.4 ms. BACK: 143.8 and
+  143.9, 1.6 and 1.4 ms. LOW with `swap = off`: 203 pictures a second before, 392 now. With 8 and 8 LOW and HIGH held 144
+  before as now, the GPU 1.9 and 0.7 ms in LOW, 1.1 and 0.6 in HIGH.
+
+  With `object-distance` and `detail` 8 (hidden, 0.5.0 and the trees too, the worse of two runs, in LOW one run; nothing left out by either):
+
+  | Flight | GPU | CPU | models |
+  |---|---|---|---|
+  | LOW | 2.41 / 3.36, now 0.82 / 1.05 | 1.34 / 1.93, now 0.75 / 0.92 | 5,781, now 2,108 |
+  | HIGH | 1.86 / 2.26, now 0.74 / 1.06 | 1.45 / 1.91, now 0.82 / 0.96 | 5,864, now 2,101 |
+  | BACK | 2.47 / 3.07, now 0.96 / 1.24 | 1.51 / 2.23, now 0.90 / 1.05 | 6,017, now 2,348 |
+
+  With `--gathering on` and 4, 4 (the phones' way, on this PC, 2560 x 1600, 60 Hz, LOW): the models 2,092, now 970; the data
+  sent 1.12 MB a picture, now 0.72; the GPU's 99th percentile 1.26 ms, now 0.35; the draws 244, now 268, for the nearest trees
+  are past the list's 300 corners. In HIGH 146, now 137.
+
+  **Not solved by it**: single stalls of about 105 or 210 ms in some hidden runs, in the driver or the swap, in 2 of the 17
+  runs of the two older programs and in 2 of the 11 of the new one; none in the fullscreen runs. Their cause is not known.
+
+  The pictures are the same: with the parts joined and apart (a temporary switch, the table's room raised so that neither
+  leaves anything out), smooth look, six steps of each flight, 12 of the 18 are equal to the bit and each of the other 6
+  differs in one pixel of 3.7 million, one sample at the edge of a far tree (a corner placed by the processor and one by the
+  GPU round apart). Not measured: a phone, a tablet, the Mac.
 - **The hills' relief** (2026-12-29, `render-modern.md`), on this notebook's integrated chip (Intel Iris Xe, driver
   32.0.101.7085, GL 3.3), Release, a hidden window of 1920 x 1080, 4 samples, the display clock 60 Hz, the graphics'
   defaults, 12:00, the outside view: 24 s among the hills at 950 m, at the end a slope over nearly the whole picture.

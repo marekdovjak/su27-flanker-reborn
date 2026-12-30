@@ -1,6 +1,6 @@
 # A flight in a hidden window twice, once with everything of GL made anew in it (`--press renew@picture`; platform.md
 # "Android": the system may take the window's context): the reports' classic pictures and frames and the state trace
-# are the same byte for byte, the first modern picture but for the rounding at its glyphs' edges. The reports come once the ground is whole again (it is made a part a picture).
+# are the same byte for byte, the first modern picture but for the rounding at its glyphs' edges.
 #   cmake -DPROGRAM=<reborn> -DCHECK=<reborn_capture_check> -DGAME=<folder> -DMISSION=<name in MISSION> -DOUT=<folder> -P RenewFlight.cmake
 cmake_minimum_required(VERSION 3.28)
 

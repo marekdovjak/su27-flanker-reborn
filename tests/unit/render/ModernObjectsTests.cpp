@@ -5,7 +5,8 @@
 // 16-bit transform puts it, within its rounding), farther a mark, past its reach nothing; the colours resolved; the
 // shadow by day; a trail begun at its object as drawn (the smooth motion's pose too), the ring's places ahead left out;
 // the shades of every colour word within classic's ramp, the brightest at its top; a flat part's faces it is drawn
-// over; a part drawn smaller lit by the sun as classic's; the light points at night as glowing lamps.
+// over; a part drawn smaller lit by the sun as classic's; the light points at night as glowing lamps; the farthest left
+// out where the draws are full.
 #include "render/modern/LampGlow.h"
 #include "render/modern/ModelMeshes.h"
 #include "render/modern/ModernCamera.h"
@@ -17,12 +18,17 @@
 #include "render/classic/Shading.h"
 #include "scene/FrameSnapshot.h"
 #include "scene/ObjectModels.h"
+#include "sim/Ground.h"
 #include "sim/SimObject.h"
 #include "sim/Trail.h"
 #include "unit/Test.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
+#include <memory>
+#include <span>
+#include <string_view>
 #if !defined(REBORN_TEST_MINIMAL)
 #include <string> // the first wrong shade's description (doctest's INFO)
 #endif
@@ -1016,6 +1022,349 @@ TEST_CASE("modern objects: a part drawn smaller is lit by the sun as much less, 
     CHECK(closeTo(shades[0] - shades[1], 4.0f, 1.0f));
 }
 
+namespace
+{
+struct GroupLevel
+{
+    uint16_t distance = 0; // 0: none
+    uint8_t flags = 0;
+    uint16_t faces = 0;
+};
+
+// A group: a model with two polygons and one nested model three times as its parts, each at its place.
+// The nested model: two detail polygons, a line, two polygons.
+struct Group
+{
+    std::array<GroupLevel, 3> levels{};
+    std::array<GroupLevel, 3> nested{};
+    bool commanded = false; // each part turned by a command, by nothing
+    uint16_t visibility = 0;
+    bool sides = false;  // the group's faces chosen by a side
+    bool planar = false; // the nested model all in one plane
+    uint8_t second = 2;  // the kind of the group's second face
+};
+
+constexpr uint8_t kDetail = data::kModelLevelDetail;
+constexpr uint8_t kLines = data::kModelLevelLines;
+constexpr uint8_t kLit = data::kModelLevelLit;
+
+void writeGroup(Bytes& b, const Group& group)
+{
+    using Corner = std::array<int16_t, 3>;
+    b.size = 0;
+    const auto vertices = [&b](size_t model, std::span<const Corner> list)
+    {
+        b.set16(model + 0x11, b.here());
+        b.u16(static_cast<uint32_t>(list.size()));
+        for (const Corner& v : list)
+        {
+            b.s16(v[0]);
+            b.s16(v[1]);
+            b.s16(v[2]);
+        }
+    };
+    // A face of so many corners from a vertex on (kinds 0, 2, 4 and 6).
+    const auto face = [&b](uint8_t kind, uint16_t first, uint16_t count, uint16_t colour, bool alongX)
+    {
+        const uint16_t corners = b.here();
+        for (uint16_t c = 0; c < count; ++c)
+        {
+            b.u16(static_cast<uint32_t>(first + c));
+        }
+        const uint16_t at = b.here();
+        b.u8(kind);
+        b.u16(count);
+        b.u16(corners);
+        b.u16(colour);
+        if (kind == 2 || kind == 4)
+        {
+            b.u16(colour);
+            b.s16(alongX ? 0 : -kOne);
+            b.s16(0);
+            b.s16(alongX ? -kOne : 0);
+        }
+        return at;
+    };
+    const auto faces = [&b](size_t model, std::span<const uint16_t> list)
+    {
+        b.set16(model + 0x13, b.here());
+        b.u16(static_cast<uint32_t>(list.size()));
+        for (const uint16_t f : list)
+        {
+            b.u16(f);
+        }
+    };
+    const auto levels = [&b](size_t model, const std::array<GroupLevel, 3>& list)
+    {
+        uint32_t count = 0;
+        for (const GroupLevel& level : list)
+        {
+            count += level.distance != 0 ? 1 : 0;
+        }
+        if (count == 0)
+        {
+            return;
+        }
+        b.set16(model + 0x0F, b.here());
+        b.u16(count);
+        for (uint32_t i = 0; i < count; ++i)
+        {
+            b.u16(list[i].distance);
+            b.u8(list[i].flags);
+            b.u16(list[i].faces);
+            b.u16(8);
+        }
+    };
+
+    const size_t root = head(b, 800);
+    const std::array<Corner, 8> ground = {
+        {{-300, 0, 0}, {300, 0, 0}, {300, 40, 0}, {-300, 40, 0}, {0, 0, -90}, {0, 0, 90}, {0, 40, 90}, {0, 40, -90}}};
+    vertices(root, ground);
+    std::array<uint16_t, 5> rootFaces{};
+    rootFaces[0] = face(2, 0, 4, 0x0F05, true);
+    rootFaces[1] = face(group.second, 4, 4, 0x0F08, false);
+    std::array<size_t, 3> parts{};
+    for (size_t i = 0; i < parts.size(); ++i)
+    {
+        rootFaces[2 + i] = b.here();
+        parts[i] = b.size;
+        b.u8(0x10);
+        b.u16(0); // the nested model, below
+        b.u16(group.visibility);
+        b.s16(200 * static_cast<int32_t>(i) - 250);
+        b.s16(10 * static_cast<int32_t>(i));
+        b.s16(70 * static_cast<int32_t>(i));
+        b.u16(group.commanded ? 1 : 0);
+        if (group.commanded)
+        {
+            b.u16(0x0012); // about the heading
+            b.u16(0);
+        }
+    }
+    faces(root, rootFaces);
+    levels(root, group.levels);
+    if (group.sides)
+    {
+        const uint16_t list = b.here();
+        b.u16(5);
+        for (uint16_t i = 0; i < 5; ++i)
+        {
+            b.u16(i);
+        }
+        b.set16(root + 0x15, b.here());
+        b.u16(1);
+        b.s16(0);
+        b.s16(0);
+        b.s16(-kOne);
+        b.u16(list);
+    }
+    for (const size_t part : parts)
+    {
+        b.set16(part + 1, b.here());
+    }
+    const size_t nested = head(b, 100);
+    const int16_t across = group.planar ? 0 : 50;
+    const std::array<Corner, 10> tree = {{{-50, 0, 0},
+                                          {50, 0, 0},
+                                          {50, 200, 0},
+                                          {-50, 200, 0},
+                                          {0, 0, static_cast<int16_t>(-across)},
+                                          {0, 0, across},
+                                          {static_cast<int16_t>(50 - across), 200, across},
+                                          {static_cast<int16_t>(50 - across), 200, static_cast<int16_t>(-across)},
+                                          {0, -100, 0},
+                                          {0, 0, 0}}};
+    vertices(nested, tree);
+    const std::array<uint16_t, 5> nestedFaces = {face(4, 0, 4, 0x4F03, true), face(4, 4, 4, 0x4F03, group.planar),
+                                                 face(0, 8, 2, 0x0F06, true), face(2, 0, 4, 0x4F07, true),
+                                                 face(2, 4, 4, 0x0F07, group.planar)};
+    faces(nested, nestedFaces);
+    levels(nested, group.nested);
+}
+
+// The meshes' vertices and indices as they are handed over.
+struct KeptMeshes
+{
+    struct Mesh
+    {
+        std::array<modern::MeshVertex, 128> vertices{};
+        std::array<std::array<uint16_t, 256>, modern::kMeshLists> indices{};
+    };
+    std::array<Mesh, 2> meshes{};
+    uint32_t count = 0;
+
+    static uint32_t keep(void* context, const modern::ModelMesh&, std::span<const modern::MeshVertex> vertices,
+                         const std::array<std::span<const uint16_t>, modern::kMeshLists>& indices)
+    {
+        KeptMeshes& kept = *static_cast<KeptMeshes*>(context);
+        Mesh& mesh = kept.meshes[kept.count % kept.meshes.size()];
+        std::copy(vertices.begin(), vertices.end(), mesh.vertices.begin());
+        for (size_t l = 0; l < indices.size(); ++l)
+        {
+            std::copy(indices[l].begin(), indices[l].end(), mesh.indices[l].begin());
+        }
+        return kept.count++;
+    }
+};
+
+// What a picture's draws show, whatever their number and order: its triangles and lines, and the sum of their hashes
+// (each corner's place, normal, plane, colours and layer).
+struct Shown
+{
+    uint32_t triangles = 0;
+    uint32_t lines = 0;
+    uint64_t sum = 0;
+};
+
+Shown shownBy(const modern::ModernObjects& objects, const modern::ModelMeshes& meshes, const KeptMeshes& kept)
+{
+    Shown shown;
+    for (const modern::ModelDraw& d : objects.draws())
+    {
+        const modern::ModelMesh& mesh = meshes.mesh(d.mesh);
+        const modern::MeshLevel& level = meshes.level(mesh, d.level);
+        const KeptMeshes::Mesh& from = kept.meshes[mesh.gpu];
+        const auto primitives = [&](modern::MeshList list, size_t corners, uint32_t& count)
+        {
+            for (size_t i = 0; i < level.ends[list]; i += corners)
+            {
+                uint64_t hash = 0xCBF29CE484222325u + list;
+                const auto mix = [&hash](float value)
+                { hash = (hash ^ static_cast<uint64_t>(static_cast<int64_t>(value * 64.0f))) * 0x100000001B3u; };
+                const auto colour = [&](float entry)
+                {
+                    const modern::ShadeEntry none{};
+                    const modern::ShadeEntry& e =
+                        entry < 0.0f ? none : objects.entries()[d.firstEntry + static_cast<size_t>(entry)];
+                    for (const float value : {entry < 0.0f ? -1.0f : 1.0f, e.kind, e.base, e.scale, e.value})
+                    {
+                        mix(value);
+                    }
+                };
+                for (size_t c = 0; c < corners; ++c)
+                {
+                    // The object's axes are the world's: only the origins differ.
+                    const modern::MeshVertex& v = from.vertices[from.indices[list][i + c]];
+                    const modern::Vec3 plane{v.px, v.py, v.pz};
+                    for (const float value :
+                         {v.x + d.origin.x, v.y + d.origin.y, v.z + d.origin.z, v.nx, v.ny, v.nz, v.px, v.py, v.pz,
+                          v.pd + modern::dot(plane, d.origin), v.pattern, v.layer + d.layers})
+                    {
+                        mix(value);
+                    }
+                    colour(v.front);
+                    colour(v.back);
+                }
+                shown.sum += hash;
+                ++count;
+            }
+        };
+        primitives(modern::kListFaces, 3, shown.triangles);
+        if ((d.levelFlags & kDetail) != 0)
+        {
+            primitives(modern::kListDetail, 3, shown.triangles);
+        }
+        if ((d.levelFlags & kLines) != 0)
+        {
+            primitives(modern::kListLines, 2, shown.lines);
+        }
+    }
+    return shown;
+}
+} // namespace
+
+TEST_CASE("modern objects: a model whose parts only stand is one draw of all of them, the same at every distance")
+{
+    const SharedCase sharedCase;
+    Shared& g = shared();
+    modern::ModernObjects& objects = g.objects;
+    const auto kept = std::make_unique<KeptMeshes>();
+    const auto take = [&](const Group& group) -> const modern::ModelMesh&
+    {
+        writeGroup(g.bytes, group);
+        REQUIRE(g.models.models[kKind].open(g.bytes.bytes()) == data::ModelError::None);
+        kept->count = 0;
+        g.meshes.build(g.models, &KeptMeshes::keep, kept.get());
+        REQUIRE(g.meshes.meshCount() == 2);
+        objects.setModels(&g.models, &g.meshes, &g.tables);
+        objects.setMap(nullptr);
+        objects.setSettings(modern::ObjectSettings{1, 1, 3});
+        return g.meshes.mesh(g.meshes.kindMesh(kKind));
+    };
+    // From 40 m to 1,400 (the level's distance from 30 to 1,050).
+    constexpr size_t kPlaces = 69;
+    const auto shownAt = [&](size_t step, size_t& draws)
+    {
+        place(g.snapshot, (40 + 20 * static_cast<int32_t>(step)) * 32, 0);
+        objects.build(g.snapshot, camera640(g.snapshot));
+        draws = objects.draws().size();
+        return shownBy(objects, g.meshes, *kept);
+    };
+    // Levels as the game's trees have them: the group's far one without the parts, theirs far off unlit detail alone,
+    // near the lines and no detail; a group without levels, its parts seen up to their own.
+    const std::array<Group, 3> groups = {{
+        {{{{900, kLit, 2}, {600, kLit, 4}, {300, kLit | kLines, 5}}},
+         {{{900, kDetail, 2}, {400, kLit, 4}, {200, kLit | kLines, 5}}}},
+        {{{{900, kLit | kDetail, 2}, {700, kLit | kLines, 5}}}, {{{900, kLit | kDetail, 2}, {150, kLit | kLines, 5}}}},
+        {{}, {{{900, kDetail, 2}, {400, kLit, 4}, {200, kLit | kLines, 5}}}},
+    }};
+    for (size_t i = 0; i < groups.size(); ++i)
+    {
+        CAPTURE(i);
+        Group group = groups[i];
+        const modern::ModelMesh& joined = take(group);
+        CHECK(joined.joined);
+        CHECK(joined.partCount == 0);
+        CHECK(joined.radius > 330.0f); // the parts' farthest corner, not the group's own (300)
+        std::array<Shown, kPlaces> whole{};
+        size_t draws = 0;
+        for (size_t p = 0; p < whole.size(); ++p)
+        {
+            whole[p] = shownAt(p, draws);
+            CHECK(draws == 1);
+        }
+        CHECK(whole[0].triangles == 4 + 3 * 4);
+        CHECK(whole[0].lines == 3);
+        // The same group with its parts apart (a command, that turns them by nothing).
+        group.commanded = true;
+        const modern::ModelMesh& apart = take(group);
+        CHECK_FALSE(apart.joined);
+        CHECK(apart.partCount == 3);
+        size_t most = 0;
+        for (size_t p = 0; p < whole.size(); ++p)
+        {
+            CAPTURE(p);
+            const Shown each = shownAt(p, draws);
+            most = draws > most ? draws : most;
+            CHECK(each.triangles == whole[p].triangles);
+            CHECK(each.lines == whole[p].lines);
+            CHECK(each.sum == whole[p].sum);
+        }
+        CHECK(most == 4);
+    }
+
+    // The parts stay apart: one hidden by a slot, chosen by a side, all in one plane (a marking); one seen from farther
+    // than its model, lit at some of its levels only, with less of a list near than far; a group with a line of its
+    // own, with lights.
+    std::array<Group, 8> others{};
+    others.fill(groups[0]);
+    others[0].visibility = 1;
+    others[1].sides = true;
+    others[2].planar = true;
+    others[3].nested[0].distance = 1000;
+    others[4].nested = {{{900, kLit, 5}, {400, 0, 5}}};
+    others[5].nested = {{{900, kLit, 5}, {400, kLit, 4}}};
+    others[6].second = 0;
+    others[7].second = 6;
+    for (size_t i = 0; i < others.size(); ++i)
+    {
+        CAPTURE(i);
+        const modern::ModelMesh& mesh = take(others[i]);
+        CHECK_FALSE(mesh.joined);
+        CHECK(mesh.partCount == 3);
+    }
+}
+
 TEST_CASE("modern objects: the cockpit's subject is not drawn, nor the objects the cells hold")
 {
     const SharedCase sharedCase;
@@ -1035,6 +1384,78 @@ TEST_CASE("modern objects: the cockpit's subject is not drawn, nor the objects t
     g.snapshot.objects[0].flags = 0;
     objects.build(g.snapshot, camera640(g.snapshot));
     CHECK_FALSE(objects.draws().empty());
+}
+
+namespace
+{
+// A map without a file: only the cells the flight changed have objects.
+class NoMap final : public reborn::sim::MapFiles
+{
+public:
+    std::span<const uint8_t> mapFile(std::string_view) override
+    {
+        return {};
+    }
+};
+} // namespace
+
+TEST_CASE("modern objects: more cells' objects than the draws' room: the farthest are left out, whichever way it looks")
+{
+    const SharedCase sharedCase;
+    Shared& g = shared();
+    modern::ModernObjects& objects = g.objects;
+    NoMap map;
+    objects.setModels(&g.models, &g.meshes, &g.tables);
+    objects.setMap(&map);
+    objects.setSettings(modern::ObjectSettings{16, 64, 3}); // every object's nearest level at 8 km too
+
+    // The camera in its cell's middle; ahead of it an object of the list and one of its own cell, 1,000 in the next
+    // cell, 3,000 in the one after.
+    constexpr int32_t kCell = 40;
+    constexpr int32_t kMiddle = (kCell << 17) + 0x10000;
+    constexpr int32_t kNear = 0x4000;
+    constexpr std::array<uint32_t, 3> kCounts{1, 1000, 3000};
+    for (const auto [z, x] : {std::array<int16_t, 2>{1, 0}, {-1, 0}, {0, 1}, {0, -1}})
+    {
+        scene::FrameSnapshot& s = g.snapshot;
+        place(s, 0, 3);
+        s.camera.pose.position = {kMiddle, 0, kMiddle};
+        s.camera.pose.axes.axis[0] = {static_cast<int16_t>(z * kOne), 0, static_cast<int16_t>(-x * kOne)};
+        s.camera.pose.axes.axis[2] = {static_cast<int16_t>(x * kOne), 0, static_cast<int16_t>(z * kOne)};
+        s.objects[0].drawn.position = {kMiddle + x * kNear, 0, kMiddle + z * kNear};
+        const modern::ModernCamera camera = camera640(s);
+        objects.build(s, camera);
+        const size_t each = objects.draws().size(); // the model, its part, their shadows
+        REQUIRE(each == 4);
+
+        for (int32_t away = 0; away < 3; ++away)
+        {
+            scene::DrawnCell& cell = s.cells[s.cellCount++];
+            cell.z = static_cast<uint16_t>(kCell + z * away);
+            cell.x = static_cast<uint16_t>(kCell + x * away);
+            cell.first = static_cast<uint32_t>(s.cellEntryCount);
+            cell.count = kCounts[static_cast<size_t>(away)];
+            for (uint32_t i = 0; i < cell.count; ++i)
+            {
+                scene::DrawnCellEntry& entry = s.cellEntries[s.cellEntryCount++];
+                entry.kind = kKind;
+                entry.z = static_cast<int16_t>(z * (kNear >> 3));
+                entry.x = static_cast<int16_t>(x * (kNear >> 3));
+            }
+        }
+        objects.build(s, camera);
+        std::array<size_t, 3> drawn{};
+        for (const modern::ModelDraw& d : objects.draws())
+        {
+            ++drawn[static_cast<size_t>(d.depth / 131072.0f)];
+        }
+        CHECK(objects.report().listObjects == 1);
+        CHECK(drawn[0] == 2 * each); // the list's and the camera's cell's
+        CHECK(drawn[1] == kCounts[1] * each);
+        CHECK(drawn[2] == modern::ModernObjects::kMaxDraws - drawn[0] - drawn[1]);
+        CHECK(objects.report().leftOut == kCounts[2] * each - drawn[2]);
+    }
+    objects.setMap(nullptr);
 }
 
 namespace

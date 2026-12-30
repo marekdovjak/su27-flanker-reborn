@@ -328,10 +328,6 @@ public:
         return sizeFactor_;
     }
 
-    // A level of detail of a mesh for a distance (the original's: the last of the leading levels whose distance is
-    // above it; none of them: the first, or none when `nested` asks for none then), -1 when none.
-    static int32_t chooseLevel(const ModelMeshes& meshes, const ModelMesh& mesh, float distance, bool nested);
-
 private:
     struct Frame
     {

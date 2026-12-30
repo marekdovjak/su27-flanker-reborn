@@ -207,6 +207,12 @@ TEST_CASE("modern objects: every model of SHPLIB.LBB builds into meshes")
     {
         CHECK_MESSAGE(meshes->errors[e] == 0, "meshes not whole by error ", e, ": ", meshes->errors[e]);
     }
+    // The groups of trees, three of four objects of the map, are one mesh each.
+    for (const uint32_t trees : {12u, 13u, 14u})
+    {
+        CAPTURE(trees);
+        CHECK(meshes->mesh(meshes->kindMesh(trees)).joined);
+    }
 }
 
 TEST_CASE("modern objects: the models built one by one as they are asked for are those built at once")
@@ -703,8 +709,9 @@ private:
                 if (mesh >= 0)
                 {
                     ++result_.cellsChecked;
-                    const int32_t level = modern::ModernObjects::chooseLevel(
-                        *meshes_, meshes_->mesh(mesh), static_cast<float>(theirs.lodDistance), false);
+                    const modern::ModelMesh& model = meshes_->mesh(mesh);
+                    const int32_t chosen = meshes_->chooseLevel(model, static_cast<float>(theirs.lodDistance), false);
+                    const int32_t level = meshes_->level(model, static_cast<size_t>(chosen)).own;
                     if (level == theirs.level)
                     {
                         ++result_.cellsSame;

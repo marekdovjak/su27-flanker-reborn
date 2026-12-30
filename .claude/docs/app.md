@@ -544,7 +544,10 @@ frames (paced as the original, at most 32 a second) from the display's refreshes
    window as classic flat, or its 8-bit frame through the frame presenter, or the picture before kept; a mode changed
    without a frame draws the latest snapshot's at once); modern from the latest snapshot and the loop's time since the
    latest frame was due (`render/modern`, "The modern picture"), the outside view's look shown (eased by the loop's
-   clock since the refresh before) turning the snapshot's outside camera. Then
+   clock since the refresh before) turning the snapshot's outside camera. On a PC and the Mac the flight's first modern
+   picture of the world, and the first after the graphics were made anew, is drawn once its whole ground is made
+   (`setGroundWhole`), the loop's clock standing until it is shown (not in a network game, whose players share the time): made a
+   part a picture, the ground would come in over the first seconds. On a tablet and a phone it comes so. Then
    the swap (vsync, adaptive or none as the settings say; none with the display clock); without the display clock,
    when the swap did not wait, the loop sleeps a millisecond (with a limit it has waited already, "The pictures'
    pace"). With `--frame-times` the refresh's line. The report
@@ -1018,7 +1021,8 @@ the window). The GL layer's own tests in a hidden window: `gl`, `gl-es2`, `gl-no
   mode of F12's cycle (modern, classic flat, classic smooth), a refresh of 1/144 s per line, nothing missed), `app-window-smooth-<way>` (`off`, `interpolate`, `predict`:
   `app-window-keys`' flight at 144 Hz with `--smooth <way>` and F12 pressed twice: the same trace as headless; its
   `--frame-times` read back with `--smooth <way>`: every modern refresh by that way, its `behind_us` at least 0 and
-  below a second; the summary prints the delay on average and at most and prediction's largest correction).
+  below a second, and with `--whole-ground`: the ground's building took longer before the first picture than in all the later
+  ones; the summary prints the delay on average and at most and prediction's largest correction).
 - The classic pictures filling the height: `app-window-classic-<size>` (1920x1080, 2560x1440; `app-window-capture`'s
   flight in a window of that size: the capture stays the picture's own 640 x 480, every pixel) and
   `app-window-classic-smooth-<size>` (F1, F2, then the map with two clicks of the mouse: the trace as headless);

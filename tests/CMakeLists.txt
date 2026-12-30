@@ -1208,12 +1208,13 @@ if(REBORN_BUILD_APP)
           -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/WindowFlight.cmake)
       # Each smooth way given on the command line (--smooth): the same flight at 144 Hz in the modern picture with
       # F2 and F1 on the way and F12 twice, the same trace as headless; its --frame-times read back (every modern
-      # refresh drawn by the way, the drawn state's delay measured, the corrections summed up).
+      # refresh drawn by the way, the drawn state's delay measured, the corrections summed up; the first picture with its
+      # whole ground).
       foreach(way IN ITEMS off interpolate predict)
         add_test(NAME app-window-smooth-${way}
           COMMAND ${window_test} -DMODE=keys -DMISSION=T_FREEF.MIS -DNAME=app-window-smooth-${way} -DFRAMES=400
             "-DARGS=--seed 1234 --steps 1200 --keys ctrl@0+5,a@0,a@1,a@2,a@3,a@4,H@8,Left@300+10,F2@400,Right@700+10,F1@800,Right@1100+10 --press f12@20,f12@40 --display-clock 144 --smooth ${way}"
-            "-DTIMES=--switches 2 --clock 144 --start modern --smooth ${way}"
+            "-DTIMES=--switches 2 --clock 144 --start modern --smooth ${way} --whole-ground"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/WindowFlight.cmake)
         set_tests_properties(app-window-smooth-${way} PROPERTIES
           SKIP_REGULAR_EXPRESSION "Window flight skipped:" TIMEOUT 200 RUN_SERIAL TRUE)
