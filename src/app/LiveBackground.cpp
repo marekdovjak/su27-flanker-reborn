@@ -79,6 +79,7 @@ struct LiveBackground::Scene
     std::unique_ptr<sim::FlightRun> run;
     std::string error;
     bool first = true;
+    int32_t objectDetail = data::kGameObjectDetail; // the settings': what the scene's simulation and picture keep
 
     void open(int64_t msOfDay)
     {
@@ -96,6 +97,7 @@ struct LiveBackground::Scene
         setup.keys = sim::startViewKeys("outside");
         setup.joystickUse = sim::JoystickUse::Off;
         setup.mirrors = sim::MirrorsUse::Off;
+        setup.objectDetail = objectDetail;
         pictures = std::make_unique<FlightPictures>("", "", std::string(scene::kMenuSceneMission), files, host);
         setup.pictures = pictures.get();
         run = std::make_unique<sim::FlightRun>(files, setup, host);
@@ -180,6 +182,7 @@ void LiveBackground::load(const Options& options, std::optional<int> minute)
     p.startedUs = platform::microseconds();
     p.loading = std::make_unique<Scene>(options.gameFolder);
     p.loading->path = pathIn(pathIn(options.gameFolder, "MISSION"), std::string(scene::kMenuSceneMission));
+    p.loading->objectDetail = p.settings.objectDetail;
     p.loaded = false;
     const int64_t ms = minute ? *minute * int64_t{60000} : deviceMsOfDay();
     p.thread = std::thread(

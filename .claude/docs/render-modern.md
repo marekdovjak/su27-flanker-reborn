@@ -484,7 +484,8 @@ here is how they are drawn and the multipliers.
   `SHIP1_LIVE-ship`'s ship views, whose cells at the reach's edge a world-axes measure left out) times the multiplier
   (capped, `kMaxCellReach`), each within its kind's draw distance and 1 more (the original's eye in the cell's frame
   rounds by a unit or two of 8: an object of `GATTACK4`'s step 480 at its draw distance came out 1 farther here),
-  kept by the objects' detail (`object-detail`: 3 by default, all of them; `game`, the game's `su27.ini`, as classic's); each outside the view's
+  kept by the flight's object detail, the simulation's own (`sim.md` "A flight's object detail"; `ObjectSettings::cellDetail`,
+  which the application sets to it), so a cell the flight changed, drawn as the simulation has it, holds what its neighbours do; each outside the view's
   frustum (its sphere, widened by half) left out, but an
   object of the list that the original's own test keeps (`inOriginalView`: in the camera's space scaled so that the
   wider half tangent is 1, in front by its kind's radius and within three radii past the depth across and up; wider
@@ -613,7 +614,7 @@ here is how they are drawn and the multipliers.
   rounded to the integers), the scene's slots and the time of day at its moment; the cells' objects do not move; a
   trail's places are its step's, its beginning its object's drawn pose.
 - **Settings** (`app.md` "The settings"): `object-distance` multiplies the reach, `detail` the size factor,
-  `object-detail` keeps the cells' objects (0 to 3 or `game`). `ObjectsReport` counts what a picture drew. What they
+  `object-detail` is the flight's object detail (`sim.md`). `ObjectsReport` counts what a picture drew. What they
   cost a tablet's graphics card, and what a weaker device begins with: `performance.md`, `menu.md` "The
   settings". They can be set between any two pictures (`setModernSettings`); nothing is made anew for them.
 

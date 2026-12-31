@@ -63,6 +63,11 @@ StartPlan planStart(const StartFacts& facts);
 // time, as the original takes it for a mission flown: what a mission leaves to chance comes out anew at each flight.
 uint32_t menuFlightSeed(bool given, uint32_t seed, bool scripted, uint32_t now);
 
+// The object detail of a flight from the menu or the editor (the map's objects the simulation and the pictures keep):
+// the one --object-detail gave; else, with a menu's script, the game's own (su27.ini's, as every comparison with the
+// original flies); else the settings' `object-detail`, which is all of them unless the player says otherwise.
+int32_t menuFlightObjectDetail(bool given, int32_t detail, bool scripted, int32_t setting);
+
 enum class FlightKind
 {
     None, // neither: not a file to fly

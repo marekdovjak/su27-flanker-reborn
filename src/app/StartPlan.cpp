@@ -28,6 +28,11 @@ uint32_t menuFlightSeed(bool given, uint32_t seed, bool scripted, uint32_t now)
     return given || scripted ? seed : now;
 }
 
+int32_t menuFlightObjectDetail(bool given, int32_t detail, bool scripted, int32_t setting)
+{
+    return given ? detail : scripted ? -1 : setting;
+}
+
 StartPlan planStart(const StartFacts& facts)
 {
     StartPlan plan;

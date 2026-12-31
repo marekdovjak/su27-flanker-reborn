@@ -1143,8 +1143,9 @@ constexpr std::array<SettingLine, 46> kSettingLines = {{
                         "64.\n"},
     {"object-distance", ""},
     {"detail", ""},
-    {"object-detail", "\n# The map cells' objects the modern picture draws by their detail level: 0 (fewest) to 3 "
-                      "(all), or game (the\n# game's su27.ini, as the original).\n"},
+    {"object-detail", "\n# The map's objects (houses, trees) a flight from the menu keeps by their detail level, in "
+                      "the simulation and\n# every picture alike: 0 (fewest) to 3 (all), or game (the game's "
+                      "su27.ini, as the original).\n"},
     {"smooth", "\n# Smooth motion between the simulation's steps in the modern picture: off, interpolate or "
                "predict.\n"},
     {"look", "\n# The modern picture's look: smooth (the original's OpenGL driver's: gradients, shading) or flat "

@@ -714,9 +714,9 @@ void FlightPictures::firstPicture(sim::World& world)
             }
         }
     }
-    // The cells' objects kept: the settings' object detail (su27.ini in the game folder), else FSIM.LBB's.
-    const data::Settings settings = data::readSettings(files_.file(data::kSettingsName));
-    objectDetail_ = settings.read ? settings.objectDetail : tables->objectDetail;
+    // The cells' objects kept: the flight's object detail, the simulation's own (the game's su27.ini unless the
+    // flight was given another).
+    objectDetail_ = world.objectDetail;
     draw_->setLog(&FlightPictures::log, this);
 }
 

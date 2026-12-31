@@ -423,4 +423,33 @@ MissionRecordCursor Mission::records() const
     return cursor;
 }
 
+bool readObjectDetail(std::string_view text, int32_t& detail)
+{
+    if (text == "game")
+    {
+        detail = kGameObjectDetail;
+        return true;
+    }
+    if (text.size() != 1 || text[0] < '0' || text[0] > '3')
+    {
+        return false;
+    }
+    detail = text[0] - '0';
+    return true;
+}
+
+int32_t recordedObjectDetail(const Mission& mission)
+{
+    MissionRecordCursor cursor = mission.records();
+    MissionRecord record;
+    while (cursor.next(record))
+    {
+        if (record.type == kObjectDetailRecord && record.body.size() == 1 && record.body[0] <= 3)
+        {
+            return record.body[0];
+        }
+    }
+    return kGameObjectDetail;
+}
+
 } // namespace reborn::data

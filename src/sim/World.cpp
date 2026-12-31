@@ -411,6 +411,8 @@ void World::createCloudLayer(uint32_t seed)
 
 void World::takeStores(const LoadOptions& options)
 {
+    ownObjectDetail = options.objectDetail >= 0 ? options.objectDetail & 3 : data::kGameObjectDetail;
+    objectDetail = ownObjectDetail >= 0 ? ownObjectDetail : game.objectDetail;
     if (options.network != nullptr && options.network->on())
     {
         // The others see the player's aircraft by the callsign.
@@ -431,7 +433,7 @@ void World::takeStores(const LoadOptions& options)
     groundStore = options.groundStore;
     if (groundStore != nullptr)
     {
-        groundStore->reset(options.mapFiles, &game.kinds, game.objectDetail);
+        groundStore->reset(options.mapFiles, &game.kinds, objectDetail);
     }
     aiStore = options.aiStore;
     if (aiStore != nullptr)

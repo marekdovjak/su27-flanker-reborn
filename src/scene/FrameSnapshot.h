@@ -241,9 +241,10 @@ struct FrameSnapshot
     uint32_t playerShownClock = 0;
 
     // The map's cells the flight changed, their objects and the units' state words; what does not fit is counted in
-    // `cellsLeftOut` (a cell left out is drawn as the map has it).
+    // `cellsLeftOut` (a cell left out is drawn as the map has it, so without the mission's units there: the flight's
+    // log names it once). The entries' room is for the largest missions known with every map object kept (10,451).
     static constexpr size_t kMaxCells = 512;
-    static constexpr size_t kMaxCellEntries = 4096;
+    static constexpr size_t kMaxCellEntries = 16384;
     static constexpr size_t kMaxUnitWords = 8192;
     std::array<DrawnCell, kMaxCells> cells;
     size_t cellCount = 0;

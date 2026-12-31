@@ -533,6 +533,72 @@ TEST_CASE("track writer: the corrections' record, only with one on, another flig
     CHECK(recordsOf({2}) == 1);
 }
 
+TEST_CASE("track writer: the object detail's record, only for a flight with its own, another flight's left out")
+{
+    olderMission();
+    Mission mission;
+    REQUIRE(mission.open(source.bytes(), MissionStart::Fly) == MissionError::None);
+    CHECK(recordedObjectDetail(mission) == kGameObjectDetail);
+    const std::array<uint8_t, 11> callsign{'A', 'L', 'P', 'H', 'A'};
+    static std::array<uint8_t, 4096> kept;
+    const auto written = [&](const Mission& from, int32_t detail)
+    {
+        out.clear();
+        REQUIRE(writeTrackHead(out, from, from.head(), callsign, {}, detail));
+        out.u8(0);
+        out.u8(kTrackWritten | 1);
+        out.u8(0x23);
+    };
+    // The game's own: the track is the original's to the byte.
+    written(mission, kGameObjectDetail);
+    const size_t plain = out.size();
+    written(mission, 3);
+    CHECK(out.size() == plain + 5);
+    Mission track;
+    REQUIRE(track.open(out.bytes(), MissionStart::Play) == MissionError::None);
+    CHECK(track.recordCount() == mission.recordCount() + 2);
+    CHECK(recordedObjectDetail(track) == 3);
+    written(mission, 0);
+    REQUIRE(track.open(out.bytes(), MissionStart::Play) == MissionError::None);
+    CHECK(recordedObjectDetail(track) == 0);
+
+    // That track flown as a mission again: this flight's detail alone.
+    REQUIRE(out.size() <= kept.size());
+    const size_t length = out.size();
+    for (size_t i = 0; i < length; ++i)
+    {
+        kept[i] = out.at(i);
+    }
+    Mission again;
+    REQUIRE(again.open(std::span<const uint8_t>(kept.data(), length), MissionStart::Play) == MissionError::None);
+    written(again, 2);
+    Mission one;
+    REQUIRE(one.open(out.bytes(), MissionStart::Play) == MissionError::None);
+    CHECK(recordedObjectDetail(one) == 2);
+    MissionRecordCursor cursor = one.records();
+    MissionRecord r;
+    uint32_t count = 0;
+    while (cursor.next(r))
+    {
+        count += r.type == kObjectDetailRecord ? 1 : 0;
+    }
+    CHECK(count == 1);
+    written(again, kGameObjectDetail);
+    REQUIRE(one.open(out.bytes(), MissionStart::Play) == MissionError::None);
+    CHECK(recordedObjectDetail(one) == kGameObjectDetail);
+
+    // What an option names.
+    int32_t detail = 7;
+    CHECK(readObjectDetail("game", detail));
+    CHECK(detail == kGameObjectDetail);
+    CHECK(readObjectDetail("2", detail));
+    CHECK(detail == 2);
+    for (const char* wrong : {"", "4", "-1", "22", "all"})
+    {
+        CHECK_FALSE(readObjectDetail(wrong, detail));
+    }
+}
+
 TEST_CASE("corrections: their names, all and none")
 {
     Corrections read{0x4};

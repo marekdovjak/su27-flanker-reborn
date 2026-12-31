@@ -152,6 +152,19 @@ TEST_CASE("start: a mission flown from the menu has the time as its seed, a scri
     CHECK(menuFlightSeed(false, 0, true, 1234567) == 0);
 }
 
+TEST_CASE("start: a flight from the menu keeps the settings' object detail, a script's or one given its own")
+{
+    // A person in the menu: the settings' (3: every house and tree, in the simulation too); "game" there is -1.
+    CHECK(menuFlightObjectDetail(false, -1, false, 3) == 3);
+    CHECK(menuFlightObjectDetail(false, -1, false, 1) == 1);
+    CHECK(menuFlightObjectDetail(false, -1, false, -1) == -1);
+    // --object-detail is the player's own word.
+    CHECK(menuFlightObjectDetail(true, 0, false, 3) == 0);
+    CHECK(menuFlightObjectDetail(true, -1, false, 3) == -1);
+    // A menu's script flies with the game's own su27.ini, as the original and every comparison with it.
+    CHECK(menuFlightObjectDetail(false, -1, true, 3) == -1);
+}
+
 TEST_CASE("start: a file flown or played by its extension")
 {
     CHECK(flightKindOf("C:\\Hra\\MISSION\\AIR1.TRK") == FlightKind::Track);

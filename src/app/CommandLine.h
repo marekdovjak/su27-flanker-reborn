@@ -2,6 +2,7 @@
 #pragma once
 
 #include "data/Corrections.h"
+#include "data/Mission.h"
 #include "sim/Rates.h"
 
 #include <cstdint>
@@ -40,6 +41,10 @@ struct Options
     int64_t steps = -1;    // --steps <n>: at most n steps; -1: a track's own
     uint32_t seed = 0;     // --seed <n>: a mission's stamp (the original takes the system's time)
     bool seedGiven = false; // --seed was there: the menu's flights fly with it too (StartPlan.h, menuFlightSeed)
+    // --object-detail 0..3|game: the map's objects the flight keeps, the simulation and every picture alike; not
+    // given: the game's su27.ini, as the original, but for a flight from the menu (menuFlightObjectDetail).
+    int32_t objectDetail = data::kGameObjectDetail;
+    bool objectDetailGiven = false;
     int32_t split = -1;    // --split <n>: FM15's 1/128 s part of every step, 0..7; -1: 0
     // --rates <player>+<world>: the player's flight model's and the world's steps a second, 128+16 (the original's,
     // the default), 128+128 or 256+256: a deliberate deviation for measurements (sim.md "The rates")

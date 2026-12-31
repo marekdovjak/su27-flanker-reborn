@@ -1005,6 +1005,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
         }
     };
     bool joystickMoved = false; // by a hand, since the last frame
+    bool cellsLeftOutTold = false; // the snapshot's room for the changed cells was passed: logged once
     sim::WindowKeys windowKeys;
     NumpadByAlt numpad;          // the numpad's keys by the others (app.md "Without a numpad")
     sim::WindowKeys pastAltKeys; // what it gives past the window's rule of the Alts: never told of one
@@ -1953,6 +1954,13 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
             ++frames;
             latestFrameUs = refreshUs;
             sound.frame(world);
+            if (pictures.snapshot().cellsLeftOut != 0 && !cellsLeftOutTold)
+            {
+                cellsLeftOutTold = true;
+                platform::log(("The picture has no room for " + std::to_string(pictures.snapshot().cellsLeftOut) +
+                               " of the map's squares the mission changed: its units there are not drawn")
+                                  .c_str());
+            }
             look.limitTo(pictures.outsideLook());
             if (modernMade)
             {

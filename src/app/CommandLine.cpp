@@ -348,6 +348,20 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
                 return false;
             }
         }
+        else if (argument == "--object-detail")
+        {
+            std::string_view which;
+            if (!value(which))
+            {
+                return false;
+            }
+            if (!data::readObjectDetail(which, options.objectDetail))
+            {
+                error = "--object-detail takes 0 to 3 or game: " + std::string(which);
+                return false;
+            }
+            options.objectDetailGiven = true;
+        }
         else if (argument == "--corrections")
         {
             std::string_view which;
@@ -951,6 +965,9 @@ const char* usage()
            "  --rates <p>+<w>   the player's and the world's steps a second: 128+16 (the original's, default),\n"
            "                    128+128 or 256+256; a deviation for measurements: the per-step quantities are\n"
            "                    not scaled yet, so the flight is not the original's (sim.md \"The rates\")\n"
+           "  --object-detail <n>  the map's objects (houses, trees) the flight keeps, in the simulation and every\n"
+           "                    picture alike: 0 to 3, or game (su27.ini's, as the original). Not given: game, but\n"
+           "                    for a flight from the menu, which takes the settings' object-detail\n"
            "  --corrections <which>  the original's bugs fixed in a mission flown: none, all, or\n"
            "                    names with commas between them; a track recorded keeps them\n"
            "  --controls-from <trace>  the scripted controls of that trace into this one's head\n"

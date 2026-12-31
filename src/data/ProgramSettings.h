@@ -187,8 +187,8 @@ struct ProgramSettings
     uint32_t groundDistance = 64; // the ground's reach, times the original's
     uint32_t objectDistance = 8;  // the objects' draw distance, times the kind's
     uint32_t detail = 8;          // the models' level of detail by their size on the screen, times
-    // The cells' objects the modern picture keeps by their detail level: 0 to 3 (3 all of them), or kObjectDetailGame
-    // (the game's su27.ini, as the original and classic flat).
+    // The cells' objects a flight from the menu keeps by their detail level, the simulation and every picture alike:
+    // 0 to 3 (3 all of them), or kObjectDetailGame (the game's su27.ini, as the original).
     static constexpr int32_t kObjectDetailGame = -1;
     int32_t objectDetail = 3;
     SmoothSetting smooth = SmoothSetting::Predict;

@@ -130,6 +130,7 @@ bool readFlightFiles(const Options& options, FlightFiles& files, sim::FlightSetu
     setup.irregularPictures = options.irregularPictures;
     setup.steps = options.steps;
     setup.seed = options.seed;
+    setup.objectDetail = options.objectDetail;
     setup.split = options.split;
     setup.rates = options.rates;
     setup.corrections = options.corrections.value_or(data::Corrections{});

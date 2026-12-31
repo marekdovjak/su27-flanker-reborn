@@ -367,7 +367,7 @@ and the version `0x10A` (32 bits), a block of `0x3A` bytes, the network settings
 colours (a byte each, the low 4 bits). The simulation's start reads it once; the block counts only when the head and
 the version are right and the network settings were read whole. Of the block the picture and the simulation's map
 cells (`sim.md` "Ground objects and units") take the **object detail** (`+0x35`, its low 2 bits): the cells' objects
-kept (`map.md` "The cells' objects"); without the block it stays what
+kept (`map.md` "The cells' objects"), unless the flight was given another (`sim.md` "A flight's object detail"); without the block it stays what
 `FSIM.LBB` holds (`0x4659C8`, 3 in SCE 1.5). The controls take the **option to fly with the joystick** (`+0x34`, not
 0: on; **read** 2026-12-23; without the block off, as `FSIM.LBB`'s start value: `sim.md` "The joystick"), the picture
 the **option for the rear-view mirrors** (`+0x39`, not 0: on; **verified** 2026-12-24 by the recordings with it on:

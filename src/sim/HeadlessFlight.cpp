@@ -1186,6 +1186,11 @@ bool FlightRun::open()
     }
     load.seed = setup.seed;
     load.corrections = setup.corrections;
+    // A track is played as it was flown: with its own object detail when it names one.
+    const int32_t recorded = setup.joined == nullptr && load.start == data::MissionStart::Play
+                                 ? data::recordedObjectDetail(*p.mission)
+                                 : data::kGameObjectDetail;
+    load.objectDetail = recorded >= 0 ? recorded : setup.objectDetail;
     // With --clock-from the split is the clock's, unless one is forced too (a live reference recorded with the split
     // forced: its pictures' moments from its trace, its split the harness's).
     load.split = setup.split >= 0       ? static_cast<int8_t>(setup.split)
@@ -1242,8 +1247,10 @@ bool FlightRun::open()
         if (!marked ||
             !(setup.joined != nullptr
                   ? data::writeJoinedTrackHead(*setup.track, world.head, setup.joined->title, p.game->callsign,
-                                               setup.joined->weather, setup.joined->group, world.corrections)
-                  : data::writeTrackHead(*setup.track, *p.mission, world.head, p.game->callsign, world.corrections)))
+                                               setup.joined->weather, setup.joined->group, world.corrections,
+                                               world.ownObjectDetail)
+                  : data::writeTrackHead(*setup.track, *p.mission, world.head, p.game->callsign, world.corrections,
+                                         world.ownObjectDetail)))
         {
             host.log("The track cannot be written");
             p.failed();
@@ -1912,6 +1919,18 @@ FlightArgumentsError parseFlightArguments(std::span<const std::string_view> word
             }
             continue;
         }
+        if (word == "--object-detail")
+        {
+            if (i + 1 >= words.size())
+            {
+                return {"a value is missing after ", word};
+            }
+            if (!data::readObjectDetail(words[++i], arguments.objectDetail))
+            {
+                return {"--object-detail takes 0 to 3 or game: ", words[i]};
+            }
+            continue;
+        }
         if (word == "--corrections")
         {
             if (i + 1 >= words.size())
@@ -2163,6 +2182,8 @@ std::string_view flightArgumentsUsage()
            "                    128+128 or 256+256; for measurements: the per-step quantities are not scaled\n"
            "  --corrections <which>  the original's bugs fixed in a mission flown: none (default), all, or\n"
            "                    names with commas between them; a track recorded keeps them\n"
+           "  --object-detail <n>  the map's objects the flight keeps, by their detail: 0 to 3, or game (su27.ini's,\n"
+           "                    as the original; default); a track recorded with a number keeps it\n"
            "  --headless        taken and ignored, as reborn's command line has it\n";
 }
 

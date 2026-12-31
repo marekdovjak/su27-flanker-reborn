@@ -276,6 +276,13 @@ enum class MissionRecordType : int16_t
 // played. Not among MissionRecordType's, which the original reads.
 inline constexpr int16_t kCorrectionsRecord = 0x4352;
 
+// This program's own record in a track of a flight flown with an object detail of its own, not the game's su27.ini
+// (data.md "The settings": the map's objects the simulation keeps): one byte, 0 to 3. Walked past as the
+// corrections' record is. A track without it is played with the game's own detail, as the original plays it.
+inline constexpr int16_t kObjectDetailRecord = 0x4F44;
+// "The game's own" where a flight's object detail is named.
+inline constexpr int32_t kGameObjectDetail = -1;
+
 // How the records ended.
 enum class MissionRecordsEnd : uint8_t
 {
@@ -477,5 +484,11 @@ private:
     size_t stepsOffset_ = 0;
     size_t badOffset_ = 0;
 };
+
+// The object detail a track's flight was flown with, from its own record (kObjectDetailRecord); kGameObjectDetail
+// without one.
+int32_t recordedObjectDetail(const Mission& mission);
+// A flight's object detail as an option names it: 0 to 3, or "game" (kGameObjectDetail). False for anything else.
+bool readObjectDetail(std::string_view text, int32_t& detail);
 
 } // namespace reborn::data

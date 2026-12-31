@@ -108,6 +108,7 @@ error 6).
 | `0x16` | 20 | a crater: the kind, x, y, z, the heading, the clock |
 | `0x1E` | 11 | the callsign of the player who recorded the track (written into a track recorded from a mission flown) |
 | `0x4352` | 4 | this program's own, not the original's, which walks past it: the corrections of a track's flight, 32 bits (`corrections.md`; `kCorrectionsRecord`) |
+| `0x4F44` | 1 | this program's own too: the object detail a track's flight was flown with, 0 to 3, when that was not the game's own `su27.ini` (`kObjectDetailRecord`, written after the corrections'; `sim.md` "A flight's object detail"). A track without it is played with the game's own, as the original plays one |
 
 A flight group's record (20 bytes): flags (`0x40` by chance), a number (set while it spawns), the side, the type (below
 14 an aircraft type, up to `0x27` a Su-27's flight model with the kind `type + 0x141`), the aircraft minus 1, the task

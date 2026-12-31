@@ -116,8 +116,7 @@ void setModernSettings(render::modern::ModernRenderer& modern, const FlightPictu
     render::modern::ObjectSettings objects;
     objects.distance = settings.objectDistance;
     objects.detail = settings.detail;
-    objects.cellDetail = settings.objectDetail == data::ProgramSettings::kObjectDetailGame ? pictures.objectDetail()
-                                                                                           : settings.objectDetail;
+    objects.cellDetail = pictures.objectDetail();
     modern.setObjectSettings(objects);
 }
 

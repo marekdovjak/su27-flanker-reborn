@@ -1208,7 +1208,7 @@ the renderers find the cut of the step before again (`render-classic.md` "The tr
 
 The flight's cells (`sim.md` "Ground objects and units"): the cells whose object lists the flight changed (the mission's ground
 objects added, a hit, a crater; `CellList::changed`) are copied with their objects in their order (`DrawnCell`,
-`DrawnCellEntry`: the place in the cell, the kind, the heading; at most 512 cells and 4,096 objects, more counted in
+`DrawnCellEntry`: the place in the cell, the kind, the heading; at most 512 cells and 16,384 objects (the largest missions known need 10,451 with every map object kept; a window's flight logs once when more are), more counted in
 `cellsLeftOut`), a ground unit's with its state words (`unitWords`, at most 8,192 words, "The model's state words").
 The renderers draw a changed cell's objects from the snapshot instead of the map's file (`changedCell`), all of them
 as the original's cells do (the map's own cells keep the original's object detail's choice).

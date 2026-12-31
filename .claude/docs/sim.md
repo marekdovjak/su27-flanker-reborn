@@ -139,8 +139,8 @@ data"), the libraries `MAP.LBB`, `MAP0.LBB`, `FS.LBB` and `SHPLIB.LBB` (a missin
 must open), the object kinds of `shplib.bin`, each model found as the original's loader finds it with `SHPLIB.LBB`
 in the map's slot and `FS.LBB` in the second (`data.md` "The object kinds"), the ground unit types and their radars,
 mounts and fire channels (`data.md` "The ground unit types"), the weapons' and the avionics' tables (`data.md` "The
-weapons' and the avionics' tables"), the object detail that keeps the map cells' objects
-(`su27.ini`'s, else `FSIM.LBB`'s default: `data.md`); the picture's part of the frame: the
+weapons' and the avionics' tables"), the game's object detail that keeps the map cells' objects
+(`su27.ini`'s, else `FSIM.LBB`'s default: `data.md`; a flight may have another, "A flight's object detail"); the picture's part of the frame: the
 game's palette, the time of day's tables and its 19 keys (found the same way), the views' tables (`data.md`). The caller gives the files' bytes
 (`GameFiles`) and keeps them while the data are used.
 
@@ -293,6 +293,26 @@ put between (`--irregular-pictures`): the same trace.
 The simulation also keeps what the radar screen shows of its contacts (`RadarScreenContacts`, `scene.md` "The radar
 screen"): the radar's search step takes them again, as the original's does, and so does a picture that draws them whose
 clock has run out. No step reads them, so the trace leaves them out.
+
+## A flight's object detail
+
+Which of the map's objects (houses, trees, bridges; 83,459 of them in SCE 1.5) a flight has is one number, 0 to 3
+(`World::objectDetail`, `data.md` "The settings", `map.md` "The cells' objects"): the simulation's cells keep them by
+it, so what can be hit, destroyed and flown into, and every picture draws them by it (the classic ones and the modern
+one take it from the world), so nothing is drawn that the simulation has not and nothing stands unseen.
+
+- **The game's own** (`su27.ini`'s, `LoadOptions::objectDetail` = `data::kGameObjectDetail`): the original's setup.
+  Every comparison with the original flies so: the reference flights, a flight without a window, one named on the
+  command line, a menu's script. The original's recordings were made with their machine's.
+- **A number** (`--object-detail 0..3`; a flight from the menu or the editor by a person: the setting `object-detail`,
+  3 unless the player says otherwise, `app.md`): the player has every object the picture shows in the simulation too.
+  Decided 2026-12-31 (`decisions.md`).
+- **A recording** of a flight with a number keeps it in a record of its own (`mission.md`, `0x4F44`) and is played
+  with it on any machine; one without the record (the original's, a flight with the game's own) is played with the
+  playing machine's `su27.ini`, as the original plays it: there two machines may play it differently (the original's
+  weakness, kept).
+- A network game: each computer has its own; two with different ones disagree about what a released object hits on
+  the ground, as two of the original do.
 
 ## What the simulation reads from the picture
 

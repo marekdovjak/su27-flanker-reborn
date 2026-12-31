@@ -256,6 +256,13 @@ private:
                                          static_cast<uint32_t>(std::time(nullptr)));
             log("The mission's seed: " + std::to_string(flight.seed) + " (--seed flies it so again)");
         }
+        if (flight.play.empty())
+        {
+            // A flight flown (one joined too): the settings' object detail for the simulation and the pictures alike.
+            flight.objectDetail =
+                menuFlightObjectDetail(options_.objectDetailGiven, options_.objectDetail, !options_.menuScript.empty(),
+                                       loadSettings(options_).objectDetail);
+        }
         // Nothing of the menu's scene is there while a flight runs, and no game is looked for.
         endFilm();
         live_.stop();

@@ -68,6 +68,10 @@ struct LoadOptions
     uint32_t seed = 0; // a mission flown: the stamp the original takes from the system's time
     // A mission flown: the original's bugs fixed (corrections.md). A track played has its own.
     data::Corrections corrections{};
+    // The map's objects the simulation keeps, by their detail level: 0 to 3, or data::kGameObjectDetail for the
+    // game's own (su27.ini, as the original; what every comparison with it flies with). The caller gives a track
+    // played its own (data::recordedObjectDetail).
+    int32_t objectDetail = data::kGameObjectDetail;
     // FM15: the flight-model sub-steps every step runs after its objects, 0 .. the sub-steps - 1 (`forced N`, as the
     // references are recorded); kSplitFromClock: the part of the time past the step, as the clock gives it.
     int8_t split = 0;
@@ -254,6 +258,11 @@ public:
     const SimRates rates;
     // The original's bugs fixed in this flight (corrections.md), set by the load: none in the faithful game.
     data::Corrections corrections{};
+    // The map's objects the flight keeps, 0 to 3, set by the load: the simulation's cells and every picture go by it.
+    // `ownObjectDetail`: the same when the load named it, data::kGameObjectDetail when it is the game's own: what a
+    // recording of the flight keeps (data::kObjectDetailRecord).
+    int32_t objectDetail = 3;
+    int32_t ownObjectDetail = data::kGameObjectDetail;
 
     // The flight.
     data::MissionVersion version = data::MissionVersion::FM15;

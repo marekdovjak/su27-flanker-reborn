@@ -84,6 +84,9 @@ struct FlightSetup
     std::string_view controlsPath;     // --controls-from's file, for messages
     std::span<const uint8_t> controls; // its bytes; empty: no scripted controls
     std::string_view keys;             // --keys: a key script (Name@step[+held],...); empty: none
+    // The map's objects the flight keeps (--object-detail): 0 to 3, or data::kGameObjectDetail for the game's own
+    // su27.ini, as the original. A track played with a record of its own has that one.
+    int32_t objectDetail = data::kGameObjectDetail;
     // The joystick (sim.md "The joystick"). A trace of --controls-from whose controls a joystick read brings its own
     // (its head's device and calibration, its `joy.*` controls). Else --joystick's script of the readings: a joystick
     // that answers, with every axis it names, read whatever su27.ini says. Else the device the window reads
@@ -231,6 +234,7 @@ struct FlightArguments
     std::string_view joystickCalibration;  // --joystick-calibration <file>
     std::string_view viewKeys;             // --view <view>: its key at step 0 (startViewKeys), empty: none
     MirrorsUse mirrors = MirrorsUse::Game; // --mirrors off|game|on
+    int32_t objectDetail = data::kGameObjectDetail; // --object-detail 0..3|game
     int64_t irregularPictures = -1;
     int64_t steps = -1;
     uint32_t seed = 0;
