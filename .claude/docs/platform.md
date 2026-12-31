@@ -394,8 +394,11 @@ Measured in the menu with its live background: a whole processor while it is see
 current again with everything in it. Should the system have taken the context too, SDL makes a new one, empty:
 `Window::contextRenewed()` tells it once, and the program gives back all it had made by GL, then makes it again from
 what it holds (`WindowFlight.cpp`, `MenuWindow.cpp`; the old names are nobody's in the new context as long as nothing
-new is made between). Checked on Windows (`app-window-renew`, `app-window-menu`) by `--press renew@picture` and the menu script's `renew`; a new context itself
-only Android gives. A program ended while it is behind another gets its `Quit` as any.
+new is made between). A flight begun from the menu tells the menu of it when it ends (`FlightNews::renewed`): the menu's
+painter, the one thing of GL it keeps over a flight, is made again then, since the flight has used up the one telling.
+Checked on Windows (`app-window-renew`, `app-window-menu`) by `--press renew@picture` and the menu script's `renew`,
+which destroy the context and make a new, empty one (`Window::remakeContext`), as Android's system does: a thing not made
+again is drawn wrong or ends the program there. A program ended while it is behind another gets its `Quit` as any.
 
 Android's process outlives its window, and this program's own state is made once in a process: so the process ends with
 the window (`FlankerActivity.onDestroy`), and the next start is a new one.

@@ -24,6 +24,9 @@ platform::WindowSettings flightWindow(const Options& options, const data::Progra
 struct FlightNews
 {
     bool began = false;   // the world stood and, in a network game, the other side was there
+    // The window's GL context was made anew in the flight (the system took it, Android; --press's `renew`): what the
+    // caller keeps of GL over the flight is gone with the old one, and the flight's own check of it is used up.
+    bool renewed = false;
     std::string gameOver; // a network game the host or the network ended: why; empty when the player ended it
     // For the debriefing's page: the file as it was written (empty: none was), and what the flight keeps beside it,
     // when the menu gives it room.

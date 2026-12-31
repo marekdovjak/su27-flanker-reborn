@@ -49,3 +49,40 @@ foreach(file ${pictures} flight.trace)
     message(FATAL_ERROR "${file} differs after the graphics were made anew")
   endif()
 endforeach()
+
+# The same in a flight begun from the menu: the page after the flight is drawn by the menu's own painter, made in the
+# context the flight no longer has. Its picture is the same with the graphics made anew in the flight and without.
+foreach(run plain renewed)
+  set(user "${OUT}/menu-${run}")
+  file(MAKE_DIRECTORY "${user}")
+  file(WRITE "${user}/script.txt" "wait
+expect FIRST FLIGHT
+key enter
+wait
+expect The flight has ended
+expect FLY AGAIN
+shot 1280 720 1 mouse ${OUT}/after-${run}.bmp
+quit
+")
+  set(press)
+  if(run STREQUAL "renewed")
+    set(press --press renew@20)
+  endif()
+  execute_process(COMMAND "${PROGRAM}" --game "${GAME}" --user "${user}" --hidden-window --display-clock 60 --sound off
+      --frames 60 --menu-script "${user}/script.txt" ${press}
+    RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 120)
+  message("${output}${errors}")
+  if(NOT result EQUAL 0)
+    message(FATAL_ERROR "The ${run} flight from the menu: exit code ${result}")
+  endif()
+  string(REGEX MATCHALL "The graphics were made anew" made "${output}${errors}")
+  list(LENGTH made menu_${run})
+endforeach()
+if(NOT menu_plain EQUAL 0 OR NOT menu_renewed EQUAL 1)
+  message(FATAL_ERROR "From the menu the graphics made anew ${menu_plain} and ${menu_renewed} times, expected 0 and 1")
+endif()
+file(SHA256 "${OUT}/after-plain.bmp" a)
+file(SHA256 "${OUT}/after-renewed.bmp" b)
+if(NOT a STREQUAL b)
+  message(FATAL_ERROR "The page after a flight differs when the graphics were made anew in the flight")
+endif()

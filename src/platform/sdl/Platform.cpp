@@ -1140,6 +1140,26 @@ bool Window::contextRenewed()
     return renewed;
 }
 
+bool Window::remakeContext()
+{
+    if (window_ == nullptr || context_ == nullptr)
+    {
+        return false;
+    }
+    // (The attributes the window was made with still stand: the new context is of the same kind.)
+    SDL_GL_DestroyContext(static_cast<SDL_GLContext>(context_));
+    context_ = SDL_GL_CreateContext(static_cast<SDL_Window*>(window_));
+    if (context_ == nullptr)
+    {
+        return false;
+    }
+    const SwapInterval interval = swapInterval_;
+    swapInterval_ = SwapInterval::Off;
+    setSwapInterval(interval);
+    newContext = true;
+    return true;
+}
+
 void Window::close()
 {
     typedRest.clear();

@@ -260,6 +260,9 @@ public:
     // Whether the system took the context while the program was behind another and gave a new one, current now: true
     // once, after the events polled. Everything made by GL before is gone and is to be made again (Android).
     bool contextRenewed();
+    // For a script's renewal (the tests): the window's context destroyed and a new, empty one made current, as the
+    // system does on Android; contextRenewed() tells it then. False with lastError() when none can be made.
+    bool remakeContext();
     // The title in UTF-8.
     void setTitle(const char* title);
     // What F1 to F12 do from now on (WindowSettings::functionKeys); none: nothing shown there.

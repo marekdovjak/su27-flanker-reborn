@@ -274,6 +274,18 @@ private:
         }
         news.notes = &flown_->notes;
         const int ended = runWindowFlight(flight, &display_, &news);
+        if (news.renewed && display_.window.isOpen())
+        {
+            // The context is another one since the flight began: the menu's painter, the one thing of GL it keeps
+            // over a flight, is made again in it (its old names are nobody's).
+            painter_->destroy();
+            if (!makePainter())
+            {
+                return 1;
+            }
+            dirty_ = true;
+            log("The menu's graphics were made anew");
+        }
         menu_->settings().setSettings(loadFileSettings(options_)); // changed in the flight, maybe
         takeControls();
         live_.setSettings(loadSettings(options_));
@@ -1553,7 +1565,8 @@ private:
             menu_->setFacts(factsNow(true));
             break;
         case What::Renew:
-            if (!renewGl())
+            // A new context in truth, as the system gives one on Android.
+            if (!display_.window.remakeContext() || !display_.window.contextRenewed() || !renewGl())
             {
                 return failed("the graphics cannot be made anew");
             }
