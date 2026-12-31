@@ -101,6 +101,118 @@ void SoftSmoke::add(const std::array<SmokeVertex, 4>& corners, float depth)
     ++count_;
 }
 
+void SoftSmoke::haze(float share, const std::array<uint8_t, 4>& colour, uint32_t seed, float drift, float above)
+{
+    if (!room())
+    {
+        return;
+    }
+    // The body's middle over the whole view and a little past it.
+    constexpr float kOver = 1.25f;
+    const ModernCamera& camera = *camera_;
+    const TilePlace tile = tilePlace(seed);
+    const std::array<float, 2> x{camera.tangentX(0.0f), camera.tangentX(static_cast<float>(camera.width))};
+    const std::array<float, 2> y{camera.tangentY(0.0f), camera.tangentY(static_cast<float>(camera.height))};
+    std::array<SmokeVertex, 4> corners;
+    for (size_t i = 0; i < corners.size(); ++i)
+    {
+        const float cx = x[i == 1 || i == 2 ? 1 : 0] * kAtEye * kOver;
+        const float cy = y[i > 1 ? 1 : 0] * kAtEye * kOver;
+        SmokeVertex& v = corners[i];
+        v.at = plus(plus(Vec3{kAtEye * camera.axes[2].x, kAtEye * camera.axes[2].y, kAtEye * camera.axes[2].z},
+                         camera.axes[0], cx),
+                    camera.axes[1], cy);
+        v.tileX = tile.x + cx / kAtEye * 0.2f;
+        v.tileY = tile.y + cy / kAtEye * 0.2f + drift;
+        v.share = share;
+        v.above = above;
+        v.colour = colour;
+    }
+    add(corners, kAtEye);
+}
+
+void SoftSmoke::cloud(const CloudPuff& p)
+{
+    if (camera_ == nullptr || !(p.high > 0.0f) || !(p.wide > 0.0f) || !(p.share > kLeastShare))
+    {
+        return;
+    }
+    const ModernCamera& camera = *camera_;
+    const float far = squareRoot(dot(p.at, p.at));
+    const Vec3 to = far > 0.0f ? Vec3{p.at.x / far, p.at.y / far, p.at.z / far} : Vec3{0.0f, 0.0f, 1.0f};
+    const float inEye = held((kHazeFrom - far / p.high) / (kHazeFrom - kHazeWhole));
+    const float mark = p.strong ? kDeepCloudAbove : kCloudAbove;
+    // The shade at a height over the flat side: the dark one on it and for an eye right under the cloud, the light one
+    // a little higher and for an eye over it; lighter where the sun is.
+    const float level = 1.0f - (to.y < 0.0f ? -to.y : to.y);
+    const float over = to.y < 0.0f ? -to.y : 0.0f;
+    // As high as an egg of its width and height looks from there: from right above or below as high as wide.
+    const float upright = to.x * to.x + to.z * to.z;
+    const float high = squareRoot(upright * p.high * p.high + to.y * to.y * p.wide * p.wide);
+    const auto shadeAt = [&](float y, float toSun)
+    {
+        constexpr float kLightAt = 0.6f; // of its height
+        const float h = (y - p.base) / (kLightAt * p.high) * level + over;
+        const SmokeColour c = mixed(p.under, p.top, p.strong ? 1.8f * h - 0.6f : h);
+        const float light = 1.0f + (p.strong ? 0.1f : 0.05f) * toSun;
+        return bytesOf({c.r * light, c.g * light, c.b * light, 0.0f});
+    };
+    if (inEye > 0.0f)
+    {
+        haze(p.share * inEye, shadeAt(p.base + 0.4f * p.high, 0.0f), p.seed, 0.0f, mark + 1.0f);
+    }
+    const float share = p.share * (1.0f - inEye);
+    if (!(share > kLeastShare))
+    {
+        return;
+    }
+    // Upright in the world, facing the eye: the way right level, so that a turn of the view turns no billow.
+    Vec3 right{to.z, 0.0f, -to.x};
+    const float across = squareRoot(dot(right, right));
+    right = across > 1.0e-3f ? Vec3{right.x / across, 0.0f, right.z / across} : Vec3{1.0f, 0.0f, 0.0f};
+    Vec3 up{to.y * right.z - to.z * right.y, to.z * right.x - to.x * right.z, to.x * right.y - to.y * right.x};
+    if (up.y < 0.0f)
+    {
+        up = {-up.x, -up.y, -up.z};
+    }
+    const TilePlace tile = tilePlace(p.seed);
+    const std::array<float, 4> tangents{camera.tangentX(static_cast<float>(camera.width)), camera.tangentX(0.0f),
+                                        camera.tangentY(static_cast<float>(camera.height)), camera.tangentY(0.0f)};
+    std::array<SmokeVertex, 4> corners;
+    std::array<size_t, 5> outside{}; // the corners past each of the view's sides, and behind the eye
+    for (size_t i = 0; i < corners.size(); ++i)
+    {
+        const float x = i == 1 || i == 2 ? 1.0f : -1.0f;
+        const float y = i > 1 ? 1.0f : -1.0f;
+        SmokeVertex& v = corners[i];
+        v.at = plus(plus(p.at, right, x * p.wide * kPuffSpread), up, -y * high * kPuffSpread);
+        v.roundX = x;
+        v.roundY = y;
+        v.tileX = tile.x + x * kPuffTile;
+        v.tileY = tile.y + y * kPuffTile;
+        v.share = share;
+        v.above = mark + 0.7f + (v.at.y - p.base) / (0.35f * p.high);
+        v.colour = shadeAt(v.at.y, 0.7f * (x * dot(right, p.sun) - y * dot(up, p.sun)));
+        const Vec3 seen = camera.toCamera(v.at);
+        outside[0] += seen.x > tangents[0] * seen.z ? 1 : 0;
+        outside[1] += seen.x < tangents[1] * seen.z ? 1 : 0;
+        outside[2] += seen.y > tangents[2] * seen.z ? 1 : 0;
+        outside[3] += seen.y < tangents[3] * seen.z ? 1 : 0;
+        outside[4] += seen.z < kNearestSmoke ? 1 : 0;
+    }
+    for (const size_t many : outside)
+    {
+        if (many == corners.size())
+        {
+            return;
+        }
+    }
+    if (room())
+    {
+        add(corners, far);
+    }
+}
+
 void SoftSmoke::puff(const SmokePuff& given)
 {
     SmokePuff p = given;
@@ -118,34 +230,16 @@ void SoftSmoke::puff(const SmokePuff& given)
     const Vec3& down = camera.axes[1];
     const TilePlace tile = tilePlace(p.seed);
     const float away = squareRoot(dot(p.at, p.at)) / p.radius;
-    const float within = held((kHazeFrom - away) / (kHazeFrom - kHazeWhole));
+    // (A flame is no cloud the eye could be in.)
+    const float within = p.flame ? 0.0f : held((kHazeFrom - away) / (kHazeFrom - kHazeWhole));
     const std::array<uint8_t, 4> colour = bytesOf(p.colour);
-    if (within > 0.0f && room())
+    if (within > 0.0f)
     {
-        // The eye in it: its middle over the whole view and a little past it.
-        constexpr float kOver = 1.25f;
-        const std::array<float, 2> x{camera.tangentX(0.0f), camera.tangentX(static_cast<float>(camera.width))};
-        const std::array<float, 2> y{camera.tangentY(0.0f), camera.tangentY(static_cast<float>(camera.height))};
-        std::array<SmokeVertex, 4> corners;
-        for (size_t i = 0; i < corners.size(); ++i)
-        {
-            const float cx = x[i == 1 || i == 2 ? 1 : 0] * kAtEye * kOver;
-            const float cy = y[i > 1 ? 1 : 0] * kAtEye * kOver;
-            SmokeVertex& v = corners[i];
-            v.at = plus(
-                plus(Vec3{kAtEye * camera.axes[2].x, kAtEye * camera.axes[2].y, kAtEye * camera.axes[2].z}, right, cx),
-                down, cy);
-            v.tileX = tile.x + cx / kAtEye * 0.2f;
-            v.tileY = tile.y + cy / kAtEye * 0.2f + p.drift;
-            v.share = p.share * within;
-            v.above = p.halo ? kHaloAbove : 1.0f;
-            v.colour = colour;
-        }
-        add(corners, kAtEye);
+        haze(p.share * within, colour, p.seed, p.drift, p.halo ? kHaloAbove : 1.0f);
     }
     const float share = p.share * (1.0f - within);
     const Vec3 c = camera.toCamera(p.at);
-    const float side = p.radius * kPuffSpread;
+    const float side = p.radius * (p.flame ? 1.0f : kPuffSpread);
     if (!(share > kLeastShare) || !(c.z > kNearestSmoke) || !room())
     {
         return;
@@ -176,6 +270,7 @@ void SoftSmoke::puff(const SmokePuff& given)
         v.share = share;
         // Whole a little over the ground, gone a little under it.
         v.above = p.halo                      ? kHaloAbove
+                  : p.flame                   ? kFlameAbove
                   : p.ground > kNoSmokeGround ? 0.7f + (whole.y - p.ground) / (0.5f * p.radius)
                                               : 1.0f;
         v.colour = colour;

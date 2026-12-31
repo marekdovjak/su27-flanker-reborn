@@ -42,6 +42,8 @@ public:
     }
     // Its motor's table entry at its age still drives it.
     bool burning(const World& world) const;
+    // Once it has gone off: the steps its smoke still stays, 0 in the last (the picture's); else -1.
+    int32_t smokeLeft() const;
     // Its motor's entry, counted from its table's first.
     int32_t motorEntry(const World& world) const;
 

@@ -1069,6 +1069,7 @@ void FlightPictures::drawWorldInto(const sim::World& world, Rasteriser& raster, 
     view.sunHeight = t.sunHeight;
     view.cloudLayer = world.cloudLayer;
     view.cloudHeight = world.atmosphere.cloudHeight;
+    view.clouds = snapshot_->clouds;
     view.objects = std::span<const scene::DrawnObject>(snapshot_->objects.data(), snapshot_->objectCount);
     view.trails = std::span<const scene::DrawnTrail>(snapshot_->trails.data(), snapshot_->trailCount);
     view.plumes = std::span<const scene::DrawnPlume>(snapshot_->plumes.data(), snapshot_->plumeCount);
@@ -1307,6 +1308,7 @@ void FlightPictures::worldViewOf(WorldView& view) const
     view.unitWords = std::span<const int16_t>(snapshot_->unitWords.data(), snapshot_->unitWordCount);
     view.cloudLayer = snapshot_->cloudLayer;
     view.cloudHeight = snapshot_->cloudHeight;
+    view.clouds = snapshot_->clouds;
     view.clock = snapshot_->stepClock;
     view.objectDetail = objectDetail_;
 }

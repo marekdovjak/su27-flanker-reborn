@@ -54,6 +54,18 @@
     <ClCompile Include="..\..\src\render\modern\SmokeLook.cpp">
       <Filter>src\render\modern</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\render\modern\FlameLook.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\modern\FlameLook.cpp">
+      <Filter>src\render\modern</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\modern\CloudLook.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\modern\CloudLook.cpp">
+      <Filter>src\render\modern</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\render\modern\TileNoise.h">
       <Filter>src\render\modern</Filter>
     </ClInclude>

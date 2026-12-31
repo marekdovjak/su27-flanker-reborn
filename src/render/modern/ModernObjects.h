@@ -8,6 +8,7 @@
 #pragma once
 
 #include "data/PictureTables.h"
+#include "render/modern/CloudLook.h"
 #include "render/modern/ModelMeshes.h"
 #include "render/modern/ModernCamera.h"
 #include "render/modern/PictureFade.h"
@@ -203,6 +204,9 @@ public:
     // The glowing lamps of the cells' objects are drawn at least this far, times their kind's draw distance, whatever
     // the objects' multiplier.
     static constexpr uint32_t kLampDistance = 6;
+    // The clouds are drawn at most this many times as far as the original draws them (30 km), whatever the objects'
+    // multiplier.
+    static constexpr uint32_t kMostCloudReach = 4;
     static constexpr size_t kMaxTrailVertices = 6 * 40 * 64 * 2; // every piece of 64 trails, and as many of smoke
     // A trail is drawn within this of the camera (world units: the original's, about 16 km) times the multiplier.
     static constexpr float kTrailReach = 524288.0f;
@@ -382,8 +386,23 @@ private:
         uint32_t coverCount = 0;
     };
 
-    void listObject(const scene::DrawnObject& object, const scene::smooth::SmoothPose* pose,
-                    const ModernCamera& camera);
+    // An object within its kind's draw distance times `multiplier`.
+    void listObject(const scene::DrawnObject& object, const scene::smooth::SmoothPose* pose, const ModernCamera& camera,
+                    uint32_t multiplier);
+    // The cloud layer's clouds around the camera.
+    void cloudLayer(const scene::FrameSnapshot& snapshot, const ModernCamera& camera);
+    void softCloud(const scene::DrawnObject& object, const ModernCamera& camera, uint32_t multiplier);
+    // The clouds' models as soft shapes, each made when it is first drawn.
+    struct CloudShapes
+    {
+        static constexpr size_t kKinds = 8;
+        std::array<CloudShape, kKinds> shapes{};
+        std::array<uint32_t, kKinds> kinds{};
+        std::array<uint16_t, kKinds> top{}; // the two shades' colour words
+        std::array<uint16_t, kKinds> under{};
+        size_t count = 0;
+    };
+    size_t cloudShapeOf(uint32_t kind, int32_t mesh); // CloudShapes::kKinds: none
     // Where a trail begins: its offset's place on the object it follows as the picture draws it, relative to the
     // camera, and that object's way (world units a step).
     struct TrailStart
@@ -406,6 +425,11 @@ private:
     // space): -1 out of the view, 0 wholly before the eye, 1 reaching it.
     static int32_t originalSphereSeen(const ModernCamera& camera, const Vec3& centre, float radius);
     float patternShare(size_t pattern) const;
+    // An effect's or a flame's colour word as the picture draws it.
+    SmokeColour ownColour(uint16_t word, const scene::ColourWords& colours);
+    // The mesh as a soft flame (FlameLook.h) in place of its faces; false when it is no flame.
+    bool softFlame(int32_t mesh, const MeshLevel& level, const Frame& frame, const scene::ColourWords& colours,
+                   const Item& item);
     // The picture's smoke is the soft one.
     bool softens() const
     {
@@ -557,6 +581,7 @@ private:
     Fade fade_{};
     Smoke smokeLook_ = Smoke::Off;
     SoftSmoke* smoke_ = nullptr;
+    CloudShapes* cloudShapes_ = nullptr; // null: the clouds stay faces
     // An effect being drawn softly: which of its two ages, its own number, the way to the part drawn (a digit a
     // level, so the parts' order is the numbers').
     struct EffectWalk
@@ -571,7 +596,11 @@ private:
     };
     EffectWalk effect_{};
     std::array<uint8_t, 512> softKinds_{}; // whether a kind's model is drawn softly: 0 not known yet, 1 no, 2 yes
-    float steps_ = 0.0f;                   // the picture's moment from the snapshot's step
+    // Whether a mesh is a flame: 0 not known yet, 1 no, 2 by itself, 3 only as a flame's part.
+    std::array<uint8_t, ModelMeshes::kMaxMeshes> flames_{};
+    std::array<float, data::kFillPatterns> patternShares_{};
+    bool inFlame_ = false; // the parts of a flame being drawn
+    float steps_ = 0.0f;   // the picture's moment from the snapshot's step
 
     // The picture's.
     const scene::FrameSnapshot* snapshot_ = nullptr;
@@ -593,6 +622,7 @@ private:
     bool day_ = false;
     bool night_ = false;
     float sizeFactor_ = 1.0f;
+    float plumeFactor_ = 1.0f;  // the plumes' reach over the original's
     int32_t distanceShift_ = 5; // a distance's shift (the camera's units)
     float cameraScale_ = 1.0f;
     std::array<float, 3> lightSizes_{}; // the light points' symbols' sides (1 x 1, the middle, the largest)

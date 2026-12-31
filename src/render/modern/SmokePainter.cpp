@@ -53,7 +53,24 @@ constexpr const char* kFragment =
     "    const float rim = 0.6;\n"
     "#endif\n"
     "    float inside = 1.0 - dot(at.xy, at.xy);\n" // 1 in the middle, 0 at the rim
-    "    if (dense.y < -1.5)\n"                     // the light in the air around a fire: added alone
+    "    if (dense.y < -250.0)\n" // a cloud's piece: its shade in its colour, its creases a little darker
+    "    {\n"
+    "        float strong = step(dense.y, -350.0);\n"
+    "        float over = clamp(dense.y + mix(300.0, 400.0, strong), 0.0, 1.0);\n"
+    "        float cloud = inside - (1.0 - n.a) * mix(0.55, 0.9, strong) * (1.0 - 0.45 * max(inside, 0.0));\n"
+    "        float cover = dense.x * smoothstep(0.0, mix(0.8, 0.6, strong), cloud) * over;\n"
+    "        fragmentColour = vec4(tint.rgb * (mix(0.95, 0.8, strong) + mix(0.09, 0.32, strong) * n.a) * cover, "
+    "cover);\n"
+    "        return;\n"
+    "    }\n"
+    "    if (dense.y < -150.0)\n" // a flame's piece: it flickers a little, covers less than it adds
+    "    {\n"
+    "        float hot = max(inside, 0.0);\n"
+    "        float thick = dense.x * hot * hot * (0.75 + 0.45 * n.a);\n"
+    "        fragmentColour = vec4(tint.rgb * thick, 0.8 * thick);\n"
+    "        return;\n"
+    "    }\n"
+    "    if (dense.y < -1.5)\n" // the light in the air around a fire: added alone
     "    {\n"
     "        float near = max(inside, 0.0);\n"
     "        fragmentColour = vec4(tint.rgb * dense.x * near * near, 0.0);\n"

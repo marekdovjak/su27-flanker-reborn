@@ -22,6 +22,7 @@
 #include "sim/SimObject.h"
 #include "sim/Trail.h"
 #include "unit/Test.h"
+#include "unit/render/FlameSample.h"
 
 #include <algorithm>
 #include <array>
@@ -29,6 +30,7 @@
 #include <memory>
 #include <span>
 #include <string_view>
+#include <vector>
 #if !defined(REBORN_TEST_MINIMAL)
 #include <string> // the first wrong shade's description (doctest's INFO)
 #endif
@@ -1812,6 +1814,21 @@ TEST_CASE("modern objects: a smoke plume's puffs, as many as the original's, lar
     CHECK(puffs(farthest - 100, 68, 1) == 3 * 2 + 5);
     CHECK(puffs(farthest + 100, 68, 1) == 0);
     CHECK(puffs(farthest + 100, 68, 2) == 3 * 2 + 5);
+    CHECK(puffs(2 * farthest + 200, 68, 2) == 0);
+    // On a target of twice the pixels it is twice as large: seen twice as far, but by the multiplier at most.
+    const auto larger = [&](int32_t distance, uint32_t reach)
+    {
+        puffs(distance, 68, reach);
+        modern::ModernCamera camera;
+        REQUIRE(camera.place(g.snapshot.camera, modern::CameraTarget{1280, 960, modern::kFieldOfViewOriginal}));
+        objects.build(g.snapshot, camera);
+        return objects.report().puffs;
+    };
+    CHECK(larger(farthest + 100, 1) == 0);
+    CHECK(larger(4 * farthest - 200, 2) == 3 * 2 + 5);
+    CHECK(larger(4 * farthest + 400, 2) == 0);
+    CHECK(larger(8 * farthest - 400, 4) == 3 * 2 + 5);
+    CHECK(larger(8 * farthest + 800, 4) == 0);
     g.tables.fillPatterns = patterns;
     g.snapshot.plumeCount = 0;
     objects.setSettings(modern::ObjectSettings{1, 1, 3});
@@ -1862,6 +1879,22 @@ TEST_CASE("modern objects: a plume, a trail and an explosion as soft smoke, in t
     objects.build(g.snapshot, camera640(g.snapshot));
     CHECK(pieces() == 3 + 5);
     CHECK(objects.trailVertices().empty());
+    // It thins out over the last quarter of its reach (256 of its sizes and one unit's, by the original's depth), so
+    // that it is not gone at once.
+    const auto nearest = [&](int32_t distance)
+    {
+        g.snapshot.camera.pose.position.z = -distance;
+        objects.build(g.snapshot, camera640(g.snapshot));
+        return pieces() == 0 ? 0.0f : objects.smoke()->piece(pieces() - 1)[0].share;
+    };
+    const scene::ViewCorners& corners = g.snapshot.camera.corners;
+    const float up = static_cast<float>(corners.top < 0 ? -corners.top : corners.top);
+    const float farthest = 5376.0f * static_cast<float>(corners.distance) / up;
+    const float near = nearest(static_cast<int32_t>(0.7f * farthest));
+    CHECK(near > 0.0f);
+    CHECK(closeTo(nearest(static_cast<int32_t>(0.875f * farthest)), 0.5f * near, 0.02f * near));
+    CHECK(nearest(static_cast<int32_t>(0.99f * farthest)) < 0.06f * near);
+    g.snapshot.camera.pose.position.z = -4000;
     objects.setSmoke(modern::Smoke::Strong); // more between them, and the fire's light
     objects.build(g.snapshot, camera640(g.snapshot));
     CHECK(pieces() > 3 + 5);
@@ -1899,10 +1932,129 @@ TEST_CASE("modern objects: a plume, a trail and an explosion as soft smoke, in t
     objects.build(g.snapshot, camera640(g.snapshot));
     REQUIRE(pieces() == 1);
     CHECK(closeTo(objects.smoke()->piece(0)[0].share, whole / 2.0f, 0.01f));
+    // Far away: beyond half its kind's draw distance (3,000 m) by the objects' reach, however low the detail.
+    o.stepsLeft = 40;
+    o.states[1] = 5;
+    const auto far = [&](int32_t metres, uint32_t distance)
+    {
+        g.snapshot.camera.pose.position.z = -32 * metres;
+        objects.setSettings(modern::ObjectSettings{distance, 1, 3});
+        objects.build(g.snapshot, camera640(g.snapshot));
+        return pieces();
+    };
+    CHECK(far(1400, 1) == 1);
+    CHECK(far(1700, 1) == 0);
+    CHECK(far(1700, 4) == 1);
+    CHECK(far(5800, 4) == 1);
+    CHECK(far(6200, 4) == 0);
+    objects.setSettings(modern::ObjectSettings{1, 1, 3});
+    g.snapshot.camera.pose.position.z = -4000;
+    // A missile that went off is its own explosion, among the bodies in the air.
+    o.afterGround = false;
+    objects.build(g.snapshot, camera640(g.snapshot));
+    CHECK(pieces() == 1);
+    CHECK(objects.draws().empty());
     // Any other object with such a face keeps it.
     o.stepsLeft = -1;
-    o.afterGround = false;
     objects.build(g.snapshot, camera640(g.snapshot));
     CHECK(pieces() == 0);
     CHECK(objects.draws().size() == 1);
+}
+
+TEST_CASE("modern objects: a flame's faces as a soft flame, in the smooth look with the smoke's setting only")
+{
+    const SharedCase sharedCase;
+    Shared& g = shared();
+    modern::ModernObjects& objects = g.objects;
+    g.tables.fillPatterns[reborn::test::FlameSample::kPattern].fill(0x5);
+    objects.setMap(nullptr);
+    objects.setSettings(modern::ObjectSettings{1, 1, 3});
+    const std::vector<uint8_t> bytes = reborn::test::FlameSample{}.bytes();
+    data::Model model;
+    REQUIRE(model.open(bytes) == data::ModelError::None);
+    g.models.models[kKind] = model;
+    g.meshes.build(g.models, nullptr, nullptr);
+    objects.setModels(&g.models, &g.meshes, &g.tables);
+    place(g.snapshot, 8000, 3);
+    g.snapshot.palette.fill(data::Rgb{uint8_t{250}, uint8_t{250}, uint8_t{80}});
+    const auto pieces = [&] { return objects.smoke() == nullptr ? size_t{0} : objects.smoke()->count(); };
+    objects.build(g.snapshot, camera640(g.snapshot));
+    CHECK(objects.draws().size() == 1);
+    CHECK(pieces() == 0);
+    objects.setSmoke(modern::Smoke::Soft);
+    objects.build(g.snapshot, camera640(g.snapshot));
+    CHECK(objects.draws().empty());
+    const size_t soft = pieces();
+    CHECK(soft > 20);
+    CHECK(objects.smoke()->piece(0)[0].above == modern::kFlameAbove);
+    objects.setSmoke(modern::Smoke::Strong); // and its light in the air
+    objects.build(g.snapshot, camera640(g.snapshot));
+    CHECK(pieces() == soft + 1);
+    objects.setLook(modern::Look::Flat);
+    objects.build(g.snapshot, camera640(g.snapshot));
+    CHECK(objects.draws().size() == 1);
+    CHECK(pieces() == 0);
+    objects.setLook(modern::Look::Smooth);
+    objects.setSmoke(modern::Smoke::Off);
+    objects.build(g.snapshot, camera640(g.snapshot));
+    CHECK(objects.draws().size() == 1);
+    CHECK(pieces() == 0);
+}
+
+TEST_CASE(
+    "modern objects: the cloud layer's clouds by the objects' reach, four times at most; soft by the smoke's setting")
+{
+    const SharedCase sharedCase;
+    Shared& g = shared();
+    modern::ModernObjects& objects = g.objects;
+    objects.setMap(nullptr);
+    objects.setModels(&g.models, &g.meshes, &g.tables);
+    place(g.snapshot, 0, 3);
+    g.snapshot.objectCount = 0;
+    g.snapshot.palette.fill(data::Rgb{uint8_t{180}, uint8_t{180}, uint8_t{180}});
+    // The kind's reach just over the squares' side: ahead of an eye at a square's beginning stands one in its square,
+    // and as many more as the multiplier reaches.
+    g.models.kinds[kKind].drawDistance = 0x7FFF;
+    g.models.kinds[kKind].radius = 20;
+    constexpr int32_t kSide = scene::kCloudSquareSide;
+    g.snapshot.camera.pose.position = {0, 0, 0};
+    for (scene::DrawnCloud& cloud : g.snapshot.clouds)
+    {
+        cloud = {kKind, {0, 0, kSide / 2}};
+    }
+    const auto draws = [&](uint32_t reach)
+    {
+        objects.setSettings(modern::ObjectSettings{reach, 1, 3});
+        objects.build(g.snapshot, camera640(g.snapshot));
+        return objects.draws().size();
+    };
+    CHECK(draws(1) == 0);
+    g.snapshot.cloudLayer = true;
+    const size_t one = draws(1);
+    CHECK(one >= scene::kClouds);
+    CHECK(one % scene::kClouds == 0);
+    CHECK(draws(2) > one);
+    const size_t four = draws(4);
+    CHECK(four > draws(2));
+    CHECK(draws(8) == four);
+    CHECK(draws(64) == four);
+    CHECK(draws(0) == one);
+
+    // Soft: pieces in place of the draws, thinner the nearer to the end of the reach; the flat look has the models.
+    const auto pieces = [&] { return objects.smoke() == nullptr ? size_t{0} : objects.smoke()->count(); };
+    objects.setSmoke(modern::Smoke::Soft);
+    CHECK(draws(1) == 0);
+    CHECK(pieces() >= scene::kClouds);
+    for (size_t i = 0; i < pieces(); ++i)
+    {
+        CHECK(objects.smoke()->piece(i)[0].above < modern::kFlameAbove);
+        CHECK(objects.smoke()->piece(i)[0].share > 0.0f);
+    }
+    objects.setLook(modern::Look::Flat);
+    CHECK(draws(1) == one);
+    CHECK(pieces() == 0);
+    objects.setLook(modern::Look::Smooth);
+    objects.setSmoke(modern::Smoke::Off);
+    CHECK(draws(1) == one);
+    CHECK(pieces() == 0);
 }

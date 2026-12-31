@@ -14,12 +14,15 @@
 #include "render/modern/ModernCamera.h"
 #include "render/modern/ModernRenderer.h"
 #include "render/modern/SkyBackdrop.h"
+#include "render/modern/SmokeLook.h"
+#include "render/modern/SmokePainter.h"
 #include "scene/FrameSnapshot.h"
 #include "scene/ObjectModels.h"
 #include "scene/PictureLooks.h"
 #include "scene/Views.h"
 #include "sim/Ground.h"
 #include "unit/data/MapSample.h"
+#include "unit/render/FlameSample.h"
 
 #include <algorithm>
 #include <array>
@@ -2181,6 +2184,157 @@ TEST_CASE("modern objects: soft smoke over the picture, its fire the brighter si
     drawn.renderer->setLook(modern::Look::Smooth);
     REQUIRE(drawn.capture());
     CHECK(drawn.rgba == before);
+    drawn.renderer->setObjectModels(nullptr, nullptr);
+}
+
+TEST_CASE("modern objects: a soft cloud's piece: dark on its flat side, light above, nothing under it, soft at its rim")
+{
+    namespace gl = reborn::render::gl;
+    reborn::render::gl::Functions* context = glTestContext();
+    REQUIRE(context != nullptr);
+    const reborn::render::gl::Functions& f = *context;
+    gl::Target target;
+    REQUIRE(gl::makeTarget(f, target, 640, 480));
+    // Looking along the world's z.
+    scene::ViewCamera from;
+    from.pose.axes.axis[0] = {0x4000, 0, 0};
+    from.pose.axes.axis[1] = {0, -0x4000, 0};
+    from.pose.axes.axis[2] = {0, 0, 0x4000};
+    from.rect.set(0, 0, 640, 480);
+    from.corners = scene::cockpitCorners(from.rect, 100, 100);
+    modern::ModernCamera camera;
+    REQUIRE(camera.place(from, modern::CameraTarget{640, 480, modern::kFieldOfViewOriginal}));
+    std::array<float, 16> projection{};
+    camera.matrix(100.0f, 100000.0f, projection);
+    const auto smoke = std::make_unique<modern::SoftSmoke>();
+    const auto painter = std::make_unique<modern::SmokePainter>();
+    for (const modern::Smoke look : {modern::Smoke::Soft, modern::Smoke::Strong})
+    {
+        CAPTURE(static_cast<int>(look));
+        char log[512] = {};
+        REQUIRE_MESSAGE(painter->create(f, look, log, sizeof log), log);
+        smoke->begin(camera, look);
+        modern::CloudPuff puff;
+        puff.at = {0.0f, 0.0f, 10000.0f};
+        puff.wide = puff.high = 1500.0f;
+        puff.share = 1.0f;
+        puff.top = {0.8f, 0.8f, 0.8f, 0.0f};
+        puff.under = {0.4f, 0.4f, 0.4f, 0.0f};
+        puff.strong = look == modern::Smoke::Strong;
+        smoke->cloud(puff);
+        smoke->sort();
+        REQUIRE(smoke->count() == 1);
+        f.bindFramebuffer(gl::kFramebuffer, target.framebuffer);
+        f.viewport(0, 0, 640, 480);
+        f.disable(gl::kDepthTest);
+        f.clearColor(0.0f, 0.0f, 1.0f, 1.0f);
+        f.clear(gl::kColorBufferBit);
+        f.enable(gl::kBlend);
+        painter->draw(*smoke, modern::smokeLight(camera, {0.0f, 1.0f, 0.0f}, true, look), projection);
+        f.disable(gl::kBlend);
+        std::vector<uint8_t> rgba(640 * 480 * 4);
+        f.readPixels(0, 0, 640, 480, gl::kRgba, gl::kUnsignedByte, rgba.data());
+        painter->destroy();
+        const int high = static_cast<int>(1500.0f / 10000.0f * camera.pixelsY);
+        const Pixel low = at(rgba, 640, 480, 320, 240 - high / 10);
+        const Pixel top = at(rgba, 640, 480, 320, 240 - high / 2);
+        CHECK(top.r > low.r + 30);
+        CHECK(low.r > 60);
+        CHECK(top.b < 250);
+        CHECK(same(at(rgba, 640, 480, 320, 240 + high), data::Rgb{0, 0, 255}));
+        CHECK(same(at(rgba, 640, 480, 320, 240 - 2 * high), data::Rgb{0, 0, 255}));
+        // Upwards it thins out in no step larger than a few shades.
+        int last = at(rgba, 640, 480, 320, 240 - high / 2).r;
+        for (int y = 240 - high / 2; y > 240 - 2 * high; --y)
+        {
+            CAPTURE(y);
+            const int here = at(rgba, 640, 480, 320, y).r;
+            CHECK(here >= last - 40);
+            last = here;
+        }
+    }
+    gl::deleteTarget(f, target);
+    CHECK(f.getError() == gl::kNoError);
+}
+
+TEST_CASE("modern objects: a soft flame is brighter than what is behind it, the most at its middle, soft at its rim")
+{
+    reborn::render::gl::Functions* context = glTestContext();
+    REQUIRE(context != nullptr);
+    Drawn drawn;
+    REQUIRE(drawn.make(*context));
+    data::PictureTables tables = bandTables();
+    for (auto& pattern : tables.fillPatterns)
+    {
+        pattern.fill(0x5);
+    }
+    for (size_t i = 0; i < tables.colourRamps.size(); ++i)
+    {
+        tables.colourRamps[i] = static_cast<uint8_t>(i & 0xF);
+    }
+    drawn.renderer->setTables(tables);
+    const auto made = std::make_unique<ShadowScene>();
+    made->models.trig = &made->trig;
+    const std::vector<uint8_t> bytes = reborn::test::FlameSample{}.bytes();
+    data::Model model;
+    REQUIRE(model.open(bytes) == data::ModelError::None);
+    constexpr uint32_t kFlame = 3;
+    made->models.models[kFlame] = model;
+    made->models.present[kFlame] = true;
+    made->models.kinds[kFlame].hasShape = true;
+    made->models.kinds[kFlame].radius = 60;
+    made->models.kinds[kFlame].drawDistance = 3000;
+    drawn.renderer->setObjectModels(&made->models, nullptr);
+    scene::FrameSnapshot& snap = *drawn.snapshot;
+    snap.view = scene::ViewKind::Outside;
+    snap.palette.fill(data::Rgb{0, 40, 80});
+    snap.palette[modern::kEngineColourBase + 0xE] = data::Rgb{252, 252, 84};
+    snap.palette[modern::kEngineColourBase + 0xF] = data::Rgb{252, 252, 252};
+    snap.timeOfDay.cameraFlags = 0x2;
+    snap.timeOfDay.ambient = 0x2000;
+    snap.objectCount = 0;
+    REQUIRE(drawn.capture());
+    const auto empty = drawn.rgba;
+    // Across the view, 4000 units before the eye: its tail to the view's left.
+    const auto& axes = snap.camera.pose.axes;
+    snap.objectCount = 1;
+    scene::DrawnObject& o = snap.objects[0];
+    o = scene::DrawnObject{};
+    o.id = 9;
+    o.kind = kFlame;
+    o.drawn.axes = axes;
+    o.drawn.position = snap.camera.pose.position;
+    o.drawn.position.x += (int32_t{axes.axis[2].x} * 4000) >> 14;
+    o.drawn.position.y += (int32_t{axes.axis[2].y} * 4000) >> 14;
+    o.drawn.position.z += (int32_t{axes.axis[2].z} * 4000) >> 14;
+    REQUIRE(drawn.capture());
+    const auto faces = drawn.rgba;
+    const bool facesSeen = faces != empty; // not in the check: its text would be both pictures
+    CHECK(facesSeen);
+    REQUIRE(drawn.renderer->setSmoke(modern::Smoke::Soft));
+    REQUIRE(drawn.capture());
+    const bool softSeen = drawn.rgba != faces;
+    CHECK(softSeen);
+    const int x = 300;
+    const Pixel middle = drawn.pixel(x, 240);
+    const Pixel was = at(empty, 640, 480, x, 240);
+    CHECK(middle.r > was.r + 60);
+    CHECK(middle.g > was.g + 60);
+    // Down from its middle it only fades, in no step larger than a few shades.
+    int last = middle.r;
+    for (int y = 241; y < 300; ++y)
+    {
+        CAPTURE(y);
+        const int here = drawn.pixel(x, y).r;
+        CHECK(here <= last + 8);
+        CHECK(here >= last - 40);
+        last = here;
+    }
+    CHECK(last == at(empty, 640, 480, x, 299).r);
+    REQUIRE(drawn.renderer->setSmoke(modern::Smoke::Off));
+    REQUIRE(drawn.capture());
+    const bool asBefore = drawn.rgba == faces;
+    CHECK(asBefore);
     drawn.renderer->setObjectModels(nullptr, nullptr);
 }
 

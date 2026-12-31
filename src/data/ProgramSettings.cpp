@@ -1158,8 +1158,8 @@ constexpr std::array<SettingLine, 46> kSettingLines = {{
                     "slopes too) or strong (deeper ones).\n"},
     {"sea", "\n# The modern picture's sea in the smooth look: off (one colour, as the original's), soft (the sky in it "
             "and the\n# sun's glint), waves (small waves too) or strong (patches of wind and a little foam too).\n"},
-    {"smoke", "\n# The modern picture's smoke, trails and explosions in the smooth look: off (as the original's), "
-              "soft (billows) or\n# strong (denser ones, and the fires' light in the air).\n"},
+    {"smoke", "\n# The modern picture's smoke, trails, explosions, flames and clouds in the smooth look: off (as the "
+              "original's),\n# soft (billows) or strong (denser ones, and the fires' light in the air).\n"},
     {"ground-shadows",
      "\n# The modern picture's shadows in the smooth look: off (flat at the height of what throws them, "
      "as the\n# original's), soft (they lie on the ground, its slopes too) or strong (the same, "

@@ -1147,8 +1147,9 @@ pose (`render-modern.md` "Smooth motion"), tested on every platform.
 
 `FrameSnapshot`, taken after a frame's steps and filled at its picture's end: the step, the picture's number, the time,
 the view and its camera, the eye's height, the g, the glare, the prediction, the time of day the picture draws with and
-the one after its end, the fade, the frame's palette, the world's cloud layer and its height (the modern renderer
-hides the sun below its top, `render-modern.md` "The sun"), every object's drawn pose (at most 512) with its kind, flags and
+the one after its end, the fade, the frame's palette, the world's cloud layer, its height (the modern renderer
+hides the sun below its top, `render-modern.md` "The sun") and its seven clouds (`DrawnCloud`; `cloudPlace` puts one into a square
+of the world, `render-classic.md` "The cloud layer"), every object's drawn pose (at most 512) with its kind, flags and
 the state words its model reads (`DrawnObject`). For the modern renderer's smooth motion (`render-modern.md` "Smooth
 motion"): the latest step's time (`stepClock`, the world's clock; its state stands for `stepClock / stepsPerSecond`
 s of the day: `stepTimeUs`, `stepLengthUs`), the steps a second (the simulation's rates) and the clock's speed; each
@@ -1167,7 +1168,7 @@ glare is not made for it.
 A smoke plume (`weapons.md` "The smoke plume") is an object of kind 0 with `plume` the index of its `DrawnPlume` (at most
 128 a picture; more counted in `plumesLeftOut`): where it rises from (its object's position, else its own), its size and
 age, whether it rises from an object, that one's velocity, axes and place in the snapshot. `farMark` marks what is drawn
-as a mark far away (an aircraft, a guided missile), `modelScale` an effect's scale, `stepsLeft` the steps until it is gone, `playerShownClock` the last
+as a mark far away (an aircraft, a guided missile), `modelScale` an effect's scale, `stepsLeft` the steps until it is gone (a guided body's too once it went off: its explosion is itself), `playerShownClock` the last
 picture that drew the player's aircraft ("The bodies' state words").
 
 A trail (`sim.md` "Trails") is in the snapshot as an object of kind 0 (no model) with `trail` the index of its
@@ -1218,7 +1219,7 @@ from it, and:
 | 1 | `-(roll rate << 3)` |
 | 2 | `-((pitch rate << 5) + angle of attack)` |
 | 3 | `yaw rate << 6` |
-| 13 | the afterburner's part (5) as `travel * 500 / whole + 4000` |
+| 13 | the afterburner's part (5) as `travel * 500 / whole + 4000`: its flame grows from nothing at 4097 to whole at 4500 |
 | 14 | the angle of attack when the speed is above `0x5A`, else 0 |
 | 15 | the angle of attack |
 | 16 | the part 4 `<< 14 / whole` |

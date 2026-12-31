@@ -4,6 +4,7 @@
 // over by the ejection seat and by the flight's end; the cockpit's shake counted down; a track's keys in a view still
 // to build. The recorded flights show the same views (verification.md "The pictures' ratchet").
 #include "data/TrackSteps.h"
+#include "scene/FrameSnapshot.h"
 #include "scene/Views.h"
 #include "sim/GuidedBody.h"
 #include "sim/Keys.h"
@@ -156,6 +157,28 @@ TEST_CASE("weapon views: F5 and F7 take the body the watched aircraft releases a
         CHECK(state.object.get() == &f.world().player);
         CHECK(state.distance == before);
     }
+}
+
+TEST_CASE("weapon views: a missile that went off tells the picture how long its explosion stays")
+{
+    Flight f;
+    sim::GuidedBody body;
+    body.kind = kBodyKind;
+    f.place(body, sim::kObjectAlive | sim::kObjectSteps | sim::kObjectMoving, {60000, kHeight, 0});
+    body.age = 5;
+    DrawnObject flying;
+    REQUIRE(bodyStateWords(f.world(), body, flying));
+    CHECK(flying.stateCount == 2);
+    CHECK(flying.states[1] == 5);
+    CHECK(flying.stepsLeft == -1);
+    body.state = sim::GuidedBody::kWentOff;
+    DrawnObject burst;
+    REQUIRE(bodyStateWords(f.world(), body, burst));
+    CHECK(burst.states[1] == 5);
+    CHECK(burst.stepsLeft == 11);
+    body.age = 16; // the last step it is there
+    REQUIRE(bodyStateWords(f.world(), body, burst));
+    CHECK(burst.stepsLeft == 0);
 }
 
 TEST_CASE("weapon views: a missile at the player is followed for a video alone")

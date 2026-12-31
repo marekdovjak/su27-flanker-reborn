@@ -879,8 +879,7 @@ void SettingsPages::graphics(ui::Ui& ui, const SettingsFacts& facts)
         constexpr std::array<std::string_view, 3> kThree{"OFF", "SOFT", "STRONG"};
         const float letters = phone_ && !over_ ? 11.0f : 13.0f;
         chosen = static_cast<size_t>(settings_.smoke);
-        if (ui.choice("smoke", halfRow(ui, "Smoke", either("trails and explosions", "and explosions")), kThree, chosen,
-                      letters))
+        if (ui.choice("smoke", halfRow(ui, "Smoke, clouds", either("explosions, flames", "")), kThree, chosen, letters))
         {
             settings_.smoke = static_cast<data::SmokeSetting>(chosen);
             changed("smoke");

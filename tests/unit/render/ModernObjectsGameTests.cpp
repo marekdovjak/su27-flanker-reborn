@@ -18,6 +18,7 @@
 #include "data/Settings.h"
 #include "render/classic/Shading.h"
 #include "render/classic/WorldDraw.h"
+#include "render/modern/FlameLook.h"
 #include "render/modern/ModelMeshes.h"
 #include "render/modern/ModernCamera.h"
 #include "render/modern/ModernObjects.h"
@@ -30,6 +31,7 @@
 #include "unit/FrameFlightLimit.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <filesystem>
 #include <map>
@@ -213,6 +215,91 @@ TEST_CASE("modern objects: every model of SHPLIB.LBB builds into meshes")
         CAPTURE(trees);
         CHECK(meshes->mesh(meshes->kindMesh(trees)).joined);
     }
+    // The flames (FlameLook.h): every aircraft's afterburners, every motor's; the player's two engines among them.
+    std::array<float, data::kFillPatterns> quarter{};
+    quarter.fill(0.25f);
+    const auto flame = [&](int32_t mesh)
+    {
+        const data::ModelShape& shape = meshes->mesh(mesh).shape;
+        return modern::flameShape(shape, shape.faceCount(), quarter, false).count > 0;
+    };
+    size_t flames = 0;
+    for (size_t i = 0; i < meshes->meshCount(); ++i)
+    {
+        flames += flame(static_cast<int32_t>(i)) ? 1 : 0;
+    }
+    MESSAGE(flames, " meshes are flames");
+    CHECK(flames >= 40);
+    constexpr uint32_t kPlayer = 68;
+    const modern::ModelMesh& player = meshes->mesh(meshes->kindMesh(kPlayer));
+    size_t engines = 0;
+    for (size_t i = 0; i < player.partCount; ++i)
+    {
+        const int32_t engine = meshes->part(player, i).nested;
+        for (size_t k = 0; engine >= 0 && k < meshes->mesh(engine).partCount; ++k)
+        {
+            const int32_t inner = meshes->part(meshes->mesh(engine), k).nested;
+            engines += inner >= 0 && flame(inner) ? 1 : 0;
+        }
+    }
+    CHECK(engines == 2);
+}
+
+TEST_CASE("modern objects: every cloud of the game as a soft cloud, near, far, from below and above")
+{
+    Game* g = game();
+    if (g == nullptr)
+    {
+        MESSAGE("REBORN_GAME_DIR not set: skipped");
+        return;
+    }
+    REQUIRE(g->loaded.error == scene::ObjectModelsError::None);
+    const std::optional<data::PictureTables> tables = data::readPictureTables(g->folder.file("FSIM.LBB"));
+    REQUIRE(tables.has_value());
+    auto meshes = std::make_unique<modern::ModelMeshes>();
+    meshes->build(g->models, nullptr, nullptr);
+    auto objects = std::make_unique<modern::ModernObjects>();
+    objects->setModels(&g->models, meshes.get(), &*tables);
+    objects->setSmoke(modern::Smoke::Soft);
+    auto snapshot = std::make_unique<scene::FrameSnapshot>();
+    snapshot->viewDrawn = true;
+    snapshot->view = scene::ViewKind::Outside;
+    snapshot->camera.pose.axes.axis[0] = {0x4000, 0, 0};
+    snapshot->camera.pose.axes.axis[1] = {0, -0x4000, 0};
+    snapshot->camera.pose.axes.axis[2] = {0, 0, 0x4000};
+    snapshot->camera.rect.set(0, 0, 640, 480);
+    snapshot->camera.corners = scene::cockpitCorners(snapshot->camera.rect, 100, 100);
+    snapshot->palette.fill(data::Rgb{uint8_t{170}, uint8_t{170}, uint8_t{170}});
+    snapshot->timeOfDay.ambient = 0x2000;
+    snapshot->cloudLayer = true;
+    modern::ModernCamera camera;
+    size_t most = 0;
+    for (const uint32_t kind : {303u, 304u, 305u, 306u, 307u, 312u, 313u, 314u})
+    {
+        CAPTURE(kind);
+        REQUIRE(g->models.shape(kind) != nullptr);
+        for (const int32_t height : {-20000, 0, 20000})
+        {
+            CAPTURE(height);
+            // 60,000 units before the eye, the layer's other clouds beside it.
+            snapshot->camera.pose.position = {0x80000, 0x80000, 0x10000};
+            for (scene::DrawnCloud& cloud : snapshot->clouds)
+            {
+                cloud = {kind, {0x80000, 0x80000 + height, 0x10000 + 60000}};
+            }
+            REQUIRE(camera.place(snapshot->camera, modern::CameraTarget{640, 480, modern::kFieldOfViewOriginal}));
+            objects->setSettings(modern::ObjectSettings{1, 1, 3});
+            objects->build(*snapshot, camera);
+            CHECK(objects->draws().empty());
+            REQUIRE(objects->smoke() != nullptr);
+            CHECK(objects->smoke()->leftOut() == 0);
+            const size_t pieces = objects->smoke()->count();
+            CHECK(pieces >= scene::kClouds * 20);
+            CHECK(pieces <= scene::kClouds * modern::CloudShape::kMostPieces * 2);
+            most = pieces > most ? pieces : most;
+        }
+    }
+    MESSAGE("the most pieces of one cloud: ", most / scene::kClouds);
 }
 
 TEST_CASE("modern objects: the models built one by one as they are asked for are those built at once")

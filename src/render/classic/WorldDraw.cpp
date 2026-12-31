@@ -288,6 +288,12 @@ WorldDrawResult WorldDraw::draw(const WorldView& view, Painter& painter)
         slots_.set(tables_, view.cameraFlags, view.clock);
         camera_.beginScene(root_);
 
+        // The view camera's chain: the cloud layer, then the world; the radar screen's has the ground alone.
+        if (!radarMap && !view.objectsAlone)
+        {
+            drawClouds();
+        }
+
         // World_draw: its own transform from the current one; the objects but the smoke, the trails and the effects,
         // the sky and the sun, the ground (with the cells' objects), then those. The radar screen's camera has the
         // terrain alone in its chain, and draws with its look's ground styles and the radar's colour ramps, which the

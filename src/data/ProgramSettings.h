@@ -135,8 +135,9 @@ enum class SeaSetting : uint8_t
     Strong
 };
 
-// The modern picture's smoke, trails and explosions in the smooth look (render-modern.md "The soft smoke"): discs,
-// ribbons and flat faces; soft billows; deeper and denser ones, with the fires' light in the air.
+// The modern picture's smoke, trails, explosions, flames and clouds in the smooth look (render-modern.md "The soft
+// smoke", "The soft clouds"): discs, ribbons and flat faces; soft billows; deeper and denser ones, with the fires'
+// light in the air.
 enum class SmokeSetting : uint8_t
 {
     Off,

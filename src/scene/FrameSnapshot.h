@@ -69,9 +69,10 @@ struct DrawnObject
     int16_t turnPitch = 0;
     // The model's axes scaled after its pose is composed (0x4000 = 1; 0: not): an effect made with a scale.
     int16_t modelScale = 0;
-    int32_t stepsLeft = -1; // an effect: the steps until it is gone (-1: not one)
-    int16_t trail = -1;     // a trail: its place in FrameSnapshot::trails (-1: none)
-    int16_t plume = -1;     // a smoke plume: its place in FrameSnapshot::plumes (-1: none)
+    // An effect, and a guided body that went off (its explosion is itself): the steps until it is gone (-1: neither).
+    int32_t stepsLeft = -1;
+    int16_t trail = -1; // a trail: its place in FrameSnapshot::trails (-1: none)
+    int16_t plume = -1; // a smoke plume: its place in FrameSnapshot::plumes (-1: none)
 };
 
 // A smoke plume as its drawing reads it (weapons.md "The smoke plume"): where it rises from, its size and age; rising
@@ -86,6 +87,23 @@ struct DrawnPlume
     core::fixed::Axes axes{};
     int16_t followed = -1; // the object's place in FrameSnapshot::objects (-1: none)
 };
+
+// A cloud of the cloud layer: its object kind and its place in the first square of the world (cloudPlace repeats it).
+struct DrawnCloud
+{
+    uint32_t kind = 0;
+    core::fixed::Vector3i position{};
+};
+
+// A cloud's place in a square of the world: the square the eye is in, `right` and `ahead` squares from it along x and
+// z. The original draws every cloud in the eye's square and the eight around it.
+inline constexpr size_t kClouds = 7;
+inline constexpr int32_t kCloudSquareSide = 0x100000;
+inline constexpr int32_t kCloudRing = 1;
+core::fixed::Vector3i cloudPlace(const DrawnCloud& cloud, const core::fixed::Vector3i& eye, int32_t right,
+                                 int32_t ahead);
+// The object a cloud is drawn as there: its kind, the world's axes, no number.
+DrawnObject cloudObject(const DrawnCloud& cloud, const core::fixed::Vector3i& eye, int32_t right, int32_t ahead);
 
 // A trail as its drawing reads it (sim.md "Trails"): its position, kind, colour, width and age, its steps, its ring's
 // newest place and its end, the ring's places (relative to the position, >> 3).
@@ -194,6 +212,7 @@ struct FrameSnapshot
     sim::TimeOfDayState timeOfDay{}; // what the picture draws with
     bool cloudLayer = false;         // the world's cloud layer and its height (the sun is not seen below its top)
     int32_t cloudHeight = 0;
+    std::array<DrawnCloud, kClouds> clouds{}; // the layer's, while there is one
 
     // After the picture's end: what the frame shows.
     sim::TimeOfDayState timeOfDayAfter{};

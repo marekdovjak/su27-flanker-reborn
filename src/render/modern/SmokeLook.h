@@ -47,8 +47,25 @@ struct SmokePuff
     float ground = kNoSmokeGround; // the ground's height under it, relative to the camera
     uint32_t seed = 0;             // which billows it has: the same all its life
     bool halo = false;             // the light in the air around a fire: no billows, it only adds
+    bool flame = false;            // a piece of a flame (FlameLook.h): soft all through, lit by nothing
     float drift = 0.0f;            // how far they have moved up in it, in tiles
     uint64_t path = 0;             // which part of its model it is (the same part's a step later)
+};
+
+// A piece of a cloud (CloudLook.h): upright whichever way the eye is turned, cut softly at the cloud's flat side, from
+// its dark shade there to its light one above.
+struct CloudPuff
+{
+    Vec3 at{};
+    float wide = 0.0f; // half its width (and its depth) and half its height
+    float high = 0.0f;
+    float share = 0.0f;
+    float base = 0.0f; // the flat side's height, relative to the camera
+    SmokeColour top{};
+    SmokeColour under{};
+    Vec3 sun{}; // its direction in the world
+    uint32_t seed = 0;
+    bool strong = false; // deeper billows
 };
 
 // A place of a trail: its middle, half its width, its opacity, how far along the trail it lies (in tiles).
@@ -63,8 +80,12 @@ struct SmokeRibbonPlace
 
 // A corner of a piece: its place relative to the camera; its place in the round body (the length 1 at the rim), along
 // the target's right and down; its place in the tile; its opacity; how high it stands over the ground (1 and more:
-// high enough to be whole; kHaloAbove: a fire's light in the air); its colour, the glow last.
+// high enough to be whole; kHaloAbove: a fire's light in the air; kFlameAbove: a flame's; from kCloudAbove or
+// kDeepCloudAbove on: a cloud's, over its flat side); its colour, the glow last.
 inline constexpr float kHaloAbove = -100.0f;
+inline constexpr float kFlameAbove = -200.0f;
+inline constexpr float kCloudAbove = -300.0f;
+inline constexpr float kDeepCloudAbove = -400.0f;
 struct SmokeVertex
 {
     Vec3 at{};
@@ -92,6 +113,8 @@ public:
     void begin(const ModernCamera& camera, Smoke look);
     // One puff facing the eye; as the eye comes into it, it gives way to a haze over the view.
     void puff(const SmokePuff& puff);
+    // One piece of a cloud; the eye in it: a haze, as in a puff.
+    void cloud(const CloudPuff& puff);
     // A flat patch of smoke or fire (what lies on the ground): its middle and its two half sides.
     void patch(const SmokePuff& puff, const Vec3& sideU, const Vec3& sideV);
     // A trail's piece between two places.
@@ -128,6 +151,8 @@ public:
 
 private:
     bool room();
+    // The haze over the whole view of what the eye is in; `above` as the pieces'.
+    void haze(float share, const std::array<uint8_t, 4>& colour, uint32_t seed, float drift, float above);
     void add(const std::array<SmokeVertex, 4>& corners, float depth);
 
     const ModernCamera* camera_ = nullptr;

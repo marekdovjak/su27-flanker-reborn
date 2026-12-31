@@ -1,5 +1,6 @@
 #include "render/modern/ModernObjects.h"
 
+#include "render/modern/FlameLook.h"
 #include "render/modern/LampGlow.h"
 
 #include "core/FixedMath.h"
@@ -76,6 +77,14 @@ int32_t greater(int32_t a, int32_t b)
 float lesser(float a, float b)
 {
     return a < b ? a : b;
+}
+
+// How much is left of what thins out over the last quarter of its reach (the soft smoke, the clouds): none at its end.
+float thinning(float away, float reach)
+{
+    constexpr float kThins = 0.25f;
+    const float left = reach > 0.0f ? 1.0f - away / reach : 0.0f;
+    return left <= 0.0f ? 0.0f : (left < kThins ? left / kThins : 1.0f);
 }
 
 // A share (0 to 1) as the draws hold it.
@@ -165,9 +174,18 @@ void ModernObjects::setModels(const scene::ObjectModels* models, const ModelMesh
     meshes_ = meshes;
     tables_ = tables;
     softKinds_.fill(0);
+    flames_.fill(0);
+    if (cloudShapes_ != nullptr)
+    {
+        cloudShapes_->count = 0;
+    }
     forgetCells();
     if (tables_ != nullptr)
     {
+        for (size_t i = 0; i < patternShares_.size(); ++i)
+        {
+            patternShares_[i] = patternShare(i);
+        }
         seed_ = tables_->drawSeed;
         for (size_t i = 0; i < data::kModelColourSlots; ++i)
         {
@@ -189,6 +207,7 @@ ModernObjects::~ModernObjects()
     delete cells_;
     delete[] lamps_;
     delete smoke_;
+    delete cloudShapes_;
     delete shadowGround_;
 }
 
@@ -206,6 +225,10 @@ void ModernObjects::setSmoke(Smoke look)
     if (look != Smoke::Off && smoke_ == nullptr)
     {
         smoke_ = new (std::nothrow) SoftSmoke;
+    }
+    if (look != Smoke::Off && cloudShapes_ == nullptr)
+    {
+        cloudShapes_ = new (std::nothrow) CloudShapes;
     }
     smokeLook_ = smoke_ != nullptr ? look : Smoke::Off;
 }
@@ -377,7 +400,12 @@ void ModernObjects::buildScene(const scene::FrameSnapshot& snapshot, const Moder
     const float original =
         across > 0 ? static_cast<float>(camera.halfHeight) * corners.distance / static_cast<float>(across) : 0.0f;
     const float detail = settings_.detail == 0 ? 1.0f : static_cast<float>(settings_.detail);
-    sizeFactor_ = original > 0.0f ? camera.pixelsY / original * detail : detail;
+    const float pixels = original > 0.0f ? camera.pixelsY / original : 1.0f;
+    sizeFactor_ = pixels * detail;
+    // A plume's reach is the original's of its puff's size on the target: with more pixels it is seen farther, by the
+    // objects' multiplier once more at most (so at 1 the original's).
+    const float farther = settings_.distance == 0 ? 1.0f : static_cast<float>(settings_.distance);
+    plumeFactor_ = farther * (pixels < 1.0f ? 1.0f : lesser(pixels, farther));
     // The distances' shift: the camera's (the radar screen's looks their own).
     distanceShift_ = screen_ != nullptr ? (snapshot.screenDistanceShift & 0x1F) : 5;
     cameraScale_ = camera.scale > 0.0f ? camera.scale : 1.0f;
@@ -435,7 +463,11 @@ void ModernObjects::buildScene(const scene::FrameSnapshot& snapshot, const Moder
             trail(ribbon, &start, camera);
             continue;
         }
-        listObject(object, smoothed ? &motion->object(i) : nullptr, camera);
+        listObject(object, smoothed ? &motion->object(i) : nullptr, camera, settings_.distance);
+    }
+    if (screen_ == nullptr && snapshot.cloudLayer)
+    {
+        cloudLayer(snapshot, camera);
     }
     if (softens())
     {
@@ -547,8 +579,125 @@ int32_t ModernObjects::distanceBefore(int32_t distance, const core::fixed::Vecto
                     distanceShift_);
 }
 
+void ModernObjects::cloudLayer(const scene::FrameSnapshot& snapshot, const ModernCamera& camera)
+{
+    // The original's nine squares hold every cloud within its kinds' draw distance; a longer reach takes more of them.
+    uint32_t multiplier = settings_.distance < kMostCloudReach ? settings_.distance : kMostCloudReach;
+    multiplier = multiplier == 0 ? 1 : multiplier;
+    const int32_t rings = scene::kCloudRing * static_cast<int32_t>(multiplier);
+    for (int32_t right = -rings; right <= rings; ++right)
+    {
+        for (int32_t ahead = -rings; ahead <= rings; ++ahead)
+        {
+            for (const scene::DrawnCloud& cloud : snapshot.clouds)
+            {
+                const scene::DrawnObject object = scene::cloudObject(cloud, cameraAt_, right, ahead);
+                if (softens() && cloudShapes_ != nullptr)
+                {
+                    softCloud(object, camera, multiplier);
+                    continue;
+                }
+                listObject(object, nullptr, camera, multiplier);
+            }
+        }
+    }
+}
+
+size_t ModernObjects::cloudShapeOf(uint32_t kind, int32_t meshIndex)
+{
+    CloudShapes& all = *cloudShapes_;
+    for (size_t i = 0; i < all.count; ++i)
+    {
+        if (all.kinds[i] == kind)
+        {
+            return i;
+        }
+    }
+    if (all.count == CloudShapes::kKinds)
+    {
+        return CloudShapes::kKinds;
+    }
+    const size_t made = all.count++;
+    all.kinds[made] = kind;
+    CloudShape& shape = all.shapes[made];
+    shape = CloudShape{};
+    const ModelMesh& mesh = meshes_->mesh(meshIndex);
+    // Its bulges: the parts, where they stand in its own frame, as wide as they are.
+    Frame whole;
+    whole.axes = {Vec3{1.0f, 0.0f, 0.0f}, Vec3{0.0f, 1.0f, 0.0f}, Vec3{0.0f, 0.0f, 1.0f}};
+    scene::ColourWords colours = ownColours(mesh.shape);
+    for (size_t i = 0; i < mesh.partCount && shape.count < CloudShape::kMostPieces; ++i)
+    {
+        const MeshPart& part = meshes_->part(mesh, i);
+        Frame posed;
+        if (part.nested < 0 || !posePart(mesh, part, whole, colours, posed))
+        {
+            continue;
+        }
+        const float scale = squareRoot(dot(posed.axes[0], posed.axes[0]));
+        const float radius = meshes_->mesh(part.nested).radius * scale;
+        shape.pieces[shape.count++] = {posed.origin.x, 0.0f, posed.origin.z, radius, radius};
+    }
+    // Its outline and its two shades: its own flat face, whose back is seen from above.
+    std::array<Vec3, 64> outline;
+    size_t corners = 0;
+    const int16_t shift = mesh.shape.head().shift;
+    const float size = shift > 0 && shift < 16 ? static_cast<float>(1u << shift) : 1.0f;
+    for (int32_t i = 0; i < mesh.shape.faceCount() && corners == 0; ++i)
+    {
+        const data::ModelFace face = mesh.shape.face(i);
+        if (face.kind() != data::ModelFaceKind::Polygon)
+        {
+            continue;
+        }
+        const data::ModelPolygonRecord record = face.polygon();
+        all.under[made] = record.colour;
+        all.top[made] = record.backColour;
+        for (int32_t k = 0; k < face.cornerCount() && corners < outline.size(); ++k)
+        {
+            const data::ModelVertexRecord v = mesh.shape.vertex(face.corner(k));
+            outline[corners++] = {v.x * size, 0.0f, v.z * size};
+        }
+    }
+    fillCloud(shape, {outline.data(), corners});
+    return made;
+}
+
+void ModernObjects::softCloud(const scene::DrawnObject& object, const ModernCamera& camera, uint32_t multiplier)
+{
+    const int32_t meshIndex = models_->shape(object.kind) != nullptr ? meshes_->kindMesh(object.kind) : -1;
+    if (meshIndex < 0)
+    {
+        return;
+    }
+    const data::ObjectKind& type = models_->kinds[object.kind & 0x1FF];
+    const Vec3 at = camera.relative(object.drawn.position);
+    // Thinner over its last part, so that none comes at once.
+    const float reach = static_cast<float>(type.drawDistance) * 32.0f * static_cast<float>(multiplier);
+    const float share = thinning(squareRoot(dot(at, at)), reach);
+    float depth = 0.0f;
+    if (!(share > 0.0f) || !inView(camera, at, reachOf(type, meshIndex), depth))
+    {
+        return;
+    }
+    const size_t shape = cloudShapeOf(object.kind, meshIndex);
+    if (shape == CloudShapes::kKinds)
+    {
+        return;
+    }
+    const scene::ColourWords colours = ownColours(meshes_->mesh(meshIndex).shape);
+    CloudPlace place;
+    place.at = at;
+    place.share = share;
+    place.seed = object.kind * 1031u;
+    place.top = ownColour(cloudShapes_->top[shape], colours);
+    place.under = ownColour(cloudShapes_->under[shape], colours);
+    place.sun = sunWorld_;
+    addCloud(*smoke_, camera, cloudShapes_->shapes[shape], place, smokeLook_);
+}
+
 void ModernObjects::listObject(const scene::DrawnObject& object, const scene::smooth::SmoothPose* pose,
-                               const ModernCamera& camera)
+                               const ModernCamera& camera, uint32_t multiplier)
 {
     if ((object.flags & sim::kObjectOnGround) != 0)
     {
@@ -578,7 +727,7 @@ void ModernObjects::listObject(const scene::DrawnObject& object, const scene::sm
     // The original's distance (the camera's units, metres): its approximate length.
     const int32_t distance = x86::sar(
         fixed::approxLength3(x86::sub(cameraAt_.x, p.x), x86::sub(cameraAt_.y, p.y), x86::sub(cameraAt_.z, p.z)), 5);
-    const float reach = static_cast<float>(type.drawDistance) * static_cast<float>(settings_.distance);
+    const float reach = static_cast<float>(type.drawDistance) * static_cast<float>(multiplier);
     const float away = static_cast<float>(distance);
     const int32_t distanceThen = distanceBefore(distance, p, object.velocity);
     const float awayThen = static_cast<float>(distanceThen);
@@ -596,9 +745,13 @@ void ModernObjects::listObject(const scene::DrawnObject& object, const scene::sm
         return;
     }
     float asModel = shown;
+    // An explosion or another effect: as far as the multiplier says, whatever the detail (it has no mark beyond it).
+    const bool effect = object.stateCount == 2 && object.stepsLeft >= 0;
     if (type.drawDistance < kNearKinds)
     {
-        const float near = static_cast<float>(type.drawDistance >> 1) * sizeFactor_;
+        const float byDistance = static_cast<float>(multiplier);
+        const float factor = effect && byDistance > sizeFactor_ ? byDistance : sizeFactor_;
+        const float near = static_cast<float>(type.drawDistance >> 1) * factor;
         const float within = fadeShare(!(away > near), near - away, near - awayThen);
         if (within < 1.0f && object.farMark)
         {
@@ -690,7 +843,7 @@ void ModernObjects::listObject(const scene::DrawnObject& object, const scene::sm
     rootKind_ = kind;
     rootCell_ = false;
     rootLod_ = lodInt;
-    if (softens() && object.afterGround && object.stateCount == 2 && object.stepsLeft >= 0)
+    if (softens() && effect)
     {
         uint8_t& soft = softKinds_[kind & 0x1FF];
         if (soft == 0)
@@ -749,6 +902,7 @@ void ModernObjects::trail(const scene::DrawnTrail& t, const TrailStart* start, c
     {
         return;
     }
+    const float thins = softens() ? thinning(squareRoot(dot(origin, origin)), reach) : 1.0f;
     // The places from the newest to the end, each its width's and its pattern's measures (classic's arithmetic).
     struct Place
     {
@@ -871,7 +1025,7 @@ void ModernObjects::trail(const scene::DrawnTrail& t, const TrailStart* start, c
             soft[k].at = place.at;
             soft[k].across = across[k];
             soft[k].half = place.half;
-            soft[k].share = place.share;
+            soft[k].share = thins * place.share;
             soft[k].along = kTilesAStep * static_cast<float>(place.laid);
         }
         if (start != nullptr && speed > 0.0f)
@@ -943,14 +1097,16 @@ void ModernObjects::plume(const scene::DrawnPlume& p, float steps, const Vec3* s
     float size = static_cast<float>(p.size);
     Vec3 at = source != nullptr ? *source : camera.relative(p.position);
     // The original's reach: 256 times the size by the depth in its scaled camera space, not by the straight way (its
-    // depth's scale below 1, so a plume farther than 256 sizes is still drawn), here times the objects' multiplier.
+    // depth's scale below 1, so a plume farther than 256 sizes is still drawn), here times the plumes' factor.
     const HalfTangents half = halfTangents(camera);
     const float depthScale = half.x < half.y ? half.x : half.y;
-    const float reach = (size + 1.0f) * 256.0f * static_cast<float>(settings_.distance == 0 ? 1u : settings_.distance);
-    if (!(dot(camera.axes[2], at) * depthScale < reach))
+    const float reach = (size + 1.0f) * 256.0f * plumeFactor_;
+    const float deep = dot(camera.axes[2], at) * depthScale;
+    if (!(deep < reach))
     {
         return;
     }
+    const float thins = softens() ? thinning(deep, reach) : 1.0f;
     // From a puff to the next, what that grows by, and the two ways the thin smoke sways.
     const auto times = [](const Vec3& v, float by) { return Vec3{v.x * by, v.y * by, v.z * by}; };
     const auto sum = [](const Vec3& a, const Vec3& b) { return Vec3{a.x + b.x, a.y + b.y, a.z + b.z}; };
@@ -1056,11 +1212,12 @@ void ModernObjects::plume(const scene::DrawnPlume& p, float steps, const Vec3* s
             made.radius = s.size;
             made.ground = ground;
             made.seed = seed + 0x9E37u * s.born;
+            const float share = thins * s.share;
             if (s.thin)
             {
                 // Darker near the fire.
                 made.colour = mixed(grey, black, s.dense / kDenseFirst * 0.7f);
-                made.share = s.share * densityOf(s.dense);
+                made.share = share * densityOf(s.dense);
                 made.nearer = kSmokeNearer;
                 made.drift = kSmokeDrift * age;
             }
@@ -1071,7 +1228,7 @@ void ModernObjects::plume(const scene::DrawnPlume& p, float steps, const Vec3* s
                 const float left = s.dense / kDenseFirst;
                 made.colour =
                     mixed(black, mixed(red, yellow, densityOf(s.dense)), left < kBurns ? left / kBurns : 1.0f);
-                made.share = s.share * (0.6f + 0.4f * left);
+                made.share = share * (0.6f + 0.4f * left);
                 made.ground = kNoSmokeGround;
                 made.nearer = kFireNearer;
                 made.drift = kFireDrift * age;
@@ -1496,22 +1653,11 @@ void ModernObjects::addPuffs(const ModelMesh& mesh, const MeshLevel& level, cons
         {
             continue;
         }
-        const auto coloured = [&](uint16_t word)
-        {
-            scene::SlotReads reads;
-            const uint16_t resolved = scene::resolveColour(word, colours, slots_, seed_, reads);
-            const ShadeEntry entry = shadeEntry(*tables_, resolved, false, static_cast<int16_t>(ambient_));
-            SmokeColour c = colourOf(entryShade(entry, ambient_, sunLight_, 0.0f, false));
-            // Red to yellow burns.
-            const float warm = (c.r - c.b) * 2.5f;
-            c.glow = warm < 0.0f ? 0.0f : (warm > 1.0f ? 1.0f : warm);
-            return c;
-        };
-        SmokeColour colour = coloured(record.colour);
+        SmokeColour colour = ownColour(record.colour, colours);
         float dense = patternShare(static_cast<size_t>(record.pattern));
         if (record.secondColour != data::kModelColourNone)
         {
-            colour = mixed(coloured(record.secondColour), colour, dense);
+            colour = mixed(ownColour(record.secondColour, colours), colour, dense);
             dense = 1.0f;
         }
         if (soft.flat)
@@ -1547,6 +1693,54 @@ void ModernObjects::addPuffs(const ModelMesh& mesh, const MeshLevel& level, cons
     made.drift = (made.colour.glow > 0.5f ? 0.012f : 0.004f) * effect_.age;
     made.path = effect_.path;
     list[count++] = made;
+}
+
+SmokeColour ModernObjects::ownColour(uint16_t word, const scene::ColourWords& colours)
+{
+    scene::SlotReads reads;
+    const uint16_t resolved = scene::resolveColour(word, colours, slots_, seed_, reads);
+    const ShadeEntry entry = shadeEntry(*tables_, resolved, false, static_cast<int16_t>(ambient_));
+    SmokeColour c = colourOf(entryShade(entry, ambient_, sunLight_, 0.0f, false));
+    // Red to yellow burns.
+    const float warm = (c.r - c.b) * 2.5f;
+    c.glow = warm < 0.0f ? 0.0f : (warm > 1.0f ? 1.0f : warm);
+    return c;
+}
+
+bool ModernObjects::softFlame(int32_t index, const MeshLevel& level, const Frame& frame,
+                              const scene::ColourWords& colours, const Item& item)
+{
+    uint8_t& known = flames_[static_cast<size_t>(index)];
+    const ModelMesh& mesh = meshes_->mesh(index);
+    if (known == 1 || (known == 3 && !inFlame_))
+    {
+        return false;
+    }
+    const FlameShape flame = flameShape(mesh.shape, level.faceCount, patternShares_, inFlame_);
+    if (known == 0)
+    {
+        const bool alone = flameShape(mesh.shape, level.faceCount, patternShares_, false).count > 0;
+        const bool part = flameShape(mesh.shape, level.faceCount, patternShares_, true).count > 0;
+        known = alone ? 2 : (part ? 3 : 1);
+    }
+    if (flame.count == 0)
+    {
+        return false;
+    }
+    FlamePlace place;
+    place.axes = frame.axes;
+    place.origin = frame.origin;
+    for (size_t i = 0; i < flame.count; ++i)
+    {
+        place.colours[i] = ownColour(flame.layers[i].colour, colours);
+    }
+    place.share = item.to - item.from;
+    place.seed = static_cast<uint32_t>(index) * 31u;
+    constexpr float kFlicker = 0.19f;       // tiles a step
+    constexpr uint32_t kFlickerSteps = 100; // whole tiles
+    place.moment = kFlicker * (static_cast<float>(snapshot_->step % kFlickerSteps) + steps_);
+    addFlame(*smoke_, *camera_, flame, place, smokeLook_);
+    return true;
 }
 
 void ModernObjects::forgetCells()
@@ -2362,6 +2556,8 @@ void ModernObjects::modelAtLevel(int32_t meshIndex, int32_t level, const Frame& 
         addPuffs(mesh, chosen, frame, own, item, faces, sheer);
         faces = faces && !effect_.next;
     }
+    const bool flame = !effect_.on && !item.flatten && softens() && softFlame(meshIndex, chosen, frame, own, item);
+    faces = faces && !flame;
     ModelDraw* draw = faces ? addDraw(meshIndex, frame, item) : nullptr;
     if (draw != nullptr)
     {
@@ -2416,6 +2612,8 @@ void ModernObjects::modelAtLevel(int32_t meshIndex, int32_t level, const Frame& 
             continue;
         }
         const uint64_t path = effect_.path;
+        const bool inFlame = inFlame_;
+        inFlame_ = flame;
         if (effect_.on)
         {
             // Its draws of chance by its place in the model: the same at every picture and at both ages.
@@ -2432,6 +2630,7 @@ void ModernObjects::modelAtLevel(int32_t meshIndex, int32_t level, const Frame& 
             childModel(part, posed, moved, item, depth, false, &flat);
         }
         effect_.path = path;
+        inFlame_ = inFlame;
     }
 }
 

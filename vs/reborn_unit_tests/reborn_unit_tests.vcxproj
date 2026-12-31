@@ -402,6 +402,8 @@
     <ClCompile Include="..\..\tests\unit\render\HillReliefTests.cpp" />
     <ClCompile Include="..\..\tests\unit\render\SeaLookTests.cpp" />
     <ClCompile Include="..\..\tests\unit\render\SmokeLookTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\render\FlameLookTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\render\CloudLookTests.cpp" />
     <ClCompile Include="..\..\tests\unit\render\ShadowGroundTests.cpp" />
     <ClCompile Include="..\..\tests\unit\render\PictureTilesTests.cpp" />
     <ClCompile Include="..\..\tests\unit\player\PlayerKeysTests.cpp" />
