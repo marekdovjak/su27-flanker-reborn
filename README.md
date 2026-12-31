@@ -22,7 +22,7 @@ pictures compared.
 
 ![The aircraft from outside, over the land](docs/pictures/over-the-land.png)
 
-**Status: version 0.6.0, for Windows 11 and macOS.** Choose one of the original's missions in the menu, or make your own
+**Status: version 0.6.0, for Windows 11, macOS and Linux.** Choose one of the original's missions in the menu, or make your own
 on the map, and fly it, alone or with others on your home network, or watch one of the recorded flights: the player's
 aircraft with its cockpit, avionics and weapons, the computer's aircraft, the ground units and ships, the sound, a
 joystick or a gamepad.
@@ -42,7 +42,7 @@ joystick or a gamepad.
 - The HUD, the cockpit's needles and the texts sharp at any size, the mirrors at the window's resolution.
 - The outside view turned and zoomed smoothly by the keys, and by the mouse too; the original's moves in steps.
 - The sound mixed at your sound card's quality.
-- A program for Windows 11 (64 bits) and for the Mac, with a joystick or a gamepad; no emulator, no patched game.
+- A program for Windows 11 (64 bits), the Mac and Linux, with a joystick or a gamepad; no emulator, no patched game.
 - Every function on the key, the joystick's button, hat or axis you choose, with several joysticks at once.
 - The original's own picture one key away (F12), and the same flight in both.
 - The known bugs of the original's simulation fixed by one switch (SETTINGS, GAME), if you want; it is off, and the
@@ -57,8 +57,8 @@ help.
 
 ## Fly it
 
-You need **your own *Squadron Commander's Edition* 1.5**, installed in a folder of your computer (for a Mac: that folder
-copied from a PC). The game is not part of this project; its files are only read.
+You need **your own *Squadron Commander's Edition* 1.5**, installed in a folder of your computer (for a Mac or Linux: that
+folder copied from a PC with Windows). The game is not part of this project; its files are only read.
 
 **Windows 11** (64 bits, a graphics driver with OpenGL 3.3):
 
@@ -79,9 +79,12 @@ copied from a PC). The game is not part of this project; its files are only read
 2. Open it. The first time macOS does not know who made it and refuses: System Settings, Privacy & Security, "Open
    Anyway".
 
-**Linux** (a 64-bit Intel or AMD processor; Ubuntu 22.04, Debian 12, Fedora 36 or a newer system): a package comes with
-the next release, until then build it yourself (below). So far it was tried in containers and in WSL only, not on a PC
-with Linux.
+**Linux** (a 64-bit Intel or AMD processor, a graphics driver with OpenGL 3.3; Ubuntu 22.04, Linux Mint 21, Debian 12,
+Fedora 36 or a newer system). So far it was tried in containers and in WSL only, not on a PC with Linux:
+
+1. Take the `linux-x64` package from [the releases](https://github.com/marekdovjak/su27-flanker-reborn/releases) and
+   unpack it where it is to stay.
+2. Start `./su27-flanker-reborn` in its folder. `./add-to-menu.sh`, run once, puts it among your applications.
 
 Then choose the folder of your game (the one with `FSIM.LBB` and `SU27.EXE`), and the menu comes. Its green button puts
 you straight into an aircraft; MISSIONS has every mission of your game with its briefing, RECORDINGS the recorded

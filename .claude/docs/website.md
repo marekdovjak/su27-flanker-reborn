@@ -25,8 +25,7 @@ readme's pictures").
 ## Rules
 
 - **What the page says is the readme's**: a change of the readme's list, platforms, steps or the video's address is made
-  here in the same step. The page has Linux in one line until a release has its package. One thing is the page's alone:
-  the iPad, the iPhone and Android, which the readme does not name
+  here in the same step. One thing is the page's alone: the iPad, the iPhone and Android, which the readme does not name
   (`decisions.md`, 2026-12-30). The page names no version; its links go to the latest release.
 - **Only the readme's pictures** (`docs/pictures/`, `original.md`): none of its own.
 - **Everything in `docs/` is on the web** once pushed; the project's own docs are in `.claude/docs/`.

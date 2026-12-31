@@ -21,7 +21,7 @@ left of it comes here. Design: `.claude/docs/architecture.md`; checks and the ga
   the controls (`controls.md`).
 - The Mac: the dialogs, the sound, fullscreen, the keys without a numpad (`app.md` "Without a numpad"), the table of the
   controls with a joystick.
-- Linux, before its first release: a real one started from a USB stick on the PC (in WSL the window and the sound work):
+- Linux, released since 0.6.0: a real one started from a USB stick on the PC (in WSL the window and the sound work):
   the graphics driver, how smooth it is, Alt+Enter and Alt+Tab in GNOME or KDE, the sound, the folder's choice, a joystick
   or a gamepad.
 - The Android tablet with its new package: the mission editor, sharing.
