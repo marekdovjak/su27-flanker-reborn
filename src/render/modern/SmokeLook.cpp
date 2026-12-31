@@ -118,7 +118,8 @@ void SoftSmoke::puff(const SmokePuff& given)
     const Vec3& down = camera.axes[1];
     const TilePlace tile = tilePlace(p.seed);
     const float away = squareRoot(dot(p.at, p.at)) / p.radius;
-    const float within = held((kHazeFrom - away) / (kHazeFrom - kHazeWhole));
+    // (A flame is no cloud the eye could be in.)
+    const float within = p.flame ? 0.0f : held((kHazeFrom - away) / (kHazeFrom - kHazeWhole));
     const std::array<uint8_t, 4> colour = bytesOf(p.colour);
     if (within > 0.0f && room())
     {
@@ -145,7 +146,7 @@ void SoftSmoke::puff(const SmokePuff& given)
     }
     const float share = p.share * (1.0f - within);
     const Vec3 c = camera.toCamera(p.at);
-    const float side = p.radius * kPuffSpread;
+    const float side = p.radius * (p.flame ? 1.0f : kPuffSpread);
     if (!(share > kLeastShare) || !(c.z > kNearestSmoke) || !room())
     {
         return;
@@ -176,6 +177,7 @@ void SoftSmoke::puff(const SmokePuff& given)
         v.share = share;
         // Whole a little over the ground, gone a little under it.
         v.above = p.halo                      ? kHaloAbove
+                  : p.flame                   ? kFlameAbove
                   : p.ground > kNoSmokeGround ? 0.7f + (whole.y - p.ground) / (0.5f * p.radius)
                                               : 1.0f;
         v.colour = colour;

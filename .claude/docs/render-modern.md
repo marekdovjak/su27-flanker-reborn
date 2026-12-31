@@ -57,6 +57,8 @@ the RGB comparison (`frames.md` "frame-diff").
 - `src/render/modern/SmokeLook.h`, `src/render/modern/SmokeLook.cpp` — the soft smoke: a picture's billows, sorted, an
   effect's puffs between two steps, their light, the billows' tile ("The soft smoke"; portable, no GL);
   `src/render/modern/SmokePainter.h`, `src/render/modern/SmokePainter.cpp` — they drawn.
+- `src/render/modern/FlameLook.h`, `src/render/modern/FlameLook.cpp` — which models are a flame, a flame as a soft body
+  along its axis ("The soft flames"; portable, no GL).
 - `src/render/modern/TileNoise.h` — the noise the hills' and the smoke's tiles are made of (portable, no GL).
 - `src/render/modern/ShadowGround.h`, `src/render/modern/ShadowGround.cpp` — which faces of the ground a shadow lies on
   and where it is cut ("The shadows on the ground's shape"; portable, no GL).
@@ -103,6 +105,8 @@ the RGB comparison (`frames.md` "frame-diff").
 - `tests/unit/render/SeaLookTests.cpp` — the waves' tile, the map's sea, the sun's glint (no context).
 - `tests/unit/render/SmokeLookTests.cpp` — the billows' tile, the pieces' order and places, an effect between two steps
   (no context).
+- `tests/unit/render/FlameLookTests.cpp` — a flame's layers, its density from the side and from behind (no context), on
+  the model `tests/unit/render/FlameSample.h` writes.
 - `tests/unit/render/ShadowGroundTests.cpp` — the faces a shadow lies on, on a ridge the test writes (no context).
 - `tests/unit/render/GroundCellsTests.cpp` — the ground's cells: nothing seen is left out, the order kept (no context).
 - `tests/unit/render/PictureTilesTests.cpp` — a picture's tiles (no context).
@@ -666,6 +670,25 @@ dense stays the original's course; only how it is drawn changes. Three settings 
 - **Known**: a billow has no thickness, so what is in the middle of it stands before or behind it as a whole; it throws no
   shadow, and a fire lights the air around it but not the ground.
 
+### The soft flames
+
+A part of the look above (the setting `smoke`; `off`: the model's faces as they are): the flame of an afterburner and of
+a motor as one soft body along its axis. How long, how wide and how dense it is stays the model's.
+
+- **The original's flame** (**verified** 2026-12-31, the models of `SHPLIB.LBB`): a part of see-through patterned faces in
+  the picture's own white, yellow or red, from the model's origin backwards along x. An aircraft's is two shells of eight
+  sides, a longer yellow one with an eighth of its pixels drawn and a shorter white one with a quarter; a motor's two or
+  three crossed pairs of blades. Its part grows with the state word 13 (`scene.md`) and rolls by chance at each picture.
+- **Which model is one** (`flameShape`): every face of it see-through in those three colours, its length backwards over
+  1.5 times its half width, hardly anything before its origin; at least four faces, or any number within another flame.
+  Smoke's grey faces, a lamp's beam and the effects ("An explosion", above) are none. Looked at once a mesh.
+- **Drawn** (`addFlame`): each colour a row of round pieces on the axis, 8/15 of their radius apart, as wide as the faces
+  are there and dense enough that together they cover about what the two sides of the shell do, the same from the side
+  and from behind. No piece is finer than a pixel: farther off there are fewer, and what would be finer thins out. They flicker a
+  little; the yellow turns redder towards the end. They are pieces of the soft smoke: its order, its room, its depth test.
+- **`strong`**: denser, with its light in the air around it.
+- **Known**: it lights nothing but the air. The radar's screen and the flat look keep the faces.
+
 ### The shadows on the ground's shape
 
 This program's own addition (the setting `ground-shadows`; only in the look `smooth`). The original lays an object's shadow
@@ -1179,11 +1202,12 @@ each, **verified** 2026-12-22): the mission's ground units drawn by both.
 `tests/unit/render/SmokeLookTests.cpp`: the billows' tile repeating, from its creases to its tops; a puff facing the eye, the
 farthest first, none behind or beside the view; the haze as the eye comes in; what a burst sends into the ground; an
 effect's puffs between two ages; more pieces than the room, counted. `ModernObjectsTests.cpp` has a plume, a trail and an explosion with the look, in the
-smooth look only. `ShadowGroundTests.cpp`, on a ridge it writes: without a mesh one piece at sea level, over one slope one
+smooth look only, and a flame. `FlameLookTests.cpp`: what is a flame and what is none, its layers' ends and widths; the same
+density from the side and from behind, even along it, none past its rim; fewer pieces farther off. `ShadowGroundTests.cpp`, on a ridge it writes: without a mesh one piece at sea level, over one slope one
 piece in its plane, over the crest and the foot every ray along the sun on the ground, a slope turned away from the sun
 or above what throws the shadow left out. `GroundMeshesGameTests.cpp` lays shadows on the hills of the game's map: the rays
 end on the ground as it is drawn (all but a few in ten thousand, at its folds). `ModernTests.cpp`: smoke over the
-picture, brighter toward its fire; a shadow over a ridge's crest darkening each pixel of both slopes once; each of the two off
+picture, brighter toward its fire; a flame brightest at its middle, fading without a step to its rim; a shadow over a ridge's crest darkening each pixel of both slopes once; each of the two off
 the same in every pixel.
 
 `tests/unit/render/OverlayLayoutTests.cpp`: the overlay's mapping (centred, the status line across), the HUD's pitch

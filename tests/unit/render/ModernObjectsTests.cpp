@@ -22,6 +22,7 @@
 #include "sim/SimObject.h"
 #include "sim/Trail.h"
 #include "unit/Test.h"
+#include "unit/render/FlameSample.h"
 
 #include <algorithm>
 #include <array>
@@ -29,6 +30,7 @@
 #include <memory>
 #include <span>
 #include <string_view>
+#include <vector>
 #if !defined(REBORN_TEST_MINIMAL)
 #include <string> // the first wrong shade's description (doctest's INFO)
 #endif
@@ -1905,4 +1907,44 @@ TEST_CASE("modern objects: a plume, a trail and an explosion as soft smoke, in t
     objects.build(g.snapshot, camera640(g.snapshot));
     CHECK(pieces() == 0);
     CHECK(objects.draws().size() == 1);
+}
+
+TEST_CASE("modern objects: a flame's faces as a soft flame, in the smooth look with the smoke's setting only")
+{
+    const SharedCase sharedCase;
+    Shared& g = shared();
+    modern::ModernObjects& objects = g.objects;
+    g.tables.fillPatterns[reborn::test::FlameSample::kPattern].fill(0x5);
+    objects.setMap(nullptr);
+    objects.setSettings(modern::ObjectSettings{1, 1, 3});
+    const std::vector<uint8_t> bytes = reborn::test::FlameSample{}.bytes();
+    data::Model model;
+    REQUIRE(model.open(bytes) == data::ModelError::None);
+    g.models.models[kKind] = model;
+    g.meshes.build(g.models, nullptr, nullptr);
+    objects.setModels(&g.models, &g.meshes, &g.tables);
+    place(g.snapshot, 8000, 3);
+    g.snapshot.palette.fill(data::Rgb{uint8_t{250}, uint8_t{250}, uint8_t{80}});
+    const auto pieces = [&] { return objects.smoke() == nullptr ? size_t{0} : objects.smoke()->count(); };
+    objects.build(g.snapshot, camera640(g.snapshot));
+    CHECK(objects.draws().size() == 1);
+    CHECK(pieces() == 0);
+    objects.setSmoke(modern::Smoke::Soft);
+    objects.build(g.snapshot, camera640(g.snapshot));
+    CHECK(objects.draws().empty());
+    const size_t soft = pieces();
+    CHECK(soft > 20);
+    CHECK(objects.smoke()->piece(0)[0].above == modern::kFlameAbove);
+    objects.setSmoke(modern::Smoke::Strong); // and its light in the air
+    objects.build(g.snapshot, camera640(g.snapshot));
+    CHECK(pieces() == soft + 1);
+    objects.setLook(modern::Look::Flat);
+    objects.build(g.snapshot, camera640(g.snapshot));
+    CHECK(objects.draws().size() == 1);
+    CHECK(pieces() == 0);
+    objects.setLook(modern::Look::Smooth);
+    objects.setSmoke(modern::Smoke::Off);
+    objects.build(g.snapshot, camera640(g.snapshot));
+    CHECK(objects.draws().size() == 1);
+    CHECK(pieces() == 0);
 }

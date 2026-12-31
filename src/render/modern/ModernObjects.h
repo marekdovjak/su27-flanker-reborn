@@ -406,6 +406,11 @@ private:
     // space): -1 out of the view, 0 wholly before the eye, 1 reaching it.
     static int32_t originalSphereSeen(const ModernCamera& camera, const Vec3& centre, float radius);
     float patternShare(size_t pattern) const;
+    // An effect's or a flame's colour word as the picture draws it.
+    SmokeColour ownColour(uint16_t word, const scene::ColourWords& colours);
+    // The mesh as a soft flame (FlameLook.h) in place of its faces; false when it is no flame.
+    bool softFlame(int32_t mesh, const MeshLevel& level, const Frame& frame, const scene::ColourWords& colours,
+                   const Item& item);
     // The picture's smoke is the soft one.
     bool softens() const
     {
@@ -571,7 +576,11 @@ private:
     };
     EffectWalk effect_{};
     std::array<uint8_t, 512> softKinds_{}; // whether a kind's model is drawn softly: 0 not known yet, 1 no, 2 yes
-    float steps_ = 0.0f;                   // the picture's moment from the snapshot's step
+    // Whether a mesh is a flame: 0 not known yet, 1 no, 2 by itself, 3 only as a flame's part.
+    std::array<uint8_t, ModelMeshes::kMaxMeshes> flames_{};
+    std::array<float, data::kFillPatterns> patternShares_{};
+    bool inFlame_ = false; // the parts of a flame being drawn
+    float steps_ = 0.0f;   // the picture's moment from the snapshot's step
 
     // The picture's.
     const scene::FrameSnapshot* snapshot_ = nullptr;

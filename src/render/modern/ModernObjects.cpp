@@ -1,5 +1,6 @@
 #include "render/modern/ModernObjects.h"
 
+#include "render/modern/FlameLook.h"
 #include "render/modern/LampGlow.h"
 
 #include "core/FixedMath.h"
@@ -165,9 +166,14 @@ void ModernObjects::setModels(const scene::ObjectModels* models, const ModelMesh
     meshes_ = meshes;
     tables_ = tables;
     softKinds_.fill(0);
+    flames_.fill(0);
     forgetCells();
     if (tables_ != nullptr)
     {
+        for (size_t i = 0; i < patternShares_.size(); ++i)
+        {
+            patternShares_[i] = patternShare(i);
+        }
         seed_ = tables_->drawSeed;
         for (size_t i = 0; i < data::kModelColourSlots; ++i)
         {
@@ -1496,22 +1502,11 @@ void ModernObjects::addPuffs(const ModelMesh& mesh, const MeshLevel& level, cons
         {
             continue;
         }
-        const auto coloured = [&](uint16_t word)
-        {
-            scene::SlotReads reads;
-            const uint16_t resolved = scene::resolveColour(word, colours, slots_, seed_, reads);
-            const ShadeEntry entry = shadeEntry(*tables_, resolved, false, static_cast<int16_t>(ambient_));
-            SmokeColour c = colourOf(entryShade(entry, ambient_, sunLight_, 0.0f, false));
-            // Red to yellow burns.
-            const float warm = (c.r - c.b) * 2.5f;
-            c.glow = warm < 0.0f ? 0.0f : (warm > 1.0f ? 1.0f : warm);
-            return c;
-        };
-        SmokeColour colour = coloured(record.colour);
+        SmokeColour colour = ownColour(record.colour, colours);
         float dense = patternShare(static_cast<size_t>(record.pattern));
         if (record.secondColour != data::kModelColourNone)
         {
-            colour = mixed(coloured(record.secondColour), colour, dense);
+            colour = mixed(ownColour(record.secondColour, colours), colour, dense);
             dense = 1.0f;
         }
         if (soft.flat)
@@ -1547,6 +1542,54 @@ void ModernObjects::addPuffs(const ModelMesh& mesh, const MeshLevel& level, cons
     made.drift = (made.colour.glow > 0.5f ? 0.012f : 0.004f) * effect_.age;
     made.path = effect_.path;
     list[count++] = made;
+}
+
+SmokeColour ModernObjects::ownColour(uint16_t word, const scene::ColourWords& colours)
+{
+    scene::SlotReads reads;
+    const uint16_t resolved = scene::resolveColour(word, colours, slots_, seed_, reads);
+    const ShadeEntry entry = shadeEntry(*tables_, resolved, false, static_cast<int16_t>(ambient_));
+    SmokeColour c = colourOf(entryShade(entry, ambient_, sunLight_, 0.0f, false));
+    // Red to yellow burns.
+    const float warm = (c.r - c.b) * 2.5f;
+    c.glow = warm < 0.0f ? 0.0f : (warm > 1.0f ? 1.0f : warm);
+    return c;
+}
+
+bool ModernObjects::softFlame(int32_t index, const MeshLevel& level, const Frame& frame,
+                              const scene::ColourWords& colours, const Item& item)
+{
+    uint8_t& known = flames_[static_cast<size_t>(index)];
+    const ModelMesh& mesh = meshes_->mesh(index);
+    if (known == 1 || (known == 3 && !inFlame_))
+    {
+        return false;
+    }
+    const FlameShape flame = flameShape(mesh.shape, level.faceCount, patternShares_, inFlame_);
+    if (known == 0)
+    {
+        const bool alone = flameShape(mesh.shape, level.faceCount, patternShares_, false).count > 0;
+        const bool part = flameShape(mesh.shape, level.faceCount, patternShares_, true).count > 0;
+        known = alone ? 2 : (part ? 3 : 1);
+    }
+    if (flame.count == 0)
+    {
+        return false;
+    }
+    FlamePlace place;
+    place.axes = frame.axes;
+    place.origin = frame.origin;
+    for (size_t i = 0; i < flame.count; ++i)
+    {
+        place.colours[i] = ownColour(flame.layers[i].colour, colours);
+    }
+    place.share = item.to - item.from;
+    place.seed = static_cast<uint32_t>(index) * 31u;
+    constexpr float kFlicker = 0.19f;       // tiles a step
+    constexpr uint32_t kFlickerSteps = 100; // whole tiles
+    place.moment = kFlicker * (static_cast<float>(snapshot_->step % kFlickerSteps) + steps_);
+    addFlame(*smoke_, *camera_, flame, place, smokeLook_);
+    return true;
 }
 
 void ModernObjects::forgetCells()
@@ -2362,6 +2405,8 @@ void ModernObjects::modelAtLevel(int32_t meshIndex, int32_t level, const Frame& 
         addPuffs(mesh, chosen, frame, own, item, faces, sheer);
         faces = faces && !effect_.next;
     }
+    const bool flame = !effect_.on && !item.flatten && softens() && softFlame(meshIndex, chosen, frame, own, item);
+    faces = faces && !flame;
     ModelDraw* draw = faces ? addDraw(meshIndex, frame, item) : nullptr;
     if (draw != nullptr)
     {
@@ -2416,6 +2461,8 @@ void ModernObjects::modelAtLevel(int32_t meshIndex, int32_t level, const Frame& 
             continue;
         }
         const uint64_t path = effect_.path;
+        const bool inFlame = inFlame_;
+        inFlame_ = flame;
         if (effect_.on)
         {
             // Its draws of chance by its place in the model: the same at every picture and at both ages.
@@ -2432,6 +2479,7 @@ void ModernObjects::modelAtLevel(int32_t meshIndex, int32_t level, const Frame& 
             childModel(part, posed, moved, item, depth, false, &flat);
         }
         effect_.path = path;
+        inFlame_ = inFlame;
     }
 }
 

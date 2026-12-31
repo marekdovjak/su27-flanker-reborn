@@ -1218,7 +1218,7 @@ from it, and:
 | 1 | `-(roll rate << 3)` |
 | 2 | `-((pitch rate << 5) + angle of attack)` |
 | 3 | `yaw rate << 6` |
-| 13 | the afterburner's part (5) as `travel * 500 / whole + 4000` |
+| 13 | the afterburner's part (5) as `travel * 500 / whole + 4000`: its flame grows from nothing at 4097 to whole at 4500 |
 | 14 | the angle of attack when the speed is above `0x5A`, else 0 |
 | 15 | the angle of attack |
 | 16 | the part 4 `<< 14 / whole` |

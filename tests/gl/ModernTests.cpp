@@ -20,6 +20,7 @@
 #include "scene/Views.h"
 #include "sim/Ground.h"
 #include "unit/data/MapSample.h"
+#include "unit/render/FlameSample.h"
 
 #include <algorithm>
 #include <array>
@@ -2181,6 +2182,87 @@ TEST_CASE("modern objects: soft smoke over the picture, its fire the brighter si
     drawn.renderer->setLook(modern::Look::Smooth);
     REQUIRE(drawn.capture());
     CHECK(drawn.rgba == before);
+    drawn.renderer->setObjectModels(nullptr, nullptr);
+}
+
+TEST_CASE("modern objects: a soft flame is brighter than what is behind it, the most at its middle, soft at its rim")
+{
+    reborn::render::gl::Functions* context = glTestContext();
+    REQUIRE(context != nullptr);
+    Drawn drawn;
+    REQUIRE(drawn.make(*context));
+    data::PictureTables tables = bandTables();
+    for (auto& pattern : tables.fillPatterns)
+    {
+        pattern.fill(0x5);
+    }
+    for (size_t i = 0; i < tables.colourRamps.size(); ++i)
+    {
+        tables.colourRamps[i] = static_cast<uint8_t>(i & 0xF);
+    }
+    drawn.renderer->setTables(tables);
+    const auto made = std::make_unique<ShadowScene>();
+    made->models.trig = &made->trig;
+    const std::vector<uint8_t> bytes = reborn::test::FlameSample{}.bytes();
+    data::Model model;
+    REQUIRE(model.open(bytes) == data::ModelError::None);
+    constexpr uint32_t kFlame = 3;
+    made->models.models[kFlame] = model;
+    made->models.present[kFlame] = true;
+    made->models.kinds[kFlame].hasShape = true;
+    made->models.kinds[kFlame].radius = 60;
+    made->models.kinds[kFlame].drawDistance = 3000;
+    drawn.renderer->setObjectModels(&made->models, nullptr);
+    scene::FrameSnapshot& snap = *drawn.snapshot;
+    snap.view = scene::ViewKind::Outside;
+    snap.palette.fill(data::Rgb{0, 40, 80});
+    snap.palette[modern::kEngineColourBase + 0xE] = data::Rgb{252, 252, 84};
+    snap.palette[modern::kEngineColourBase + 0xF] = data::Rgb{252, 252, 252};
+    snap.timeOfDay.cameraFlags = 0x2;
+    snap.timeOfDay.ambient = 0x2000;
+    snap.objectCount = 0;
+    REQUIRE(drawn.capture());
+    const auto empty = drawn.rgba;
+    // Across the view, 4000 units before the eye: its tail to the view's left.
+    const auto& axes = snap.camera.pose.axes;
+    snap.objectCount = 1;
+    scene::DrawnObject& o = snap.objects[0];
+    o = scene::DrawnObject{};
+    o.id = 9;
+    o.kind = kFlame;
+    o.drawn.axes = axes;
+    o.drawn.position = snap.camera.pose.position;
+    o.drawn.position.x += (int32_t{axes.axis[2].x} * 4000) >> 14;
+    o.drawn.position.y += (int32_t{axes.axis[2].y} * 4000) >> 14;
+    o.drawn.position.z += (int32_t{axes.axis[2].z} * 4000) >> 14;
+    REQUIRE(drawn.capture());
+    const auto faces = drawn.rgba;
+    const bool facesSeen = faces != empty; // not in the check: its text would be both pictures
+    CHECK(facesSeen);
+    REQUIRE(drawn.renderer->setSmoke(modern::Smoke::Soft));
+    REQUIRE(drawn.capture());
+    const bool softSeen = drawn.rgba != faces;
+    CHECK(softSeen);
+    const int x = 300;
+    const Pixel middle = drawn.pixel(x, 240);
+    const Pixel was = at(empty, 640, 480, x, 240);
+    CHECK(middle.r > was.r + 60);
+    CHECK(middle.g > was.g + 60);
+    // Down from its middle it only fades, in no step larger than a few shades.
+    int last = middle.r;
+    for (int y = 241; y < 300; ++y)
+    {
+        CAPTURE(y);
+        const int here = drawn.pixel(x, y).r;
+        CHECK(here <= last + 8);
+        CHECK(here >= last - 40);
+        last = here;
+    }
+    CHECK(last == at(empty, 640, 480, x, 299).r);
+    REQUIRE(drawn.renderer->setSmoke(modern::Smoke::Off));
+    REQUIRE(drawn.capture());
+    const bool asBefore = drawn.rgba == faces;
+    CHECK(asBefore);
     drawn.renderer->setObjectModels(nullptr, nullptr);
 }
 

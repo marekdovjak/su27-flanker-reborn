@@ -18,6 +18,7 @@
 #include "data/Settings.h"
 #include "render/classic/Shading.h"
 #include "render/classic/WorldDraw.h"
+#include "render/modern/FlameLook.h"
 #include "render/modern/ModelMeshes.h"
 #include "render/modern/ModernCamera.h"
 #include "render/modern/ModernObjects.h"
@@ -30,6 +31,7 @@
 #include "unit/FrameFlightLimit.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <filesystem>
 #include <map>
@@ -213,6 +215,34 @@ TEST_CASE("modern objects: every model of SHPLIB.LBB builds into meshes")
         CAPTURE(trees);
         CHECK(meshes->mesh(meshes->kindMesh(trees)).joined);
     }
+    // The flames (FlameLook.h): every aircraft's afterburners, every motor's; the player's two engines among them.
+    std::array<float, data::kFillPatterns> quarter{};
+    quarter.fill(0.25f);
+    const auto flame = [&](int32_t mesh)
+    {
+        const data::ModelShape& shape = meshes->mesh(mesh).shape;
+        return modern::flameShape(shape, shape.faceCount(), quarter, false).count > 0;
+    };
+    size_t flames = 0;
+    for (size_t i = 0; i < meshes->meshCount(); ++i)
+    {
+        flames += flame(static_cast<int32_t>(i)) ? 1 : 0;
+    }
+    MESSAGE(flames, " meshes are flames");
+    CHECK(flames >= 40);
+    constexpr uint32_t kPlayer = 68;
+    const modern::ModelMesh& player = meshes->mesh(meshes->kindMesh(kPlayer));
+    size_t engines = 0;
+    for (size_t i = 0; i < player.partCount; ++i)
+    {
+        const int32_t engine = meshes->part(player, i).nested;
+        for (size_t k = 0; engine >= 0 && k < meshes->mesh(engine).partCount; ++k)
+        {
+            const int32_t inner = meshes->part(meshes->mesh(engine), k).nested;
+            engines += inner >= 0 && flame(inner) ? 1 : 0;
+        }
+    }
+    CHECK(engines == 2);
 }
 
 TEST_CASE("modern objects: the models built one by one as they are asked for are those built at once")

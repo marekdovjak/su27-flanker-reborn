@@ -4,7 +4,8 @@
 # the overlay, the renderer) (build.md "The libraries and their rules").
 set(sources
   ModernCamera.h ModernCamera.cpp SkyBackdrop.h SkyBackdrop.cpp Stars.h Stars.cpp LampGlow.h PictureFade.h
-  HillRelief.h HillRelief.cpp SeaLook.h SeaLook.cpp SmokeLook.h SmokeLook.cpp TileNoise.h ShadowGround.h ShadowGround.cpp
+  HillRelief.h HillRelief.cpp SeaLook.h SeaLook.cpp SmokeLook.h SmokeLook.cpp FlameLook.h FlameLook.cpp
+  TileNoise.h ShadowGround.h ShadowGround.cpp
   PictureFade.cpp GroundCells.h GroundCells.cpp PackedCorners.h PackedCorners.cpp
   SmoothMotion.h SmoothMotion.cpp OverlayLayout.h OverlayLayout.cpp PictureTiles.h PictureTiles.cpp
   ModelMeshes.h ModelMeshes.cpp ModernObjects.h ModernObjects.cpp GatheredObjects.h

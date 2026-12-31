@@ -47,6 +47,7 @@ struct SmokePuff
     float ground = kNoSmokeGround; // the ground's height under it, relative to the camera
     uint32_t seed = 0;             // which billows it has: the same all its life
     bool halo = false;             // the light in the air around a fire: no billows, it only adds
+    bool flame = false;            // a piece of a flame (FlameLook.h): soft all through, lit by nothing
     float drift = 0.0f;            // how far they have moved up in it, in tiles
     uint64_t path = 0;             // which part of its model it is (the same part's a step later)
 };
@@ -63,8 +64,9 @@ struct SmokeRibbonPlace
 
 // A corner of a piece: its place relative to the camera; its place in the round body (the length 1 at the rim), along
 // the target's right and down; its place in the tile; its opacity; how high it stands over the ground (1 and more:
-// high enough to be whole; kHaloAbove: a fire's light in the air); its colour, the glow last.
+// high enough to be whole; kHaloAbove: a fire's light in the air; kFlameAbove: a flame's); its colour, the glow last.
 inline constexpr float kHaloAbove = -100.0f;
+inline constexpr float kFlameAbove = -200.0f;
 struct SmokeVertex
 {
     Vec3 at{};
