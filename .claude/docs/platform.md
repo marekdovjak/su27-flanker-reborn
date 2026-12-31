@@ -320,7 +320,10 @@ whose manifest lacks the policy; not on an earlier Windows.
 
 `hasConsole()` says whether the error stream can be written: a console, a pipe or a file. Elsewhere than on Windows the
 backend asks the stream what it is (`fstat`, `isatty`): `/dev/null`, which the Mac's Finder gives a program it starts,
-is none; it writes the lines as they are (SDL's own way on the Mac is `NSLog`, the time and the process before each).
+is none; nor is, on Linux, the stream a desktop's session gives what it starts from its menu: the journal's socket
+(GNOME, KDE; the one `JOURNAL_STREAM` names, so a socket of another kind, as a remote shell's, stays a console) or an
+older X session's own `.xsession-errors`. So a start from the desktop's menu has its `reborn.log` and, when it fails, its
+message box. **Checked** 2026-12-31 with each kind of stream in WSL, not on a desktop. It writes the lines as they are (SDL's own way on the Mac is `NSLog`, the time and the process before each).
 On Windows the backend writes the log itself (SDL's own way attaches the program to its parent's console, and drops the lines of a redirected
 stream when there is no console): to the error stream (UTF-16 to a console, UTF-8 to a pipe or a file) and to the
 debugger; SDL's own messages go the same way. Without an error stream the lines wait in memory until `openLogFile`,
