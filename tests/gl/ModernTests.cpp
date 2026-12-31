@@ -297,7 +297,7 @@ TEST_CASE("modern sky: the sun's picture at its place, its gaps, shown by the ca
     CHECK_FALSE(drawn.renderer->report().sunDrawn);
 }
 
-TEST_CASE("modern sky: the sun's checkerboard mixed in the smooth look, as it is in the flat one")
+TEST_CASE("modern sky: the sun's checkerboard as it is by default and in the flat look, mixed when asked for")
 {
     reborn::render::gl::Functions* context = glTestContext();
     REQUIRE(context != nullptr);
@@ -327,6 +327,31 @@ TEST_CASE("modern sky: the sun's checkerboard mixed in the smooth look, as it is
     REQUIRE(capture(1920, 1440, without));
     drawn.snapshot->timeOfDay.cameraFlags = modern::kCameraFlagSun;
     std::vector<uint8_t> with;
+    // How many of the target's pixels are not the picture's own ones, three of the target's each.
+    const auto notItsOwn = [&]
+    {
+        int count = 0;
+        for (int y = 696; y < 744; ++y)
+        {
+            for (int x = 936; x < 984; ++x)
+            {
+                const size_t i = static_cast<size_t>((y - 696) / 3 * 16 + (x - 936) / 3);
+                const Pixel p = at(with, 1920, 1440, x, y);
+                const Pixel sky = at(without, 1920, 1440, x, y);
+                const bool own =
+                    shown[i] != 0 ? same(p, palette[indices[i]]) : p.r == sky.r && p.g == sky.g && p.b == sky.b;
+                count += own ? 0 : 1;
+            }
+        }
+        return count;
+    };
+    // The smooth look by default: the original's pixels.
+    drawn.renderer->setLook(modern::Look::Smooth);
+    REQUIRE(capture(1920, 1440, with));
+    CHECK(drawn.renderer->report().sunDrawn);
+    CHECK(notItsOwn() == 0);
+    // Mixed.
+    drawn.renderer->setSunMixed(true);
     REQUIRE(capture(1920, 1440, with));
     CHECK(drawn.renderer->report().sunDrawn);
     int uneven = 0;
@@ -355,12 +380,13 @@ TEST_CASE("modern sky: the sun's checkerboard mixed in the smooth look, as it is
     palette[60] = data::Rgb{150, 250, 80};
     REQUIRE(capture(1920, 1440, with));
     CHECK(same(at(with, 1920, 1440, 960, 720), data::Rgb{200, 250, 80}, 2));
-    // The flat look: the picture's own pixels, three of the target's each.
+    // The flat look: the original's pixels whatever is asked for.
     drawn.renderer->setLook(modern::Look::Flat);
+    drawn.snapshot->timeOfDay.cameraFlags = 0;
+    REQUIRE(capture(1920, 1440, without));
+    drawn.snapshot->timeOfDay.cameraFlags = modern::kCameraFlagSun;
     REQUIRE(capture(1920, 1440, with));
-    CHECK(same(at(with, 1920, 1440, 961, 721), palette[50]));
-    CHECK(same(at(with, 1920, 1440, 964, 721), palette[60]));
-    CHECK(same(at(with, 1920, 1440, 964, 724), palette[50]));
+    CHECK(notItsOwn() == 0);
 }
 
 TEST_CASE("modern sky: the night's stars, over the sky alone, in the smooth look with the setting only")

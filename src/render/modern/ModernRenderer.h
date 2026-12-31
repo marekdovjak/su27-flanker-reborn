@@ -93,6 +93,12 @@ public:
     void setTables(const data::PictureTables& tables);
     // The sun's picture (copied into a texture; an empty one: no sun).
     void setSunPicture(const SunPicture& picture);
+    // The sun's checkerboard mixed into one colour in the smooth look (render-modern.md "The sun"); off (the default):
+    // the original's pixels in every look.
+    void setSunMixed(bool on)
+    {
+        sunMixed_ = on;
+    }
     void setLook(Look look)
     {
         look_ = look;
@@ -504,6 +510,7 @@ private:
     gl::GLuint mixedSunProgram_ = 0;
     gl::GLint mixedSunSize_ = -1;
     gl::GLuint mixedSunTexture_ = 0;
+    bool sunMixed_ = false;
     bool mixedSunMade_ = false;
     std::array<uint8_t, static_cast<size_t>(kMaxSunSide) * kMaxSunSide> sunIndices_;
     std::array<uint8_t, static_cast<size_t>(kMaxSunSide) * kMaxSunSide> sunDrawn_;

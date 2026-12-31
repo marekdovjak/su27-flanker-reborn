@@ -168,6 +168,7 @@ void setUpModern(render::modern::ModernRenderer& modern, const FlightPictures& p
     given.hotX = hot ? picture.hotX() : 0;
     given.hotY = hot ? picture.hotY() : 0;
     modern.setSunPicture(given);
+    modern.setSunMixed(true);
 }
 
 ModernPictures::ModernPictures(FlightPictures& classic, std::string folder)

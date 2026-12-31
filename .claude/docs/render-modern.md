@@ -200,7 +200,9 @@ edge (with a few grey and blue-green pixels), meant to be seen as mixed colours 
 it mixes every other pattern (2026-12-31, asked for by Marek): `mixedSunRow` takes each pixel with its neighbours (1 2 1
 across and down: a checkerboard becomes its two colours' mean exactly), the colours times the alpha, into a texture two
 pixels wider on each side, sampled linearly and blended. The renderer makes it again only when a colour of the sun
-changes in the palette (the time of day, the fade, the glare). **The flat look** keeps the original's pixels.
+changes in the palette (the time of day, the fade, the glare). **The flat look** keeps the original's pixels. Off in the
+renderer by default (`setSunMixed`): the game switches it on on every platform but Symbian (`setUpModern`), where the
+smooth look too shows the original's sun.
 
 ## The ground
 
@@ -1177,7 +1179,8 @@ near and far planes), the depth's passes at 24 and 16 bits and fewer places than
 thin bands skipped, a level view). `tests/gl/ModernTests.cpp` in `reborn_gl_tests` (`render-gl.md` "Tests"): with the
 hidden window's context the backdrop flat (each pixel its slice's colour and pattern) and smooth (the colours at their levels, the gradient
 between, the horizon), the sun (its pixels at the hot spot, a gap, hidden by the flags, the clouds and behind the
-camera; its checkerboard one even colour in the smooth look, in the palette's new colours too, its own pixels in the flat), the night's stars (over the sky alone, nothing darker by them, none by day nor in the flat look), a light point
+camera; its checkerboard's own pixels by default and in the flat look, one even colour when mixed in the smooth look, in the
+palette's new colours too), the night's stars (over the sky alone, nothing darker by them, none by day nor in the flat look), a light point
 alone as a small round point in its colour and its dark moment as nothing, the depth's passes reported; with prediction and a climbing subject, the ground's horizon (its cut and
 haze) the one of the smooth motion's camera, not the snapshot's; a shadow alone (a model turned
 about every axis whose shadow's faces overlap, one above the other and a flattened part with a decal on it, the sun to one side, looked at from above):

@@ -1235,7 +1235,7 @@ void ModernRenderer::drawSun(const ModernCamera& camera, const scene::FrameSnaps
     // pixels per the original's, its corner on the target's pixels.
     const float s = camera.scale;
     const auto snap = [](float v) { return static_cast<float>(static_cast<int32_t>(v < 0.0f ? v - 0.5f : v + 0.5f)); };
-    const bool mixed = look_ == Look::Smooth;
+    const bool mixed = sunMixed_ && look_ == Look::Smooth;
     const float border = mixed ? static_cast<float>(kSunBorder) * s : 0.0f;
     const float left = snap(place.x - (static_cast<float>(sunHotX_) + 0.5f) * s) - border;
     const float top = snap(place.y - (static_cast<float>(sunHotY_) + 0.5f) * s) - border;
