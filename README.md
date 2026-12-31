@@ -78,6 +78,10 @@ copied from a PC). The game is not part of this project; its files are only read
 2. Open it. The first time macOS does not know who made it and refuses: System Settings, Privacy & Security, "Open
    Anyway".
 
+**Linux** (a 64-bit Intel or AMD processor; Ubuntu 22.04, Debian 12, Fedora 36 or a newer system): a package comes with
+the next release, until then build it yourself (below). So far it was tried in containers and in WSL only, not on a PC
+with Linux.
+
 Then choose the folder of your game (the one with `FSIM.LBB` and `SU27.EXE`), and the menu comes. Its green button puts
 you straight into an aircraft; MISSIONS has every mission of your game with its briefing, RECORDINGS the recorded
 flights, the game's and your own. Behind it stands an aircraft on its runway, at the time of your clock:
@@ -157,7 +161,14 @@ cmake --preset macos
 cmake --build --preset macos-release
 ```
 
-`tools/package.sh` and `tools/package-mac.sh` (Git Bash on Windows) make the zips for a player. How the program is made
+On Linux with GCC 13, CMake 3.28, Ninja and [SDL3's development packages](tools/linux/Dockerfile):
+
+```
+cmake --preset linux
+cmake --build --preset linux-release
+```
+
+`tools/package.sh`, `tools/package-mac.sh` and `tools/package-linux.sh` (Git Bash on Windows) make the packages for a player. How the program is made
 and how its flight is compared with the original's: [the docs](.claude/docs/architecture.md),
 [the verification](.claude/docs/verification.md).
 

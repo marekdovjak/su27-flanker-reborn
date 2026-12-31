@@ -3,7 +3,7 @@
 
     python tools/icon/generate.py [--preview FOLDER]
 
-Writes src/app/windows/reborn.ico, src/app/macos/reborn.icns, the pictures of
+Writes src/app/windows/reborn.ico, src/app/linux/icon.png, src/app/macos/reborn.icns, the pictures of
 src/app/ios/Assets.xcassets/AppIcon.appiconset, src/app/android/res and tools/symbian/player/icon.svg. The model is
 drawn once and scaled to every size by a browser without a window (Edge or Chrome; REBORN_BROWSER names another), so
 nothing else is needed. --preview also writes the single PNGs.
@@ -365,6 +365,7 @@ def main():
            for kind, size in (("whole", WHOLE), ("layer", LAYER), ("mono", LAYER))]
     pictures = render(jobs)
     write(os.path.join(APP, "windows", "reborn.ico"), ico(pictures))
+    write(os.path.join(APP, "linux", "icon.png"), pictures["windows256"])
     write(os.path.join(APP, "macos", "reborn.icns"), icns(pictures))
     for kind, name in (("ios", "icon-1024.png"), ("iosdark", "icon-1024-dark.png")):
         write(os.path.join(APP, "ios", "Assets.xcassets", "AppIcon.appiconset", name),

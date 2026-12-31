@@ -1,17 +1,18 @@
 #!/usr/bin/env bash
 # The local check before a commit that changes code: every build and test this machine can run, in one go. Run from
 # Git Bash on the Windows development machine (setup.md); WSL does the Linux and Symbian parts.
-#   tools/check.sh                    Windows MSVC x64 (Debug and Release) and x86, Linux GCC and Clang,
-#                                     Symbian B in EKA2L1
+#   tools/check.sh                    Windows MSVC x64 (Debug and Release) and x86, Linux GCC and Clang, the whole
+#                                     program on Linux, Symbian B in EKA2L1
 #   tools/check.sh --vm               also Symbian A in EKA2L1, built in the VM (its runner must be open); with the
 #                                     Symbian tools in C:\\Symbian (build.md) A is built natively and runs without --vm
 #   tools/check.sh --phone HOST:PORT NAME [--phone ...]
 #                                     also both Symbian builds on a phone through CODA (after large steps only)
 #   tools/check.sh --mac USER@HOST     also the portable part on a Mac with Apple Clang (tools/check-mac.sh)
 #   tools/check.sh --only windows|vs|linux|symbian|vm|phones|mac
-#   tools/check.sh --only PART         one part by its name in the table (linux-gcc, linux-clang, windows-msvc,
-#                                     windows-msvc-x86, symbian-a-emulator, symbian-b-emulator): parts that share no build
-#                                     folder can run at the same time, each in a call of its own (the emulator's one at a time)
+#   tools/check.sh --only PART         one part by its name in the table (linux-gcc, linux-clang, linux-app,
+#                                     windows-msvc, windows-msvc-x86, symbian-a-emulator, symbian-b-emulator): parts that
+#                                     share no build folder can run at the same time, each in a call of its own (the
+#                                     emulator's one at a time)
 # The Windows part also checks the Visual Studio solution: vs/ regenerated (tools/vs/generate.py) must equal the
 # committed one, and the solution builds (x64 Debug) with the newest Visual Studio's MSBuild.
 # With the game folder (REBORN_GAME_DIR, else the Windows x64 build folder's) and the reference traces, every part
@@ -19,8 +20,8 @@
 # the budget's TB_VS_MB tracks timed) and, with the reference frames, the registered flights of pictures (frame-*),
 # each build's frames compared byte for byte with Windows x64 Release's (tools/compare-pictures.sh; verification.md
 # "Determinism across builds").
-# The flights in the window (app-window-*, the independence tests: M5's gate) run in the Windows part's ctest only:
-# the Linux and Mac parts build no app.
+# The flights in the window (app-window-*, the independence tests: M5's gate) run in the Windows part's ctest and, drawn
+# by the processor, in linux-app (tools/linux/check-app.sh, in a container); linux-gcc and linux-clang build no app.
 # Each part's output goes to build/check/<part>.log; the end is a table of the parts. Ends with 1 if any failed.
 set -uo pipefail
 # At most 4 jobs in a build or a test run: the notebook stays usable (the developer works on it meanwhile).
@@ -150,6 +151,8 @@ part_linux() { # gcc|clang
 }
 part_linux_gcc() { part_linux gcc; }
 part_linux_clang() { part_linux clang; }
+# The whole program with GCC in a container, its tests with a window and a flight on Wayland (build.md "Building for Linux").
+part_linux_app() { in_wsl "$flights_env REBORN_JOBS=${REBORN_JOBS:-6} bash tools/linux/check-app.sh"; }
 emulate() { # TAG: the unit tests (build/symbian/reborn_unit_TAG.sisx) in EKA2L1 with its window (off screen it runs
     # nothing), then the flights of the headless program, when the game and the references are here
     rm -f "build/unit/emu/$1/reborn-unit-$1.txt"
@@ -251,6 +254,7 @@ wanted windows windows-msvc-x86 && run windows-msvc-x86 part_windows_x86
 { wanted windows || [ "$only" = vs ]; } && run windows-vs part_vs
 wanted linux linux-gcc && run linux-gcc part_linux_gcc
 wanted linux linux-clang && run linux-clang part_linux_clang
+wanted linux linux-app && run linux-app part_linux_app
 wanted symbian symbian-b-emulator && run symbian-b-emulator part_symbian_b
 { [ $with_vm = 1 ] || [ "$only" = vm ] || { native_symbian_a && wanted symbian symbian-a-emulator; }; } &&
     run symbian-a-emulator part_symbian_a

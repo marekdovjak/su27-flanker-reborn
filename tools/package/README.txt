@@ -6,6 +6,10 @@ Su-27 Flanker Reborn @VERSION@ for Windows
 Su-27 Flanker Reborn @VERSION@ for the Mac
 ==========================================
 @end
+@if linux
+Su-27 Flanker Reborn @VERSION@ for Linux
+========================================
+@end
 @if android
 Su-27 Flanker Reborn @VERSION@ for Android
 ==========================================
@@ -45,6 +49,15 @@ What you need
   folder of this computer. The game is not part of this package. Its files are
   only read; nothing is written into its folder.
 @end
+@if linux
+- A PC with a 64-bit Intel or AMD processor and a system of 2022 or later:
+  Ubuntu 22.04, Linux Mint 21, Debian 12, Fedora 36 or newer ones.
+- A graphics driver with OpenGL 3.3 (what comes with the system is enough for
+  AMD and Intel). It runs on Wayland and on X11.
+- Your own Su-27 Flanker, Squadron Commander's Edition 1.5: its whole folder as
+  it is installed on a PC with Windows. The game is not part of this package.
+  Its files are only read; nothing is written into its folder.
+@end
 @if mac
 - macOS 11 or later, Apple silicon or Intel.
 - Your own Su-27 Flanker, Squadron Commander's Edition 1.5: its whole folder as
@@ -73,6 +86,13 @@ How to start
    no "Run anyway". It makes no exception for a single program; it can only be
    turned off for the whole PC (Windows Security, App & browser control),
    which leaves the PC less protected.
+@end
+@if linux
+1. Unpack the whole package where it is to stay, for example into your home.
+2. Open a terminal in its folder and run once
+     ./add-to-menu.sh
+   Su-27 Flanker Reborn is then among your applications, with its icon. Or
+   start it from the terminal: ./su27-flanker-reborn
 @end
 @if mac
 1. Unzip the package and move Su-27 Flanker Reborn where you like, for example
@@ -105,14 +125,18 @@ remove the old one before: the copy of your game, your settings, missions and
 recordings stay only in an update. When you do remove it, Android asks whether
 to keep the application's data (from Android 10 on).
 @end
-@if windows mac
+@if windows mac linux
 3. The first time, choose the folder of your game, the one with FSIM.LBB and
    SU27.EXE in it. It is kept for the next time.
 @end
 @if mac
    macOS may ask whether the program may read that folder: allow it.
 @end
-@if windows mac
+@if linux
+   When no window for choosing it comes, install the package zenity, or write
+   the folder into reborn.ini ("Settings and files") as game = /its/path
+@end
+@if windows mac linux
 4. The menu comes. Its green button puts you straight into an aircraft: FIRST
    FLIGHT, later CONTINUE with the mission you flew last.
 5. Escape pauses a flight and shows a menu: the settings, END FLIGHT. After a
@@ -126,7 +150,7 @@ to keep the application's data (from Android 10 on).
 The menu
 --------
 
-@if windows mac
+@if windows mac linux
 It is used with the mouse, or with the arrows, Enter and Escape (back), or with
 a gamepad: its directions, A (cross) and B (circle, back).
 @end
@@ -136,7 +160,7 @@ It is used with the fingers, or with a gamepad: its directions, A (cross) and B
 @end
 
   MISSIONS      Every mission in the folder of your game. Choose one, read its
-@if windows mac
+@if windows mac linux
                 briefing at the right and press FLY; a double click flies it at
 @end
 @if android
@@ -169,13 +193,19 @@ yourself and put missions there. The list has them under MINE.
 Sharing
 -------
 
+@if windows mac android
 SHARE, beside a mission or a recording of your own and in the mission editor,
 opens the system's own window for sharing: mail, messages, a device near by.
 Below it are the devices of your home network: a press sends it straight there.
+@end
+@if linux
+SHARE, beside a mission or a recording of your own and in the mission editor,
+shows the devices of your home network: a press sends it straight there.
+@end
 The other one needs this program with its menu open and "Take shared missions"
 turned on in SETTINGS, GAME; it is asked before anything is kept.
 
-@if windows
+@if windows linux
 A mission (.MIS) or a recording (.TRK) you got: drop the file onto the menu's
 window. It is looked at first, then you are asked whether to keep it.
 @end
@@ -227,14 +257,16 @@ lie on the map.
 With others
 -----------
 
-@if windows mac
-Several players fly one mission over their home network, on Windows and Macs
+@if windows mac linux
+Several players fly one mission over their home network, on Windows, Macs and
+Linux alike. Each has this program and a game folder of its own. Give each
+player another name: SETTINGS, GAME, Callsign.
 @end
 @if android
 Several players fly one mission over their home network, on PCs, Macs and here
-@end
 alike. Each has this program and a game folder of its own. Give each player
 another name: SETTINGS, GAME, Callsign.
+@end
 
 1. One player, the host, opens NETWORK GAME, then CHOOSE A MISSION and HOST:
    the flight begins at once.
@@ -252,6 +284,10 @@ another name: SETTINGS, GAME, Callsign.
 3. The first time, macOS may ask whether the program may find devices on your
    network: allow it.
 @end
+@if linux
+3. Where the system has a firewall on, open UDP port 10325 in it for the game
+   and 10326 for sharing. Without them nobody can join your game.
+@end
 
 The host's list has only the missions made for more players and says of each
 whether you fly together or against each other. While the host is alone, its
@@ -263,7 +299,7 @@ game can join or host as well (its network game over TCP/IP); join it by its
 address, it does not appear by itself.
 
 
-@if windows mac
+@if windows mac linux
 Keys
 ----
 
@@ -300,7 +336,7 @@ also on the Touch Bar, where there is one, or with Fn held; Page Up and Page
 Down also Fn with the arrows. Backspace is the key named delete.
 
 @end
-@if windows mac
+@if windows mac linux
 The views, when the mission allows them:
 
   F1        the cockpit; the numpad looks round, 5 ahead, * the padlock
@@ -315,7 +351,7 @@ The views, when the mission allows them:
   F10, F11  the map, the clock
 
 @end
-@if windows
+@if windows linux
 Without a numpad hold Alt: the digits of the top row are the numpad's, the
 arrows its 4 6 8 2, = and - its + and - (the throttle), / its / and P its *.
 @end
@@ -323,7 +359,7 @@ arrows its 4 6 8 2, = and - its + and - (the throttle), / its / and P its *.
 Without a numpad hold Option: the digits of the top row are the numpad's, the
 arrows its 4 6 8 2, = and - its + and - (the throttle), / its / and P its *.
 @end
-@if windows mac
+@if windows mac linux
 
 This program's own:
 
@@ -334,13 +370,13 @@ This program's own:
                     other players). U again or Escape closes them.
                     Also in Escape's menu, with the picture and the sound
 @end
-@if windows
+@if windows linux
   Alt+Enter         fullscreen or a window
 @end
 @if mac
   Option+Enter      fullscreen or a window
 @end
-@if windows mac
+@if windows mac linux
   Ctrl+S            the sound: with the engine, without it, off
 @end
 @if windows
@@ -348,11 +384,11 @@ This program's own:
                     Screenshots (below). Windows may keep PrtScn for itself;
                     Shift+F12 always works.
 @end
-@if mac
+@if mac linux
   Shift+F12         a report: pictures of this moment, into the folder
                     Screenshots (below)
 @end
-@if windows mac
+@if windows mac linux
 
 
 Joystick
@@ -426,7 +462,7 @@ A gamepad that is connected (Xbox, PlayStation or alike) flies the aircraft:
   View, Menu          the outside view and back, the pause
 
 At full power hold RT pulled for the afterburner. The gear, the flaps and the
-@if windows mac
+@if windows mac linux
 brakes are on the keyboard, or on a button you choose in SETTINGS, CONTROLS. The
 gamepad is new and was tried only with a
 @end
@@ -452,7 +488,7 @@ next flight on.
             a second (60 unless you change it). This page opens in a flight
             too
   SOUND     modern, the original's or off; the volume
-@if windows mac
+@if windows mac linux
   CONTROLS  every key, joystick button and axis; the gamepad, the outside view
             by the mouse
 @end
@@ -471,6 +507,11 @@ The rest is in the program's folder.
 Paste this into Explorer's address bar to open it:
 
   %APPDATA%\Su27 Flanker Reborn\Reborn
+@end
+@if linux
+It is, unless XDG_DATA_HOME names another place:
+
+  ~/.local/share/Su27 Flanker Reborn/Reborn
 @end
 @if mac
 In the Finder choose Go, Go to Folder and paste this to open it:
@@ -493,12 +534,12 @@ A computer connected with a USB cable sees it in the device's storage as:
     side-marks       the markings on the aircraft: flags, or colours (your side
                      blue, the others red)
     menu-background  behind the menu: live (an aircraft on its runway) or calm
-@if windows mac
+@if windows mac linux
 - controls.ini: the keys, joysticks and gamepads as you assigned them.
 @end
 - missions: your own missions; the editor makes this folder, or you do.
 - tracks: your recorded flights.
-@if windows mac
+@if windows mac linux
 - Screenshots: the reports (Shift+F12).
 @end
 - reborn.log: what the last run did, reborn.old.log the run before it. Please

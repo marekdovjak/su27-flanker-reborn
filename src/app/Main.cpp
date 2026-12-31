@@ -362,6 +362,7 @@ int runProgram(int argc, char** argv, reborn::app::Options& options, reborn::app
 
 int reborn::platform::programMain(int argc, char** argv)
 {
+    nameProgram("Su-27 Flanker Reborn");
     const char* off = environment("REBORN_NO_DIALOGS");
     app::Options options;
     options.attended =

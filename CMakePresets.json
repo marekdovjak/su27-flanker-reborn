@@ -91,6 +91,21 @@
       }
     },
     {
+      "name": "linux",
+      "displayName": "Linux, GCC",
+      "description": "The whole program with the system's GCC (or CXX=clang++); the development packages SDL3 needs: .claude/docs/build.md \"Building for Linux\"",
+      "generator": "Ninja Multi-Config",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_CONFIGURATION_TYPES": "Debug;Release"
+      },
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Linux"
+      }
+    },
+    {
       "name": "android-x64",
       "displayName": "Android, x86-64 (the emulator)",
       "description": "The portable libraries and their tests; ANDROID_NDK_HOME names the NDK (tools/android/check.sh)",
@@ -148,6 +163,16 @@
     }
   ],
   "buildPresets": [
+    {
+      "name": "linux-debug",
+      "configurePreset": "linux",
+      "configuration": "Debug"
+    },
+    {
+      "name": "linux-release",
+      "configurePreset": "linux",
+      "configuration": "Release"
+    },
     {
       "name": "windows-msvc-arm64-debug",
       "configurePreset": "windows-msvc-arm64",
@@ -230,6 +255,22 @@
     }
   ],
   "testPresets": [
+    {
+      "name": "linux-debug",
+      "configurePreset": "linux",
+      "configuration": "Debug",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "linux-release",
+      "configurePreset": "linux",
+      "configuration": "Release",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
     {
       "name": "android-arm64-release",
       "configurePreset": "android-arm64",

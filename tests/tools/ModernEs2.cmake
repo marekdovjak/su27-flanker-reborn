@@ -15,6 +15,12 @@ include("${CMAKE_CURRENT_LIST_DIR}/FramesUntil.cmake")
 
 set(least_same 99)   # the share of the pixels of the same colour, in percent
 set(within 3)        # the largest difference of a channel anywhere
+if("$ENV{REBORN_BY_PROCESSOR}")
+  # Mesa's drawing by the processor puts a few pixels of an edge (3 of a picture's 307200) on its other side in one of the
+  # two contexts: whatever their colour, but of far fewer pixels.
+  set(least_same 99.9)
+  set(within 255)
+endif()
 
 if(NOT GAME OR NOT IS_DIRECTORY "${GAME}")
   message("Modern ES 2.0 pictures skipped: no game folder (REBORN_GAME_DIR '${GAME}')")

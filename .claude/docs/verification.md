@@ -1230,8 +1230,9 @@ the same flight headless at every step and field (`tests/tools/WindowFlight.cmak
 **Pending**: the multipliers are stored but not used until M5 steps 5 and 6; their tests pass the settings already, so
 they start checking when those steps use them (each prints its note). The smooth ways draw since M5 step 7. The sound's
 ways since the engine's sound (2026-12-21: the three pass in Release and Debug). The mouse's ways since the outside view by the mouse (2026-12-21: both pass in Release and Debug). **Verified** 2026-12-20 (Windows 11, Intel Iris Xe): all 18 pass in Release (24 s, the two by
-the wall clock about 5 s each, the rest about a second) and Debug (39 s). Only on Windows (`tools/check.sh`'s
-`windows-msvc`): the Linux and Mac parts build no app; Linux through Mesa in WSL when it runs there.
+the wall clock about 5 s each, the rest about a second) and Debug (39 s). On Windows by `tools/check.sh`'s
+`windows-msvc`, on Linux by its `linux-app`, drawn by the processor (**verified** 2026-12-31: every way passes), on the Mac
+by `mac-apple-clang`.
 
 ## Record and replay
 

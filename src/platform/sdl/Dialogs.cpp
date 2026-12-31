@@ -86,7 +86,11 @@ DialogPath ask(SDL_FileDialogType type, const char* title, const char* accept, c
     Asked asked;
     const SDL_PropertiesID properties = SDL_CreateProperties();
     SDL_SetStringProperty(properties, SDL_PROP_FILE_DIALOG_TITLE_STRING, title);
+#if !defined(SDL_PLATFORM_LINUX)
     SDL_SetStringProperty(properties, SDL_PROP_FILE_DIALOG_ACCEPT_STRING, accept);
+#else
+    (void)accept; // zenity, which SDL asks where the desktop has no portal, refuses its --ok-label there and ends
+#endif
     if (!location.empty())
     {
         SDL_SetStringProperty(properties, SDL_PROP_FILE_DIALOG_LOCATION_STRING, location.c_str());

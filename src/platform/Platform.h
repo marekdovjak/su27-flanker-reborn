@@ -15,6 +15,9 @@ namespace reborn::platform
 // The program's own main: the backend's entry point calls it with the command line in UTF-8. Defined by the program.
 int programMain(int argc, char** argv);
 
+// The program's name where the system shows it beside its sound (Linux's mixer): given once, before the video and the sound.
+void nameProgram(const char* name);
+
 // The backend and its library's version, for the log: "SDL 3.4.22".
 const char* backendName();
 

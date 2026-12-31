@@ -6,8 +6,7 @@ CMake builds this project's libraries, the executable `reborn` and the tests; on
 State (M3): every library exists as a target with its rules; `core`, `data`, `sim`, `render_gl`, `render_classic`,
 `platform` and `app` have code (each its doc); the desktop tools `tools/trace-diff`, `tools/frame-diff`,
 `tools/frame-replay`, `tools/headless` (`reborn-headless`), `tools/smooth-measure` and on Windows `tools/video` (`video-encode`); the unit tests, the check of the includes, the programs' own tests and the reference flights run in
-`ctest`; the portable libraries, their tests and `reborn-headless` also build on Linux, everything with the app on the
-Mac, the unit tests and
+`ctest`; everything with the app also builds on the Mac and on Linux, the unit tests and
 the headless simulation for Symbian; `tools/check.sh` runs them all. `render_classic`'s rasteriser and 3D pipeline are portable
 code built everywhere, its frame presenter only where `render_gl` is (`src/render/classic/CMakeLists.txt`: with `REBORN_BUILD_APP`;
 `render-classic.md`); so are `render_modern`'s parts without GL (its camera, the backdrop's geometry, the smooth
@@ -27,7 +26,7 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
 ## Key Files
 
 - `CMakeLists.txt` — the project: options, the language, the run-time library, the order of the libraries.
-- `CMakePresets.json` — the presets (`windows-msvc-x64`, `windows-msvc-x86`, `windows-msvc-arm64`, `macos`, `android-x64`, `android-arm64`,
+- `CMakePresets.json` — the presets (`windows-msvc-x64`, `windows-msvc-x86`, `windows-msvc-arm64`, `macos`, `linux`, `android-x64`, `android-arm64`,
   their Debug and Release builds and tests; `android-app-x64`, `android-app-arm64`, the application's library alone).
 - `cmake/RebornLibraries.cmake` — the libraries, their folders, the libraries each may use, the portable libraries'
   standard headers; `reborn_add_library` and `reborn_compile_options`.
@@ -36,11 +35,12 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
   manifest ("The program's resources on Windows").
 - `src/app/macos/Info.plist.in` — what the Mac knows of `reborn.app` ("The application on the Mac").
 - `src/app/ios/Info.plist.in` — the same for the iPad and the iPhone ("The application on the iPad and the iPhone").
+- `src/app/linux/icon.png` — the window's icon on Linux ("Building for Linux").
 - `src/app/android/` — the application on Android: `AndroidManifest.xml`, its window (`FlankerActivity.java`), the icon's
   files (`res/`) ("The application on Android").
 - `tools/icon/` — the program's icon: its model and drawing (`aircraft.js`) and what makes the systems' files of it
   (`generate.py`) ("The icon"); the files: `src/app/windows/reborn.ico`, `src/app/macos/reborn.icns`,
-  `src/app/ios/Assets.xcassets/`, `src/app/android/res/`.
+  `src/app/ios/Assets.xcassets/`, `src/app/linux/icon.png`, `src/app/android/res/`.
 - `cmake/DebugReports.cpp` — added to every program on Windows: a Debug build's runtime asserts to stderr, no dialog.
 - `third_party/` — SDL3 and doctest, pinned by version and SHA-256; their licences.
 - `src/core/CMakeLists.txt`, `src/data/CMakeLists.txt`, `src/sim/CMakeLists.txt`, `src/scene/CMakeLists.txt`,
@@ -87,11 +87,13 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
 - `vs/` — the solution `vs/Su27FlankerReborn.slnx`, a project per target (generated), `vs/Reborn.props` (written by
   hand), `vs/local.props.example`.
 - `tools/check.sh` — the local check: every build and test of the development machine in one run.
-- `tools/package.sh`, `tools/package-mac.sh`, `tools/package-android.sh` — the packages for a player on Windows, the Mac and
-  Android ("The package");
+- `tools/package.sh`, `tools/package-mac.sh`, `tools/package-linux.sh`, `tools/package-android.sh` — the packages for a
+  player on Windows, the Mac, Linux and Android ("The package"); `tools/package/linux/add-to-menu.sh` — goes into Linux's;
   `tools/package/README.txt` — their `README.txt`, `tools/package/readme.sh` the one of a platform from it,
   `tools/package/third-party.sh` the licences.
 - `tools/check-linux.sh` — the portable libraries and their tests built and run on Linux with GCC or Clang.
+- `tools/linux/` — the whole program on Linux ("Building for Linux"): `Dockerfile` (the system it is built and tried in),
+  `check-app.sh` (built, its tests with a window, a flight on Wayland), `build-program.sh` (the player's), `common.sh`.
 - `tools/check-mac.sh` — everything, the app too, on a Mac over SSH with Apple Clang; `tools/mac-common.sh` — what it
   shares with `tools/package-mac.sh` (the way to the Mac, the tree and SDL3's archive sent there; only a
   file whose content changed gets a new time, so that what is built there is always built of what was sent).
@@ -199,6 +201,44 @@ it is relative; nothing of a machine is in it.
   (`Release`, `x86`), no warnings with either Visual Studio. The tests that `ctest` runs from scripts (the
   trace-diff and frame-diff cases, the reference flights) are not in the solution: run the built programs by hand,
   or the CMake build.
+
+## Building for Linux
+
+GCC, x86-64. On a Linux machine with GCC 13, CMake 3.28, Ninja and SDL3's development packages (the list is
+`tools/linux/Dockerfile`'s): `cmake --preset linux`, `cmake --build --preset linux-release`, `ctest --preset
+linux-release`.
+
+From the Windows machine it is built in a container in WSL, so nothing is installed into WSL itself: the image is Debian 12
+with GCC 13 (`tools/linux/Dockerfile`), named by its recipe's hash and built once when the recipe is new. An older system on
+purpose: a program needs at least the C library it was built against.
+
+- **`tools/linux/check-app.sh [ctest's arguments]`** (in WSL; `tools/check.sh --only linux-app`): everything with warnings as
+  errors in `~/reborn-build/linux-app`, then the tests with the label `window` on Xvfb, a screen of memory, drawn by the
+  processor (Mesa's llvmpipe), then a flight in a window and over the whole screen on Wayland (Weston without a display).
+  `REBORN_GAME_DIR` is copied there: the game's names in any case are looked for on a disk that tells them apart
+  (`platform.md` "The files' names in any case").
+- **`REBORN_TEST_GPUS=0`** says that the processor draws: no lock and no test alone, each counted as three threads of `-j`,
+  only those that meet over the network one after another; three times the time limits; `REBORN_BY_PROCESSOR=1` in the
+  tests' environment, by which `SmoothPictures.cmake`, `ModernEs2.cmake` and `WindowFlight.cmake` take bounds for its
+  rounding and its speed. Three are off (`app-window-graphics-keys`, `-touch`, `-sea`, "Disabled" in the summary): they fly
+  with the strong sea or relief, which takes the processor seconds a picture. All of them: about 9 minutes with
+  `REBORN_JOBS=12` (**measured** 2026-12-31).
+- **On the graphics card, in WSL itself**: the program `check-app.sh` built runs there too, and so do its tests:
+  `DISPLAY=:0 GALLIUM_DRIVER=d3d12 SDL_VIDEO_DRIVER=x11 ctest --test-dir ~/reborn-build/linux-app/build -R <name>` (Mesa over
+  Direct3D 12). The three above passed there (2026-12-31), as fast with the strong sea as with the soft one.
+- **What SDL3 leaves out**: a system's part (X11, Wayland, PulseAudio, PipeWire, ALSA, D-Bus, udev) whose headers are missing
+  is left out with a line of the configure's output alone, or stops it. `check_sdl_parts` (`common.sh`) refuses a build
+  without one of them: a player would have no window or no sound.
+- **What the program needs of the system**: only the C library. `libstdc++` and `libgcc` are linked in
+  (`src/app/CMakeLists.txt`); SDL opens the rest by itself when it runs and does without what is not there.
+  `std::random_device` asks for glibc 2.36 (`arc4random`), and `libstdc++` brings it even unused: `src/app/GameFinder.cpp`
+  asks the kernel for a number by chance, and `--gc-sections` drops what is not used. The package holds the least system at
+  glibc 2.35 (Ubuntu 22.04).
+- **The icon**: a program carries none there. `src/app/linux/icon.png` is copied beside `reborn` and the window takes it
+  (`platform.md` "Linux").
+
+**Tried only in a container and in WSL** (2026-12-31), not on a PC with Linux: its graphics drivers, how smooth it is and
+the desktops' own handling of a full screen are not known.
 
 ## Building for Symbian
 
@@ -389,10 +429,11 @@ VM's `C:\reborn-build`, the Mac's `~/reborn-check`) are configured anew for it.
 
 | Part | What it does |
 |---|---|
-| `windows-msvc` | the x64 preset's Release then Debug builds and their `ctest` (`-j 4`, the GL tests one at a time; configures first when the build folder is new, with `REBORN_TRACES_DIR` and `REBORN_GAME_DIR` where they exist), the flights in the window among them (with the game: `app-window-*`, the independence tests, M5's gate; the only part with a window: Linux through Mesa in WSL does not run them yet); then Debug's pictures (`frame-*`) against Release's, the base of every other part's |
+| `windows-msvc` | the x64 preset's Release then Debug builds and their `ctest` (`-j 4`, the GL tests one at a time; configures first when the build folder is new, with `REBORN_TRACES_DIR` and `REBORN_GAME_DIR` where they exist), the flights in the window among them (with the game: `app-window-*`, the independence tests, M5's gate); then Debug's pictures (`frame-*`) against Release's, the base of every other part's |
 | `windows-msvc-x86` | the x86 preset's Release build and its `ctest` (`-j 4`, the unit tests in parts): with the game folder configured, the comparison with the original's routines (a new build folder configured as `windows-msvc`'s) |
 | `windows-vs` | the Visual Studio solution: `tools/vs/generate.py` run again must leave `vs/` as committed (else it fails: commit the regenerated files), then the solution built (x64 Debug, one project at a time with 4 compilers: `/MP` alone starts one per thread of the processor, and 4 nodes of them took the memory of everything else) by the newest Visual Studio's MSBuild (`vswhere`); its toolset can warn where CMake's preset build does not |
 | `linux-gcc`, `linux-clang` | `tools/check-linux.sh` in WSL: Release, warnings as errors, no app (`REBORN_BUILD_APP=OFF`), `ctest` with `reborn-headless`'s flights and pictures; the game folder and the reference traces passed as `REBORN_GAME_DIR` and `REBORN_TRACES_DIR`; then its `joystick-flight` trace (by `trace-diff`) and its pictures against Windows x64 Release's |
+| `linux-app` | `tools/linux/check-app.sh` in WSL ("Building for Linux"): the whole program with GCC in a container, warnings as errors, its tests with a window drawn by the processor, a flight on Wayland; `REBORN_JOBS` threads (6) |
 | `symbian-b-emulator` | `tools/symbian/check-gcc14-lists.sh` (A's source lists against CMake's), `tests/symbian/build-clang.sh`, then the unit tests in EKA2L1 (its window shows for a moment), then `run-flights.sh emulator clang` |
 | `symbian-a-emulator` | `tools/symbian/check-gcc14-lists.sh`, then `tests/symbian/build-gcc14.cmd` natively when the Symbian tools are in `C:\Symbian` (always, no `--vm` needed), else with `--vm` in the VM (its runner open); then the same in EKA2L1 with `gcc14` |
 | `phone-<name>` | with `--phone HOST:PORT NAME` (repeatable): `tests/symbian/run-on-phone.sh`, then `run-flights.sh phone` with both builds; after large steps only |
@@ -421,7 +462,7 @@ the processor in the name is checked. The four files:
   and C++ run-time libraries are linked in; `dumpbin /dependents` must name only
   libraries of Windows' own from the script's fixed list (a new one of Windows is added there by hand).
 - `README.txt` from `tools/package/README.txt` by `tools/package/readme.sh` (`@VERSION@` the version, the lines
-  between `@if <platforms>`, one or more of `windows`, `windows-x64`, `windows-arm64`, `mac` and `android`, and `@end` those platforms' alone; plain ASCII, at most 80 columns, checked):
+  between `@if <platforms>`, one or more of `windows`, `windows-x64`, `windows-arm64`, `mac`, `linux` and `android`, and `@end` those platforms' alone; plain ASCII, at most 80 columns, checked):
   what the player needs, the start, the menu, the keys, the settings, what is not there yet. Its facts are the
   program's: a change of a key, a setting, the menu (`menu.md`) or the start (`app.md`) changes it too.
 - `LICENSE.txt`, the repository's; `THIRD-PARTY.txt`, the licences of what is linked in, taken from SDL3's source of
@@ -439,6 +480,15 @@ readme says), and writes here `build/package/su27-flanker-reborn-<version>-macos
 `Su-27 Flanker Reborn.app`, `README.txt`, `LICENSE.txt` and `THIRD-PARTY.txt`, nothing else (checked). On the Mac it
 checks the signature, `Info.plist` and its version, both processors, the least system 11.0, that only the system's own
 libraries are needed and that no folder of the Mac is named in it. The files' time in the zip is the commit's.
+
+**Linux**: `tools/package-linux.sh`, from Git Bash here: `reborn` built in the container ("Building for Linux";
+`tools/linux/build-program.sh`, the folder `~/reborn-build/linux-package`), stripped, and packed here as
+`build/package/su27-flanker-reborn-<version>-linux-x64.tar.gz`: one folder with `su27-flanker-reborn`, `icon.png`,
+`add-to-menu.sh`, `README.txt`, `LICENSE.txt` and `THIRD-PARTY.txt` (with what SDL holds for Linux alone and GCC's
+library), nothing else (checked). The same tree rule (`--dirty`). Checked: only the C library is needed, of glibc 2.35 at
+most, SDL has all its parts, `--version`, no folder of this machine named in the program. The files' time is the commit's,
+their owner nobody. `add-to-menu.sh` is for the player: it writes `~/.local/share/applications/su27-flanker-reborn.desktop`
+with the folder it lies in, so that the program is among the applications with its icon; `--remove` takes it out.
 
 **Android**: `tools/package-android.sh`, from Git Bash here: one `.apk` for devices with a 64-bit ARM processor and Android 7
 or later, `build/package/su27-flanker-reborn-<version>-android.apk`, which the player taps on the device, and beside it
@@ -458,6 +508,7 @@ the tools and the command lines of the docs use those), and the packaging script
 |---|---|---|---|
 | Windows | `Su-27 Flanker Reborn.exe` | Su-27 Flanker Reborn (`reborn.rc`: Properties, the task manager) | `su27-flanker-reborn-<version>-windows-x64.zip`, `...-windows-arm64.zip` |
 | The Mac | `Su-27 Flanker Reborn.app` | the same in the Finder; Flanker Reborn in the menu bar | `su27-flanker-reborn-<version>-macos.zip` (Apple silicon and Intel in one) |
+| Linux | `su27-flanker-reborn` | Su-27 Flanker Reborn among the applications (`add-to-menu.sh`) and in the sound's mixer | `su27-flanker-reborn-<version>-linux-x64.tar.gz` |
 | Android | the `.apk` | Flanker Reborn under the icon | `su27-flanker-reborn-<version>-android.apk` |
 | The iPad, the iPhone | built from the source | Flanker Reborn under the icon | none |
 
@@ -488,15 +539,15 @@ out without his yes to that very release.
 
 1. The version in `CMakeLists.txt`'s `project()` and in the defines of `vs/*/*.vcxproj`; the readme, the page
    (`website.md`) and `tools/package/README.txt` true to it; a commit "Version <version>: ...".
-2. The checks of "Local checks" (`verification.md`), then `tools/package.sh`, `tools/package.sh arm64` and
-   `tools/package-mac.sh USER@HOST` from that very commit, and each package started from its zip (Windows on ARM's cannot be
-   here).
+2. The checks of "Local checks" (`verification.md`), then `tools/package.sh`, `tools/package.sh arm64`,
+   `tools/package-linux.sh` and `tools/package-mac.sh USER@HOST` from that very commit, and each package started from its
+   archive (Windows on ARM's cannot be here; Linux's in WSL).
 3. `main` and the tag `v<version>` pushed; `gh release create v<version> --verify-tag --title "Su-27 Flanker Reborn
-   <version>" --notes-file <file>` with the three zips. The notes: what is new for a player, what is needed, how it is
+   <version>" --notes-file <file>` with the four archives. The notes: what is new for a player, what is needed, how it is
    opened the first time, what is not there yet, only about the platforms the release has a package for, each with the
-   processors its package is for (the Mac's: Apple silicon and Intel), and that Windows on ARM's was not tried yet. For
+   processors its package is for (the Mac's: Apple silicon and Intel), that Windows on ARM's was not tried yet and Linux's on no real PC with Linux. For
    Windows also "Unblock" and "More info", "Run anyway" ("Not signed").
-4. The zips downloaded again from GitHub and their SHA-256 compared with the ones built here.
+4. The archives downloaded again from GitHub and their SHA-256 compared with the ones built here.
 
 ### The key of Android's package
 
@@ -527,10 +578,9 @@ inside), with a copy in a second safe place, and its password is in no file here
   built everywhere, Symbian included, and uses `render_gl` only for its frame presenter, built with the app;
   `render_modern` likewise: its parts without GL everywhere, Symbian included, the parts that draw through
   `render_gl` with the app); `render_touch` `core`, `scene` and `render_gl` (built with the app); `ui` `core`; `render_ui` `core`, `ui` and `render_gl` (built with the app); `platform` nothing of the game. A `DEPENDS` outside the table stops the configure.
-- **Which builds have a window**: only those with the app (`REBORN_BUILD_APP`: the presets, `tools/check-mac.sh`).
-  Linux (`tools/check-linux.sh`) builds without it: SDL3's window there needs development packages this WSL lacks
-  (Traps), so it builds and tests what is portable of the renderers (the classic renderer's rasteriser and pipeline,
-  the modern one's parts without GL) and leaves `render_gl`, `platform` and the app to Windows and the Mac. A renderer's part goes into the portable sources when it needs no
+- **Which builds have a window**: only those with the app (`REBORN_BUILD_APP`: the presets, `tools/check-mac.sh`,
+  `tools/linux/check-app.sh`). `tools/check-linux.sh` builds without it, by WSL's own compilers, and tests what is portable
+  of the renderers (the classic renderer's rasteriser and pipeline, the modern one's parts without GL). A renderer's part goes into the portable sources when it needs no
   GL: its tests then run on every platform, Symbian included ("The tests").
 - **Neither renderer uses the other**: what both read of the picture (the objects' models, the map's blocks each keeps
   in its own cache, the scene's slots, the colour words' resolution and shades, a part's commands decoded, the bands
@@ -598,6 +648,7 @@ the single PNGs). The files are committed, a build only takes them:
 |---|---|---|
 | Windows | `src/app/windows/reborn.ico`, rounded corners | the resource compiler (`reborn.rc`) |
 | macOS | `src/app/macos/reborn.icns`, on Apple's grid with its shadow | copied into the bundle's `Resources`, `CFBundleIconFile` |
+| Linux | `src/app/linux/icon.png`, Windows' drawing | copied beside the program, which gives it to its window; the menu's entry names it (`add-to-menu.sh`) |
 | iPadOS, iOS | `src/app/ios/Assets.xcassets`, a full square without transparency, a second one for the dark look | Xcode's `actool` after the link, `CFBundleIcons` |
 | Android | `src/app/android/res`, the sky and the aircraft as two layers, the aircraft's shape for one-coloured icons, whole pictures for Android 7 | `aapt2` (`package.py --res`), `android:icon` |
 | Symbian | `tools/symbian/player/icon.svg`, rounded corners | `symbian package` puts it into a MIF beside the program (`symbian.toml` `icon`); compiler B's package only |
@@ -813,8 +864,7 @@ simulation"). With the app, `gl`, `gl-es2` and
 `gl-no-optional` run `reborn_gl_tests` (doctest with its own `programMain`, the platform's entry point calling it) in
 a hidden window with desktop GL 3.3, with OpenGL ES 2.0 and without the optional features (`render-gl.md` "Tests");
 each skipped by its exit code 77 (`SKIP_RETURN_CODE`) where no window with that context opens, with a timeout.
-`tools/check-linux.sh` builds without the app, so not on Linux; built by hand in WSL with the app they skip there
-(Traps). Which tests exist and what they prove: `verification.md`.
+On Linux `tools/linux/check-app.sh` runs them ("Building for Linux"). Which tests exist and what they prove: `verification.md`.
 
 **How long the tests take and what they load** (**measured** 2026-12-30, x64 Release, `-j 12` of 24 threads):
 `ctest -LE window`, 724 tests without a window, about 30 s; it reads the references' 47 GB and writes 2 GB (the flights'
@@ -831,12 +881,10 @@ spaces, 120 columns. Names: types `PascalCase`, functions and variables `camelCa
 
 ## Traps
 
-- **SDL3 with the app on Linux (WSL)**: SDL's configure stops at each X11 extension whose development package is
-  missing (`XCURSOR` first; this WSL has only `libx11-dev` and `libxext-dev`): `-DSDL_X11_XCURSOR=OFF
-  -DSDL_X11_XINPUT=OFF -DSDL_X11_XRANDR=OFF -DSDL_X11_XSCRNSAVER=OFF -DSDL_X11_XSHAPE=OFF -DSDL_X11_XFIXES=OFF
-  -DSDL_X11_XTEST=OFF -DSDL_X11_XSYNC=OFF -DSDL_WAYLAND=OFF` gets past them. Its OpenGL needs the GL headers
-  (`libgl-dev`) and its OpenGL ES Mesa's `libGLESv2` at run time (`libgles2`); without them a window has no GL
-  context and the GL tests skip (`platform.md` "Traps").
+- **SDL3 with the app on Linux without its development packages**: SDL's configure stops at the first X11 extension that is
+  missing (`XCURSOR`); its OpenGL needs the GL headers (`libgl-dev`) and its OpenGL ES Mesa's `libGLESv2` at run time
+  (`libgles2`), without them a window has no GL context and the GL tests skip (`platform.md` "Traps"). Build it in the
+  container ("Building for Linux").
 - `near` and `far` are macros of the Windows headers, which doctest includes: no name of a test is either.
 - **Several GL contexts at once crash the graphics driver** of the developer's notebook (Intel Iris Xe, Windows 11):
   a bug check 0x10E (`VIDEO_MEMORY_MANAGEMENT_INTERNAL`) restarted it twice while `ctest -j 8` ran the GL tests

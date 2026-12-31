@@ -2,9 +2,9 @@
 # Writes a package's README.txt to the standard output, from tools/package/README.txt (.claude/docs/build.md "The
 # package"): the lines of the platform (between "@if PLATFORM..." and "@end") and of all, @VERSION@ the version. Fails when
 # it is not plain ASCII or a line is longer than 80 columns. windows-x64 and windows-arm64 have the lines of windows too.
-#   tools/package/readme.sh windows-x64|windows-arm64|mac|android VERSION
+#   tools/package/readme.sh windows-x64|windows-arm64|mac|linux|android VERSION
 set -euo pipefail
-platform=${1:?windows-x64, windows-arm64, mac or android}
+platform=${1:?windows-x64, windows-arm64, mac, linux or android}
 version=${2:?the version}
 text="$(tr -d '\r' < "$(dirname "$0")/README.txt" | awk -v platform="$platform" -v version="$version" '
     /^@if / { if (inside) { bad = 1 } inside = 1; mine = 0

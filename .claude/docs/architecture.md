@@ -61,7 +61,7 @@ A library depends only on those below it. `platform` knows nothing of the game; 
 | `render/map` | the whole map's ground and its objects from above, for the editor (`render-map.md`) | `scene`, `render/gl`, `render/modern` (the objects' shapes) |
 | `render/model` | one object's model to look at, for the encyclopedia (`encyclopedia.md`) | `scene`, `render/gl`, `render/modern` (its models) |
 | `render/gl` | a thin OpenGL / OpenGL ES layer: loader, shaders, textures, the platforms' differences | `platform` |
-| `platform` | window, GL context, input events, time, files and paths, sound output, the app's life cycle on phones. Backends: `sdl` (SDL3: Windows, macOS, iOS, Android), `symbian` (native) | - |
+| `platform` | window, GL context, input events, time, files and paths, sound output, the app's life cycle on phones. Backends: `sdl` (SDL3: Windows, macOS, Linux, iOS, Android), `symbian` (native) | - |
 | `ui` | the menu's and the editor's own elements (`ui.md`): buttons, lists, fields for the mouse, fingers, keys and a gamepad, their letters; they give shapes and know no GL | `core` |
 | `menu` | the start menu (`menu.md`): its pages, the settings' and the encyclopedia's among them, the list of missions and recordings; portable, without a window, knows no editor | `core`, `data`, `ui` |
 | `editor` | the mission editor (`mission-editor.md`): the document, its history and commands, the checks, the map's camera, the page; no window, no GL, no simulation (the ground's heights are given to it) | `core`, `data`, `ui` |
@@ -152,7 +152,7 @@ the frames' loop (`sim::PictureListener`, `scene.md` "A picture"; built M4 step 
 ## The renderer and OpenGL
 
 - **One thin GL layer** on the feature set of OpenGL ES 2.0, shaders in GLSL ES 1.00 with a version header per
-  platform. Windows: desktop GL 3.3 core. macOS: GL 4.1 core while Apple keeps it, ANGLE over Metal as the planned path.
+  platform. Windows and Linux: desktop GL 3.3 core. macOS: GL 4.1 core while Apple keeps it, ANGLE over Metal as the planned path.
   iOS/iPadOS: ANGLE (or GLES 3 while it works). Android: GLES 3. Symbian: GLES 2.0 through EGL. Anything above ES 2.0
   (MSAA, anisotropic filtering) is optional. The modern mode draws the terrain farther than the original
   (`decisions.md` 2026-12-20), where the platform's power allows.
@@ -174,6 +174,7 @@ the frames' loop (`sim::PictureListener`, `scene.md` "A picture"; built M4 step 
 |---|---|---|---|
 | Windows 11 x64 (ARM64) | SDL3 | GL 3.3 core | first; MSVC |
 | macOS, universal | SDL3 | GL 4.1 core, then ANGLE/Metal | built remotely on a Mac over SSH; signing and notarisation to give it to others |
+| Linux x64 | SDL3 (X11, Wayland; PipeWire, PulseAudio, ALSA) | GL 3.3 core | GCC in a container (`build.md` "Building for Linux"); tried in containers and in WSL, on no PC with Linux |
 | iPadOS, iOS | SDL3 | ANGLE/Metal | touch and gamepad; the data through the Files app; built on the Mac |
 | Android 7 and later | SDL3 | GLES 2.0, the driver's 3 where it has one | touch and gamepad; flies in the emulator, a device not yet; the data through the Storage Access Framework (planned) |
 | Symbian Anna/Belle | native: a CONE window, EGL, key events, the audio output stream | GLES 2.0 | 640x360 (16:9); ARM11 at 680 MHz..1.3 GHz; 256..512 MB; the E7 first (keyboard), then the touch phones |

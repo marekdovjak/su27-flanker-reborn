@@ -2,7 +2,11 @@
 
 #include "platform/Platform.h"
 
+#if defined(__linux__) && !defined(__ANDROID__)
+#include <sys/random.h>
+#else
 #include <random>
+#endif
 #include <string>
 
 namespace reborn::app
@@ -10,8 +14,19 @@ namespace reborn::app
 
 uint32_t numberByChance()
 {
+#if defined(__linux__) && !defined(__ANDROID__)
+    // Not by random_device: GCC's asks for a newer system than all the rest of the program (build.md "Building for Linux").
+    uint32_t chance = 0;
+    if (getrandom(&chance, sizeof chance, GRND_NONBLOCK) != static_cast<ssize_t>(sizeof chance))
+    {
+        chance = 0; // the time alone
+    }
+    const uint32_t drawn = chance;
+#else
     std::random_device chance;
-    const uint32_t number = static_cast<uint32_t>(chance()) ^ static_cast<uint32_t>(platform::microseconds());
+    const uint32_t drawn = static_cast<uint32_t>(chance());
+#endif
+    const uint32_t number = drawn ^ static_cast<uint32_t>(platform::microseconds());
     return number != 0 ? number : 1u;
 }
 

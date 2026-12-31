@@ -893,7 +893,7 @@ TEST_CASE("AI combat: the missile defence of a flight's fifth: its last manoeuvr
         for (size_t n = 0; n < flight.size(); ++n)
         {
             flight[n] = &sky.add(1, 0, static_cast<int32_t>(6400 * n));
-            flight[n]->flightFlags = n == 0 ? kFlightCanLead : uint32_t{kFlightCanLead} | kFlightJoined;
+            flight[n]->flightFlags = n == 0 ? uint32_t{kFlightCanLead} : uint32_t{kFlightCanLead} | kFlightJoined;
             flight[n]->leader = n == 0 ? nullptr : flight[n - 1];
         }
         flight[0]->tailId = static_cast<int16_t>(flight[4]->id);

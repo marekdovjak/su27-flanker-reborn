@@ -171,6 +171,7 @@ None.
 | 2026-12-31 | **0.5.4 with the name, the ARM package and the instructions** (Marek: "sprav release 0.5.4"): the release on GitHub, three zips; the flight and the picture as in 0.5.3. |
 | 2026-12-31 | **The modern picture keeps the original's flat look; no "Flanker 2.0"** (Marek): "cielom nieje vyrobit novy Flanker 2.0, ale zachovat tento flat vizual originalnej hry, len s malymi vylepseniami (ako tie ktore sme uz spravili)". So no detail textures of the ground (E9) and nothing like them; an extra is small, as the hills, the sea, the smoke and the shadows are, and the player can switch each one off. For the original's whole look there is F12 (Marek: "na to je prepinac f12"), so no switches for it in the menu (`roadmap-plan.md` "The modern picture's extras"). |
 | 2026-12-31 | **No several monitors (E14) and no VR (E18)** (Marek): both out of the plan. |
+| 2026-12-31 | **Linux** (Marek: "Áno, sprav Linux", after a similar project had it): the whole program for x86-64, tested in a container, a package `linux-x64.tar.gz` built on an older system so that it runs on more of them (`build.md` "Building for Linux"). No release yet; before the first one with it a real PC with Linux should be tried (`roadmap-plan.md`). |
 
 ## Waiting for Marek
 

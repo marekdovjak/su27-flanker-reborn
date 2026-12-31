@@ -47,6 +47,16 @@ CODA and the emulator work and their traps (`architecture.md` "Building for Symb
    `run-on-phone.sh`).
 5. **For the agents** (optional): Claude Code; the Codex CLI (`codex`) for the reviews of the implement-plan skill.
 
+## Linux: Docker in WSL
+
+The whole program for Linux is built and tested in a container (`build.md` "Building for Linux"), so WSL needs Docker alone
+(`docker run hello-world` works for the user without `sudo`); the image is built by the first `tools/check.sh --only
+linux-app` (about 3 GB, a few minutes, from Debian's servers).
+
+To see the program in a window on Windows' own screen, with its sound, WSL (WSLg) needs what a desktop has and a bare Ubuntu
+lacks; Marek's command, for it asks for the password: `sudo apt-get install -y libgl1 libegl1 libgles2 libpulse0
+libdecor-0-plugin-1-gtk zenity`. The graphics card then draws with `GALLIUM_DRIVER=d3d12` set.
+
 ## Symbian, compiler B: symbian-platform in WSL
 
 The main Symbian build (`decisions.md`). Everything lives in the WSL user's home, nothing in the repository.

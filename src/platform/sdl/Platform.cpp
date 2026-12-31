@@ -47,6 +47,11 @@ bool posixErrorStream();
 void writePosixLog(std::string_view line);
 #endif
 
+void nameProgram(const char* name)
+{
+    SDL_SetAppMetadataProperty(SDL_PROP_APP_METADATA_NAME_STRING, name);
+}
+
 const char* backendName()
 {
     static char name[32];
@@ -758,6 +763,24 @@ const char* deviceKind()
 #endif
 }
 
+#if defined(SDL_PLATFORM_LINUX)
+namespace
+{
+// A program carries no picture of its own there: the file icon.png beside it. Without it, or where the desktop takes
+// none from a window, the window has the desktop's own.
+void showIconBeside(SDL_Window* window)
+{
+    const char* folder = SDL_GetBasePath();
+    SDL_Surface* icon = folder != nullptr ? SDL_LoadPNG((std::string(folder) + "icon.png").c_str()) : nullptr;
+    if (icon != nullptr)
+    {
+        SDL_SetWindowIcon(window, icon);
+        SDL_DestroySurface(icon);
+    }
+}
+} // namespace
+#endif
+
 bool Window::open(const WindowSettings& settings)
 {
     close();
@@ -820,6 +843,9 @@ bool Window::open(const WindowSettings& settings)
     context_ = context;
 #if defined(__APPLE__)
     setAppleDrops(window, dropsWanted()); // SDL lets every window take them
+#endif
+#if defined(SDL_PLATFORM_LINUX)
+    showIconBeside(window);
 #endif
     int value = 0;
     samples_ = SDL_GL_GetAttribute(SDL_GL_MULTISAMPLESAMPLES, &value) && value > 1 ? value : 0;

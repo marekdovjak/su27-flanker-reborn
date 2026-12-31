@@ -3,8 +3,8 @@
 ## Overview
 
 What the program needs of the system, behind one interface: the program's start, the window and its GL context,
-input events, files and the user's folder, the log. It knows nothing of the game. Backends: `sdl` (SDL3: Windows now, macOS, iOS, Android
-later), `symbian` (native, **planned** for M8). State (M5 step 2): the SDL backend with one window (shown or hidden,
+input events, files and the user's folder, the log. It knows nothing of the game. Backends: `sdl` (SDL3: Windows, macOS, Linux, iOS,
+Android), `symbian` (native, **planned** for M8). State (M5 step 2): the SDL backend with one window (shown or hidden,
 in a window or borderless fullscreen, Alt+Enter between them), OpenGL 3.3 core or OpenGL ES 2.0 with the samples, depth
 and stencil bits and swap interval asked, every key of the PC keyboard by its place (its scan code) and a few by name, the window's keyboard
 lost and had again, the mouse (its buttons, moves and wheel) and the touch screen's fingers in the window's pixels, a clock in milliseconds and microseconds and a sleep, reading and writing a file, the user's folder, the log;
@@ -17,7 +17,7 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
 
 ## Key Files
 
-- `src/platform/Platform.h` — the interface: `programMain`, `log`, `lastError`, `startVideo`, `startAudio`,
+- `src/platform/Platform.h` — the interface: `programMain`, `nameProgram`, `log`, `lastError`, `startVideo`, `startAudio`,
   `audioDriver`, `audioDeviceRate`, `AudioFormat`, `AudioStream`, `GlContext`,
   `SwapInterval`, `WindowSettings`, `Window`, `AltEnter`,
   `glProcAddress`, `Key`, `Event`, `MouseButton`, `kScanCodeExtended`, `pollEvent`, `quitAsked`, `startJoysticks`, `JoystickState`,
@@ -262,7 +262,7 @@ goes on under the window and is not told what was chosen; the file has to stay u
 - **Android**: `ACTION_SEND` in the system's chooser (`FlankerActivity.shareFile`). The file has an address of
   `SharedFiles`, the application's own `ContentProvider`: closed to all but the application chosen, which may read this
   one file; needs no permission. An address holds until the program ends.
-- **Linux**: none.
+- **Linux**: none: `shareWays()` is empty, the page SHARE then has the home network's devices alone (`sharing.md`).
 - Not tested automatically: a test would open a window on the screen of whoever works at the machine. By hand: the
   menu's script with the line `system` (`menu.md` "A script").
 
@@ -335,6 +335,11 @@ all events that came meanwhile are dropped, so that no key or closed window of a
   name); the shell takes only backslashes.
 - The answer comes from another thread: `SDL_GetError` is read there.
 
+**Linux**: SDL asks the desktop's portal for a path (D-Bus, `org.freedesktop.portal.FileChooser`), without one the program
+`zenity`; the messages are `zenity`'s or SDL's own window. The button keeps the system's words: `zenity` 3 refuses
+`--ok-label` for a path and ends at once (exit code 255), so `accept` is not given there. With neither the dialog fails and
+its reason is the last line of the log; the player writes the folder into `reborn.ini` (`tools/package/README.txt`).
+
 **The iPad and the iPhone**: the messages are SDL's (the system's own), but SDL has no path dialogs there:
 `askFile` fails (missions are chosen in the menu's own lists, `menu.md`), `askFolder` fails: the game lies in the program's own folder (`sharedFolder`, `app.md` "The
 start").
@@ -397,12 +402,28 @@ Where the program writes its files; the game folder is only read (`architecture.
 application)` is SDL's preference path, made when missing, ending with the separator: on Windows
 `%APPDATA%\<organisation>\<application>\`. The program names it `Su27 Flanker Reborn` and `Reborn` (SDL asks for
 letters, digits and spaces only), so on Windows `%APPDATA%\Su27 Flanker Reborn\Reborn\`. The program's `--user`
-takes another (`app.md`). On the Mac `~/Library/Application Support/Su27 Flanker Reborn/Reborn/`. On the iPad and the iPhone `Reborn/` in
+takes another (`app.md`). On the Mac `~/Library/Application Support/Su27 Flanker Reborn/Reborn/`. On Linux `~/.local/share/Su27 Flanker
+Reborn/Reborn/` (`XDG_DATA_HOME` in place of `~/.local/share` when it is set). On the iPad and the iPhone `Reborn/` in
 `sharedFolder()`, the app's documents, which the Files app shows under the program's name: the settings, the log and the
 tracks are found there by the person too. On Android too: there `sharedFolder()` is the app's own folder in the storage a
 computer sees over the cable, `Android/data/io.github.marekdovjak.su27flankerreborn/files/` (the system's own file
 manager hides it from Android 11 on); without that storage SDL's preference path, inside the app. **Planned**: Symbian
 a folder on the memory card (its backend, M8).
+
+## Linux
+
+What a desktop there needs to know of a program, for it has none inside (**tried** 2026-12-31 in containers, on no PC with
+Linux: the package on Ubuntu 22.04 with X11 and a window manager, from the menu's entry over the folder's choice to a flight,
+Alt+Enter and a picture in the clipboard; a window and the whole screen on Wayland by Weston):
+
+- **Its name beside its sound**, in the system's mixer: `nameProgram`, called first by `programMain` (`src/app/Main.cpp`).
+- **Its icon**: the window takes `icon.png` that lies beside the program (`showIconBeside`); without the file, or where the
+  desktop takes none from a window (Wayland without `xdg-toplevel-icon`), it is the one of the menu's entry.
+- **Which menu's entry is its**: the window's class (X11) and its application's id (Wayland) are the executable's name, SDL's
+  own choice, so the entry is `su27-flanker-reborn.desktop` for the package's `su27-flanker-reborn` (`build.md` "The
+  package").
+- **The libraries**: SDL opens X11 or Wayland, the sound's server, udev and D-Bus when it runs; what is missing it does
+  without, or `startVideo` fails with its reason.
 
 ## Traps
 

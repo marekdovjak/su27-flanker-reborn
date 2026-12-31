@@ -78,6 +78,13 @@ if(WIN32)
   set_source_files_properties(windows/reborn.rc PROPERTIES COMPILE_DEFINITIONS
     "REBORN_VERSION_MAJOR=${PROJECT_VERSION_MAJOR};REBORN_VERSION_MINOR=${PROJECT_VERSION_MINOR};REBORN_VERSION_PATCH=${PROJECT_VERSION_PATCH}")
 endif()
+# Linux: GCC's own run-time libraries in the program, which then starts with an older system's too, without the parts of
+# them it does not use: one asks for a newer system (build.md "Building for Linux"). The icon beside the program, for its window (platform.md "Linux").
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  target_link_options(reborn PRIVATE -static-libstdc++ -static-libgcc -Wl,--gc-sections)
+  add_custom_command(TARGET reborn POST_BUILD VERBATIM
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_SOURCE_DIR}/linux/icon.png $<TARGET_FILE_DIR:reborn>)
+endif()
 # The Mac's application, and the iPad's and the iPhone's: reborn.app, its Info.plist from the project's VERSION (build.md
 # "The application on the Mac", "The application on the iPad and the iPhone").
 if(APPLE)
