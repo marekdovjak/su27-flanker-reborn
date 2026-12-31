@@ -135,9 +135,8 @@ plain configure over it forgets them, and their tests are skipped); `tools/check
 
 **Windows on ARM**: `tools\msvc-arm64.cmd` with the preset `windows-msvc-arm64` (`build/windows-msvc-arm64`) builds the
 program alone, without the tests and the tools, by the 64-bit compiler that makes ARM64 programs (a component of Visual
-Studio of its own, `setup.md` "Windows: the host"). An x64 PC builds it and cannot run it. **Not run yet**: it needs a PC
-with such a processor or Windows 11 for ARM in a virtual machine on a Mac with Apple silicon; `-DREBORN_BUILD_TESTS=ON`
-makes the tests for it.
+Studio of its own, `setup.md` "Windows: the host"). An x64 PC builds it and cannot run it. **Not run yet**, and
+released so (`decisions.md`, 2026-12-31); the readmes say it. `-DREBORN_BUILD_TESTS=ON` makes the tests for such a PC.
 
 Options: `REBORN_BUILD_APP` (default on: `platform`, the renderers, `app`, SDL3), `REBORN_BUILD_TESTS` (default on),
 `REBORN_BUILD_TOOLS` (default on: the desktop tools, `tools/trace-diff`, `tools/frame-diff`, `tools/frame-replay`,
@@ -473,12 +472,13 @@ out without his yes to that very release.
 
 1. The version in `CMakeLists.txt`'s `project()` and in the defines of `vs/*/*.vcxproj`; the readme, the page
    (`website.md`) and `tools/package/README.txt` true to it; a commit "Version <version>: ...".
-2. The checks of "Local checks" (`verification.md`), then `tools/package.sh` and `tools/package-mac.sh USER@HOST` from
-   that very commit, and each package started from its zip.
+2. The checks of "Local checks" (`verification.md`), then `tools/package.sh`, `tools/package.sh arm64` and
+   `tools/package-mac.sh USER@HOST` from that very commit, and each package started from its zip (Windows on ARM's cannot be
+   here).
 3. `main` and the tag `v<version>` pushed; `gh release create v<version> --verify-tag --title "Su-27 Flanker Reborn
-   <version>" --notes-file <file>` with the two zips. The notes: what is new for a player, what is needed, how it is
+   <version>" --notes-file <file>` with the three zips. The notes: what is new for a player, what is needed, how it is
    opened the first time, what is not there yet, only about the platforms the release has a package for, each with the
-   processors its package is for (the Mac's: Apple silicon and Intel).
+   processors its package is for (the Mac's: Apple silicon and Intel), and that Windows on ARM's was not tried yet.
 4. The zips downloaded again from GitHub and their SHA-256 compared with the ones built here.
 
 ### The key of Android's package

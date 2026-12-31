@@ -62,7 +62,7 @@ copied from a PC). The game is not part of this project; its files are only read
 **Windows 11** (64 bits, a graphics driver with OpenGL 3.3):
 
 1. Take the `windows-x64` zip from [the releases](https://github.com/marekdovjak/su27-flanker-reborn/releases) and
-   unzip it anywhere.
+   unzip it anywhere. For a PC with an ARM processor (Snapdragon) there is the `windows-arm64` zip, not tried on one yet.
 2. Start `Su-27 Flanker Reborn.exe`. Windows may warn of an unknown publisher: "More info", then "Run anyway".
 
 **A Mac** (macOS 11 or later, Apple silicon or Intel):

@@ -31,10 +31,12 @@ What you need
 -------------
 
 @if windows-x64
-- Windows 11, 64 bits.
+- Windows 11, 64 bits. For a PC with an ARM processor (Snapdragon) there is
+  the package windows-arm64.
 @end
 @if windows-arm64
-- Windows 11 on an ARM processor (Snapdragon). For a PC with an Intel or AMD
+- Windows 11 on an ARM processor (Snapdragon). This package was not tried on
+  such a PC yet: please say how it goes. For a PC with an Intel or AMD
   processor there is the package windows-x64.
 @end
 @if windows
