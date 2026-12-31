@@ -409,7 +409,8 @@ and writes
 `build/package/su27-flanker-reborn-<version>-windows-x64.zip` (the version from the top `CMakeLists.txt`'s `project()`),
 one folder of the same name with four files and nothing else (checked: nothing of the game can be in it):
 
-- `reborn.exe`: SDL3 and the C and C++ run-time libraries are linked in; `dumpbin /dependents` must name only
+- `Su-27 Flanker Reborn.exe`, the build's `reborn.exe` under the player's name ("The program's names"): SDL3 and the C
+  and C++ run-time libraries are linked in; `dumpbin /dependents` must name only
   libraries of Windows' own from the script's fixed list (a new one of Windows is added there by hand).
 - `README.txt` from `tools/package/README.txt` by `tools/package/readme.sh` (`@VERSION@` the version, the lines
   between `@if <platforms>`, one or more of `windows`, `mac` and `android`, and `@end` those platforms' alone; plain ASCII, at most 80 columns, checked):
@@ -440,6 +441,21 @@ command line. Checked at the end: the version, that processor alone, one signer 
 a page of 16 KB, nothing in it but what is listed there (so nothing of the game), no folder of this machine named in the
 library. `--test-key` signs it by the tests' key (`...-android-test.apk`): the same package to try, never for a player.
 
+### The program's names
+
+Its whole name is **Su-27 Flanker Reborn**; the files a player gets carry it, the build's own stay `reborn` (the tests,
+the tools and the command lines of the docs use those), and the packaging script renames them.
+
+| System | The file the player opens | Shown by the system | The package |
+|---|---|---|---|
+| Windows | `Su-27 Flanker Reborn.exe` | Su-27 Flanker Reborn (`reborn.rc`: Properties, the task manager) | `su27-flanker-reborn-<version>-windows-x64.zip` |
+| The Mac | `Su-27 Flanker Reborn.app` | the same in the Finder; Flanker Reborn in the menu bar | `su27-flanker-reborn-<version>-macos.zip` (Apple silicon and Intel in one) |
+| Android | the `.apk` | Flanker Reborn under the icon | `su27-flanker-reborn-<version>-android.apk` |
+| The iPad, the iPhone | built from the source | Flanker Reborn under the icon | none |
+
+The short name stands where the system has room for a few letters only: under an icon and in the Mac's menu bar
+(`CFBundleName`, for which Apple asks for less than 16 characters).
+
 ### The release
 
 A release is made from the command line by GitHub's own tool `gh` (`winget install GitHub.cli`), signed in once by
@@ -452,7 +468,8 @@ out without his yes to that very release.
    that very commit, and each package started from its zip.
 3. `main` and the tag `v<version>` pushed; `gh release create v<version> --verify-tag --title "Su-27 Flanker Reborn
    <version>" --notes-file <file>` with the two zips. The notes: what is new for a player, what is needed, how it is
-   opened the first time, what is not there yet, only about the platforms the release has a package for.
+   opened the first time, what is not there yet, only about the platforms the release has a package for, each with the
+   processors its package is for (the Mac's: Apple silicon and Intel).
 4. The zips downloaded again from GitHub and their SHA-256 compared with the ones built here.
 
 ### The key of Android's package

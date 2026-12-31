@@ -58,8 +58,8 @@ How to start
 
 @if windows
 1. Unzip the whole package anywhere.
-2. Double-click reborn.exe. Windows may warn of an unknown publisher:
-   choose "More info", then "Run anyway".
+2. Double-click Su-27 Flanker Reborn.exe. Windows may warn of an unknown
+   publisher: choose "More info", then "Run anyway".
 @end
 @if mac
 1. Unzip the package and move Su-27 Flanker Reborn where you like, for example

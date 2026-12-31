@@ -29,7 +29,7 @@ BEGIN
             VALUE "FileVersion", REBORN_VERSION_TEXT
             VALUE "InternalName", "reborn"
             VALUE "LegalCopyright", "Copyright (c) 2026 Marek Dovjak. MIT License."
-            VALUE "OriginalFilename", "reborn.exe"
+            VALUE "OriginalFilename", "Su-27 Flanker Reborn.exe"
             VALUE "ProductName", "Su-27 Flanker Reborn"
             VALUE "ProductVersion", REBORN_VERSION_TEXT
         END

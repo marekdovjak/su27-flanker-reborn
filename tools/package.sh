@@ -4,8 +4,9 @@
 #   tools/package.sh           reborn built (x64 Release), checked, zipped with its texts into
 #                              build/package/su27-flanker-reborn-<version>-windows-x64.zip
 #   tools/package.sh --dirty   also from a tree with changes that are not committed (else refused)
-# The zip holds one folder of its own name with reborn.exe, README.txt, LICENSE.txt and THIRD-PARTY.txt, nothing of
-# the game. The same reborn.exe and texts give the same bytes. Ends with 1 when anything does not hold.
+# The zip holds one folder of its own name with "Su-27 Flanker Reborn.exe" (the build's reborn.exe), README.txt,
+# LICENSE.txt and THIRD-PARTY.txt, nothing of the game. The same exe and texts give the same bytes. Ends with 1 when
+# anything does not hold.
 set -euo pipefail
 repo="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$repo"
@@ -30,6 +31,7 @@ msvc() { MSYS2_ARG_CONV_EXCL='*' cmd.exe /c "tools\\msvc.cmd $*"; }
 version="$(sed -n 's/^project(Su27FlankerReborn VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)"
 [ -n "$version" ] || fail "no version in CMakeLists.txt's project()"
 name="su27-flanker-reborn-$version-windows-x64"
+app="Su-27 Flanker Reborn.exe" # the player's name of it, as the Mac's application
 build=build/windows-msvc-x64
 exe=$build/src/app/Release/reborn.exe
 sdl=$build/_deps/sdl3-src
@@ -73,21 +75,21 @@ folder=$package/$name
 rm -rf "$folder" "$package/$name.zip"
 mkdir -p "$folder"
 to_crlf() { sed 's/\r$//; s/$/\r/'; }
-cp "$exe" "$folder/reborn.exe"
+cp "$exe" "$folder/$app"
 bash tools/package/readme.sh windows "$version" | to_crlf >"$folder/README.txt"
 to_crlf <LICENSE >"$folder/LICENSE.txt"
 
 bash tools/package/third-party.sh "$sdl" "$version" | to_crlf >"$folder/THIRD-PARTY.txt"
 
 # The zip: the four files and nothing else, by name, every time in it the exe's own link time.
-python - "$folder" "$package/$name.zip" <<'PY'
+python - "$folder" "$package/$name.zip" "$app" <<'PY'
 import os, struct, sys, time, zipfile
 
-folder, target = sys.argv[1:]
-expected = ["LICENSE.txt", "README.txt", "THIRD-PARTY.txt", "reborn.exe"]
+folder, target, app = sys.argv[1:]
+expected = sorted(["LICENSE.txt", "README.txt", "THIRD-PARTY.txt", app])
 if sorted(os.listdir(folder)) != expected:
     sys.exit(f"package: {folder} holds {sorted(os.listdir(folder))}, not {expected}")
-with open(os.path.join(folder, "reborn.exe"), "rb") as f:
+with open(os.path.join(folder, app), "rb") as f:
     head = f.read(4096)
 stamp = struct.unpack_from("<I", head, struct.unpack_from("<I", head, 0x3C)[0] + 8)[0]
 when = time.gmtime(stamp)[:6]

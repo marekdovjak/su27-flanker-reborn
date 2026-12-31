@@ -63,7 +63,7 @@ copied from a PC). The game is not part of this project; its files are only read
 
 1. Take the `windows-x64` zip from [the releases](https://github.com/marekdovjak/su27-flanker-reborn/releases) and
    unzip it anywhere.
-2. Start `reborn.exe`. Windows may warn of an unknown publisher: "More info", then "Run anyway".
+2. Start `Su-27 Flanker Reborn.exe`. Windows may warn of an unknown publisher: "More info", then "Run anyway".
 
 **A Mac** (macOS 11 or later, Apple silicon or Intel):
 
