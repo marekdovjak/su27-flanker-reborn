@@ -1085,6 +1085,9 @@ in tiles puts the unfinished frame away and takes it back at every such change, 
 pixels are the same but for a few in the radar screen's camera picture, at the edges of what it shows (a target of its own rounds them
 another way). So:
 
+- **The radar screen's ground** is built as the view's own: within the picture's budget in a flight, whole where the
+  view's is whole (`setGroundWhole`: the first picture, a capture). So ground the scope's point or a TV-guided object's
+  camera newly comes over fills in over a few pictures on the small screen and holds no picture up.
 - **The radar screen's camera picture** is kept (`keepScreen`) and drawn again when the simulation's step, the place of the screen's
   camera (its direction is not compared) or the palette is another; `setScreenSteps` keeps it for more steps. Only in a picture without samples: in one with
   several a pixel (the window's antialiasing) it is drawn at every picture, straight into its box where the list has it.

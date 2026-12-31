@@ -1069,7 +1069,9 @@ void ModernRenderer::drawScreenWorld(const scene::FrameSnapshot& snapshot, const
     f.depthFunc(kLequal);
     ground_.setFade(Fade{});
     ground_.setScreenLook(screen.scope ? &tables_.scopeGroundStyles : &tables_.tvGroundStyles);
-    ground_.prepare(camera, view, snapshot, true);
+    // Its ground is built as the view's own: a little at each picture in a flight (all at once it held the whole
+    // picture up when the scope's point or the aircraft came over ground not built yet), whole where the view's is.
+    ground_.prepare(camera, view, snapshot, completeGround_);
     // The cells' objects, which the original's terrain draws in its tree: through the screen's tables and light.
     screenScene_.corners = view.corners;
     screenScene_.distanceShift = screen.distanceShift;

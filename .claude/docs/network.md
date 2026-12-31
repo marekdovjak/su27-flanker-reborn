@@ -91,6 +91,10 @@ The rest of this doc is the original's protocol, **read** unless marked. Numbers
   receiver cannot tell a computer without them, so this program does not copy them.
 - **This program besides**: a computer that joins again after it has already spoken and was silent since (more than
   1.5 s) has started again: the player it was is gone and it comes in anew, with nothing of its earlier numbers kept.
+  That is what the host does. **A known limit**: in a game of three or more computers the other joined ones are not
+  told that it started again and go on counting its packets from the numbers of before: for some 20 s after such a
+  return a part of what it sends them (its new objects, its hits) is dropped as heard already. It takes a program
+  that ended without leaving and came back within those seconds; a return after them is whole.
 
 ### Joining
 
