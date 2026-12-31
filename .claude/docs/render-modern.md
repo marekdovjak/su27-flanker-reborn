@@ -1003,11 +1003,16 @@ resolution, after the depth's passes; without a placed camera (no tables, no vie
   lowest corner, where the aircraft is) is a polygon that is not a box, filled as the original fills it (above, "Lines
   and rectangles"; until 2026-12-24 the box of its corners, which hid the scope's whole lower part).
   **Its camera's picture** is drawn where the list's marker stands (`OverlayKind::Scene`), between the items before it
-  and those after: the overlay's drawing calls the renderer back (`ModernOverlay::SceneDraw`), which sets a viewport
-  and a scissor over the screen's box on the target, places a camera on that box from the snapshot's screen camera
-  and draws the ground and the objects through it in the view's depth passes (the screen
+  and those after: the overlay's drawing calls the renderer back (`ModernOverlay::SceneDraw`) with the marker and the
+  screen's camera, and the renderer sets a viewport over the screen's box on the target and a scissor over what is seen
+  of it, places a camera on that box from the screen's camera and draws the ground and the objects through it in the view's depth passes (the screen
   looks at the ground from far, where one pass from near to far would hide an object in the ground), then puts the viewport, the depth test and the scissor
-  back. The ground is this renderer's own, so the screen shows **more than the original's**: its smooth meshes and
+  back. **The box is the marker's** (`screenPlace`): about its view centre, which the pan and the shake move with the
+  panel, cut by its clip and the target (until 2026-12-31 the box was the screen's place straight ahead, so with the
+  pilot looking aside the camera's picture hung in the air beside the empty screen). **The camera is the one of the
+  instruments drawn**: with the cockpit's sides shown, the side list's (`makeSideInstruments`), not the snapshot's:
+  where the pan takes the screen out of the 4:3 frame the original draws none and its camera stands still, while a
+  window wider than about 2:1 still shows it. The ground is this renderer's own, so the screen shows **more than the original's**: its smooth meshes and
   its reach and detail settings where classic has the original's coarse tiles. The look's colours come from the
   ground's palette: where a chunk holds the view's style colour, the look's colour is shown instead
   (`ModernGround::setScreenLook`), so the chunks keep the colours they were built with. The ground reads the screen
@@ -1019,7 +1024,7 @@ resolution, after the depth's passes; without a placed camera (no tables, no vie
   alone), no kind whose flags say no more than that it stands on the ground (`0x800`, as classic's), the cells within
   the screen tree's reach (`0x5DC` at every level) of the screen's centre (the scope's ground point, the TV's aim
   point) — more than the original's branch on the way there from the eye —,
-  the distances by the screen camera's own shift (`screenDistanceShift`: the TV's 7, the scope's by the ground step),
+  the distances by the screen camera's own shift (`RadarScreenCamera::distanceShift`: the TV's 7, the scope's by the ground step),
   the size factor by its corners, the scene's slots by its flags (no shadows), its light and sun, and the
   colour entries through its tables: the radar's colour ramps in force and remapped as classic's
   (`render-classic.md`'s and `scene.md`'s "The ramps remapped": a light scaled by its ramp's brightness, the ramp
@@ -1128,7 +1133,7 @@ world, as the original's frame shows it above the panel.
 
 The instruments beside the panel: with the sides shown, the list's instruments are left out and drawn again from what
 the cockpit's record holds of them, chosen by the widened clip at the pan's offset (`chooseInstruments`), so a dial
-that the pan has moved past the 4:3 frame's edge shows its needle; the slip balls stand where the pictures so far moved
+that the pan has moved past the 4:3 frame's edge shows its needle, and the radar screen its camera's picture of now; the slip balls stand where the pictures so far moved
 them. All of the instruments lie on the front picture; the side pictures have none of their own.
 
 ## Drawing and capturing
@@ -1178,7 +1183,8 @@ the original's reach (the user's settings with the distances at 1): the world's 
 `overlay-average`, the status line's alone `status`, `status-average`); `modern-es2-<flight>` the same pictures in OpenGL ES 2.0 against GL 3.3 core (`verification.md`
 "The modern picture in OpenGL ES 2.0"); `modern-agree-depth24-<flight>` the first with the depth packed at 24 bits and
 the same ratchets. The ground's triangles: `scene.md` "Tests". On a map written there (three walls at 3, 9 and
-22 km), a far hill's colour in the smooth look: near, between two far styles, the last one, that one over dark ground
+22 km) the radar screen's camera picture: a wall inside the screen straight ahead, the same pixels where the pan has the
+screen, beside the 4:3 frame at 21:9 as its camera is now, and no pixel outside the screen changed by it; a far hill's colour in the smooth look: near, between two far styles, the last one, that one over dark ground
 at night, the same at the ground's distances 64 and 24, and in the flat look at 64 the near face's own.
 On another (a valley of two pieces in one colour) the hills' relief: a jump of the light at their border before, none after
 it, a slope uneven in `fine` and more in `strong`, none of it in the flat look, and off again every byte as at first.
@@ -1245,7 +1251,8 @@ end on the ground as it is drawn (all but a few in ten thousand, at its folds). 
 picture, brighter toward its fire; a flame brightest at its middle, fading without a step to its rim; a cloud's piece dark below, light above, nothing under its flat side; a shadow over a ridge's crest darkening each pixel of both slopes once; each of the two off
 the same in every pixel.
 
-`tests/unit/render/OverlayLayoutTests.cpp`: the overlay's mapping (centred, the status line across), the HUD's pitch
+`tests/unit/render/OverlayLayoutTests.cpp`: the overlay's mapping (centred, the status line across), the radar screen's
+box under the pan and its part within the clip (4:3, 16:9, 21:9), the HUD's pitch
 line at 0 on the drawn horizon within a pixel at 640 x 480, 1920 x 1080 and 2560 x 1080 (computed: the cockpit's look
 pitch, the nose's place against the backdrop's elevation 0). `tests/gl/ModernOverlayTests.cpp`: without a context the
 HUD's angles of axes as the simulation's and its attitude moved by a turn (its sine and arctangent tables made with

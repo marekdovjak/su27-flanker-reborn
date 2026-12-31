@@ -393,7 +393,7 @@ void ModernObjects::buildScene(const scene::FrameSnapshot& snapshot, const Moder
 
     // The size factor: the target's pixels per unit of tangent over the original's (its view's half height over its
     // corner's tangent), times the detail.
-    const scene::ViewCorners& corners = screen_ != nullptr ? snapshot.screenCamera.corners : snapshot.camera.corners;
+    const scene::ViewCorners& corners = screen_ != nullptr ? screen_->corners : snapshot.camera.corners;
     const int32_t top = corners.top < 0 ? -corners.top : corners.top;
     const int32_t bottom = corners.bottom < 0 ? -corners.bottom : corners.bottom;
     const int32_t across = top > bottom ? top : bottom;
@@ -407,7 +407,7 @@ void ModernObjects::buildScene(const scene::FrameSnapshot& snapshot, const Moder
     const float farther = settings_.distance == 0 ? 1.0f : static_cast<float>(settings_.distance);
     plumeFactor_ = farther * (pixels < 1.0f ? 1.0f : lesser(pixels, farther));
     // The distances' shift: the camera's (the radar screen's looks their own).
-    distanceShift_ = screen_ != nullptr ? (snapshot.screenDistanceShift & 0x1F) : 5;
+    distanceShift_ = screen_ != nullptr ? (screen_->distanceShift & 0x1F) : 5;
     cameraScale_ = camera.scale > 0.0f ? camera.scale : 1.0f;
     const auto side = [&](size_t symbol)
     {
@@ -1877,7 +1877,7 @@ void ModernObjects::cellObjects(const ModernCamera& camera)
     }
     // The radar screen's tree is centred on the point its drawing gives (the scope's ground point, the TV's aim
     // point), so its cells are measured from there.
-    const core::fixed::Vector3i& c = screen_ != nullptr ? snapshot_->screenCentre : cameraAt_;
+    const core::fixed::Vector3i& c = screen_ != nullptr ? screen_->centre : cameraAt_;
     // The cells' reach as the original's tiles' tree gives it at level 4 (render-classic.md "The tiles' tree"), in
     // units of 256, by the altitude; times the objects' multiplier.
     const auto reachAt = [](int32_t altitude)

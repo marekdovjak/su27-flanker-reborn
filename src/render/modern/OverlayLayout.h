@@ -54,6 +54,29 @@ struct OverlayMapping
 
 OverlayMapping overlayMapping(int32_t width, int32_t height);
 
+// A box of the target's whole pixels, from its top left.
+struct TargetBox
+{
+    int32_t left = 0;
+    int32_t top = 0;
+    int32_t width = 0;
+    int32_t height = 0;
+
+    bool empty() const
+    {
+        return width <= 0 || height <= 0;
+    }
+};
+
+// The radar screen on the target where its marker (scene::OverlayKind::Scene) stands: the whole screen about the
+// marker's centre, which the pan moves with the cockpit, and what of it the marker's clip and the target show.
+struct ScreenPlace
+{
+    TargetBox box;
+    TargetBox seen;
+};
+ScreenPlace screenPlace(const OverlayMapping& mapping, const scene::OverlayItem& marker);
+
 // Whether an overlay polygon is the box of its corners: every side across or down and every corner on the box's
 // corners (a rectangle, a lamp's box).
 bool overlayBox(std::span<const scene::OverlayCorner> corners);

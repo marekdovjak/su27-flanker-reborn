@@ -3,6 +3,7 @@
 #include "scene/FrameSnapshot.h"
 #include "scene/OverlayData.h"
 #include "scene/PictureLooks.h"
+#include "scene/RadarScreen.h"
 
 namespace reborn::render::modern
 {
@@ -954,50 +955,37 @@ void ModernRenderer::drawOverlay(const ModernCamera* camera, const scene::FrameS
                   width, height, &screen);
 }
 
-ModernRenderer::ScreenBox ModernRenderer::screenBox(int32_t width, int32_t height)
-{
-    // The overlay's own mapping.
-    const OverlayMapping mapping = overlayMapping(width, height);
-    const auto x = [&](int32_t at) { return static_cast<int32_t>(mapping.x(static_cast<float>(at)) + 0.5f); };
-    const auto y = [&](int32_t at) { return static_cast<int32_t>(mapping.y(static_cast<float>(at)) + 0.5f); };
-    ScreenBox box;
-    box.left = x(scene::kRadarScreenX - scene::kRadarScreenHalfX);
-    box.top = y(scene::kRadarScreenY - scene::kRadarScreenHalfY);
-    box.width = x(scene::kRadarScreenX + scene::kRadarScreenHalfX + 1) - box.left;
-    box.height = y(scene::kRadarScreenY + scene::kRadarScreenHalfY + 1) - box.top;
-    return box;
-}
-
 // The radar screen's camera picture where the overlay's marker stands (render-modern.md "The radar screen"): the kept
 // one, or drawn straight into its box on the target; the overlay goes on where it left off.
-void ModernRenderer::ScreenScene::drawScene()
+void ModernRenderer::ScreenScene::drawScene(const scene::OverlayItem& item, const scene::RadarScreenCamera& camera)
 {
     ModernRenderer& r = owner_;
-    if (r.gl_ == nullptr || !snapshot_.screenDrawn)
+    if (r.gl_ == nullptr || !camera.drawn)
     {
         return;
     }
-    const ScreenBox box = screenBox(width_, height_);
+    const ScreenPlace place = screenPlace(overlayMapping(width_, height_), item);
     if (r.screen_.shown)
     {
-        r.overlay_.show(r.screen_.target.texture, box.left, box.top, box.width, box.height);
+        r.overlay_.show(r.screen_.target.texture, place.box, place.seen);
         return;
     }
     r.overlay_.send();
-    r.drawScreenWorld(snapshot_, box.left, height_ - box.top - box.height, box.width, box.height, r.depthBits_);
+    r.drawScreenWorld(snapshot_, camera, place, height_, r.depthBits_);
     r.gl_->viewport(0, 0, width_, height_);
 }
 
-void ModernRenderer::keepScreen(const scene::FrameSnapshot& snapshot, int32_t width, int32_t height)
+void ModernRenderer::keepScreen(const scene::FrameSnapshot& snapshot, const scene::RadarScreenCamera& screen,
+                                const ScreenPlace& place, int32_t width, int32_t height)
 {
-    const ScreenBox box = screenBox(width, height);
-    if (gl_ == nullptr || !snapshot.screenDrawn || screen_.shown || samples_ > 0 || box.width <= 0 || box.height <= 0)
+    const TargetBox& box = place.box;
+    if (gl_ == nullptr || !screen.drawn || screen_.shown || samples_ > 0 || place.seen.empty())
     {
         return;
     }
     // The screen's camera moves with the steps of the simulation: between them the picture is the same.
     KeptScreen& kept = screen_;
-    const core::fixed::Vector3i& at = snapshot.screenCamera.pose.position;
+    const core::fixed::Vector3i& at = screen.pose.position;
     const bool sized = kept.target.width == box.width && kept.target.height == box.height;
     const int32_t age = snapshot.timeSteps - kept.step;
     const bool same =
@@ -1022,7 +1010,8 @@ void ModernRenderer::keepScreen(const scene::FrameSnapshot& snapshot, int32_t wi
     f.disable(kBlend);
     f.clearColor(0.0f, 0.0f, 0.0f, 0.0f);
     f.clear(kColorBufferBit);
-    drawScreenWorld(snapshot, 0, 0, box.width, box.height, kept.target.depthBits);
+    const TargetBox whole{0, 0, box.width, box.height};
+    drawScreenWorld(snapshot, screen, ScreenPlace{whole, whole}, box.height, kept.target.depthBits);
     f.depthMask(kFalse);
     f.bindFramebuffer(kFramebuffer, static_cast<GLuint>(framebuffer));
     f.viewport(0, 0, width, height);
@@ -1034,25 +1023,30 @@ void ModernRenderer::keepScreen(const scene::FrameSnapshot& snapshot, int32_t wi
 
 // The ground and the objects through the screen's own camera, at this renderer's own detail. The depth is cleared for
 // it, the depth test and the scissor are off after it.
-void ModernRenderer::drawScreenWorld(const scene::FrameSnapshot& snapshot, int32_t left, int32_t bottom, int32_t width,
-                                     int32_t height, int32_t depthBits)
+void ModernRenderer::drawScreenWorld(const scene::FrameSnapshot& snapshot, const scene::RadarScreenCamera& screen,
+                                     const ScreenPlace& place, int32_t rows, int32_t depthBits)
 {
+    const scene::ViewCamera view = scene::radarScreenView(screen);
+    const TargetBox& box = place.box;
+    const TargetBox& seen = place.seen;
     ModernCamera camera;
-    if (width <= 0 || height <= 0 ||
-        !camera.place(snapshot.screenCamera, CameraTarget{width, height, kFieldOfViewOriginal}))
+    if (box.empty() || seen.empty() || !camera.place(view, CameraTarget{box.width, box.height, kFieldOfViewOriginal}))
     {
         return;
     }
     const Functions& f = *gl_;
-    f.viewport(left, bottom, width, height);
+    f.viewport(box.left, rows - box.top - box.height, box.width, box.height);
     f.enable(kScissorTest);
-    f.scissor(left, bottom, width, height);
+    f.scissor(seen.left, rows - seen.top - seen.height, seen.width, seen.height);
     f.enable(kDepthTest);
     f.depthFunc(kLequal);
     ground_.setFade(Fade{});
-    ground_.setScreenLook(snapshot.screenScope ? &tables_.scopeGroundStyles : &tables_.tvGroundStyles);
-    ground_.prepare(camera, snapshot.screenCamera, snapshot, true);
+    ground_.setScreenLook(screen.scope ? &tables_.scopeGroundStyles : &tables_.tvGroundStyles);
+    ground_.prepare(camera, view, snapshot, true);
     // The cells' objects, which the original's terrain draws in its tree: through the screen's tables and light.
+    screenScene_.corners = view.corners;
+    screenScene_.distanceShift = screen.distanceShift;
+    screenScene_.centre = screen.centre;
     objects_.setScreen(&screenScene_);
     objects_.build(snapshot, camera);
     objects_.setScreen(nullptr);

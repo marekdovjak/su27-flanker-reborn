@@ -736,4 +736,14 @@ void drawRadarScreen(OverlayList& list, const OverlayData& data, const RadarScre
     ScreenDraw(list, data, in, state, trig).draw();
 }
 
+ViewCamera radarScreenView(const RadarScreenCamera& screen)
+{
+    ViewCamera view;
+    view.pose = screen.pose;
+    view.rect.set(screen.left, screen.top, kRadarScreenCameraWidth, kRadarScreenCameraHeight);
+    view.corners = {screen.cornerLeft, screen.cornerTop, screen.cornerRight, screen.cornerBottom,
+                    screen.cornerDistance};
+    return view;
+}
+
 } // namespace reborn::scene

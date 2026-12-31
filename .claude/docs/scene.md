@@ -880,8 +880,9 @@ original's order with its colours, patterns and point counts, and in 8 of the 11
 the box is the original's pixel for pixel, 12, 6 and 32 pixels of it differ in the other three (**verified** 2026-12-24,
 M6e step 9). The modern renderer draws it too, at its own detail (`render-modern.md` "The radar screen"); classic smooth in the cockpit's software picture, with the tiles cut convex (`render-classic.md` "Classic smooth: the map's polygons cut convex").
 **The camera is this picture's**: the overlay's drawing of the screen places it (`cameraPicture`), and the scene's
-`takeScreenCamera` puts it into the frame's snapshot after the picture's overlay is built, before the renderers draw
-the box's world at the list's marker. Until 2026-12-24 the snapshot took it before the overlay, so the box showed the
+`takeScreenCamera` puts it into the frame's snapshot (`radarScreenView`) after the picture's overlay is built, before
+the renderers draw the box's world at the list's marker. The modern renderer takes the camera of the instruments it
+draws instead, which in a wide window can show the screen where this choice leaves it out (`render-modern.md`). Until 2026-12-24 the snapshot took it before the overlay, so the box showed the
 picture before's camera (the player's place and the fire control's direction a step old: 81 to 1,455 pixels of
 `PINPOINT`'s box, the same as this program's picture of the next step's box against the original's).
 

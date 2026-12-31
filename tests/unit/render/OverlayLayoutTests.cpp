@@ -1,12 +1,13 @@
 // The modern renderer's overlay laid out without a context (render-modern.md "The overlay"): the overlay's mapping
 // onto any target (the original's frame scaled to the height and centred, the status line across) and the HUD's
-// anchor (its pitch line at 0 on the drawn horizon at 4:3, 16:9 and 21:9, computed). Portable: every platform, Symbian
-// included.
+// anchor (its pitch line at 0 on the drawn horizon at 4:3, 16:9 and 21:9, computed), the radar screen's place under the
+// pan. Portable: every platform, Symbian included.
 #include "render/modern/ModernCamera.h"
 #include "render/modern/OverlayLayout.h"
 #include "render/modern/SkyBackdrop.h"
 #include "scene/Hud.h"
 #include "scene/Overlay.h"
+#include "scene/RadarScreenInputs.h"
 #include "scene/Views.h"
 #include "unit/Test.h"
 
@@ -198,6 +199,48 @@ void checkFill(std::span<const scene::OverlayCorner> corners)
 }
 
 } // namespace
+
+TEST_CASE("modern overlay: the radar screen's camera picture where the pan has the screen, cut by the marker's clip")
+{
+    // The marker as the instruments give it: the view centre at the screen's place, the clip narrowed to its box.
+    const auto marker = [](int32_t panX, int32_t panY, int32_t clipLeft, int32_t clipRight)
+    {
+        const auto cut = [](int32_t v, int32_t least, int32_t most)
+        { return static_cast<int16_t>(v < least ? least : (v > most ? most : v)); };
+        scene::OverlayItem item;
+        item.kind = scene::OverlayKind::Scene;
+        const int32_t x = scene::kRadarScreenX + panX;
+        const int32_t y = scene::kRadarScreenY + panY;
+        item.state.centreX = static_cast<int16_t>(x);
+        item.state.centreY = static_cast<int16_t>(y);
+        item.state.clip = {
+            cut(x - scene::kRadarScreenHalfX, clipLeft, clipRight), cut(y - scene::kRadarScreenHalfY, 0, 479),
+            cut(x + scene::kRadarScreenHalfX, clipLeft, clipRight), cut(y + scene::kRadarScreenHalfY, 0, 479)};
+        return item;
+    };
+    const auto is = [](const modern::TargetBox& box, int32_t left, int32_t top, int32_t width, int32_t height)
+    { return box.left == left && box.top == top && box.width == width && box.height == height; };
+
+    // Straight ahead at the original's size: its columns 481 .. 613 and rows 339 .. 467.
+    const modern::OverlayMapping same = modern::overlayMapping(640, 480);
+    const modern::ScreenPlace ahead = modern::screenPlace(same, marker(0, 0, 0, 639));
+    CHECK(is(ahead.box, 481, 339, 133, 129));
+    CHECK(is(ahead.seen, 481, 339, 133, 129));
+    // The pilot looks right and up: the panel, and the screen with it, half a frame to the left and lower.
+    const modern::ScreenPlace right = modern::screenPlace(same, marker(-320, 40, 0, 639));
+    CHECK(is(right.box, 161, 379, 133, 129));
+    CHECK(is(right.seen, 161, 379, 133, 101)); // its last rows under the frame's bottom
+    // 16:9: from the centred frame's left edge (240), 2.25 pixels each.
+    const modern::OverlayMapping wide = modern::overlayMapping(1920, 1080);
+    CHECK(is(modern::screenPlace(wide, marker(-320, 0, -107, 746)).box, 602, 763, 300, 290));
+    // 21:9 with the pilot looking left: the screen beside the 4:3 frame, cut by the window's edge.
+    const modern::OverlayMapping wider = modern::overlayMapping(2560, 1080);
+    const modern::ScreenPlace left = modern::screenPlace(wider, marker(320, 0, -249, 888));
+    CHECK(is(left.box, 2362, 763, 300, 290));
+    CHECK(is(left.seen, 2362, 763, 198, 290));
+    // A clip that ends at the 4:3 frame shows nothing of it.
+    CHECK(modern::screenPlace(same, marker(320, 0, 0, 639)).seen.width <= 1);
+}
 
 TEST_CASE("modern overlay: a polygon that is not a box filled as the original's spans")
 {

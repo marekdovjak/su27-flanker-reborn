@@ -106,10 +106,15 @@ public:
     class SceneDraw
     {
     public:
-        virtual void drawScene() = 0;
+        // The marker's item and the screen's camera, as the instruments that are drawn placed it.
+        virtual void drawScene(const scene::OverlayItem& item, const scene::RadarScreenCamera& camera) = 0;
         virtual void drawMirror(const scene::OverlayItem& item) = 0;
         // Of prepare, for each marker and mirror the list will draw.
-        virtual void prepareScene() {}
+        virtual void prepareScene(const scene::OverlayItem& item, const scene::RadarScreenCamera& camera)
+        {
+            (void)item;
+            (void)camera;
+        }
         virtual void prepareMirror(const scene::OverlayItem& item)
         {
             (void)item;
@@ -134,9 +139,9 @@ public:
     }
     void cover();
 
-    // Within draw (SceneDraw): a picture of one's own (its colours times its alpha) over what is drawn so far, at whole
-    // pixels of the target from its top left.
-    void show(gl::GLuint texture, int32_t left, int32_t top, int32_t width, int32_t height);
+    // Within draw (SceneDraw): a picture of one's own (its colours times its alpha) over what is drawn so far, filling
+    // the box; only its part `seen`, which lies within the box, is drawn.
+    void show(gl::GLuint texture, const TargetBox& box, const TargetBox& seen);
     // Within draw: what the items gave so far drawn, before something is drawn over it that is not this overlay's.
     void send();
 
@@ -312,6 +317,10 @@ private:
     PictureScaling scaling_ = PictureScaling::Smooth;
     bool begun_ = false;         // the list is prepared: draw begins with it
     SceneDraw* scene_ = nullptr; // what draws the radar screen's camera picture at the list's marker
+    // The radar screen's camera of the instruments drawn beside the panel's sides, which show the screen where the
+    // original's choice (the 4:3 view) leaves it out and its camera stands still.
+    scene::RadarScreenCamera sideScreen_{};
+    const scene::RadarScreenCamera* screenCamera_ = &sideScreen_; // the picture's
     OverlayReport report_{};
     OverlayMapping mapping_{};
     data::FramePalette palette_{};

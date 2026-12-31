@@ -126,10 +126,7 @@ void Scene::takeScreenCamera()
     const RadarScreenCamera& screen = cockpitShown.instruments.screen.camera;
     snapshot_->screenDrawn = screen.drawn;
     snapshot_->screenScope = screen.scope;
-    snapshot_->screenCamera.pose = screen.pose;
-    snapshot_->screenCamera.rect.set(screen.left, screen.top, kRadarScreenCameraWidth, kRadarScreenCameraHeight);
-    snapshot_->screenCamera.corners = {screen.cornerLeft, screen.cornerTop, screen.cornerRight, screen.cornerBottom,
-                                       screen.cornerDistance};
+    snapshot_->screenCamera = radarScreenView(screen);
     snapshot_->screenCentre = screen.centre;
     snapshot_->screenDistanceShift = screen.distanceShift;
 }

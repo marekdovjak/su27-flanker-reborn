@@ -408,10 +408,10 @@ private:
             : owner_(owner), snapshot_(snapshot), width_(width), height_(height)
         {
         }
-        void drawScene() override;
-        void prepareScene() override
+        void drawScene(const scene::OverlayItem& item, const scene::RadarScreenCamera& camera) override;
+        void prepareScene(const scene::OverlayItem& item, const scene::RadarScreenCamera& camera) override
         {
-            owner_.keepScreen(snapshot_, width_, height_);
+            owner_.keepScreen(snapshot_, camera, screenPlace(overlayMapping(width_, height_), item), width_, height_);
         }
         void prepareMirror(const scene::OverlayItem& item) override
         {
@@ -433,25 +433,18 @@ private:
         int32_t height_;
     };
     friend class ScreenScene;
-    // The screen's box on a target of the size given, in whole pixels.
-    struct ScreenBox
-    {
-        int32_t left = 0;
-        int32_t top = 0;
-        int32_t width = 0;
-        int32_t height = 0;
-    };
-    static ScreenBox screenBox(int32_t width, int32_t height);
     void clearTarget(int32_t stencilBits);
     bool marks_ = true; // the picture before had marks in a stencil
     // The farthest depth over the whole viewport, for the next, nearer depth pass.
     void forgetDepth();
-    // The screen's world into the bound framebuffer's part from (left, bottom), whose depth has so many bits.
-    void drawScreenWorld(const scene::FrameSnapshot& snapshot, int32_t left, int32_t bottom, int32_t width,
-                         int32_t height, int32_t depthBits);
+    // The screen's world into its box on the bound framebuffer, so many rows high, whose depth has so many bits; what
+    // is outside `seen` stays as it is.
+    void drawScreenWorld(const scene::FrameSnapshot& snapshot, const scene::RadarScreenCamera& screen,
+                         const ScreenPlace& place, int32_t rows, int32_t depthBits);
     // It drawn into its own picture (the alpha: how much of a pixel it covers) unless that is this step's; the overlay
     // shows it at its box over what is there.
-    void keepScreen(const scene::FrameSnapshot& snapshot, int32_t width, int32_t height);
+    void keepScreen(const scene::FrameSnapshot& snapshot, const scene::RadarScreenCamera& screen,
+                    const ScreenPlace& place, int32_t width, int32_t height);
     void setPalette(const data::FramePalette& palette);
 
     const gl::Functions* gl_ = nullptr;

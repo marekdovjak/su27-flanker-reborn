@@ -67,7 +67,8 @@ inline constexpr uint8_t kEngineColourBase = 10;
 ShadeEntry shadeEntry(const data::PictureTables& tables, uint16_t word, bool lit, int16_t ambient);
 
 // The radar screen's camera's scene (scene.md "The radar screen"): its tables (the radar's colour ramps in force,
-// remapped), its camera's flags and its light, the same at every picture.
+// remapped), its camera's flags and its light, the same at every picture; then the picture's own: the camera's
+// corners, the shift of a distance and the point its terrain is centred on.
 struct RadarScreenScene
 {
     const data::PictureTables* tables = nullptr;
@@ -75,6 +76,9 @@ struct RadarScreenScene
     int16_t ambient = 0;
     int16_t sunLight = 0;
     core::fixed::Vector3s sun{}; // its direction in the world (1.14)
+    scene::ViewCorners corners{};
+    int16_t distanceShift = 0;
+    core::fixed::Vector3i centre{};
 };
 
 // The shade an entry gives where the face's normal meets the sun's direction by `facing` (their dot product; the light

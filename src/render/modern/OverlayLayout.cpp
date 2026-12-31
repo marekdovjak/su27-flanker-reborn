@@ -1,5 +1,7 @@
 #include "render/modern/OverlayLayout.h"
 
+#include "scene/RadarScreenInputs.h"
+
 namespace reborn::render::modern
 {
 
@@ -35,6 +37,22 @@ T greater(T a, T b)
     return a < b ? b : a;
 }
 
+// The nearest whole number.
+int32_t wholeOf(float v)
+{
+    return static_cast<int32_t>(v < 0.0f ? v - 0.5f : v + 0.5f);
+}
+
+// What both boxes cover; without a common part an empty one.
+TargetBox common(const TargetBox& a, const TargetBox& b)
+{
+    const int32_t left = greater(a.left, b.left);
+    const int32_t top = greater(a.top, b.top);
+    const int32_t right = lesser<int32_t>(a.left + a.width, b.left + b.width);
+    const int32_t bottom = lesser<int32_t>(a.top + a.height, b.top + b.height);
+    return right > left && bottom > top ? TargetBox{left, top, right - left, bottom - top} : TargetBox{};
+}
+
 } // namespace
 
 OverlayMapping overlayMapping(int32_t width, int32_t height)
@@ -45,6 +63,30 @@ OverlayMapping overlayMapping(int32_t width, int32_t height)
     m.scale = height > 0 ? static_cast<float>(height) / kOverlayHeight : 1.0f;
     m.left = (static_cast<float>(width) - kOverlayWidth * m.scale) * 0.5f;
     return m;
+}
+
+ScreenPlace screenPlace(const OverlayMapping& mapping, const scene::OverlayItem& marker)
+{
+    // The box from the overlay's pixels x1 .. x2 and y1 .. y2, both included.
+    const auto boxOf = [&mapping](int32_t x1, int32_t y1, int32_t x2, int32_t y2)
+    {
+        TargetBox box;
+        box.left = wholeOf(mapping.x(static_cast<float>(x1)));
+        box.top = wholeOf(mapping.y(static_cast<float>(y1)));
+        box.width = wholeOf(mapping.x(static_cast<float>(x2) + 1.0f)) - box.left;
+        box.height = wholeOf(mapping.y(static_cast<float>(y2) + 1.0f)) - box.top;
+        return box;
+    };
+    const int32_t x = marker.state.centreX;
+    const int32_t y = marker.state.centreY;
+    const scene::OverlayClip& clip = marker.state.clip;
+    ScreenPlace place;
+    place.box = boxOf(x - scene::kRadarScreenHalfX, y - scene::kRadarScreenHalfY, x + scene::kRadarScreenHalfX,
+                      y + scene::kRadarScreenHalfY);
+    const TargetBox within = boxOf(clip.x1, clip.y1, clip.x2, clip.y2);
+    const TargetBox target{0, 0, mapping.width, mapping.height};
+    place.seen = common(common(place.box, within), target);
+    return place;
 }
 
 bool overlayBox(std::span<const scene::OverlayCorner> corners)

@@ -983,7 +983,7 @@ void ModernOverlay::drawItem(const scene::OverlayItem& item, float shiftX, float
         // The radar screen's camera picture, over the items drawn so far and under those that follow.
         if (scene_ != nullptr)
         {
-            scene_->drawScene();
+            scene_->drawScene(item, *screenCamera_);
         }
         break;
     case scene::OverlayKind::Mirror:
@@ -1325,6 +1325,7 @@ void ModernOverlay::makeSideInstruments(const scene::CockpitRecord& record, cons
     scene::showMirrorsIn(side_->state(), kept);
     scene::drawInstruments(*side_, data, record.attitudeTape, record.inputs, record.lookAway, *record.trig,
                            scene::SlipBalls::Stay, kept);
+    sideScreen_ = kept.screen.camera;
 }
 
 // ---- the pictures ----
@@ -1820,7 +1821,8 @@ void ModernOverlay::drawKept(const Kept& kept)
     ++report_.pictures;
     if (kept.tileCorners == 0)
     {
-        show(kept.target.texture, kept.left, kept.top, kept.width, kept.height);
+        const TargetBox box{kept.left, kept.top, kept.width, kept.height};
+        show(kept.target.texture, box, box);
         return;
     }
     gather(BatchKind::Picture, {}, kept.target.texture, 0);
@@ -1830,15 +1832,25 @@ void ModernOverlay::drawKept(const Kept& kept)
     batch.count = kept.tileCorners;
 }
 
-void ModernOverlay::show(GLuint texture, int32_t fromLeft, int32_t fromTop, int32_t width, int32_t height)
+void ModernOverlay::show(GLuint texture, const TargetBox& box, const TargetBox& seen)
 {
-    const float left = static_cast<float>(fromLeft);
-    const float top = static_cast<float>(fromTop);
-    const float right = left + static_cast<float>(width);
-    const float bottom = top + static_cast<float>(height);
+    if (box.empty() || seen.empty())
+    {
+        return;
+    }
+    const float left = static_cast<float>(seen.left);
+    const float top = static_cast<float>(seen.top);
+    const float right = left + static_cast<float>(seen.width);
+    const float bottom = top + static_cast<float>(seen.height);
     // Its texture's rows from the bottom: the region's top is its last row.
-    const std::array<float, 16> corners = {left, top,    0.0f, 1.0f, right, top,    1.0f, 1.0f,
-                                           left, bottom, 0.0f, 0.0f, right, bottom, 1.0f, 0.0f};
+    const float width = static_cast<float>(box.width);
+    const float height = static_cast<float>(box.height);
+    const float s1 = static_cast<float>(seen.left - box.left) / width;
+    const float s2 = static_cast<float>(seen.left + seen.width - box.left) / width;
+    const float t1 = static_cast<float>(box.top + box.height - seen.top) / height;
+    const float t2 = static_cast<float>(box.top + box.height - seen.top - seen.height) / height;
+    const std::array<float, 16> corners = {left, top,    s1, t1, right, top,    s2, t1,
+                                           left, bottom, s1, t2, right, bottom, s2, t2};
     float* out = gather(BatchKind::Picture, {}, texture, 4);
     for (const float number : corners)
     {
@@ -2001,7 +2013,7 @@ void ModernOverlay::prepareItem(const scene::OverlayItem& item)
     }
     else if (item.kind == scene::OverlayKind::Scene && scene_ != nullptr)
     {
-        scene_->prepareScene();
+        scene_->prepareScene(item, *screenCamera_);
     }
 }
 
@@ -2030,6 +2042,7 @@ void ModernOverlay::prepare(const scene::OverlayList& list, const scene::Overlay
     }
     const scene::CockpitRecord& cockpit = list.cockpit();
     const bool sides = prepareSides(cockpit);
+    screenCamera_ = sides ? &sideScreen_ : &cockpit.instruments.screen.camera;
     if (sides)
     {
         covering(sides_);
@@ -2144,6 +2157,7 @@ void ModernOverlay::draw(const scene::OverlayList& list, const scene::OverlayDat
     // list's own cockpit pictures; its instruments in place of the list's.
     const bool sides = wide && prepareSides(cockpit);
     report_.sides = sides;
+    screenCamera_ = sides ? &sideScreen_ : &cockpit.instruments.screen.camera;
     restoreTarget();
     const auto drawSides = [&](size_t at)
     {

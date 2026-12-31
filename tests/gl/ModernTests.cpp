@@ -1,8 +1,8 @@
 // The modern renderer drawn on the hidden window's context (render-modern.md "Tests"; its parts without a context are
 // tests/unit/render/ModernCameraTests.cpp): the backdrop (flat: each pixel its slice's colours and pattern; smooth: the
 // gradients and the sharp horizon), the sun's picture, the night's stars and a lamp, every part from the smooth
-// motion's camera, a shadow, a flat part partly under its model's face, the faces' shades and a far hill's colours
-// drawn and read back.
+// motion's camera, a shadow, a flat part partly under its model's face, the faces' shades, a far hill's colours and the
+// radar screen's camera picture where the pan has the screen drawn and read back.
 #include <doctest/doctest.h>
 
 #include "core/Pose.h"
@@ -17,10 +17,15 @@
 #include "render/modern/SmokeLook.h"
 #include "render/modern/SmokePainter.h"
 #include "scene/FrameSnapshot.h"
+#include "scene/Instruments.h"
 #include "scene/ObjectModels.h"
+#include "scene/Overlay.h"
+#include "scene/OverlayData.h"
 #include "scene/PictureLooks.h"
 #include "scene/Views.h"
+#include "sim/FireControl.h"
 #include "sim/Ground.h"
+#include "sim/Keys.h"
 #include "unit/data/MapSample.h"
 #include "unit/render/FlameSample.h"
 
@@ -1595,6 +1600,142 @@ TEST_CASE("modern ground: a far hill's colour goes over the original's far style
         CHECK_MESSAGE(same(p, palette[data::kGameColourBase + 0x40 + 9]), p.r, " ", p.g, " ", p.b);
     }
     drawn.renderer->setMapFiles(nullptr);
+}
+
+TEST_CASE("modern ground: the radar screen's camera picture inside the screen wherever the pan has it, never beside it")
+{
+    reborn::render::gl::Functions* context = glTestContext();
+    REQUIRE(context != nullptr);
+    static constexpr std::array<uint16_t, reborn::core::fixed::TrigTables::kSineEntries> kSine{};
+    static constexpr std::array<uint16_t, reborn::core::fixed::TrigTables::kArctangentEntries> kArctangent{};
+    const reborn::core::fixed::TrigTables trig{kSine, kArctangent};
+    WallMap map;
+    Drawn drawn;
+    REQUIRE(drawn.make(*context));
+    drawn.renderer->setMapFiles(&map);
+    drawn.renderer->setGroundDistance(64);
+    scene::FrameSnapshot& snapshot = *drawn.snapshot;
+    snapshot.camera = levelCamera(200 * 32);
+    snapshot.camera.pose.position.x = WallMap::kAcross * 32;
+    snapshot.camera.pose.position.z = WallMap::kAhead * 32;
+    // The screen's background the same with a camera's picture and without.
+    snapshot.palette[data::kGameColourBase + 0x45] = snapshot.palette[data::kGameColourBase + 0x44];
+
+    // The panel in one colour over the whole frame.
+    std::vector<uint8_t> panel = {0x49, 0x01, 0x80, 0x02, 0xE0, 0x01, 0, 0, 0, 0, 0, 0};
+    panel.resize(panel.size() + 640 * 480, 40);
+    const auto list = std::make_unique<scene::OverlayList>();
+    const auto overlayData = std::make_unique<scene::OverlayData>();
+    overlayData->loaded = true;
+    drawn.renderer->setOverlay(list.get(), overlayData.get());
+
+    // The cockpit with its instruments at the pan's offset, the guided weapon's camera `aside` metres from the near
+    // wall's right edge at its top's height, its picture on or off.
+    std::vector<uint8_t> rgba;
+    const auto capture = [&](int32_t width, int32_t height, int16_t pan, int32_t aside, bool on)
+    {
+        list->begin(scene::OverlayState{});
+        list->setCentre(pan, 0);
+        list->setPart(scene::OverlayPart::Cockpit);
+        scene::CockpitRecord& record = list->cockpit();
+        record.drawn = true;
+        record.start = 0;
+        record.state = list->state();
+        record.pictures = {};
+        record.pictures[0] = panel;
+        list->picture(panel, 0, 0);
+        list->setPart(scene::OverlayPart::None);
+        record.instrumentsStart = static_cast<uint16_t>(list->count());
+        record.instrumentsState = list->state();
+        record.inputs = {};
+        scene::RadarScreenInputs& in = record.inputs.screen;
+        in.masterMode = reborn::sim::kMasterGround;
+        in.aimMode = reborn::sim::FireControl::kAimGuidedBomb;
+        in.tvPicture = on;
+        in.position = {(WallMap::kAcross + WallMap::kLeft[0] + WallMap::kWide[0] + aside) * 32, WallMap::kTop * 32,
+                       WallMap::kAhead * 32};
+        in.direction = {0, 0, 0x4000};
+        in.aimPoint = in.position;
+        in.aimPoint.z += WallMap::kWalls[0] * 32;
+        record.trig.emplace(trig);
+        scene::InstrumentState state;
+        scene::chooseInstruments(list->state(), false, state);
+        scene::drawInstruments(*list, *overlayData, {}, record.inputs, false, trig, scene::SlipBalls::Stay, state);
+        record.instruments = state;
+        record.instrumentsEnd = static_cast<uint16_t>(list->count());
+        list->setCentre(0, 0);
+        rgba.assign(static_cast<size_t>(width) * static_cast<size_t>(height) * 4, 0);
+        return drawn.renderer->capture(snapshot, 0, width, height, rgba);
+    };
+    // How many pixels of two pictures differ within a box and outside it.
+    struct Differing
+    {
+        int inside = 0;
+        int outside = 0;
+    };
+    const auto differing = [](const std::vector<uint8_t>& a, const std::vector<uint8_t>& b, int width, int height,
+                              const modern::TargetBox& box)
+    {
+        Differing d;
+        for (int y = 0; y < height; ++y)
+        {
+            for (int x = 0; x < width; ++x)
+            {
+                const Pixel p = at(a, width, height, x, y);
+                const Pixel q = at(b, width, height, x, y);
+                const bool within =
+                    x >= box.left && x < box.left + box.width && y >= box.top && y < box.top + box.height;
+                (within ? d.inside : d.outside) += p.r != q.r || p.g != q.g || p.b != q.b ? 1 : 0;
+            }
+        }
+        return d;
+    };
+
+    // Straight ahead, and looked to the right: the wall in the screen, the same there, and nowhere else.
+    const modern::TargetBox ahead{481, 339, 133, 129};
+    REQUIRE(capture(640, 480, 0, 0, false));
+    const std::vector<uint8_t> aheadOff = rgba;
+    REQUIRE(capture(640, 480, 0, 0, true));
+    const std::vector<uint8_t> aheadOn = rgba;
+    const Differing straight = differing(aheadOff, aheadOn, 640, 480, ahead);
+    CHECK(straight.inside > 2000);
+    CHECK(straight.outside == 0);
+    const modern::TargetBox moved{161, 339, 133, 129};
+    REQUIRE(capture(640, 480, -320, 0, false));
+    const std::vector<uint8_t> asideOff = rgba;
+    REQUIRE(capture(640, 480, -320, 0, true));
+    const Differing aside = differing(asideOff, rgba, 640, 480, moved);
+    CHECK(aside.inside == straight.inside);
+    CHECK(aside.outside == 0);
+    int unlike = 0;
+    for (int y = 0; y < ahead.height; ++y)
+    {
+        for (int x = 0; x < ahead.width; ++x)
+        {
+            const Pixel p = at(aheadOn, 640, 480, ahead.left + x, ahead.top + y);
+            const Pixel q = at(rgba, 640, 480, moved.left + x, moved.top + y);
+            unlike += p.r != q.r || p.g != q.g || p.b != q.b ? 1 : 0;
+        }
+    }
+    CHECK(unlike == 0);
+
+    // 21:9, looked to the left: the screen beside the 4:3 frame, cut by the window's edge. The original's choice leaves
+    // it out there, so its picture is the one of the instruments drawn beside: as the camera is now, not as it was.
+    const modern::TargetBox beside{1181, 381, 99, 146};
+    REQUIRE(capture(1280, 540, 320, 0, false));
+    const std::vector<uint8_t> besideOff = rgba;
+    REQUIRE(capture(1280, 540, 320, 0, true));
+    const std::vector<uint8_t> besideOn = rgba;
+    CHECK(drawn.renderer->overlayReport().sides);
+    const Differing wide = differing(besideOff, besideOn, 1280, 540, beside);
+    CHECK(wide.inside > 1000);
+    CHECK(wide.outside == 0);
+    REQUIRE(capture(1280, 540, 320, 40, true));
+    const Differing later = differing(besideOn, rgba, 1280, 540, beside);
+    CHECK(later.inside > 200);
+    CHECK(later.outside == 0);
+    drawn.renderer->setMapFiles(nullptr);
+    drawn.renderer->setOverlay(nullptr, nullptr);
 }
 
 namespace

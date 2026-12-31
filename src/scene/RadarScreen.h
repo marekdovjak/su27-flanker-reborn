@@ -7,6 +7,7 @@
 #include "scene/Overlay.h"
 #include "scene/OverlayData.h"
 #include "scene/RadarScreenInputs.h"
+#include "scene/Views.h"
 
 namespace reborn::sim
 {
@@ -49,5 +50,8 @@ RadarScreenInputs radarScreenInputs(const sim::World& world, const OverlayData& 
 // The screen's drawing, at the list's view centre (the screen's place; the caller sets it and the clip back).
 void drawRadarScreen(OverlayList& list, const OverlayData& data, const RadarScreenInputs& in, RadarScreenState& state,
                      const core::fixed::TrigTables& trig);
+
+// The camera the screen's drawing placed, as a renderer's view: its pose, its rectangle and its corners.
+ViewCamera radarScreenView(const RadarScreenCamera& screen);
 
 } // namespace reborn::scene
