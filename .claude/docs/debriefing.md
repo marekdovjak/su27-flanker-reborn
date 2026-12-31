@@ -90,7 +90,7 @@ without it, and no step reads it.
 | What | When it is kept |
 |---|---|
 | the clock at the flight's start and end; whether the player's aircraft is in the air, on the ground or lost at the end | the start, the end |
-| the player's take-offs, landings and ejection | a step after which the aircraft is off the ground, or on it, and stays so for 3 s; so no bounce is one. At the flight's end the last change counts at once |
+| the player's take-offs, landings and ejection | a step after which the aircraft is off the ground, or on it, and stays so for 3 s; so no bounce is one. At the flight's end the last change counts at once. Counted from the step the player's aircraft is placed: a flight that comes later in the air did not take off |
 | what a guided weapon was let go at | its event `0x44` |
 | the id and the place of a ground object hit | its event `0xA` or `0x22`: many have no id there |
 | the mission's marked targets and whose they are | the mark set (`mission.md`), here or by the other computer |

@@ -242,6 +242,10 @@ void DebriefingLog::stepDone()
         changing_ = false;
         return;
     }
+    if (!world_->playerPlaced)
+    {
+        return; // its flight is still to come: the regime it waits with is no standing on the ground
+    }
     const bool ground = player.regime == PlayerAircraft::kRegimeGround;
     if (!begun_)
     {

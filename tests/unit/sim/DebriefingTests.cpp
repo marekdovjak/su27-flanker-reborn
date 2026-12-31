@@ -379,6 +379,7 @@ TEST_CASE("debriefing: the notes beside the file")
     // The player: off the runway, a bounce, down for good, and out of the aircraft.
     PlayerAircraft& player = world.player;
     player.health = 640;
+    world.playerPlaced = true;
     const auto steps = [&](int32_t regime, uint32_t count)
     {
         player.regime = static_cast<decltype(player.regime)>(regime);
@@ -422,6 +423,40 @@ TEST_CASE("debriefing: the notes beside the file")
     damageAround(world, house.pose.position, warhead, 5);
     CHECK(log.events().size() == 1);
     CHECK(notes.groundHitCount == 1);
+}
+
+TEST_CASE("debriefing: a player whose flight comes later, in the air, did not take off")
+{
+    using Notes = data::FlightNotes;
+    FreshFlight fresh;
+    World& world = fresh.flight->world;
+    DebriefingLog& log = fresh.flight->log;
+    Notes* const notes = new Notes();
+    data::MissionHeadRecord head{};
+    log.keepNotes(notes);
+    log.begin(world, head, "T");
+    PlayerAircraft& player = world.player;
+    player.health = 640;
+    const auto steps = [&](uint32_t count)
+    {
+        for (uint32_t i = 0; i < count; ++i)
+        {
+            ++world.clock;
+            log.stepDone();
+        }
+    };
+    // Not placed yet: the aircraft that waits has the ground's regime, which is nobody's standing on a runway.
+    world.playerPlaced = false;
+    player.regime = PlayerAircraft::kRegimeGround;
+    steps(200);
+    world.playerPlaced = true;
+    player.regime = static_cast<decltype(player.regime)>(PlayerAircraft::kRegimeGround + 1);
+    steps(200);
+    CHECK(notes->momentCount == 0);
+    log.flightOver();
+    CHECK(notes->player == Notes::Player::InTheAir);
+    log.keepNotes(nullptr);
+    delete notes;
 }
 
 TEST_CASE("debriefing: the events past its limit are counted, and no log keeps none")
