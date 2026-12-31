@@ -188,6 +188,12 @@ bool MissionList::before(size_t a, size_t b, MissionOrder order) const
     return difference != 0 ? difference < 0 : a < b;
 }
 
+bool MissionList::mayCome(size_t index, const MissionFilter& filter) const
+{
+    return index < size_ && !entries_[index].read && entries_[index].summary.kind == filter.kind &&
+           belongs(entries_[index], filter.owner);
+}
+
 std::span<const uint16_t> MissionList::show(const MissionFilter& filter)
 {
     shownSize_ = 0;

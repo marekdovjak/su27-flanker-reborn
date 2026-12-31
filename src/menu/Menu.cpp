@@ -640,17 +640,17 @@ MenuAction Menu::listPage(ui::Ui& ui, ListPage& page)
     {
         ui.focus(listName);
     }
+    MissionFilter filter;
+    filter.kind = page.kind;
+    filter.owner = page.whose == Whose::Player     ? MissionOwner::Player
+                   : page.whose == Whose::Training ? MissionOwner::Training
+                   : page.whose == Whose::Game     ? MissionOwner::Game
+                                                   : MissionOwner::All;
+    filter.order = page.order;
+    filter.joinable = page.hosts;
+    filter.search = {page.search.data(), page.searchLength};
     if (changed || stale_)
     {
-        MissionFilter filter;
-        filter.kind = page.kind;
-        filter.owner = page.whose == Whose::Player     ? MissionOwner::Player
-                       : page.whose == Whose::Training ? MissionOwner::Training
-                       : page.whose == Whose::Game     ? MissionOwner::Game
-                                                       : MissionOwner::All;
-        filter.order = page.order;
-        filter.joinable = page.hosts;
-        filter.search = {page.search.data(), page.searchLength};
         list_.show(filter);
         stale_ = false;
         page.show = page.show || changed;
@@ -661,7 +661,8 @@ MenuAction Menu::listPage(ui::Ui& ui, ListPage& page)
     {
         chosen = shown[i] == page.entry ? i : chosen;
     }
-    if (chosen == kNone && !shown.empty())
+    const bool comes = chosen == kNone && list_.mayCome(page.entry, filter); // it stays chosen until it is read
+    if (chosen == kNone && !shown.empty() && !comes)
     {
         chosen = 0; // what was chosen is not among them: the first
     }
@@ -709,10 +710,13 @@ MenuAction Menu::listPage(ui::Ui& ui, ListPage& page)
 
     const float kRow = ui.largeLetters() ? 66.0f : 62.0f;
     const Box rows{panel.x + 8.0f, panel.y + 44.0f, panel.w - 12.0f, panel.h - 52.0f};
-    if (page.show && chosen != kNone)
+    const ui::Input::Kind input = ui.input().kind;
+    page.follow = page.follow && (input == ui::Input::Kind::None || input == ui::Input::Kind::Move);
+    if ((page.show || page.follow) && chosen != kNone)
     {
         ui.show(listName, chosen);
         page.show = false;
+        page.follow = page.entry < list_.size() && list_.nextUnread().has_value(); // not one nobody chose
     }
     size_t from = 0;
     size_t to = 0;
@@ -780,7 +784,7 @@ MenuAction Menu::listPage(ui::Ui& ui, ListPage& page)
         ui.label(name, rows.y + 37.0f, none, 18.0f, Weight::Regular, 0.7f, Align::Left, panel.w - 2.0f * kEdge);
     }
     const size_t before = page.entry;
-    page.entry = chosen < shown.size() ? shown[chosen] : kNone;
+    page.entry = chosen < shown.size() ? shown[chosen] : comes ? page.entry : kNone;
     if (page.entry != before)
     {
         ui.toStart("briefing");

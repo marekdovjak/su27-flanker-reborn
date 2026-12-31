@@ -76,8 +76,10 @@ briefing it wants to show it asks for (`wantedBriefing`).
   mission; under FLY a mission has EDIT A COPY, the player's own EDIT too. After a flight from the editor the page has
   FLY AGAIN and BACK TO THE EDITOR (also Escape), and the mission is not the one CONTINUE flies. The editor's page is
   shown in the menu's window in place of the menu's (`MenuFacts::editor`; the library `menu` does not know it).
-- **The same line stays chosen** by the place and the path when the files are found again after a flight, or the
-  order and the filter change.
+- **The same line stays chosen** by the place and the path when the files are found again after a flight, the editor or a
+  deletion, or the order and the filter change. While the files are read, whose titles sort the list anew, it is kept in
+  view until the player's first input (`ListPage::follow`), and one that a search does not find by its file's name stays
+  chosen until its title is known (`MissionList::mayCome`).
 - **After a mission** (`MenuPage::After`): FLY AGAIN, which has the keys, BACK TO THE MISSIONS (also Escape) on the
   mission flown, WATCH IT and the file's name with its length when the flight was recorded, DEBRIEFING. After a
   recording the same page has PLAY AGAIN and BACK TO THE RECORDINGS; one watched from the page after its flight comes

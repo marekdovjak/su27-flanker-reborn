@@ -225,6 +225,113 @@ TEST_CASE("menu: a mission chosen and flown, the page left and opened again on t
     CHECK(action.what == MenuAction::What::Fly);
 }
 
+TEST_CASE("menu: while the files are read again the same line stays chosen and in view, also in a search")
+{
+    // Forty missions whose titles come in the other order than their files' names, as the files are found: not read
+    // yet.
+    constexpr int kCount = 40;
+    const auto name = [](int i)
+    {
+        test::String text = "MISSION/M";
+        return text + static_cast<char>('0' + i / 10) + static_cast<char>('0' + i % 10) + ".MIS";
+    };
+    Program p;
+    const auto find = [&]()
+    {
+        p.menu->keepChosen();
+        p.list.clear();
+        for (int i = 0; i < kCount; ++i)
+        {
+            p.list.add(MissionPlace::Game, name(i));
+        }
+        p.menu->findChosen();
+        p.menu->listChanged();
+    };
+    const auto read = [&](int from, int to)
+    {
+        for (int i = from; i < to; ++i)
+        {
+            test::String title = "Title ";
+            title += static_cast<char>('0' + (kCount - 1 - i) / 10);
+            title += static_cast<char>('0' + (kCount - 1 - i) % 10);
+            p.list.setSummary(static_cast<size_t>(i), summary(data::MissionFileKind::Mission, title, 60, 1));
+        }
+        p.menu->listChanged();
+        p.send({});
+    };
+    const auto entry = [&]()
+    { return p.menu->chosen() < p.list.size() ? p.list.entry(p.menu->chosen()).path() : std::string_view("none"); };
+    // The row of that title is among those drawn.
+    const auto seen = [&](std::string_view title)
+    {
+        p.send({});
+        test::String line = "\n";
+        line += title;
+        line += "\n";
+        return p.ui.spoken().find(line) != std::string_view::npos;
+    };
+    find();
+    read(0, kCount);
+    p.tap("missions");
+    p.menu->choose(5); // the last but five by its title, the sixth by its file
+    CHECK(entry() == "MISSION/M05.MIS");
+    CHECK(seen("Title 34"));
+
+    find();
+    CHECK(seen("M05"));
+    read(0, 20);
+    CHECK(entry() == "MISSION/M05.MIS");
+    CHECK(seen("Title 34"));
+    read(20, kCount);
+    CHECK(entry() == "MISSION/M05.MIS");
+    CHECK(seen("Title 34"));
+
+    // Once the person moves the list meanwhile, it stays where it was put.
+    find();
+    p.send({});
+    ui::Box list;
+    REQUIRE(p.ui.find("missions-list", list));
+    ui::Input wheel;
+    wheel.kind = Kind::Wheel;
+    wheel.amount = 100.0f;
+    p.ui.toPixels(list.x + 40.0f, list.y + 40.0f, wheel.x, wheel.y);
+    p.send(wheel);
+    read(0, kCount);
+    CHECK(entry() == "MISSION/M05.MIS");
+    CHECK_FALSE(seen("Title 34"));
+
+    // With nothing chosen before it stays at its beginning, however the first line moves.
+    p.list.clear();
+    p.menu->keepChosen();
+    find();
+    p.send({});
+    CHECK(entry() == "MISSION/M00.MIS");
+    read(0, kCount);
+    CHECK(seen("Title 00"));
+
+    // A search that only the titles have.
+    p.tap("search");
+    ui::Input typed;
+    typed.kind = Kind::Text;
+    typed.text = "title 3";
+    p.send(typed);
+    p.menu->choose(3); // "Title 36", not the first of those
+    p.send({});
+    CHECK(entry() == "MISSION/M03.MIS");
+    find();
+    p.send({});
+    CHECK(entry() == "MISSION/M03.MIS");
+    read(4, kCount);
+    CHECK(entry() == "MISSION/M03.MIS"); // still not read
+    read(0, 4);
+    CHECK(entry() == "MISSION/M03.MIS");
+    CHECK(seen("Title 36"));
+    // One that is read and does not have the words gives way to the first that has them.
+    typed.text = "0";
+    p.send(typed);
+    CHECK(entry() == "MISSION/M30.MIS");
+}
+
 TEST_CASE("menu: missions of the same title are told apart by their files")
 {
     Program p;

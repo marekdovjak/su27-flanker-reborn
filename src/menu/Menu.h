@@ -273,6 +273,8 @@ private:
         Words<MissionEntry::kMaxPath> path;
         bool alone = false; // on a phone: the chosen entry's own page over the list
         bool show = true;   // brought into view at the next build
+        // Then kept there while the files are read, whose titles put the lines in another order; until the first input.
+        bool follow = false;
     };
 
     // What tells the entry from another shown with the same title: its file's name, or its path; empty: no other.

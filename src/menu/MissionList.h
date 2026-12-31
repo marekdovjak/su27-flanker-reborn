@@ -104,6 +104,9 @@ public:
     // Which entries are shown, in their order. Made anew by each call: after files were added or read, and when the
     // filter changes. Files not read yet are shown by their names.
     std::span<const uint16_t> show(const MissionFilter& filter);
+    // Whether an entry that is not shown may still be: its file is not read yet, and by its place and kind it belongs
+    // there.
+    bool mayCome(size_t index, const MissionFilter& filter) const;
     std::span<const uint16_t> shown() const
     {
         return shown_.first(shownSize_);
