@@ -4,6 +4,12 @@
     <Filter Include="cmake">
       <UniqueIdentifier>{6D076E42-55E2-539B-843D-138CF1BC29E4}</UniqueIdentifier>
     </Filter>
+    <Filter Include="src">
+      <UniqueIdentifier>{63027D91-BFB1-5D36-A0AA-3AE74C18AAF4}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\app">
+      <UniqueIdentifier>{98D0A1EB-D2E7-5615-B2EB-363E17133440}</UniqueIdentifier>
+    </Filter>
     <Filter Include="tests">
       <UniqueIdentifier>{87B77210-F671-572C-B3BA-7502F9D081E7}</UniqueIdentifier>
     </Filter>
@@ -20,6 +26,15 @@
     </ClCompile>
     <ClCompile Include="..\..\tests\net\SocketTests.cpp">
       <Filter>tests\net</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\net\GameFinderTests.cpp">
+      <Filter>tests\net</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\app\GameFinder.cpp">
+      <Filter>src\app</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\app\NetSocket.cpp">
+      <Filter>src\app</Filter>
     </ClCompile>
     <ClCompile Include="..\..\cmake\DebugReports.cpp">
       <Filter>cmake</Filter>
