@@ -780,7 +780,7 @@ they are.
 `playerCallsign` (`src/app/Callsign.h`) gives it from one place: an option of this start (`--callsign`, the
 network game's), else the setting `callsign`, else empty: then the game's `su27.ini` says it, as the simulation reads
 it (`data.md` "The settings"). `data::isCallsign` says for all of them what a name can be: the original keeps 10
-characters and a 0, and a `#` begins a comment in `reborn.ini`. A network game's flight takes it
+characters and a 0, and a `#` begins a comment in `reborn.ini`; `--callsign` with another name is exit 2. A network game's flight takes it
 (`network.md`), set on the menu's page Game; a flight alone and its track have `su27.ini`'s.
 
 ### The joystick

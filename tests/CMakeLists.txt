@@ -877,6 +877,10 @@ if(REBORN_BUILD_APP)
   set_tests_properties(app-trace-no-flight PROPERTIES PASS_REGULAR_EXPRESSION "need a flight")
   add_test(NAME app-debriefing-no-flight COMMAND reborn --debriefing a.tmp)
   set_tests_properties(app-debriefing-no-flight PROPERTIES PASS_REGULAR_EXPRESSION "need a flight")
+  # A name the settings would not take either (data::isCallsign).
+  add_test(NAME app-callsign-wrong COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --host --callsign A\#B
+    --user ${no_game_user})
+  set_tests_properties(app-callsign-wrong PROPERTIES PASS_REGULAR_EXPRESSION "--callsign needs a name of 1 to 10")
   add_test(NAME app-mission-no-steps COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --headless)
   set_tests_properties(app-mission-no-steps PROPERTIES PASS_REGULAR_EXPRESSION "--mission needs --steps")
   add_test(NAME app-play-seed

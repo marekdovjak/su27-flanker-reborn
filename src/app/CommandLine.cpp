@@ -467,11 +467,12 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
             {
                 return false;
             }
-            const size_t longest = argument == "--callsign" ? data::kCallsignSize - 1 : size_t{255};
-            if (text.empty() || text.size() > longest)
+            const bool name = argument == "--callsign";
+            if (name ? !data::isCallsign(text) : text.empty() || text.size() > 255)
             {
-                error = std::string(argument) +
-                        (argument == "--callsign" ? " needs a name of at most 10 characters" : " needs an address");
+                error = std::string(argument) + (name ? " needs a name of 1 to 10 plain letters, digits and signs (no "
+                                                        "diacritics, no #, no space at an end)"
+                                                      : " needs an address");
                 return false;
             }
             (argument == "--join"       ? options.join
