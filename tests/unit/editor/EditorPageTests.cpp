@@ -109,7 +109,8 @@ struct EmptyEditor
     std::vector<char> spoken = std::vector<char>(8192);
     ui::Ui ui{canvas, spoken};
     MissionDocument document;
-    EditorPage page{document};
+    Clipboard clipboard;
+    EditorPage page{document, clipboard};
 
     explicit EmptyEditor(float wide, float high)
     {
@@ -130,13 +131,16 @@ struct Editor
     std::vector<char> spoken = std::vector<char>(8192);
     ui::Ui ui{canvas, spoken};
     MissionDocument document;
-    EditorPage page{document};
+    Clipboard clipboard;
+    EditorPage page;
     EditorAction last;
     ItemId player = 0;
     ItemId enemy = 0;
     ItemId unit = 0;
 
-    explicit Editor(bool perspective = true, bool touch = false)
+    // `shared`: another editor's clipboard, as the application gives one to every mission it opens.
+    explicit Editor(bool perspective = true, bool touch = false, Clipboard* shared = nullptr)
+        : page(document, shared != nullptr ? *shared : clipboard)
     {
         EditorFacts facts;
         facts.touch = touch;
@@ -469,6 +473,80 @@ TEST_CASE("editor page: copied, pasted beside, deleted, by the buttons and the k
     CHECK(e.says("3 things selected"));
 }
 
+TEST_CASE("editor page: a flight is copied whole while one of its points is in hand")
+{
+    Editor e;
+    const size_t items = e.document.items().size();
+    e.document.select({{e.enemy, 2}});
+    e.tap("copy");
+    e.tap("paste");
+    REQUIRE(e.document.items().size() == items + 1);
+    REQUIRE(e.document.selection().size() == 1);
+    CHECK(e.document.selection().front().id != e.enemy);
+    CHECK(groupOf(*e.document.find(e.document.selection().front().id)).route.size() == 4);
+}
+
+TEST_CASE("editor page: what was copied in one mission is pasted into another")
+{
+    Clipboard clipboard;
+    {
+        Editor from(true, false, &clipboard);
+        CHECK_FALSE(from.shows("paste"));
+        from.document.select({{from.enemy, -1}});
+        from.tap("copy");
+    }
+    Editor to(true, false, &clipboard);
+    const size_t items = to.document.items().size();
+    to.tap("paste");
+    CHECK(to.document.items().size() == items + 1);
+    CHECK(to.says("Flight 3"));
+}
+
+TEST_CASE("editor page: what is pasted never lies on what was pasted before")
+{
+    Editor e;
+    // The place of the thing in hand, in metres.
+    const auto place = [&e]()
+    {
+        REQUIRE(e.document.selection().size() == 1);
+        const MapPoint at = e.page.groundOf(e.document.selection().front());
+        return std::array<double, 2>{at.north, at.east};
+    };
+    const auto apart = [](const std::array<double, 2>& a, const std::array<double, 2>& b)
+    { return std::hypot(a[0] - b[0], a[1] - b[1]); };
+    for (const ItemId thing : {e.unit, e.enemy})
+    {
+        CAPTURE(thing);
+        e.document.select({{thing, -1}});
+        std::vector<std::array<double, 2>> places{place()};
+        e.page.key(EditorKey::Copy);
+        for (int i = 0; i < 4; ++i)
+        {
+            e.page.key(EditorKey::Paste);
+            places.push_back(place());
+        }
+        const double step = apart(places[0], places[1]);
+        CHECK(step > 0.0);
+        for (size_t i = 0; i < places.size(); ++i)
+        {
+            for (size_t j = 0; j < i; ++j)
+            {
+                CAPTURE(i);
+                CAPTURE(j);
+                CHECK(apart(places[i], places[j]) > 0.9 * step);
+            }
+        }
+        // Taken back, the place is free again; copied again from the first, it is not.
+        e.page.key(EditorKey::Undo);
+        e.page.key(EditorKey::Paste);
+        CHECK(apart(place(), places.back()) == 0.0);
+        e.document.select({{thing, -1}});
+        e.page.key(EditorKey::Copy);
+        e.page.key(EditorKey::Paste);
+        CHECK(apart(place(), places.back()) > 0.9 * step);
+    }
+}
+
 TEST_CASE("editor page: saving, the name of a copy, one of that name, leaving with work not saved")
 {
     Editor e;
@@ -578,6 +656,30 @@ TEST_CASE("editor page: a mission nobody flies is not flown and says why; the ma
     e.press(box.x + box.w * 0.75f, box.y + box.h / 2.0f);
     CHECK(e.last.what == What::MapView);
     CHECK_FALSE(e.page.camera().perspective());
+}
+
+TEST_CASE("editor page: a flight with a single point is not flown and says why, but one that waits on the ground")
+{
+    Editor e;
+    Group group = groupOf(*e.document.find(e.player));
+    group.route.resize(1);
+    REQUIRE(setRoute(e.document, e.player, group.route));
+    CHECK(e.tap("fly") == What::Nothing);
+    CHECK(e.says("The mission cannot be flown yet"));
+    CHECK(e.says("a single point"));
+    CHECK(e.says("Flight 1"));
+    e.tap("ok");
+    e.document.undo();
+    CHECK(e.tap("fly") == What::Fly);
+    // The enemy's: on the ground alert one point is right.
+    Group enemy = groupOf(*e.document.find(e.enemy));
+    enemy.route.resize(1);
+    REQUIRE(setRoute(e.document, e.enemy, enemy.route));
+    CHECK(e.tap("fly") == What::Nothing);
+    e.tap("ok");
+    enemy.record.task = 4;
+    REQUIRE(setGroup(e.document, e.enemy, enemy.record));
+    CHECK(e.tap("fly") == What::Fly);
 }
 
 TEST_CASE("editor: the names a mission can be saved under")

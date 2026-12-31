@@ -21,12 +21,15 @@ ItemId addUnit(MissionDocument& document, const data::UnitRecord& unit);
 ItemId addTargetMark(MissionDocument& document, const data::TargetMarkRecord& mark);
 ItemId addFailure(MissionDocument& document, const data::FailureRecord& failure);
 
-// Things copied: of one document, pasted into any. A group of which only points are selected is not copied.
+// Things copied: of one document, pasted into any. A group of which only points are selected is copied whole.
 using Clipboard = std::vector<Item>;
 Clipboard copySelected(const MissionDocument& document);
 // Pasted beside where they were copied, selected. A mission has one player: a group of the player's pasted where there
 // is one already gets a computer's pilot of the highest skill.
 bool paste(MissionDocument& document, const Clipboard& things, int32_t dx, int32_t dz, uint32_t joins = 0);
+// Whether one of them, pasted so, would lie on a thing of its kind that is there already: within `reach` of it, a group
+// by any of its points (a take-off and a landing are always an airfield's).
+bool wouldCover(const MissionDocument& document, const Clipboard& things, int32_t dx, int32_t dz, int32_t reach);
 
 // A group's own numbers: all of the record but the counts of its weapons and its route. The player's group takes the
 // mission's side with it, as the simulation does when it places it.

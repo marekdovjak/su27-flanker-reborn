@@ -242,9 +242,9 @@ private:
 
     // ---- the flights
 
-    // `notBegun`: the message's title when the flight did not begin.
+    // `notBegun`: the message's title when the flight did not begin. `edited`: the editor's, which then tells of it.
     int fly(const Options& flight, const std::string& file,
-            std::string_view notBegun = "The flight ended with an error")
+            std::string_view notBegun = "The flight ended with an error", bool edited = false)
     {
         // Nothing of the menu's scene is there while a flight runs, and no game is looked for.
         endFilm();
@@ -292,8 +292,16 @@ private:
         if (ended != 0)
         {
             const std::string reason = platform::lastLogLine();
-            menu_->tell(news.began ? "The flight ended with an error" : notBegun,
-                        file + "\n\n" + reason + (logFile_.empty() ? "" : "\n\nThe log: " + logFile_));
+            const std::string_view title = news.began ? "The flight ended with an error" : notBegun;
+            const std::string text = file + "\n\n" + reason + (logFile_.empty() ? "" : "\n\nThe log: " + logFile_);
+            if (edited)
+            {
+                editor_->tell(title, text);
+            }
+            else
+            {
+                menu_->tell(title, text);
+            }
         }
         else if (!news.gameOver.empty())
         {
@@ -459,7 +467,7 @@ private:
         }
         editorFrom_ = menu_->page();
         const bool left = EditorWindow::hasLeftWork(folders_);
-        editor_ = std::make_unique<EditorWindow>(options_, folders_);
+        editor_ = std::make_unique<EditorWindow>(options_, folders_, copied_);
         editing_ = true;
         bool opened = true;
         if (action.what == What::Editor)
@@ -516,15 +524,14 @@ private:
             recorded_ = "tracks/" + path.substr(path.find_last_of("/\\") + 1);
         }
         editing_ = false;
-        const int ended = fly(flight, flight.mission);
+        const int ended = fly(flight, flight.mission, "The flight ended with an error", true);
         if (ended == 0)
         {
             menu_->openAfterEdited(editor_->title());
         }
         else
         {
-            editing_ = true; // the reason is told over the editor
-            editor_->tell("The flight ended with an error", platform::lastLogLine());
+            editing_ = true; // where the reason is told
         }
         return ended;
     }
@@ -1894,6 +1901,7 @@ private:
     std::vector<GivenByScript> inFlight_; // by the script, for the next flight
     std::string sharedPath_;              // the file of the page SHARE
     bool systemShare_ = options_.menuScript.empty() && !options_.hiddenWindow;
+    editor::Clipboard copied_;             // in the editor, for any mission opened later too
     std::unique_ptr<EditorWindow> editor_; // kept while its mission is flown
     menu::MenuPage editorFrom_ = menu::MenuPage::Start;
     std::unique_ptr<menu::FlownFlight> flown_; // the last one, for its debriefing

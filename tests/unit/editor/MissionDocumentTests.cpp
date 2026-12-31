@@ -641,7 +641,7 @@ TEST_CASE("editor: the checks before a flight")
     CHECK(has(StartPastRoute, fourth));
     CHECK(has(NoRoute, fifth));
     CHECK(isGrave(NoRoute));
-    CHECK_FALSE(isGrave(OnePoint));
+    CHECK(isGrave(OnePoint)); // the simulation makes no aircraft of it
 }
 
 TEST_CASE("editor (game): the game's missions edited at random and taken back")

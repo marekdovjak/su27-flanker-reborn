@@ -15,8 +15,7 @@ constexpr uint8_t kAircraftTypes = 14; // above them the Su-27 again
 
 bool isGrave(MissionFault fault)
 {
-    return fault != MissionFault::OnePoint && fault != MissionFault::SeveralPlayers &&
-           fault != MissionFault::PlayerLater;
+    return fault != MissionFault::SeveralPlayers && fault != MissionFault::PlayerLater;
 }
 
 std::vector<FoundFault> checkMission(const MissionDocument& document)

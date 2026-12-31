@@ -91,7 +91,7 @@ const char* faultText(MissionFault fault)
     case MissionFault::StartPastRoute:
         return "A flight starts past the end of its route.";
     case MissionFault::OnePoint:
-        return "A flight has a single point and does not wait on the ground.";
+        return "A flight has a single point and does not wait on the ground: it does not come. Add a point.";
     case MissionFault::PlayerLater:
         return "Your flight comes after the mission begins: until then you only watch.";
     }
@@ -469,7 +469,14 @@ EditorAction EditorPage::key(EditorKey key)
     case EditorKey::Paste:
         if (!clipboard_.empty())
         {
-            const auto beside = static_cast<int32_t>(std::lround(camera_.scale() * 40.0 * kUnits));
+            // Farther with each that lies there already: two things in one place look as one.
+            const auto step = static_cast<int32_t>(std::lround(camera_.scale() * 40.0 * kUnits));
+            constexpr int32_t kMostSteps = 64;
+            int32_t beside = step;
+            while (beside < kMostSteps * step && wouldCover(document_, clipboard_, beside, -beside, step / 4))
+            {
+                beside += step;
+            }
             ++joins_;
             paste(document_, clipboard_, beside, -beside, joins_);
             settle(flightsInHand(), CommandKind::Paste, joins_);

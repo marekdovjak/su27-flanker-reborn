@@ -80,17 +80,21 @@ the ground's picture (`render-map.md`), an object's page in the encyclopedia (`e
   32 bits. Heights stay. A take-off or a landing then goes to the airfield nearest to it (`FlightRules::settle`).
 - **Points** put in or taken out before the starting waypoint take it with them; it stays between 1 and the last. A
   group whose last point is deleted goes too.
-- **Pasted** into any document, in the mission's order, each after the last of its kind. A mission has one player: a
-  player's group pasted where there is one gets a computer's pilot of the highest skill.
+- **Copied**: whole things; a group of which only a point is in hand too.
+- **Pasted** into any document (the application keeps the copies from one mission to the next), in the mission's order,
+  each after the last of its kind. A mission has one player: a player's group pasted where there is one gets a
+  computer's pilot of the highest skill. The page puts them beside where they were copied, and as much farther each time
+  that a thing of the kind lies there already (`wouldCover`), so that none hides under another.
 - **The weather** is one: setting it leaves only the last record, the one that holds in the simulation (`sim.md`).
 
 ## The checks
 
 `checkMission` names the faults and puts nothing right. Grave ones (`isGrave`), with which FLY does not fly: nobody the
 player, a player's type he does not fly, a group without a route, more than 32 points, 4 aircraft or 12 values, a
-starting waypoint outside the route. Worth a word only: more groups with the player (the first is flown); a group of one
-point not on the ground alert, which the original's editor drops when it saves (`editor.md`); the player's flight
-coming later than the mission begins, or by chance, which FLY asks about ("A flight").
+starting waypoint outside the route, a group of one point not on the ground alert, of which the simulation makes no
+aircraft and which the original's editor drops when it saves (`editor.md`). Worth a word only: more groups with the
+player (the first is flown); the player's flight coming later than the mission begins, or by chance, which FLY asks
+about ("A flight").
 
 ## The page
 
@@ -220,7 +224,7 @@ coming later than the mission begins, or by chance, which FLY asks about ("A fli
 - **The name's box on a touch device** stays above the system's keyboard whole, with its buttons (`Ui::keepWithField`,
   `ui.md` "Fields of text").
 - **FLY** flies a copy (`editor/flight/<name>`), so what is not saved can be tried; then `menu.md` "The pages" leads
-  back.
+  back. A flight that ended with an error is told over the editor.
 
 ## Traps
 
@@ -249,7 +253,7 @@ texts, all taken back to the first bytes. A classified mission changed keeps its
 `app-window-editor`: a mission made of nothing and saved flies from the editor as by itself, then with everything else a
 mission can have, each kind once; a game's mission saved as it is is the same file, flown from the editor its trace is
 the mission's own; a waypoint moved, taken back, saved; work left waits in the next start; the game's mission unchanged;
-given on by SHARE at once, after its question and as a copy that has to be saved first, back to the editor each time,
+a flight copied in one mission and pasted into the next; a flight's error told once; given on by SHARE at once, after its question and as a copy that has to be saved first, back to the editor each time,
 then deleted in the menu;
 from a unit and from a flight to the encyclopedia and back, the same picture and the same bytes (each picture taken
 twice, a second apart, the second kept: Apple's driver draws one of a program's first pictures a little differently, 142

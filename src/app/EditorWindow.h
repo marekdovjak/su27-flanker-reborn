@@ -31,8 +31,8 @@ public:
         Share, // savedFile() given to others, then back here
     };
 
-    // Begins to read the map on a thread of its own.
-    EditorWindow(const Options& options, const MissionFolders& folders);
+    // Begins to read the map on a thread of its own. `clipboard`: what is copied, kept from one mission to the next.
+    EditorWindow(const Options& options, const MissionFolders& folders, editor::Clipboard& clipboard);
     ~EditorWindow();
     EditorWindow(const EditorWindow&) = delete;
     EditorWindow& operator=(const EditorWindow&) = delete;

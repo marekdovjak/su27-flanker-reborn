@@ -344,6 +344,52 @@ quit
 compare("${OUT}/before-info.bmp" "${OUT}/after-info.bmp" same)
 compare("${made}" "${OUT}/made-before.mis" same)
 
+# A thing copied in one mission is there to be pasted into the next one opened.
+start(0 "wait
+tap missions
+tap search
+type missions/made
+wait
+tap edit
+wait
+editor look 10 20 250
+editor press flight 2
+tap copy
+tap menu
+wait
+tap edit-copy
+wait
+lacks Flight 3
+tap paste
+expect Flight 3
+tap menu
+tap throw-away
+wait
+quit
+")
+compare("${made}" "${OUT}/made-before.mis" same)
+
+# A flight from the editor that ends with an error (its trace has no folder) is told there, and only there.
+start(0 "wait
+tap missions
+tap search
+type missions/made
+wait
+tap edit
+wait
+trace ${OUT}/no such folder/at.trace
+tap fly
+wait
+expect The flight ended with an error
+tap ok
+lacks The flight ended with an error
+tap menu
+wait
+expect The bridge
+lacks The flight ended with an error
+quit
+")
+
 # Given to others from the editor: at once when it is saved, after a question when it is not; back to it as it was. A
 # copy of the game's is saved first, and with nothing changed it is still the game's. Then the player's own deleted in
 # the menu, once kept.

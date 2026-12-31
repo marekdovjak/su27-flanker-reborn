@@ -294,6 +294,8 @@ void readGameMap(const std::string& folder, int32_t objectDetail, GameMap& map)
 
 struct EditorWindow::Parts
 {
+    explicit Parts(editor::Clipboard& clipboard) : page(document, clipboard) {}
+
     Options options;
     MissionFolders folders;
     std::unique_ptr<GameMap> loading; // the thread's until `loaded`
@@ -308,7 +310,7 @@ struct EditorWindow::Parts
     bool objectsDue = false; // more of them come with the next picture
 
     editor::MissionDocument document;
-    editor::EditorPage page{document};
+    editor::EditorPage page;
     Asks asks = Asks::Nothing;
     uint16_t shownKind = 0;
     std::string flightFile;
@@ -339,7 +341,8 @@ struct EditorWindow::Parts
     }
 };
 
-EditorWindow::EditorWindow(const Options& options, const MissionFolders& folders) : parts_(std::make_unique<Parts>())
+EditorWindow::EditorWindow(const Options& options, const MissionFolders& folders, editor::Clipboard& clipboard)
+    : parts_(std::make_unique<Parts>(clipboard))
 {
     Parts& p = *parts_;
     p.options = options;

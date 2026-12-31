@@ -347,12 +347,46 @@ Clipboard copySelected(const MissionDocument& document)
     // In the mission's order, not the selection's.
     for (const Item& item : document.items())
     {
-        if (document.isSelected(item.id))
+        if (std::any_of(document.selection().begin(), document.selection().end(),
+                        [&item](const Picked& picked) { return picked.id == item.id; }))
         {
             things.push_back(item);
         }
     }
     return things;
+}
+
+bool wouldCover(const MissionDocument& document, const Clipboard& things, int32_t dx, int32_t dz, int32_t reach)
+{
+    std::vector<std::pair<int32_t, int32_t>> places;
+    std::vector<std::pair<int32_t, int32_t>> there;
+    const auto close = [reach](int32_t from, int32_t by, int32_t to)
+    {
+        const int64_t away = static_cast<int64_t>(from) + by - to;
+        return away <= reach && away >= -static_cast<int64_t>(reach);
+    };
+    for (const Item& item : document.items())
+    {
+        there.clear();
+        placesOf(item, -1, there);
+        for (const Item& thing : things)
+        {
+            if (thing.type != item.type)
+            {
+                continue;
+            }
+            places.clear();
+            placesOf(thing, -1, places);
+            for (size_t i = 0; i < std::min(places.size(), there.size()); ++i)
+            {
+                if (close(places[i].first, dx, there[i].first) && close(places[i].second, dz, there[i].second))
+                {
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
 }
 
 bool paste(MissionDocument& document, const Clipboard& things, int32_t dx, int32_t dz, uint32_t joins)

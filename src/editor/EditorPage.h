@@ -66,7 +66,8 @@ public:
     static constexpr ui::Box kLeast{0.0f, 0.0f, 1180.0f, 680.0f};
     static constexpr ui::Box kUsual{0.0f, 0.0f, 1280.0f, 720.0f};
 
-    explicit EditorPage(MissionDocument& document) : document_(document) {}
+    // `clipboard`: the application's, so that what is copied here can be pasted into the next mission opened.
+    EditorPage(MissionDocument& document, Clipboard& clipboard) : document_(document), clipboard_(clipboard) {}
 
     void setFacts(EditorFacts facts)
     {
@@ -286,6 +287,7 @@ private:
     void save(EditorAction& action, EditorAction::What how);
 
     MissionDocument& document_;
+    Clipboard& clipboard_;
     EditorFacts facts_;
     GroundHeight ground_ = [](double, double) { return 0.0; };
     mutable std::unordered_map<uint64_t, double> heights_;
@@ -315,7 +317,6 @@ private:
     std::array<int64_t, 3> stepsOf_{};
     uint32_t stepsJoin_ = 0;
     ItemId loadsOf_ = 0; // whose loads are shown: another's begin at the one it has
-    Clipboard clipboard_;
 
     Sheet sheet_ = Sheet::None;
     UnitSign newSign_ = UnitSign::AirDefence;
