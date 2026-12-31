@@ -187,6 +187,41 @@ TEST_CASE("debriefing summary: rockets let go together are one line, others' tha
     CHECK(isLoss(s.loss(0, DebriefingGroup::Objects), 1, 1));
 }
 
+TEST_CASE("debriefing summary: a released object given the id of an aircraft still flying does not take its place")
+{
+    // The ids are 12 bits and go round in a long flight: the enemy's shell gets the player's id, kMe.
+    Made f;
+    f->fire(10, kMe, kRocket, kDebriefShell);
+    f->goesOff(10, kRocket, kDebriefShell);
+    f->clock += 100;
+    f->add(kDebriefAdded | kDebriefWithId, 2, kDebriefShell, kRocket, kMe, kEnemy);
+    f->clock += 100;
+    // The player goes on: what it lets go is its own, and so is what that destroys.
+    f->fire(20, kMe, kRocket, kDebriefShell);
+    f->goesOff(20, kRocket, kDebriefShell);
+    f->hitsGround(20, kTank, 2, true, 500, 40);
+    // The enemy's shell with the player's id hits the player: by the shell, and the player is the one hit.
+    f->goesOff(kMe, kRocket, kDebriefShell);
+    f->hits(kMe, kMe, kSu27, 1, false, kDebriefPlayer);
+    const DebriefingSummary& s = f->read();
+    REQUIRE(s.weapons().size() == 1);
+    CHECK(s.weapons()[0].fired == 2);
+    CHECK(s.weapons()[0].hit == 1);
+    CHECK(isLoss(s.loss(2, DebriefingGroup::GroundUnits), 1, 0));
+    CHECK(isLoss(s.loss(1, DebriefingGroup::Aircraft), 0, 1));
+    // Every line of the player's is the player's: none says a shell let something go.
+    size_t mine = 0;
+    for (const DebriefingLine& line : s.lines())
+    {
+        if (line.what == DebriefingLine::What::Fired)
+        {
+            CHECK(line.who.group == DebriefingGroup::Aircraft);
+            mine += line.who.player ? line.count : 0;
+        }
+    }
+    CHECK(mine == 2);
+}
+
 TEST_CASE("debriefing summary: without notes each hit on the ground without an id is an object of its own")
 {
     Made f;

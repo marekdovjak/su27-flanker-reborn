@@ -101,6 +101,11 @@ void DebriefingSummary::make(std::span<const DebriefingEvent> events, const Flig
     {
         known = {};
     }
+    for (Known& known : released_)
+    {
+        known = {};
+    }
+    came_ = 0;
 
     size_t aim = 0;       // the next guided weapon's
     size_t groundHit = 0; // the next of the hits around a point
@@ -108,10 +113,12 @@ void DebriefingSummary::make(std::span<const DebriefingEvent> events, const Flig
     {
         if ((event.what & kDebriefAdded) != 0)
         {
-            known_[event.id] = {};
-            known_[event.id].object = objectOf(event);
-            known_[event.id].objectClass = event.objectClass;
-            playerSide_ = known_[event.id].object.player ? known_[event.id].object.side : playerSide_;
+            Known& come = known(event.id, isWeapon(event.objectClass));
+            come = {};
+            come.object = objectOf(event);
+            come.objectClass = event.objectClass;
+            come.order = ++came_;
+            playerSide_ = come.object.player ? come.object.side : playerSide_;
             if (isWeapon(event.objectClass))
             {
                 const bool aimed = notes != nullptr && event.objectClass == kDebriefMissile && aim < notes->aimCount &&
@@ -126,7 +133,7 @@ void DebriefingSummary::make(std::span<const DebriefingEvent> events, const Flig
         }
         else if ((event.what & kDebriefRemoved) != 0)
         {
-            known_[event.id].ended = true;
+            known(event.id, isWeapon(event.objectClass)).ended = true;
         }
         else if ((event.what & (kDebriefDamaged | kDebriefDestroyed)) != 0)
         {
@@ -139,7 +146,7 @@ void DebriefingSummary::make(std::span<const DebriefingEvent> events, const Flig
             hit(event, place);
         }
     }
-    for (const Known& known : known_)
+    for (const Known& known : released_)
     {
         if (isWeapon(known.objectClass) && !known.ended && known.line != kNo)
         {
@@ -194,6 +201,7 @@ uint16_t DebriefingSummary::lineOfShot(const DebriefingEvent& event, const Debri
 
 void DebriefingSummary::fired(const DebriefingEvent& event, const FlightNotes::Aim* aim)
 {
+    // (Who lets something go is never a released object itself.)
     const DebriefingObject shooter = event.value != 0 ? known_[event.value].object : DebriefingObject{};
     const bool guided = event.objectClass == kDebriefMissile;
     uint16_t at = lineOfShot(event, shooter, guided);
@@ -213,7 +221,10 @@ void DebriefingSummary::fired(const DebriefingEvent& event, const FlightNotes::A
         line.lastClock = event.clock;
         if (aim != nullptr && aim->kind != 0)
         {
-            const Known& target = known_[aim->target];
+            // What it was let go at: of the two the id may stand for, the one of the kind the note names.
+            const Known& released = released_[aim->target];
+            const Known& target =
+                released.object.known && released.object.kind == aim->kind ? released : known_[aim->target];
             if (aim->target != 0 && target.object.known)
             {
                 line.aimed = target.object;
@@ -228,7 +239,7 @@ void DebriefingSummary::fired(const DebriefingEvent& event, const FlightNotes::A
             }
         }
     }
-    known_[event.id].line = at;
+    released_[event.id].line = at;
     if (!shooter.player)
     {
         return;
@@ -251,7 +262,7 @@ void DebriefingSummary::fired(const DebriefingEvent& event, const FlightNotes::A
         weapons_[own].shell = event.objectClass == kDebriefShell;
     }
     ++weapons_[own].fired;
-    known_[event.id].weapon = static_cast<uint16_t>(own);
+    released_[event.id].weapon = static_cast<uint16_t>(own);
 }
 
 void DebriefingSummary::wentOff(const DebriefingEvent& event)
@@ -261,7 +272,7 @@ void DebriefingSummary::wentOff(const DebriefingEvent& event)
         crashed(objectOf(event), event.clock);
         return;
     }
-    known_[event.id].ended = true;
+    known(event.id, isWeapon(event.objectClass)).ended = true;
 }
 
 // An aircraft goes off: one destroyed before burns out or falls (told already), else it met the ground or another.
@@ -287,7 +298,7 @@ void DebriefingSummary::hitPlayer(const DebriefingEvent& event, bool destroyed)
     {
         return;
     }
-    const Known& by = known_[event.value];
+    const Known& by = doer(event.value);
     if (!isWeapon(by.objectClass))
     {
         if (destroyed)
@@ -324,7 +335,7 @@ void DebriefingSummary::hit(const DebriefingEvent& event, const FlightNotes::Gro
         hitPlayer(event, destroyed);
     }
     const uint16_t at = victimOf(object, place);
-    Known& by = known_[event.value];
+    Known& by = doer(event.value);
     const bool byWeapon = event.value != 0 && isWeapon(by.objectClass);
     // What strikes the remains of a thing destroyed before did nothing.
     if (byWeapon && !by.didHit && (at == kNo || !victims_[at].destroyed))
@@ -353,7 +364,7 @@ void DebriefingSummary::hit(const DebriefingEvent& event, const FlightNotes::Gro
     }
     if (object.group == DebriefingGroup::Weapon && destroyed)
     {
-        Known& stopped = known_[object.id];
+        Known& stopped = released_[object.id];
         stopped.ended = true;
         if (stopped.line != kNo)
         {
@@ -414,10 +425,11 @@ uint16_t DebriefingSummary::victimOf(const DebriefingObject& object, const Fligh
             victim.placed = true;
         }
     };
-    if (object.id != 0 && known_[object.id].victim != kNo)
+    Known& own = known(object.id, object.group == DebriefingGroup::Weapon);
+    if (object.id != 0 && own.victim != kNo)
     {
-        put(victims_[known_[object.id].victim]);
-        return known_[object.id].victim;
+        put(victims_[own.victim]);
+        return own.victim;
     }
     if (object.id == 0 && place != nullptr)
     {
@@ -443,7 +455,7 @@ uint16_t DebriefingSummary::victimOf(const DebriefingObject& object, const Fligh
     put(victim);
     if (object.id != 0)
     {
-        known_[object.id].victim = static_cast<uint16_t>(victimCount_);
+        own.victim = static_cast<uint16_t>(victimCount_);
     }
     return static_cast<uint16_t>(victimCount_++);
 }

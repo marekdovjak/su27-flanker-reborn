@@ -237,7 +237,20 @@ private:
         uint16_t objectClass = 0;
         bool didHit = false; // a weapon that did damage already
         bool ended = false;
+        uint32_t order = 0; // when it came, among all: 0 never
     };
+    // What an id stands for. The ids go round in a long flight (12 bits, and the original gives one again whether
+    // its object is still there or not), so a released object may come with the id of an aircraft still flying:
+    // the two are kept apart, the released objects in a table of their own.
+    Known& known(uint16_t id, bool released)
+    {
+        return released ? released_[id] : known_[id];
+    }
+    // The one of an id that did something to another: of the two, the one that came later.
+    Known& doer(uint16_t id)
+    {
+        return released_[id].order > known_[id].order ? released_[id] : known_[id];
+    }
 
     DebriefingObject objectOf(const DebriefingEvent& event) const;
     DebriefingGroup groupOf(uint16_t objectClass, uint16_t kind) const;
@@ -278,7 +291,9 @@ private:
     size_t lineCount_ = 0;
     std::array<Victim, kMaxVictims> victims_;
     size_t victimCount_ = 0;
-    std::array<Known, kIds> known_;
+    std::array<Known, kIds> known_;    // the aircraft, the ground objects and units
+    std::array<Known, kIds> released_; // the released objects
+    uint32_t came_ = 0;
     uint32_t leftOut_ = 0;
 };
 

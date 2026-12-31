@@ -98,6 +98,11 @@ without it, and no step reads it.
 
 ## The summary
 
+The ids of the events go round in a long flight (12 bits; a busy one gives 4,096 in 17 to 45 minutes), and one is
+given again whether its object is still there or not: the summary keeps the released objects of an id apart from the
+aircraft, ground objects and units of it, so a shell that comes with the id of an aircraft still flying does not take
+its place (who let something go is never a released object; who did a hit is the one of the two that came later).
+
 `data::DebriefingSummary::make`, of the events, the notes and the names' table of the player's `SU27.EXE` (which kinds
 are ships, aircraft, units). Without the notes it says as much as the events do.
 
