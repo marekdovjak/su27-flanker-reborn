@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # The package for a player on Windows: built from the Release build and zipped. Run from Git Bash on the Windows
 # development machine (.claude/docs/build.md "The package").
-#   tools/package.sh           reborn built (x64 Release), checked, zipped with its texts into
+#   tools/package.sh [x64]     reborn built (x64 Release), checked, zipped with its texts into
 #                              build/package/su27-flanker-reborn-<version>-windows-x64.zip
-#   tools/package.sh --dirty   also from a tree with changes that are not committed (else refused)
+#   tools/package.sh arm64     the same for Windows on ARM: ...-windows-arm64.zip
+#   --dirty                    also from a tree with changes that are not committed (else refused)
 # The zip holds one folder of its own name with "Su-27 Flanker Reborn.exe" (the build's reborn.exe), README.txt,
 # LICENSE.txt and THIRD-PARTY.txt, nothing of the game. The same exe and texts give the same bytes. Ends with 1 when
 # anything does not hold.
@@ -14,9 +15,11 @@ cd "$repo"
 fail() { echo "package: $*" >&2; exit 1; }
 
 dirty=0
+arch=x64
 while [ $# -gt 0 ]; do
     case "$1" in
     --dirty) dirty=1; shift ;;
+    x64 | arm64) arch=$1; shift ;;
     *) echo "unknown option $1" >&2; exit 2 ;;
     esac
 done
@@ -25,19 +28,21 @@ if [ "$dirty" = 0 ] && [ -n "$(git status --porcelain)" ]; then
     fail "the tree has changes that are not committed (--dirty packs it all the same)"
 fi
 
-# Runs a command in the x64 tools' environment (its arguments as they are: no path of Git Bash's in them).
-msvc() { MSYS2_ARG_CONV_EXCL='*' cmd.exe /c "tools\\msvc.cmd $*"; }
+# Runs a command in that processor's tools' environment (its arguments as they are: no path of Git Bash's in them).
+tools=msvc.cmd
+[ "$arch" = x64 ] || tools=msvc-$arch.cmd
+msvc() { MSYS2_ARG_CONV_EXCL='*' cmd.exe /c "tools\\$tools $*"; }
 
 version="$(sed -n 's/^project(Su27FlankerReborn VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)"
 [ -n "$version" ] || fail "no version in CMakeLists.txt's project()"
-name="su27-flanker-reborn-$version-windows-x64"
+name="su27-flanker-reborn-$version-windows-$arch"
 app="Su-27 Flanker Reborn.exe" # the player's name of it, as the Mac's application
-build=build/windows-msvc-x64
+build=build/windows-msvc-$arch
 exe=$build/src/app/Release/reborn.exe
 sdl=$build/_deps/sdl3-src
 
-[ -f "$build/CMakeCache.txt" ] || msvc cmake --preset windows-msvc-x64
-msvc cmake --build --preset windows-msvc-x64-release --target reborn -- -j 4
+[ -f "$build/CMakeCache.txt" ] || msvc cmake --preset windows-msvc-$arch
+msvc cmake --build --preset windows-msvc-$arch-release --target reborn -- -j 4
 [ -f "$exe" ] || fail "the build made no $exe"
 
 # Windows' own libraries only: SDL3 and the C and C++ run-time libraries are linked in. The three names of api-ms-win are
@@ -76,22 +81,25 @@ rm -rf "$folder" "$package/$name.zip"
 mkdir -p "$folder"
 to_crlf() { sed 's/\r$//; s/$/\r/'; }
 cp "$exe" "$folder/$app"
-bash tools/package/readme.sh windows "$version" | to_crlf >"$folder/README.txt"
+bash tools/package/readme.sh "windows-$arch" "$version" | to_crlf >"$folder/README.txt"
 to_crlf <LICENSE >"$folder/LICENSE.txt"
 
 bash tools/package/third-party.sh "$sdl" "$version" | to_crlf >"$folder/THIRD-PARTY.txt"
 
 # The zip: the four files and nothing else, by name, every time in it the exe's own link time.
-python - "$folder" "$package/$name.zip" "$app" <<'PY'
+python - "$folder" "$package/$name.zip" "$app" "$arch" <<'PY'
 import os, struct, sys, time, zipfile
 
-folder, target, app = sys.argv[1:]
+folder, target, app, arch = sys.argv[1:]
 expected = sorted(["LICENSE.txt", "README.txt", "THIRD-PARTY.txt", app])
 if sorted(os.listdir(folder)) != expected:
     sys.exit(f"package: {folder} holds {sorted(os.listdir(folder))}, not {expected}")
 with open(os.path.join(folder, app), "rb") as f:
     head = f.read(4096)
-stamp = struct.unpack_from("<I", head, struct.unpack_from("<I", head, 0x3C)[0] + 8)[0]
+header = struct.unpack_from("<I", head, 0x3C)[0]
+if struct.unpack_from("<H", head, header + 4)[0] != {"x64": 0x8664, "arm64": 0xAA64}[arch]:
+    sys.exit(f"package: {app} is not for {arch}")
+stamp = struct.unpack_from("<I", head, header + 8)[0]
 when = time.gmtime(stamp)[:6]
 if not 2026 <= when[0] < 2100:
     when = (2026, 1, 1, 0, 0, 0)

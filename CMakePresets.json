@@ -50,6 +50,31 @@
       }
     },
     {
+      "name": "windows-msvc-arm64",
+      "displayName": "Windows on ARM, MSVC, ARM64 (the program alone)",
+      "description": "Run in the Visual Studio ARM64 tools' environment (tools/msvc-arm64.cmd); built on x64, where it does not run",
+      "generator": "Ninja Multi-Config",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "architecture": {
+        "value": "arm64",
+        "strategy": "external"
+      },
+      "cacheVariables": {
+        "CMAKE_SYSTEM_NAME": "Windows",
+        "CMAKE_SYSTEM_PROCESSOR": "ARM64",
+        "CMAKE_C_COMPILER": "cl",
+        "CMAKE_CXX_COMPILER": "cl",
+        "CMAKE_CONFIGURATION_TYPES": "Debug;Release",
+        "REBORN_BUILD_TESTS": "OFF",
+        "REBORN_BUILD_TOOLS": "OFF"
+      },
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      }
+    },
+    {
       "name": "macos",
       "displayName": "macOS, Apple Clang",
       "description": "This Mac's own processor; tools/package-mac.sh builds for Apple silicon and Intel in one",
@@ -123,6 +148,16 @@
     }
   ],
   "buildPresets": [
+    {
+      "name": "windows-msvc-arm64-debug",
+      "configurePreset": "windows-msvc-arm64",
+      "configuration": "Debug"
+    },
+    {
+      "name": "windows-msvc-arm64-release",
+      "configurePreset": "windows-msvc-arm64",
+      "configuration": "Release"
+    },
     {
       "name": "android-app-x64-debug",
       "configurePreset": "android-app-x64",

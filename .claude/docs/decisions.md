@@ -165,6 +165,7 @@ None.
 | 2026-12-30 | **0.5.2 with the switch for the original's bugs and the stick's square** (Marek): the release on GitHub, only the last number of the version raised. |
 | 2026-12-30 | **The smoke and the shadows simple and in steps** (Marek, while they were built): "Nemusia to byt high-tech efekty. Mozno odstupnovane ako pri kopcoch a mori". So each has `off`, `soft` and `strong` on the page GRAPHICS, `soft` the default as with the hills and the sea; no shadow maps. |
 | 2026-12-30 | **The soft smoke and the shadows into `main`, and 0.5.3 with them** (Marek, who flew them: "vyzera to fajn"), once the camera's stutter he met after a crash was put right: the release on GitHub, only the last number of the version raised. |
+| 2026-12-31 | **The program's file on Windows has the program's name, not `reborn.exe`, and a package for Windows on ARM is prepared** (Marek): he offered "Su-27 Reborn.exe" or a proposal; it is `Su-27 Flanker Reborn.exe`, as on the Mac (`build.md` "The program's names"). The ARM64 compiler installed on his word. |
 
 ## Waiting for Marek
 

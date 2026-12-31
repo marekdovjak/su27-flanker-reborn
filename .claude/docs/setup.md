@@ -38,6 +38,9 @@ CODA and the emulator work and their traps (`architecture.md` "Building for Symb
 1. **Git**, and the repository cloned.
 2. **Visual Studio 2022 or later** with the C++ desktop workload (its CMake and Ninja are used). Building and testing:
    `build.md` "Building on Windows". Check: `tools\msvc.cmd ctest --preset windows-msvc-x64-debug` passes.
+   For the package for Windows on ARM also its component "MSVC Build Tools for ARM64/ARM64EC (Latest)"
+   (`Microsoft.VisualStudio.Component.VC.Tools.ARM64`, about 1 GB to download, 3.2 GB on the disk), by the Visual Studio
+   Installer. Check: `tools\msvc-arm64.cmd cmake --preset windows-msvc-arm64` ends with 0.
 3. **Python 3** (the Microsoft Store's or python.org's) for the tools in `tools/symbian/` (`coda.py`, `compare.py`,
    `e32_debuggable.py`); run with `-I`.
 4. **Git Bash** (comes with Git) for the `.sh` tools run from Windows (`tools/symbian/vm/send.sh`,

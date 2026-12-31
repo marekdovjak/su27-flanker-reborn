@@ -30,8 +30,14 @@ and the settings.
 What you need
 -------------
 
-@if windows
+@if windows-x64
 - Windows 11, 64 bits.
+@end
+@if windows-arm64
+- Windows 11 on an ARM processor (Snapdragon). For a PC with an Intel or AMD
+  processor there is the package windows-x64.
+@end
+@if windows
 - A graphics driver with OpenGL 3.3.
 - Your own Su-27 Flanker, Squadron Commander's Edition 1.5, installed in a
   folder of this computer. The game is not part of this package. Its files are

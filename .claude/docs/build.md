@@ -27,7 +27,7 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
 ## Key Files
 
 - `CMakeLists.txt` — the project: options, the language, the run-time library, the order of the libraries.
-- `CMakePresets.json` — the presets (`windows-msvc-x64`, `windows-msvc-x86`, `macos`, `android-x64`, `android-arm64`,
+- `CMakePresets.json` — the presets (`windows-msvc-x64`, `windows-msvc-x86`, `windows-msvc-arm64`, `macos`, `android-x64`, `android-arm64`,
   their Debug and Release builds and tests; `android-app-x64`, `android-app-arm64`, the application's library alone).
 - `cmake/RebornLibraries.cmake` — the libraries, their folders, the libraries each may use, the portable libraries'
   standard headers; `reborn_add_library` and `reborn_compile_options`.
@@ -80,7 +80,8 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
 - `tests/unit/Test.h`, `tests/unit/TestRunner.h`, `tests/unit/TestRunner.cpp` — the portable tests' macros: doctest on
   the desktop, the small runner where doctest cannot run.
 - `tests/symbian/` — the portable unit tests as a Symbian program, its builds with compilers A and B.
-- `tools/msvc.cmd`, `tools/msvc-x86.cmd` — run a command in the Visual Studio x64 (x86) tools' environment.
+- `tools/msvc.cmd`, `tools/msvc-x86.cmd`, `tools/msvc-arm64.cmd` — run a command in the Visual Studio x64 (x86, ARM64)
+  tools' environment.
 - `tools/vs/generate.py` — writes the Visual Studio solution and its projects from CMake's model ("A Visual Studio
   solution").
 - `vs/` — the solution `vs/Su27FlankerReborn.slnx`, a project per target (generated), `vs/Reborn.props` (written by
@@ -131,6 +132,12 @@ about 30 s. The compiler is the 64-bit one that makes 32-bit programs (`Hostx64\
 memory (C1060) at the constructors of the largest classes (`DebriefingSummary`, `ModernObjects`). A build folder
 configured before 2026-12-27 is made anew by `cmake --fresh`, with the game's and the traces' folders given again (a
 plain configure over it forgets them, and their tests are skipped); `tools/check.sh` does it by itself.
+
+**Windows on ARM**: `tools\msvc-arm64.cmd` with the preset `windows-msvc-arm64` (`build/windows-msvc-arm64`) builds the
+program alone, without the tests and the tools, by the 64-bit compiler that makes ARM64 programs (a component of Visual
+Studio of its own, `setup.md` "Windows: the host"). An x64 PC builds it and cannot run it. **Not run yet**: it needs a PC
+with such a processor or Windows 11 for ARM in a virtual machine on a Mac with Apple silicon; `-DREBORN_BUILD_TESTS=ON`
+makes the tests for it.
 
 Options: `REBORN_BUILD_APP` (default on: `platform`, the renderers, `app`, SDL3), `REBORN_BUILD_TESTS` (default on),
 `REBORN_BUILD_TOOLS` (default on: the desktop tools, `tools/trace-diff`, `tools/frame-diff`, `tools/frame-replay`,
@@ -407,13 +414,15 @@ CMake (empty: the tests that need them are skipped).
 with changes that are not committed (`--dirty` packs it all the same), builds `reborn` with `windows-msvc-x64-release`
 and writes
 `build/package/su27-flanker-reborn-<version>-windows-x64.zip` (the version from the top `CMakeLists.txt`'s `project()`),
-one folder of the same name with four files and nothing else (checked: nothing of the game can be in it):
+one folder of the same name with four files and nothing else (checked: nothing of the game can be in it).
+`tools/package.sh arm64` makes `...-windows-arm64.zip` for Windows on ARM the same way; that the program inside is for
+the processor in the name is checked. The four files:
 
 - `Su-27 Flanker Reborn.exe`, the build's `reborn.exe` under the player's name ("The program's names"): SDL3 and the C
   and C++ run-time libraries are linked in; `dumpbin /dependents` must name only
   libraries of Windows' own from the script's fixed list (a new one of Windows is added there by hand).
 - `README.txt` from `tools/package/README.txt` by `tools/package/readme.sh` (`@VERSION@` the version, the lines
-  between `@if <platforms>`, one or more of `windows`, `mac` and `android`, and `@end` those platforms' alone; plain ASCII, at most 80 columns, checked):
+  between `@if <platforms>`, one or more of `windows`, `windows-x64`, `windows-arm64`, `mac` and `android`, and `@end` those platforms' alone; plain ASCII, at most 80 columns, checked):
   what the player needs, the start, the menu, the keys, the settings, what is not there yet. Its facts are the
   program's: a change of a key, a setting, the menu (`menu.md`) or the start (`app.md`) changes it too.
 - `LICENSE.txt`, the repository's; `THIRD-PARTY.txt`, the licences of what is linked in, taken from SDL3's source of
@@ -448,7 +457,7 @@ the tools and the command lines of the docs use those), and the packaging script
 
 | System | The file the player opens | Shown by the system | The package |
 |---|---|---|---|
-| Windows | `Su-27 Flanker Reborn.exe` | Su-27 Flanker Reborn (`reborn.rc`: Properties, the task manager) | `su27-flanker-reborn-<version>-windows-x64.zip` |
+| Windows | `Su-27 Flanker Reborn.exe` | Su-27 Flanker Reborn (`reborn.rc`: Properties, the task manager) | `su27-flanker-reborn-<version>-windows-x64.zip`, `...-windows-arm64.zip` |
 | The Mac | `Su-27 Flanker Reborn.app` | the same in the Finder; Flanker Reborn in the menu bar | `su27-flanker-reborn-<version>-macos.zip` (Apple silicon and Intel in one) |
 | Android | the `.apk` | Flanker Reborn under the icon | `su27-flanker-reborn-<version>-android.apk` |
 | The iPad, the iPhone | built from the source | Flanker Reborn under the icon | none |
