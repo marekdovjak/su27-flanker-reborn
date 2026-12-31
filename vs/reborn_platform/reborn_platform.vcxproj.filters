@@ -75,6 +75,12 @@
     <ClInclude Include="..\..\src\platform\sdl\PathCase.h">
       <Filter>src\platform\sdl</Filter>
     </ClInclude>
+    <ClCompile Include="..\..\src\platform\sdl\HidAxes.cpp">
+      <Filter>src\platform\sdl</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\platform\sdl\HidAxes.h">
+      <Filter>src\platform\sdl</Filter>
+    </ClInclude>
     <ClCompile Include="..\..\src\platform\none\NoGl.cpp">
       <Filter>src\platform\none</Filter>
     </ClCompile>

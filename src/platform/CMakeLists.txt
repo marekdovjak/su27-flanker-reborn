@@ -30,7 +30,7 @@ reborn_add_library(platform
     sdl/WindowsShare.cpp
     sdl/PosixConsole.cpp sdl/Dialogs.cpp sdl/AndroidFolder.cpp sdl/AndroidShare.cpp sdl/AndroidFiles.cpp sdl/GivenFiles.h
     sdl/GivenFiles.cpp sdl/CommandKeys.h sdl/TypedText.h sdl/TouchBar.h
-    sdl/PathCase.cpp sdl/PathCase.h
+    sdl/PathCase.cpp sdl/PathCase.h sdl/HidAxes.cpp sdl/HidAxes.h
     ${apple_sources}
   LIBRARIES SDL3::SDL3-static ${network_libraries}
 )

@@ -40,6 +40,8 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
   `src/app/android/java/io/github/marekdovjak/su27flankerreborn/FolderCopy.java`, which `FlankerActivity.java` starts.
 - `src/platform/sdl/PathCase.h`, `src/platform/sdl/PathCase.cpp` — a path's names found in any case ("The files' names
   in any case"); `tests/gl/FileTests.cpp` (in `reborn_gl_tests`) — its tests.
+- `src/platform/sdl/HidAxes.h`, `src/platform/sdl/HidAxes.cpp` — a joystick's axes found in its report descriptor and read
+  from its report ("The axes before the device's first report"); `tests/unit/platform/HidAxesTests.cpp` — its tests.
 - `src/platform/sdl/CommandKeys.h` — the keys by the Mac's Command; `src/platform/sdl/TouchBar.h`,
   `src/platform/sdl/TouchBar.mm` (Objective-C++, the Mac only) — F1 to F12 on the Touch Bar ("The interface").
 - `src/platform/sdl/TypedText.h` — typed text's parts without a window: the keys that edit, whole letters, line ends.
@@ -206,6 +208,30 @@ they came, each opened when it comes and closed when it goes: the USB's vendor a
 buttons and 4 hats (bits: 1 up, 2 right, 4 down, 8 left). A gamepad has its six axes and its buttons in
 `GamepadState`'s order and no hat. `keyLetter` gives what the keyboard's layout writes with the key at a place.
 **Verified** 2026-12-30 with a T.16000M: 4 axes, 16 buttons, a hat. The use: `controls.md`.
+
+### The axes before the device's first report
+
+Windows knows where a joystick's axes stand only from the reports the device sends, and most devices send one only when
+something on them moves. A device opened and not touched reads every axis in its middle (SDL's 0, the system's own
+calls too), so a throttle's lever at idle would fly at half its way until it is moved (**verified** 2026-12-31 with a
+T.16000M: all four axes 0 for as long as nobody touched it, the lever at its end).
+
+So on Windows a joystick whose axes all read 0 when it is opened is asked itself (`askAxes`): its HID device by SDL's
+path of the joystick, the report descriptor, one input report asked for (`SDL_hid_get_input_report`).
+
+- `hidAxesOf` finds the axes in the descriptor and puts them in the order Windows numbers them: X, Y, Z, the turns
+  about X, Y and Z, then the sliders (a slider, a dial, a wheel). It refuses a descriptor whose order it cannot tell:
+  an axis twice, an axis named as a control of the simulation's page (a throttle, a rudder, pedals), more than two
+  sliders. Of two sliders neither is taken (which is the system's first is not known), the other axes are.
+- The device's count of axes must be SDL's, else nothing is taken.
+- `hidAxisValue` makes an axis's place in the report -32768..32767 over its own range.
+- What the device told stands for an axis in `deviceStates` until SDL's own reading of that axis leaves 0; from then on
+  it is SDL's.
+
+A device that answers no such question, a gamepad, and the other systems (their drivers ask the device when it is
+opened; not tried with a joystick there) are read as SDL gives them. The question costs nothing one would notice
+(**verified** 2026-12-31: the first `deviceStates` with the T.16000M 54 ms, as without it); a device that never answers
+holds the open for as long as the system waits for it, once.
 
 ## The gamepad
 

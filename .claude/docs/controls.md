@@ -86,6 +86,8 @@ GRAPHICS (unless the page itself uses it) and Ctrl+Q, while that still ends the 
 - A joystick without a rudder or a throttle leaves that one to the keyboard's keys (`sim.md` "The joystick": the
   program's calibration reads only the axes the device has). An axis the player set to NOTHING counts as lacking.
 - A device taken away lets go what it held; back again, it goes on.
+- The axes are where the device stands from the flight's first step, also one nobody touched yet (`platform.md` "The
+  axes before the device's first report"): the throttle is the lever's, the stick's centre where the stick stands.
 - With `joystick` = `game` and `su27.ini` without a joystick only gamepads are read.
 
 **An axis's tuning** (`tunedReading`): the dead zone about the middle (the throttle's at idle), the curve (a part of the

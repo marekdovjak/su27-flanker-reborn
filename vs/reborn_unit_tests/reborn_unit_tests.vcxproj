@@ -381,6 +381,9 @@
     <ClCompile Include="..\..\tests\unit\app\PicturePaceTests.cpp" />
     <ClCompile Include="..\..\tests\unit\app\LoopClockTests.cpp" />
     <ClCompile Include="..\..\tests\unit\app\PageInputTests.cpp" />
+    <ClInclude Include="..\..\src\platform\sdl\HidAxes.h" />
+    <ClCompile Include="..\..\src\platform\sdl\HidAxes.cpp" />
+    <ClCompile Include="..\..\tests\unit\platform\HidAxesTests.cpp" />
     <ClCompile Include="..\..\tests\unit\core\X86CpuTests.cpp">
       <ExcludedFromBuild Condition="'$(Platform)'=='Win32'">true</ExcludedFromBuild>
     </ClCompile>

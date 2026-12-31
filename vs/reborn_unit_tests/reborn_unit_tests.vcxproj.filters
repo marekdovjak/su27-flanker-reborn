@@ -10,6 +10,12 @@
     <Filter Include="src\app">
       <UniqueIdentifier>{DB7A527D-85A4-5C65-97C3-8A19E42E383C}</UniqueIdentifier>
     </Filter>
+    <Filter Include="src\platform">
+      <UniqueIdentifier>{76208FF0-E282-50C7-BE33-2B6C0ACA655A}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\platform\sdl">
+      <UniqueIdentifier>{E8790FCD-76EF-57A4-8E0F-28EC248FEFEC}</UniqueIdentifier>
+    </Filter>
     <Filter Include="tests">
       <UniqueIdentifier>{B69E34E1-DBE5-5594-9E2C-D5AC45ACDE65}</UniqueIdentifier>
     </Filter>
@@ -39,6 +45,9 @@
     </Filter>
     <Filter Include="tests\unit\net">
       <UniqueIdentifier>{94C0EE22-3CD6-5E85-AB88-7F868A832EA1}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="tests\unit\platform">
+      <UniqueIdentifier>{8B3FB890-2E7F-5D52-AA8A-AFA2B53D8D8F}</UniqueIdentifier>
     </Filter>
     <Filter Include="tests\unit\player">
       <UniqueIdentifier>{6BD394EF-AEA8-53D7-BBAF-107CAB12BD88}</UniqueIdentifier>
@@ -494,6 +503,15 @@
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\app\PageInputTests.cpp">
       <Filter>tests\unit\app</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\platform\sdl\HidAxes.h">
+      <Filter>src\platform\sdl</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\platform\sdl\HidAxes.cpp">
+      <Filter>src\platform\sdl</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\platform\HidAxesTests.cpp">
+      <Filter>tests\unit\platform</Filter>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\core\X86CpuTests.cpp">
       <Filter>tests\unit\core</Filter>

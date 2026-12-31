@@ -147,6 +147,9 @@ add_executable(reborn_unit_tests
   ${PROJECT_SOURCE_DIR}/src/app/PageInput.h ${PROJECT_SOURCE_DIR}/src/app/PageInput.cpp
   unit/app/StartPlanTests.cpp unit/app/NumpadByAltTests.cpp unit/app/FlightControlsTests.cpp unit/app/SecondsTests.cpp unit/app/PicturePaceTests.cpp
   unit/app/LoopClockTests.cpp unit/app/PageInputTests.cpp
+  # A joystick's axes read from its own report: the reading alone, without SDL.
+  ${PROJECT_SOURCE_DIR}/src/platform/sdl/HidAxes.h ${PROJECT_SOURCE_DIR}/src/platform/sdl/HidAxes.cpp
+  unit/platform/HidAxesTests.cpp
 )
 target_include_directories(reborn_unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/src)
 # On Windows x64 with MSVC the x86 layer is also checked against the CPU's own instructions.

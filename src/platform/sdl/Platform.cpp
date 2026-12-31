@@ -2,6 +2,7 @@
 #include "platform/Platform.h"
 #include "platform/sdl/CommandKeys.h"
 #include "platform/sdl/GivenFiles.h"
+#include "platform/sdl/HidAxes.h"
 #include "platform/sdl/PathCase.h"
 #include "platform/sdl/TouchBar.h"
 #include "platform/sdl/TypedText.h"
@@ -273,6 +274,10 @@ struct OpenDevice
     SDL_JoystickID id = 0;
     SDL_Joystick* joystick = nullptr;
     SDL_Gamepad* gamepad = nullptr;
+    // The axes as the device itself told them when it was opened, each for as long as the system has not heard of
+    // it (toldAxes' bit): "The axes before the device's first report".
+    std::array<int16_t, DeviceState::kMaxAxes> told{};
+    uint32_t toldAxes = 0;
 };
 std::array<OpenDevice, kMaxDevices> openDevices{};
 size_t openDeviceCount = 0;
@@ -289,6 +294,66 @@ void closeDevice(OpenDevice& device)
     }
     device = {};
 }
+
+#if defined(_WIN32)
+// Windows knows where a joystick's axes stand only from the first report the device sends, which most send when
+// something on them moves: until then every axis reads its middle, a throttle's lever half its way. The device itself
+// is asked for a report here, once, when all its axes read so.
+void askAxes(OpenDevice& device)
+{
+    const int count = SDL_GetNumJoystickAxes(device.joystick);
+    if (count <= 0 || static_cast<size_t>(count) > DeviceState::kMaxAxes)
+    {
+        return;
+    }
+    for (int a = 0; a < count; ++a)
+    {
+        if (SDL_GetJoystickAxis(device.joystick, a) != 0)
+        {
+            return; // the system has heard of it
+        }
+    }
+    const char* const path = SDL_GetJoystickPath(device.joystick);
+    if (path == nullptr || SDL_hid_init() != 0)
+    {
+        return;
+    }
+    if (SDL_hid_device* const hid = SDL_hid_open_path(path); hid != nullptr)
+    {
+        std::array<uint8_t, 4096> descriptor{};
+        const int size = SDL_hid_get_report_descriptor(hid, descriptor.data(), descriptor.size());
+        HidAxes axes;
+        if (size > 0 && hidAxesOf({descriptor.data(), static_cast<size_t>(size)}, axes) &&
+            axes.count == static_cast<size_t>(count))
+        {
+            std::array<uint8_t, 1024> report{};
+            int got = 0;
+            for (size_t a = 0; a < axes.count; ++a)
+            {
+                const HidAxis& axis = axes.axes[a];
+                if (!axis.known)
+                {
+                    continue;
+                }
+                if (got <= 0 || report[0] != axis.reportId)
+                {
+                    report = {};
+                    report[0] = axis.reportId;
+                    got = SDL_hid_get_input_report(hid, report.data(), report.size());
+                }
+                int16_t value = 0;
+                if (got > 0 && hidAxisValue(axis, {report.data(), static_cast<size_t>(got)}, value))
+                {
+                    device.told[a] = value;
+                    device.toldAxes |= 1u << a;
+                }
+            }
+        }
+        SDL_hid_close(hid);
+    }
+    SDL_hid_exit();
+}
+#endif
 
 // Read as a gamepad. A stick, a throttle or a wheel stays a joystick, even if SDL has a gamepad's mapping for it.
 bool isGamepad(SDL_JoystickID id)
@@ -457,12 +522,18 @@ size_t deviceStates(std::span<DeviceState, kMaxDevices> states)
             closeDevice(device);
             continue;
         }
+#if defined(_WIN32)
+        if (device.gamepad == nullptr)
+        {
+            askAxes(device);
+        }
+#endif
         openDevices[openDeviceCount++] = device;
     }
     SDL_free(ids);
     for (size_t i = 0; i < openDeviceCount; ++i)
     {
-        const OpenDevice& device = openDevices[i];
+        OpenDevice& device = openDevices[i];
         DeviceState& state = states[i];
         state = {};
         state.vendor = SDL_GetJoystickVendor(device.joystick);
@@ -491,6 +562,18 @@ size_t deviceStates(std::span<DeviceState, kMaxDevices> states)
         for (uint32_t a = 0; a < state.axisCount && a < DeviceState::kMaxAxes; ++a)
         {
             state.axes[a] = SDL_GetJoystickAxis(device.joystick, static_cast<int>(a));
+            // What the device told of an axis stands for it until the system's own reading leaves its first place.
+            if ((device.toldAxes & (1u << a)) != 0)
+            {
+                if (state.axes[a] == 0)
+                {
+                    state.axes[a] = device.told[a];
+                }
+                else
+                {
+                    device.toldAxes &= ~(1u << a);
+                }
+            }
         }
         state.buttonCount = atLeast0(SDL_GetNumJoystickButtons(device.joystick));
         for (uint32_t b = 0; b < state.buttonCount && b < 64; ++b)

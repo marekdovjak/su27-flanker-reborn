@@ -175,6 +175,10 @@
       <ExcludedFromBuild Condition="'$(Platform)'=='Win32'">true</ExcludedFromBuild>
     </ClCompile>
     <ClInclude Include="..\..\src\platform\sdl\PathCase.h" />
+    <ClCompile Include="..\..\src\platform\sdl\HidAxes.cpp">
+      <ExcludedFromBuild Condition="'$(Platform)'=='Win32'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClInclude Include="..\..\src\platform\sdl\HidAxes.h" />
     <ClCompile Include="..\..\src\platform\none\NoGl.cpp">
       <ExcludedFromBuild Condition="'$(Platform)'=='x64'">true</ExcludedFromBuild>
     </ClCompile>
