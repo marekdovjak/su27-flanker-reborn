@@ -921,7 +921,10 @@ marks and the centre.
 **The screen's contacts** (at most 30): the fire control's contacts while a sensor searches, else its target alone,
 then the side's reported contacts within 150 km (`0x493E00`) that are not the player and not listed yet. They are taken
 again by the radar's search step and by a drawing whose own clock has run out (`0x48` steps), which the choice of the
-items sets to now.
+items sets to now (**read**). The drawing's part is `sim::RadarScreenContacts::picture`, called by `scene` at every
+picture, drawn or not (`screenContactsPicture`), before the overlay is made: only where the screen is drawn and shows
+the map with the contacts (ДВБ, БВБ, ШЛЕМ, ФИ0; not failed). So a locked target's neighbours, a side's reported
+contacts with the radar off, and the target of the close-combat modes move on the screen every 4.5 s.
 
 **Its code**: `src/scene/RadarScreen.h` with `RadarScreenInputs.h` (what it reads and keeps, which the instruments'
 inputs carry) and `src/scene/RadarScreen.cpp`; its tables come from `FSIM.LBB` with the other instruments'

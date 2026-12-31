@@ -98,7 +98,7 @@ void Scene::picture(sim::World& world)
         takeSnapshot(world, views, glare, nextStep(world), pictures, *snapshot_);
     }
     // The cockpit's items chosen at every picture, drawn or not: what the radar screen leaves the steps.
-    chooseCockpitItems(views, cockpitShown, world);
+    screenContactsPicture(views, cockpitShown, chooseCockpitItems(views, cockpitShown, world), world);
     if (overlay != nullptr && overlayData != nullptr)
     {
         buildOverlay(*overlay, overlayStart, *overlayData, cockpitPictures, views, cockpitShown, world);

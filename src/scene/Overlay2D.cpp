@@ -143,12 +143,12 @@ OverlayState cockpitItemState(const Views& views)
 }
 } // namespace
 
-void chooseCockpitItems(Views& views, CockpitShown& shown, const sim::World& world)
+bool chooseCockpitItems(Views& views, CockpitShown& shown, const sim::World& world)
 {
     if ((world.player.cockpit & sim::kCockpitEjected) != 0 ||
         (views.cockpit.state & (kCockpitChooseItems | kCockpitChooseItems2)) == 0)
     {
-        return;
+        return false;
     }
     const OverlayState state = cockpitItemState(views);
     shown.hud = hudInView(state.centreX, state.centreY, state.clip);
@@ -160,6 +160,13 @@ void chooseCockpitItems(Views& views, CockpitShown& shown, const sim::World& wor
     shown.instruments.screen.camera.top = add(add(state.centreY, kRadarScreenY), -kRadarScreenHalfY);
     views.cockpit.state = static_cast<uint8_t>(views.cockpit.state & ~(kCockpitChooseItems | kCockpitChooseItems2));
     shown.chosenNow = true;
+    return true;
+}
+
+void screenContactsPicture(const Views& views, const CockpitShown& shown, bool chosen, sim::World& world)
+{
+    const bool among = shown.instruments.shown[static_cast<size_t>(Instrument::RadarScreen)];
+    world.radarScreenContacts.picture(world, chosen && among, radarScreenShown(views, shown, world));
 }
 
 bool radarScreenShown(const Views& views, const CockpitShown& shown, const sim::World& world)

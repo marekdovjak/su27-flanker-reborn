@@ -324,6 +324,64 @@ TEST_CASE("fire control: the radar-homing aim after the player's radar went on a
     CHECK(f.readyStations == 0x2);
 }
 
+TEST_CASE("radar screen: its contacts are taken again by a picture that draws them, when their clock has run out")
+{
+    Sky sky;
+    World& world = sky.world();
+    FireControl& f = sky.fire();
+    RadarScreenContacts& shown = world.radarScreenContacts;
+    // Close combat with a target held and no search of the long range mode before: only a picture can bring it.
+    sky.enter(kMasterCloseCombat);
+    f.target.set(&sky.target);
+    REQUIRE(shown.count == 0);
+
+    // A picture that does not draw the screen takes nothing; one that draws it does, and sets the clock.
+    shown.picture(world, false, false);
+    CHECK(shown.count == 0);
+    shown.picture(world, false, true);
+    REQUIRE(shown.count == 1);
+    CHECK(shown.entries[0].id == sky.target.id);
+    CHECK(shown.entries[0].position.x == 20000);
+    CHECK(shown.clock == world.clock + RadarScreenContacts::kPeriod);
+
+    // Until the clock has run out the list stays; then the next drawing has the target where it is.
+    sky.target.pose.position.x = 30000;
+    world.clock += RadarScreenContacts::kPeriod - 1;
+    shown.picture(world, false, true);
+    CHECK(shown.entries[0].position.x == 20000);
+    world.clock += 1;
+    shown.picture(world, false, true);
+    CHECK(shown.entries[0].position.x == 30000);
+
+    // The cockpit's items chosen again with the screen among them: the next drawing takes them at once.
+    sky.target.pose.position.x = 40000;
+    shown.picture(world, true, true);
+    CHECK(shown.entries[0].position.x == 40000);
+
+    // The target gone: the list is empty after the next round, not kept for the rest of the flight.
+    f.target.set(nullptr);
+    world.clock += RadarScreenContacts::kPeriod;
+    shown.picture(world, false, true);
+    CHECK(shown.count == 0);
+
+    // No map of contacts is drawn in the navigation and the ground modes, nor on a failed screen: nothing is taken.
+    f.target.set(&sky.target);
+    world.clock += RadarScreenContacts::kPeriod;
+    world.keys.masterMode = kMasterNavigation;
+    shown.picture(world, false, true);
+    CHECK(shown.count == 0);
+    world.keys.masterMode = kMasterGround;
+    shown.picture(world, false, true);
+    CHECK(shown.count == 0);
+    world.keys.masterMode = kMasterHelmet;
+    sky.player().failures = kFailRadarScreen;
+    shown.picture(world, false, true);
+    CHECK(shown.count == 0);
+    sky.player().failures = 0;
+    shown.picture(world, false, true);
+    CHECK(shown.count == 1);
+}
+
 TEST_CASE("fire control: a failed radar, EOS and jammer go off and their keys do nothing")
 {
     Sky sky;

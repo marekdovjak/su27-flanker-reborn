@@ -41,6 +41,11 @@ struct RadarScreenContacts
     void seen(World& world);
     // Whether a drawing now would take them again.
     bool due(const World& world) const;
+    // A picture's part of it, at every picture of a flight, drawn or not, before the screen is drawn. `chosen`: the
+    // cockpit's items were chosen at this picture with the screen among them. `drawn`: the screen is drawn at it; when
+    // its drawing shows the map with the contacts (the four air-to-air master modes, the screen not failed) and the
+    // clock has run out, they are taken again.
+    void picture(World& world, bool chosen, bool drawn);
 
     int32_t count = 0;
     int32_t current = 0; // the fire control's current contact, when the contacts came from it; else 0

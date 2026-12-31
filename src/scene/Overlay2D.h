@@ -51,8 +51,13 @@ void buildOverlay(OverlayList& list, const OverlayState& start, const OverlayDat
 // The cockpit's items chosen when the cockpit's state asks it, at every picture of a flight whether it is drawn or
 // not: the instruments (the radar screen among them, and with it the ground point, .claude/docs/avionics.md "What the
 // picture writes") and the HUD's box. The cockpit's pictures need their own bytes, so the picture that draws chooses
-// them, and the instruments with them, from `chosenNow`.
-void chooseCockpitItems(Views& views, CockpitShown& shown, const sim::World& world);
+// them, and the instruments with them, from `chosenNow`. True when they were chosen at this picture.
+bool chooseCockpitItems(Views& views, CockpitShown& shown, const sim::World& world);
+
+// What the radar screen of the picture about to be made leaves the world (sim::RadarScreenContacts::picture), after
+// the items' choice and before the overlay: its contacts' clock set by the choice, the contacts taken again by a
+// drawing of the screen whose clock has run out. At every picture, drawn or not.
+void screenContactsPicture(const Views& views, const CockpitShown& shown, bool chosen, sim::World& world);
 
 // Whether the cockpit's radar screen is drawn at this picture: the cockpit view with the cockpit shown, and the screen
 // among the items last chosen.

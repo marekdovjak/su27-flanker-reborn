@@ -34,6 +34,26 @@ bool RadarScreenContacts::due(const World& world) const
     return static_cast<int32_t>(clock - world.clock) <= 0;
 }
 
+void RadarScreenContacts::picture(World& world, bool chosen, bool drawn)
+{
+    if (chosen)
+    {
+        seen(world);
+    }
+    if (!drawn || (world.player.failures & kFailRadarScreen) != 0)
+    {
+        return;
+    }
+    // The master modes whose screen is the map with the contacts (scene's drawing of the screen has the same choice).
+    const int16_t mode = world.keys.masterMode;
+    const bool contactsDrawn = mode == kMasterLongRange || mode == kMasterCloseCombat || mode == kMasterBoresight ||
+                               mode == kMasterHelmet;
+    if (contactsDrawn && due(world))
+    {
+        update(world);
+    }
+}
+
 void RadarScreenContacts::update(World& world)
 {
     clock = core::x86::add(world.clock, kPeriod);
