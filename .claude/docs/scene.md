@@ -522,9 +522,10 @@ and zooms are the original's: whole steps of its state at the simulation's frame
 they are. The modern picture follows them (`OutsideFollow`): at each refresh the camera shown, two followers in a row
 of the view's own camera (its angles, its distance, its shift over a ship or an object on the ground), each by the time
 constant `outside-ease`, exactly over the time passed (the same at any refresh rate); two, because one alone starts anew
-at each step and its speed jumps with it. A held key's motion is even within 15 % at 60, 144 and 240 Hz (the unit
-tests; in the window, whose frames come 62.5 ms apart with two steps each, measured 2026-12-25 within 13 % at 144 Hz and
-17 % at 60 Hz, about 90 degrees a second) and about two time constants behind. What is left (`OutsideLag`) goes to `turnOutsideCamera` beside the mouse's
+at each step and its speed jumps with it. By the followers alone a held key's motion is even within 15 % at 60, 144
+and 240 Hz (the unit tests; in the window, whose frames come 62.5 ms apart with two steps each, within 13 % at 144 Hz and
+17 % at 60 Hz); with the key's part of a step between the frames ("A held key") within 1 % in the window at 60 Hz
+(measured 2026-12-25, about 90 degrees a second). It is about two time constants behind. What is left (`OutsideLag`) goes to `turnOutsideCamera` beside the mouse's
 look; none is the placed camera exactly, and the followers end there. Taken at once: the first picture of an outside
 view (also after F12), another view, another object, a target looked at (F9), `outside-ease` 0. Not followed: the
 cockpit's pan (F1: the original evens it to its pictures' columns), the tower's zoom (F3, halvings).
@@ -534,8 +535,8 @@ frames by the clock, one step each 31.25 ms from 110 ms after its press, in plac
 waits up to half a second and then comes unevenly to the frames. The steps are the original's, about as many a second as
 the keyboard's fastest repeat gives. Between the frames the part of a step the clock has come to
 (`CameraKeysHeld::ahead`, 4 6 8 2 * /, within the views' limits) moves the camera that is followed, so a held key turns
-it evenly though its steps come at uneven frames (the unit tests: within 2 % at 60 and 144 Hz; by the steps alone it was
-within 20 % in the window at 60 Hz). The zoom's steps (0.8 and 1.25 times the distance) come each 200 ms, 1 : 3 a second
+it evenly though its steps come at uneven frames (the unit tests: within 2 % at 60 and 144 Hz; in the window at 60 Hz
+within 1 %, by the steps alone within 20 %). The zoom's steps (0.8 and 1.25 times the distance) come each 200 ms, 1 : 3 a second
 (Marek, 2026-12-25: at 62.5 ms too abrupt); each is given as it begins and the camera comes to it, so let go it glides
 to the end of its step and never back. In the classic pictures and with `outside-ease` 0 the keyboard's repeat stands, as
 in the original. The views alone read these keys, so the simulation's state is the same (`verification.md`,
@@ -968,7 +969,7 @@ pictures (`SW03` .. `SW07`, `pictures.md`; `OverlayData::load`'s `mirrors`), who
   the cockpit shown, the player not ejected. The eye (`mirrorEye`): the axes looking back (axis 0 `-0x4000` x, axis 1
   `-0x4000` y, axis 2 `+0x4000` z) turned by the pitch, then by the heading, at the file's offset. The pose: the
   player's drawn pose composed with the eye, its axes 0 and 2 swapped (the picture mirrored: the original's
-  `Camera_setPose` given them the other way round). The view rectangle its own picture's (`0, 0, width, height`); the
+  the camera's pose given them the other way round). The view rectangle its own picture's (`0, 0, width, height`); the
   corners (`mirrorCorners`) at the distance `0x43A8`, the longer side's half the file's half size, the shorter in
   proportion and by the screen's aspect, the original's integer divisions. A mirror the choice shows is drawn
   (`MirrorCamera::drawn`), and the AI aircraft it draws have their parts moved on, as the view's
@@ -1233,7 +1234,7 @@ object gives its model 0x1C state words, read as its colour slots by its colour 
 | 17 | the Mach number |
 | 18.. | the pylons' kinds of the stations 1 to the type's count of stations less one (0: empty) |
 
-An AI aircraft (`aiStateWords`; the original's `AiAircraft_drawState`; **verified** 2026-12-22 by the original's own
+An AI aircraft (`aiStateWords`; the original's routine that writes an AI aircraft's state words for the drawing; **verified** 2026-12-22 by the original's own
 routine, "Tests"): its switches' parts first moved on to the step's clock (a copy; the world's own of each AI aircraft
 the view's camera draws as a model are moved on by `Views::moveDrawnSwitches` at the frame, as the original's drawing
 does, since the steps read them: `sim.md` "What the simulation reads from the picture"; the copy gives the same for
@@ -1342,7 +1343,7 @@ picture then has a colour fewer, its ratchet 183.
   look at 45 degrees, what the keys let go of; who is not chosen; the hold's 80 pictures before and from `FM12` on; an
   aircraft gone; the airfield, the ground's point; the pan's floor.
 - `tests/unit/fsimcode/CockpitViewOriginalTests.cpp` (Windows x86, with the game): 2,000,000 calls of the original's
-  `CockpitView_command` (random pans, states with and without a padlock, keys but numpad *, the ejection, the HUD's
+  the cockpit view's command (random pans, states with and without a padlock, keys but numpad *, the ejection, the HUD's
   height): the pan, its angles, the picture's offset, the state, the view's bottom and the fire control's look the same
   (**verified** 2026-12-20, with a padlock on 2026-12-22).
 - `tests/unit/fsimcode/PadlockOriginalTests.cpp` (Windows x86, with the game): 12,000 runs of 120 pictures and keys
@@ -1375,11 +1376,11 @@ picture then has a colour fewer, its ratchet 183.
 - `tests/unit/fsimcode/AiOriginalTests.cpp` "the AI aircraft's state words for its model" (Windows x86, with the
   game): 200,000 random AI aircraft (every type and version, switches on their way and the clock up to 0x60 steps on
   or a little back, random stores, speed, rates, flags, number and side) drawn by the original's
-  `AiAircraft_drawState` into an item with random axes: the count and all 0x1C words, the item's axes after the
+  the routine of an AI aircraft's state words into an item with random axes: the count and all 0x1C words, the item's axes after the
   model's turn and the switches the drawing moved on the same as `aiStateWords` and `Switches::advance` (**verified**
   2026-12-22).
 - `tests/unit/fsimcode/SensorsOriginalTests.cpp` "a unit's antenna turned for its model" (Windows x86, with the game):
-  1,000,000 calls of the original's `Antenna_turn` (random antennae, aims, clocks within and past the 0x7F steps and
+  1,000,000 calls of the original's turning of an antenna (random antennae, aims, clocks within and past the 0x7F steps and
   wrapping, on and off): the three words, the item's count and the antenna left turned the same as `turnAntenna`
   (**verified** 2026-12-22).
 - `tests/unit/fsimcode/UnitFireOriginalTests.cpp` "a unit's state words drawn" (Windows x86, with the game): 12,000
@@ -1465,10 +1466,10 @@ picture then has a colour fewer, its ratchet 183.
   same. With the mirrors (the flights `-mirrors`, the option on): the mirrors' own primitives (`target` 0) put apart,
   the items after them in the state they left, the mirrors' boxes left out of the pixels (their pictures are the
   world's, compared by `frame-*`).
-- `tests/unit/fsimcode/MirrorOriginalTests.cpp` (Windows x86, with the game): the original's `Mirror_load` of the
+- `tests/unit/fsimcode/MirrorOriginalTests.cpp` (Windows x86, with the game): the original's loading of a mirror of the
   game's three files and 2,000 random ones with random screen aspects (the item's place and box, the picture's row and
   size, the eye, the corners, the view rectangle and scale the same as `mirrorEye`'s and `mirrorCorners`'), and its
-  `Mirror_draw` (the scene left out) copying a random picture through the spans from random centres and clips, 2,600
+  its drawing of a mirror (the scene left out) copying a random picture through the spans from random centres and clips, 2,600
   times: the frame the same as `copySpans`' byte for byte (**verified** 2026-12-24).
 - `tests/unit/fsimcode/InstrumentsOriginalTests.cpp` (Windows x86, with the game): the original's own instruments, made
   by its start's routines, asked whether they show and drawn over 60,000 random pans and padlocks, two random states

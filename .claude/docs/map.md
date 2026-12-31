@@ -267,6 +267,6 @@ file"). The flight model itself: `flight-model.md`.
   made with any values (division faults included), the ground's height at 3.4 million points over both maps, the
   coarse heights of every cell and quarter of both maps and of tables made with any values (the clamps and their
   message): no difference; deliberate faults give thousands. The line of sight: `SegmentHitsBox` over 2 million boxes
-  and segments made with any values, `TerrainMesh_hitSegment` over segments near every mesh of both maps and meshes
+  and segments made with any values, the original's test of a segment against a mesh over segments near every mesh of both maps and meshes
   made with any values, `TerrainLineOfSight` (its point too) and `TerrainSegmentHit` over 600,000 segments from both
   maps' regions (short, kilometres long and across the map, near the ground and high): no difference. About 5 s in Release (more with the line of sight), a minute in Debug.

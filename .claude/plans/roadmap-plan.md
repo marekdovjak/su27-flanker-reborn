@@ -32,7 +32,8 @@ left of it comes here. Design: `.claude/docs/architecture.md`; checks and the ga
 
 **To build**
 
-- **The mission editor**: several things selected by a box; a question before the old recording behind a mission is lost (now
+- **The mission editor**: several things selected by a box (half built: `MissionDocument::selectBox` with its tests;
+  nothing on the page calls it yet); a question before the old recording behind a mission is lost (now
   the mission's panel says it); values that take their time by single presses, such as a start an hour later.
 - **Android everywhere**: its part in `tools/check.sh`. A key for a release only before others get the package
   (`decisions.md` 2026-12-29).

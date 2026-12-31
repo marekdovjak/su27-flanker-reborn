@@ -6,6 +6,7 @@
 #include <SDL3/SDL.h>
 #include <doctest/doctest.h>
 
+#include <array>
 #include <string_view>
 
 namespace platform = reborn::platform;
@@ -21,6 +22,22 @@ SDL_JoystickID attach(SDL_JoystickType type, const char* name)
     desc.nbuttons = type == SDL_JOYSTICK_TYPE_GAMEPAD ? SDL_GAMEPAD_BUTTON_COUNT : 6;
     desc.name = name;
     return SDL_AttachVirtualJoystick(&desc);
+}
+
+// The first of the devices that is a joystick and no gamepad; false without one.
+bool firstJoystick(platform::DeviceState& joystick)
+{
+    std::array<platform::DeviceState, platform::kMaxDevices> states;
+    const size_t count = platform::deviceStates(states);
+    for (size_t i = 0; i < count; ++i)
+    {
+        if (!states[i].gamepad)
+        {
+            joystick = states[i];
+            return true;
+        }
+    }
+    return false;
 }
 
 bool anyDevice()
@@ -43,24 +60,21 @@ TEST_CASE("gamepad: the pad by its places, beside a joystick that is none")
         return;
     }
     platform::GamepadState pad;
-    platform::JoystickState joystick;
+    platform::DeviceState joystick;
     platform::gamepadState(pad);
-    platform::joystickState(joystick);
     CHECK_FALSE(pad.connected);
-    CHECK_FALSE(joystick.connected);
+    CHECK_FALSE(firstJoystick(joystick));
 
     const SDL_JoystickID padId = attach(SDL_JOYSTICK_TYPE_GAMEPAD, "Pad of the test");
     REQUIRE(padId != 0);
     platform::gamepadState(pad);
-    platform::joystickState(joystick);
     CHECK(pad.connected);
     CHECK(std::string_view(pad.name) == "Pad of the test");
-    CHECK_FALSE(joystick.connected);
+    CHECK_FALSE(firstJoystick(joystick));
 
     const SDL_JoystickID stickId = attach(SDL_JOYSTICK_TYPE_FLIGHT_STICK, "Stick of the test");
     REQUIRE(stickId != 0);
-    platform::joystickState(joystick);
-    CHECK(joystick.connected);
+    REQUIRE(firstJoystick(joystick));
     CHECK(joystick.axisCount == 4);
     CHECK(std::string_view(joystick.name) == "Stick of the test");
 
@@ -108,11 +122,10 @@ TEST_CASE("gamepad: a joystick like any other when the gamepads are not asked fo
         const SDL_JoystickID padId = attach(SDL_JOYSTICK_TYPE_GAMEPAD, "Pad of the test");
         REQUIRE(padId != 0);
         platform::GamepadState pad;
-        platform::JoystickState joystick;
+        platform::DeviceState joystick;
         platform::gamepadState(pad);
-        platform::joystickState(joystick);
         CHECK_FALSE(pad.connected);
-        CHECK(joystick.connected);
+        REQUIRE(firstJoystick(joystick));
         CHECK(joystick.axisCount == SDL_GAMEPAD_AXIS_COUNT);
         CHECK(SDL_DetachVirtualJoystick(padId));
     }

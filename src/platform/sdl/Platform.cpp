@@ -265,7 +265,6 @@ void stopVideo()
 
 namespace
 {
-SDL_Joystick* openJoystick = nullptr;
 SDL_Gamepad* openGamepad = nullptr;
 SDL_InitFlags joysticksStarted = 0; // SDL_INIT_GAMEPAD, SDL_INIT_JOYSTICK or none
 // deviceStates' own: each a joystick, a gamepad also one.
@@ -362,11 +361,6 @@ bool startJoysticks(bool gamepads)
 
 void stopJoysticks()
 {
-    if (openJoystick != nullptr)
-    {
-        SDL_CloseJoystick(openJoystick);
-        openJoystick = nullptr;
-    }
     if (openGamepad != nullptr)
     {
         SDL_CloseGamepad(openGamepad);
@@ -382,40 +376,6 @@ void stopJoysticks()
         SDL_QuitSubSystem(joysticksStarted);
         joysticksStarted = 0;
     }
-}
-
-void joystickState(JoystickState& state)
-{
-    state = {};
-    SDL_UpdateJoysticks();
-    if (openJoystick != nullptr && !SDL_JoystickConnected(openJoystick))
-    {
-        SDL_CloseJoystick(openJoystick);
-        openJoystick = nullptr;
-    }
-    if (openJoystick == nullptr)
-    {
-        const SDL_JoystickID id = firstDevice(false);
-        openJoystick = id != 0 ? SDL_OpenJoystick(id) : nullptr;
-        if (openJoystick == nullptr)
-        {
-            return;
-        }
-    }
-    state.connected = true;
-    const int axes = SDL_GetNumJoystickAxes(openJoystick);
-    state.axisCount = axes > 0 ? static_cast<uint32_t>(axes) : 0u;
-    for (uint32_t i = 0; i < state.axisCount && i < JoystickState::kMaxAxes; ++i)
-    {
-        state.axes[i] = SDL_GetJoystickAxis(openJoystick, static_cast<int>(i));
-    }
-    const int buttons = SDL_GetNumJoystickButtons(openJoystick);
-    state.buttonCount = buttons > 0 ? static_cast<uint32_t>(buttons) : 0u;
-    for (uint32_t i = 0; i < state.buttonCount && i < 32; ++i)
-    {
-        state.pressed |= SDL_GetJoystickButton(openJoystick, static_cast<int>(i)) ? 1u << i : 0u;
-    }
-    copyName(SDL_GetJoystickName(openJoystick), state.name);
 }
 
 void gamepadState(GamepadState& state)

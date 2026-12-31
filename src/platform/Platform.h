@@ -465,26 +465,12 @@ const char* clipboardText();
 // A text onto the clipboard; false with lastError().
 bool copyText(const char* text);
 
-// The joystick (platform.md "The joystick"): the first one connected, opened when it comes and closed when it goes;
-// its axes (each -32768..32767 as the device's own range is scaled) and buttons as they are now. startJoysticks
-// before the first state (false with lastError() when the system has none); stopJoysticks after the flight.
-struct JoystickState
-{
-    static constexpr uint32_t kMaxAxes = 8;
-    bool connected = false;
-    uint32_t axisCount = 0;   // the device's axes (the first kMaxAxes kept)
-    int16_t axes[kMaxAxes]{}; // 0 past axisCount
-    uint32_t buttonCount = 0;
-    uint32_t pressed = 0; // bit i: button i held (the first 32)
-    char name[64]{};      // the device's name in UTF-8, cut to fit
-};
-
+// The joysticks (platform.md "The joystick"): startJoysticks before the first state (false with lastError() when the
+// system has none); stopJoysticks after the flight. Their states: deviceStates, below.
 // With `gamepads` a device the system's gamepad layer knows is a gamepad (GamepadState) and no joystick; without, a
 // joystick like any other.
 bool startJoysticks(bool gamepads = false);
 void stopJoysticks();
-// The first joystick's state, after the events of the frame were polled; connected false when there is none.
-void joystickState(JoystickState& state);
 
 // A gamepad (platform.md "The gamepad"): the first one connected, its sticks, triggers and buttons by their standard
 // places, whatever the device.

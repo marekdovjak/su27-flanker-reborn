@@ -71,21 +71,21 @@ events scheduled and `random.sim`. The parts the flights never reached are there
 choice among several mounts of one reach and the nearest of them, the reload, the cones and the sides, a slot of
 another unit's mount.
 
-| Routine of the original | This code | Calls |
+| The original's routine | This code | Calls |
 |---|---|---|
-| `TargetSlot_set` | `ChannelTarget::take`, `clear` | 6,000 |
-| `FireChannel_freeSlot`, `FireChannel_aim` | `UnitChannel::freePlace`, `aim` | 6,000 |
-| `FireChannel_track` | `UnitChannel::track` | 12,000 |
-| `FireChannel_engage` | `UnitChannel::engage` | 12,000 |
-| `WeaponMount_setTarget` | `UnitMount::giveTarget` | about 5,800 |
-| `WeaponMount_aimGun`, `WeaponMount_aimMissile` | `UnitMount::aimGun`, `aimLauncher` | about 6,000 and 11,000 |
-| `WeaponMount_fire` (gun and missile) | `UnitMount::fire` | about 35,000 (8,500 launches, 1,000 shells, 4,500 reloads) |
-| `MountReload_run` | `MountReload::run` | about 5,800 |
-| `CombatUnit_step` (with `CombatUnit_scan`) | `combatStep`, `combatScan`, `chooseMount`, `combatTargetStep` | 30,000 |
-| `SamSite_step` (with `SamSite_scan`, `SamSite_nextSlot`) | `samSiteStep`, `samSiteScan`, `chooseLauncher`, `siteTargetStep` | 30,000 |
+| a target slot set and cleared | `ChannelTarget::take`, `clear` | 6,000 |
+| a fire channel's free slot, its aim | `UnitChannel::freePlace`, `aim` | 6,000 |
+| a fire channel's tracking | `UnitChannel::track` | 12,000 |
+| a fire channel taking a target | `UnitChannel::engage` | 12,000 |
+| a mount given a target | `UnitMount::giveTarget` | about 5,800 |
+| a mount's aim, of a gun and of a launcher | `UnitMount::aimGun`, `aimLauncher` | about 6,000 and 11,000 |
+| a mount's fire (gun and missile) | `UnitMount::fire` | about 35,000 (8,500 launches, 1,000 shells, 4,500 reloads) |
+| a mount's reload | `MountReload::run` | about 5,800 |
+| a combat unit's step (with its scan) | `combatStep`, `combatScan`, `chooseMount`, `combatTargetStep` | 30,000 |
+| a SAM site's step (with its scan and its next slot) | `samSiteStep`, `samSiteScan`, `chooseLauncher`, `siteTargetStep` | 30,000 |
 
 Left out: the terrain's line of sight (free: the test's world has no ground; `map.md` has it), an early-warning sensor's
-reports (`sim.md`), a site's link (`SamSite_link`), the closing speed and the aspect the original keeps in a mount
+reports (`sim.md`), a site's link to its radars and launchers, the closing speed and the aspect the original keeps in a mount
 (written by every try before they are read: this code keeps neither), the counted references of a site to its radars and
 launchers and of a trail to what it follows (this code counts neither: the test takes them off).
 

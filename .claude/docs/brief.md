@@ -3,7 +3,8 @@
 ## Overview
 
 Marek's brief of 2026-12-17, what each point means for this project, and what the brief did not say yet, each with a
-proposal. The decisions taken from it, and those that still wait for Marek: `decisions.md`. Status: **draft**.
+proposal and, where it is settled, what was built. The decisions taken from it, and those that still wait for Marek:
+`decisions.md`.
 
 ## Scope
 
@@ -60,19 +61,26 @@ run on the same input (`verification.md`). No code of the original is in the rep
    stays the faithful game; each fix can later become an option, off by default and written into a track's head so the
    track plays back the same. Where the original survives a fault, the faithful game does too: an AI that ends its climb
    to an attack with no weapon selected makes the original fault in live flight and end the flight with its crash
-   message (**verified** 2026-12-17), and so does the faithful game.
+   message (**verified** 2026-12-17), and so does the faithful game. **Built** (`corrections.md`): 24 corrections
+   behind one switch, written into a track's head; on by default for the missions flown from the menu since 2026-12-31,
+   while what is compared or shared with the original flies without them (`decisions.md`).
 6. **Input.** Tracks record the keyboard's scan codes and the controls' values. So every input (keyboard, joystick,
    HOTAS, gamepad, touch, tilt, Symbian's keypad) becomes the original's scan codes and control values. Keyboard
    first, then joystick; touch and tilt need a design of their own. The Nokia E7 has a keyboard: the natural first
-   Symbian device.
+   Symbian device. **Built**: the keyboard, the joystick with every function assigned by the player, the gamepad,
+   the touch controls (`controls.md`, `gamepad.md`, `touch.md`), the E7's keyboard (`player.md`); tilt is not.
 7. **Sound.** The original mixes 11,025 Hz, 8-bit mono itself. Here the same mixer, played through the platform.
+   **Built**, with a modern mixer of the same sounds beside it (`audio.md`).
 8. **The cockpit and the HUD in 16:9** (decided). The cockpit is 640x480 pictures. In the modern mode the HUD and
    the instruments are drawn as vectors at full resolution (as the shim does), the panel scaled to the height and
-   centred, the world visible left and right. The classic modes stay 4:3.
+   centred, the world visible left and right. The classic modes stay 4:3. **Built**, with the cockpit's sides drawn
+   in a wide window (`render-modern.md`, `scene.md`).
 9. **The data on mobile devices.** iOS/iPadOS: the game folder copied into the app's documents through the Files app.
    Android: the Storage Access Framework. Symbian: a folder on the memory card. Never inside an app package.
+   **Built** for the iPad, the iPhone and Android (`platform.md`, `build.md`) and for Symbian's player (`player.md`).
 10. **The network game.** Not in the first versions; the deterministic simulation and the known protocol keep the door
-    open, even to a game with the original.
+    open, even to a game with the original. **Built** (`network.md`): several players at home, one of them may fly
+    the original.
 11. **Videos and help.** Out for now (Indeo 3.2 AVIs, WinHelp).
 12. **The name and the rights.** Not affiliated (README). No original logos, box art or pictures from the game's files
     in the repository. App store listings are a question for later.

@@ -240,6 +240,7 @@ from these numbers (`app.md` "The settings", `menu.md` "The settings").
   `KVOTCHUR_TURNS` flown three times in A's run (twice more with pictures) has its slowest step, 26 ms each time, in
   three different steps (1,054, 2,321, 2,637): a stall of the phone, as CODA's questions make, rather than the
   simulation (a guess: a run without questions, `REBORN_PHONE_QUIET`, is not done). It is over the budget of 15.6 ms.
+  No gate hangs on it: Symbian is a hobby here and its budgets hold nothing up (`decisions.md` 2026-12-31).
   The heap at most 30.7 MB, with pictures.
 - **M6b step 11, `T_DSHIP` measured** 2026-12-23 (no phone: the E7 and the 808 to come) by the headless program's
   `--time`: the whole track (26,206 steps; the AWACS, ten aircraft's air combat, two ships) on this PC in 0.13 s, on

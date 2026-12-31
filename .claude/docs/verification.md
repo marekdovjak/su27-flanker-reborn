@@ -773,8 +773,9 @@ the other 185 are not recorded.
 **The live flights**: the 13 references flown live (`FM15`: "M2's four", "M6a's references", "M6a's live flights",
 "M6c's references", "M6b's references"; the two `*_CLOCK` and `T_FTOFF_PICTURES`) all whole in the gate, and M6g step
 9's 30 ("M6g's live missions"): the three `FM15` files, a mission of each folder of `New missions`, a reload to its end,
-a tail gunner's target and gun, the rockets' waypoint (6). Not recorded live: a flight with a joystick ("M6b's
-references", `roadmap-plan.md` M6f).
+a tail gunner's target and gun, the rockets' waypoint (6). Not recorded from the original: a flight flown by a
+joystick; its reader is compared with the original's own routines (`sim.md` "The joystick"), and this program's own
+joystick flight is the same on every build ("Determinism across builds").
 
 **Record and replay** ("Record and replay"): what there is replays from a trace (its scripted controls, the window's
 keys, `--clock-from`), and a flight flown here is written as a track (`*.TRK`, `--record`) that this program and the

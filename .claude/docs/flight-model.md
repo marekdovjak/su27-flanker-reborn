@@ -258,9 +258,9 @@ division the original faults on (a crash of the program) gives 0.
 - `tests/unit/sim/FlightModelTests.cpp` (every platform): the Mach number and the density, the wind's bands, an engine
   from rest, burning out and restarting, the controls' limits and the autopilot's release, on values worked out by
   hand.
-- `tests/unit/fsimcode/FlightModelOriginalTests.cpp` (Windows x86 with the game): `Atmosphere_at` and
-  `Atmosphere_windAt` (2,000,000 inputs each), the engines' three steps and `FlightData_thrustAndFuel` (2,000,000
-  each), `Controls_update` with the autopilot (2,000,000), the regimes' steps (300,000 random states each for flight,
+- `tests/unit/fsimcode/FlightModelOriginalTests.cpp` (Windows x86 with the game): the atmosphere at a height and
+  the wind there (2,000,000 inputs each), the engines' three steps and the thrust and fuel flow (2,000,000
+  each), the controls' update with the autopilot (2,000,000), the regimes' steps (300,000 random states each for flight,
   slow, falling, the departure, the Cobra, destroyed and the wheels, and near the ground), the state written at its
   places in the original's aircraft and globals. The original's division faults are skipped and counted.
 - `tests/unit/sim/HitsTests.cpp`, `tests/unit/fsimcode/HitsOriginalTests.cpp`, `tests/unit/sim/HitsGameTests.cpp`: a hit

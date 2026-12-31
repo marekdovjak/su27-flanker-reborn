@@ -392,7 +392,7 @@ spans. In SCE 1.5 (518, 1,808 and 1,802 bytes): `mirror1` `(152, -77)` 338×73, 
 `(960, 96, 0)` pitched `-91`, without the player; `mirror2` `(-143, 76)` 131×297 and `mirror3` `(663, 75)` 130×296, a
 span a row, their eyes `(608, 75, -49)` and `(608, 75, 49)` turned `1137` and `-1137`, with the player; every half size
 `4000`. Tests: `tests/unit/data/PictureDataTests.cpp` (a made file), `PictureDataGameTests.cpp` (the game's),
-`tests/unit/fsimcode/MirrorOriginalTests.cpp` (the original's `Mirror_load` on them).
+`tests/unit/fsimcode/MirrorOriginalTests.cpp` (the original's loading of a mirror on them).
 
 ## The joystick's calibration
 

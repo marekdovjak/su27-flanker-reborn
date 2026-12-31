@@ -686,7 +686,7 @@ them (`data.md` "The object kinds", `models.md` "The models"); a kind whose mode
 
 ### The trails
 
-**Read** from the original's `Trail_draw`; **verified** 2026-12-22 by `AIR6_ROUTE`'s outside frames (the T key's smoke,
+**Read** from the original's drawing of a trail; **verified** 2026-12-22 by `AIR6_ROUTE`'s outside frames (the T key's smoke,
 steps 1,280 to 2,000: 0 pixels apart, "Tests"). A trail (`sim.md` "Trails", its ring in the snapshot: `scene.md` "The
 frame snapshot") is drawn after the ground with the effects, in the object list's order:
 
@@ -737,7 +737,7 @@ for pixel; one that rises from an object (a burning aircraft) **read**, looked a
 
 **Built and verified** 2026-12-24 (M6e step 11; `scene.md` "The mirrors"): every frame of the five recordings with the
 mirrors on, each mirror's primitives (`target` 0) and the final picture, the original's (`verification.md` "M6e step
-11's references"). `FlightPictures::drawMirror` at the overlay's `Mirror` item, as the original's `Mirror_draw`:
+11's references"). `FlightPictures::drawMirror` at the overlay's `Mirror` item, as the original's drawing of a mirror:
 
 - The software target switched to the mirror's own picture (its rows its width rounded up to 4, made at the flight's
   first picture), the view centre 0 and the clip moved by the item's centre; the world drawn through the mirror's camera
@@ -749,7 +749,7 @@ mirrors on, each mirror's primitives (`target` 0) and the final picture, the ori
   a span of the row met copied within the clip's columns; the copy moves to the next row by one whenever the next
   span's row is past the one it is at (a row without a span would slip the rest up: none of SCE 1.5's files has one).
   **Verified** by x86 (`MirrorOriginalTests.cpp`): the game's three files and 2,000 random ones, from random centres
-  and clips, the same frame as the original's `Mirror_draw` byte for byte.
+  and clips, the same frame as the original's drawing of a mirror byte for byte.
 - The player's model: the first drawing of it in a mirror keeps its pose in the mirror's camera, and every later one
   draws it there (the original's mirror parts, `WorldView::kept`); a picture not drawn keeps it too where it would be the
   first (`keepMirrorPoses`, the drawing's random numbers put back).
@@ -921,14 +921,14 @@ calls' looks above is **read** 2026-12-23 (its present, glyph, text box and pict
   in a texture of the pattern's bits (`smoothStippleTexels`: the pattern's first byte the cell's bottom row, its bit 7
   the left pixel), discarded where clear. Shown scaled into the window as the frame presenter shows classic flat
   (`picturePlace`, `PictureScaler`), or read back (the capture, the pictures).
-- **Not drawn**: the thick lines (`Gl_thickLine`, the HUD's: the cockpit view's only), the scissor (set only while
+- **Not drawn**: the thick lines (the driver's own routine for them, the HUD's: the cockpit view's only), the scissor (set only while
   the cockpit's flags are, so never in a view GL draws); the cockpit's display lists and the 8-bit overlay of the
   panorama (never reached in SCE 1.5, above). The smoke's flag is carried between the pictures the smooth driver
   makes (`FlightPictures`), not through classic flat's.
 
 ## Classic smooth: the map's polygons cut convex
 
-**Read** 2026-12-23 (the tile reader `TerrainTile_read`, the cut `ConvexDecompose` with its start and its split);
+**Read** 2026-12-23 (the tile's reader, the cut into convex pieces with its start and its split);
 built and checked against the original's routine on x86 the same day. The original's tile reader looks at the driver
 chosen when a tile is read: under the software driver (mode 1) the tile's items are kept as the file has them; under
 any other (its OpenGL driver) each polygon item is cut into convex pieces first, because OpenGL's `GL_POLYGON` draws
@@ -1043,15 +1043,15 @@ which no flight here repeats (as if the game had run under OpenGL from the start
   software one (1), its table of drawing routines caught by the test (every call, its arguments, the colour, the
   second colour, the fill, the pattern, a smooth polygon's corners' colours, the smoke's flag), their draw items sorted
   and drawn by the original's own routines, against `WorldDraw` under `PaintDriver::Smooth` or `Software`, call by
-  call. **Verified** 2026-12-23, no difference: the sky (`Sky_draw`, 99,792 random views; 1.33 million calls),
-  meshes (`TerrainMesh_draw`, 58,079 random meshes in random frames, near and far, projected or clipped; 393,000
-  calls), the models with their parts and shadows (`DrawModel` as `ModelItem_draw` calls it, 59,895 random poses of
+  call. **Verified** 2026-12-23, no difference: the sky (99,792 random views; 1.33 million calls),
+  meshes (58,079 random meshes in random frames, near and far, projected or clipped; 393,000
+  calls), the models with their parts and shadows (a model drawn as its item draws it, 59,895 random poses of
   every kind of `SHPLIB.LBB`, with state words, lit and not; 2.63 million calls of every kind; 728 smooth faces'
-  colours read past their own, not compared), the smoke's puffs (`SmokeItem_draw`, 200,000; the flag cleared by the
+  colours read past their own, not compared), the smoke's puffs (200,000; the flag cleared by the
   smooth driver only). A scene where this program meets a division fault or reads past its data is not run in the
   original (a fault in a routine with its own frame of exceptions ends the process: the system does not unwind a
-  handler in a mapped image); 2,234 of them. And the driver's own routines (`Gl_polygon` with its smoke fan,
-  `Gl_smoothPoly`, `Gl_line`, `Gl_polyline`, `Gl_point`, `Gl_marker`, `Gl_span`; their GL imports caught: each
+  handler in a mapped image); 2,234 of them. And the driver's own routines (the polygon with its smoke fan,
+  the smooth polygon, the line, the polyline, the point, the marker, the span; their GL imports caught: each
   `glBegin` .. `glEnd` with its vertices, colours and GL's state) against `smoothLook` and `SmoothStipples`: 400,000
   random calls, no difference (845 of them stippled with another pattern's stipple). About 2 minutes in Release.
 - `tests/unit/render/SmoothPictureTests.cpp` (every platform): the projection, the entries past the palette, the
