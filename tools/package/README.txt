@@ -66,8 +66,13 @@ How to start
 
 @if windows
 1. Unzip the whole package anywhere.
-2. Double-click Su-27 Flanker Reborn.exe. Windows may warn of an unknown
-   publisher: choose "More info", then "Run anyway".
+2. Double-click Su-27 Flanker Reborn.exe. The program is not signed, so the
+   first time Windows may say "Windows protected your PC": choose "More info",
+   then "Run anyway".
+   Where Windows 11's Smart App Control is on, it may block the program with
+   no "Run anyway". It makes no exception for a single program; it can only be
+   turned off for the whole PC (Windows Security, App & browser control),
+   which leaves the PC less protected.
 @end
 @if mac
 1. Unzip the package and move Su-27 Flanker Reborn where you like, for example

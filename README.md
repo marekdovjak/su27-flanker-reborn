@@ -63,7 +63,13 @@ copied from a PC). The game is not part of this project; its files are only read
 
 1. Take the `windows-x64` zip from [the releases](https://github.com/marekdovjak/su27-flanker-reborn/releases) and
    unzip it anywhere. For a PC with an ARM processor (Snapdragon) there is the `windows-arm64` zip, not tried on one yet.
-2. Start `Su-27 Flanker Reborn.exe`. Windows may warn of an unknown publisher: "More info", then "Run anyway".
+2. Start `Su-27 Flanker Reborn.exe`. The program is not signed, so the first time Windows may say "Windows protected
+   your PC": press "More info", then "Run anyway".
+   - To not see that at all: before you unzip it, click the zip with the right button, choose Properties, tick "Unblock"
+     and press OK.
+   - Where Windows 11's Smart App Control is on, it may block the program with no "Run anyway". It makes no exception
+     for a single program; it can only be turned off for the whole PC (Windows Security, App & browser control), which
+     leaves the PC less protected.
 
 **A Mac** (macOS 11 or later, Apple silicon or Intel):
 

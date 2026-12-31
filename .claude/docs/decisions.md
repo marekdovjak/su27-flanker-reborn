@@ -167,6 +167,7 @@ None.
 | 2026-12-30 | **The soft smoke and the shadows into `main`, and 0.5.3 with them** (Marek, who flew them: "vyzera to fajn"), once the camera's stutter he met after a crash was put right: the release on GitHub, only the last number of the version raised. |
 | 2026-12-31 | **The program's file on Windows has the program's name, not `reborn.exe`, and a package for Windows on ARM is prepared** (Marek): he offered "Su-27 Reborn.exe" or a proposal; it is `Su-27 Flanker Reborn.exe`, as on the Mac (`build.md` "The program's names"). The ARM64 compiler installed on his word. |
 | 2026-12-31 | **Windows on ARM goes into the releases without a try** (Marek): "nebudeme ho testovat, proste ho pribalime k release". From the next release on; the readmes say that it was not tried. No release yet. |
+| 2026-12-31 | **Windows' releases stay unsigned for now, with better instructions** (Marek): with some forty downloads a certificate (Certum's for open source, 49 EUR) would bring only a name into the same window. When the project is better known: SignPath Foundation, free (`build.md` "Not signed"). |
 
 ## Waiting for Marek
 

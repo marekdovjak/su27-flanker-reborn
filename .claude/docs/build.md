@@ -464,6 +464,22 @@ the tools and the command lines of the docs use those), and the packaging script
 The short name stands where the system has room for a few letters only: under an icon and in the Mac's menu bar
 (`CFBundleName`, for which Apple asks for less than 16 characters).
 
+### Not signed
+
+The programs for Windows carry no signature. What a player meets for it, and what the readmes tell them:
+
+- **SmartScreen** ("Windows protected your PC", "More info", "Run anyway") asks about a program that carries the mark of a
+  download and that it does not know. It knows an unsigned program by its file alone, so each version begins from nothing. The
+  mark is the file's stream `Zone.Identifier`: Explorer gives it to what it unzips from a marked zip, and the zip's
+  Properties, "Unblock", before the unzipping takes it away (**verified** 2026-12-31 by the mark itself, not by the window).
+- **Smart App Control** (Windows 11, where it is on) blocks a program that is neither signed nor known, marked or not, and has
+  no exception for one.
+
+A signature does not end SmartScreen's question at once, the costly EV one neither: it lets what is known of the publisher
+pass from version to version. The way chosen for later is SignPath Foundation (free for open source, by application; it asks
+for a project with some reputation and an automated build from the repository), as OpenRCT2 has it (`decisions.md`,
+2026-12-31).
+
 ### The release
 
 A release is made from the command line by GitHub's own tool `gh` (`winget install GitHub.cli`), signed in once by
@@ -478,7 +494,8 @@ out without his yes to that very release.
 3. `main` and the tag `v<version>` pushed; `gh release create v<version> --verify-tag --title "Su-27 Flanker Reborn
    <version>" --notes-file <file>` with the three zips. The notes: what is new for a player, what is needed, how it is
    opened the first time, what is not there yet, only about the platforms the release has a package for, each with the
-   processors its package is for (the Mac's: Apple silicon and Intel), and that Windows on ARM's was not tried yet.
+   processors its package is for (the Mac's: Apple silicon and Intel), and that Windows on ARM's was not tried yet. For
+   Windows also "Unblock" and "More info", "Run anyway" ("Not signed").
 4. The zips downloaded again from GitHub and their SHA-256 compared with the ones built here.
 
 ### The key of Android's package
