@@ -5,12 +5,14 @@
 #   tools/linux/check-app.sh [CTEST'S ARGUMENTS ...]     without any: the tests with the label "window"
 # The build folder is ~/reborn-build/linux-app (REBORN_LINUX_APP_WORK). REBORN_GAME_DIR: the game folder, copied there
 # once onto a disk that tells capitals from small letters; REBORN_TRACES_DIR: the reference traces (without them the
-# tests that need them are skipped). REBORN_JOBS: how many threads at once (6), a test with a window takes three.
+# tests that need them are skipped). REBORN_JOBS: how many compilers at once (6). REBORN_TEST_JOBS: ctest's -j (as many);
+# a test with a window counts as three of them, so 6 are two such tests at once, 9 three.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 . tools/linux/common.sh
 work="${REBORN_LINUX_APP_WORK:-$HOME/reborn-build/linux-app}"
 jobs="${REBORN_JOBS:-6}"
+test_jobs="${REBORN_TEST_JOBS:-$jobs}"
 game="${REBORN_GAME_DIR:-}" traces="${REBORN_TRACES_DIR:-}" mounts=()
 mkdir -p "$work/build"
 give_archives "$work/build"
@@ -34,7 +36,7 @@ in_container "$work" -- cmake --build build -j "$jobs"
 # The processor draws, two threads for each program: many can run at once.
 drawn=(-e LIBGL_ALWAYS_SOFTWARE=1 -e LP_NUM_THREADS=2 -e XDG_RUNTIME_DIR=/tmp --shm-size=1g "${mounts[@]}")
 in_container "$work" "${drawn[@]}" -e SDL_VIDEO_DRIVER=x11 -- \
-    xvfb-run -a -s "-screen 0 2560x1440x24" ctest --test-dir build --output-on-failure -j "$jobs" "$@"
+    xvfb-run -a -s "-screen 0 2560x1440x24" ctest --test-dir build --output-on-failure -j "$test_jobs" "$@"
 
 # Wayland, by a compositor without a screen: the window shown there, in it and over the whole screen.
 [ -n "$game" ] || exit 0

@@ -152,7 +152,7 @@ part_linux() { # gcc|clang
 part_linux_gcc() { part_linux gcc; }
 part_linux_clang() { part_linux clang; }
 # The whole program with GCC in a container, its tests with a window and a flight on Wayland (build.md "Building for Linux").
-part_linux_app() { in_wsl "$flights_env REBORN_JOBS=${REBORN_JOBS:-6} bash tools/linux/check-app.sh"; }
+part_linux_app() { in_wsl "$flights_env REBORN_JOBS=${REBORN_JOBS:-6} REBORN_TEST_JOBS=${REBORN_TEST_JOBS:-${REBORN_JOBS:-6}} bash tools/linux/check-app.sh"; }
 emulate() { # TAG: the unit tests (build/symbian/reborn_unit_TAG.sisx) in EKA2L1 with its window (off screen it runs
     # nothing), then the flights of the headless program, when the game and the references are here
     rm -f "build/unit/emu/$1/reborn-unit-$1.txt"

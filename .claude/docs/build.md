@@ -222,7 +222,8 @@ purpose: a program needs at least the C library it was built against.
   tests' environment, by which `SmoothPictures.cmake`, `ModernEs2.cmake` and `WindowFlight.cmake` take bounds for its
   rounding and its speed. Three are off (`app-window-graphics-keys`, `-touch`, `-sea`, "Disabled" in the summary): they fly
   with the strong sea or relief, which takes the processor seconds a picture. All of them: about 9 minutes with
-  `REBORN_JOBS=12` (**measured** 2026-12-31).
+  `REBORN_JOBS=12` (**measured** 2026-12-31). `REBORN_TEST_JOBS` gives the tests a `-j` other than the compilers': 9 runs
+  three with a window at once.
 - **On the graphics card, in WSL itself**: the program `check-app.sh` built runs there too, and so do its tests:
   `DISPLAY=:0 GALLIUM_DRIVER=d3d12 SDL_VIDEO_DRIVER=x11 ctest --test-dir ~/reborn-build/linux-app/build -R <name>` (Mesa over
   Direct3D 12). The three above passed there (2026-12-31), as fast with the strong sea as with the soft one.
@@ -433,7 +434,7 @@ VM's `C:\reborn-build`, the Mac's `~/reborn-check`) are configured anew for it.
 | `windows-msvc-x86` | the x86 preset's Release build and its `ctest` (`-j 4`, the unit tests in parts): with the game folder configured, the comparison with the original's routines (a new build folder configured as `windows-msvc`'s) |
 | `windows-vs` | the Visual Studio solution: `tools/vs/generate.py` run again must leave `vs/` as committed (else it fails: commit the regenerated files), then the solution built (x64 Debug, one project at a time with 4 compilers: `/MP` alone starts one per thread of the processor, and 4 nodes of them took the memory of everything else) by the newest Visual Studio's MSBuild (`vswhere`); its toolset can warn where CMake's preset build does not |
 | `linux-gcc`, `linux-clang` | `tools/check-linux.sh` in WSL: Release, warnings as errors, no app (`REBORN_BUILD_APP=OFF`), `ctest` with `reborn-headless`'s flights and pictures; the game folder and the reference traces passed as `REBORN_GAME_DIR` and `REBORN_TRACES_DIR`; then its `joystick-flight` trace (by `trace-diff`) and its pictures against Windows x64 Release's |
-| `linux-app` | `tools/linux/check-app.sh` in WSL ("Building for Linux"): the whole program with GCC in a container, warnings as errors, its tests with a window drawn by the processor, a flight on Wayland; `REBORN_JOBS` threads (6) |
+| `linux-app` | `tools/linux/check-app.sh` in WSL ("Building for Linux"): the whole program with GCC in a container, warnings as errors, its tests with a window drawn by the processor, a flight on Wayland; `REBORN_JOBS` compilers (6), `REBORN_TEST_JOBS` for the tests |
 | `symbian-b-emulator` | `tools/symbian/check-gcc14-lists.sh` (A's source lists against CMake's), `tests/symbian/build-clang.sh`, then the unit tests in EKA2L1 (its window shows for a moment), then `run-flights.sh emulator clang` |
 | `symbian-a-emulator` | `tools/symbian/check-gcc14-lists.sh`, then `tests/symbian/build-gcc14.cmd` natively when the Symbian tools are in `C:\Symbian` (always, no `--vm` needed), else with `--vm` in the VM (its runner open); then the same in EKA2L1 with `gcc14` |
 | `phone-<name>` | with `--phone HOST:PORT NAME` (repeatable): `tests/symbian/run-on-phone.sh`, then `run-flights.sh phone` with both builds; after large steps only |
