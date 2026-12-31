@@ -39,7 +39,7 @@ reading under which the code does something sensible.
 | 9 | `ground-point` | the radar's lock on the ground holds a point its beam never met: the last one it did | without ground in the beam the cursor stays |
 | 10 | `spent-stations` | an emptied station's bits are turned over: one already clear is chosen again; an empty neighbour costs a round | the bits cleared, empty neighbours left out |
 | 11 | `aim-marks` | the gun's and the rockets' mark on the ground has its height in the side's field; a cleared aim keeps the mark's height | each in its own field, both cleared |
-| 12 | `rounding` | products lose bits before their shift (the altitude hold, the runway's drift of the player and of an AI, the roll of a departure), a sideways force of -1 counts as 0, the lift's slope wraps at its top | whole |
+| 12 | `rounding` | products lose bits before their shift (the altitude hold, the runway's drift of the player and of an AI, the roll of a departure), a sideways force of -1 counts as 0, the lift's slope is held at `0x8000` at its top | whole, the slope held at `0x7FFF` |
 | 13 | `takeoff-load` | the stick's load on the ground loses ten of its bits: it moves in steps | whole |
 | 14 | `warning-lamp` | a radar's search keeps the lamp of a lock lit that is over | the lamp goes out with the lock |
 | 15 | `wingman-hit` | a hit on a wingman in formation damages the systems of the player who leads it | the wingman says on the radio that it is hit |

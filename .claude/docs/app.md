@@ -365,8 +365,9 @@ decided by `planStart` (`StartPlan`), without files or dialogs.
    what is needed, "Choose another folder" or "Quit". A folder chosen that passes is kept in `reborn.ini`: its line
    `game = <folder>` written in place of the one in force, else of the default's comment `# game =`, else at the end;
    every other line stays byte for byte (`data::setGameFolderLine`). One given by `--game` is not kept.
-3. **The flights**: the menu (`menu.md`), to which every flight returns; a flight named by `--play`, `--mission` or
-   `--join` in a person's start is flown before it. A flight that ended with an error says its reason in the menu.
+3. **The flights**: the menu (`menu.md`), to which every flight returns. A flight named by `--play`, `--mission` or
+   `--join` is on a desktop the run's only one: the program ends after it, without the menu (`planStart`); on the iPad,
+   the iPhone and Android it is flown before the menu. A flight that ended with an error says its reason in the menu.
    **A network game** is a flight by its options alone: `Options::hosts` with `mission` (the file), or `Options::join`
    ("address" or "address:port") without one; `callsign` and `netAddress` as from the command line. The flight opens
    `NetGame`, waits for the host (up to 30 s; in the menu's window the person can give up, which is no error) and returns `kExitFailed` with the reason logged last. The own address
@@ -752,7 +753,7 @@ they are.
 | `sound-volume` | 0 to 100 | 100 | the sound's volume in %, the output's gain (the samples made stay as they are) |
 | `sound-latency` | 10 to 500 | 40 | the modern sound's samples made ahead of the device, in ms, more after a gap (`audio.md`; the original's: a buffer of 372 ms, fixed) |
 | `sound-interpolation` | `nearest`, `linear`, `cubic` | `cubic` | how the modern sound reads between a sound's samples |
-| `outside-mouse`, `outside-mouse-classic` | `on`, `off` | `on`, `off` | the outside view (F2) turned by a drag of the mouse or a finger and brought nearer or farther by the wheel or a pinch, beside the numpad's steps, in the modern picture and in classic flat (the original's style: off unless the player chooses; `decisions.md` 2026-12-21); the middle button the numpad's view again (`scene.md` "The outside view by the mouse and touch") |
+| `outside-mouse`, `outside-mouse-classic` | `on`, `off` | `on`, `off` | the outside view (F2) turned by a drag of the mouse or a finger and brought nearer or farther by the wheel or a pinch, beside the numpad's steps, in the modern picture and in the classic ones, flat and smooth (the original's style: off unless the player chooses; `decisions.md` 2026-12-21); the middle button the numpad's view again (`scene.md` "The outside view by the mouse and touch") |
 | `outside-turn` | 10 to 1440 | 180 | degrees a drag across the window's height turns |
 | `outside-invert` | `none`, `across`, `up`, `both` | `none` | a drag's ways turned round (by default to the right the camera goes left round its object, down it goes up: the object as if held) |
 | `outside-wheel` | 1 to 100 | 15 | a notch of the wheel: the distance so many percent nearer (away from the player) or farther |

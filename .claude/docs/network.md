@@ -154,7 +154,7 @@ the longest item has no room), and at the end of what it does.
 | `0x04` | the mission's head (`0x27`), the title (a string) | the joiner keeps its own side |
 | `0x05` | the weather's record (52 bytes) | |
 | `0x06`, `0x07` | a flight group's parts | sent by nothing; the original's reader writes through no object |
-| `0x08` | - | asks the host for its clock |
+| `0x08` | - | asks the host for its clock (**read**; no sender of it found in the original); this program neither sends nor answers it |
 | `0x09` | ms (32 bits) | the clock: taken by a joiner that does not fly yet |
 | `0x0A` | 2 bytes | read by nothing |
 | `0x0D` | - | fly: the joiner sends all of its objects whole |

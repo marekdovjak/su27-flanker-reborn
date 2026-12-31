@@ -299,9 +299,9 @@ Outside+ (F5) and Chase+ (F7): objects as F2's, and the weapons of the one watch
 the frames recorded in them (`PINPOINT` step 1,040 in F5; `GATTACK1` step 1,040 in F5, eight frames from 1,200 to
 2,080 in F7): the camera's pose and every pixel; what happens where no frame lies is **read**.
 
-- The steps tell the views each body an aircraft's station lets go (`ViewKeys::weaponReleased`: a shell, a rocket, a
-  bomb, a missile; not a decoy, not a store jettisoned). The view keeps the last one released by the aircraft it watches
-  (`weaponsOf`) and takes it at its next picture when it is still alive: the same distance in world units, now in the
+- The steps tell the views each dropped and each guided object an aircraft's station lets go
+  (`ViewKeys::weaponReleased`; not the barrel's, not an unguided one with a motor, not a decoy, not a store
+  jettisoned). The view keeps the last one released by the aircraft it watches (`weaponsOf`) and takes it at its next picture when it is still alive: the same distance in world units, now in the
   weapon's own radius; the view's distance before is kept.
 - While a weapon is watched alive the ones released after it by the same aircraft are taken too. While its end is
   looked at none is (F5: the view's drawing follows a release only of a live object, **read**); the view then goes
@@ -454,8 +454,10 @@ alive, else the airfield's or the ground's point; none of them: let go), its dir
 After M5 (Marek, 2026-12-21, `decisions.md`): in the outside view (F2; and in the views with its camera, F4, F5 and F8)
 a drag of the mouse or of one finger turns the
 camera round its object, the wheel or two fingers' pinch bring it nearer or farther, beside the numpad's steps, which
-work as before. Picture-only: the simulation reads none of it (it reads only the cockpit's look angles, `sim.md` "What
-the simulation reads from the picture"); the independence tests' `mouse` ways prove it (`verification.md`).
+work as before. Picture-only: no step goes by it (the steps read only the cockpit's look angles, `sim.md` "What
+the simulation reads from the picture"). One thing of it reaches the world: the AI aircraft the turned camera draws have
+their switches' parts moved on, which can drop a wingman's bits of the wheel brakes and the refuelling (the table there),
+and no step of an AI goes by those; the independence tests' `mouse` ways prove it (`verification.md`).
 
 The player on Symbian takes its fingers by the same code (`player.md` "Flying").
 

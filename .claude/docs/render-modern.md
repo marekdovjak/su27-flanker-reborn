@@ -1079,8 +1079,8 @@ in tiles puts the unfinished frame away and takes it back at every such change, 
 pixels are the same but for a few in the radar screen's camera picture, at the edges of what it shows (a target of its own rounds them
 another way). So:
 
-- **The radar screen's camera picture** is kept (`keepScreen`) and drawn again when the simulation's step, the screen's camera
-  or the palette is another; `setScreenSteps` keeps it for more steps. Only in a picture without samples: in one with
+- **The radar screen's camera picture** is kept (`keepScreen`) and drawn again when the simulation's step, the place of the screen's
+  camera (its direction is not compared) or the palette is another; `setScreenSteps` keeps it for more steps. Only in a picture without samples: in one with
   several a pixel (the window's antialiasing) it is drawn at every picture, straight into its box where the list has it.
 - **One blending for all the pictures** (`ObjectPainter::setCovering`): the objects are blended in the view as in the radar
   screen's picture, whose alpha is read. Some drivers compile a shader anew for each blending (`player.md` "What the 808's

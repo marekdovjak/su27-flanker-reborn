@@ -353,6 +353,8 @@ aircraft").
   a missile or is within 4 km of it, above `FM10` first at one no member has as its target (in `FM10` files under an AI
   leader at the leader's own target), else back (`0x9`).
   The original asks (`FM10`) and changes the leader's stations in place of the wingman's (its slip, `corrections.md`).
+  The correction puts right the changing alone: in an `FM10` file the leader's are still asked, which no corrected flight
+  meets (a mission flown is read as `FM15`, a track with corrections is one).
 - **An attack order in a formation** (its flight flag `0x10`): the formation broken off for `0x60` steps, then its target
   fought (mode 3, phase 2) or attacked (mode 7, phase 3); without one the route.
 - **The player's part**: every 128 steps it tells each enemy aircraft within 5 km that it is seen (`0x12`; one of the

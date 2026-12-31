@@ -326,7 +326,8 @@ words").
 
 Nothing else of the picture is read by the steps: the drawing has its own random generator, the blink clocks, the
 cockpit's needles and the sound are the picture's own, as is the outside view's camera with the mouse's look over it
-(`scene.md` "The outside view by the mouse and touch"). The keyboard's and the joystick's controls are read in each
+(`scene.md` "The outside view by the mouse and touch"), but for the AI aircraft that camera draws, whose switches' parts
+move on (the table above). The keyboard's and the joystick's controls are read in each
 step ("The pilot's controls").
 
 ## The time of day
@@ -466,7 +467,7 @@ the events:
    cleared, nothing else. Letting go of Ctrl, Alt or the extra pair with no modifier left drops the trim keys held. The
    right Shift let go swallows the next key let go.
 2. **With Ctrl or Alt**: Q ends the flight (7, the modifiers cleared); T and C clear the trims (C also centres the
-   joystick: the platform's input); M shows or hides the radio's messages (cockpit `0x800`); the trim keys `;` `.`
+   joystick: `PlayerInput::centreJoystick`); M shows or hides the radio's messages (cockpit `0x800`); the trim keys `;` `.`
    `,` `/` Z X held and let go; F (flaps up) and B (air brake in) only while that switch is on; E ejects; V the
    aircraft's command; W, while the player may command, the stores reloaded on the ground at rest after a jettison or
    jettisoned in the air (`weapons.md` "Stations and their release"); I, while the player may command, the radar's cursor
