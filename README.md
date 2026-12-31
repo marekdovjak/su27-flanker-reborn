@@ -22,7 +22,7 @@ pictures compared.
 
 ![The aircraft from outside, over the land](docs/pictures/over-the-land.png)
 
-**Status: version 0.5.4, for Windows 11 and macOS.** Choose one of the original's missions in the menu, or make your own
+**Status: version 0.6.0, for Windows 11 and macOS.** Choose one of the original's missions in the menu, or make your own
 on the map, and fly it, alone or with others on your home network, or watch one of the recorded flights: the player's
 aircraft with its cockpit, avionics and weapons, the computer's aircraft, the ground units and ships, the sound, a
 joystick or a gamepad.
@@ -36,7 +36,8 @@ joystick or a gamepad.
 - Smooth edges, and near things always hide far ones (antialiasing, a depth buffer).
 - The ground, the towns and the aircraft drawn in detail much farther away, under a sky without visible bands.
 - Light on the hills, and a sea with the sky and the sun in it; each as strong as you like, or off.
-- Soft smoke and explosions, and shadows that follow the shape of the ground; each soft, strong or off.
+- Soft smoke, explosions, engine flames and clouds, and shadows that follow the shape of the ground; each soft, strong
+  or off.
 - At night small round lamps seen from far, and stars.
 - The HUD, the cockpit's needles and the texts sharp at any size, the mirrors at the window's resolution.
 - The outside view turned and zoomed smoothly by the keys, and by the mouse too; the original's moves in steps.

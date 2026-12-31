@@ -5,7 +5,7 @@ simulator, its menu and its mission editor. Windows 11 and macOS first, then Lin
 Android, later Symbian Anna/Belle. The simulation faithful to the original step by step; the picture modern, with the
 original's look at F12. The player's own game data are required and never in the repository.
 
-**Status (2026-12-31): version 0.5.4, for Windows 11 and macOS.** Built, one line each in
+**Status (2026-12-31): version 0.6.0, for Windows 11 and macOS.** Built, one line each in
 `.claude/plans/roadmap-plan.md` "Done":
 
 - the whole simulation (M0 to M4, M6a to M6g): every track of the game played and every mission flown headless, the
@@ -17,7 +17,7 @@ original's look at F12. The player's own game data are required and never in the
 
 In work and next: the modern picture's extras. Built, with a try by hand left: sharing missions and recordings (by the
 system's own window, over the home network, a file received from the system), Android (it flies on Marek's tablet),
-Linux (tried in a container and WSL, a package from the next release on);
+Linux (tried in a container and WSL, a package ready, in no release yet);
 Symbian has a player of tracks and missions and is of low priority. Decided in M0: Symbian builds with symbian-platform
 (B), GCC 14.2 (A) as the second build, C++20.
 

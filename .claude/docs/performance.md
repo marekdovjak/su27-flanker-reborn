@@ -735,3 +735,18 @@ millisecond of the processor for the shadows. `off` is the program before it, in
 ground take 0.005 ms to find, 0.16 ms where the map's blocks are read for it first. A hidden window's times compare the
 settings, they are not a fullscreen flight's. **Not measured**: a tablet, a phone, the Mac; the sea costs the Android
 tablet about ten times what it costs the notebook (above), and the smoke over the whole picture may too.
+
+## The clouds and the flames
+
+2026-12-31 (`render-modern.md`), the same PC and settings but for the world's own target (none here): the outside view of two
+tracks from their beginning, 6,300 and 11,600 pictures, `smoke` alone changed, two runs of each in turns. The median and the
+99th percentile, ms (the medians of the two runs within 0.06):
+
+| | GPU `off` | `soft` | `strong` | CPU `off` | `soft` | `strong` |
+|---|---|---|---|---|---|---|
+| `SWEEP96` | 1.15 / 1.55 | 0.36 / 0.54 | 0.36 / 0.53 | 1.08 / 1.30 | 0.63 / 0.85 | 0.62 / 0.83 |
+| `INTERCEP` | 1.18 / 1.85 | 0.34 / 0.92 | 0.34 / 0.90 | 1.15 / 1.46 | 0.69 / 1.11 | 0.68 / 1.01 |
+
+So under a layer of clouds the soft ones are the cheaper: with `off` each cloud is a model of the original (some 3,470 models a
+picture in place of 720 to 950), to four times the original's distance. On this PC neither is felt. **Not measured**: a tablet,
+a phone and the Mac, where `off` under clouds may be the slow one.
