@@ -410,9 +410,18 @@ struct Results
     Stat pairNowM, pairDrawnM;   // its place relative to the subject (formation), metres
     uint32_t frames = 0;
     uint32_t refreshes = 0;
+    // With --hitch, over the second after it: how far the picture's moment ran from the wall clock's even pace (the
+    // most ahead and the most behind, ms), and the refreshes at which it stood (moved less than a quarter of one).
+    double hitchAheadMs = 0.0;
+    double hitchBehindMs = 0.0;
+    uint32_t hitchStanding = 0;
 };
 
 bool debugJumps = false; // --debug: each correction of the subject over a metre printed
+// --hitch <ms>@<s>: the loop stands for so long from that second on (no frame, no picture), as when the system holds
+// the program up.
+uint64_t hitchAtUs = 0;
+uint64_t hitchUs = 0;
 
 void runConfig(const Flight& flight, const std::vector<std::vector<ObjectState>>& world, const Config& config,
                const std::array<data::FrameLevel, data::kFrameLevels>& levels, uint32_t fastTimeStep,
@@ -446,6 +455,9 @@ void runConfig(const Flight& flight, const std::vector<std::vector<ObjectState>>
     snapshot->camera.subject.turnsWithIt = true;
 
     uint64_t latestDueUs = 0;
+    double hitchMomentUs = 0.0;
+    double hitchWallUs = 0.0;
+    double lastMomentUs = 0.0;
     bool first = true;
     uint32_t frames = 0;
     std::vector<uint64_t> frameAtUs;                                  // each frame's refresh time
@@ -467,6 +479,10 @@ void runConfig(const Flight& flight, const std::vector<std::vector<ObjectState>>
         if (refreshUs > endUs || stepsRun >= lastStep)
         {
             break;
+        }
+        if (hitchUs != 0 && refreshUs > hitchAtUs && refreshUs < hitchAtUs + hitchUs)
+        {
+            continue;
         }
         const uint32_t now = static_cast<uint32_t>(refreshUs / 1000);
         bool due = first || static_cast<int32_t>(now - clock.nextDueMs) >= 0;
@@ -492,10 +508,12 @@ void runConfig(const Flight& flight, const std::vector<std::vector<ObjectState>>
             }
             else
             {
+                // (As the window's flight keeps it: WindowFlight.cpp.)
                 const int32_t lateMs = static_cast<int32_t>(now - clock.nextDueMs);
+                const int32_t catchUpMs = clock.advanceLatenessMs() < lateMs ? clock.advanceLatenessMs() : lateMs;
                 latestDueUs = (clock.nextDueMs == 0 || lateMs < 0 || lateMs > 1000)
                                   ? refreshUs
-                                  : static_cast<uint64_t>(now - static_cast<uint32_t>(lateMs)) * 1000;
+                                  : static_cast<uint64_t>(now - static_cast<uint32_t>(lateMs - catchUpMs)) * 1000;
                 if (first)
                 {
                     latestDueUs = refreshUs;
@@ -544,6 +562,24 @@ void runConfig(const Flight& flight, const std::vector<std::vector<ObjectState>>
         }
         motion->refresh(*snapshot, static_cast<int64_t>(refreshUs - latestDueUs));
         const render::modern::SmoothReport& report = motion->report();
+        if (hitchUs != 0)
+        {
+            // The picture's moment against the wall clock, from the last refresh before the hitch on.
+            if (refreshUs <= hitchAtUs)
+            {
+                hitchMomentUs = report.momentUs;
+                hitchWallUs = static_cast<double>(refreshUs);
+            }
+            else if (refreshUs < hitchAtUs + hitchUs + 1000000)
+            {
+                const double off =
+                    ((report.momentUs - hitchMomentUs) - (static_cast<double>(refreshUs) - hitchWallUs)) / 1000.0;
+                results.hitchAheadMs = off > results.hitchAheadMs ? off : results.hitchAheadMs;
+                results.hitchBehindMs = off < results.hitchBehindMs ? off : results.hitchBehindMs;
+                results.hitchStanding += report.momentUs - lastMomentUs < 0.25e6 / config.hz ? 1 : 0;
+            }
+            lastMomentUs = report.momentUs;
+        }
 
         // The state the poses depend on: the newest (off, prediction) or the later step of interpolation's pair.
         uint32_t dependsOn = snapshot->stepClock;
@@ -709,6 +745,7 @@ void usage()
         "Usage: smooth-measure --game <folder> --trace <file> --subject <id> [--from <s>] [--to <s>]\n"
         "                      [--hz 60,144,240] [--world 16,128,256] [--pacing original,aligned,each-step]\n"
         "                      [--ways off,interpolate,predict] [--ease step|<refreshes>|<ms>ms,...] [--size <w>x<h>]\n"
+        "                      [--hitch <ms>@<s>]\n"
         "\n"
         "The modern picture's smooth motion measured on a recorded flight's steps (performance.md):\n"
         "a line per configuration: the delay behind the picture's moment, prediction's corrections (m, degrees,\n"
@@ -756,6 +793,13 @@ int main(int argc, char** argv)
             game = next();
         else if (a == "--trace")
             tracePath = next();
+        else if (a == "--hitch")
+        {
+            const std::string value = next();
+            const size_t at = value.find('@');
+            hitchUs = static_cast<uint64_t>(std::stod(value.substr(0, at)) * 1000.0);
+            hitchAtUs = at == std::string::npos ? 0 : static_cast<uint64_t>(std::stod(value.substr(at + 1)) * 1e6);
+        }
         else if (a == "--subject")
             subject = static_cast<uint16_t>(std::stoi(next()));
         else if (a == "--from")
@@ -871,6 +915,12 @@ int main(int argc, char** argv)
                                     r.turnDeg.mean(), r.horizonErrPx.rms(), r.horizonPx.mean(), r.latencyBestMs.mean(),
                                     r.latencyMeanMs.mean(), r.pairNowPx.mean(), r.pairNowPx.quantile(0.95),
                                     r.pairDrawnPx.mean(), r.pairNowM.mean(), r.pairDrawnM.mean());
+                        if (hitchUs != 0)
+                        {
+                            std::printf("      after the hitch of %.0f ms: the picture's moment %.1f ms ahead at most, "
+                                        "%.1f ms behind at most, standing at %u refreshes\n",
+                                        hitchUs / 1000.0, r.hitchAheadMs, -r.hitchBehindMs, r.hitchStanding);
+                        }
                         std::fflush(stdout);
                     }
                 }

@@ -135,6 +135,15 @@ int64_t FrameClock::pace(uint32_t nowMs)
     return advanceMs;
 }
 
+int32_t FrameClock::advanceLatenessMs() const
+{
+    if (fastTime || speed == 0 || lateness <= 0)
+    {
+        return 0;
+    }
+    return (lateness >= kMaxLateness ? kMaxLateness : lateness) / static_cast<int32_t>(speed);
+}
+
 void FrameClock::alignNextToStep()
 {
     alignMs = 0;

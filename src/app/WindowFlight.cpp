@@ -1936,11 +1936,14 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
                 }
                 joystickMoved = false;
             }
-            // The frame was due at the pacing's moment (none yet at the first, or later than a second: now).
+            // The frame was due at the pacing's moment (none yet at the first, or later than a second: now); its time
+            // stands for that moment and the lateness the pacing adds to its advance (after a picture that came late:
+            // without it the pictures' moment ran ahead for a frame and then stood as long as the hitch had been).
             const int32_t lateMs = static_cast<int32_t>(now - clock.nextDueMs);
+            const int32_t catchUpMs = clock.advanceLatenessMs() < lateMs ? clock.advanceLatenessMs() : lateMs;
             latestDueUs = clock.nextDueMs == 0 || lateMs < 0 || lateMs > 1000
                               ? refreshUs
-                              : (refreshUs / 1000 - static_cast<uint64_t>(lateMs)) * 1000;
+                              : (refreshUs / 1000 - static_cast<uint64_t>(lateMs - catchUpMs)) * 1000;
             const uint64_t frameStart = platform::microseconds();
             const bool flying = run.windowFrame(now);
             frameUs = static_cast<int64_t>(platform::microseconds() - frameStart);

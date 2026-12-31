@@ -53,6 +53,11 @@ public:
     // gives the ms to wait until it is due: 0 when late (a level slower, the lateness kept for the next advance); with
     // more than `spare` ms left more than `times` pictures in a row, a level faster.
     int64_t pace(uint32_t nowMs);
+    // The frame about to be paced, due at nextDueMs: the wall clock's ms past that moment its time will stand for.
+    // The pacing adds the lateness of the picture before to the frame's advance, so its time is that much later than
+    // its due moment (in the wall clock's ms: less by the speed when the time runs faster). Whoever keeps "the frame's
+    // moment" for the pictures between the frames (the smooth motion) adds this to the due moment.
+    int32_t advanceLatenessMs() const;
     uint32_t present(uint32_t nowMs);
     // The window's pacing by the steps (app.md "A flight in the window"; never headless, never the steps'): after
     // `present`, the next picture's due moment moved so that its time is the first ms of the step nearest to where

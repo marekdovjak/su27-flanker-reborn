@@ -539,7 +539,8 @@ frames (paced as the original, at most 32 a second) from the display's refreshes
    moved onto the nearest step's moment (`FrameClock::alignNextToStep`, `sim.md` "The time loop": as many frames as
    the original's pacing, each step's state known at its moment, so the smooth motion's delay is a step and not a
    step and the frames' spacing; only at the normal speed). The moment the frame was due (the pacing's due time before
-   it ran; the refresh's own at the first frame, or when it was more than a second late) is kept: the flight's time of
+   it ran, and the lateness the pacing adds to its advance after a picture that came late, `FrameClock::advanceLatenessMs`:
+   its time stands that much past its due moment; the refresh's own at the first frame, or when it was more than a second late) is kept: the flight's time of
    the frame and the loop's clock since that moment go on together. The frame's snapshot is handed to the modern
    renderer whatever is shown (`ModernRenderer::takeFrame`: its smooth motion keeps the latest steps); the outside view's look read back from the views as they limited it (its
    pitch and zoom, the raise above the ground). A frame the flight ended in (the quit, a track's end,

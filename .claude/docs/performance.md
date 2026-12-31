@@ -261,7 +261,10 @@ from these numbers (`app.md` "The settings", `menu.md` "The settings").
   vertical angle (831 pixels a radian). The model's delays and corrections agree with the window's own
   (`--frame-times`' `behind_us` and `jump_mm` at 60, 144 and 240 Hz: off 46 / 32 ms, interpolation 94 / 64 ms,
   prediction 0, the corrections' largest 0.09 m / 0.08 m and 0.8 / 0.7 degrees, by the original's pacing / by the
-  steps). Run from the build folder: `tools\smooth-measure\Release\smooth-measure.exe --game <game> --trace
+  steps). **After a hitch** (`--hitch <ms>@<s>`: the loop stands so long; **measured** 2026-12-31, 144 Hz, prediction,
+  both pacings): the picture's moment ran ahead of the wall clock for a frame and then stood until that caught up,
+  for a hitch of 100, 200 and 260 ms 72, 169 and 231 ms ahead and 9, 23 and 32 refreshes standing; with the frame's
+  moment carrying the pacing's lateness 8 to 19 ms and 0 to 2 refreshes. Run from the build folder: `tools\smooth-measure\Release\smooth-measure.exe --game <game> --trace
   <traces>\T_FREEF_TURNS-a.trace --subject 1 [--world 16,128,256] [--pacing original,aligned,each-step]
   [--hz 60,144,240] [--ease step,4,67ms]` (a line per configuration). What the columns are:
   - **delay**: how far the state drawn is behind the picture's moment, the average (ms);

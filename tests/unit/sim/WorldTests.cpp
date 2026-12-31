@@ -367,9 +367,11 @@ TEST_CASE("frame clock: the pictures' pacing, a late picture, the speed, fast ti
     CHECK(clock.present(1150) == 0u); // 8 ms late: a level slower, the lateness kept
     CHECK(clock.level == 6);
     CHECK(clock.lateness == 8);
+    CHECK(clock.advanceLatenessMs() == 8); // the next frame's time stands 8 ms past its due moment
     CHECK(clock.pace(1150) == 79 + 8);
     CHECK(clock.nextDueMs == 1142u + 79 + 8);
     CHECK(clock.lateness == 0);
+    CHECK(clock.advanceLatenessMs() == 0);
     // more than `times` (2) pictures in a row with spare time: a level faster
     clock.present(clock.nextDueMs - 50);
     clock.present(clock.nextDueMs - 50);
@@ -377,10 +379,17 @@ TEST_CASE("frame clock: the pictures' pacing, a late picture, the speed, fast ti
     CHECK(clock.level == 5);
     // a lateness of more than a second counts as one; stopped, none
     clock.lateness = 5000;
+    CHECK(clock.advanceLatenessMs() == 1000);
     CHECK(clock.pace(2000) == 71 + 1000);
     clock.speed = 0;
     clock.lateness = 300;
+    CHECK(clock.advanceLatenessMs() == 0);
     CHECK(clock.pace(2100) == 0);
+    // at four times the speed the lateness is a quarter of it in the wall clock's ms
+    clock.speed = 4;
+    clock.lateness = 200;
+    CHECK(clock.advanceLatenessMs() == 50);
+    clock.lateness = 0;
     // the time set: the next picture due a period after the next pacing
     clock.speed = 1;
     clock.set(16);
