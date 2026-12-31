@@ -5,7 +5,7 @@ simulator, its menu and its mission editor. Windows 11 and macOS first, then Lin
 Android, later Symbian Anna/Belle. The simulation faithful to the original step by step; the picture modern, with the
 original's look at F12. The player's own game data are required and never in the repository.
 
-**Status (2026-12-31): version 0.6.1, for Windows 11, macOS and Linux.** Built, one line each in
+**Status (2026-12-31): version 0.6.2, for Windows 11, macOS and Linux.** Built, one line each in
 `.claude/plans/roadmap-plan.md` "Done":
 
 - the whole simulation (M0 to M4, M6a to M6g): every track of the game played and every mission flown headless, the

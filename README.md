@@ -24,7 +24,7 @@ pictures compared.
 
 ![The aircraft from outside, over the land](docs/pictures/over-the-land.png)
 
-**Status: version 0.6.1, for Windows 11, macOS and Linux.** Choose one of the original's missions in the menu, or make your own
+**Status: version 0.6.2, for Windows 11, macOS and Linux.** Choose one of the original's missions in the menu, or make your own
 on the map, and fly it, alone or with others on your home network, or watch one of the recorded flights: the player's
 aircraft with its cockpit, avionics and weapons, the computer's aircraft, the ground units and ships, the sound, a
 joystick or a gamepad.
