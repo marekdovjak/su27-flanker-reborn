@@ -60,6 +60,7 @@ public:
     {
         return std::span<const float>(out_.data(), count_ * 6);
     }
+
     size_t triangleCount() const
     {
         return count_;
@@ -70,6 +71,7 @@ public:
         float x = 0.0f;
         float y = 0.0f;
     };
+
     struct Edge
     {
         Point a;
@@ -91,6 +93,7 @@ private:
         int32_t dir = 0;
         int32_t length = 0;
     };
+
     struct Crossing
     {
         float top = 0.0f;
@@ -101,14 +104,17 @@ private:
     {
         return static_cast<size_t>(y) * static_cast<size_t>(width_) + static_cast<size_t>(x);
     }
+
     int32_t part(int32_t x, int32_t y) const
     {
         return x >= 0 && y >= 0 && x < width_ && y < height_ ? part_[index(x, y)] : 0;
     }
+
     bool set(int32_t x, int32_t y) const
     {
         return part(x, y) != 0;
     }
+
     bool number(int32_t x, int32_t y, int16_t numbered);
     bool area(int16_t which);
     bool slope(size_t first, size_t count);

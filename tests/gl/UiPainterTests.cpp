@@ -37,22 +37,27 @@ struct Drawing
         while (f.getError() != gl::kNoError)
         {
         }
+
         std::array<char, 1024> log{};
         const bool made = gl::makeTarget(f, target, w, h) && painter->create(f, log.data(), log.size());
+
         INFO(log.data());
         REQUIRE(made);
         begin();
     }
+
     ~Drawing()
     {
         painter->destroy();
         gl::deleteTarget(f, target);
         f.bindFramebuffer(gl::kFramebuffer, f.windowFramebuffer);
     }
+
     void begin()
     {
         canvas.begin(1.0f, 0.0f, 0.0f, static_cast<float>(width), static_cast<float>(height));
     }
+
     std::vector<uint8_t> drawn()
     {
         f.bindFramebuffer(gl::kFramebuffer, target.framebuffer);
@@ -60,24 +65,31 @@ struct Drawing
         f.clearColor(0.0f, 0.0f, 0.0f, 1.0f);
         f.clear(gl::kColorBufferBit);
         painter->draw(canvas.shapes(), width, height);
+
         std::vector<uint8_t> rgba(static_cast<size_t>(width) * static_cast<size_t>(height) * 4);
+
         f.pixelStorei(gl::kPackAlignment, 4);
         f.readPixels(0, 0, width, height, gl::kRgba, gl::kUnsignedByte, rgba.data());
         CHECK(f.getError() == gl::kNoError);
+
         return rgba;
     }
+
     int at(const std::vector<uint8_t>& rgba, int x, int y, int channel) const
     {
         return rgba[(static_cast<size_t>(height - 1 - y) * static_cast<size_t>(width) + static_cast<size_t>(x)) * 4 +
                     static_cast<size_t>(channel)];
     }
+
     double sum(const std::vector<uint8_t>& rgba) const
     {
         double all = 0.0;
+
         for (size_t i = 0; i < rgba.size(); i += 4)
         {
             all += rgba[i] / 255.0;
         }
+
         return all;
     }
 };
@@ -92,9 +104,13 @@ TEST_CASE("ui painter: boxes, round corners, a border, a gradient, a slope, the 
     {
         return;
     }
+
     Drawing a(200, 100);
+
     a.canvas.box({20, 10, 60, 40}, kLight.with(0.5f));
+
     std::vector<uint8_t> rgba = a.drawn();
+
     CHECK(a.at(rgba, 20, 10, 0) == doctest::Approx(128).epsilon(0.01));
     CHECK(a.at(rgba, 79, 49, 0) == doctest::Approx(128).epsilon(0.01));
     CHECK(a.at(rgba, 19, 30, 0) == 0);
@@ -129,7 +145,9 @@ TEST_CASE("ui painter: boxes, round corners, a border, a gradient, a slope, the 
     CHECK(a.at(rgba, 50, 45, 0) == 255);
 
     a.begin();
+
     const Box before = a.canvas.clip({30, 20, 10, 10});
+
     a.canvas.box({0, 0, 200, 100}, kLight);
     a.canvas.unclip(before);
     CHECK(a.sum(a.drawn()) == doctest::Approx(100.0).epsilon(0.001));
@@ -141,15 +159,21 @@ TEST_CASE("ui painter: letters where the pen puts them, cut at the clip, more th
     {
         return;
     }
+
     Drawing a(1280, 720);
+
     a.canvas.text(100, 100, "I", 60.0f, kLight, Weight::Bold);
+
     std::vector<uint8_t> rgba = a.drawn();
     const int middle = 100 + static_cast<int>(glyphAdvance(U'I') * 60.0f / 2.0f);
+
     CHECK(a.at(rgba, middle, 80, 0) == 255);
     CHECK(a.at(rgba, middle, 99, 0) == 255);
     CHECK(a.at(rgba, middle, 106, 0) == 0);
     CHECK(a.at(rgba, middle, 50, 0) == 0);
+
     const double whole = a.sum(rgba);
+
     // The same share of the pixels wherever between them it stands.
     for (const float x : {100.25f, 100.5f, 100.75f})
     {
@@ -157,22 +181,30 @@ TEST_CASE("ui painter: letters where the pen puts them, cut at the clip, more th
         a.canvas.text(x, 100, "I", 60.0f, kLight, Weight::Bold);
         CHECK(a.sum(a.drawn()) == doctest::Approx(whole).epsilon(0.01));
     }
+
     a.begin();
+
     const Box before = a.canvas.clip({0, 80, 1280, 100});
+
     a.canvas.text(100, 100, "I", 60.0f, kLight, Weight::Bold);
     a.canvas.unclip(before);
+
     const double cut = a.sum(a.drawn());
+
     CHECK(cut < whole * 0.7);
     CHECK(cut > whole * 0.3);
 
     // Letters of many sizes, more than the picture has room for: each is drawn all the same.
     a.begin();
+
     for (int i = 0; i < 24; ++i)
     {
         a.canvas.text(0, 60.0f + 28.0f * static_cast<float>(i), "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
                       50.0f + static_cast<float>(i), kLight.with(0.5f));
     }
+
     const std::vector<uint8_t> once = a.drawn();
+
     CHECK(a.sum(once) > 10000.0);
     CHECK(a.drawn() == once);
 }
@@ -183,9 +215,12 @@ TEST_CASE("ui painter: every element on one page")
     {
         return;
     }
+
     Drawing a(1280, 720);
     const auto ui = std::make_unique<Ui>(a.canvas);
+
     ui->setArea({1280, 720, 1.0f, 0, 0, 0, 0}, {0, 0, 1000, 680}, {0, 0, 1280, 720});
+
     std::array<char, 64> typed{'D', 'a', 'w', 'n'};
     size_t length = 4;
     size_t chosen = 1;
@@ -195,13 +230,16 @@ TEST_CASE("ui painter: every element on one page")
     bool on = true;
     float value = 0.6f;
     static constexpr std::array<std::string_view, 3> kTexts{"MODERN", "CLASSIC", "CLASSIC SMOOTH"};
+
     ui->focus("search");
     ui->begin({}, 0);
     a.canvas.gradient({0, 0, 1280, 720}, colour(0x2F5F8F), colour(0xB9D0DA));
     a.canvas.slope(0, 460, 640, 430, 720, colour(0x55706B));
     a.canvas.slope(640, 430, 1280, 470, 720, colour(0x55706B));
     ui->label(70, 88, "SU-27 FLANKER", 40, Weight::Bold);
+
     ButtonLook look;
+
     look.kind = ButtonKind::Go;
     look.align = Align::Left;
     look.size = 26;
@@ -222,10 +260,12 @@ TEST_CASE("ui painter: every element on one page")
     ui->field("search", {860, 100, 396, 48}, typed, length, "Search");
     ui->panel({520, 290, 300, 400});
     ui->beginList("list", {526, 296, 288, 388}, 62, 40, row, first, last);
+
     for (size_t i = first; i < last; ++i)
     {
         ui->label(ui->row(i).x + 16, ui->row(i).y + 38, "Mission \u010Cerven\u00FD \u0160\u00EDp 12:30", 17);
     }
+
     ui->endList();
     ui->panel({860, 170, 396, 520});
     ui->longText("text", {884, 190, 356, 480},
@@ -238,14 +278,18 @@ TEST_CASE("ui painter: every element on one page")
                  17, 26);
     ui->end();
     CHECK(a.canvas.leftOut() == 0);
+
     const std::vector<uint8_t> rgba = a.drawn();
+
     CHECK(a.at(rgba, 80, 160, 1) > a.at(rgba, 80, 160, 0)); // the green button
 
     // For a look at the elements: the folder named gets the page as a BMP.
     const char* const folder = reborn::platform::environment("REBORN_UI_PICTURES");
+
     if (folder != nullptr)
     {
         std::vector<uint8_t> bmp(54);
+
         const auto put = [&bmp](size_t at, uint32_t v)
         {
             for (size_t i = 0; i < 4; ++i)
@@ -253,6 +297,7 @@ TEST_CASE("ui painter: every element on one page")
                 bmp[at + i] = static_cast<uint8_t>(v >> (8 * i));
             }
         };
+
         bmp[0] = 'B';
         bmp[1] = 'M';
         put(2, static_cast<uint32_t>(54 + rgba.size()));
@@ -262,17 +307,21 @@ TEST_CASE("ui painter: every element on one page")
         put(22, static_cast<uint32_t>(a.height));
         bmp[26] = 1;
         bmp[28] = 32;
+
         for (size_t i = 0; i < rgba.size(); i += 4)
         {
             bmp.insert(bmp.end(), {rgba[i + 2], rgba[i + 1], rgba[i], 255});
         }
+
         std::FILE* file = nullptr;
         const std::string path = std::string(folder) + (a.f.es ? "/ui-es2.bmp" : "/ui.bmp");
+
 #ifdef _WIN32
         fopen_s(&file, path.c_str(), "wb");
 #else
         file = std::fopen(path.c_str(), "wb");
 #endif
+
         REQUIRE(file != nullptr);
         std::fwrite(bmp.data(), 1, bmp.size(), file);
         std::fclose(file);
@@ -285,24 +334,32 @@ TEST_CASE("ui painter: the picture drawn after it is the same")
     {
         return;
     }
+
     Drawing a(640, 480);
     reborn::render::classic::FramePresenter presenter;
     std::array<char, 1024> log{};
+
     REQUIRE(presenter.create(a.f, log.data(), log.size()));
+
     std::vector<uint8_t> indices(640 * 480);
     reborn::data::FramePalette palette{};
+
     for (size_t i = 0; i < indices.size(); ++i)
     {
         indices[i] = static_cast<uint8_t>(i * 7 + i / 640);
     }
+
     for (size_t i = 0; i < palette.size(); ++i)
     {
         palette[i] = {static_cast<uint8_t>(i), static_cast<uint8_t>(255 - i), 90};
     }
+
     presenter.setPalette(palette);
     presenter.setPicture(indices, 640, 480);
+
     std::vector<uint8_t> first(640 * 480 * 4);
     std::vector<uint8_t> second(first.size());
+
     REQUIRE(presenter.capture(first));
     a.canvas.box({100, 100, 300, 200}, kLight.with(0.5f), 20.0f);
     a.canvas.text(120, 200, "MISSIONS", 40.0f, kLight);

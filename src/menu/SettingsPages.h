@@ -56,28 +56,34 @@ public:
     {
         defaults_ = defaults;
     }
+
     // The settings as the file has them.
     void setSettings(const data::ProgramSettings& settings);
+
     const data::ProgramSettings& settings() const
     {
         return settings_;
     }
+
     // The table of the keys and the devices, the application's; null: the page CONTROLS has only its few rows (a
     // phone).
     void setControls(ControlsPage* controls)
     {
         table_ = controls;
     }
+
     // The page CONTROLS with its table is the one shown: the devices are worth reading.
     bool showsControls() const
     {
         return table_ != nullptr && tab_ == Tab::Controls;
     }
+
     // Something is asked over the page: Escape and the page's other elements are not for anybody else.
     bool asks() const
     {
         return showsControls() && table_->isOpen();
     }
+
     // The sound's volume, %, as a flight left it (the phone's keys): changed as on its page.
     void setSoundVolume(uint32_t percent);
     // The settings changed since the last call, by their names in the file, each once; good until the next build.
@@ -100,19 +106,23 @@ public:
     };
     // The page to begin with. The way back from a page of the settings is the pause's menu when that was the first.
     void openOverFlight(OverPage page);
+
     OverPage overPage() const
     {
         return overPage_;
     }
+
     // The picture and the window changed by another way than these pages: what their rows show.
     void showRenderer(data::RendererSetting renderer)
     {
         settings_.renderer = renderer;
     }
+
     void showFullscreen(bool fullscreen)
     {
         settings_.fullscreen = fullscreen;
     }
+
     // What was pressed beside the rows.
     enum class OverAnswer : uint8_t
     {

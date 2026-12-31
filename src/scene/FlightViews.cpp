@@ -19,6 +19,7 @@ void FlightViews::picture(sim::World& world)
     screenContactsPicture(views, shown, chooseCockpitItems(views, shown, world), world);
     drawMirrors(views, shown.instruments, world, mirrors);
     world.radarScreenShown = radarScreenShown(views, shown, world);
+
     if (world.radarScreenShown)
     {
         // The screen's drawing clamps the keys' zoom, as the original clamps its own (scene.md "The radar screen").

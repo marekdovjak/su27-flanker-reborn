@@ -13,6 +13,7 @@ double clampTo(double v, double low, double high)
 {
     return v < low ? low : v > high ? high : v;
 }
+
 double absolute(double v)
 {
     return v < 0.0 ? -v : v;
@@ -105,6 +106,7 @@ const ControlKey* keyOf(TouchControl control)
             return &key;
         }
     }
+
     return nullptr;
 }
 
@@ -117,11 +119,14 @@ bool between(TouchControl control, TouchControl first, TouchControl last)
 double past(double v, double quiet)
 {
     const double size = absolute(v);
+
     if (size <= quiet)
     {
         return 0.0;
     }
+
     const double left = clampTo((size - quiet) / (1.0 - quiet), 0.0, 1.0);
+
     return v < 0.0 ? -left : left;
 }
 } // namespace
@@ -129,6 +134,7 @@ double past(double v, double quiet)
 TouchControl touchControlNamed(const char* name, size_t length)
 {
     const std::string_view given(name, length);
+
     for (const ControlKey& key : kKeys)
     {
         if (given == key.name)
@@ -136,6 +142,7 @@ TouchControl touchControlNamed(const char* name, size_t length)
             return key.control;
         }
     }
+
     return TouchControl::None;
 }
 
@@ -145,6 +152,7 @@ void TouchControls::setArea(const TouchArea& area)
     {
         return;
     }
+
     clear();
     layout_.set(area);
 }
@@ -152,7 +160,9 @@ void TouchControls::setArea(const TouchArea& area)
 void TouchControls::setFlight(const TouchFlight& flight)
 {
     const bool before = flightShown();
+
     flight_ = flight;
+
     if (before && !flightShown())
     {
         // The map or the clock over the controls: what they held is let go.
@@ -191,45 +201,56 @@ const TouchBox& TouchControls::box(TouchControl control) const
     {
         return layout_.modeOverHud(static_cast<size_t>(control) - static_cast<size_t>(TouchControl::Navigation));
     }
+
     return layout_.box(control);
 }
 
 TouchBox TouchControls::panel() const
 {
     TouchBox all;
+
     if (popup_ == Popup::None)
     {
         return all;
     }
+
     double left = 0.0;
     double right = 0.0;
     double top = 0.0;
     double bottom = 0.0;
     bool any = false;
+
     for (size_t i = 1; i < kTouchControls; ++i)
     {
         const TouchControl control = static_cast<TouchControl>(i);
+
         if (!ofList(control) || !shown(control))
         {
             continue;
         }
+
         const TouchBox& of = box(control);
+
         left = any && left < of.x - of.halfWide ? left : of.x - of.halfWide;
         right = any && right > of.x + of.halfWide ? right : of.x + of.halfWide;
         top = any && top < of.y - of.halfHigh ? top : of.y - of.halfHigh;
         bottom = any && bottom > of.y + of.halfHigh ? bottom : of.y + of.halfHigh;
         any = true;
     }
+
     if (!any)
     {
         return all;
     }
+
     const double margin = 6.0 * layout_.unit();
+
     all.x = (left + right) / 2.0;
     all.y = (top + bottom) / 2.0;
     all.halfWide = (right - left) / 2.0 + margin;
     all.halfHigh = (bottom - top) / 2.0 + margin;
     all.corner = 12.0 * layout_.unit();
+
     return all;
 }
 
@@ -244,49 +265,61 @@ bool TouchControls::shown(TouchControl control) const
     {
         return false;
     }
+
     if (control == TouchControl::Menu)
     {
         return true;
     }
+
     if (inMenu(control))
     {
         const bool flying = control != TouchControl::EndFlight && control != TouchControl::Picture &&
                             control != TouchControl::Graphics && control != TouchControl::Sound &&
                             control != TouchControl::Time;
+
         return popup_ == Popup::Menu && (flight_.flies || !flying);
     }
+
     if (popupOf(control) == Popup::Views)
     {
         return popup_ == Popup::Views;
     }
+
     if (hidden_)
     {
         return false;
     }
+
     if (control == TouchControl::View || control == TouchControl::Pause)
     {
         return true;
     }
+
     if (!flight_.flies)
     {
         return false;
     }
+
     if (control == TouchControl::Modes || between(control, TouchControl::Navigation, TouchControl::Helmet))
     {
         return true;
     }
+
     if (!flightShown())
     {
         return false;
     }
+
     if (between(control, TouchControl::Gear, TouchControl::HideSystems))
     {
         return systemsShown_;
     }
+
     if (control == TouchControl::Systems)
     {
         return !systemsShown_;
     }
+
     return true;
 }
 
@@ -357,12 +390,14 @@ const TouchControls::Finger* TouchControls::holding(TouchControl control) const
             return &finger;
         }
     }
+
     return nullptr;
 }
 
 bool TouchControls::held(TouchControl control) const
 {
     const Finger* finger = control == TouchControl::None ? nullptr : holding(control);
+
     return finger != nullptr && finger->inside;
 }
 
@@ -375,6 +410,7 @@ TouchControls::Finger* TouchControls::find(uint64_t finger)
             return &f;
         }
     }
+
     return nullptr;
 }
 
@@ -386,17 +422,20 @@ TouchControl TouchControls::at(double x, double y) const
         for (size_t i = 1; i < kTouchControls; ++i)
         {
             const TouchControl control = static_cast<TouchControl>(i);
+
             if (ofList(control) == lists && control != TouchControl::Stick && shown(control) &&
                 box(control).contains(x, y, (lists ? 2.0 : kReach) * layout_.unit()))
             {
                 return control;
             }
         }
+
         if (lists && panel().contains(x, y, 0.0))
         {
             return TouchControl::None;
         }
     }
+
     return TouchControl::None;
 }
 
@@ -411,21 +450,26 @@ void TouchControls::act(TouchAction::Kind kind, uint16_t place)
 size_t TouchControls::take(std::span<TouchAction> actions)
 {
     const size_t count = actionCount_ < actions.size() ? actionCount_ : actions.size();
+
     for (size_t i = 0; i < count; ++i)
     {
         actions[i] = actions_[i];
     }
+
     for (size_t i = count; i < actionCount_; ++i)
     {
         actions_[i - count] = actions_[i];
     }
+
     actionCount_ -= count;
+
     return count;
 }
 
 void TouchControls::pressed(TouchControl control)
 {
     const ControlKey* key = keyOf(control);
+
     if (key != nullptr && key->held)
     {
         act(TouchAction::Kind::Press, key->place);
@@ -435,6 +479,7 @@ void TouchControls::pressed(TouchControl control)
 void TouchControls::released(TouchControl control)
 {
     const ControlKey* key = keyOf(control);
+
     if (key != nullptr && key->held)
     {
         act(TouchAction::Kind::Release, key->place);
@@ -456,69 +501,87 @@ void TouchControls::released(TouchControl control)
 void TouchControls::chosen(TouchControl control)
 {
     const Popup opened = popup_;
+
     // A list with one choice closes with it; the menu stays for the next one.
     if (popup_ == Popup::Modes || popup_ == Popup::Views)
     {
         popup_ = Popup::None;
     }
+
     if (const ControlKey* key = keyOf(control))
     {
         if (!key->held)
         {
             act(TouchAction::Kind::Tap, key->place);
         }
+
         return;
     }
+
     switch (control)
     {
     case TouchControl::Menu:
         popup_ = opened == Popup::Menu ? Popup::None : Popup::Menu;
         break;
+
     case TouchControl::Modes:
         popup_ = opened == Popup::Modes ? Popup::None : Popup::Modes;
         break;
+
     case TouchControl::View:
         if (opened != Popup::Views)
         {
             act(TouchAction::Kind::Tap, flight_.view == ViewKind::Cockpit ? sim::kKeyF2 : sim::kKeyF1);
         }
+
         break;
+
     case TouchControl::Pause:
         // The pause's menu; a flight that the key S paused goes on by the same button.
         if (!layout_.area().pocket && flight_.speed != 0)
         {
             popup_ = Popup::None;
             act(TouchAction::Kind::PauseMenu, 0);
+
             break;
         }
+
         // The small phone has no such menu: the game's own pause. The key turns the usual speed over with the pause;
         // from a faster time it first goes back to the usual one.
         if (flight_.speed > 1)
         {
             act(TouchAction::Kind::Tap, sim::kKeyS);
         }
+
         act(TouchAction::Kind::Tap, sim::kKeyS);
         break;
+
     case TouchControl::Systems:
         systemsShown_ = true;
         break;
+
     case TouchControl::HideSystems:
         systemsShown_ = false;
         break;
+
     case TouchControl::EndFlight:
         popup_ = Popup::None;
         act(TouchAction::Kind::CtrlTap, sim::kKeyQ);
         break;
+
     case TouchControl::Picture:
         act(TouchAction::Kind::NextPicture, 0);
         break;
+
     case TouchControl::Graphics:
         popup_ = Popup::None;
         act(TouchAction::Kind::Graphics, 0);
         break;
+
     case TouchControl::Sound:
         act(TouchAction::Kind::CtrlTap, sim::kKeyS);
         break;
+
     case TouchControl::Time:
         if (flight_.speed == 0 || flight_.speed >= kFastest)
         {
@@ -528,7 +591,9 @@ void TouchControls::chosen(TouchControl control)
         {
             act(TouchAction::Kind::CtrlTap, sim::kKeyA);
         }
+
         break;
+
     default:
         break;
     }
@@ -540,13 +605,17 @@ bool TouchControls::down(uint64_t id, double x, double y)
     {
         dropFinger(*known); // its letting go was never told
     }
+
     TouchControl control = at(x, y);
+
     if (hidden_ && !inMenu(control) && control != TouchControl::Menu)
     {
         hidden_ = false;
         control = at(x, y);
     }
+
     bool swallowed = false; // the controls' finger that does nothing more
+
     if (popup_ != Popup::None && control != TouchControl::Menu && control != TouchControl::Modes &&
         control != TouchControl::View)
     {
@@ -557,12 +626,14 @@ bool TouchControls::down(uint64_t id, double x, double y)
         else if (!ofList(control))
         {
             popup_ = Popup::None;
+
             if (control == TouchControl::None && !(flightShown() && layout_.onStick(x, y)))
             {
                 swallowed = true; // the touch beside the list only closes it
             }
         }
     }
+
     if (control == TouchControl::None && flightShown() && !swallowed)
     {
         if (layout_.onStick(x, y) && holding(TouchControl::Stick) == nullptr)
@@ -574,14 +645,17 @@ bool TouchControls::down(uint64_t id, double x, double y)
             control = TouchControl::Head;
         }
     }
+
     if (control == TouchControl::None && !swallowed)
     {
         return false;
     }
+
     if (control != TouchControl::Head && !swallowed && holding(control) != nullptr)
     {
         control = TouchControl::None; // a second finger on the same control
     }
+
     for (Finger& finger : fingers_)
     {
         if (!finger.used)
@@ -594,13 +668,16 @@ bool TouchControls::down(uint64_t id, double x, double y)
             finger.startX = finger.x = x;
             finger.startY = finger.y = y;
             pressed(control);
+
             if (control == TouchControl::Stick)
             {
                 moveStick(x, y);
             }
+
             return true;
         }
     }
+
     return true;
 }
 
@@ -608,24 +685,30 @@ void TouchControls::moveThrottle(double by)
 {
     // The lever's way in units; at the stop a push further has to be earned.
     const double way = (box(TouchControl::Throttle).halfHigh / layout_.unit() - kThumbHalf) * 2.0;
+
     if (way <= 0.0)
     {
         return;
     }
+
     if (by > 0.0 && stick_.lever() <= kStopAt)
     {
         const double toStop = (kStopAt - stick_.lever()) * way;
+
         if (by <= toStop)
         {
             stick_.setLever(stick_.lever() + by / way);
             return;
         }
+
         stick_.setLever(kStopAt);
         pushed_ += by - toStop;
+
         if (pushed_ <= kStopPush)
         {
             return;
         }
+
         by = pushed_ - kStopPush;
         pushed_ = 0.0;
     }
@@ -633,13 +716,16 @@ void TouchControls::moveThrottle(double by)
     {
         // Back from the push first.
         pushed_ += by;
+
         if (pushed_ >= 0.0)
         {
             return;
         }
+
         by = pushed_;
         pushed_ = 0.0;
     }
+
     stick_.setLever(stick_.lever() + by / way);
 }
 
@@ -649,25 +735,30 @@ void TouchControls::moveStick(double x, double y)
     const TouchBox& ring = box(TouchControl::Stick);
     const double way = layout_.stickWay();
     const auto part = [way](double by) { return way > 0.0 ? past(clampTo(by / way, -1.0, 1.0), kStickQuiet) : 0.0; };
+
     stick_.setFinger(part(x - ring.x), part(y - ring.y));
 }
 
 void TouchControls::moveHead(Finger& finger)
 {
     const double step = kHeadStep * layout_.unit();
+
     // The picture goes with the finger: to the right the head turns left.
     for (; finger.x - finger.startX >= step; finger.startX += step)
     {
         act(TouchAction::Kind::Tap, sim::kKeyNum4);
     }
+
     for (; finger.x - finger.startX <= -step; finger.startX -= step)
     {
         act(TouchAction::Kind::Tap, sim::kKeyNum6);
     }
+
     for (; finger.y - finger.startY >= step; finger.startY += step)
     {
         act(TouchAction::Kind::Tap, sim::kKeyNum8);
     }
+
     for (; finger.y - finger.startY <= -step; finger.startY -= step)
     {
         act(TouchAction::Kind::Tap, sim::kKeyNum2);
@@ -677,36 +768,47 @@ void TouchControls::moveHead(Finger& finger)
 bool TouchControls::move(uint64_t id, double x, double y)
 {
     Finger* finger = find(id);
+
     if (finger == nullptr)
     {
         return false;
     }
+
     const double unit = layout_.unit();
     const double byY = y - finger->y;
+
     finger->x = x;
     finger->y = y;
+
     if (absolute(x - finger->startX) > kTapWithin * unit || absolute(y - finger->startY) > kTapWithin * unit)
     {
         finger->moved = true;
     }
+
     switch (finger->control)
     {
     case TouchControl::Throttle:
         moveThrottle(-byY / unit);
         break;
+
     case TouchControl::Rudder:
     {
         const TouchBox& bar = box(TouchControl::Rudder);
         const double way = bar.halfWide - bar.halfHigh;
+
         stick_.setFingerRudder(way > 0.0 ? past(clampTo((x - finger->startX) / way, -1.0, 1.0), kRudderQuiet) : 0.0);
+
         break;
     }
+
     case TouchControl::Stick:
         moveStick(x, y);
         break;
+
     case TouchControl::Head:
         moveHead(*finger);
         break;
+
     default:
     {
         // From the view's button (held until its list opened) or along a list: the item under the finger.
@@ -715,6 +817,7 @@ bool TouchControls::move(uint64_t id, double x, double y)
             const TouchControl under = at(x, y);
             const bool fromList = finger->control == TouchControl::View || finger->control == TouchControl::Modes ||
                                   popupOf(finger->control) == Popup::Views;
+
             if (ofList(under) && fromList && popup_ != Popup::Menu && under != finger->control &&
                 holding(under) == nullptr)
             {
@@ -724,18 +827,23 @@ bool TouchControls::move(uint64_t id, double x, double y)
                 finger->heldUs = 0.0;
             }
         }
+
         // Fire and the others held stay held wherever the finger slides; a choice slid away from is given up.
         const ControlKey* key = keyOf(finger->control);
+
         finger->inside = (key != nullptr && key->held) || box(finger->control).contains(x, y, kHoldReach * unit);
+
         break;
     }
     }
+
     return true;
 }
 
 void TouchControls::dropFinger(Finger& finger)
 {
     const TouchControl control = finger.control;
+
     finger = {};
     released(control);
 }
@@ -743,12 +851,16 @@ void TouchControls::dropFinger(Finger& finger)
 bool TouchControls::up(uint64_t id)
 {
     Finger* finger = find(id);
+
     if (finger == nullptr)
     {
         return false;
     }
+
     const Finger was = *finger;
+
     dropFinger(*finger);
+
     if (was.control == TouchControl::Head)
     {
         if (was.moved || was.heldUs > kTapUs)
@@ -756,13 +868,17 @@ bool TouchControls::up(uint64_t id)
             sinceTapUs_ = 1e12;
             return true;
         }
+
         if (flight_.hudAhead && layout_.onHud(was.x, was.y))
         {
             popup_ = Popup::Modes; // looking ahead already: two taps have nothing to do here
             sinceTapUs_ = 1e12;
+
             return true;
         }
+
         const double near = kTapsWithin * layout_.unit();
+
         if (sinceTapUs_ <= kDoubleTapUs && absolute(was.x - tapX_) <= near && absolute(was.y - tapY_) <= near)
         {
             act(TouchAction::Kind::Tap, sim::kKeyNum5);
@@ -774,16 +890,20 @@ bool TouchControls::up(uint64_t id)
             tapX_ = was.x;
             tapY_ = was.y;
         }
+
         return true;
     }
+
     if (was.control == TouchControl::View && was.heldUs >= kListUs)
     {
         return true; // its list opened under the finger and stays
     }
+
     if (was.inside && shown(was.control))
     {
         chosen(was.control);
     }
+
     return true;
 }
 
@@ -796,6 +916,7 @@ void TouchControls::clear()
             dropFinger(finger);
         }
     }
+
     stick_.clear();
     popup_ = Popup::None;
     sinceTapUs_ = 1e12;
@@ -805,17 +926,21 @@ void TouchControls::advance(double us)
 {
     us = clampTo(us, 0.0, 1000000.0);
     sinceTapUs_ += us;
+
     for (Finger& finger : fingers_)
     {
         if (!finger.used)
         {
             continue;
         }
+
         finger.heldUs += us;
+
         if (finger.control == TouchControl::View && popup_ != Popup::Views && finger.inside && finger.heldUs >= kListUs)
         {
             popup_ = Popup::Views;
         }
+
         if (finger.control == TouchControl::Eject && finger.inside && finger.heldUs >= kEjectUs)
         {
             dropFinger(finger);
@@ -823,6 +948,7 @@ void TouchControls::advance(double us)
             act(TouchAction::Kind::CtrlTap, sim::kKeyE);
         }
     }
+
     stick_.advance(us);
 }
 
@@ -833,15 +959,20 @@ bool TouchControls::middle(TouchControl control, double& x, double& y) const
         // Free of every control: a little above the picture's middle.
         x = layout_.area().width / 2.0;
         y = layout_.area().height * 0.4;
+
         return flightShown() && flight_.view == ViewKind::Cockpit;
     }
+
     if (control == TouchControl::None || !shown(control))
     {
         return false;
     }
+
     const TouchBox& of = box(control);
+
     x = of.x;
     y = of.y;
+
     return true;
 }
 
@@ -856,6 +987,7 @@ void TouchControls::hide()
     {
         return;
     }
+
     for (Finger& finger : fingers_)
     {
         if (finger.used && finger.control != TouchControl::Menu && !inMenu(finger.control))
@@ -863,10 +995,12 @@ void TouchControls::hide()
             dropFinger(finger);
         }
     }
+
     if (popup_ != Popup::Menu)
     {
         popup_ = Popup::None;
     }
+
     hidden_ = true;
 }
 
@@ -887,19 +1021,23 @@ void TouchKeys::add(const TouchAction& action)
     case TouchAction::Kind::Press:
         push(action.place, true);
         break;
+
     case TouchAction::Kind::Release:
         push(action.place, false);
         break;
+
     case TouchAction::Kind::Tap:
         push(action.place, true);
         push(action.place, false);
         break;
+
     case TouchAction::Kind::CtrlTap:
         push(sim::kKeyCtrl, true);
         push(action.place, true);
         push(action.place, false);
         push(sim::kKeyCtrl, false);
         break;
+
     case TouchAction::Kind::NextPicture:
     case TouchAction::Kind::Graphics:
     case TouchAction::Kind::PauseMenu:
@@ -923,10 +1061,12 @@ size_t TouchKeys::take(uint32_t step, bool still, std::span<Given> given)
     size_t kept = 0;
     std::array<uint16_t, 16> waiting{}; // the keys whose next ones wait with them
     size_t waitingCount = 0;
+
     for (size_t i = 0; i < pendingCount_; ++i)
     {
         const Given event = pending_[i];
         Held* held = nullptr;
+
         for (Held& h : held_)
         {
             if (h.used && h.place == event.place)
@@ -934,29 +1074,38 @@ size_t TouchKeys::take(uint32_t step, bool still, std::span<Given> given)
                 held = &h;
             }
         }
+
         bool wait = count == given.size();
+
         for (size_t w = 0; w < waitingCount; ++w)
         {
             wait = wait || waiting[w] == event.place;
         }
+
         if (!wait && !event.pressed)
         {
             if (held == nullptr)
             {
                 continue; // its press was dropped
             }
+
             const uint32_t least = event.place == sim::kKeyTab ? kLockSteps : countsInAStep(event.place) ? 1 : 0;
+
             wait = !still && step - held->step < least;
         }
+
         if (wait)
         {
             pending_[kept++] = event;
+
             if (waitingCount < waiting.size())
             {
                 waiting[waitingCount++] = event.place;
             }
+
             continue;
         }
+
         if (event.pressed)
         {
             for (Held& h : held_)
@@ -966,25 +1115,31 @@ size_t TouchKeys::take(uint32_t step, bool still, std::span<Given> given)
                     held = &h;
                 }
             }
+
             if (held == nullptr)
             {
                 continue;
             }
+
             *held = {event.place, step, true};
         }
         else
         {
             held->used = false;
         }
+
         given[count++] = event;
     }
+
     pendingCount_ = kept;
+
     return count;
 }
 
 void TouchKeys::clear()
 {
     pendingCount_ = 0;
+
     for (const Held& h : held_)
     {
         if (h.used)

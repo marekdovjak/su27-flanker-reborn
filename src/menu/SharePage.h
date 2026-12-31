@@ -77,25 +77,30 @@ public:
     };
 
     void open(const ShareFile& file);
+
     const ShareFile& file() const
     {
         return file_;
     }
+
     // `network`: there is one to look in.
     void setDevices(std::span<const ShareDevice> devices, bool network);
     // How it goes with the device of this name.
     void setStep(ShareStep step, std::string_view name, uint32_t percent, data::ShareEnd end);
     ShareAsk build(ui::Ui& ui, const Frame& frame);
+
     // Where the system's button is on the page: its window points there.
     const ui::Box& systemBox() const
     {
         return systemBox_;
     }
+
     // The device pressed last.
     const ShareDevice& device() const
     {
         return device_;
     }
+
     // Something is on its way.
     bool goes() const
     {
@@ -140,27 +145,33 @@ public:
     void ended(data::ShareEnd end, std::string_view path);
     // The same of files given at once: how many were written, the first one's path.
     void endedGiven(size_t written, std::string_view path);
+
     void close()
     {
         state_ = State::Closed;
     }
+
     bool isOpen() const
     {
         return state_ != State::Closed;
     }
+
     // Answered: it only says what came of it.
     bool isOver() const
     {
         return state_ == State::Ended || state_ == State::Had;
     }
+
     MissionPlace keptPlace() const
     {
         return place_;
     }
+
     std::string_view keptPath() const
     {
         return path_.text();
     }
+
     // `shows`: what was kept can be shown in its list from here.
     ShareAsk build(ui::Ui& ui, bool shows);
 

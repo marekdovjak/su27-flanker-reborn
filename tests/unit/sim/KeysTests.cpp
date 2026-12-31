@@ -20,6 +20,7 @@ namespace
 GameData& emptyGame()
 {
     static GameData& game = *new GameData(); // (large: on the heap)
+
     return game;
 }
 
@@ -27,6 +28,7 @@ GameData& emptyGame()
 World& freshWorld(bool placed = true)
 {
     static World* world = nullptr;
+
     if (world != nullptr)
     {
         world->~World();
@@ -36,11 +38,13 @@ World& freshWorld(bool placed = true)
     {
         world = new World(emptyGame());
     }
+
     world->version = data::MissionVersion::FM10;
     world->clock = 1000;
     world->playerPlaced = placed;
     world->player.health = 1;
     world->player.regime = PlayerAircraft::kRegimeGround;
+
     return *world;
 }
 
@@ -66,10 +70,12 @@ constexpr std::array<int16_t, 7> kTravel{64, 32, 16, 8, 4, 2, 1};
 TEST_CASE("keys: Escape and Ctrl+Q end the flight; Escape only while the player may command")
 {
     World& world = freshWorld();
+
     press(world, kKeyEscape);
     CHECK(world.flightEnd == kFlightQuit);
 
     World& unplaced = freshWorld(false);
+
     press(unplaced, kKeyEscape);
     CHECK(unplaced.flightEnd == kFlightOn);
     press(unplaced, kKeyAlt);
@@ -79,6 +85,7 @@ TEST_CASE("keys: Escape and Ctrl+Q end the flight; Escape only while the player 
     CHECK(unplaced.keys.modifiers == 0);
 
     World& dead = freshWorld();
+
     dead.player.health = 0;
     press(dead, kKeyEscape);
     CHECK(dead.flightEnd == kFlightOn);
@@ -87,6 +94,7 @@ TEST_CASE("keys: Escape and Ctrl+Q end the flight; Escape only while the player 
 TEST_CASE("keys: the modifiers; the trim keys dropped when none is held; the right Shift swallows a release")
 {
     World& world = freshWorld();
+
     press(world, kKeyCtrl);
     press(world, kKeyLeftShift);
     CHECK(world.keys.modifiers == (kModCtrl | kModLeftShift));
@@ -115,6 +123,7 @@ TEST_CASE("keys: the modifiers; the trim keys dropped when none is held; the rig
 TEST_CASE("keys: the master modes, the buttons, the radar's zoom and the ground radar's step")
 {
     World& world = freshWorld();
+
     press(world, kKey1 + 3);
     CHECK(world.keys.masterMode == kMasterGround);
     CHECK(world.input.buttons == kButtonMasterMode);
@@ -133,7 +142,9 @@ TEST_CASE("keys: the master modes, the buttons, the radar's zoom and the ground 
     press(world, kKeyMinus);
     press(world, kKeyMinus);
     CHECK(world.keys.radarZoom == 2);
+
     FireControl& fireControl = world.player.fireControl;
+
     fireControl.flags = FireControl::kRadarSearching;
     fireControl.cursorX = 77;
     press(world, kKeyMinus);
@@ -151,6 +162,7 @@ TEST_CASE("keys: the master modes, the buttons, the radar's zoom and the ground 
 TEST_CASE("keys: S stops the clock or goes back to the normal speed; Ctrl+A accelerates it")
 {
     World& world = freshWorld();
+
     world.frameClock.speed = 1;
     world.handleKey(kKeyS);
     CHECK(world.frameClock.speed == 0);
@@ -171,17 +183,21 @@ TEST_CASE("keys: the throttle's detents")
 {
     World& world = freshWorld();
     const int16_t ups[] = {0x333, 0xDE8, 0xEA6, 0x1000, 0x1000};
+
     for (const int16_t expected : ups)
     {
         press(world, kKeyPageUp);
         CHECK(world.input.throttle == expected);
     }
+
     const int16_t downs[] = {0xEA6, 0xDE8, 0x333, 0, 0};
+
     for (const int16_t expected : downs)
     {
         press(world, kKeyPageDown);
         CHECK(world.input.throttle == expected);
     }
+
     world.input.throttle = 0x900;
     press(world, kKeyPageUp);
     CHECK(world.input.throttle == 0xDE8);
@@ -194,22 +210,27 @@ TEST_CASE("controls: the stick keys' growing pitch step, the roll and rudder aro
 {
     World& world = freshWorld();
     PlayerInput& input = world.input;
+
     CHECK(input.pitchStep == 4); // before the first reading
     input.updateTrims();
     CHECK(input.pitchStep == 8);
     press(world, kKeyDown);
+
     const int16_t pitches[] = {-8, -17, -28, -42, -60};
     const int16_t steps[] = {9, 11, 14, 18, 23};
+
     for (size_t i = 0; i < 5; ++i)
     {
         input.updateTrims();
         CHECK(input.pitch == pitches[i]);
         CHECK(input.pitchStep == steps[i]);
     }
+
     for (int i = 0; i < 40; ++i)
     {
         input.updateTrims();
     }
+
     CHECK(input.pitch == -0x1000);
     CHECK(input.pitchStep == 0xFA);
     press(world, up(kKeyDown));
@@ -252,16 +273,19 @@ TEST_CASE("controls: the trim keys with Ctrl, held to 0x800; Ctrl+T and Ctrl+C c
 {
     World& world = freshWorld();
     PlayerInput& input = world.input;
+
     press(world, kKeyCtrl);
     press(world, kKeyComma);
     press(world, kKeyPeriod);
     input.updateTrims();
     CHECK(input.trimRoll == 0x10);
     CHECK(input.trimPitch == -0x10);
+
     for (int i = 0; i < 200; ++i)
     {
         input.updateTrims();
     }
+
     CHECK(input.trimRoll == 0x800);
     CHECK(input.trimPitch == -0x800);
     press(world, up(kKeyComma));
@@ -271,6 +295,7 @@ TEST_CASE("controls: the trim keys with Ctrl, held to 0x800; Ctrl+T and Ctrl+C c
     input.trimRudder = 5;
     press(world, kKeyC);
     CHECK(input.trimRudder == 0);
+
     // Without Ctrl the same keys are the radar's cursor.
     press(world, up(kKeyCtrl));
     CHECK(input.heldTrims == 0);
@@ -282,6 +307,7 @@ TEST_CASE("controls: the buttons that changed copied into the keys pressed since
 {
     World& world = freshWorld();
     PlayerInput& input = world.input;
+
     press(world, kKeySpace);
     input.updateTrims();
     CHECK(input.keys == kButtonFire);
@@ -296,6 +322,7 @@ TEST_CASE("controls: the buttons that changed copied into the keys pressed since
 TEST_CASE("switches: the parts' travel by the clock's ticks, a reset when the clock goes back or too far")
 {
     Switches switches;
+
     switches.reset(Switches::kGear, 100, kTravel);
     CHECK(switches.travel[0] == 64);
     switches.toggle(Switches::kFlaps, 110, kTravel); // nothing moving: only the clock taken
@@ -340,6 +367,7 @@ TEST_CASE("commands: the flaps, the air brake and the wheel brakes; Shift and Ct
 {
     World& world = freshWorld();
     PlayerAircraft& player = world.player;
+
     press(world, kKeyF);
     CHECK(player.switches.on == Switches::kFlaps);
     CHECK(player.switches.moving == (Switches::kFlaps | Switches::kChanged));
@@ -375,6 +403,7 @@ TEST_CASE("commands: the autopilot's two holds, each released by its key, neithe
 {
     World& world = freshWorld();
     PlayerAircraft& player = world.player;
+
     press(world, kKeyH);
     CHECK(player.lamps == kLampAltitudeHold);
     CHECK(player.autopilot.active == Autopilot::kEngage);
@@ -394,6 +423,7 @@ TEST_CASE("commands: the gear only in the air, down only slow enough; the drag c
 {
     World& world = freshWorld();
     PlayerAircraft& player = world.player;
+
     player.switches.on = Switches::kGear;
     press(world, kKeyG);
     CHECK(player.switches.on == Switches::kGear); // on the wheels nothing
@@ -426,6 +456,7 @@ TEST_CASE("commands: ejected, the controls cleared but the throttle, no command 
 {
     World& world = freshWorld();
     PlayerInput& input = world.input;
+
     input.pitch = 100;
     input.throttle = 0x800;
     input.trimRoll = 7;
@@ -446,6 +477,7 @@ TEST_CASE("commands: ejected, the controls cleared but the throttle, no command 
 TEST_CASE("frame: its end keeps the quit and a track's end, clears any other code")
 {
     World& world = freshWorld();
+
     world.flightEnd = kFlightCrashed;
     CHECK_FALSE(world.endFrame());
     CHECK(world.flightEnd == kFlightOn);
@@ -463,8 +495,11 @@ TEST_CASE("track: the records at their clock, their keys and controls, the fligh
     // of the key Escape let go; 2 steps; the last record, the key H; nothing after it.
     const uint8_t bytes[] = {1, 0xE1, 0x21, 0x64, 5, 0, 9, 0, 3, 0, 0, 0x61, up(kKeyEscape), 2, 0x61, 0x23};
     data::TrackSteps steps;
+
     REQUIRE(steps.open(bytes, 0) == data::TrackError::None);
+
     World& world = freshWorld();
+
     world.track.begin(steps, world.clock);
     CHECK(world.track.playing());
     world.input.trimPitch = 0x40;
@@ -502,28 +537,40 @@ TEST_CASE("track written: the keys read before a step but the time's own, the co
             {
                 data[size++] = b;
             }
+
             return true;
         }
+
         std::array<uint8_t, 256> data{};
         size_t size = 0;
     };
+
     static Bytes bytes;
+
     bytes.size = 0;
+
     data::TrackStepWriter writer;
+
     writer.begin(bytes);
+
     World& world = freshWorld();
+
     world.recorder = &writer;
+
     const auto give = [&world](std::initializer_list<uint8_t> keys)
     {
         for (const uint8_t key : keys)
         {
             world.keyQueue.push(key);
         }
+
         world.readKeys();
     };
+
     // Before step 0: S alone (the pause: not written, its let go written), F (the flaps).
     give({kKeyS, up(kKeyS), kKeyF, up(kKeyF)});
     REQUIRE(world.step());
+
     // Before step 1: Ctrl with A (the time accelerated: not written, its let go written), T (not written), S (the
     // sound key: written), then Page Up (the throttle's detent).
     give({kKeyCtrl, kKeyA, kKeyT, up(kKeyA), kKeyS, up(kKeyS), up(kKeyCtrl), kKeyPageUp, up(kKeyPageUp)});
@@ -535,9 +582,12 @@ TEST_CASE("track written: the keys read before a step but the time's own, the co
     CHECK(writer.stepsEnded() == 3);
 
     data::TrackSteps steps;
+
     REQUIRE(steps.open(std::span<const uint8_t>(bytes.data.data(), bytes.size), 0) == data::TrackError::None);
+
     data::TrackCursor cursor = steps.records();
     data::TrackRecord record;
+
     REQUIRE(cursor.next(record));
     CHECK(record.step == 0);
     REQUIRE(record.keyCount == 3);
@@ -547,19 +597,24 @@ TEST_CASE("track written: the keys read before a step but the time's own, the co
     CHECK(record.controlsMask == 0);
     REQUIRE(cursor.next(record));
     CHECK(record.step == 1);
+
     const std::array<uint8_t, 7> written{kKeyCtrl,     up(kKeyA),  kKeyS,         up(kKeyS),
                                          up(kKeyCtrl), kKeyPageUp, up(kKeyPageUp)};
+
     REQUIRE(record.keyCount == written.size());
+
     for (size_t i = 0; i < written.size(); ++i)
     {
         CHECK(record.keys[i] == written[i]);
     }
+
     CHECK(record.controlsMask == 0x20);
     CHECK(record.controls[5] == 0x333);
     CHECK_FALSE(cursor.next(record));
 
     // Played: the flaps at step 0, the throttle from step 1; the track ends in step 1, its last record's.
     World& played = freshWorld();
+
     played.track.begin(steps, played.clock);
     REQUIRE(played.step());
     CHECK(played.player.switches.on == Switches::kFlaps);
@@ -573,8 +628,11 @@ TEST_CASE("track: a record of the controls without its written bits ends it afte
 {
     const uint8_t bytes[] = {0, 0x81, kKeyEscape, 0x04, 1, 0, 0, 0x61, 0x21};
     data::TrackSteps steps;
+
     REQUIRE(steps.open(bytes, 0) == data::TrackError::None);
+
     World& world = freshWorld();
+
     world.track.begin(steps, world.clock);
     CHECK_FALSE(world.step());
     CHECK(world.flightEnd == kFlightTrackEnded); // the Escape's quit, then the track's end
@@ -622,6 +680,7 @@ TEST_CASE("window keys: the Shifts let go each, or both with the last")
 {
     WindowKeys keys;
     std::array<uint8_t, 2> codes{};
+
     REQUIRE(keys.pressed(0x2A, codes) == 1);
     CHECK(codes[0] == kKeyLeftShift);
     REQUIRE(keys.pressed(0x36, codes) == 1);
@@ -654,10 +713,12 @@ TEST_CASE("window keys: a script's key given as the window's comes back as its c
         {
             continue; // codes no key's place gives
         }
+
         WindowKeys keys;
         std::array<uint8_t, 2> codes{};
         const uint8_t key = static_cast<uint8_t>(code);
         const size_t count = keys.pressed(windowScanCode(key), codes); // Alt's code as the right Ctrl
+
         CHECK((count == 1 && codes[0] == key));
     }
 }
@@ -668,11 +729,14 @@ namespace
 std::array<uint8_t, 8> requestsSince(const World& world, uint32_t from, size_t& count)
 {
     std::array<uint8_t, 8> sounds{};
+
     count = 0;
+
     for (uint32_t i = from; i < world.sounds.written() && count < sounds.size(); ++i)
     {
         sounds[count++] = world.sounds.at(i).sound;
     }
+
     return sounds;
 }
 } // namespace
@@ -682,6 +746,7 @@ TEST_CASE("sound requests: Ctrl+S and the commands' sounds in their order; S alo
     World& world = freshWorld();
     PlayerAircraft& player = world.player;
     const uint32_t start = world.sounds.written();
+
     tap(world, kKeyS); // the pause, not the sound
     CHECK(world.sounds.written() == start);
     press(world, kKeyCtrl);
@@ -699,8 +764,10 @@ TEST_CASE("sound requests: Ctrl+S and the commands' sounds in their order; S alo
     press(world, kKeyG); // down: no hydraulics needed
     press(world, kKeyG); // up: not without them
     press(world, kKeyF);
+
     size_t count = 0;
     const std::array<uint8_t, 8> sounds = requestsSince(world, start, count);
+
     REQUIRE(count == 7);
     CHECK(sounds[0] == SoundRequests::kSoundKey);
     CHECK(sounds[1] == kSoundFlaps);
@@ -715,10 +782,12 @@ TEST_CASE("sound requests: Ctrl+S and the commands' sounds in their order; S alo
 TEST_CASE("sound requests: the latest 64 kept, the count of all written")
 {
     SoundRequests requests;
+
     for (uint32_t i = 0; i < 100; ++i)
     {
         requests.queue(static_cast<uint8_t>(i % 17), static_cast<uint8_t>(i % 3));
     }
+
     CHECK(requests.written() == 100);
     CHECK(requests.at(99).sound == 99 % 17);
     CHECK(requests.at(99).shift == 99 % 3);
@@ -728,6 +797,7 @@ TEST_CASE("sound requests: the latest 64 kept, the count of all written")
 TEST_CASE("warnings: set with their steps, counted down, the master's kept, M clears them all")
 {
     Warnings warnings;
+
     warnings.set(Warnings::kCaution, 2);
     warnings.set(Warnings::kLaunch, 3);
     warnings.set(Warnings::kMaster, Warnings::kMasterSteps);
@@ -741,15 +811,18 @@ TEST_CASE("warnings: set with their steps, counted down, the master's kept, M cl
     CHECK(warnings.bits == 0x12); // the caution's two steps run out
     warnings.countDown();
     CHECK(warnings.bits == 0x02); // the launch's three
+
     for (int i = 0; i < 100; ++i)
     {
         warnings.countDown();
     }
+
     CHECK(warnings.bits == 0x02); // the master stays
     warnings.set(Warnings::kLocked, 0x30);
     CHECK(warnings.steps[1] == 0x30);
 
     World& world = freshWorld();
+
     world.player.warnings.set(Warnings::kCaution, 0x10);
     world.player.warnings.set(Warnings::kMaster, 1);
     press(world, kKeyM);

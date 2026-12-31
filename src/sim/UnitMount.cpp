@@ -75,6 +75,7 @@ Vector3s difference(const Vector3s& a, const Vector3s& b)
 Vector3i placeInWorld(const GroundObject& owner, const Vector3s& place)
 {
     const Vector3s turned = toOuter(owner.pose.axes, place);
+
     return fixed::add(owner.pose.position, Vector3i{turned.x, turned.y, turned.z});
 }
 
@@ -88,11 +89,13 @@ struct Cone
 Cone coneOf(const GroundObject& owner, int16_t cosine)
 {
     Cone cone{owner.pose.axes.axis[0], cosine};
+
     if (cosine < 0)
     {
         cone.size = low16(-cosine);
         cone.middle = {low16(-cone.middle.x), low16(-cone.middle.y), low16(-cone.middle.z)};
     }
+
     return cone;
 }
 
@@ -120,14 +123,20 @@ bool UnitMount::isGun(const World& world) const
 int32_t UnitMount::fire(World& world, GroundObject& owner, int32_t& launchDelay, SimObject* guide, SimObject*& shot)
 {
     const SimObject* object = target.get();
+
     if (object == nullptr)
     {
         return 0; // (the original reads through it: another unit's step took the mount's target away)
     }
+
     Vector3s line{};
+
     distance = directionTo(line, object->pose.position, owner.pose.position);
+
     const Sight sight{dot14(object->velocity, line), dot14(line, object->pose.axes.axis[0])};
+
     countdown = sub(countdown, 1);
+
     return isGun(world) ? fireGun(world, owner, shot) : launch(world, owner, launchDelay, guide, sight, shot);
 }
 
@@ -138,12 +147,15 @@ int32_t UnitMount::launch(World& world, GroundObject& owner, int32_t& launchDela
     {
         return 0;
     }
+
     Vector3s direction{};
     SimObject& object = *target.get();
+
     if (aimLauncher(world, owner, direction) == 0 || (object.flags & kObjectTarget) == 0)
     {
         return 0;
     }
+
     const data::MountTypeData& type = typeOf(world, *this);
     const data::WeaponType& weapon = weaponOf(world, *this);
 
@@ -154,13 +166,17 @@ int32_t UnitMount::launch(World& world, GroundObject& owner, int32_t& launchDela
     const int16_t reach = range < kLongRange ? low16(range - low16(sar(mul(sight.closing, facing), 14)))
                                              : low16(sar(mul(int32_t{low16(range / 3)}, facing), 13) & ~1);
     const int16_t away = low16(sar(distance, 8));
+
     if (weapon.minRange() >= away || reach <= away)
     {
         return 0;
     }
+
     const int32_t flight =
         x86::idiv(x86::Dividend<int32_t>{distance}, sub(int32_t{weapon.meanSpeed()}, sight.closing)).quotient;
+
     countdown = flight;
+
     if (flight <= kShortFlight)
     {
         countdown = kLeastFlight;
@@ -176,35 +192,45 @@ int32_t UnitMount::launch(World& world, GroundObject& owner, int32_t& launchDela
     {
         direction = {0, 0x4000, 0};
     }
+
     const Vector3s& place = placeOf(world, *this).place;
     const Vector3s muzzle = toInner(owner.pose.axes, scaled(direction, type.muzzle));
     const Vector3s offset{low16(muzzle.x + place.x), low16(muzzle.y + place.y), low16(muzzle.z + place.z)};
+
     countdown = add(add(int32_t{low16(weapon.meanSpeed() >> 5)}, owner.skillDelay), countdown);
     countdown = countdown < type.delay ? type.delay : countdown;
+
     // The round's bit of the 16: a round counted from 16 (or below 0, taken 5 bits) has none. (Not one expression:
     // MSVC's x86 build made the 16-bit xor of the 32-bit shift a 16-bit bit test, which counts the bit modulo 16.)
     if (const uint32_t bit = static_cast<uint32_t>(rounds) & 0x1F; bit < 16)
     {
         antenna.bits = static_cast<uint16_t>(antenna.bits ^ (1u << bit));
     }
+
     rounds = sub(rounds, 1);
+
     if (rounds < 1)
     {
         reloadLater(world, owner);
     }
+
     shot = nullptr;
+
     if (GuidedBody* body = world.newGuidedBody(); body != nullptr)
     {
         body->make(world, owner, offset, direction, object, type.weaponType, guide);
         world.objects.add(*body);
         shot = body;
+
         if (Trail* trail = world.newTrail(); trail != nullptr)
         {
             trail->make(world, body, kLaunchTrailColour, 0, 0, kTrailMissile | kTrailShort);
             world.objects.add(*trail);
         }
     }
+
     launchDelay = kNextLaunch;
+
     return countdown;
 }
 
@@ -214,58 +240,76 @@ int32_t UnitMount::fireGun(World& world, GroundObject& owner, SimObject*& shot)
     {
         return 0;
     }
+
     Vector3s direction{};
     Vector3i muzzle{};
     const int32_t life = aimGun(world, owner, direction, muzzle);
+
     if (life == 0)
     {
         return 0;
     }
+
     const data::MountTypeData& type = typeOf(world, *this);
     const data::WeaponType& weapon = weaponOf(world, *this);
+
     countdown = weapon.fireInterval;
+
     if (sar(distance, 8) >= weapon.farRange())
     {
         burst = 0;
         return 0;
     }
+
     const Vector3s barrel = scaled(direction, type.muzzle);
+
     muzzle = fixed::add(muzzle, Vector3i{barrel.x, barrel.y, barrel.z});
     direction.y = low16(direction.y + (burst % 5) * 4 - 8);
     shot = nullptr;
+
     if (Shell* shell = world.newShell(); shell != nullptr)
     {
         shell->makeAimed(world, direction, muzzle, type.weaponType, &owner, life);
         world.objects.add(*shell);
         shot = shell;
     }
+
     antenna.bits = static_cast<uint16_t>(antenna.bits | Antenna::kGunFiring);
     burst = add(burst, 1);
+
     if (burst < kBurst)
     {
         return 0;
     }
+
     rounds = sub(rounds, burst);
+
     if (rounds < 1)
     {
         reloadLater(world, owner);
     }
+
     burst = 0;
     countdown = add(type.delay, owner.skillDelay);
+
     return countdown;
 }
 
 int32_t UnitMount::aimGun(const World& world, const GroundObject& owner, Vector3s& direction, Vector3i& muzzle) const
 {
     const data::UnitMountData& place = placeOf(world, *this);
+
     muzzle = placeInWorld(owner, place.place);
+
     const int16_t lead = gunLead(direction, muzzle, weaponOf(world, *this).muzzleSpeed(), *target.get(), owner);
     const int32_t highest = typeOf(world, *this).highestSine;
+
     if (direction.y < 0 || direction.y >= highest)
     {
         direction.y = direction.y < 0 ? int16_t{0} : low16(highest);
         return 0;
     }
+
     if (place.coneCosine == 0)
     {
         if (place.side != 0 && offSide(toOuter(owner.pose.axes, direction), place.side))
@@ -277,13 +321,16 @@ int32_t UnitMount::aimGun(const World& world, const GroundObject& owner, Vector3
     {
         const Cone cone = coneOf(owner, place.coneCosine);
         const Vector3s off = difference(direction, cone.middle);
+
         // (In 16 bits, so away from the cone too, near twice a unit vector: the original's slip.)
         const int32_t size = approxLength3(off.x, off.y, off.z);
+
         if ((world.corrections.has(data::Correction::GunCone) ? size : int32_t{low16(size)}) < cone.size)
         {
             return 0;
         }
     }
+
     return lead + kAfterLead;
 }
 
@@ -294,10 +341,12 @@ int32_t UnitMount::aimLauncher(const World& world, const GroundObject& owner, Ve
     const SimObject& object = *target.get();
     const int32_t lead = low16(sar(distance, 13));
     Vector3i line = fixed::sub(object.pose.position, placeInWorld(owner, place.place));
+
     line.x = add(line.x, mul(int32_t{object.velocity.x}, lead));
     line.z = add(line.z, mul(int32_t{object.velocity.z}, lead));
     scaleTo14(line, direction);
     normalize(direction);
+
     if (direction.y <= type.lowestSine)
     {
         direction.y = low16(type.lowestSine);
@@ -306,6 +355,7 @@ int32_t UnitMount::aimLauncher(const World& world, const GroundObject& owner, Ve
     {
         direction.y = low16(type.highestSine);
     }
+
     if (place.coneCosine == 0)
     {
         if (Vector3s turned = toOuter(owner.pose.axes, direction); place.side != 0 && offSide(turned, place.side))
@@ -319,10 +369,13 @@ int32_t UnitMount::aimLauncher(const World& world, const GroundObject& owner, Ve
         // Pushed out of the cone, level.
         const Cone cone = coneOf(owner, place.coneCosine);
         Vector3s level{direction.x, 0, direction.z};
+
         normalize(level);
+
         Vector3s off = difference(level, cone.middle);
         const int32_t apart = static_cast<int32_t>(length(off)); // (in 16 bits, as the gun's)
         const int32_t size = world.corrections.has(data::Correction::GunCone) ? apart : int32_t{low16(apart)};
+
         if (size < cone.size)
         {
             if (size == 0)
@@ -333,21 +386,26 @@ int32_t UnitMount::aimLauncher(const World& world, const GroundObject& owner, Ve
             {
                 normalize(off);
             }
+
             direction.x = low16(part14(off.x, cone.size) + cone.middle.x);
             direction.z = low16(part14(off.z, cone.size) + cone.middle.z);
         }
     }
+
     normalize(direction);
+
     return lead;
 }
 
 void UnitMount::reloadLater(World& world, const GroundObject& owner)
 {
     MountReload* reload = world.newMountReload();
+
     if (reload == nullptr)
     {
         return;
     }
+
     reload->unit = owner.id;
     reload->mount = world.unitMountIndex(*this);
     world.events.schedule(*reload, static_cast<uint32_t>(typeOf(world, *this).reloadTime), world.clock);
@@ -356,12 +414,15 @@ void UnitMount::reloadLater(World& world, const GroundObject& owner)
 uint32_t MountReload::run(World& world)
 {
     going = false;
+
     if (world.objects.find(unit) != nullptr)
     {
         UnitMount& full = world.unitMount(mount);
+
         full.rounds = typeOf(world, full).rounds;
         full.antenna.bits = Antenna::kMissiles;
     }
+
     return 0;
 }
 

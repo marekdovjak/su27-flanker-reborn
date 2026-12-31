@@ -79,6 +79,7 @@ struct OverlaySettings
     // mode and the helmet's sight have room together.
     int32_t largestCell = 512 * 512;
 };
+
 // A chip of a phone with a small screen: 640 x 360.
 inline constexpr OverlaySettings kSmallOverlay{704, 4, false, true, true, false, 32 * 1024};
 
@@ -109,12 +110,14 @@ public:
         // The marker's item and the screen's camera, as the instruments that are drawn placed it.
         virtual void drawScene(const scene::OverlayItem& item, const scene::RadarScreenCamera& camera) = 0;
         virtual void drawMirror(const scene::OverlayItem& item) = 0;
+
         // Of prepare, for each marker and mirror the list will draw.
         virtual void prepareScene(const scene::OverlayItem& item, const scene::RadarScreenCamera& camera)
         {
             (void)item;
             (void)camera;
         }
+
         virtual void prepareMirror(const scene::OverlayItem& item)
         {
             (void)item;
@@ -137,6 +140,7 @@ public:
     {
         return coverCount_ != 0;
     }
+
     void cover();
 
     // Within draw (SceneDraw): a picture of one's own (its colours times its alpha) over what is drawn so far, filling
@@ -181,6 +185,7 @@ private:
         int32_t hotX = 0;
         int32_t hotY = 0;
     };
+
     // A picture kept at the target's size.
     struct Kept
     {
@@ -219,8 +224,10 @@ private:
         uint32_t coverCorners = 0;
         PicturePlace tilePlace{};
     };
+
     // Whether each colour the kept picture is made of is still the frame's (by night others change at every step).
     bool sameColours(const Kept& kept) const;
+
     // A program that draws a cockpit's picture into its kept picture.
     struct PictureProgram
     {
@@ -233,6 +240,7 @@ private:
         gl::GLint over = -1;
         gl::GLint edgesHeld = -1; // the smooth one's alone
     };
+
     // What is gathered for one draw: triangles of lines and boxes, or of the atlas' glyphs, or a picture of its own (a
     // strip of four corners).
     enum class BatchKind : uint8_t
@@ -244,6 +252,7 @@ private:
     // The numbers of a corner by the kind: its place; the vectors' place from the middle and half sizes, the others'
     // texel; the colour and the glyphs' spread.
     static constexpr std::array<size_t, 3> kNumbers{10, 8, 4};
+
     struct Batch
     {
         BatchKind kind = BatchKind::Vectors;
@@ -253,6 +262,7 @@ private:
         uint32_t count = 0;          // corners
         const Kept* tiled = nullptr; // a picture in tiles: its own corners, triangles
     };
+
     static constexpr size_t kMaxBatches = 128;
     static constexpr size_t kMaxCells = 1024;
     static constexpr size_t kMaxKept = 6;
@@ -284,12 +294,14 @@ private:
                int32_t width, int32_t height);
     void prepareGlyphs(const scene::OverlayItem& item);
     void prepareItem(const scene::OverlayItem& item);
+
     // Whether the cockpit's sides stand in place of the list's item.
     static bool besides(const scene::CockpitRecord& cockpit, const scene::OverlayItem& item, size_t at)
     {
         return (item.kind == scene::OverlayKind::Picture && item.state.part == scene::OverlayPart::Cockpit) ||
                (at >= cockpit.instrumentsStart && at < cockpit.instrumentsEnd);
     }
+
     Kept* keptOf(const scene::OverlayItem& item);
     void drawPicture(const scene::OverlayItem& item);
     void quad(const scene::OverlayItem& item, float left, float top, float right, float bottom, const Cell& cell);

@@ -31,12 +31,15 @@ int16_t low16(int32_t value)
 void makeAndAdd(World& world, SimObject& from, const Vector3i& offset, uint32_t seatKind, bool ofPlayer)
 {
     EjectionSeat* seat = world.newSeat();
+
     if (seat == nullptr)
     {
         return;
     }
+
     seat->make(world, from, offset, seatKind, ofPlayer);
     world.objects.add(*seat);
+
     if (world.viewKeys != nullptr)
     {
         world.viewKeys->seatMade(world, from, *seat);
@@ -47,6 +50,7 @@ void makeAndAdd(World& world, SimObject& from, const Vector3i& offset, uint32_t 
 void EjectionSeat::make(World& world, SimObject& from, const Vector3i& offset, uint32_t seatKind, bool ofPlayer)
 {
     const data::ObjectKind& objectKind = world.game.kinds[seatKind & 0x1FF];
+
     id = 0;
     side = from.side;
     kind = seatKind;
@@ -62,6 +66,7 @@ void EjectionSeat::make(World& world, SimObject& from, const Vector3i& offset, u
     parachuteToCome = seatKind == kKindSeat;
     pose.axes = from.pose.axes;
     pose.position = fixed::toOuter(from.pose, offset);
+
     if (seatKind == kKindSeat)
     {
         fixed::turnPitch(world.game.trigTables(), pose.axes, kSeatPitch);
@@ -71,15 +76,18 @@ void EjectionSeat::make(World& world, SimObject& from, const Vector3i& offset, u
         fixed::turnPitch(world.game.trigTables(), pose.axes, kParachutePitch);
         from.flags &= ~kFollowed;
     }
+
     speed = from.speed;
     velocity = from.velocity;
     velocityFine = {x86::shl(int32_t{velocity.x}, 14), x86::shl(int32_t{velocity.y}, 14),
                     x86::shl(int32_t{velocity.z}, 14)};
     playersOwn = ofPlayer;
+
     if (ofPlayer)
     {
         flags |= kFollowed;
     }
+
     drawn = pose;
     poseFine.axes = fixed::toFine(pose.axes);
     poseFine.position = fixed::positionToFine(pose.position);
@@ -118,46 +126,59 @@ void EjectionSeat::stateRead()
 StepResult EjectionSeat::step(World& world)
 {
     const int32_t ageBefore = age;
+
     age = x86::add(age, int32_t{1});
+
     if (pose.position.y < kGroundHeight || ((flags & kNoAgeLimit) == 0 && age > kAgeEnd))
     {
         return StepResult::Finished;
     }
+
     if (phase == kSteady)
     {
         return StepResult::Going;
     }
+
     const data::SeatMotion& motion = world.game.tables.seatMotions[kind == kKindParachute ? 1 : 0];
     bool over = false;
+
     switch (phase)
     {
     case kRocket:
     {
         const Vector3s& up = pose.axes.axis[1];
+
         velocityFine.x = x86::add(velocityFine.x, fixed::mulShift14Wide(motion.thrust, up.x));
         velocityFine.y = x86::sub(x86::add(velocityFine.y, fixed::mulShift14Wide(motion.thrust, up.y)), kGravity);
         velocityFine.z = x86::add(velocityFine.z, fixed::mulShift14Wide(motion.thrust, up.z));
         over = age >= motion.rocketSteps;
+
         break;
     }
+
     case kOverTop:
         age = ageBefore;
         velocityFine.y = x86::sub(velocityFine.y, kGravity);
         over = velocity.y < 0; // the velocity of the step before
         break;
+
     case kDrag:
         over = fall(world, motion.drag);
         break;
+
     default:
         break;
     }
+
     if (over)
     {
         ++phase;
     }
+
     velocity = {low16(x86::sar(velocityFine.x, 14)), low16(x86::sar(velocityFine.y, 14)),
                 low16(x86::sar(velocityFine.z, 14))};
     speed = low16(static_cast<int32_t>(fixed::length(velocity)));
+
     return StepResult::Going;
 }
 
@@ -169,11 +190,14 @@ bool EjectionSeat::fall(World& world, int32_t drag)
 
     // Against its way.
     Vector3s back{};
+
     fixed::scaleTo14(velocityFine, back);
     fixed::normalize(back);
     back = {x86::neg(back.x), x86::neg(back.y), x86::neg(back.z)};
+
     Vector3s& up = pose.axes.axis[1];
     const int32_t along = low16(fixed::dot14(up, back));
+
     if (low16(x86::sub(int32_t{fixed::kOne14}, along)) < kClose)
     {
         up = back;
@@ -181,17 +205,21 @@ bool EjectionSeat::fall(World& world, int32_t drag)
     else
     {
         Vector3s difference{low16(back.x - up.x), low16(back.y - up.y), low16(back.z - up.z)};
+
         fixed::normalize(difference);
         up = {low16(up.x + x86::sar(difference.x * kTurnRate, 14)),
               low16(up.y + x86::sar(difference.y * kTurnRate, 14)),
               low16(up.z + x86::sar(difference.z * kTurnRate, 14))};
     }
+
     pose.axes.axis[0] = fixed::cross14(up, pose.axes.axis[2]);
     fixed::orthonormalize(pose.axes);
+
     if (along < kStraight)
     {
         return false;
     }
+
     if (parachuteToCome)
     {
         if (pose.position.y < kParachuteHeight)
@@ -199,8 +227,10 @@ bool EjectionSeat::fall(World& world, int32_t drag)
             parachuteToCome = false;
             makeAndAdd(world, *this, {0, 0, 0}, kKindParachute, playersOwn);
         }
+
         return false;
     }
+
     return back.y >= kStraight;
 }
 
@@ -221,6 +251,7 @@ void EjectionSeat::flightModelStep(World&)
 void ejectSeat(World& world, SimObject& aircraft)
 {
     const std::array<int16_t, 3>& eye = world.game.views.pilotEye;
+
     makeAndAdd(world, aircraft, {eye[0], eye[1], 0}, EjectionSeat::kKindSeat, &aircraft == &world.player);
 }
 

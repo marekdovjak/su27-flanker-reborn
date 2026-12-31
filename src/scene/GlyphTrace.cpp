@@ -16,10 +16,12 @@ float absolute(float v)
 {
     return v < 0.0f ? -v : v;
 }
+
 float least(float a, float b)
 {
     return b < a ? b : a;
 }
+
 float most(float a, float b)
 {
     return a < b ? b : a;
@@ -32,11 +34,14 @@ float squareRoot(float v)
     {
         return 0.0f;
     }
+
     float r = std::bit_cast<float>((std::bit_cast<uint32_t>(v) >> 1) + 0x1FC00000u);
+
     for (int32_t i = 0; i < 4; ++i)
     {
         r = 0.5f * (r + v / r);
     }
+
     return r;
 }
 
@@ -46,24 +51,29 @@ float arcTangent2(float y, float x)
     constexpr float kPi = 3.14159265358979f;
     const float ax = absolute(x);
     const float ay = absolute(y);
+
     if (ax == 0.0f && ay == 0.0f)
     {
         return 0.0f;
     }
+
     const bool swapped = ay > ax;
     const float z = swapped ? ax / ay : ay / ax;
     const float z2 = z * z;
     float a =
         z * (0.99997726f +
              z2 * (-0.33262347f + z2 * (0.19354346f + z2 * (-0.11643287f + z2 * (0.05265332f + z2 * -0.01172120f)))));
+
     if (swapped)
     {
         a = kPi / 2.0f - a;
     }
+
     if (x < 0.0f)
     {
         a = kPi - a;
     }
+
     return y < 0.0f ? -a : a;
 }
 
@@ -75,6 +85,7 @@ float tangent(float x)
     float c = 1.0f;
     float sTerm = x;
     float cTerm = 1.0f;
+
     for (int32_t n = 1; n < 7; ++n)
     {
         sTerm *= -x2 / static_cast<float>((2 * n) * (2 * n + 1));
@@ -82,6 +93,7 @@ float tangent(float x)
         s += sTerm;
         c += cTerm;
     }
+
     return s / c;
 }
 
@@ -94,10 +106,12 @@ float distance(Point a, Point b)
 float off(Point p, Point a, Point b)
 {
     const float length = distance(a, b);
+
     if (length == 0.0f)
     {
         return distance(a, p);
     }
+
     return absolute((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)) / length;
 }
 
@@ -108,6 +122,7 @@ float turnAngle(Point a, Point b, Point c)
     const float uy = b.y - a.y;
     const float vx = c.x - b.x;
     const float vy = c.y - b.y;
+
     return absolute(arcTangent2(ux * vy - uy * vx, ux * vx + uy * vy));
 }
 
@@ -134,14 +149,18 @@ bool fontGlyph(std::span<const uint8_t> font, uint8_t glyph, GlyphBitmap& out)
     {
         return false;
     }
+
     const int32_t width = font[2] | (font[3] << 8);
     const int32_t height = font[4] | (font[5] << 8);
+
     if (width <= 0 || height <= 0 || width > GlyphBitmap::kMaxSide || height > GlyphBitmap::kMaxSide)
     {
         return false;
     }
+
     out.width = width;
     out.height = height;
+
     for (int32_t y = 0; y < height; ++y)
     {
         for (int32_t x = 0; x < width; ++x)
@@ -150,26 +169,32 @@ bool fontGlyph(std::span<const uint8_t> font, uint8_t glyph, GlyphBitmap& out)
                 data::fontPixel(font, glyph, static_cast<uint32_t>(x), static_cast<uint32_t>(y)) ? 1 : 0;
         }
     }
+
     return true;
 }
 
 bool symbolGlyph(std::span<const uint8_t> symbol, GlyphBitmap& out, int32_t& hotX, int32_t& hotY)
 {
     data::Symbol s;
+
     if (s.open(symbol) != data::SymbolError::None)
     {
         return false;
     }
+
     const int32_t width = s.head().width;
     const int32_t height = s.rows();
+
     if (width < 0 || height < 0 || width > GlyphBitmap::kMaxSide || height > GlyphBitmap::kMaxSide)
     {
         return false;
     }
+
     out.width = width;
     out.height = height;
     hotX = s.head().hotX;
     hotY = s.head().hotY;
+
     for (int32_t y = 0; y < height; ++y)
     {
         for (int32_t x = 0; x < width; ++x)
@@ -177,6 +202,7 @@ bool symbolGlyph(std::span<const uint8_t> symbol, GlyphBitmap& out, int32_t& hot
             out.pixels[static_cast<size_t>(y * width + x)] = s.pixel(x, y) ? 1 : 0;
         }
     }
+
     return true;
 }
 
@@ -186,12 +212,15 @@ bool colourGlyph(std::span<const uint8_t> pixels, std::span<const uint8_t> drawn
     const int32_t w = right > left ? right - left : 0;
     const int32_t h = bottom > top ? bottom - top : 0;
     const size_t size = width > 0 && height > 0 ? static_cast<size_t>(width) * static_cast<size_t>(height) : 0;
+
     if (w > GlyphBitmap::kMaxSide || h > GlyphBitmap::kMaxSide || size > pixels.size() || size > drawn.size())
     {
         return false;
     }
+
     out.width = w;
     out.height = h;
+
     for (int32_t y = 0; y < h; ++y)
     {
         for (int32_t x = 0; x < w; ++x)
@@ -199,14 +228,18 @@ bool colourGlyph(std::span<const uint8_t> pixels, std::span<const uint8_t> drawn
             const int32_t px = left + x;
             const int32_t py = top + y;
             bool set = false;
+
             if (size != 0 && px >= 0 && py >= 0 && px < width && py < height)
             {
                 const size_t at = static_cast<size_t>(py) * static_cast<size_t>(width) + static_cast<size_t>(px);
+
                 set = drawn[at] != 0 && pixels[at] == index;
             }
+
             out.pixels[static_cast<size_t>(y * w + x)] = set ? 1 : 0;
         }
     }
+
     return true;
 }
 
@@ -216,10 +249,12 @@ bool GlyphTracer::trace(const GlyphBitmap& glyph)
     full_ = false;
     width_ = glyph.width;
     height_ = glyph.height;
+
     if (width_ <= 0 || height_ <= 0 || width_ > kSide || height_ > kSide)
     {
         return width_ >= 0 && height_ >= 0 && width_ <= kSide && height_ <= kSide;
     }
+
     for (int32_t y = 0; y < height_; ++y)
     {
         for (int32_t x = 0; x < width_; ++x)
@@ -228,8 +263,10 @@ bool GlyphTracer::trace(const GlyphBitmap& glyph)
             used_[index(x, y)] = 0;
         }
     }
+
     // The parts numbered; each area drawn and taken out, then the lines of what is left.
     int16_t numbered = 0;
+
     for (int32_t y = 0; y < height_; ++y)
     {
         for (int32_t x = 0; x < width_; ++x)
@@ -237,6 +274,7 @@ bool GlyphTracer::trace(const GlyphBitmap& glyph)
             if (part_[index(x, y)] == kUnknown)
             {
                 ++numbered;
+
                 if (number(x, y, numbered) && !area(numbered))
                 {
                     return false;
@@ -244,6 +282,7 @@ bool GlyphTracer::trace(const GlyphBitmap& glyph)
             }
         }
     }
+
     return lines() && !full_;
 }
 
@@ -251,26 +290,33 @@ bool GlyphTracer::number(int32_t x, int32_t y, int16_t numbered)
 {
     bool isArea = false;
     size_t top = 0;
+
     todo_[top++] = static_cast<uint32_t>(x) | (static_cast<uint32_t>(y) << 16);
     part_[index(x, y)] = numbered;
+
     while (top != 0)
     {
         const uint32_t at = todo_[--top];
         const int32_t px = static_cast<int32_t>(at & 0xFFFF);
         const int32_t py = static_cast<int32_t>(at >> 16);
+
         isArea = isArea || (set(px + 1, py) && set(px, py + 1) && set(px + 1, py + 1));
+
         for (int32_t dir = 0; dir < 8; ++dir)
         {
             const int32_t nx = px + kDx[dir];
             const int32_t ny = py + kDy[dir];
+
             if (part(nx, ny) != kUnknown)
             {
                 continue;
             }
+
             part_[index(nx, ny)] = numbered;
             todo_[top++] = static_cast<uint32_t>(nx) | (static_cast<uint32_t>(ny) << 16);
         }
     }
+
     return isArea;
 }
 
@@ -280,6 +326,7 @@ bool GlyphTracer::area(int16_t which)
 {
     const int32_t stride = width_ + 1;
     const auto at = [&](int32_t x, int32_t y) -> uint8_t& { return starts_[static_cast<size_t>(y * stride + x)]; };
+
     for (int32_t y = 0; y <= height_; ++y)
     {
         for (int32_t x = 0; x <= width_; ++x)
@@ -287,6 +334,7 @@ bool GlyphTracer::area(int16_t which)
             at(x, y) = 0;
         }
     }
+
     // The edges of its pixels, the pixel to their right: per corner, those that start there (1 << direction).
     for (int32_t y = 0; y < height_; ++y)
     {
@@ -296,25 +344,31 @@ bool GlyphTracer::area(int16_t which)
             {
                 continue;
             }
+
             if (part(x, y - 1) != which)
             {
                 at(x, y) |= 1;
             }
+
             if (part(x + 1, y) != which)
             {
                 at(x + 1, y) |= 2;
             }
+
             if (part(x, y + 1) != which)
             {
                 at(x + 1, y + 1) |= 4;
             }
+
             if (part(x - 1, y) != which)
             {
                 at(x, y + 1) |= 8;
             }
         }
     }
+
     edgeCount_ = 0;
+
     for (int32_t y = 0; y <= height_; ++y)
     {
         for (int32_t x = 0; x <= width_; ++x)
@@ -325,36 +379,46 @@ bool GlyphTracer::area(int16_t which)
                 int32_t px = x;
                 int32_t py = y;
                 int32_t dir = 0;
+
                 while ((at(px, py) & (1 << dir)) == 0)
                 {
                     ++dir;
                 }
+
                 for (;;)
                 {
                     at(px, py) = static_cast<uint8_t>(at(px, py) & ~(1 << dir));
+
                     if (sides == 0 || sides_[sides - 1].dir != dir)
                     {
                         if (sides == kMaxSides)
                         {
                             return false;
                         }
+
                         sides_[sides++] = Side{px, py, dir, 0};
                     }
+
                     ++sides_[sides - 1].length;
                     px += kDx[dir];
                     py += kDy[dir];
+
                     const uint8_t next = at(px, py);
+
                     if (next == 0)
                     {
                         break;
                     }
+
                     // Left first: pixels that touch by a corner hang together.
                     dir = (dir + 3) & 3;
+
                     while ((next & (1 << dir)) == 0)
                     {
                         dir = (dir + 1) & 3;
                     }
                 }
+
                 if (!slope(0, sides))
                 {
                     return false;
@@ -362,6 +426,7 @@ bool GlyphTracer::area(int16_t which)
             }
         }
     }
+
     for (size_t i = 0; i < static_cast<size_t>(width_) * static_cast<size_t>(height_); ++i)
     {
         if (part_[i] == which)
@@ -369,6 +434,7 @@ bool GlyphTracer::area(int16_t which)
             part_[i] = 0;
         }
     }
+
     return fill();
 }
 
@@ -377,6 +443,7 @@ bool GlyphTracer::slope(size_t first, size_t count)
 {
     Side* s = sides_.data() + first;
     size_t n = count;
+
     if (n > 1 && s[0].dir == s[n - 1].dir)
     {
         // It started inside a side.
@@ -385,14 +452,18 @@ bool GlyphTracer::slope(size_t first, size_t count)
         s[0].length += s[n - 1].length;
         --n;
     }
+
     if (n < 4)
     {
         return true;
     }
+
     const auto turn = [&](size_t i) { return (s[(i + 1) % n].dir - s[i % n].dir + 4) & 3; }; // behind side i
+
     // One pixel of a slope, not the end of a stroke.
     const auto step = [&](size_t i) { return s[i % n].length == 1 && turn(i) != turn(i + n - 1); };
     size_t points = 0;
+
     for (size_t i = 0; i < n; ++i)
     {
         // The corner between sides i and j.
@@ -400,14 +471,17 @@ bool GlyphTracer::slope(size_t first, size_t count)
         const Side& a = s[i];
         const Side& b = s[j];
         const Point corner{static_cast<float>(b.x) - 0.5f, static_cast<float>(b.y) - 0.5f};
+
         if (points + 2 > points_.size())
         {
             return false;
         }
+
         if (step(i) || step(j))
         {
             const float before = least(static_cast<float>(a.length) * 0.5f, static_cast<float>(b.length));
             const float behind = least(static_cast<float>(b.length) * 0.5f, static_cast<float>(a.length));
+
             points_[points++] = Point{corner.x - static_cast<float>(kDx[a.dir]) * before,
                                       corner.y - static_cast<float>(kDy[a.dir]) * before};
             points_[points++] = Point{corner.x + static_cast<float>(kDx[b.dir]) * behind,
@@ -418,19 +492,23 @@ bool GlyphTracer::slope(size_t first, size_t count)
             points_[points++] = corner;
         }
     }
+
     for (size_t i = 0; i < points; ++i)
     {
         const Point a = points_[i];
         const Point b = points_[(i + 1) % points];
+
         if (!same(a, b))
         {
             if (edgeCount_ == kMaxEdges)
             {
                 return false;
             }
+
             edges_[edgeCount_++] = Edge{a, b};
         }
     }
+
     return true;
 }
 
@@ -438,63 +516,78 @@ bool GlyphTracer::slope(size_t first, size_t count)
 bool GlyphTracer::fill()
 {
     size_t ys = 0;
+
     for (size_t i = 0; i < edgeCount_; ++i)
     {
         // Sorted in, each height once.
         const float y = edges_[i].a.y;
         size_t at = 0;
+
         while (at < ys && ys_[at] < y)
         {
             ++at;
         }
+
         if (at < ys && ys_[at] == y)
         {
             continue;
         }
+
         for (size_t k = ys; k > at; --k)
         {
             ys_[k] = ys_[k - 1];
         }
+
         ys_[at] = y;
         ++ys;
     }
+
     for (size_t i = 0; i + 1 < ys; ++i)
     {
         const float top = ys_[i];
         const float bottom = ys_[i + 1];
         const float middle = (top + bottom) / 2.0f;
         size_t crossings = 0;
+
         for (size_t e = 0; e < edgeCount_; ++e)
         {
             const Point a = edges_[e].a;
             const Point b = edges_[e].b;
+
             if ((a.y < middle) == (b.y < middle))
             {
                 continue;
             }
+
             const float slopeX = (b.x - a.x) / (b.y - a.y);
             const Crossing c{a.x + (top - a.y) * slopeX, a.x + (bottom - a.y) * slopeX};
+
             // Sorted in by the middle's place.
             size_t at = crossings;
+
             while (at > 0 && crossings_[at - 1].top + crossings_[at - 1].bottom > c.top + c.bottom)
             {
                 crossings_[at] = crossings_[at - 1];
                 --at;
             }
+
             crossings_[at] = c;
             ++crossings;
         }
+
         for (size_t k = 0; k + 1 < crossings; k += 2)
         {
             const Crossing& l = crossings_[k];
             const Crossing& r = crossings_[k + 1];
             const Point quad[] = {{l.top, top}, {r.top, top}, {r.bottom, bottom}, {l.bottom, bottom}};
+
             if (!polygon(quad))
             {
                 return false;
             }
         }
     }
+
     return true;
 }
 
@@ -506,16 +599,19 @@ bool GlyphTracer::joined(int32_t x, int32_t y, int32_t dir) const
 {
     const int32_t nx = x + kDx[dir];
     const int32_t ny = y + kDy[dir];
+
     return set(x, y) && set(nx, ny) && (dir < 4 || (!set(nx, y) && !set(x, ny)));
 }
 
 int32_t GlyphTracer::joints(int32_t x, int32_t y) const
 {
     int32_t n = 0;
+
     for (int32_t dir = 0; dir < 8; ++dir)
     {
         n += joined(x, y, dir) ? 1 : 0;
     }
+
     return n;
 }
 
@@ -526,20 +622,24 @@ bool GlyphTracer::lines()
         for (int32_t x = 0; x < width_; ++x)
         {
             const int32_t j = joints(x, y);
+
             if (!set(x, y) || j == 2)
             {
                 continue;
             }
+
             if (j == 0)
             {
                 const float l = static_cast<float>(x) - 0.5f;
                 const float t = static_cast<float>(y) - 0.5f;
                 const Point square[] = {{l, t}, {l + 1.0f, t}, {l + 1.0f, t + 1.0f}, {l, t + 1.0f}};
+
                 if (!polygon(square))
                 {
                     return false;
                 }
             }
+
             for (int32_t dir = 0; dir < 8; ++dir)
             {
                 if (!follow(x, y, dir))
@@ -549,6 +649,7 @@ bool GlyphTracer::lines()
             }
         }
     }
+
     // What is left are closed lines.
     for (int32_t y = 0; y < height_; ++y)
     {
@@ -563,6 +664,7 @@ bool GlyphTracer::lines()
             }
         }
     }
+
     return true;
 }
 
@@ -573,26 +675,34 @@ bool GlyphTracer::follow(int32_t x, int32_t y, int32_t dir)
     {
         return true;
     }
+
     const int32_t x0 = x;
     const int32_t y0 = y;
     size_t count = 0;
+
     line_[count++] = Point{static_cast<float>(x), static_cast<float>(y)};
+
     for (;;)
     {
         used_[index(x, y)] = static_cast<uint8_t>(used_[index(x, y)] | (1 << dir));
         x += kDx[dir];
         y += kDy[dir];
         used_[index(x, y)] = static_cast<uint8_t>(used_[index(x, y)] | (1 << kBack[dir]));
+
         if (count == kMaxLine)
         {
             return false;
         }
+
         line_[count++] = Point{static_cast<float>(x), static_cast<float>(y)};
+
         if ((x == x0 && y == y0) || joints(x, y) != 2)
         {
             break;
         }
+
         const int32_t back = kBack[dir];
+
         for (dir = 0; dir < 8; ++dir)
         {
             if (dir != back && joined(x, y, dir))
@@ -601,14 +711,18 @@ bool GlyphTracer::follow(int32_t x, int32_t y, int32_t dir)
             }
         }
     }
+
     const bool closed = x == x0 && y == y0;
     const size_t points = straighten(count, closed);
+
     if (points < 2)
     {
         return points != 0;
     }
+
     const size_t n = points - 1; // segments
     const Point* line = straight_.data();
+
     // How much longer at point i: pointed corners, whole pixels at the ends.
     const auto longer = [&](size_t i)
     {
@@ -616,9 +730,12 @@ bool GlyphTracer::follow(int32_t x, int32_t y, int32_t dir)
         {
             return 0.5f;
         }
+
         const float angle = turnAngle(line[i != 0 ? i - 1 : n - 1], line[i], line[i < n ? i + 1 : 1]);
+
         return least(0.5f, 0.5f * tangent(least(angle, 1.6f) / 2.0f));
     };
+
     for (size_t i = 0; i < n; ++i)
     {
         if (!segment(line[i], line[i + 1], longer(i), longer(i + 1)))
@@ -626,6 +743,7 @@ bool GlyphTracer::follow(int32_t x, int32_t y, int32_t dir)
             return false;
         }
     }
+
     return true;
 }
 
@@ -636,45 +754,58 @@ size_t GlyphTracer::straighten(size_t count, bool closed)
     const int32_t n = static_cast<int32_t>(count) - 1;
     const auto point = [&](int32_t i)
     { return line_[static_cast<size_t>(closed ? ((i % n) + n) % n : clampIndex(i, 0, n))]; };
+
     const auto mean = [&](int32_t i, int32_t reach)
     {
         Point sum{};
+
         for (int32_t k = -reach; k <= reach; ++k)
         {
             sum.x += point(i + k).x;
             sum.y += point(i + k).y;
         }
+
         const float c = static_cast<float>(2 * reach + 1);
+
         return Point{sum.x / c, sum.y / c};
     };
+
     const auto bend = [&](int32_t i)
     {
         if (!closed && (i < 2 || i > n - 2))
         {
             return 0.0f;
         }
+
         return turnAngle(point(i - 3), point(i), point(i + 3));
     };
+
     // Corners turn by more than a small circle does.
     size_t corners = 0;
+
     for (int32_t i = closed ? 0 : 1; i < n; ++i)
     {
         const float here = bend(i);
         bool highest = here > 1.4f;
+
         for (int32_t k = 1; k <= 2 && highest; ++k)
         {
             highest = bend(i - k) < here && bend(i + k) <= here;
         }
+
         if (highest)
         {
             if (corners + 2 >= corners_.size())
             {
                 return 0;
             }
+
             corners_[corners++] = i;
         }
     }
+
     size_t out = 0;
+
     if (closed && corners == 0)
     {
         // Round.
@@ -682,8 +813,10 @@ size_t GlyphTracer::straighten(size_t count, bool closed)
         {
             straight_[out++] = mean(i, n < 24 ? 1 : 2);
         }
+
         return out;
     }
+
     if (closed)
     {
         corners_[corners] = corners_[0] + n;
@@ -695,11 +828,14 @@ size_t GlyphTracer::straighten(size_t count, bool closed)
         {
             corners_[k] = corners_[k - 1];
         }
+
         corners_[0] = 0;
         corners_[corners + 1] = n;
         corners += 2;
     }
+
     straight_[out++] = point(corners_[0]);
+
     for (size_t k = 0; k + 1 < corners; ++k)
     {
         const int32_t from = corners_[k];
@@ -707,11 +843,14 @@ size_t GlyphTracer::straighten(size_t count, bool closed)
         const Point a = point(from);
         const Point b = point(to);
         float away = 0.0f;
+
         for (int32_t i = from + 1; i < to; ++i)
         {
             away = most(away, off(point(i), a, b));
         }
+
         const float allowed = least(0.8f, distance(a, b) * 0.1f); // a few pixels are no slope but a shape
+
         if (away > allowed)
         {
             for (int32_t i = from + 1; i < to; ++i)
@@ -720,18 +859,23 @@ size_t GlyphTracer::straighten(size_t count, bool closed)
                 {
                     return 0;
                 }
+
                 int32_t reach = 3;
+
                 reach = i - from < reach ? i - from : reach;
                 reach = to - i < reach ? to - i : reach;
                 straight_[out++] = to - from < 6 ? point(i) : mean(i, reach);
             }
         }
+
         if (out >= straight_.size())
         {
             return 0;
         }
+
         straight_[out++] = b;
     }
+
     return out;
 }
 
@@ -739,18 +883,23 @@ size_t GlyphTracer::straighten(size_t count, bool closed)
 bool GlyphTracer::segment(Point a, Point b, float before, float behind)
 {
     const float length = distance(a, b);
+
     if (length == 0.0f)
     {
         return true;
     }
+
     const float dx = (b.x - a.x) / length;
     const float dy = (b.y - a.y) / length;
     const float half = 0.5f * most(absolute(dx), absolute(dy));
     const float nx = -dy * half;
     const float ny = dx * half;
+
     a = Point{a.x - dx * before, a.y - dy * before};
     b = Point{b.x + dx * behind, b.y + dy * behind};
+
     const Point quad[] = {{a.x + nx, a.y + ny}, {b.x + nx, b.y + ny}, {b.x - nx, b.y - ny}, {a.x - nx, a.y - ny}};
+
     return polygon(quad);
 }
 
@@ -764,7 +913,9 @@ bool GlyphTracer::polygon(std::span<const Point> points)
             full_ = true;
             return false;
         }
+
         float* t = out_.data() + count_ * 6;
+
         t[0] = points[0].x;
         t[1] = points[0].y;
         t[2] = points[i - 1].x;
@@ -773,6 +924,7 @@ bool GlyphTracer::polygon(std::span<const Point> points)
         t[5] = points[i].y;
         ++count_;
     }
+
     return true;
 }
 

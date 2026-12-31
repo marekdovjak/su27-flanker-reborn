@@ -18,10 +18,12 @@ template <typename Record>
 Record recordAt(std::span<const uint8_t> bytes, size_t at)
 {
     std::array<uint8_t, sizeof(Record)> plain;
+
     for (size_t i = 0; i < plain.size(); ++i)
     {
         plain[i] = bytes[at + i];
     }
+
     return std::bit_cast<Record>(plain);
 }
 
@@ -52,6 +54,7 @@ public:
     {
         return badOffset_;
     }
+
     int32_t visits() const
     {
         return visits_;
@@ -63,93 +66,119 @@ public:
         {
             return fail(ModelError::HeadCutShort, place);
         }
+
         const ModelHeadRecord head = recordAt<ModelHeadRecord>(file_, place);
+
         ancestors_[static_cast<size_t>(depth)] = place;
 
         uint16_t vertexCount = 0;
+
         if (const ModelError error = table(head.vertices, place, sizeof(ModelVertexRecord), vertexCount);
             error != ModelError::None)
         {
             return error;
         }
+
         uint16_t faceCount = 0;
+
         if (const ModelError error = table(head.faces, place, 2, faceCount); error != ModelError::None)
         {
             return error;
         }
+
         uint16_t levelCount = 0;
+
         if (const ModelError error = table(head.levels, place, sizeof(ModelLevelRecord), levelCount);
             error != ModelError::None)
         {
             return error;
         }
+
         for (uint16_t i = 0; i < levelCount; ++i)
         {
             const size_t at = byteOf(head.levels) + 2 + sizeof(ModelLevelRecord) * i;
             const ModelLevelRecord level = recordAt<ModelLevelRecord>(file_, at);
+
             if (level.faceCount > faceCount || level.vertexCount > vertexCount)
             {
                 return fail(ModelError::Levels, at);
             }
         }
+
         for (uint16_t i = 0; i < faceCount; ++i)
         {
             const size_t entry = byteOf(head.faces) + 2 + 2 * size_t{i};
+
             if (const ModelError error = face(read16(file_, entry), entry, vertexCount, depth);
                 error != ModelError::None)
             {
                 return error;
             }
         }
+
         uint16_t sideCount = 0;
+
         if (const ModelError error = table(head.sides, place, sizeof(ModelSideRecord), sideCount);
             error != ModelError::None)
         {
             return error;
         }
+
         for (uint16_t i = 0; i < sideCount; ++i)
         {
             const size_t at = byteOf(head.sides) + 2 + sizeof(ModelSideRecord) * i;
             const ModelSideRecord side = recordAt<ModelSideRecord>(file_, at);
             uint16_t count = 0;
+
             if (side.faces < kModelOffsetBase || !fits(file_, byteOf(side.faces), 2))
             {
                 return fail(ModelError::SideFaces, at);
             }
+
             count = read16(file_, byteOf(side.faces));
+
             if (count > kMaxCount)
             {
                 return fail(ModelError::Count, byteOf(side.faces));
             }
+
             if (!fits(file_, byteOf(side.faces) + 2, 2 * size_t{count}))
             {
                 return fail(ModelError::SideFaces, byteOf(side.faces));
             }
         }
+
         if (head.shadow != 0)
         {
             if (head.shadow < kModelOffsetBase)
             {
                 return fail(ModelError::BadOffset, place + offsetof(ModelHeadRecord, shadow));
             }
+
             const size_t at = byteOf(head.shadow);
+
             if (!fits(file_, at, sizeof(ModelShadowHead)))
             {
                 return fail(ModelError::TableCutShort, at);
             }
+
             const ModelShadowHead shadow = recordAt<ModelShadowHead>(file_, at);
+
             if (shadow.faceCount > kMaxCount)
             {
                 return fail(ModelError::Count, at);
             }
+
             if (!fits(file_, at + sizeof(ModelShadowHead), 2 * size_t{shadow.faceCount}))
             {
                 return fail(ModelError::TableCutShort, at);
             }
+
             if (shadow.vertexCount > vertexCount)
             {
                 return fail(ModelError::Shadow, at);
             }
+
             for (uint16_t i = 0; i < shadow.faceCount; ++i)
             {
                 if (read16(file_, at + sizeof(ModelShadowHead) + 2 * size_t{i}) >= faceCount)
@@ -158,7 +187,9 @@ public:
                 }
             }
         }
+
         uint16_t colourCount = 0;
+
         return table(head.colours, place, 2, colourCount);
     }
 
@@ -173,28 +204,36 @@ private:
     ModelError table(uint16_t offset, size_t place, size_t entry, uint16_t& count)
     {
         count = 0;
+
         if (offset == 0)
         {
             return ModelError::None;
         }
+
         if (offset < kModelOffsetBase)
         {
             return fail(ModelError::BadOffset, place);
         }
+
         const size_t at = byteOf(offset);
+
         if (!fits(file_, at, 2))
         {
             return fail(ModelError::TableCutShort, at);
         }
+
         count = read16(file_, at);
+
         if (count > kMaxCount)
         {
             return fail(ModelError::Count, at);
         }
+
         if (!fits(file_, at + 2, entry * count))
         {
             return fail(ModelError::TableCutShort, at);
         }
+
         return ModelError::None;
     }
 
@@ -205,17 +244,23 @@ private:
         {
             return fail(ModelError::BadOffset, entry);
         }
+
         const size_t at = byteOf(offset);
+
         if (!fits(file_, at, 1))
         {
             return fail(ModelError::FaceCutShort, at);
         }
+
         const uint8_t kind = file_[at];
+
         if (isPart(kind))
         {
             return part(at, kind, depth);
         }
+
         size_t size = 0;
+
         switch (static_cast<ModelFaceKind>(kind))
         {
         case ModelFaceKind::Line:
@@ -233,35 +278,44 @@ private:
         default:
             return ModelError::None; // the drawing passes over it
         }
+
         if (!fits(file_, at, size))
         {
             return fail(ModelError::FaceCutShort, at);
         }
+
         const ModelFaceHead head = recordAt<ModelFaceHead>(file_, at);
+
         if (head.cornerCount > kMaxCount)
         {
             return fail(ModelError::Count, at);
         }
+
         if (head.corners < kModelOffsetBase || !fits(file_, byteOf(head.corners), 2 * size_t{head.cornerCount}))
         {
             return fail(ModelError::FaceCutShort, at);
         }
+
         const size_t corners = byteOf(head.corners);
         const bool polygon =
             kind == static_cast<uint8_t>(ModelFaceKind::Polygon) || kind == static_cast<uint8_t>(ModelFaceKind::Detail);
         const bool smooth = polygon && head.cornerCount > 2 &&
                             read16(file_, corners + 2 * (size_t{head.cornerCount} - 1)) ==
                                 read16(file_, corners + 2 * (size_t{head.cornerCount} - 2));
+
         for (uint16_t i = 0; i < head.cornerCount; ++i)
         {
             const uint16_t vertex = read16(file_, corners + 2 * size_t{i});
+
             // A smooth polygon's corner (but the repeated last) reads its normal from the vertex after its own.
             const uint32_t needed = smooth && i + 1 < head.cornerCount ? uint32_t{vertex} + 1 : uint32_t{vertex};
+
             if (needed >= vertexCount)
             {
                 return fail(ModelError::Corner, at);
             }
         }
+
         return ModelError::None;
     }
 
@@ -271,43 +325,55 @@ private:
         {
             return fail(ModelError::FaceCutShort, at);
         }
+
         const ModelPartRecord record = recordAt<ModelPartRecord>(file_, at);
+
         if (record.commandCount > kMaxCount)
         {
             return fail(ModelError::Count, at);
         }
+
         if (!fits(file_, at + sizeof(ModelPartRecord), sizeof(ModelCommandRecord) * record.commandCount))
         {
             return fail(ModelError::FaceCutShort, at);
         }
+
         for (uint16_t i = 0; i < record.commandCount; ++i)
         {
             const ModelCommandRecord command =
                 recordAt<ModelCommandRecord>(file_, at + sizeof(ModelPartRecord) + sizeof(ModelCommandRecord) * i);
+
             if ((command.word & kModelCommandSource) != static_cast<uint16_t>(ModelCommandSource::Table))
             {
                 continue;
             }
+
             if (command.argument < kModelOffsetBase || !fits(file_, byteOf(command.argument), 4))
             {
                 return fail(ModelError::CommandTable, at);
             }
+
             const ModelCommandTableHead table = recordAt<ModelCommandTableHead>(file_, byteOf(command.argument));
+
             if (table.count == 0 || table.count > kMaxCount ||
                 !fits(file_, byteOf(command.argument) + 4, sizeof(ModelTablePoint) * table.count))
             {
                 return fail(ModelError::CommandTable, byteOf(command.argument));
             }
         }
+
         if (kind != static_cast<uint8_t>(ModelFaceKind::PartModel) || record.reference == 0)
         {
             return ModelError::None;
         }
+
         if (record.reference < kModelOffsetBase)
         {
             return fail(ModelError::BadOffset, at);
         }
+
         const size_t nested = byteOf(record.reference);
+
         for (int32_t i = 0; i <= depth; ++i)
         {
             if (ancestors_[static_cast<size_t>(i)] == nested)
@@ -315,10 +381,12 @@ private:
                 return fail(ModelError::Nesting, at);
             }
         }
+
         if (depth + 1 >= kModelMaxNesting || ++visits_ > kModelMaxNestedVisits)
         {
             return fail(ModelError::Nesting, at);
         }
+
         return check(nested, depth + 1);
     }
 
@@ -358,6 +426,7 @@ std::string_view modelErrorText(ModelError error)
     case ModelError::Nesting:
         return "a part's model nests in itself, too deep or too often";
     }
+
     return "an unknown error";
 }
 
@@ -377,7 +446,9 @@ bool ModelFace::smooth() const
     {
         return false;
     }
+
     const uint16_t count = cornerCount();
+
     return count > 2 && corner(count - 1) == corner(count - 2);
 }
 
@@ -456,15 +527,18 @@ std::span<const uint8_t> ModelShape::bytesFrom(uint16_t offset) const
     {
         return {};
     }
+
     return file_.subspan(offset - kModelOffsetBase);
 }
 
 ModelFace ModelShape::face(int32_t index) const
 {
     ModelFace face;
+
     face.file_ = file_;
     face.place_ = byteOf(read16(file_, byteOf(head_.faces) + 2 + 2 * static_cast<size_t>(index)));
     face.kind_ = static_cast<ModelFaceKind>(file_[face.place_]);
+
     return face;
 }
 
@@ -482,10 +556,14 @@ ModelSideRecord ModelShape::side(int32_t index) const
 ModelFaceList ModelShape::sideFaces(int32_t index) const
 {
     ModelFaceList list;
+
     list.file_ = file_;
+
     const size_t at = byteOf(side(index).faces);
+
     list.count_ = read16(file_, at);
     list.first_ = at + 2;
+
     return list;
 }
 
@@ -497,9 +575,11 @@ ModelShadowHead ModelShape::shadow() const
 ModelFaceList ModelShape::shadowFaces() const
 {
     ModelFaceList list;
+
     list.file_ = file_;
     list.count_ = shadow().faceCount;
     list.first_ = byteOf(head_.shadow) + sizeof(ModelShadowHead);
+
     return list;
 }
 
@@ -516,34 +596,42 @@ uint16_t ModelShape::colour(int32_t index) const
 ModelShape ModelShape::nested(uint16_t reference) const
 {
     ModelShape shape;
+
     shape.file_ = file_;
     shape.place_ = byteOf(reference);
     shape.head_ = recordAt<ModelHeadRecord>(file_, shape.place_);
+
     return shape;
 }
 
 ModelCommandTable ModelShape::commandTable(uint16_t offset) const
 {
     ModelCommandTable table;
+
     table.file_ = file_;
     table.place_ = byteOf(offset);
+
     return table;
 }
 
 ModelError Model::open(std::span<const uint8_t> file)
 {
     *this = Model();
+
     ModelChecker checker(file);
     const ModelError error = checker.check(0, 0);
+
     if (error != ModelError::None)
     {
         badOffset_ = checker.badOffset();
         return error;
     }
+
     nestedVisits_ = checker.visits();
     root_.file_ = file;
     root_.place_ = 0;
     root_.head_ = recordAt<ModelHeadRecord>(file, 0);
+
     return ModelError::None;
 }
 

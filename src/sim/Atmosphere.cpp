@@ -32,6 +32,7 @@ int32_t divide(int32_t a, int32_t b)
 int16_t blend(int16_t low, int16_t high, int32_t by)
 {
     const int32_t difference = static_cast<int16_t>(x86::sub(high, low));
+
     return static_cast<int16_t>(x86::add(low, static_cast<int16_t>(x86::sar(x86::mul(difference, by), 14))));
 }
 } // namespace
@@ -39,21 +40,28 @@ int16_t blend(int16_t low, int16_t high, int32_t by)
 AirData airAt(const data::WeatherRecord& atmosphere, int32_t altitude, int32_t speed)
 {
     int32_t factor = kSoundAbove;
+
     if (altitude < kTropopause)
     {
         factor = x86::sar(x86::mul(x86::sub(int32_t{0x1000}, x86::sar(altitude, 4)), kSoundFall), 12);
     }
+
     const int32_t sound = x86::sar(x86::mul(int32_t{atmosphere.soundSpeed}, factor), 14);
     AirData air;
+
     air.mach = static_cast<int16_t>(divide(x86::shl(speed, 12), sound));
+
     const int32_t ratio = divide(x86::shl(x86::sub(kDensityHeight, altitude), 12), x86::add(altitude, kDensityHeight));
+
     air.density = x86::sar(x86::mul(int32_t{atmosphere.density}, ratio), 14);
+
     return air;
 }
 
 Wind windAt(const data::WeatherRecord& atmosphere, int32_t height)
 {
     Wind result;
+
     if (height > kHighBandTop)
     {
         result.turbulence = 0;
@@ -86,6 +94,7 @@ Wind windAt(const data::WeatherRecord& atmosphere, int32_t height)
     else if (height > kWindLowAbove)
     {
         const int32_t by = static_cast<int16_t>(x86::sar(height, 1));
+
         result.wind = {blend(atmosphere.windLowX, atmosphere.windHighX, by),
                        blend(atmosphere.windLowY, atmosphere.windHighY, by),
                        blend(atmosphere.windLowZ, atmosphere.windHighZ, by)};
@@ -97,10 +106,12 @@ Wind windAt(const data::WeatherRecord& atmosphere, int32_t height)
     else
     {
         const int32_t scale = static_cast<int16_t>(x86::shl(height, 3));
+
         result.wind = {static_cast<int16_t>(x86::sar(x86::mul(int32_t{atmosphere.windLowX}, scale), 14)),
                        static_cast<int16_t>(x86::sar(x86::mul(int32_t{atmosphere.windLowY}, scale), 14)),
                        static_cast<int16_t>(x86::sar(x86::mul(int32_t{atmosphere.windLowZ}, scale), 14))};
     }
+
     return result;
 }
 

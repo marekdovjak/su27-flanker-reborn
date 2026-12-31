@@ -142,7 +142,9 @@ struct DotSymbolBytes
     Symbol symbol() const // a view of these bytes: the DotSymbolBytes must live while it is used
     {
         Symbol view;
+
         view.open(bytes);
+
         return view;
     }
 };

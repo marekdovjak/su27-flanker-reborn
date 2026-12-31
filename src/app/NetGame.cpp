@@ -37,17 +37,22 @@ void log(const std::string& line)
 bool addressOf(const std::string& given, net::Address& address)
 {
     std::string name = given;
+
     address.port = net::kPort;
+
     if (const size_t colon = given.rfind(':'); colon != std::string::npos)
     {
         name = given.substr(0, colon);
+
         const char* const end = given.data() + given.size();
         const auto [at, result] = std::from_chars(given.data() + colon + 1, end, address.port);
+
         if (result != std::errc{} || at != end || address.port == 0)
         {
             return false;
         }
     }
+
     return platform::lookUpAddress(name.c_str(), address.ip);
 }
 } // namespace
@@ -60,47 +65,61 @@ NetGame::~NetGame()
 bool NetGame::isOwnAddress(const std::array<uint8_t, 4>& ip) const
 {
     const auto own = std::span(socket_.own).first(socket_.ownCount);
+
     return ip[0] == 127 || std::find(own.begin(), own.end(), ip) != own.end();
 }
 
 bool NetGame::open(const Options& options, std::vector<uint8_t> ownMission)
 {
     joins_ = !options.join.empty();
+
     platform::NetAddress at;
+
     at.port = net::kPort;
+
     if (!options.netAddress.empty() && !platform::lookUpAddress(options.netAddress.c_str(), at.ip))
     {
         log("--net-address: no such address: " + options.netAddress);
         return false;
     }
+
     net::Address host;
+
     if (joins_ && !addressOf(options.join, host))
     {
         log("--join: no such computer: " + options.join);
         return false;
     }
+
     socket_.ownCount = platform::ownAddresses(socket_.own);
+
     if (joins_ && host.port == at.port && (at.ip == host.ip || (at.ip == net::Address{}.ip && isOwnAddress(host.ip))))
     {
         at.port = 0; // the host on this very computer needs the game's port, and may open it only later
     }
+
     if (!socket_.socket.open(at))
     {
         // The game's port taken (another game on this computer): one who joins may use any, the host is looked for
         // at this one.
         const std::string reason = socket_.socket.error();
+
         at.port = 0;
+
         if (!joins_ || !socket_.socket.open(at))
         {
             log("The network game's port " + std::to_string(net::kPort) + " cannot be opened: " + reason);
             return false;
         }
     }
+
     if (!joins_)
     {
         session_ = std::make_unique<net::Session>();
         session_->host(socket_, now());
+
         std::string addresses;
+
         for (size_t i = 0; i < socket_.ownCount && options.netAddress.empty(); ++i)
         {
             if (socket_.own[i][0] != 127)
@@ -108,14 +127,18 @@ bool NetGame::open(const Options& options, std::vector<uint8_t> ownMission)
                 addresses += (addresses.empty() ? "" : ", ") + text(socket_.own[i]);
             }
         }
+
         log("A network game: this computer is the host, the others join it at " +
             (options.netAddress.empty() ? (addresses.empty() ? "no address: no network" : addresses)
                                         : options.netAddress));
+
         return true;
     }
 
     const data::Mission* own = nullptr;
+
     ownFile_ = std::move(ownMission);
+
     if (!ownFile_.empty())
     {
         if (ownMission_.open(ownFile_, data::MissionStart::Fly) != data::MissionError::None)
@@ -123,21 +146,27 @@ bool NetGame::open(const Options& options, std::vector<uint8_t> ownMission)
             log(options.mission + ": not a mission");
             return false;
         }
+
         own = &ownMission_;
     }
+
     session_ = std::make_unique<net::Session>();
     session_->join(socket_, host, own, now());
     log("A network game: joining the host at " + text(host.ip) + ":" + std::to_string(host.port));
+
     return true;
 }
 
 void NetGame::tell(std::string_view title, bool against, std::string_view callsign)
 {
     net::HostedGame game;
+
     game.id = numberByChance();
     game.against = against;
     game.version.set(REBORN_VERSION);
+
     std::array<char, 96> name{};
+
     game.callsign.set({name.data(), data::gameTextToUtf8(callsign, data::GameTextLines::One, name)});
     game.title.set(title);
     session_->tell(game);
@@ -154,6 +183,7 @@ void NetGame::play(int32_t player)
 bool NetGame::waitFor(net::Session::Stage stage, const char* what, GoOn goOn)
 {
     const uint32_t from = now();
+
     while (session_->stage() != stage)
     {
         if (session_->stage() == net::Session::Stage::Ended)
@@ -162,22 +192,28 @@ bool NetGame::waitFor(net::Session::Stage stage, const char* what, GoOn goOn)
                     ? "The host's mission has no flight for another player (or, with the original as the host, give "
                       "your own file of its mission too)"
                     : "The host has ended the game");
+
             return false;
         }
+
         if (goOn != nullptr && !goOn())
         {
             log("The network game was given up while the host was waited for");
             givenUp_ = true;
+
             return false;
         }
+
         if (now() - from > kWaitMs)
         {
             log(std::string("The host did not send ") + what + " in " + std::to_string(kWaitMs / 1000) + " s");
             return false;
         }
+
         session_->poll(now());
         platform::sleep(kLookEveryMs);
     }
+
     return true;
 }
 
@@ -197,7 +233,9 @@ std::string NetGame::close()
     {
         return {};
     }
+
     std::string over;
+
     if (session_->end() == net::Session::End::HostLeft)
     {
         over = "The other player has quit the mission.";
@@ -206,13 +244,16 @@ std::string NetGame::close()
     {
         over = "The host is not heard any more: the network game is over";
     }
+
     if (!over.empty())
     {
         log(over);
     }
+
     // The session stays: the flight's end still reads the mission it keeps.
     session_->leave();
     socket_.socket.close();
+
     return over;
 }
 

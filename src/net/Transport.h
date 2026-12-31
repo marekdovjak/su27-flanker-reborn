@@ -39,12 +39,14 @@ public:
     void host(Datagrams& datagrams, uint32_t nowMs);
     // This computer joins the host at `address`: joining until its table comes (receive).
     void join(Datagrams& datagrams, const Address& address, uint32_t nowMs);
+
     // The host: what one who looks for games is told of this one, with the players it has then; without it nobody is
     // answered.
     void tell(const HostedGame& game)
     {
         told_ = game;
     }
+
     // The others are told (three times), then closed.
     void leave();
 
@@ -52,23 +54,28 @@ public:
     {
         return state_;
     }
+
     bool isHost() const
     {
         return host_;
     }
+
     uint8_t ownPlayer() const
     {
         return own_;
     }
+
     bool active(uint8_t player) const
     {
         return player < kPlayers && peers_[player].active;
     }
+
     // The reliable packets a player has not acknowledged yet.
     size_t waiting(uint8_t player) const
     {
         return active(player) ? peers_[player].waitingCount : 0;
     }
+
     // The players that went, or came anew at the same address, since the last call: a bit each.
     uint16_t takeGone();
 
@@ -79,6 +86,7 @@ public:
         Packet packet;
         uint8_t from = 0;
     };
+
     std::optional<Received> receive(uint32_t nowMs);
 
     // A data packet to a player or to everyone (kEveryone).
@@ -92,12 +100,14 @@ private:
         Packet packet;
         uint8_t receivers = 0; // 0: free
     };
+
     struct Waiting
     {
         uint16_t kept = 0;
         uint32_t sentAt = 0;
         uint8_t sendings = 0;
     };
+
     struct Peer
     {
         bool active = false;

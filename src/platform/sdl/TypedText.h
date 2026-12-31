@@ -17,11 +17,14 @@ namespace reborn::platform
 constexpr EditCommand editCommandOf(SDL_Keycode key, SDL_Keymod held, SDL_Keymod command)
 {
     constexpr SDL_Keymod kAll = SDL_KMOD_CTRL | SDL_KMOD_GUI | SDL_KMOD_ALT | SDL_KMOD_MODE;
+
     if ((held & command) == 0 || (held & kAll & ~command) != 0)
     {
         return EditCommand::None;
     }
+
     const bool shift = (held & SDL_KMOD_SHIFT) != 0;
+
     switch (key)
     {
     case SDLK_C:
@@ -49,11 +52,14 @@ constexpr size_t wholeLetters(std::string_view text, size_t room)
     {
         return text.size();
     }
+
     size_t end = room;
+
     while (end > 0 && (static_cast<unsigned char>(text[end]) & 0xC0) == 0x80)
     {
         --end;
     }
+
     return end == 0 ? room : end;
 }
 
@@ -61,7 +67,9 @@ constexpr size_t wholeLetters(std::string_view text, size_t room)
 inline std::string withPlainLineEnds(std::string_view text)
 {
     std::string plain;
+
     plain.reserve(text.size());
+
     for (size_t i = 0; i < text.size(); ++i)
     {
         if (text[i] != '\r')
@@ -73,6 +81,7 @@ inline std::string withPlainLineEnds(std::string_view text)
             plain += '\n';
         }
     }
+
     return plain;
 }
 

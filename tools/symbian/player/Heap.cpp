@@ -24,38 +24,47 @@ void* wrappedNew(std::size_t size)
 {
     return reborn_player_allocate(static_cast<unsigned>(size));
 }
+
 void* wrappedNewArray(std::size_t size)
 {
     return reborn_player_allocate(static_cast<unsigned>(size));
 }
+
 void* wrappedNewOrNull(std::size_t size, const void*)
 {
     return reborn_player_allocate(static_cast<unsigned>(size));
 }
+
 void* wrappedNewArrayOrNull(std::size_t size, const void*)
 {
     return reborn_player_allocate(static_cast<unsigned>(size));
 }
+
 void wrappedDelete(void* block)
 {
     reborn_player_free(block);
 }
+
 void wrappedDeleteArray(void* block)
 {
     reborn_player_free(block);
 }
+
 void wrappedDeleteSized(void* block, std::size_t)
 {
     reborn_player_free(block);
 }
+
 void wrappedDeleteArraySized(void* block, std::size_t)
 {
     reborn_player_free(block);
 }
+
 void wrappedDeleteOrNull(void* block, const void*)
 {
     reborn_player_free(block);
 }
+
 void wrappedDeleteArrayOrNull(void* block, const void*)
 {
     reborn_player_free(block);

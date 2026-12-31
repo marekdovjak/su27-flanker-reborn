@@ -12,9 +12,11 @@ constexpr uint8_t kShift = kWithShift;
 constexpr ControlFunction axis(std::string_view id, std::string_view name)
 {
     ControlFunction f;
+
     f.id = id;
     f.name = name;
     f.group = ControlGroup::Axes;
+
     return f;
 }
 
@@ -23,18 +25,22 @@ constexpr ControlFunction key(ControlGroup group, std::string_view id, std::stri
                               uint8_t with = 0, KeyChord second = {}, KeyChord third = {})
 {
     ControlFunction f;
+
     f.id = id;
     f.name = name;
     f.group = group;
     f.gives = {place, with};
     f.usual = {KeyChord{place, with}, second, third};
+
     return f;
 }
+
 constexpr ControlFunction held(ControlFunction f)
 {
     f.held = true;
     return f;
 }
+
 constexpr ControlFunction repeats(ControlFunction f)
 {
     f.repeats = true;
@@ -151,6 +157,7 @@ struct PlaceName
     uint16_t place;
     std::string_view name;
 };
+
 constexpr PlaceName kPlaces[] = {
     {0x01, "Escape"},
     {0x02, "1"},
@@ -268,6 +275,7 @@ bool same(std::string_view a, std::string_view b)
     {
         return false;
     }
+
     for (size_t i = 0; i < a.size(); ++i)
     {
         if (lower(a[i]) != lower(b[i]))
@@ -275,20 +283,24 @@ bool same(std::string_view a, std::string_view b)
             return false;
         }
     }
+
     return true;
 }
 
 std::string_view trimmed(std::string_view text)
 {
     const auto space = [](char c) { return c == ' ' || c == '\t' || c == '\r'; };
+
     while (!text.empty() && space(text.front()))
     {
         text.remove_prefix(1);
     }
+
     while (!text.empty() && space(text.back()))
     {
         text.remove_suffix(1);
     }
+
     return text;
 }
 
@@ -297,30 +309,40 @@ std::string_view takeTo(std::string_view& text, char end)
 {
     const size_t at = text.find(end);
     const std::string_view part = trimmed(text.substr(0, at));
+
     text = at == std::string_view::npos ? std::string_view() : text.substr(at + 1);
+
     return part;
 }
 
 bool readNumber(std::string_view text, int32_t& value, int32_t base = 10)
 {
     const bool minus = !text.empty() && text.front() == '-' && base == 10;
+
     text.remove_prefix(minus ? 1 : 0);
+
     if (text.empty() || text.size() > 6)
     {
         return false;
     }
+
     value = 0;
+
     for (const char c : text)
     {
         const char l = lower(c);
         const int32_t digit = c >= '0' && c <= '9' ? c - '0' : l >= 'a' && l <= 'f' ? l - 'a' + 10 : 99;
+
         if (digit >= base)
         {
             return false;
         }
+
         value = value * base + digit;
     }
+
     value = minus ? -value : value;
+
     return true;
 }
 
@@ -338,37 +360,47 @@ struct Text
     Text& add(std::string_view text)
     {
         ok = ok && text.size() <= out.size() - length;
+
         for (size_t i = 0; ok && i < text.size(); ++i)
         {
             out[length++] = text[i];
         }
+
         return *this;
     }
+
     Text& number(int32_t value)
     {
         std::array<char, 12> digits{};
         size_t count = 0;
         int32_t left = value < 0 ? -value : value;
+
         do
         {
             digits[count++] = static_cast<char>('0' + left % 10);
             left /= 10;
         } while (left != 0);
+
         add(value < 0 ? "-" : "");
+
         while (count > 0)
         {
             add({&digits[--count], 1});
         }
+
         return *this;
     }
+
     Text& hex(uint32_t value, int32_t digits)
     {
         for (int32_t i = digits - 1; i >= 0; --i)
         {
             const uint32_t digit = value >> (4 * i) & 0xF;
             const char c = static_cast<char>(digit < 10 ? '0' + digit : 'a' + (digit - 10));
+
             add({&c, 1});
         }
+
         return *this;
     }
 };
@@ -390,6 +422,7 @@ uint8_t controlFunctionOf(std::string_view id)
             return static_cast<uint8_t>(i);
         }
     }
+
     return kNoFunction;
 }
 
@@ -402,8 +435,11 @@ std::string_view keyPlaceName(uint16_t place, std::array<char, 8>& scratch)
             return known.name;
         }
     }
+
     Text text{scratch};
+
     text.add("0x").hex(place, 3);
+
     return {scratch.data(), text.length};
 }
 
@@ -416,17 +452,21 @@ uint16_t keyPlaceOf(std::string_view name)
             return known.place;
         }
     }
+
     int32_t value = 0;
+
     if (starts(name, "0x") && readNumber(name.substr(2), value, 16) && value > 0 && value < 0x200)
     {
         return static_cast<uint16_t>(value);
     }
+
     return 0;
 }
 
 bool isModifierPlace(uint16_t place)
 {
     const uint16_t key = place & 0xFF;
+
     return key == 0x1D || key == 0x38 || place == 0x2A || place == 0x36;
 }
 
@@ -436,20 +476,26 @@ std::string_view deviceControlName(const DeviceControl& control, std::array<char
 {
     using Kind = DeviceControl::Kind;
     Text text{scratch};
+
     switch (control.kind)
     {
     case Kind::None:
         return {};
+
     case Kind::Button:
         text.add("button").number(control.number + 1);
         break;
+
     case Kind::Hat:
         text.add("hat").number(control.number + 1).add("-");
+
         for (size_t i = 0; i < kSides.size(); ++i)
         {
             text.add(control.side == 1u << i ? kSides[i] : std::string_view());
         }
+
         break;
+
     case Kind::Axis:
     case Kind::AxisLow:
     case Kind::AxisHigh:
@@ -457,6 +503,7 @@ std::string_view deviceControlName(const DeviceControl& control, std::array<char
         text.add(control.kind == Kind::AxisLow ? "-" : control.kind == Kind::AxisHigh ? "+" : "");
         break;
     }
+
     return {scratch.data(), text.length};
 }
 
@@ -465,6 +512,7 @@ DeviceControl deviceControlOf(std::string_view name)
     using Kind = DeviceControl::Kind;
     DeviceControl control;
     int32_t number = 0;
+
     if (starts(name, "button"))
     {
         if (readNumber(name.substr(6), number) && number >= 1 &&
@@ -476,11 +524,14 @@ DeviceControl deviceControlOf(std::string_view name)
     else if (starts(name, "hat"))
     {
         name.remove_prefix(3);
+
         const std::string_view which = takeTo(name, '-');
+
         for (size_t i = 0; i < kSides.size(); ++i)
         {
             control.side = same(name, kSides[i]) ? static_cast<uint8_t>(1u << i) : control.side;
         }
+
         if (control.side != 0 && readNumber(which, number) && number >= 1 &&
             number <= static_cast<int32_t>(DeviceState::kMostHats))
         {
@@ -494,24 +545,30 @@ DeviceControl deviceControlOf(std::string_view name)
     else if (starts(name, "axis"))
     {
         name.remove_prefix(4);
+
         Kind kind = Kind::Axis;
+
         if (!name.empty() && (name.back() == '-' || name.back() == '+'))
         {
             kind = name.back() == '-' ? Kind::AxisLow : Kind::AxisHigh;
             name.remove_suffix(1);
         }
+
         if (readNumber(name, number) && number >= 1 && number <= static_cast<int32_t>(DeviceState::kMostAxes))
         {
             control.kind = kind;
         }
     }
+
     control.number = control.kind == Kind::None ? uint8_t{0} : static_cast<uint8_t>(number - 1);
+
     return control;
 }
 
 bool deviceHas(const DeviceState& device, const DeviceControl& control)
 {
     using Kind = DeviceControl::Kind;
+
     switch (control.kind)
     {
     case Kind::None:
@@ -525,6 +582,7 @@ bool deviceHas(const DeviceState& device, const DeviceControl& control)
     case Kind::AxisHigh:
         return control.number < device.axisCount && control.number < DeviceState::kMostAxes;
     }
+
     return false;
 }
 
@@ -532,10 +590,12 @@ bool deviceControlHeld(const DeviceState& device, const DeviceControl& control)
 {
     using Kind = DeviceControl::Kind;
     constexpr int32_t kPast = 32768 * 3 / 5;
+
     if (!deviceHas(device, control))
     {
         return false;
     }
+
     switch (control.kind)
     {
     case Kind::Button:
@@ -550,6 +610,7 @@ bool deviceControlHeld(const DeviceState& device, const DeviceControl& control)
     case Kind::None:
         break;
     }
+
     return false;
 }
 
@@ -559,11 +620,14 @@ double tunedDeflection(const AxisTuning& tuning, double way)
     const double whole = tuning.range / 100.0;
     const double room = whole - dead > 0.01 ? whole - dead : 0.01;
     double x = (way - dead) / room;
+
     x = x < 0.0 ? 0.0 : x > 1.0 ? 1.0 : x;
+
     // Mixed with the cube of the way, or, below 0, with the cube seen from the other end.
     const double much = (tuning.curve < 0 ? -tuning.curve : tuning.curve) / 100.0;
     const double left = 1.0 - x;
     const double bent = tuning.curve < 0 ? 1.0 - left * left * left : x * x * x;
+
     return ((1.0 - much) * x + much * bent) * tuning.output / 100.0;
 }
 
@@ -574,21 +638,27 @@ int16_t tunedReading(const AxisTuning& tuning, int16_t raw, bool lever)
     const int32_t plain = (raw + 0x8000) >> 2;
     const int32_t turned = tuning.reversed ? kMost - plain : plain;
     AxisTuning straight;
+
     straight.reversed = tuning.reversed;
     straight.linear = tuning.linear; // the simulation's part
+
     if (tuning == straight)
     {
         return static_cast<int16_t>(turned);
     }
+
     if (lever)
     {
         const double out = tunedDeflection(tuning, static_cast<double>(kMost - turned) / kMost);
+
         return static_cast<int16_t>(kMost - static_cast<int32_t>(out * kMost + 0.5));
     }
+
     const bool low = turned < kMiddle;
     const int32_t half = low ? kMiddle : kMost - kMiddle;
     const int32_t from = low ? kMiddle - turned : turned - kMiddle;
     const int32_t out = static_cast<int32_t>(tunedDeflection(tuning, static_cast<double>(from) / half) * half + 0.5);
+
     return static_cast<int16_t>(low ? kMiddle - out : kMiddle + out);
 }
 
@@ -597,12 +667,15 @@ double flownPlace(const AxisTuning& tuning, int16_t raw, bool lever)
     constexpr double kMost = 0x3FFF;
     constexpr double kMiddle = 0x2000;
     const double reading = tunedReading(tuning, raw, lever);
+
     if (lever)
     {
         return 1.0 - reading / kMost;
     }
+
     const double way = reading < kMiddle ? (reading - kMiddle) / kMiddle : (reading - kMiddle) / (kMost - kMiddle);
     const double flown = tuning.linear ? way : way < 0.0 ? -way * way : way * way;
+
     return 0.5 + flown / 2.0;
 }
 
@@ -611,17 +684,21 @@ double flownPlace(const AxisTuning& tuning, int16_t raw, bool lever)
 std::string_view DeviceProfile::nameText() const
 {
     size_t length = 0;
+
     while (length < name.size() && name[length] != '\0')
     {
         ++length;
     }
+
     return {name.data(), length};
 }
 
 void DeviceProfile::setName(std::string_view text)
 {
     name = {};
+
     size_t length = 0;
+
     for (const char c : text)
     {
         // A letter cut in its middle is left out: UTF-8's later bytes go only after their first one.
@@ -629,10 +706,12 @@ void DeviceProfile::setName(std::string_view text)
         {
             break;
         }
+
         if (length + 1 >= name.size())
         {
             break;
         }
+
         name[length++] = c == ']' || c == '\n' || c == '\r' ? ' ' : c;
     }
 }
@@ -646,6 +725,7 @@ const DeviceBinding* DeviceProfile::find(const DeviceControl& control) const
             return &binding;
         }
     }
+
     return nullptr;
 }
 
@@ -658,23 +738,28 @@ const DeviceBinding* DeviceProfile::findFunction(uint8_t function) const
             return &binding;
         }
     }
+
     return nullptr;
 }
 
 bool DeviceProfile::bind(const DeviceControl& control, uint8_t function, const AxisTuning& tuning)
 {
     unbind(control);
+
     if (count == bindings.size())
     {
         return false;
     }
+
     bindings[count++] = {control, function, tuning};
+
     return true;
 }
 
 void DeviceProfile::unbind(const DeviceControl& control)
 {
     size_t kept = 0;
+
     for (size_t i = 0; i < count; ++i)
     {
         if (bindings[i].control != control)
@@ -682,12 +767,14 @@ void DeviceProfile::unbind(const DeviceControl& control)
             bindings[kept++] = bindings[i];
         }
     }
+
     count = kept;
 }
 
 void DeviceProfile::unbindFunction(uint8_t function)
 {
     size_t kept = 0;
+
     for (size_t i = 0; i < count; ++i)
     {
         if (bindings[i].function != function)
@@ -695,6 +782,7 @@ void DeviceProfile::unbindFunction(uint8_t function)
             bindings[kept++] = bindings[i];
         }
     }
+
     count = kept;
 }
 
@@ -715,6 +803,7 @@ const DeviceProfile* Controls::device(const DeviceId& id) const
             return &devices[i];
         }
     }
+
     return nullptr;
 }
 
@@ -728,11 +817,14 @@ bool Controls::keep(const DeviceProfile& profile)
             return true;
         }
     }
+
     if (deviceCount == devices.size())
     {
         return false;
     }
+
     devices[deviceCount++] = profile;
+
     return true;
 }
 
@@ -748,16 +840,19 @@ uint8_t Controls::keyFunction(const KeyChord& chord) const
             }
         }
     }
+
     return kNoFunction;
 }
 
 uint8_t Controls::setKey(uint8_t function, const KeyChord& chord, bool add)
 {
     const uint8_t before = keyFunction(chord);
+
     if (before != kNoFunction)
     {
         FunctionKeys left{};
         size_t count = 0;
+
         for (const KeyChord& own : keys[before])
         {
             if (own.place != 0 && own != chord)
@@ -765,10 +860,13 @@ uint8_t Controls::setKey(uint8_t function, const KeyChord& chord, bool add)
                 left[count++] = own;
             }
         }
+
         keys[before] = left;
     }
+
     FunctionKeys now{};
     size_t count = 0;
+
     if (add)
     {
         for (const KeyChord& own : keys[function])
@@ -778,17 +876,21 @@ uint8_t Controls::setKey(uint8_t function, const KeyChord& chord, bool add)
                 now[count++] = own;
             }
         }
+
         if (count == now.size())
         {
             for (size_t i = 1; i < now.size(); ++i)
             {
                 now[i - 1] = now[i];
             }
+
             --count;
         }
     }
+
     now[count] = chord;
     keys[function] = now;
+
     return before == function ? kNoFunction : before;
 }
 
@@ -800,6 +902,7 @@ void Controls::clearKeys(uint8_t function)
 void Controls::usualKeys(uint8_t function)
 {
     clearKeys(function);
+
     for (const KeyChord& usual : kFunctions[function].usual)
     {
         if (usual.place != 0)
@@ -813,38 +916,51 @@ DeviceProfile usualProfile(const DeviceState& device, const UsualAxes& given)
 {
     using Kind = DeviceControl::Kind;
     DeviceProfile profile;
+
     profile.id = device.id;
     profile.setName(device.name);
+
     if (device.id.gamepad)
     {
         return profile;
     }
+
     std::array<int8_t, 4> axes = given.axes;
+
     if (given.usual && device.id.vendor == 0x044F && device.id.product == 0xB10A)
     {
         axes = {0, 1, 3, 2}; // the T.16000M: the stick's twist comes before its lever
     }
+
     constexpr std::array<uint8_t, 4> kWhich{kAxisRoll, kAxisPitch, kAxisThrottle, kAxisRudder};
+
     for (size_t i = 0; i < axes.size(); ++i)
     {
         const DeviceControl control{Kind::Axis, static_cast<uint8_t>(axes[i] < 0 ? 0 : axes[i]), 0};
+
         if (axes[i] >= 0 && deviceHas(device, control))
         {
             AxisTuning tuning;
+
             tuning.reversed = given.reversed[i];
             profile.bind(control, kWhich[i], tuning);
         }
     }
+
     constexpr std::array<std::string_view, 4> kButtons{"fire", "next-weapon", "gun", "air-brake"};
+
     for (size_t i = 0; i < kButtons.size() && i < device.buttonCount; ++i)
     {
         profile.bind({Kind::Button, static_cast<uint8_t>(i), 0}, controlFunctionOf(kButtons[i]));
     }
+
     constexpr std::array<std::string_view, 4> kLook{"look-up", "look-right", "look-down", "look-left"};
+
     for (size_t i = 0; i < kLook.size() && device.hatCount != 0; ++i)
     {
         profile.bind({Kind::Hat, 0, static_cast<uint8_t>(1u << i)}, controlFunctionOf(kLook[i]));
     }
+
     return profile;
 }
 
@@ -853,30 +969,38 @@ size_t connectedProfiles(const Controls& controls, std::span<const DeviceState> 
 {
     const size_t count = devices.size() < profiles.size() ? devices.size() : profiles.size();
     bool flown = false;
+
     for (size_t i = 0; i < count; ++i)
     {
         const DeviceProfile* const own = controls.device(devices[i].id);
+
         flown = flown || (own != nullptr && !devices[i].id.gamepad &&
                           (own->findFunction(kAxisRoll) != nullptr || own->findFunction(kAxisPitch) != nullptr));
     }
+
     for (size_t i = 0; i < count; ++i)
     {
         const DeviceProfile* const own = controls.device(devices[i].id);
+
         if (own != nullptr)
         {
             profiles[i] = *own;
             continue;
         }
+
         if (!devices[i].id.gamepad && !flown)
         {
             profiles[i] = usualProfile(devices[i], axes);
             flown = true;
+
             continue;
         }
+
         profiles[i] = {};
         profiles[i].id = devices[i].id;
         profiles[i].setName(devices[i].name);
     }
+
     return count;
 }
 
@@ -887,6 +1011,7 @@ namespace
 bool readChord(std::string_view text, KeyChord& chord)
 {
     chord = {};
+
     while (text.find('+') != std::string_view::npos)
     {
         const std::string_view with = takeTo(text, '+');
@@ -894,13 +1019,17 @@ bool readChord(std::string_view text, KeyChord& chord)
                             : same(with, "Shift") ? kWithShift
                             : same(with, "Alt")   ? kWithAlt
                                                   : 0;
+
         if (bit == 0)
         {
             return false;
         }
+
         chord.with = static_cast<uint8_t>(chord.with | bit);
     }
+
     chord.place = keyPlaceOf(trimmed(text));
+
     return chord.place != 0 && !isModifierPlace(chord.place);
 }
 
@@ -908,33 +1037,44 @@ bool readChord(std::string_view text, KeyChord& chord)
 bool readBinding(std::string_view text, bool axisFunction, DeviceBinding& binding)
 {
     binding.control = deviceControlOf(takeTo(text, ' '));
+
     if (binding.control.kind == DeviceControl::Kind::None ||
         (binding.control.kind == DeviceControl::Kind::Axis) != axisFunction)
     {
         return false;
     }
+
     binding.tuning = {};
+
     AxisTuning& tuning = binding.tuning;
+
     for (text = trimmed(text); !text.empty(); text = trimmed(text))
     {
         const std::string_view word = takeTo(text, ' ');
+
         if (same(word, "reverse"))
         {
             tuning.reversed = true;
             continue;
         }
+
         if (same(word, "linear"))
         {
             tuning.linear = true;
             continue;
         }
+
         text = trimmed(text);
+
         int32_t value = 0;
+
         if (!readNumber(takeTo(text, ' '), value))
         {
             return false;
         }
+
         const auto within = [value](int32_t least, int32_t most) { return value >= least && value <= most; };
+
         if (same(word, "dead-zone") && within(0, AxisTuning::kMostDeadZone))
         {
             tuning.deadZone = static_cast<uint8_t>(value);
@@ -956,6 +1096,7 @@ bool readBinding(std::string_view text, bool axisFunction, DeviceBinding& bindin
             return false;
         }
     }
+
     return axisFunction || tuning == AxisTuning{};
 }
 
@@ -963,36 +1104,50 @@ bool readBinding(std::string_view text, bool axisFunction, DeviceBinding& bindin
 bool readSection(std::string_view text, DeviceProfile& profile)
 {
     const std::string_view kind = takeTo(text, ' ');
+
     profile.id.gamepad = same(kind, "gamepad");
+
     if (!profile.id.gamepad && !same(kind, "joystick"))
     {
         return false;
     }
+
     text = trimmed(text);
+
     std::string_view numbers = takeTo(text, ' ');
     std::string_view ordinal = numbers;
+
     numbers = takeTo(ordinal, '#');
+
     const std::string_view vendor = takeTo(numbers, ':');
     int32_t value = 0;
+
     if (!readNumber(vendor, value, 16) || value > 0xFFFF)
     {
         return false;
     }
+
     profile.id.vendor = static_cast<uint16_t>(value);
+
     if (!readNumber(numbers, value, 16) || value > 0xFFFF)
     {
         return false;
     }
+
     profile.id.product = static_cast<uint16_t>(value);
+
     if (!ordinal.empty())
     {
         if (!readNumber(ordinal, value) || value < 1 || value > 99)
         {
             return false;
         }
+
         profile.id.ordinal = static_cast<uint8_t>(value - 1);
     }
+
     profile.setName(trimmed(text));
+
     return true;
 }
 } // namespace
@@ -1005,42 +1160,56 @@ size_t readControls(std::string_view text, Controls& controls, std::span<Control
         Keyboard,
         Device,
     };
+
     controls = Controls();
+
     size_t wrong = 0;
     uint32_t line = 0;
+
     const auto tell = [&](std::string_view reason)
     {
         if (wrong < problems.size())
         {
             problems[wrong] = {line, reason};
         }
+
         ++wrong;
     };
+
     if (text.size() >= 3 && text.substr(0, 3) == "\xEF\xBB\xBF")
     {
         text.remove_prefix(3);
     }
+
     Part part = Part::None;
     DeviceProfile* device = nullptr;
+
     while (!text.empty())
     {
         ++line;
+
         std::string_view whole = takeTo(text, '\n');
+
         if (whole.empty() || whole.front() == '#')
         {
             continue;
         }
+
         if (whole.front() == '[')
         {
             part = Part::None;
             whole.remove_prefix(1);
+
             const std::string_view section = takeTo(whole, ']');
+
             if (same(section, "keyboard"))
             {
                 part = Part::Keyboard;
                 continue;
             }
+
             DeviceProfile read;
+
             if (!readSection(section, read))
             {
                 tell("no [keyboard], [joystick vendor:product name] or [gamepad vendor:product name]");
@@ -1052,14 +1221,18 @@ size_t readControls(std::string_view text, Controls& controls, std::span<Control
             else
             {
                 part = Part::Device;
+
                 for (size_t i = 0; i < controls.deviceCount; ++i)
                 {
                     device = controls.devices[i].id == read.id ? &controls.devices[i] : device;
                 }
             }
+
             continue;
         }
+
         const size_t equals = whole.find('=');
+
         if (part == Part::None || equals == std::string_view::npos)
         {
             // The lines of a section that did not read are not told one by one.
@@ -1067,16 +1240,21 @@ size_t readControls(std::string_view text, Controls& controls, std::span<Control
             {
                 tell("no function = key");
             }
+
             continue;
         }
+
         const uint8_t function = controlFunctionOf(trimmed(whole.substr(0, equals)));
         std::string_view values = trimmed(whole.substr(equals + 1));
+
         if (function == kNoFunction)
         {
             tell("no such function");
             continue;
         }
+
         const bool none = values.empty() || same(values, "none");
+
         if (part == Part::Keyboard)
         {
             if (function < kAxisFunctions)
@@ -1084,10 +1262,13 @@ size_t readControls(std::string_view text, Controls& controls, std::span<Control
                 tell("an axis has no key");
                 continue;
             }
+
             controls.clearKeys(function);
+
             while (!none && !values.empty())
             {
                 KeyChord chord;
+
                 if (readChord(takeTo(values, ','), chord))
                 {
                     controls.setKey(function, chord, true);
@@ -1097,11 +1278,14 @@ size_t readControls(std::string_view text, Controls& controls, std::span<Control
                     tell("no such key");
                 }
             }
+
             continue;
         }
+
         while (!none && !values.empty())
         {
             DeviceBinding binding;
+
             if (!readBinding(takeTo(values, ','), function < kAxisFunctions, binding))
             {
                 tell("no such button, hat or axis for this");
@@ -1112,12 +1296,14 @@ size_t readControls(std::string_view text, Controls& controls, std::span<Control
             }
         }
     }
+
     return wrong;
 }
 
 size_t writeControls(const Controls& controls, std::span<char> out)
 {
     Text text{out};
+
     text.add(
         "# Su-27 Flanker Reborn: the keys, joysticks and gamepads as assigned in SETTINGS, CONTROLS.\n"
         "# [keyboard] has only what differs from the usual keys: function = key, or none. A key is named by its\n"
@@ -1126,23 +1312,30 @@ size_t writeControls(const Controls& controls, std::span<char> out)
         "# axis: reverse, dead-zone 0..50, curve -100..100, range 10..100, output 10..100; linear: without the\n"
         "# square the original takes of the stick's and the rudder's deflection.\n"
         "# Without this file everything is as it was at the start.\n");
+
     bool any = false;
+
     for (size_t i = kAxisFunctions; i < kFunctions.size(); ++i)
     {
         if (controls.keys[i] == kFunctions[i].usual)
         {
             continue;
         }
+
         text.add(any ? "" : "\n[keyboard]\n").add(kFunctions[i].id).add(" = ");
         any = true;
+
         bool first = true;
+
         for (const KeyChord& chord : controls.keys[i])
         {
             if (chord.place == 0)
             {
                 continue;
             }
+
             std::array<char, 8> scratch{};
+
             text.add(first ? "" : ", ");
             text.add((chord.with & kWithCtrl) != 0 ? "Ctrl+" : "");
             text.add((chord.with & kWithShift) != 0 ? "Shift+" : "");
@@ -1150,55 +1343,73 @@ size_t writeControls(const Controls& controls, std::span<char> out)
             text.add(keyPlaceName(chord.place, scratch));
             first = false;
         }
+
         text.add(first ? "none\n" : "\n");
     }
+
     for (size_t d = 0; d < controls.deviceCount; ++d)
     {
         const DeviceProfile& device = controls.devices[d];
+
         text.add(device.id.gamepad ? "\n[gamepad " : "\n[joystick ");
         text.hex(device.id.vendor, 4).add(":").hex(device.id.product, 4);
+
         if (device.id.ordinal != 0)
         {
             text.add("#").number(device.id.ordinal + 1);
         }
+
         text.add(device.nameText().empty() ? "" : " ").add(device.nameText()).add("]\n");
+
         for (size_t i = 0; i < kFunctions.size(); ++i)
         {
             bool first = true;
+
             for (const DeviceBinding& binding : device.all())
             {
                 if (binding.function != i)
                 {
                     continue;
                 }
+
                 std::array<char, 16> scratch{};
+
                 text.add(first ? kFunctions[i].id : std::string_view(", ")).add(first ? " = " : "");
                 text.add(deviceControlName(binding.control, scratch));
+
                 const AxisTuning& tuning = binding.tuning;
                 const AxisTuning plain;
+
                 text.add(tuning.reversed ? " reverse" : "");
                 text.add(tuning.linear ? " linear" : "");
+
                 if (tuning.deadZone != plain.deadZone)
                 {
                     text.add(" dead-zone ").number(tuning.deadZone);
                 }
+
                 if (tuning.curve != plain.curve)
                 {
                     text.add(" curve ").number(tuning.curve);
                 }
+
                 if (tuning.range != plain.range)
                 {
                     text.add(" range ").number(tuning.range);
                 }
+
                 if (tuning.output != plain.output)
                 {
                     text.add(" output ").number(tuning.output);
                 }
+
                 first = false;
             }
+
             text.add(first ? "" : "\n");
         }
     }
+
     return text.ok ? text.length : 0;
 }
 

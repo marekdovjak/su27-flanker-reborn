@@ -22,20 +22,24 @@ constexpr int32_t kMax32 = std::numeric_limits<int32_t>::max();
 constexpr std::array<uint16_t, TrigTables::kSineEntries> linearSine()
 {
     std::array<uint16_t, TrigTables::kSineEntries> table{};
+
     for (size_t i = 0; i < table.size(); ++i)
     {
         table[i] = static_cast<uint16_t>(i < 256 ? i * 64 : 0x4000);
     }
+
     return table;
 }
 
 constexpr std::array<uint16_t, TrigTables::kArctangentEntries> linearArctangent()
 {
     std::array<uint16_t, TrigTables::kArctangentEntries> table{};
+
     for (size_t i = 0; i < table.size(); ++i)
     {
         table[i] = static_cast<uint16_t>(i * 8);
     }
+
     return table;
 }
 
@@ -93,8 +97,11 @@ TEST_CASE("fixed: arctangent by octants, the table's low byte only between entri
 
     // Between two entries only the low byte of their difference counts.
     std::array<uint16_t, TrigTables::kArctangentEntries> steep = kArctangent;
+
     steep[1] = 0x123;
+
     const TrigTables tables{kSine, steep};
+
     CHECK(arctangent(tables, 1, 512) == (0x23 * 0x80) >> 8); // the ratio 0x80: entry 0, halfway
 }
 
@@ -184,6 +191,7 @@ TEST_CASE("fixed: the square root and the length of a vector")
 TEST_CASE("fixed: normalize scales to 0x4000 and returns the length before")
 {
     Vector3s v{3, 4, 0};
+
     CHECK(normalize(v) == 5u);
     CHECK(same(v, {9830, 13107, 0}));
 

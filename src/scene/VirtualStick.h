@@ -47,11 +47,13 @@ public:
 
     // The throttle's lever at the military power (a start in the air) or idle (on the ground).
     void startThrottle(bool military);
+
     // The lever, 0..1 of its way.
     double lever() const
     {
         return lever_;
     }
+
     void setLever(double lever);
     // The lever where the simulation's throttle stands (between the military power and the afterburner: the stop).
     void setThrottle(int32_t throttle);
@@ -73,14 +75,17 @@ public:
     {
         return x_;
     }
+
     double y() const
     {
         return y_;
     }
+
     double rudder() const
     {
         return rudder_;
     }
+
     // In the simulation's 0..0x1000.
     int32_t throttle() const;
     TouchReading reading() const;

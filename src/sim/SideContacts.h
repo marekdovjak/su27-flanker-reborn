@@ -40,6 +40,7 @@ class SideContactsEvent final : public Event
 {
 public:
     uint32_t run(World& world) override;
+
     EventType type() const override
     {
         return EventType::SideContacts;

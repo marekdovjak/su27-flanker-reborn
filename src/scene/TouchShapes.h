@@ -24,6 +24,7 @@ public:
     void box(const TouchBox& b, const TouchColour& fill, const TouchColour& line, double border)
     {
         TouchShape s;
+
         s.x = static_cast<float>(b.x);
         s.y = static_cast<float>(b.y);
         s.halfLong = static_cast<float>(b.halfWide);
@@ -42,11 +43,14 @@ public:
         const size_t count = touchText(words, strokes);
         double size = high * unit_;
         const double wide = static_cast<double>(touchTextWidth(words)) * size;
+
         if (most > 0.0 && wide > most)
         {
             size *= most / wide;
         }
+
         const float half = static_cast<float>(size * 0.075 < 0.5 ? 0.5 : size * 0.075);
+
         for (size_t i = 0; i < count; ++i)
         {
             const float x0 = static_cast<float>(x + static_cast<double>(strokes[i].x0) * size);
@@ -55,6 +59,7 @@ public:
             const float dy = static_cast<float>(static_cast<double>(strokes[i].y1 - strokes[i].y0) * size);
             const float along = lengthOf(dx, dy);
             TouchShape s;
+
             s.x = x0 + dx / 2.0f;
             s.y = y0 + dy / 2.0f;
             s.alongX = along > 0.0f ? dx / along : 1.0f;
@@ -77,17 +82,22 @@ private:
     {
         // Newton's root from an estimate that is never too small.
         const float square = x * x + y * y;
+
         if (square <= 0.0f)
         {
             return 0.0f;
         }
+
         float root = (x < 0.0f ? -x : x) + (y < 0.0f ? -y : y);
+
         for (int32_t i = 0; i < 6; ++i)
         {
             root = (root + square / root) / 2.0f;
         }
+
         return root;
     }
+
     void add(const TouchShape& s)
     {
         if (count_ < out_.size())

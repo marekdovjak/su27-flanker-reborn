@@ -87,6 +87,7 @@ bool sameIgnoringCase(std::string_view a, std::string_view b)
     {
         return false;
     }
+
     for (size_t i = 0; i < a.size(); ++i)
     {
         if (lower(a[i]) != lower(b[i]))
@@ -94,6 +95,7 @@ bool sameIgnoringCase(std::string_view a, std::string_view b)
             return false;
         }
     }
+
     return true;
 }
 
@@ -104,15 +106,19 @@ std::optional<uint32_t> scriptNumber(std::string_view text)
     {
         return std::nullopt;
     }
+
     uint32_t value = 0;
+
     for (const char c : text)
     {
         if (c < '0' || c > '9')
         {
             return std::nullopt;
         }
+
         value = value * 10 + static_cast<uint32_t>(c - '0');
     }
+
     return value;
 }
 
@@ -125,6 +131,7 @@ std::optional<uint8_t> scriptKeyCode(std::string_view name)
             return key.code;
         }
     }
+
     for (const KeyName& key : kScriptNames)
     {
         if (sameIgnoringCase(key.name, name))
@@ -132,29 +139,37 @@ std::optional<uint8_t> scriptKeyCode(std::string_view name)
             return key.code;
         }
     }
+
     if (name.size() == 7 && sameIgnoringCase(name.substr(0, 6), "numpad") && name[6] >= '0' && name[6] <= '9')
     {
         constexpr std::array<uint8_t, 10> kNumpad{0x52, 0x4F, 0x50, 0x51, 0x4B, 0x4C, 0x4D, 0x47, 0x48, 0x49};
+
         return kNumpad[static_cast<size_t>(name[6] - '0')];
     }
+
     if (name.size() > 2 && name.size() <= 4 && name[0] == '0' && lower(name[1]) == 'x')
     {
         uint32_t value = 0;
+
         for (const char c : name.substr(2))
         {
             const char l = lower(c);
             const bool digit = l >= '0' && l <= '9';
+
             if (!digit && (l < 'a' || l > 'f'))
             {
                 return std::nullopt;
             }
+
             value = value * 16 + static_cast<uint32_t>(digit ? l - '0' : l - 'a' + 10);
         }
+
         if (value != 0 && value < 0x80)
         {
             return static_cast<uint8_t>(value);
         }
     }
+
     return std::nullopt;
 }
 
@@ -164,14 +179,17 @@ std::optional<uint8_t> hexDigit(char c)
     {
         return static_cast<uint8_t>(c - '0');
     }
+
     if (c >= 'a' && c <= 'f')
     {
         return static_cast<uint8_t>(c - 'a' + 10);
     }
+
     if (c >= 'A' && c <= 'F')
     {
         return static_cast<uint8_t>(c - 'A' + 10);
     }
+
     return std::nullopt;
 }
 } // namespace
@@ -185,7 +203,9 @@ std::string_view traceKeyName(uint8_t code, std::array<char, 4>& scratch)
             return key.name;
         }
     }
+
     scratch = {'0', 'x', kHexDigits[code >> 4], kHexDigits[code & 0xF]};
+
     return std::string_view(scratch.data(), scratch.size());
 }
 
@@ -195,6 +215,7 @@ std::optional<uint8_t> traceKeyCode(std::string_view name)
     {
         return std::nullopt;
     }
+
     for (const KeyName& key : kKeyNames)
     {
         if (key.name == name)
@@ -202,15 +223,18 @@ std::optional<uint8_t> traceKeyCode(std::string_view name)
             return key.code;
         }
     }
+
     if (name.size() == 4 && name[0] == '0' && name[1] == 'x')
     {
         const std::optional<uint8_t> high = hexDigit(name[2]);
         const std::optional<uint8_t> low = hexDigit(name[3]);
+
         if (high && low && *high < 8)
         {
             return static_cast<uint8_t>((*high << 4) | *low);
         }
     }
+
     return std::nullopt;
 }
 
@@ -218,49 +242,63 @@ std::optional<size_t> parseKeyScript(std::string_view script, std::span<Scripted
 {
     size_t count = 0;
     size_t at = 0;
+
     while (at <= script.size())
     {
         size_t end = script.find(',', at);
+
         if (end == std::string_view::npos)
         {
             end = script.size();
         }
+
         const std::string_view entry = script.substr(at, end - at);
+
         if (!entry.empty())
         {
             badAt = at;
+
             const size_t sign = entry.find('@');
+
             if (sign == std::string_view::npos)
             {
                 return std::nullopt;
             }
+
             const size_t plus = entry.find('+', sign);
             const std::optional<uint8_t> code = scriptKeyCode(entry.substr(0, sign));
             const std::optional<uint32_t> step = scriptNumber(
                 entry.substr(sign + 1, plus == std::string_view::npos ? std::string_view::npos : plus - sign - 1));
             const std::optional<uint32_t> held =
                 plus == std::string_view::npos ? std::optional<uint32_t>(1) : scriptNumber(entry.substr(plus + 1));
+
             if (!code || !step || !held || count + 2 > out.size())
             {
                 return std::nullopt;
             }
+
             // The original handles a key after the step it was given at: the CTRL step is one more.
             out[count++] = {*step + 1, *code, true};
             out[count++] = {*step + *held + 1, *code, false};
         }
+
         at = end + 1;
     }
+
     // Sorted by step, the order kept among one step's (an insertion sort: the scripts are short).
     for (size_t i = 1; i < count; ++i)
     {
         const ScriptedKey key = out[i];
         size_t j = i;
+
         for (; j > 0 && out[j - 1].step > key.step; --j)
         {
             out[j] = out[j - 1];
         }
+
         out[j] = key;
     }
+
     return count;
 }
 
@@ -284,6 +322,7 @@ std::optional<JoystickInput> traceJoystickInput(std::string_view name)
             return static_cast<JoystickInput>(i);
         }
     }
+
     return std::nullopt;
 }
 
@@ -296,26 +335,34 @@ std::optional<size_t> parseJoystickScript(std::string_view script, std::span<Scr
 {
     size_t count = 0;
     size_t at = 0;
+
     while (at <= script.size())
     {
         size_t end = script.find(',', at);
+
         if (end == std::string_view::npos)
         {
             end = script.size();
         }
+
         const std::string_view entry = script.substr(at, end - at);
+
         if (!entry.empty())
         {
             badAt = at;
+
             const size_t equals = entry.find('=');
             const size_t sign = entry.find('@');
+
             if (equals == std::string_view::npos || sign == std::string_view::npos || sign < equals ||
                 count == out.size())
             {
                 return std::nullopt;
             }
+
             const std::string_view name = entry.substr(0, equals);
             std::optional<JoystickInput> input;
+
             for (size_t i = 0; i < kJoystickNames.size(); ++i)
             {
                 if (sameIgnoringCase(kJoystickNames[i].substr(kTraceJoystickPrefix.size()), name))
@@ -323,26 +370,34 @@ std::optional<size_t> parseJoystickScript(std::string_view script, std::span<Scr
                     input = static_cast<JoystickInput>(i);
                 }
             }
+
             const std::optional<uint32_t> value = scriptNumber(entry.substr(equals + 1, sign - equals - 1));
             const std::optional<uint32_t> step = scriptNumber(entry.substr(sign + 1));
+
             if (!input || !value || !step || *value > static_cast<uint32_t>(joystickInputMost(*input)))
             {
                 return std::nullopt;
             }
+
             out[count++] = {*step, *input, static_cast<int32_t>(*value)};
         }
+
         at = end + 1;
     }
+
     for (size_t i = 1; i < count; ++i)
     {
         const ScriptedJoystick reading = out[i];
         size_t j = i;
+
         for (; j > 0 && out[j - 1].step > reading.step; --j)
         {
             out[j] = out[j - 1];
         }
+
         out[j] = reading;
     }
+
     return count;
 }
 

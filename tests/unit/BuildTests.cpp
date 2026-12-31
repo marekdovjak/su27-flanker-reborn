@@ -11,11 +11,13 @@ TEST_CASE("build: a * b + c is two roundings, never a fused multiply-add")
     volatile double b = 1.0 - 0x1p-30;
     volatile double c = -1.0;
     const double twoRoundings = a * b + c;
+
     CHECK(twoRoundings == 0.0);
 
     volatile float af = 1.0f + 0x1p-13f;
     volatile float bf = 1.0f - 0x1p-13f;
     volatile float cf = -1.0f;
     const float twoRoundingsF = af * bf + cf;
+
     CHECK(twoRoundingsF == 0.0f);
 }

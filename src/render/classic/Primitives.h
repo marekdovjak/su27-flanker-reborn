@@ -129,10 +129,12 @@ public:
     {
         return raster_;
     }
+
     PaintDriver driver() const
     {
         return driver_;
     }
+
     // The scene makes the smooth driver's choices (the mode the original's scene reads is not the software one's).
     bool smooth() const
     {
@@ -183,10 +185,12 @@ public:
     {
         smokeMarked_ = true;
     }
+
     bool smokeMarked() const
     {
         return smokeMarked_;
     }
+
     void setSmokeMarked(bool marked)
     {
         smokeMarked_ = marked;
@@ -194,10 +198,12 @@ public:
 
 private:
     Primitive state(PrimitiveKind kind) const;
+
     bool drawn() const
     {
         return driver_ != PaintDriver::Smooth;
     }
+
     void addPolygon(PrimitiveKind kind, int32_t count, std::span<const Corner> corners,
                     std::span<const uint8_t> colours, size_t known);
 

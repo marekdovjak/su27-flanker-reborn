@@ -35,10 +35,12 @@ void AiAircraft::unlockAltitude()
 void AiAircraft::lookForTarget(World& world)
 {
     SimObject* const found = findTarget(world, nullptr, 0);
+
     if (found == nullptr)
     {
         return;
     }
+
     const auto take = [this, &world, found]
     {
         if (chooseGuided(world))
@@ -48,11 +50,13 @@ void AiAircraft::lookForTarget(World& world)
             aiFlags &= ~kAiFollowsTerrain;
         }
     };
+
     if (tailId == 0)
     {
         take();
         return;
     }
+
     // From its flight's tail up: the first member without a target that has a guided body gets it; itself takes it too
     // on the way.
     for (Aircraft* member = flightTail(world); member != nullptr; member = member->leader)
@@ -60,13 +64,16 @@ void AiAircraft::lookForTarget(World& world)
         const bool own = member == this;
         const bool asked =
             (member->flightFlags & kFlightJoined) != 0 || (world.version != data::MissionVersion::FM10 && own);
+
         if (member->targetId != 0 || !asked)
         {
             continue;
         }
+
         if (own)
         {
             take();
+
             if (target.get() == found && world.corrections.has(data::Correction::FlightOrders))
             {
                 break; // (the original sends a leader above it at the same one too)
@@ -86,6 +93,7 @@ void AiAircraft::shareTarget(World& world)
     const SimObject& at = *target.get();
     int32_t nearest = kShareReach;
     const Aircraft* chosen = nullptr;
+
     for (Aircraft* member = asAircraft(world.objects.find(tailId)); member != nullptr && member != this;
          member = member->leader)
     {
@@ -93,15 +101,18 @@ void AiAircraft::shareTarget(World& world)
         {
             continue;
         }
+
         const Vector3i offset = core::fixed::sub(member->pose.position, at.pose.position);
         const int32_t distance = approxLength3(offset.x, offset.y, offset.z);
         const bool armed = member->chooseGuided(world);
+
         if ((armed || distance <= kShareNear) && distance < nearest)
         {
             nearest = distance;
             chosen = member;
         }
     }
+
     if (chosen != nullptr)
     {
         world.messages.send({id, chosen->id, kMessageAttack, static_cast<int16_t>(at.id)});
@@ -117,17 +128,23 @@ void AiAircraft::fight(World& world)
         ++phase;
         return;
     }
+
     const SimObject& at = *target.get();
+
     engage(world, at);
+
     const bool armed = stations.selectedWeapon >= 0;
+
     if ((targetRange >= kFightRange && !armed) || at.pose.position.y <= kFightLowest)
     {
         phase = kCombatEnd;
         return;
     }
+
     if (targetRange < kGunRange)
     {
         aiFlags |= kAiInFormation;
+
         if (targetCos > kGunCosine && aspectCos > 0)
         {
             fireGun(world);
@@ -142,14 +159,17 @@ void AiAircraft::fight(World& world)
         aiFlags &= ~kAiInFormation;
         lockAndLaunch(world);
     }
+
     if ((world.clock & kShareClock) == 0 && targetRange < kShareRange && leader == nullptr && tailId != 0)
     {
         shareTarget(world);
     }
+
     // Its guided body's flight counted down; over, the fight begins anew the step after.
     if (missileTime > 0)
     {
         missileTime = sub(missileTime, 1);
+
         if (missileTime == 0)
         {
             missileTime = -1;
@@ -171,13 +191,17 @@ int32_t AiAircraft::modeAirCombat(World& world)
         {
             return -1;
         }
+
         searchIn = sub(searchIn, 1);
+
         if (searchIn < 1)
         {
             lookForTarget(world);
             searchIn = kSearchPeriod;
         }
+
         return 0;
+
     case kCombatBegin:
         unlockAltitude();
         chooseGuided(world);
@@ -185,27 +209,33 @@ int32_t AiAircraft::modeAirCombat(World& world)
         ++phase;
         targetId = target.id();
         [[fallthrough]];
+
     case kCombatFight:
         fight(world);
         break;
+
     case kCombatEnd:
         lockTime = 0;
         target.set(nullptr);
         targetId = 0;
         ++phase;
+
         if (world.version < data::MissionVersion::FM12)
         {
             // A waypoint back: the end of this mode goes on to it again.
             --waypoint;
             aiFlags = (aiFlags | kAiBusy) & ~kAiOffRoute;
         }
+
         manoeuvre = kManoeuvreLevelOff;
         manoeuvreTime = kEndManoeuvreTime;
         world.messages.send({id, topLeader()->id, kMessageFree, static_cast<int16_t>(id)});
         break;
+
     default:
         break;
     }
+
     return pursue(world, target.get()) != 0 && phase == kCombatOver ? -1 : 0;
 }
 

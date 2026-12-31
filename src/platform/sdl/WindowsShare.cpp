@@ -35,9 +35,11 @@ struct Sharing
     DataTransferManager manager{nullptr};
     winrt::event_token asked{};
 };
+
 Sharing& sharing()
 {
     static Sharing* const only = new Sharing;
+
     return *only;
 }
 
@@ -51,16 +53,20 @@ winrt::fire_and_forget give(DataRequestedEventArgs args, std::wstring path, std:
 {
     const DataRequest request = args.Request();
     const auto later = request.GetDeferral();
+
     try
     {
         request.Data().Properties().Title(title);
+
         const StorageFile file = co_await StorageFile::GetFileFromPathAsync(path);
+
         request.Data().SetStorageItems(winrt::single_threaded_vector<IStorageItem>({file}), true);
     }
     catch (const winrt::hresult_error& error)
     {
         request.FailWithDisplayText(error.message());
     }
+
     later.Complete();
 }
 } // namespace
@@ -72,28 +78,34 @@ bool shareWindowsFile(void* hwnd, const char* path, const char* title, std::stri
     {
         // SDL has the thread's apartment already; another kind of it serves as well.
         const HRESULT apartment = RoInitialize(RO_INIT_SINGLETHREADED);
+
         if (FAILED(apartment) && apartment != RPC_E_CHANGED_MODE)
         {
             winrt::throw_hresult(apartment);
         }
+
         const HWND window = static_cast<HWND>(hwnd);
         const std::wstring whole =
             std::filesystem::absolute(winrt::to_hstring(path).c_str()).make_preferred().wstring();
         const std::wstring named = winrt::to_hstring(title).c_str();
         const auto interop = winrt::get_activation_factory<DataTransferManager, IDataTransferManagerInterop>();
         Sharing& now = sharing();
+
         if (now.manager != nullptr)
         {
             now.manager.DataRequested(now.asked); // the file before is no longer given
             now.manager = nullptr;
         }
+
         DataTransferManager manager{nullptr};
+
         winrt::check_hresult(
             interop->GetForWindow(window, winrt::guid_of<DataTransferManager>(), winrt::put_abi(manager)));
         now.asked = manager.DataRequested([whole, named](const DataTransferManager&, const DataRequestedEventArgs& args)
                                           { give(args, whole, named); });
         now.manager = manager;
         winrt::check_hresult(interop->ShowShareUIForWindow(window));
+
         return true;
     }
     catch (const winrt::hresult_error& failed)
@@ -104,6 +116,7 @@ bool shareWindowsFile(void* hwnd, const char* path, const char* title, std::stri
     {
         error = failed.what();
     }
+
     return false;
 }
 

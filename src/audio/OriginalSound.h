@@ -59,14 +59,17 @@ public:
     {
         return buffer_;
     }
+
     const SoundSwitches& switches() const
     {
         return switches_;
     }
+
     bool outputOpen() const
     {
         return open_;
     }
+
     size_t queued() const
     {
         return queuedCount_;

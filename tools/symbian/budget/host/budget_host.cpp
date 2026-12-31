@@ -20,6 +20,7 @@ double Seconds()
     }
 
     QueryPerformanceCounter(&now);
+
     return static_cast<double>(now.QuadPart) / static_cast<double>(frequency.QuadPart);
 }
 } // namespace
@@ -41,6 +42,7 @@ int main(int argc, char** argv)
     }
 
     std::fprintf(file, "budget.tag=msvc-x64\n");
+
     const size_t sizes[] = {64, 256, 1024};
 
     for (size_t bodies : sizes)
@@ -74,12 +76,15 @@ int main(int argc, char** argv)
         } while (Seconds() - start < 2.0);
 
         const double us = (Seconds() - start) * 1e6 / steps;
+
         std::fprintf(file, "cpu.%zu.us_per_step=%.0f\n", bodies, us);
         std::fprintf(file, "cpu.%zu.ns_per_body=%.0f\n", bodies, us * 1000.0 / static_cast<double>(bodies));
         world.destroy();
     }
 
     std::fprintf(file, "budget.end=ok\n");
+
     const bool closed = std::fclose(file) == 0;
+
     return closed ? 0 : 1;
 }

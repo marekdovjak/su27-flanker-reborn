@@ -190,37 +190,45 @@ public:
     {
         return count_;
     }
+
     const OverlayItem& item(size_t i) const
     {
         return items_[i];
     }
+
     // Items past kMaxItems are counted here, not kept.
     size_t dropped() const
     {
         return dropped_;
     }
+
     OverlayState& state()
     {
         return state_;
     }
+
     // The HUD as drawn into this list (drawn false: no HUD).
     HudRecord& hud()
     {
         return hud_;
     }
+
     const HudRecord& hud() const
     {
         return hud_;
     }
+
     // The cockpit as drawn into this list (drawn false: no cockpit).
     CockpitRecord& cockpit()
     {
         return cockpit_;
     }
+
     const CockpitRecord& cockpit() const
     {
         return cockpit_;
     }
+
     // The cockpit pictures' light as their bytes are mapped (Scene's CockpitPictures; 0 none): a renderer that keeps
     // a picture's copy knows by it when the bytes changed.
     int32_t cockpitLight = 0;
@@ -231,34 +239,41 @@ public:
         state_.centreX = x;
         state_.centreY = y;
     }
+
     void setClip(const OverlayClip& clip)
     {
         state_.clip = clip;
     }
+
     // An engine's colour: the frame index is the colour + the game colours' base.
     void setColour(uint8_t engineColour);
     // The second colour, as the first (a recoloured polygon's: the colour it takes).
     void setColour2(uint8_t engineColour);
+
     void setFillMode(uint8_t mode)
     {
         state_.fill = mode;
         state_.inherited = static_cast<uint8_t>(state_.inherited & ~kInheritedFill);
     }
+
     void setBitmapMode(uint8_t mode)
     {
         state_.bitmapMode = mode;
         state_.inherited = static_cast<uint8_t>(state_.inherited & ~kInheritedBitmapMode);
     }
+
     void setFont(OverlayFont font, std::span<const uint8_t> bytes)
     {
         state_.font = font;
         state_.fontBytes = bytes;
     }
+
     // The part the next items belong to.
     void setPart(OverlayPart part)
     {
         state_.part = part;
     }
+
     // The part begins here: its drawing state and its first item recorded in the HUD's record (a HUD part).
     void beginHudPart(OverlayPart part);
     // The rasteriser's slot 13: the clip narrowed to (x1, y1)..(x2, y2) + the view centre; true when not empty.

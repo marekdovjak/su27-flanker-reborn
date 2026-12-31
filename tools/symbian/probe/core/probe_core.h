@@ -29,10 +29,12 @@ public:
     {
         return buffer_;
     }
+
     size_t size() const
     {
         return used_;
     }
+
     bool overflowed() const
     {
         return overflow_;

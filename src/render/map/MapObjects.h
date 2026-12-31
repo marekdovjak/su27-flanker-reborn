@@ -42,6 +42,7 @@ public:
     // Over the ground just drawn of the same view, `highest` the ground's (MapGround::highest). True: cells in view
     // are still to be made, another picture shows more; `whole` makes them all at once.
     bool draw(const MapView& view, int32_t width, int32_t height, float highest, bool whole = false);
+
     size_t cellsDrawn() const
     {
         return drawn_;
@@ -55,12 +56,14 @@ private:
         gl::GLuint indices = 0;
         std::vector<MapObjectStep> steps;
     };
+
     struct Cell
     {
         bool made = false;
         uint64_t shown = 0; // the last picture it was in
         std::vector<Part> parts;
     };
+
     size_t makeCell(size_t index); // the corners made
     void freeCell(Cell& cell);
     void freeOld();

@@ -111,68 +111,83 @@ public:
     // The layout's size for a window: points, made smaller where the page would not fit (`least` its smallest size) and
     // a little larger where there is much more room than `usual`.
     void setArea(const Area& area, const Box& least, const Box& usual);
+
     float width() const
     {
         return width_;
     }
+
     float height() const
     {
         return height_;
     }
+
     // The whole window in points, the system's edges too: for what lies under everything.
     Box window() const;
+
     float unit() const
     {
         return unit_;
     }
+
     // Larger letters in the same boxes, the small ones enlarged the most: for a display of a few inches. The sizes and
     // the lines' heights a page gives stay those of the usual letters.
     void setLargeLetters(bool large)
     {
         large_ = large;
     }
+
     bool largeLetters() const
     {
         return large_;
     }
+
     // What a size is drawn as, and what a line of it takes at least: for a page that measures its texts itself.
     float letters(float size) const;
     float lines(float size, float high) const;
 
     void begin(const Input& input, uint64_t milliseconds);
     void end();
+
     // The time of this pass, in ms, as begin() got it.
     uint64_t now() const
     {
         return now_;
     }
+
     // Something moves by itself: build and draw again at the next picture.
     bool moving() const
     {
         return moving_;
     }
+
     // Something is pressed and not let go yet.
     bool holding() const
     {
         return held_ != 0;
     }
+
     // Escape or the pad's right button, once: the page asks for it after its elements (a field takes it first).
     bool back();
+
     // For what lies under all elements (the editor's map), after them: whether no element took this input; and the
     // input taken by the page itself.
     bool free() const
     {
         return !used_ && enabled_ && held_ == 0;
     }
+
     void take()
     {
         used_ = true;
     }
+
     // This build's input, its place in points.
     const Input& input() const
     {
         return input_;
     }
+
     Canvas& canvas()
     {
         return canvas_;
@@ -183,6 +198,7 @@ public:
     {
         enabled_ = on;
     }
+
     bool enabled() const
     {
         return enabled_;
@@ -200,6 +216,7 @@ public:
     bool slider(std::string_view name, const Box& box, float& value, float step);
     // A number's text between − and +: -1 or 1 pressed, 0 nothing. Held down it goes on, faster and faster.
     int32_t stepper(std::string_view name, const Box& box, std::string_view text, float size = 17.0f);
+
     // A time of day between − and +. Its hours, minutes and seconds are taken in hand by a press or by Enter: − and +
     // go by that one, digits write it and go on to the next. With none in hand − and + go by `usual` seconds.
     struct ClockResult
@@ -207,6 +224,7 @@ public:
         int32_t by = 0;     // seconds later (sooner: below 0)
         int32_t typed = -1; // the time written, in seconds of the day; -1: none
     };
+
     ClockResult clock(std::string_view name, const Box& box, int32_t now, bool seconds, int32_t usual,
                       float size = 17.0f);
     // One line of typed text in `text` (`length` bytes of it in use); true when it changed.
@@ -233,6 +251,7 @@ public:
         bool tapped = false;    // by the pointer or a finger
         bool activated = false; // pressed twice, or by Enter: do what the row is for
     };
+
     void beginList(std::string_view name, const Box& box, float rowHeight, size_t count, size_t& chosen, size_t& first,
                    size_t& last);
     Box row(size_t index) const;
@@ -265,6 +284,7 @@ public:
         float nearer = 0.0f; // notches of the wheel
         bool inHand = false; // the keys turn it
     };
+
     TurnResult turntable(std::string_view name, const Box& box);
 
     // Without an answer.
@@ -280,19 +300,23 @@ public:
     {
         return {left_ + box.x * unit_, top_ + box.y * unit_, box.w * unit_, box.h * unit_};
     }
+
     // The field typed into: its place in pixels and the cursor's from its left edge; false: none.
     bool typing(Box& place, float& caret) const;
+
     // The page down to `bottom` belongs to the field typed into: the system's keyboard, which moves the picture so that
     // the field stays in sight, leaves this above it too. Called after the field.
     void keepWithField(float bottom)
     {
         typingBox_.h = typing_ && bottom > typingBox_.bottom() ? bottom - typingBox_.y : typingBox_.h;
     }
+
     // It has many lines.
     bool typingLines() const
     {
         return typing_ && typingLines_;
     }
+
     // The field typed into is let go, as by Escape: the person closed the system's keyboard.
     void leaveField();
     // True once after a text's PASTE: the program answers with the clipboard's words as Input::Kind::Text.
@@ -304,11 +328,13 @@ public:
     bool find(std::string_view name, Box& place) const;
     // A place of the layout in the window's pixels.
     void toPixels(float x, float y, float& px, float& py) const;
+
     // The page's words of the last build, a line for each text.
     std::string_view spoken() const
     {
         return {spoken_.data(), spokenSize_};
     }
+
     void focus(std::string_view name);
     // The element the keys act on; empty when none was chosen yet.
     bool focused(std::string_view name) const;
@@ -317,6 +343,7 @@ public:
 
 private:
     using Id = uint32_t;
+
     struct Item
     {
         Id id = 0;
@@ -324,6 +351,7 @@ private:
         bool usable = true;
         bool scrolled = false; // in the box of elements
     };
+
     struct Scroll
     {
         Id id = 0;
@@ -333,6 +361,7 @@ private:
         size_t wanted = kNone; // a row to bring into view
         uint64_t used = 0;     // the build it was last on
     };
+
     static constexpr size_t kNone = static_cast<size_t>(-1);
     static constexpr size_t kMaxItems = 256;
     static constexpr size_t kMaxScrolls = 16;
@@ -428,6 +457,7 @@ private:
         bool usable = false;
         bool elements = false;
     } scrolled_;
+
     // The box of elements of the page being built.
     struct
     {
@@ -435,6 +465,7 @@ private:
         Box box;
         float around = 0.0f;
     } elements_;
+
     // The pointer pressed on a slider moves it (a finger in a box of elements only once it goes along it).
     bool slides_ = false;
 

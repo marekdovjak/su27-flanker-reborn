@@ -38,6 +38,7 @@ struct SharedFile
 
     friend bool operator==(const SharedFile&, const SharedFile&) = default;
 };
+
 constexpr size_t piecesOf(uint32_t size)
 {
     return (size_t{size} + kPieceBytes - 1) / kPieceBytes;

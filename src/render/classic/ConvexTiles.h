@@ -52,6 +52,7 @@ private:
     uint32_t rateBetweenReflex(size_t count, size_t reflexCount);
     // The diagonals from a reflex corner to a convex one rated (classes 1, 3, and 4 with two reflex corners).
     uint32_t rateToConvex(size_t count, size_t reflexCount, uint32_t best);
+
     const CutPoint& at(size_t place) const // a corner of the ring
     {
         return points_[ring_[place]];

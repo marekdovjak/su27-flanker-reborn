@@ -51,6 +51,7 @@ void buildSineTable()
     {
         const int64_t xQ30 = piQ30 * i / (2 * quarter);
         const int32_t value = static_cast<int32_t>((taylorSineQ30(xQ30) + (1 << 14)) >> 15);
+
         g_sine[i] = value;
         g_sine[(kTableSize / 2 - i) % kTableSize] = value;
         g_sine[(kTableSize / 2 + i) % kTableSize] = -value;
@@ -67,6 +68,7 @@ int32_t sineQ15(uint16_t angle)
     const int32_t fraction = angle & ((1 << (16 - kTableBits)) - 1);
     const int32_t a = g_sine[index];
     const int32_t b = g_sine[(index + 1) & (kTableSize - 1)];
+
     return a + (((b - a) * fraction) >> (16 - kTableBits));
 }
 
@@ -112,6 +114,7 @@ uint16_t arcTangent2(int32_t y, int32_t x)
     const uint32_t big = swap ? ay : ax;
     const uint32_t small = swap ? ax : ay;
     const int64_t tQ15 = (static_cast<int64_t>(small) << 15) / big;
+
     // pi/4 rad = 8192 units; 0.273 rad = 2847 units (65536 / 2 pi * 0.273)
     int64_t angle = multiplyShift(tQ15, 8192 + multiplyShift(2847, 32768 - tQ15, 15), 15);
 
@@ -145,6 +148,7 @@ bool World::create(size_t bodies)
     }
 
     count_ = bodies;
+
     uint32_t seed = 0x2545F491u;
 
     for (size_t i = 0; i < bodies; ++i)
@@ -192,6 +196,7 @@ uint32_t World::step()
 
         // The body-to-world rotation, yaw * pitch * roll, Q15.
         int32_t m[9];
+
         m[0] = static_cast<int32_t>(multiplyShift(cy, cp, 15));
         m[1] = static_cast<int32_t>(multiplyShift(multiplyShift(cy, sp, 15), sr, 15) - multiplyShift(sy, cr, 15));
         m[2] = static_cast<int32_t>(multiplyShift(multiplyShift(cy, sp, 15), cr, 15) + multiplyShift(sy, sr, 15));
@@ -208,6 +213,7 @@ uint32_t World::step()
             const int64_t world = multiplyShift(m[row * 3 + 0], b.velocity[0], 15) +
                                   multiplyShift(m[row * 3 + 1], b.velocity[1], 15) +
                                   multiplyShift(m[row * 3 + 2], b.velocity[2], 15);
+
             b.position[row] += static_cast<int32_t>(world >> 4);
         }
 
@@ -215,6 +221,7 @@ uint32_t World::step()
         const int64_t x = b.position[0];
         const int64_t y = b.position[1];
         const int64_t z = b.position[2];
+
         // Each square fits in 64 bits; their sum only unsigned.
         b.range =
             squareRoot64(static_cast<uint64_t>(x * x) + static_cast<uint64_t>(y * y) + static_cast<uint64_t>(z * z));
@@ -231,11 +238,13 @@ uint32_t World::step()
             const int64_t dz = o.position[2] - z;
             const uint64_t d2 =
                 static_cast<uint64_t>(dx * dx) + static_cast<uint64_t>(dy * dy) + static_cast<uint64_t>(dz * dz);
+
             nearest = d2 < nearest ? d2 : nearest;
         }
 
         // Steer: turn toward the origin a little, roll with the turn, pitch by the nearest neighbour's distance.
         const int16_t turn = static_cast<int16_t>(b.bearing - b.yaw);
+
         b.yaw = static_cast<uint16_t>(b.yaw + turn / 64);
         b.roll = static_cast<uint16_t>(turn / 8);
         b.pitch = static_cast<uint16_t>(b.pitch + static_cast<uint16_t>(squareRoot64(nearest) & 0xFF) - 128);

@@ -81,23 +81,28 @@ public:
     {
         return form_;
     }
+
     uint16_t width() const
     {
         return width_;
     }
+
     uint16_t height() const
     {
         return height_;
     }
+
     // The bytes of a glyph's row and of a whole glyph.
     size_t rowBytes() const
     {
         return (static_cast<size_t>(width_) + 7) / 8;
     }
+
     size_t glyphSize() const
     {
         return rowBytes() * height_;
     }
+
     // The bytes of the converted font: the head and the 256 glyphs (the older form's file + 3).
     size_t convertedSize() const
     {
@@ -123,10 +128,12 @@ bool fontPixel(std::span<const uint8_t> drawing, uint8_t glyph, uint32_t x, uint
 constexpr uint8_t reversedBits(uint8_t value)
 {
     uint8_t reversed = 0;
+
     for (int bit = 0; bit < 8; ++bit)
     {
         reversed = static_cast<uint8_t>(reversed | (((value >> bit) & 1) << (7 - bit)));
     }
+
     return reversed;
 }
 

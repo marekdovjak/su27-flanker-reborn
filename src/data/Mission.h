@@ -328,6 +328,7 @@ struct MissionFlightGroup
     {
         return static_cast<uint8_t>(group.countMinus1 + 1);
     }
+
     WaypointRecord waypoint(size_t index) const; // index < group.waypoints
 };
 
@@ -345,17 +346,21 @@ struct MissionRecord
     {
         return type == static_cast<int16_t>(recordType);
     }
+
     // The body as a record of fixed size (the type's own: open checked it).
     template <typename Record>
     Record as() const
     {
         std::array<uint8_t, sizeof(Record)> plain;
+
         for (size_t i = 0; i < plain.size(); ++i)
         {
             plain[i] = body[i];
         }
+
         return std::bit_cast<Record>(plain);
     }
+
     // A flight group's parts (is(FlightGroup)).
     MissionFlightGroup flightGroup() const;
     // The callsign up to its first 0 byte (is(Callsign)).
@@ -398,34 +403,41 @@ public:
     {
         return version_;
     }
+
     // The version the records are read as: the file's, or FM15 for a mission flown.
     MissionVersion readAs() const
     {
         return readAs_;
     }
+
     // A recorded network game (F=12), and the player who recorded it: 0 the host.
     bool isNetworkGame() const
     {
         return isNetworkGame_;
     }
+
     int32_t networkPlayer() const
     {
         return networkPlayer_;
     }
+
     // The extra head's name (.mit), empty without one.
     std::string_view extraHead() const
     {
         return extraHead_;
     }
+
     const MissionHeadRecord& head() const
     {
         return head_;
     }
+
     // As the original keeps them: up to the first 0 byte, the title at most 128 characters, the briefing 16,000.
     std::string_view title() const
     {
         return title_;
     }
+
     std::string_view briefing() const
     {
         return briefing_;
@@ -435,7 +447,9 @@ public:
     {
         return recordCount_;
     }
+
     MissionRecordCursor records() const;
+
     MissionRecordsEnd recordsEnd() const
     {
         return recordsEnd_;
@@ -453,6 +467,7 @@ public:
     {
         return isTrack_;
     }
+
     size_t stepsOffset() const
     {
         return stepsOffset_;

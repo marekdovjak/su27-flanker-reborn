@@ -58,37 +58,47 @@ struct Written
     void write(std::string_view version, std::span<const TestFile> files)
     {
         const std::string_view magic = "BSGLIB";
+
         for (size_t i = 0; i < 6; ++i)
         {
             bytes[i] = static_cast<uint8_t>(magic[i]);
         }
+
         for (size_t i = 0; i < 4; ++i)
         {
             bytes[6 + i] = static_cast<uint8_t>(version[i]);
         }
+
         count = static_cast<uint16_t>(files.size());
         put16(10, count);
         version100 = version == "1.00";
+
         size_t offset = entryAt(count);
+
         for (size_t i = 0; i < files.size(); ++i)
         {
             const TestFile& file = files[i];
             const size_t entry = entryAt(i);
+
             for (size_t c = 0; c < file.name.size(); ++c)
             {
                 bytes[entry + c] = static_cast<uint8_t>(file.name[c]);
             }
+
             const std::span<uint8_t> data(bytes.data() + offset, file.text.size());
+
             for (size_t c = 0; c < file.text.size(); ++c)
             {
                 data[c] = static_cast<uint8_t>(file.text[c]);
             }
+
             put16(entry + 14, static_cast<uint32_t>(data.size()));
             put16(entry + 16, static_cast<uint32_t>(data.size()));
             put16(entry + 18, crc16(data));
             put32(entry + 20, static_cast<uint32_t>(offset));
             offset += data.size();
         }
+
         size = offset;
     }
 
@@ -100,8 +110,10 @@ struct Written
             const size_t entry = entryAt(i);
             const uint32_t stored = bytes[entry + 16] | bytes[entry + 17] << 8;
             const uint32_t offset = bytes[entry + 20] | bytes[entry + 21] << 8 | bytes[entry + 22] << 16;
+
             libraryXor(std::span<uint8_t>(bytes.data() + offset, stored), 0);
         }
+
         libraryXor(std::span<uint8_t>(bytes.data(), Library::kHeadSize), 0);
         libraryXor(std::span<uint8_t>(bytes.data() + Library::kHeadSize, count * Library::kEntrySize), 0);
     }
@@ -118,8 +130,10 @@ constexpr std::array<TestFile, 5> kFiles = {{
 Written library(std::string_view version)
 {
     Written written;
+
     written.write(version, kFiles);
     written.hide();
+
     return written;
 }
 
@@ -129,6 +143,7 @@ bool sameText(std::span<const uint8_t> bytes, std::string_view text)
     {
         return false;
     }
+
     for (size_t i = 0; i < text.size(); ++i)
     {
         if (bytes[i] != static_cast<uint8_t>(text[i]))
@@ -136,6 +151,7 @@ bool sameText(std::span<const uint8_t> bytes, std::string_view text)
             return false;
         }
     }
+
     return true;
 }
 
@@ -143,11 +159,14 @@ bool sameText(std::span<const uint8_t> bytes, std::string_view text)
 bool reads(const Library& library, std::string_view name, std::string_view text)
 {
     const std::optional<LibraryEntry> entry = library.find(name);
+
     if (!entry)
     {
         return false;
     }
+
     std::array<uint8_t, 256> buffer{};
+
     return library.read(*entry, buffer) == LibraryRead::Ok && sameText(std::span(buffer).first(entry->size), text);
 }
 
@@ -166,6 +185,7 @@ TEST_CASE("crc16: the polynomial 0x1021 from 0")
     CHECK(crc16(text("123456789")) == 0x31C3); // the check value of CRC-16 with this polynomial from 0
     CHECK(crc16(text("")) == 0);
     CHECK(crc16(text("56789"), crc16(text("1234"))) == 0x31C3); // in parts
+
     // The table's bytes as the original keeps them: each entry little-endian.
     CHECK(crc16TableByte(2) == 0x21);
     CHECK(crc16TableByte(3) == 0x10);
@@ -175,6 +195,7 @@ TEST_CASE("crc16: the polynomial 0x1021 from 0")
 TEST_CASE("lbb: the key from a byte on, wrapping at 512")
 {
     std::array<uint8_t, 4> bytes{};
+
     libraryXor(bytes, 510);
     CHECK(bytes[0] == crc16TableByte(510));
     CHECK(bytes[1] == crc16TableByte(511));
@@ -190,15 +211,19 @@ TEST_CASE("lbb: a library of version 2.00 and one of 1.00")
     {
         const Written written = library(version);
         Library library;
+
         REQUIRE(library.open(written.span()) == LibraryError::None);
         CHECK(library.isOpen());
         CHECK(library.version() == (version == "1.00" ? LibraryVersion::V100 : LibraryVersion::V200));
         CHECK(library.count() == kFiles.size());
+
         for (const TestFile& file : kFiles)
         {
             CHECK(reads(library, file.name, file.text));
         }
+
         const LibraryEntry second = library.entry(1);
+
         CHECK(second.index == 1);
         CHECK(second.nameView() == "font8x8.fnt");
         CHECK(second.size == kFiles[1].text.size());
@@ -211,6 +236,7 @@ TEST_CASE("lbb: names found as the original finds them")
 {
     const Written written = library("2.00");
     Library library;
+
     REQUIRE(library.open(written.span()) == LibraryError::None);
     CHECK(reads(library, "FONT8X8.FNT", "the font's bytes")); // A to Z lowered
     CHECK(reads(library, "Z_Last.Dat", "last"));
@@ -225,9 +251,12 @@ TEST_CASE("lbb: names found as the original finds them")
     // One entry: straight to the last comparison.
     constexpr std::array<TestFile, 1> one = {{{"only.bin", "1"}}};
     Written single;
+
     single.write("2.00", one);
     single.hide();
+
     Library small;
+
     REQUIRE(small.open(single.span()) == LibraryError::None);
     CHECK(reads(small, "only.bin", "1"));
     CHECK_FALSE(small.find("other.bin").has_value());
@@ -235,9 +264,12 @@ TEST_CASE("lbb: names found as the original finds them")
     // Bytes above 0x7F sort after the letters (compared unsigned), and are not lowered.
     constexpr std::array<TestFile, 3> high = {{{"a", "1"}, {"b", "2"}, {"\xC4.bin", "3"}}};
     Written unsignedOrder;
+
     unsignedOrder.write("2.00", high);
     unsignedOrder.hide();
+
     Library third;
+
     REQUIRE(third.open(unsignedOrder.span()) == LibraryError::None);
     CHECK(reads(third, "\xC4.bin", "3"));
     CHECK(reads(third, "B", "2"));
@@ -249,9 +281,12 @@ TEST_CASE("lbb: an unsorted directory is halved as if sorted")
     // neither is.
     constexpr std::array<TestFile, 3> unsorted = {{{"z", "1"}, {"m", "2"}, {"b", "3"}}};
     Written written;
+
     written.write("2.00", unsorted);
     written.hide();
+
     Library library;
+
     REQUIRE(library.open(written.span()) == LibraryError::None);
     CHECK(reads(library, "m", "2"));
     CHECK_FALSE(library.find("b").has_value());
@@ -262,16 +297,19 @@ TEST_CASE("lbb: damaged libraries")
 {
     const Written whole = library("2.00");
     Library library;
+
     CHECK(library.open(whole.span().first(11)) == LibraryError::NoHead);
     CHECK_FALSE(library.isOpen());
     CHECK(library.open(whole.span().first(Library::kHeadSize + 2 * Library::kEntrySize)) ==
           LibraryError::DirectoryCutShort);
+
     // Cut inside the files: the first entry whose bytes are not all there.
     CHECK(library.open(whole.span().first(whole.size - 1)) == LibraryError::EntryOutOfFile);
     CHECK(library.badEntry() == kFiles.size() - 1);
     CHECK_FALSE(library.find("a.bin").has_value()); // a failed open leaves it closed
 
     Written plain;
+
     plain.write("2.00", kFiles);
     plain.bytes[0] = 'X';
     plain.hide();
@@ -323,10 +361,12 @@ TEST_CASE("lbb: damaged libraries")
 
     plain = {};
     plain.write("2.00", kFiles);
+
     for (size_t i = 0; i < 14; ++i)
     {
         plain.bytes[plain.entryAt(4) + i] = 'x'; // a name without its end
     }
+
     plain.hide();
     CHECK(library.open(plain.span()) == LibraryError::EntryName);
     CHECK(library.badEntry() == 4);
@@ -339,12 +379,19 @@ TEST_CASE("lbb: a file whose CRC does not match, a buffer too small")
     {
         Written written = library(version);
         const size_t fontAt = Library::kHeadSize + kFiles.size() * Library::kEntrySize + kFiles[0].text.size();
+
         written.bytes[fontAt + 3] ^= 0x01;
+
         Library library;
+
         REQUIRE(library.open(written.span()) == LibraryError::None);
+
         const std::optional<LibraryEntry> font = library.find("font8x8.fnt");
+
         REQUIRE(font.has_value());
+
         std::array<uint8_t, 256> buffer{};
+
         CHECK(library.read(*font, buffer) == LibraryRead::WrongCrc);
         CHECK(reads(library, "a.bin", "first")); // the others still read
         CHECK(library.read(*font, std::span(buffer).first(font->size - 1)) == LibraryRead::BufferTooSmall);
@@ -356,11 +403,14 @@ TEST_CASE("lbb: a file whose CRC does not match, a buffer too small")
 TEST_CASE("lbb: the CRC covers the first `size` bytes of those stored")
 {
     Written plain;
+
     plain.write("1.00", kFiles);
     plain.put16(plain.entryAt(3) + 14, 8); // "a sound,"
     plain.put16(plain.entryAt(3) + 18, crc16(text("a sound,")));
     plain.hide();
+
     Library library;
+
     REQUIRE(library.open(plain.span()) == LibraryError::None);
     CHECK(reads(library, "snd00.snd", "a sound,"));
     CHECK(library.find("snd00.snd")->storedSize == kFiles[3].text.size());
@@ -371,23 +421,30 @@ TEST_CASE("lookup: the libraries slot by slot, then the game folder")
     constexpr std::array<TestFile, 2> mapFiles = {{{"0000000.map", "map"}, {"shared.bin", "from the map"}}};
     constexpr std::array<TestFile, 2> fsFiles = {{{"font8x8.fnt", "font"}, {"shared.bin", "from fs"}}};
     Written mapBytes;
+
     mapBytes.write("2.00", mapFiles);
     mapBytes.hide();
+
     Written fsBytes;
+
     fsBytes.write("1.00", fsFiles);
     fsBytes.hide();
+
     Library map;
     Library fs;
+
     REQUIRE(map.open(mapBytes.span()) == LibraryError::None);
     REQUIRE(fs.open(fsBytes.span()) == LibraryError::None);
 
     FileLookup lookup;
+
     CHECK(lookup.find("font8x8.fnt").library == nullptr); // no libraries: the folder
     lookup.setSlot(FileLookup::kMapSlot, &map);
     lookup.setSlot(FileLookup::kFsSlot, &fs);
     CHECK(lookup.slot(FileLookup::kFsSlot) == &fs);
 
     FileLookup::Found found = lookup.find("SHARED.BIN");
+
     CHECK(found.library == &map); // the first slot first
     CHECK(found.entry.nameView() == "shared.bin");
     found = lookup.find("font8x8.fnt");
@@ -396,6 +453,7 @@ TEST_CASE("lookup: the libraries slot by slot, then the game folder")
     CHECK(lookup.find("su27.pcx").library == nullptr); // in no library: the folder
 
     Library closed; // a library that did not open finds nothing
+
     lookup.setSlot(FileLookup::kMapSlot, &closed);
     CHECK(lookup.find("shared.bin").library == &fs);
     lookup.setSlot(FileLookup::kMapSlot, nullptr);

@@ -24,6 +24,7 @@ struct PicturePlace
     int32_t width = 0;
     int32_t height = 0;
 };
+
 PicturePlace picturePlace(int32_t areaWidth, int32_t areaHeight, int32_t pictureWidth, int32_t pictureHeight,
                           PictureFit fit);
 

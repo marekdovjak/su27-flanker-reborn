@@ -25,10 +25,12 @@ void put16(uint32_t offset, uint32_t value)
 void putRecord(uint32_t n, std::string_view name)
 {
     const uint32_t at = n * static_cast<uint32_t>(sizeof(ShapeListRecord));
+
     for (size_t i = 0; i < 9; ++i)
     {
         gList[at + i] = i < name.size() ? static_cast<uint8_t>(name[i]) : 0;
     }
+
     put16(at + 0x9, 10 + n);
     put16(at + 0xB, 20 + n);
     put16(at + 0xD, 30 + n);
@@ -50,19 +52,24 @@ public:
     {
         ++asked;
         lastSize = fileName.size() < last.size() ? fileName.size() : last.size();
+
         for (size_t i = 0; i < lastSize; ++i)
         {
             last[i] = fileName[i];
         }
+
         if (fileName == "missing.ssh")
         {
             return Result::Missing;
         }
+
         if (fileName == "broken.ssh")
         {
             return Result::Damaged;
         }
+
         byte7 = static_cast<uint8_t>(fileName.size());
+
         return Result::Found;
     }
 
@@ -80,16 +87,20 @@ TEST_CASE("object kinds: the records up to the 0 byte, the models found kept")
     putRecord(0, "su27");
     putRecord(1, "missing");
     putRecord(2, "pod.shp"); // an extension of its own
+
     // record 3 starts with 0: the end
     Lookup lookup;
     const ObjectKindsResult result = readObjectKinds(std::span<const uint8_t>(gList).first(0x80), lookup, gKinds);
+
     CHECK(result.error == ObjectKindsError::None);
     CHECK(result.records == 3);
     CHECK(result.kept == 2);
     CHECK(lookup.asked == 3);
     CHECK(std::string_view(lookup.last.data(), lookup.lastSize) == "pod.shp");
     CHECK_FALSE(gKinds[0].hasShape);
+
     const ObjectKind& su27 = gKinds[1];
+
     CHECK(su27.hasShape);
     CHECK(su27.halfLength == 10);
     CHECK(su27.halfHeight == 20);
@@ -111,12 +122,15 @@ TEST_CASE("object kinds: the records up to the 0 byte, the models found kept")
 TEST_CASE("object kinds: at most kind 362, whatever follows")
 {
     gList = {};
+
     for (uint32_t n = 0; n < kMaxRecords; ++n)
     {
         putRecord(n, "a");
     }
+
     Lookup lookup;
     const ObjectKindsResult result = readObjectKinds(gList, lookup, gKinds);
+
     CHECK(result.error == ObjectKindsError::None);
     CHECK(result.records == kObjectKinds - 1);
     CHECK(gKinds[kObjectKinds - 1].hasShape);
@@ -125,10 +139,13 @@ TEST_CASE("object kinds: at most kind 362, whatever follows")
 TEST_CASE("object kinds: a damaged model, a list cut short or without its end, a name without its end")
 {
     Lookup lookup;
+
     gList = {};
     putRecord(0, "a");
     putRecord(1, "broken");
+
     ObjectKindsResult result = readObjectKinds(gList, lookup, gKinds);
+
     CHECK(result.error == ObjectKindsError::ShapeDamaged);
     CHECK(result.badRecord == 1);
 

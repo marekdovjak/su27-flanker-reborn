@@ -288,11 +288,13 @@ public:
     {
         return kind_;
     }
+
     // Where the face lies in the file.
     size_t place() const
     {
         return place_;
     }
+
     // The kinds 0..6.
     uint16_t cornerCount() const;
     uint16_t corner(int32_t index) const; // index < cornerCount()
@@ -334,6 +336,7 @@ public:
     {
         return count_;
     }
+
     uint16_t face(int32_t index) const; // index < count()
 
 private:
@@ -350,6 +353,7 @@ public:
     {
         return head_;
     }
+
     // Where the head lies in the file.
     size_t place() const
     {
@@ -365,10 +369,12 @@ public:
     uint16_t sideCount() const;
     ModelSideRecord side(int32_t index) const; // index < sideCount()
     ModelFaceList sideFaces(int32_t index) const;
+
     bool hasShadow() const
     {
         return head_.shadow != 0;
     }
+
     ModelShadowHead shadow() const; // hasShadow()
     ModelFaceList shadowFaces() const;
     uint16_t colourCount() const;
@@ -401,10 +407,12 @@ public:
     {
         return root_;
     }
+
     size_t badOffset() const
     {
         return badOffset_;
     }
+
     // The nested models checked, repeats included.
     int32_t nestedVisits() const
     {

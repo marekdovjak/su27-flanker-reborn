@@ -45,6 +45,7 @@ struct ChannelTarget
     {
         return target.get() != nullptr;
     }
+
     // A new target, tracked, nothing chosen for it yet; or none (`clear`). The shot of the one before is told that its
     // guide lost its target and is let go.
     void take(World& world, SimObject& object);
@@ -94,6 +95,7 @@ struct UnitMount
     {
         return rounds != 0 && target.get() == nullptr;
     }
+
     // Its target given or taken away (null).
     void giveTarget(SimObject* object);
     // A try to fire at its target (it has one): the steps its channel then waits, 0 while nothing left or a gun's burst
@@ -137,6 +139,7 @@ class MountReload final : public Event
 {
 public:
     uint32_t run(World& world) override;
+
     EventType type() const override
     {
         return EventType::MountReload;

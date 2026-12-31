@@ -29,10 +29,12 @@ struct ObjectModels
     const data::ModelShape* shape(uint32_t kind) const
     {
         const size_t index = kind & 0x1FF;
+
         if (index >= data::kObjectKinds || !present[index] || !kinds[index].hasShape)
         {
             return nullptr;
         }
+
         return &models[index].root();
     }
 };

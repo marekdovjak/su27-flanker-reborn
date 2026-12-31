@@ -202,6 +202,7 @@ constexpr uint16_t mapBlockCorner(uint16_t block, MapLevel level)
     case MapLevel::Cell:
         break;
     }
+
     return block;
 }
 
@@ -210,6 +211,7 @@ constexpr int32_t mapBlockCentre(uint16_t block, MapLevel level)
 {
     const int32_t half = level == MapLevel::Cell ? 0x10000 : (level == MapLevel::SubBlock ? 0x40000 : 0x100000);
     const int32_t corner = static_cast<int16_t>(mapBlockCorner(block, level));
+
     return core::x86::add(core::x86::shl(corner, 17), half);
 }
 
@@ -226,6 +228,7 @@ struct MapFileName
         return std::string_view(text.data(), length);
     }
 };
+
 MapFileName mapFileName(uint16_t blockZ, uint16_t blockX, MapLevel level);
 
 enum class MapError : uint8_t
@@ -266,6 +269,7 @@ struct MeshFace
     int16_t corner(int32_t index) const // index < count
     {
         const size_t at = static_cast<size_t>(index) * 2;
+
         return static_cast<int16_t>(corners[at] | (corners[at + 1] << 8));
     }
 };
@@ -283,6 +287,7 @@ public:
     {
         return head_;
     }
+
     // The offset of the face at the index (index < faceEnd), from the item's first byte.
     uint16_t faceOffset(int32_t index) const;
     MeshFace face(int32_t index) const;
@@ -301,27 +306,36 @@ public:
     static TerrainPointItem ofChecked(std::span<const uint8_t> item)
     {
         TerrainPointItem result;
+
         result.item_ = item;
+
         std::array<uint8_t, sizeof(Head)> plain;
+
         for (size_t i = 0; i < plain.size(); ++i)
         {
             plain[i] = item[i];
         }
+
         result.head_ = std::bit_cast<Head>(plain);
+
         return result;
     }
+
     const Head& head() const
     {
         return head_;
     }
+
     MapPointRecord point(int32_t index) const // index < head().count
     {
         const size_t at = sizeof(Head) + sizeof(MapPointRecord) * static_cast<size_t>(index);
         std::array<uint8_t, sizeof(MapPointRecord)> plain;
+
         for (size_t i = 0; i < plain.size(); ++i)
         {
             plain[i] = item_[at + i];
         }
+
         return std::bit_cast<MapPointRecord>(plain);
     }
 
@@ -343,10 +357,12 @@ struct TerrainItem
     {
         return TerrainMesh::ofChecked(bytes);
     }
+
     TerrainPolygon polygon() const // classId == Polygon
     {
         return TerrainPolygon::ofChecked(bytes);
     }
+
     TerrainPoints points() const // classId == Points
     {
         return TerrainPoints::ofChecked(bytes);
@@ -365,6 +381,7 @@ public:
     {
         return count_;
     }
+
     // An entry as the file holds it (the kind with its high bits).
     CellObjectRecord entry(int32_t index) const; // index < count()
 
@@ -399,24 +416,30 @@ public:
     {
         return present_;
     }
+
     int16_t count() const
     {
         return count_;
     }
+
     TerrainItemCursor items() const;
+
     // The items' records as the tile's body holds them after its head.
     std::span<const uint8_t> itemBytes() const
     {
         return items_;
     }
+
     // A tile of items made elsewhere (classic smooth's tiles cut convex, .claude/docs/render-classic.md "Classic
     // smooth: the map's polygons cut convex"): the count and the records, which must hold as a block's tile is checked.
     static TerrainTile ofItems(int16_t count, std::span<const uint8_t> items)
     {
         TerrainTile tile;
+
         tile.present_ = true;
         tile.count_ = count;
         tile.items_ = items;
+
         return tile;
     }
 
@@ -438,18 +461,22 @@ public:
     {
         return flags_;
     }
+
     bool hasHeights() const
     {
         return (flags_ & 1) != 0;
     }
+
     const RegionHeightsRecord& heights() const // hasHeights()
     {
         return heights_;
     }
+
     const TerrainTile& tile() const
     {
         return tile_;
     }
+
     size_t badOffset() const
     {
         return badOffset_;
@@ -485,14 +512,17 @@ public:
     {
         return word_;
     }
+
     const TerrainTile& tile() const
     {
         return tile_;
     }
+
     const MapCell& cell(size_t index) const // index < kCells
     {
         return cells_[index];
     }
+
     size_t badOffset() const
     {
         return badOffset_;

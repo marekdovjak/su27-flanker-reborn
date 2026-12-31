@@ -49,14 +49,17 @@ public:
     {
         return iText.Create(kReportSize) == KErrNone;
     }
+
     void Close()
     {
         iText.Close();
     }
+
     const TDesC8& Text() const
     {
         return iText;
     }
+
     TInt Dropped() const
     {
         return iDropped;
@@ -69,6 +72,7 @@ public:
     {
         TBuf8<512> line;
         const TPtrC8 pattern(reinterpret_cast<const TUint8*>(format));
+
         line.Format(pattern, arguments...);
         line.Append('\n');
         Append(line);
@@ -78,11 +82,16 @@ public:
     void Text(const char* name, const char* value)
     {
         TPtrC8 text(value ? reinterpret_cast<const TUint8*>(value) : reinterpret_cast<const TUint8*>("(null)"));
+
         Line("%s=%d chars", name, text.Length());
+
         TBuf8<64> head;
+
         head.Format(_L8("%s.text="), name);
         Append(head);
+
         const TInt room = iText.MaxLength() - iText.Length() - 1;
+
         Append(text.Left(room > 0 ? room : 0));
         Append(_L8("\n"));
     }
@@ -95,6 +104,7 @@ private:
             ++iDropped;
             return;
         }
+
         iText.Append(text);
     }
 
@@ -112,6 +122,7 @@ TBool IsQuiet()
     }
 
     User::CommandLine(line);
+
     return line.Find(_L("-quiet")) != KErrNotFound;
 }
 
@@ -127,6 +138,7 @@ TInt SecondsAsked()
 
     User::CommandLine(line);
     _LIT(KSeconds, "-seconds=");
+
     const TInt at = line.Find(KSeconds);
 
     if (at == KErrNotFound)
@@ -160,6 +172,7 @@ TInt WriteFile(const TDesC8& text, const TDesC& path)
     if (error == KErrNone || error == KErrAlreadyExists)
     {
         RFile file;
+
         error = file.Replace(fs, path, EFileWrite);
 
         if (error == KErrNone)
@@ -176,6 +189,7 @@ TInt WriteFile(const TDesC8& text, const TDesC& path)
     }
 
     fs.Close();
+
     return error;
 }
 
@@ -216,15 +230,19 @@ const char kFragmentShader[] = "precision mediump float;\n"
 GLuint CompileShader(Report& report, GLenum kind, const char* source, const char* name)
 {
     const GLuint shader = glCreateShader(kind);
+
     glShaderSource(shader, 1, &source, nullptr);
     glCompileShader(shader);
+
     GLint compiled = 0;
+
     glGetShaderiv(shader, GL_COMPILE_STATUS, &compiled);
     report.Line("gl.%s_compiled=%d", name, compiled);
 
     if (!compiled)
     {
         char log[256] = {};
+
         glGetShaderInfoLog(shader, sizeof(log) - 1, nullptr, log);
         report.Text(name, log);
     }
@@ -240,7 +258,9 @@ struct Pixel
 Pixel ReadPixel(TInt x, TInt y)
 {
     Pixel pixel = {};
+
     glReadPixels(x, y, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, &pixel);
+
     return pixel;
 }
 
@@ -321,6 +341,7 @@ TBool IsFill()
     }
 
     User::CommandLine(line);
+
     return line.Find(_L("-fill")) != KErrNotFound;
 }
 
@@ -342,6 +363,7 @@ TUint32 MicrosecondsSince(TUint32 ticks)
 {
     const TInt frequency = FastCounterFrequency();
     const TUint32 elapsed = User::FastCounter() - ticks;
+
     return frequency > 0 ? static_cast<TUint32>((static_cast<TUint64>(elapsed) * 1000000u) / frequency) : 0u;
 }
 
@@ -376,6 +398,7 @@ void RunFill(Report& report, EGLint width, EGLint height)
         report.Line("fill.error=no memory");
         User::Free(rgb565);
         User::Free(rgba);
+
         return;
     }
 
@@ -386,12 +409,14 @@ void RunFill(Report& report, EGLint width, EGLint height)
             const TUint32 r = x & 0xFF;
             const TUint32 g = y & 0xFF;
             const TUint32 b = (x ^ y) & 0xFF;
+
             rgb565[y * side + x] = static_cast<TUint16>(((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3));
             rgba[y * side + x] = r | (g << 8) | (b << 16) | (0x80u << 24);
         }
     }
 
     GLuint textures[2];
+
     glGenTextures(2, textures);
     glBindTexture(GL_TEXTURE_2D, textures[0]);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, side, side, 0, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, rgb565);
@@ -412,12 +437,15 @@ void RunFill(Report& report, EGLint width, EGLint height)
     const GLuint vertex = CompileShader(report, GL_VERTEX_SHADER, kFillVertexShader, "fill.vertex_shader");
     const GLuint fragment = CompileShader(report, GL_FRAGMENT_SHADER, kFillFragmentShader, "fill.fragment_shader");
     const GLuint program = glCreateProgram();
+
     glAttachShader(program, vertex);
     glAttachShader(program, fragment);
     glBindAttribLocation(program, 0, "a_position");
     glBindAttribLocation(program, 1, "a_uv");
     glLinkProgram(program);
+
     GLint linked = 0;
+
     glGetProgramiv(program, GL_LINK_STATUS, &linked);
     report.Line("fill.program_linked=%d", linked);
 
@@ -425,8 +453,10 @@ void RunFill(Report& report, EGLint width, EGLint height)
     {
         glUseProgram(program);
         glUniform1i(glGetUniformLocation(program, "u_texture"), 0);
+
         static const GLfloat positions[] = {-1.0f, -1.0f, 1.0f, -1.0f, -1.0f, 1.0f, 1.0f, 1.0f};
         static const GLfloat uvs[] = {0.0f, 0.0f, 2.0f, 0.0f, 0.0f, 3.0f, 2.0f, 3.0f};
+
         glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, positions);
         glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 0, uvs);
         glEnableVertexAttribArray(0);
@@ -488,6 +518,7 @@ void RunFill(Report& report, EGLint width, EGLint height)
                     }
 
                     const TUint32 perFrame = MicrosecondsSince(start) / 10;
+
                     report.Line("fill.%s.%s.%d_layers_us=%u", target, c.name, layers, perFrame);
                     perFrame16 = perFrame;
                 }
@@ -495,6 +526,7 @@ void RunFill(Report& report, EGLint width, EGLint height)
                 // One whole target from the 16-layer frames (the clear and the finish shared out), and how many fit
                 // in the 16.7 ms of a 60 Hz frame.
                 const TUint32 perScreen = perFrame16 / 16;
+
                 report.Line("fill.%s.%s.us_per_screen=%u", target, c.name, perScreen);
                 report.Line("fill.%s.%s.screens_per_60hz_frame_x10=%u", target, c.name,
                             perScreen ? 166667u / perScreen : 0u);
@@ -510,6 +542,7 @@ void RunFill(Report& report, EGLint width, EGLint height)
         // The game's 640x360 in landscape, whatever the window's orientation: an RGB565 texture as the target.
         GLuint target = 0;
         GLuint framebuffer = 0;
+
         glGenTextures(1, &target);
         glBindTexture(GL_TEXTURE_2D, target);
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, 640, 360, 0, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, nullptr);
@@ -520,7 +553,9 @@ void RunFill(Report& report, EGLint width, EGLint height)
         glGenFramebuffers(1, &framebuffer);
         glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target, 0);
+
         const GLenum complete = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+
         report.Line("fill.texture640x360.status=0x%x", complete);
 
         if (complete == GL_FRAMEBUFFER_COMPLETE)
@@ -583,6 +618,7 @@ const char* DrawLoop(Report& report, reborn::symbian_window::AppWindow& app, TBo
     {
         report.Line("egl.error=0x%x", eglGetError());
         eglTerminate(display);
+
         return "no EGL configuration";
     }
 
@@ -591,6 +627,7 @@ const char* DrawLoop(Report& report, reborn::symbian_window::AppWindow& app, TBo
     for (TInt i = 0; i < count; ++i)
     {
         EGLint r, g, b, a, depth, stencil, samples, id;
+
         eglGetConfigAttrib(display, configs[i], EGL_RED_SIZE, &r);
         eglGetConfigAttrib(display, configs[i], EGL_GREEN_SIZE, &g);
         eglGetConfigAttrib(display, configs[i], EGL_BLUE_SIZE, &b);
@@ -609,10 +646,12 @@ const char* DrawLoop(Report& report, reborn::symbian_window::AppWindow& app, TBo
     {
         report.Line("egl.error=0x%x", eglGetError());
         eglTerminate(display);
+
         return "eglCreateWindowSurface failed";
     }
 
     eglBindAPI(EGL_OPENGL_ES_API);
+
     const EGLint contextAttributes[] = {EGL_CONTEXT_CLIENT_VERSION, 2, EGL_NONE};
     EGLContext context = eglCreateContext(display, configs[0], EGL_NO_CONTEXT, contextAttributes);
 
@@ -621,11 +660,13 @@ const char* DrawLoop(Report& report, reborn::symbian_window::AppWindow& app, TBo
         report.Line("egl.error=0x%x", eglGetError());
         eglDestroySurface(display, surface);
         eglTerminate(display);
+
         return "no GLES 2.0 context";
     }
 
     EGLint width = 0;
     EGLint height = 0;
+
     eglQuerySurface(display, surface, EGL_WIDTH, &width);
     eglQuerySurface(display, surface, EGL_HEIGHT, &height);
     report.Line("egl.surface=%dx%d", width, height);
@@ -634,33 +675,41 @@ const char* DrawLoop(Report& report, reborn::symbian_window::AppWindow& app, TBo
     report.Line("gl.version=%s", Text(glGetString(GL_VERSION)));
     report.Line("gl.shading_language=%s", Text(glGetString(GL_SHADING_LANGUAGE_VERSION)));
     report.Text("gl.extensions", Text(glGetString(GL_EXTENSIONS)));
+
     GLint value = 0;
+
     glGetIntegerv(GL_MAX_TEXTURE_SIZE, &value);
     report.Line("gl.max_texture_size=%d", value);
     glGetIntegerv(GL_MAX_VERTEX_ATTRIBS, &value);
     report.Line("gl.max_vertex_attribs=%d", value);
     glGetIntegerv(GL_MAX_TEXTURE_IMAGE_UNITS, &value);
     report.Line("gl.max_texture_units=%d", value);
+
     GLint range[2] = {};
     GLint precision = 0;
+
     glGetShaderPrecisionFormat(GL_FRAGMENT_SHADER, GL_HIGH_FLOAT, range, &precision);
     report.Line("gl.fragment_highp_float=range %d,%d precision %d", range[0], range[1], precision);
 
     const GLuint vertex = CompileShader(report, GL_VERTEX_SHADER, kVertexShader, "vertex_shader");
     const GLuint fragment = CompileShader(report, GL_FRAGMENT_SHADER, kFragmentShader, "fragment_shader");
     const GLuint program = glCreateProgram();
+
     glAttachShader(program, vertex);
     glAttachShader(program, fragment);
     glBindAttribLocation(program, 0, "a_position");
     glBindAttribLocation(program, 1, "a_color");
     glLinkProgram(program);
+
     GLint linked = 0;
+
     glGetProgramiv(program, GL_LINK_STATUS, &linked);
     report.Line("gl.program_linked=%d", linked);
 
     if (!linked)
     {
         char log[256] = {};
+
         glGetProgramInfoLog(program, sizeof(log) - 1, nullptr, log);
         report.Text("gl.program_log", log);
         glDeleteProgram(program);
@@ -670,27 +719,33 @@ const char* DrawLoop(Report& report, reborn::symbian_window::AppWindow& app, TBo
         eglDestroyContext(display, context);
         eglDestroySurface(display, surface);
         eglTerminate(display);
+
         return "shaders failed";
     }
 
     glUseProgram(program);
+
     const GLint angleLocation = glGetUniformLocation(program, "u_angle");
     const GLint scaleLocation = glGetUniformLocation(program, "u_scale");
 
     // Centred on the origin, so the screen's centre stays inside the triangle at every angle.
     static const GLfloat positions[] = {0.0f, 0.8f, -0.7f, -0.4f, 0.7f, -0.4f};
     static const GLfloat colors[] = {0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f};
+
     glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, positions);
     glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 0, colors);
     glEnableVertexAttribArray(0);
     glEnableVertexAttribArray(1);
     glViewport(0, 0, width, height);
+
     // Keeps the triangle's shape on a screen that is not square.
     const auto keepShape = [&]()
     {
         const GLfloat shorter = static_cast<GLfloat>(width < height ? width : height);
+
         glUniform2f(scaleLocation, shorter / width, shorter / height);
     };
+
     keepShape();
 
     // The screen turned (the E7's keyboard slid out, the 808 turned on its side): the window server hides a window
@@ -698,18 +753,23 @@ const char* DrawLoop(Report& report, reborn::symbian_window::AppWindow& app, TBo
     // window takes the new size and EGL gets a new surface for it.
     TBool current = ETrue;       // the context is current on a valid surface
     TBool timeNextSwap = EFalse; // the first swap after a screen change is timed
+
     const auto followScreen = [&](TUint32 ms) -> TBool
     {
         const TUint32 began = User::FastCounter();
         const TPixelsAndRotation sizeAndRotation = app.FollowScreen();
         const TInt mode = app.screen->CurrentScreenMode();
+
         size = sizeAndRotation.iPixelSize;
+
         const TUint32 extentUs = MicrosecondsSince(began);
         const TUint32 extentDone = User::FastCounter();
+
         eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
         current = EFalse;
         eglDestroySurface(display, surface);
         surface = eglCreateWindowSurface(display, configs[0], &window, nullptr);
+
         const TUint32 surfaceUs = MicrosecondsSince(extentDone);
         const TUint32 surfaceDone = User::FastCounter();
 
@@ -730,8 +790,10 @@ const char* DrawLoop(Report& report, reborn::symbian_window::AppWindow& app, TBo
         keepShape();
         report.Line("screen.change=%u ms mode %d rotation %d size %dx%d surface %dx%d", ms, mode,
                     static_cast<TInt>(sizeAndRotation.iRotation), size.iWidth, size.iHeight, width, height);
+
         return ETrue;
     };
+
     glClearColor(0.0f, 0.0f, 1.0f, 1.0f);
     report.Line("gl.error_after_setup=0x%x", glGetError());
 
@@ -745,7 +807,9 @@ const char* DrawLoop(Report& report, reborn::symbian_window::AppWindow& app, TBo
     }
 
     TRequestStatus eventStatus;
+
     ws.EventReady(&eventStatus);
+
     TBool armed = ETrue; // an EventReady request is outstanding (or completed and not yet consumed)
     const TUint32 start = User::NTickCount();
     const TInt seconds = SecondsAsked();
@@ -753,7 +817,9 @@ const char* DrawLoop(Report& report, reborn::symbian_window::AppWindow& app, TBo
                           : seconds > 0
                               ? static_cast<TUint32>(seconds) * 1000u
                               : static_cast<TUint32>((quiet ? kQuietMicroseconds : kInteractiveMicroseconds) / 1000);
+
     report.Line("run.limit_ms=%u", limit);
+
     static const char kTimeLimit[] = "time limit";
     const char* ending = kTimeLimit; // anything else: the run ends now
     TInt frames = 0;
@@ -763,6 +829,7 @@ const char* DrawLoop(Report& report, reborn::symbian_window::AppWindow& app, TBo
     TInt swapFailures = 0;
     TUint32 slowestFrame = 0;
     TUint32 previous = 0;
+
     // Stutter, which an average hides: frames longer than 25, 40 and 100 ms, and the first slow ones with their time.
     TInt over25 = 0;
     TInt over40 = 0;
@@ -776,7 +843,9 @@ const char* DrawLoop(Report& report, reborn::symbian_window::AppWindow& app, TBo
     TUint32 pausedAt = 0;
     TUint32 pausedMs = 0;
     TInt pauses = paused ? 1 : 0;
+
     report.Line("run.focused_at_start=%s", paused ? "no" : "yes");
+
     TInt drags = 0;
 
     while (Milliseconds(start) < limit)
@@ -798,6 +867,7 @@ const char* DrawLoop(Report& report, reborn::symbian_window::AppWindow& app, TBo
                 const Pixel centre = ReadPixel(width / 2, height / 2);
                 const Pixel corner = ReadPixel(2, 2);
                 const TBool passed = Near(centre, 0, 255, 0) && Near(corner, 0, 0, 255);
+
                 ++checks;
                 checksPassed += passed ? 1 : 0;
 
@@ -824,10 +894,12 @@ const char* DrawLoop(Report& report, reborn::symbian_window::AppWindow& app, TBo
                 ++swapFailures;
                 report.Line("egl.swap_error=0x%x at frame %d", eglGetError(), frames);
                 ending = "swap failed";
+
                 break;
             }
 
             ++frames;
+
             const TUint32 now = Milliseconds(start);
 
             // Keeps the screen lit and the phone from locking itself while the test runs (as a game must).
@@ -839,6 +911,7 @@ const char* DrawLoop(Report& report, reborn::symbian_window::AppWindow& app, TBo
             if (frames > 1)
             {
                 const TUint32 frameMs = now - previous;
+
                 slowestFrame = frameMs > slowestFrame ? frameMs : slowestFrame;
                 over25 += frameMs > 25 ? 1 : 0;
                 over40 += frameMs > 40 ? 1 : 0;
@@ -864,10 +937,12 @@ const char* DrawLoop(Report& report, reborn::symbian_window::AppWindow& app, TBo
                 report.Line("ws.event_error=%d", eventStatus.Int());
                 armed = EFalse;
                 ending = "event error";
+
                 break;
             }
 
             TWsEvent event;
+
             ws.GetEvent(event);
             LogEvent(report, Milliseconds(start), event, logged, drags);
             ws.EventReady(&eventStatus);
@@ -934,6 +1009,7 @@ const char* DrawLoop(Report& report, reborn::symbian_window::AppWindow& app, TBo
     report.Line("run.swap_failures=%d", swapFailures);
     report.Line("run.events_logged=%d", logged);
     report.Line("check.passed=%d of %d", checksPassed, checks);
+
     // GL calls only with the context current: a failed screen change leaves it without a surface.
     if (current)
     {
@@ -952,6 +1028,7 @@ const char* DrawLoop(Report& report, reborn::symbian_window::AppWindow& app, TBo
     }
 
     eglTerminate(display);
+
     return ending;
 }
 
@@ -965,21 +1042,27 @@ TInt Run()
     }
 
     const TBool quiet = IsQuiet();
+
     report.Line("gles.tag=%s", GLES_TAG);
     report.Line("gles.mode=%s", quiet ? "quiet" : "interactive");
+
     const char* ending = "no window server";
 
     reborn::symbian_window::AppWindow app;
     const char* failed = nullptr;
+
 #if !defined(GLES_ENTRY_MAIN)
     const TBool name = ETrue;
 #else
     const TBool name = EFalse;
 #endif
+
     const TInt error = app.Open(TUid::Uid(GLES_UID3), _L("Reborn GLES " GLES_TAG), name, failed);
+
 #if !defined(GLES_ENTRY_MAIN)
     report.Line("ws.task_list_name=%d", app.nameError);
 #endif
+
     if (error == KErrNone)
     {
         report.Line("ws.screen_mode=%d of %d", app.screen->CurrentScreenMode(), app.screen->NumScreenModes());
@@ -992,15 +1075,19 @@ TInt Run()
         report.Line("ws.error=%d (%s)", error, failed);
         ending = failed;
     }
+
     app.Close();
 
     report.Line("gles.ending=%s", ending);
     report.Line("gles.lines_dropped=%d", report.Dropped());
     report.Line("gles.end=ok");
+
     const TInt written = WriteFile(report.Text(), KResultFile);
     const TInt massMemory = WriteFile(report.Text(), KMassMemoryFile);
+
     RDebug::Printf("reborn_gles %s: %s, write C: %d, E: %d", GLES_TAG, ending, written, massMemory);
     report.Close();
+
     return written;
 }
 } // namespace
@@ -1024,8 +1111,10 @@ GLDEF_C TInt E32Main()
     }
 
     TInt result = KErrNone;
+
     TRAPD(leave, result = Run());
     delete cleanup;
+
     return leave != KErrNone ? leave : result;
 }
 #endif

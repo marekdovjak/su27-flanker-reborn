@@ -9,27 +9,33 @@ namespace reborn::audio
 FlightState readFlight(const sim::World& world)
 {
     FlightState state;
+
     state.rpm = world.player.engines.rpm;
     state.warnings = world.player.warnings.bits;
     state.playerPlaced = world.playerPlaced;
     state.running = world.frameClock.speed != 0;
     state.playerOut = (world.player.cockpit & sim::kCockpitEjected) != 0 || world.player.health < 1;
+
     return state;
 }
 
 bool RequestReader::next(const sim::SoundRequests& requests, sim::SoundRequest& request)
 {
     const uint32_t written = requests.written();
+
     if (written - next_ > sim::SoundRequests::kSlots)
     {
         lost_ += written - next_ - static_cast<uint32_t>(sim::SoundRequests::kSlots);
         next_ = written - static_cast<uint32_t>(sim::SoundRequests::kSlots);
     }
+
     if (next_ == written)
     {
         return false;
     }
+
     request = requests.at(next_++);
+
     return true;
 }
 
@@ -38,26 +44,33 @@ bool FlightSound::start(const SoundSettings& settings, const SoundBank& bank, co
 {
     style_ = SoundStyle::Off;
     reader_.start(world.sounds);
+
     switch (settings.style)
     {
     case SoundStyle::Off:
         return true;
+
     case SoundStyle::Original:
         if (!original_.start(bank, tables, output))
         {
             return false;
         }
+
         original_.startFlight();
         break;
+
     case SoundStyle::Modern:
         if (!modern_.start(bank, tables, output, settings.modern))
         {
             return false;
         }
+
         modern_.startFlight();
         break;
     }
+
     style_ = settings.style;
+
     return true;
 }
 
@@ -67,7 +80,9 @@ void FlightSound::frame(const sim::World& world)
     {
         return;
     }
+
     sim::SoundRequest request;
+
     while (reader_.next(world.sounds, request))
     {
         if (style_ == SoundStyle::Original)
@@ -79,7 +94,9 @@ void FlightSound::frame(const sim::World& world)
             modern_.request(request);
         }
     }
+
     const FlightState state = readFlight(world);
+
     if (style_ == SoundStyle::Original)
     {
         original_.frame(state);

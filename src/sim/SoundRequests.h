@@ -33,15 +33,18 @@ public:
         slots_[written_ % kSlots] = {sound, shift};
         ++written_;
     }
+
     void soundKey()
     {
         queue(kSoundKey);
     }
+
     // The requests written since the flight began (the next one's number).
     uint32_t written() const
     {
         return written_;
     }
+
     // Request `number` (from written() - kSlots up to written() - 1).
     SoundRequest at(uint32_t number) const
     {

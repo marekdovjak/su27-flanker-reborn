@@ -47,9 +47,11 @@ bool flyingKeyOf(uint16_t place, scene::TouchKey& key)
 sim::JoystickDevice virtualJoystick()
 {
     sim::JoystickDevice all;
+
     all.present = true;
     all.throttle = true;
     all.rudder = true;
+
     return all;
 }
 
@@ -58,10 +60,12 @@ sim::JoystickReading virtualReading(const scene::VirtualStick& stick, const sim:
 {
     const scene::TouchReading own = stick.reading();
     sim::JoystickReading r;
+
     r.x = own.x;
     r.y = own.y;
     r.rudder = own.rudder;
     r.throttle = own.throttle;
+
     if (real != nullptr)
     {
         r.x = realHas.present ? real->x : r.x;
@@ -69,17 +73,21 @@ sim::JoystickReading virtualReading(const scene::VirtualStick& stick, const sim:
         r.buttons = real->buttons;
         r.rudder = realHas.rudder ? real->rudder : r.rudder;
         r.throttle = realHas.throttle ? real->throttle : r.throttle;
+
         // The virtual joystick's own axes are always squared, as the original's.
         const int32_t given = (realHas.present ? data::kJoystickAxisX | data::kJoystickAxisY : 0) |
                               (realHas.rudder ? data::kJoystickAxisRudder : 0);
+
         r.linear = static_cast<uint8_t>(real->linear & given);
     }
+
     return r;
 }
 
 bool virtualJoystickKey(scene::VirtualStick& stick, uint16_t place, bool pressed, bool ctrl)
 {
     scene::TouchKey axis{};
+
     if (flyingKeyOf(place, axis))
     {
         // With Ctrl they are the trims. A key let go goes on to the game too, whatever it was when it was pressed.
@@ -87,13 +95,16 @@ bool virtualJoystickKey(scene::VirtualStick& stick, uint16_t place, bool pressed
         {
             stick.key(axis, pressed);
         }
+
         return pressed && !ctrl;
     }
+
     if (pressed && (place == (kExtended | 0x49) || place == (kExtended | 0x51)))
     {
         stick.throttleDetent(place == (kExtended | 0x49));
         return true;
     }
+
     return false;
 }
 

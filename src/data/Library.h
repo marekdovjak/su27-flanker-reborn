@@ -110,14 +110,17 @@ public:
     {
         return count_ != 0;
     }
+
     LibraryVersion version() const
     {
         return version_;
     }
+
     uint16_t count() const
     {
         return count_;
     }
+
     uint16_t badEntry() const
     {
         return badEntry_;

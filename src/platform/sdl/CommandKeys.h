@@ -14,10 +14,12 @@ constexpr SDL_Scancode keyByCommand(SDL_Scancode pressed, SDL_Keymod held)
     {
         return SDL_SCANCODE_UNKNOWN;
     }
+
     if (pressed >= SDL_SCANCODE_1 && pressed <= SDL_SCANCODE_0) // 1 to 9, then 0: F1 to F10
     {
         return static_cast<SDL_Scancode>(SDL_SCANCODE_F1 + (pressed - SDL_SCANCODE_1));
     }
+
     switch (pressed)
     {
     case SDL_SCANCODE_MINUS:

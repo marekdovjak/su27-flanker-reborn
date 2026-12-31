@@ -38,11 +38,13 @@ int64_t deviceMsOfDay()
 {
     const std::time_t now = std::time(nullptr);
     std::tm local{};
+
 #if defined(_WIN32)
     localtime_s(&local, &now);
 #else
     localtime_r(&now, &local);
 #endif
+
     return ((local.tm_hour * 60 + local.tm_min) * 60 + local.tm_sec) * int64_t{1000};
 }
 
@@ -54,11 +56,13 @@ public:
     {
         last = line;
     }
+
     std::span<uint8_t> memory(size_t size) override
     {
         blocks_.push_back(std::make_unique<uint8_t[]>(size));
         return {blocks_.back().get(), size};
     }
+
     std::string last;
 
 private:
@@ -87,11 +91,13 @@ struct LiveBackground::Scene
         {
             return;
         }
+
         if (!scene::setMenuScene(bytes, msOfDay)) // in memory alone: the player's file stays as it is
         {
             error = path + ": not a mission";
             return;
         }
+
         setup.path = path;
         setup.file = bytes;
         setup.keys = sim::startViewKeys("outside");
@@ -101,6 +107,7 @@ struct LiveBackground::Scene
         pictures = std::make_unique<FlightPictures>("", "", std::string(scene::kMenuSceneMission), files, host);
         setup.pictures = pictures.get();
         run = std::make_unique<sim::FlightRun>(files, setup, host);
+
         if (!run->open())
         {
             error = host.last;
@@ -158,6 +165,7 @@ void LiveBackground::start(const Options& options, const data::ProgramSettings& 
     {
         return;
     }
+
     setSettings(settings);
     load(options, minute);
 }
@@ -165,8 +173,10 @@ void LiveBackground::start(const Options& options, const data::ProgramSettings& 
 void LiveBackground::setSettings(const data::ProgramSettings& settings)
 {
     Parts& p = *parts_;
+
     p.settings = settings;
     p.settings.fieldOfView = 0; // the picture is composed for the original's
+
     if (p.modern != nullptr && p.scene != nullptr)
     {
         setModernSettings(*p.modern, *p.scene->pictures, p.settings);
@@ -176,6 +186,7 @@ void LiveBackground::setSettings(const data::ProgramSettings& settings)
 void LiveBackground::load(const Options& options, std::optional<int> minute)
 {
     Parts& p = *parts_;
+
     p.join();
     p.options = options;
     p.minute = minute;
@@ -184,7 +195,9 @@ void LiveBackground::load(const Options& options, std::optional<int> minute)
     p.loading->path = pathIn(pathIn(options.gameFolder, "MISSION"), std::string(scene::kMenuSceneMission));
     p.loading->objectDetail = p.settings.objectDetail;
     p.loaded = false;
+
     const int64_t ms = minute ? *minute * int64_t{60000} : deviceMsOfDay();
+
     p.thread = std::thread(
         [&p, ms]()
         {
@@ -201,6 +214,7 @@ void LiveBackground::wait()
 void LiveBackground::stop()
 {
     Parts& p = *parts_;
+
     p.join();
     dropGl();
     p.loading.reset();
@@ -210,6 +224,7 @@ void LiveBackground::stop()
 void LiveBackground::dropGl()
 {
     Parts& p = *parts_;
+
     if (p.modern != nullptr)
     {
         p.modern->destroy();
@@ -220,6 +235,7 @@ void LiveBackground::dropGl()
 void LiveBackground::makeGl(const render::gl::Functions& gl)
 {
     Parts& p = *parts_;
+
     if (p.scene != nullptr && makeModern(gl, *p.scene))
     {
         p.near = false; // comes in again once its ground is there
@@ -229,22 +245,29 @@ void LiveBackground::makeGl(const render::gl::Functions& gl)
 bool LiveBackground::makeModern(const render::gl::Functions& gl, Scene& scene)
 {
     Parts& p = *parts_;
+
     if (p.modern == nullptr)
     {
         p.modern = std::make_unique<render::modern::ModernRenderer>();
+
         std::array<char, 1024> log{};
+
         if (!p.modern->create(gl, log.data(), log.size()))
         {
             p.modern.reset();
             giveUp(log.data());
+
             return false;
         }
+
         p.settling = 0;
         p.measured = 0;
         p.measuredUs = 0;
     }
+
     setUpModern(*p.modern, *scene.pictures, p.settings, platform::drawsAreDear());
     p.modern->setOverlay(nullptr, nullptr); // no status line, no instruments
+
     return true;
 }
 
@@ -258,18 +281,23 @@ void LiveBackground::giveUp(const char* why)
 void LiveBackground::take(const render::gl::Functions& gl, uint64_t now)
 {
     Parts& p = *parts_;
+
     p.join();
+
     if (!p.loading->error.empty())
     {
         giveUp(p.loading->error.c_str());
         return;
     }
+
     const uint64_t loadedUs = platform::microseconds();
+
     // The renderer keeps pointers into the scene before until it has the new one's.
     if (!makeModern(gl, *p.loading))
     {
         return;
     }
+
     p.scene = std::move(p.loading);
     p.sceneFrom = now;
     p.near = false;
@@ -282,34 +310,47 @@ void LiveBackground::take(const render::gl::Functions& gl, uint64_t now)
 bool LiveBackground::refresh(const render::gl::Functions& gl, uint64_t now)
 {
     Parts& p = *parts_;
+
     if (p.loading != nullptr && p.loaded)
     {
         take(gl, now);
     }
+
     if (p.scene == nullptr)
     {
         return false;
     }
+
     Scene& scene = *p.scene;
     sim::FrameClock& clock = scene.run->world().frameClock;
+
     if (!p.minute && p.loading == nullptr && now - p.clockLookedAt >= kClockLookedAtMs)
     {
         p.clockLookedAt = now;
+
         int64_t behind = (deviceMsOfDay() - clock.timeMs) % kDayMs;
+
         behind = behind < 0 ? behind + kDayMs : behind;
+
         if (behind > kMostBehindMs && behind < kDayMs - kMostBehindMs)
         {
             load(p.options, std::nullopt); // the scene shown stays until the other one is there
         }
     }
+
     const uint32_t ms = static_cast<uint32_t>(now);
+
     if (!scene.first && static_cast<int32_t>(ms - clock.nextDueMs) < 0)
     {
         return !p.near || now - p.shownFrom < kComesInMs;
     }
+
     scene.first = false;
+
     const bool goesOn = scene.run->windowFrame(ms);
+
     clock.present(ms);
+
     if (!goesOn && p.loading == nullptr)
     {
         if (now - p.sceneFrom < kLeastLifeMs)
@@ -317,8 +358,10 @@ bool LiveBackground::refresh(const render::gl::Functions& gl, uint64_t now)
             giveUp("its mission has ended");
             return true;
         }
+
         load(p.options, p.minute);
     }
+
     return true;
 }
 
@@ -328,7 +371,9 @@ float LiveBackground::shown(uint64_t now) const
     {
         return 0.0f;
     }
+
     const uint64_t since = now - parts_->shownFrom;
+
     return parts_->minute || since >= kComesInMs ? 1.0f : static_cast<float>(since) / static_cast<float>(kComesInMs);
 }
 
@@ -336,12 +381,15 @@ void LiveBackground::draw(int32_t width, int32_t height, const Room& room, int32
                           bool whole)
 {
     Parts& p = *parts_;
+
     if (p.scene == nullptr)
     {
         return;
     }
+
     const scene::MenuSceneShot shot =
         scene::menuSceneShot(static_cast<float>(width), static_cast<float>(height), room.left, room.right);
+
     p.scene->pictures->setOutsideLook(shot.look);
     p.modern->setOutsideLook(shot.look);
     p.modern->setAxis(shot.axis);
@@ -351,8 +399,10 @@ void LiveBackground::draw(int32_t width, int32_t height, const Room& room, int32
     p.shown = p.scene->pictures->snapshot();
     scene::lightenMenuNight(p.shown);
     p.modern->draw(p.shown, 0, width, height);
+
     // The ground comes a part a picture, the nearest first: seen once what lies around the aircraft is there.
     const render::modern::GroundReport& ground = p.modern->report().ground;
+
     if (!p.near && ground.chunksWanted != 0 &&
         (ground.chunksPending == 0 || ground.chunksWanted - ground.chunksPending >= kNearChunks))
     {
@@ -367,22 +417,28 @@ void LiveBackground::draw(int32_t width, int32_t height, const Room& room, int32
 void LiveBackground::tookUs(uint64_t us)
 {
     Parts& p = *parts_;
+
     if (p.scene == nullptr || p.measured >= kMeasured)
     {
         return;
     }
+
     if (p.settling < kSettling)
     {
         ++p.settling;
         return;
     }
+
     p.measuredUs += us;
+
     if (++p.measured == kMeasured)
     {
         const uint64_t average = p.measuredUs / kMeasured;
+
         platform::log(("The menu's live background: a picture takes " + std::to_string(average / 1000) + "." +
                        std::to_string(average / 100 % 10) + " ms (" + std::to_string(kMeasured) + " pictures' average)")
                           .c_str());
+
         if (average > kSlowPictureUs)
         {
             giveUp(("a picture takes " + std::to_string(average / 1000) + " ms on this device").c_str());

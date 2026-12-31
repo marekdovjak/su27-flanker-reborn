@@ -35,20 +35,26 @@ constexpr uint32_t kShipFlag = 0x200;
 const sim::GameData& testGame()
 {
     static sim::GameData* game = nullptr;
+
     if (game != nullptr)
     {
         return *game;
     }
+
     game = new sim::GameData();
+
     for (size_t i = 0; i < game->trig.sine.size(); ++i)
     {
         game->trig.sine[i] = static_cast<uint16_t>(i < 256 ? i * 64 : 0x4000);
     }
+
     for (size_t i = 0; i < game->trig.arctangent.size(); ++i)
     {
         game->trig.arctangent[i] = static_cast<uint16_t>(i * 8);
     }
+
     data::ViewTables& views = game->views;
+
     views.cockpitViewRect = {0, 0, 640, 480};
     views.screenAspect = {100, 100};
     views.cockpitBottoms = {368, 580, 662, 704, 724};
@@ -58,6 +64,7 @@ const sim::GameData& testGame()
     game->kinds[kShipKind].halfLength = 6000;
     game->kinds[kShipKind].halfHeight = 300;
     game->kinds[kShipKind].halfWidth = 400;
+
     return *game;
 }
 
@@ -80,6 +87,7 @@ public:
     Flight() : world_(new sim::World(testGame()))
     {
         sim::World& w = *world_;
+
         w.player.kind = kAircraftKind;
         place(w.player, kAircraftFlags, {0, kHeight, 0});
         unitA.kind = kUnitKind;
@@ -95,10 +103,12 @@ public:
         views.camera.rect.set(0, 0, 640, 480);
         views.frame(w);
     }
+
     ~Flight()
     {
         delete world_;
     }
+
     Flight(const Flight&) = delete;
     Flight& operator=(const Flight&) = delete;
 
@@ -109,22 +119,26 @@ public:
         object.flags = flags;
         move(object, at);
     }
+
     static void move(sim::SimObject& object, const Vector3i& at)
     {
         object.pose.axes = core::fixed::identityAxes();
         object.pose.position = at;
         object.drawn = object.pose;
     }
+
     sim::World& world()
     {
         return *world_;
     }
+
     void picture(uint32_t steps = 1)
     {
         world_->clock += steps;
         world_->frameClock.steps += steps;
         views.frame(*world_);
     }
+
     void key(uint8_t code)
     {
         views.viewKey(*world_, code);
@@ -144,10 +158,13 @@ private:
 TEST_CASE("other views: the tower F3 beside the subject's path without a tower, looking at it, nearer by halves")
 {
     Flight f;
+
     f.key(sim::kKeyF3);
     REQUIRE(f.views.current == ViewKind::Tower);
+
     // A step of the subject's axis 0 ahead, its axis 1 / 32 below.
     const Vector3i place{0x4000, kHeight - 0x200, 0};
+
     CHECK(same(f.views.tower.place, place));
     CHECK(f.views.tower.zoom == 0);
     CHECK(same(f.views.camera.pose.position, place));
@@ -160,21 +177,25 @@ TEST_CASE("other views: the tower F3 beside the subject's path without a tower, 
 
     // * halves the way: the eye half way, a quarter, an eighth; the next halving would leave 0x400 and is given back.
     const int32_t expected[] = {0x2000, 0x1000, 0x800, 0x800};
+
     for (const int32_t x : expected)
     {
         f.key(sim::kKeyNumStar);
         CHECK(f.views.camera.pose.position.x == x);
     }
+
     CHECK(f.views.tower.zoom == 3);
     CHECK(f.views.camera.subject.nearer == 3);
     f.key(sim::kKeyNumSlash);
     CHECK(f.views.camera.pose.position.x == 0x1000);
+
     // The place stays where it was found while the subject flies on; F3 again finds it anew.
     Flight::move(f.world().player, {3000, kHeight, 0});
     f.picture();
     CHECK(same(f.views.tower.place, place));
     f.key(sim::kKeyF3);
     CHECK(same(f.views.tower.place, Vector3i{3000 + 0x4000, kHeight - 0x200, 0}));
+
     // Left and entered again: the place and the zoom kept.
     f.key(sim::kKeyF1);
     f.key(sim::kKeyF3);
@@ -185,10 +206,13 @@ TEST_CASE("other views: the tower F3 beside the subject's path without a tower, 
 TEST_CASE("other views: F4 the ground units in the list's order, round it, its camera raised with the distance")
 {
     Flight f;
+
     f.key(sim::kKeyF4);
     REQUIRE(f.views.current == ViewKind::Ground);
+
     // (The list holds the objects added last first: from the player round to unit B.)
     CHECK(f.views.ground.object.get() == &f.unitB);
+
     // A ground unit's least distance, 0x80 of its radius; the camera raised by the radius x (0x80 / 6 - 8).
     CHECK(f.views.ground.distance == 0x80);
     CHECK(f.views.outsideShift.x == 0);
@@ -196,13 +220,16 @@ TEST_CASE("other views: F4 the ground units in the list's order, round it, its c
     CHECK(f.views.outsideShift.z == 0);
     CHECK(f.views.camera.pose.position.y == -f.views.outsideOffset.y + 20 * (0x80 / 6 - 8));
     CHECK(f.views.camera.subject.id == f.unitB.id);
+
     // F4 again: the next unit (the ship is not one of them), then round to the first.
     f.key(sim::kKeyF4);
     CHECK(f.views.ground.object.get() == &f.unitA);
     f.key(sim::kKeyF4);
     CHECK(f.views.ground.object.get() == &f.unitB);
+
     // The numpad turns it as the outside view's; a ship's camera place does not move for a unit.
     const int16_t heading = f.views.ground.heading;
+
     f.key(sim::kKeyNum4);
     CHECK(f.views.ground.heading == static_cast<int16_t>(heading + 0x80));
     f.key(sim::kKeyNum7);
@@ -216,9 +243,11 @@ TEST_CASE("other views: F4 the ground units in the list's order, round it, its c
 TEST_CASE("other views: F8 the ship, its camera's place along and up it, kept out of the ship's box when near")
 {
     Flight f;
+
     f.key(sim::kKeyF8);
     REQUIRE(f.views.current == ViewKind::Ship);
     CHECK(f.views.ship.object.get() == &f.boat);
+
     // F8 again: the only ship again.
     f.key(sim::kKeyF8);
     CHECK(f.views.ship.object.get() == &f.boat);
@@ -228,6 +257,7 @@ TEST_CASE("other views: F8 the ship, its camera's place along and up it, kept ou
     {
         f.key(sim::kKeyNum7);
     }
+
     CHECK(f.views.shipPlace.along == 9 * 0x3FF);
     f.key(sim::kKeyNum9);
     CHECK(f.views.shipPlace.up == 0x3FF);
@@ -243,12 +273,16 @@ TEST_CASE("other views: F8 the ship, its camera's place along and up it, kept ou
     for (int i = 0; i < 8; ++i)
     {
         f.key(sim::kKeyNumStar);
+
         const OutsideViewState& state = f.views.ship;
+
         CHECK(state.distance >= 0x12);
+
         if (state.distance > 0x40)
         {
             continue;
         }
+
         const Vector3s& shift = f.views.outsideShift;
         const Vector3s back{static_cast<int16_t>(-f.views.outsideOffset.x),
                             static_cast<int16_t>(-f.views.outsideOffset.y),
@@ -257,6 +291,7 @@ TEST_CASE("other views: F8 the ship, its camera's place along and up it, kept ou
         const int32_t along = lengthOf(local.x + shift.x);
         const int32_t up = lengthOf(local.y + shift.y);
         const int32_t across = lengthOf(local.z + shift.z);
+
         CHECK((along >= 6000 + (6000 >> 4) || up >= 3 * 300 || across >= 6000 / 2));
     }
 }
@@ -264,6 +299,7 @@ TEST_CASE("other views: F8 the ship, its camera's place along and up it, kept ou
 TEST_CASE("other views: the chase view F6 behind its object, following no weapon")
 {
     Flight f;
+
     f.key(sim::kKeyF6);
     REQUIRE(f.views.current == ViewKind::Chase);
     CHECK(f.views.chase.object.get() == &f.world().player);
@@ -271,6 +307,7 @@ TEST_CASE("other views: the chase view F6 behind its object, following no weapon
     f.views.weaponReleased(f.world(), f.world().player, f.unitA);
     f.picture();
     CHECK(f.views.chase.object.get() == &f.world().player);
+
     // 8 and 2 its pitch, 5 straight behind.
     f.key(sim::kKeyNum8);
     CHECK(f.views.chase.pitch == -0x80);
@@ -284,13 +321,18 @@ TEST_CASE("other views: F9 the next aircraft near the object as the outside view
     Flight f;
     constexpr uint32_t kTargetAircraft = kAircraftFlags | sim::kObjectTarget;
     Body near;
+
     near.kind = kAircraftKind;
     near.side = 1;
     f.place(near, kTargetAircraft, {3000, kHeight, 1000});
+
     Body far;
+
     far.kind = kAircraftKind;
     f.place(far, kTargetAircraft, {330000, kHeight, 0});
+
     Body notTarget;
+
     notTarget.kind = kAircraftKind;
     f.place(notTarget, kAircraftFlags, {2000, kHeight, 0});
     f.key(sim::kKeyF2);
@@ -306,6 +348,7 @@ TEST_CASE("other views: F9 the next aircraft near the object as the outside view
     CHECK(f.views.outsideDirection.x > 0);
     CHECK(f.views.camera.pose.position.x < 0);
     CHECK(lengthOf(f.views.outsideDirection.x) > lengthOf(f.views.outsideDirection.y));
+
     // Again: round the list to the same one; with the right Shift only the player's side: none, the target kept.
     f.key(sim::kKeyF9);
     CHECK(f.views.outsideTarget.get() == &near);
@@ -322,6 +365,7 @@ TEST_CASE("other views: F9 the next aircraft near the object as the outside view
     f.picture();
     CHECK(f.views.outsideTarget.get() == nullptr);
     CHECK(f.views.camera.outside.placed);
+
     // The view's command 0 lets it go too.
     Flight::move(near, {3000, kHeight, 1000});
     f.key(sim::kKeyF9);

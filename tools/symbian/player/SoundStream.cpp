@@ -37,22 +37,27 @@ TInt SoundMain(TAny* any)
     Speaker* const speaker = new Speaker(shared);
     SpeakerScheduler* const scheduler = speaker != nullptr ? new SpeakerScheduler(*speaker) : nullptr;
     TInt error = KErrNoMemory;
+
     if (cleanup != nullptr && scheduler != nullptr)
     {
         CActiveScheduler::Install(scheduler);
         error = speaker->Start();
+
         if (error == KErrNone)
         {
             CActiveScheduler::Start();
         }
     }
+
     if (error != KErrNone)
     {
         shared.error = error;
     }
+
     delete speaker;
     delete scheduler;
     delete cleanup;
+
     return error;
 }
 } // namespace
@@ -69,26 +74,35 @@ TInt SoundStream::Open(TInt rate)
 {
     Close();
     shared_ = static_cast<SoundShared*>(User::AllocZ(sizeof(SoundShared)));
+
     if (shared_ == nullptr)
     {
         return KErrNoMemory;
     }
+
     shared_->rate = rate;
     shared_->keysError = KRequestPending;
     given_ = 0;
+
     // A name of its own each time: one that ended may still be known by its old one.
     static TInt made = 0;
     TBuf<KMaxName> name(kThreadName);
+
     name.AppendNum(++made);
+
     const TInt error = thread_.Create(name, SoundMain, kStack, KMinHeapSize, kHeapMost, shared_, EOwnerProcess);
+
     if (error != KErrNone)
     {
         User::Free(shared_);
         shared_ = nullptr;
+
         return error;
     }
+
     thread_.SetPriority(EPriorityMuchMore); // little work, but always at once
     thread_.Resume();
+
     return KErrNone;
 }
 
@@ -98,33 +112,44 @@ TInt SoundStream::Close()
     {
         return KErrNone;
     }
+
     shared_->stop = ETrue;
+
     TRequestStatus ended;
+
     thread_.Logon(ended);
+
     RTimer timer;
     TRequestStatus late;
     TBool ends = EFalse;
+
     if (timer.CreateLocal() == KErrNone)
     {
         timer.After(late, kEndUs);
         User::WaitForRequest(ended, late);
         ends = ended != KRequestPending;
+
         if (ends)
         {
             timer.Cancel();
             User::WaitForRequest(late);
         }
+
         timer.Close();
     }
+
     if (!ends)
     {
         thread_.Kill(KErrTimedOut); // the system's sound hangs: the game goes on
         User::WaitForRequest(ended);
     }
+
     const TInt reason = thread_.ExitType() == EExitPanic ? KErrDied : thread_.ExitReason();
+
     thread_.Close();
     User::Free(shared_);
     shared_ = nullptr;
+
     return reason;
 }
 
@@ -134,13 +159,16 @@ void SoundStream::Put(const TInt16* samples, TInt count)
     {
         return;
     }
+
     const TUint put = shared_->put;
     const TInt room = kSoundRing - static_cast<TInt>(put - shared_->taken);
     const TInt all = Min(count, room);
+
     for (TInt i = 0; i < all; ++i)
     {
         shared_->ring[(put + static_cast<TUint>(i)) & (kSoundRing - 1)] = samples[i];
     }
+
     shared_->put = put + static_cast<TUint>(Max(all, 0));
 }
 
@@ -150,8 +178,10 @@ TInt SoundStream::Queued() const
     {
         return 0;
     }
+
     const TUint taken = shared_->taken;
     const TUint drop = shared_->dropTo;
+
     return static_cast<TInt>(shared_->put - (static_cast<TInt>(drop - taken) > 0 ? drop : taken));
 }
 
@@ -174,9 +204,12 @@ TInt SoundStream::Steps()
     {
         return 0;
     }
+
     const TInt pressed = shared_->pressed;
     const TInt steps = pressed - given_;
+
     given_ = pressed;
+
     return steps;
 }
 

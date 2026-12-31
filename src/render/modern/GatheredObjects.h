@@ -28,6 +28,7 @@ struct GatheredVertex
     float second = 0.0f;
     float share = 1.0f;
 };
+
 static_assert(sizeof(GatheredVertex) == 6 * sizeof(float));
 
 class GatheredObjects
@@ -53,11 +54,13 @@ public:
         kSheer,
         kParts
     };
+
     struct Range
     {
         uint32_t first = 0;
         uint32_t count = 0;
     };
+
     struct Light
     {
         float ambient = 0.0f; // 1.14's numbers, as the shader's
@@ -72,20 +75,24 @@ public:
     // Takes its memory (false: none left, then nothing is ever gathered) or gives all of it back.
     bool open();
     void close();
+
     bool isOpen() const
     {
         return room_ != nullptr;
     }
+
     // An object whose parts have at most so many corners each on the average is gathered though it changes from picture
     // to picture, one of its own states too, and a shadow of at most so many; 0: only what stands still.
     void setMoving(uint32_t corners)
     {
         moving_ = corners;
     }
+
     bool moving() const
     {
         return moving_ != 0;
     }
+
     // A mesh's vertices and lists as they go to the GPU, kept by its handle (without memory for it its draws stay
     // drawn one by one); all of them forgotten.
     void keep(uint32_t gpu, std::span<const MeshVertex> vertices,
@@ -96,20 +103,24 @@ public:
     // share of each pattern's pixels drawn, `shadowShare` how dark a shadow is.
     bool gather(const ModernObjects& objects, const ModelMeshes& meshes, const Light& light,
                 std::span<const float> patternShares, float shadowShare);
+
     // Whether the picture's draw of this number is in the list.
     bool holds(size_t draw) const
     {
         return showing_ && draw < ModernObjects::kMaxDraws && room_->held[draw];
     }
+
     // The list as it is to be drawn (nothing while the draws change).
     Range range(Part part) const
     {
         return showing_ ? ranges_[part] : Range{};
     }
+
     std::span<const GatheredVertex> vertices() const
     {
         return room_ == nullptr ? std::span<const GatheredVertex>{} : std::span(room_->vertices.data(), vertexCount_);
     }
+
     std::span<const uint16_t> indices() const
     {
         return room_ == nullptr ? std::span<const uint16_t>{} : std::span(room_->indices.data(), indexCount_);
@@ -123,6 +134,7 @@ private:
         uint32_t vertexCount = 0;
         std::array<uint32_t, kMeshLists> first{};
     };
+
     struct Room
     {
         std::array<GatheredVertex, kMaxVertices> vertices;

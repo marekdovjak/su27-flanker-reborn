@@ -38,36 +38,47 @@ void Views::towerEnter(sim::World& world)
 void Views::towerNext(sim::World& world)
 {
     const sim::SimObject* const watched = subject.get();
+
     if (watched == nullptr)
     {
         return;
     }
+
     const fixed::Pose& at = watched->pose;
     sim::NearestGround found;
+
     if (world.groundStore != nullptr)
     {
         found = sim::findNearestGround(world.groundStore->cells, world.game.kinds, at.position.z, at.position.x,
                                        kTowerReach, kTowerKindFlag, 0);
     }
+
     if (found.entry == nullptr)
     {
         // None near: beside the subject's path, a step of its axis ahead and a little below it.
         const Vector3s& ahead = at.axes.axis[0];
         const Vector3s& up = at.axes.axis[1];
+
         tower.place = {x86::sub(x86::add(at.position.x, int32_t{ahead.x}), x86::sar(int32_t{up.x}, 5)),
                        x86::sub(x86::add(at.position.y, int32_t{ahead.y}), x86::sar(int32_t{up.y}, 5)),
                        x86::sub(x86::add(at.position.z, int32_t{ahead.z}), x86::sar(int32_t{up.z}, 5))};
+
         if (tower.place.y < kBesideLowest)
         {
             tower.place.y = kBesideLowest;
         }
+
         return;
     }
+
     // A map's own object without a ground object of its own stands at its entry's place (the original makes one for
     // the while, at that place).
     const uint32_t kind = found.object != nullptr ? found.object->kind : found.entry->kind;
+
     tower.place = found.object != nullptr ? found.object->pose.position : found.position;
+
     const int32_t radius = (kind & 0x1FFu) < world.game.kinds.size() ? world.game.kinds[kind & 0x1FFu].radius : 0;
+
     tower.place.y = x86::add(tower.place.y, x86::mul(radius, kTowerHeightRadii));
 }
 
@@ -89,37 +100,49 @@ void Views::towerCommand(uint8_t key)
 void Views::towerDraw()
 {
     const sim::SimObject* const watched = subject.get();
+
     if (watched == nullptr)
     {
         return;
     }
+
     const Vector3i& to = watched->drawn.position;
     Vector3i way{};
     Vector3s direction{};
     int16_t nearer = 0;
+
     for (;;)
     {
         way = fixed::sub(to, tower.place);
         fixed::scaleTo14(way, direction);
+
         if (tower.zoom < 1)
         {
             break;
         }
+
         const auto shift = static_cast<uint32_t>(tower.zoom) & 0x1Fu;
+
         way = {x86::sar(way.x, shift), x86::sar(way.y, shift), x86::sar(way.z, shift)};
+
         if (fixed::approxLength3(way.x, way.y, way.z) > kZoomNearest)
         {
             nearer = tower.zoom;
             break;
         }
+
         // Too near: that halving given back for good.
         tower.zoom = static_cast<int16_t>(tower.zoom - 1);
     }
+
     const Vector3i eye = fixed::sub(to, way);
+
     camera.pose.axes = fixed::lookAlong(direction, Vector3s{0, -0x4000, 0}, 0xFF, camera.pose.axes.axis[1]);
     camera.pose.position = eye;
     eyeHeight = eye.y;
+
     CameraSubject& relative = camera.subject;
+
     relative.id = watched->id;
     relative.offset = fixed::sub(eye, to);
     relative.look = camera.pose.axes;

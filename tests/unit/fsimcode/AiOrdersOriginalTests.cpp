@@ -51,21 +51,27 @@ public:
     void fill(Random& r, Sky& sky)
     {
         std::vector<uint16_t> ids;
+
         for (size_t i = 0; i <= kAiCount; ++i)
         {
             ids.push_back(sky.aircraft(i).id);
         }
+
         for (size_t side = 0; side < bytes_.size(); ++side)
         {
             SideContacts* const table = sky.w.contacts.peek(static_cast<uint8_t>(side));
+
             if (table == nullptr || sky.contacts[side] < 0)
             {
                 continue;
             }
+
             table->count = 0;
+
             for (SideContact& entry : table->entries)
             {
                 entry = SideContact{};
+
                 if (r.chance(r.chance(20) ? 95 : 15))
                 {
                     entry.id = r.chance(60) ? ids[static_cast<size_t>(r.range(0, static_cast<int32_t>(ids.size()) - 1))]
@@ -77,6 +83,7 @@ public:
                     ++table->count;
                 }
             }
+
             put(side, *table);
             sky.o.put(kSideTables + 4 * static_cast<uint32_t>(side), address(bytes_[side].data()));
         }
@@ -87,16 +94,21 @@ public:
         for (size_t side = 0; side < bytes_.size(); ++side)
         {
             const SideContacts* const table = sky.w.contacts.peek(static_cast<uint8_t>(side));
+
             if (table == nullptr || sky.contacts[side] < 0)
             {
                 continue;
             }
+
             const uint8_t* const b = bytes_[side].data();
+
             c.same(table->count, read<int32_t>(b, 1), "a side's count", call);
+
             for (size_t i = 0; i < SideContacts::kEntries; ++i)
             {
                 const SideContact& e = table->entries[i];
                 const uint8_t* const at = b + kTableEntries + kTableEntry * i;
+
                 c.same(e.id, read<uint16_t>(at, 0), "a contact's id", call);
                 c.same(e.seen, read<uint32_t>(at, 2), "a contact's clock", call);
                 c.same(e.position.x, read<int32_t>(at, 6), "a contact's x", call);
@@ -107,6 +119,7 @@ public:
                 reported += e.id != 0 && e.seen == sky.w.clock ? 1u : 0u;
             }
         }
+
         // Each object known to the sides it was reported to.
         for (size_t i = 0; i <= kAiCount; ++i)
         {
@@ -122,24 +135,31 @@ private:
     static T read(const uint8_t* bytes, size_t place)
     {
         T value{};
+
         std::memcpy(&value, bytes + place, sizeof(T));
+
         return value;
     }
+
     template <typename T>
     static void write(uint8_t* bytes, size_t place, const T& value)
     {
         std::memcpy(bytes + place, &value, sizeof(T));
     }
+
     void put(size_t side, const SideContacts& table)
     {
         uint8_t* const b = bytes_[side].data();
+
         std::memset(b, 0, kTableBytes);
         b[0] = table.side;
         write(b, 1, table.count);
+
         for (size_t i = 0; i < SideContacts::kEntries; ++i)
         {
             const SideContact& e = table.entries[i];
             uint8_t* const at = b + kTableEntries + kTableEntry * i;
+
             write(at, 0, e.id);
             write(at, 2, e.seen);
             write(at, 6, e.position);
@@ -156,6 +176,7 @@ std::vector<size_t> tailGunnerTypes()
 {
     std::vector<size_t> types;
     const data::SimTables& tables = original().game.tables;
+
     for (size_t i = 0; i < tables.aircraftTypes.size(); ++i)
     {
         if ((tables.aircraftTypes[i].flags & 0x40) != 0)
@@ -163,6 +184,7 @@ std::vector<size_t> tailGunnerTypes()
             types.push_back(i);
         }
     }
+
     return types;
 }
 
@@ -170,24 +192,31 @@ std::vector<size_t> tailGunnerTypes()
 void tailGunner(Random& r, Sky& sky, const std::vector<size_t>& types)
 {
     AiAircraft& a = *sky.ai[0];
+
     a.typeIndex = types[static_cast<size_t>(r.range(0, static_cast<int32_t>(types.size()) - 1))];
     gunAtFirstStation(r, a);
+
     if (r.chance(10))
     {
         a.stations.station[0].count = 0;
     }
+
     a.radarIn = r.chance(40) ? r.range(-2, 2) : r.range(0x90, 0xB0);
     a.target.set(nullptr);
+
     if (r.chance(75))
     {
         SimObject* const at = r.chance(85) ? static_cast<SimObject*>(&sky.aircraft(sky.pick(r, 0)))
                                            : static_cast<SimObject*>(&sky.bodies[static_cast<size_t>(r.range(0, 1))]);
+
         a.target.set(at);
+
         if (r.chance(70))
         {
             // Behind it, near.
             const Vector3s& nose = a.pose.axes.axis[0];
             const int32_t back = r.range(0x800, 0xC000);
+
             at->pose.position = {a.pose.position.x - ((nose.x * back) >> 14) + r.range(-0x1800, 0x1800),
                                  a.pose.position.y - ((nose.y * back) >> 14) + r.range(-0x1800, 0x1800),
                                  a.pose.position.z - ((nose.z * back) >> 14) + r.range(-0x1800, 0x1800)};
@@ -201,6 +230,7 @@ TEST_CASE("original: the AWACS reports what its radar sees to its side's contact
 {
     Random own;
     SideTables tables;
+
     compareSkies(
         "modeAwacs", kModeAwacs,
         [](Random& r, Sky& sky)
@@ -218,6 +248,7 @@ TEST_CASE("original: the AWACS reports what its radar sees to its side's contact
         [&](Sky& sky, Arguments&) { tables.fill(own, sky); },
         [](Sky& sky) { return static_cast<uint32_t>(sky.ai[0]->modeAwacs(sky.w)); },
         [&](Sky& sky, Comparison& c, uint64_t call) { tables.compare(sky, c, call); });
+
     if (available())
     {
         MESSAGE("contacts reported anew: " << tables.reported);
@@ -231,8 +262,11 @@ TEST_CASE("original: a tail gunner's step")
     {
         return;
     }
+
     const std::vector<size_t> types = tailGunnerTypes();
+
     REQUIRE(!types.empty());
+
     // The route, destroyed (no gun) and the air combat: the modes whose steps the sky holds (not the AWACS's reports).
     // In the air combat its target any of the sky's, a guided body too (now and then a mission's target), or none: its
     // tail gunner lets a target beyond 1.4 km go, and the next step the original reads through none and faults (ai.md
@@ -243,6 +277,7 @@ TEST_CASE("original: a tail gunner's step")
     size_t fights = 0;
     size_t fightsAtBodies = 0;
     size_t withoutTarget = 0;
+
     compareSkies(
         "step", kStep,
         [&](Random& r, Sky& sky)
@@ -332,6 +367,7 @@ TEST_CASE("original: a tail gunner's step")
             }
         },
         true, 2 * kCalls);
+
     original().world->weaponStore = nullptr;
     original().store->reset();
     MESSAGE("tail gunner: " << shots << " shots, " << searches << " targets changed; air combat's fights " << fights
@@ -349,10 +385,14 @@ TEST_CASE("original: a tail gunner's turret")
     {
         return;
     }
+
     const std::vector<size_t> types = tailGunnerTypes();
+
     REQUIRE(!types.empty());
     alignas(8) std::array<uint8_t, kItemSize> item{};
+
     size_t aimed = 0;
+
     compareSkies(
         "turret", kDrawState,
         [&](Random& r, Sky& sky)
@@ -398,6 +438,7 @@ TEST_CASE("original: a tail gunner's turret")
             aimed += azimuth != 0 || elevation != 0 ? 1u : 0u;
         },
         false, kCalls);
+
     MESSAGE("turret aimed: " << aimed);
     CHECK(aimed > 1000);
 }
@@ -406,6 +447,7 @@ TEST_CASE("original: the player's attack orders")
 {
     std::array<uint32_t, 3> outcomes{}; // a message, a call, nothing
     uint8_t key = 0;
+
     compareSkies(
         "command", kCommand,
         [&](Random& r, Sky& sky)
@@ -474,6 +516,7 @@ TEST_CASE("original: the player's attack orders")
             }
         },
         false, 2 * kCalls);
+
     if (available())
     {
         MESSAGE("orders: " << outcomes[0] << " sent, " << outcomes[1] << " refused on the radio, " << outcomes[2]
@@ -487,6 +530,7 @@ TEST_CASE("original: a wingman's message passed on to the player, said on the ra
     static constexpr std::array<int16_t, 4> kKinds{kMessageLocked, kMessageDamaged, kMessageLaunched, kMessageTracked};
     Message message;
     std::array<uint16_t, 6> theirMessage{}; // the next in its queue, then the four
+
     compareSkies(
         "the player's receive", kPlayerReceive,
         [&](Random& r, Sky& sky)
@@ -541,91 +585,122 @@ TEST_CASE("original: the wingmen's radio, its places and its calls")
     {
         return;
     }
+
     FpuAsTheGame fpu;
     Original& o = original();
     Random random;
     Comparison comparison("radio");
     auto sky = std::make_unique<Sky>();
     const uint32_t radio = o.mapped(kRadioState);
+
     // The calls' texts this program reads, against the ones the original's routine gives.
     const std::optional<std::vector<uint8_t>> fsim = readWhole(reborn::test::gameFolder() + "/FSIM.LBB");
+
     REQUIRE(fsim.has_value());
+
     const std::optional<data::OverlayTables> tables = data::readOverlayTables(*fsim);
+
     REQUIRE(tables.has_value());
+
     size_t textsCompared = 0;
     std::array<uint32_t, 6> done{};
+
     for (uint64_t call = 0; call < 2 * kCalls; ++call)
     {
         sky->scatter(random);
+
         WingmenRadio& ours = sky->w.radio;
         const int32_t what = random.range(0, 5);
         const uint32_t member = static_cast<uint32_t>(random.chance(5) ? random.range(0, 300) : random.range(0, 5));
         const uint8_t said = static_cast<uint8_t>(random.range(0, static_cast<int32_t>(kRadioCalls) - 1));
         const size_t place = static_cast<size_t>(random.range(0, 2));
         Aircraft& aircraft = sky->aircraft(sky->pick(random));
+
         sky->copy();
         comparison.call();
+
         OriginalResult theirs{};
         int64_t result = 0;
         int64_t theirResult = 0;
+
         switch (what)
         {
         case 0:
             theirs = o.image.callThis(kRadioAddMember, radio, &member, 1);
             ours.addMember(member);
             break;
+
         case 1:
         {
             const std::array<uint32_t, 2> args{member, said};
+
             theirs = o.image.callThis(kRadioSayAt, radio, args.data(), 2);
             ours.say(member, said);
+
             break;
         }
+
         case 2:
             theirs = o.image.callThis(kRadioTick, radio);
             ours.tick();
             break;
+
         case 3:
         {
             const uint32_t at = static_cast<uint32_t>(place);
+
             theirs = o.image.callThis(kRadioText, radio, &at, 1);
+
             const int32_t shown = ours.shown(place);
+
             result = shown < 0 ? 0 : o.get<uint32_t>(kRadioTexts + 4 * static_cast<uint32_t>(shown));
             theirResult = theirs.eax;
+
             if (shown >= 0 && theirs.exception == 0 && theirs.eax != 0)
             {
                 // (The image's addresses are where it lies in this process.)
                 const std::string_view text = tables->radioTexts[static_cast<size_t>(shown)].view();
                 const std::string_view theirText(reinterpret_cast<const char*>(static_cast<uintptr_t>(theirs.eax)));
+
                 comparison.same(text == theirText, true, "the text read", call);
                 ++textsCompared;
             }
+
             break;
         }
+
         case 4:
         {
             const uint32_t self = sky->theirsOf(&aircraft);
+
             theirs = o.image.callStack(kRadioAddAircraft, &self, 1);
             radioJoin(sky->w, aircraft);
+
             break;
         }
+
         default:
         {
             const std::array<uint32_t, 2> args{sky->theirsOf(&aircraft), said};
+
             theirs = o.image.callStack(kRadioSay, args.data(), 2);
             radioSay(sky->w, aircraft, said);
+
             break;
         }
         }
+
         if (theirs.exception != 0)
         {
             comparison.skip();
             continue;
         }
+
         ++done[static_cast<size_t>(what)];
         comparison.same(result, theirResult, "the text shown", call);
         sky->compareRadio(comparison, call);
     }
+
     comparison.check();
     MESSAGE("radio: addMember " << done[0] << ", say " << done[1] << ", tick " << done[2] << ", text " << done[3]
                                 << ", addAircraft " << done[4] << ", a member says " << done[5] << "; calls said anew "

@@ -116,16 +116,19 @@ public:
     {
         return recordCount_;
     }
+
     // The step the last record is read in: the flight ends as that step's records are read (unless the track's
     // keys end it before), and the step itself does not run.
     uint32_t lastStep() const
     {
         return lastStep_;
     }
+
     TrackEnd end() const
     {
         return end_;
     }
+
     TrackCursor records() const;
 
     size_t badOffset() const

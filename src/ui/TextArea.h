@@ -23,23 +23,28 @@ struct EditedText
     {
         return {room.data(), length};
     }
+
     size_t low() const
     {
         return caret < anchor ? caret : anchor;
     }
+
     size_t high() const
     {
         return caret < anchor ? anchor : caret;
     }
+
     bool selected() const
     {
         return caret != anchor;
     }
+
     void moveTo(size_t at, bool select)
     {
         caret = at;
         anchor = select ? anchor : at;
     }
+
     void take(size_t from, size_t to);
     // In place of what is selected; false: no room, nothing was done. `lines`: line ends stay ("\r\n" is one), else
     // they are spaces, as a tab always is.
@@ -63,6 +68,7 @@ struct TextLine
         return at >= start && (at < next || last);
     }
 };
+
 // The first line of the text at the width, and the one after a line. A text always has one; after a line's end at the
 // text's end there is one more, empty.
 TextLine firstLine(std::string_view text, float size, float width);

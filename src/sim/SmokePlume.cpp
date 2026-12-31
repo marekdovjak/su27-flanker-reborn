@@ -12,6 +12,7 @@ namespace fixed = core::fixed;
 void SmokePlume::construct(const World& world, SimObject* object, int32_t ofSize)
 {
     const data::ObjectKind& kind0 = world.game.kinds[0];
+
     id = 0;
     side = 0;
     kind = 0;
@@ -47,7 +48,9 @@ void SmokePlume::makeFollowing(const World& world, SimObject* object, int32_t of
 StepResult SmokePlume::step(World&)
 {
     age = x86::add(age, 1);
+
     const bool finished = followed == nullptr ? age >= kAgeEnd : (followed->flags & kObjectAlive) == 0;
+
     return finished ? StepResult::Finished : StepResult::Going;
 }
 

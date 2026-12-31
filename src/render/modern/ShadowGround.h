@@ -75,12 +75,14 @@ private:
         uint32_t first = 0;
         uint32_t count = 0;
     };
+
     struct Corner
     {
         int16_t x = 0;
         int16_t y = 0;
         int16_t z = 0;
     };
+
     // A sub-block's near faces, kept from picture to picture.
     struct Slot
     {
@@ -92,6 +94,7 @@ private:
         Corner* corners = nullptr;
         uint32_t faceCount = 0;
     };
+
     struct Search;
     const Slot& slot(uint16_t z, uint16_t x);
     void read(Slot& slot);

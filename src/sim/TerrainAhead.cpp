@@ -37,11 +37,14 @@ int32_t terrainAhead(World& world, const SimObject& object, int32_t steepest, in
 
     int32_t result = 0;
     int32_t line = maxAlong({add(from.x, aheadX), 0, add(from.z, aheadZ)});
+
     if (line <= ground)
     {
         line = ground;
     }
+
     height = line;
+
     if (line < floor)
     {
         if (floor < from.y)
@@ -65,40 +68,50 @@ int32_t terrainAhead(World& world, const SimObject& object, int32_t steepest, in
         std::array<int32_t, 4> samples{};
         std::array<int16_t, 4> climbRates{};
         int32_t over = 4;
+
         for (int16_t i = 0; i < 4; ++i, over += 8)
         {
             at.x = add(at.x, stepX);
             at.z = add(at.z, stepZ);
+
             int32_t sample = regionAt(at);
+
             if (sample < ground)
             {
                 sample = ground;
             }
+
             if (sample < floor)
             {
                 sample = floor;
             }
+
             samples[static_cast<size_t>(i)] = sample;
             climbRates[static_cast<size_t>(i)] = static_cast<int16_t>(quotient(sub(sample, from.y), over));
+
             if (steepestRate < climbRates[static_cast<size_t>(i)])
             {
                 steepestRate = climbRates[static_cast<size_t>(i)];
                 steepestIndex = i;
             }
         }
+
         if (climbRates[0] < -0x11D)
         {
             // Falling away steeply: the line's first quarter again.
             int32_t again = maxAlong({add(from.x, stepX), 0, add(from.z, stepZ)});
+
             if (again <= ground)
             {
                 again = ground;
             }
+
             if (again < floor)
             {
                 height = from.y;
                 return 0x50;
             }
+
             result = 0;
             height = again;
         }
@@ -107,10 +120,12 @@ int32_t terrainAhead(World& world, const SimObject& object, int32_t steepest, in
             result = sar(mul(quotient(shl(int32_t{static_cast<int16_t>(steepestIndex * 4 + 2)}, 14), object.speed),
                              sub(int32_t{0x4000}, quotient(shl(int32_t{steepestRate}, 14), steepest))),
                          14);
+
             if (result > 0x9F)
             {
                 result = 0xA0;
             }
+
             height = from.y;
         }
         else
@@ -119,15 +134,19 @@ int32_t terrainAhead(World& world, const SimObject& object, int32_t steepest, in
             height = samples[0];
         }
     }
+
     if (result == 0)
     {
         const int32_t difference = sub(height, from.y);
+
         if (difference < -0x1DF || difference > 0x1DF)
         {
             return 0;
         }
+
         result = 0x50;
     }
+
     return result;
 }
 

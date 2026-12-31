@@ -73,20 +73,24 @@ public:
     {
         facts_ = std::move(facts);
     }
+
     void setTouch(bool touch)
     {
         facts_.touch = touch;
     }
+
     // The ground's heights, once the map is read; the marks lie on it then.
     void setGround(GroundHeight ground, const MapBounds& bounds);
     // The document was opened: `file` its name in a folder, `own` whether SAVE writes that file.
     void opened(std::string_view file, bool own);
     // It was written as `file`.
     void savedAs(std::string_view file);
+
     const std::string& file() const
     {
         return file_;
     }
+
     bool own() const
     {
         return own_;
@@ -104,11 +108,14 @@ public:
     // much farther from each other the fingers are, then ended. What one finger had begun is taken back.
     void beginGrab(double x, double y);
     void grab(double x, double y, double times);
+
     void endGrab()
     {
         gesture_ = Gesture::None;
     }
+
     bool overMap(double x, double y) const;
+
     // Something is dragged and not let go.
     bool busy() const
     {
@@ -119,6 +126,7 @@ public:
     {
         return camera_;
     }
+
     const GroundHeight& ground() const
     {
         return ground_;
@@ -178,12 +186,14 @@ private:
         Toughness,
         Failure,
     };
+
     struct Option
     {
         std::string text;
         int32_t value = 0;
         bool on = false;
     };
+
     enum class Tab : uint8_t
     {
         Flight,
@@ -199,6 +209,7 @@ private:
         Drag,
         Grab,
     };
+
     struct Mark // something on the map
     {
         Picked picked;

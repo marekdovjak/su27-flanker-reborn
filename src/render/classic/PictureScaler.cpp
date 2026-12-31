@@ -52,12 +52,16 @@ bool PictureScaler::create(const Functions& functions, char* log, size_t logSize
 {
     destroy();
     gl_ = &functions;
+
     const Functions& gl = functions;
+
     program_ = makeProgram(gl, kVertexShader, kFragmentShader, kAttributes, 2, log, logSize);
+
     if (program_ == 0)
     {
         return false;
     }
+
     gl.useProgram(program_);
     gl.uniform1i(gl.getUniformLocation(program_, "picture"), 0);
     gl.genBuffers(1, &quad_);
@@ -69,6 +73,7 @@ bool PictureScaler::create(const Functions& functions, char* log, size_t logSize
     setSampling(gl, Filter::Linear, Wrap::ClampToEdge);
     gl.genFramebuffers(1, &framebuffer_);
     gl.getIntegerv(kMaxTextureSize, &mostTexels_);
+
     return true;
 }
 
@@ -78,23 +83,29 @@ void PictureScaler::destroy()
     {
         return;
     }
+
     const Functions& gl = *gl_;
+
     if (program_ != 0)
     {
         gl.deleteProgram(program_);
     }
+
     if (quad_ != 0)
     {
         gl.deleteBuffers(1, &quad_);
     }
+
     if (framebuffer_ != 0)
     {
         gl.deleteFramebuffers(1, &framebuffer_);
     }
+
     if (texture_ != 0)
     {
         gl.deleteTextures(1, &texture_);
     }
+
     program_ = quad_ = texture_ = framebuffer_ = 0;
     width_ = height_ = 0;
     usable_ = false;
@@ -107,15 +118,20 @@ bool PictureScaler::begin(const PicturePlace& place, int32_t pictureWidth, int32
     {
         return false;
     }
+
     const Functions& gl = *gl_;
     const int32_t factor = sharpFactor(place, pictureWidth, pictureHeight, mostTexels_);
+
     if (factor == 0)
     {
         return false;
     }
+
     const int32_t width = pictureWidth * factor;
     const int32_t height = pictureHeight * factor;
+
     gl.bindFramebuffer(kFramebuffer, framebuffer_);
+
     if (width != width_ || height != height_)
     {
         gl.activeTexture(kTexture0);
@@ -126,12 +142,15 @@ bool PictureScaler::begin(const PicturePlace& place, int32_t pictureWidth, int32
         width_ = width;
         height_ = height;
     }
+
     if (!usable_)
     {
         gl.bindFramebuffer(kFramebuffer, gl.windowFramebuffer);
         return false;
     }
+
     gl.viewport(0, 0, width, height);
+
     return true;
 }
 
@@ -143,12 +162,15 @@ void PictureScaler::end()
 void PictureScaler::draw(const PicturePlace& place, int32_t areaHeight) const
 {
     const Functions& gl = *gl_;
+
     setPlaceViewport(gl, place, areaHeight);
     gl.useProgram(program_);
     gl.activeTexture(kTexture0);
     gl.bindTexture(kTexture2d, texture_);
     gl.bindBuffer(kArrayBuffer, quad_);
+
     constexpr GLsizei kStride = 4 * sizeof(GLfloat);
+
     gl.vertexAttribPointer(kPosition, 2, kFloat, kFalse, kStride, nullptr);
     gl.vertexAttribPointer(kTexel, 2, kFloat, kFalse, kStride, reinterpret_cast<const void*>(2 * sizeof(GLfloat)));
     gl.enableVertexAttribArray(kPosition);

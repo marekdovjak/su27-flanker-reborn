@@ -94,6 +94,7 @@ size_t farMode(uint16_t radarKind)
     {
         return kModeFirst;
     }
+
     return radarKind == kRadarSecond ? kModeSecond : kModeOther;
 }
 
@@ -102,6 +103,7 @@ size_t farMode(uint16_t radarKind)
 int32_t launchReach(int16_t range, int32_t facing, int32_t rangeRate)
 {
     const int32_t quarter = static_cast<int16_t>(range >> 2);
+
     return sub(sub(mul(quarter, 3), sar(mul(facing, quarter), 14)), rangeRate);
 }
 } // namespace
@@ -110,27 +112,34 @@ SimObject* AiAircraft::nearestTarget(World& world, int32_t why, int32_t& distanc
 {
     const data::AircraftTypeData& type = world.game.tables.aircraftTypes[typeIndex];
     int32_t sideReach = kSideReach;
+
     if (world.version > data::MissionVersion::FM11 && type.ai.radarKind != 0)
     {
         // (The mode's range is a distance >> 8: the original takes it as a distance.)
         sideReach = world.game.tables.aiRadarModes[farMode(type.ai.radarKind)].searchRange;
+
         if (world.corrections.has(data::Correction::SearchReach))
         {
             sideReach = shl(sideReach, 8);
         }
     }
+
     const SideContacts* table = world.contacts.peek(side);
     const bool contacts = table != nullptr && table->count != 0;
     int32_t reach = kSearchReach;
+
     if ((taskMask & kTasksWatch) != 0)
     {
         reach = contacts ? kWatchReach : kWatchReachBlind;
     }
+
     if (why == kMessageDamaged)
     {
         reach = contacts ? kSearchReach : kHitReachBlind;
     }
+
     SimObject* nearest = nullptr;
+
     for (SimObject* object = world.objects.first(); object != nullptr; object = object->next())
     {
         if ((object->flags & kObjectMoving) == 0 || !isEnemyInTheAir(*object) ||
@@ -138,25 +147,32 @@ SimObject* AiAircraft::nearestTarget(World& world, int32_t why, int32_t& distanc
         {
             continue;
         }
+
         const Vector3i offset = core::fixed::sub(object->pose.position, pose.position);
         const int32_t away = approxLength3(offset.x, offset.y, offset.z);
+
         if ((type.flags & kTypeTailGunner) == 0 && !contacts)
         {
             Vector3s direction{};
+
             scaleTo14(offset, direction);
             normalize(direction);
+
             if (dot14(pose.axes.axis[0], direction) < kSideCosine && sideReach < away)
             {
                 continue;
             }
         }
+
         if (away < reach)
         {
             reach = away;
             nearest = object;
         }
     }
+
     distance = reach;
+
     return nearest;
 }
 
@@ -165,6 +181,7 @@ SimObject* AiAircraft::findTarget(World& world, SimObject* attacker, int32_t why
     const data::AircraftTypeData& type = world.game.tables.aircraftTypes[typeIndex];
     SimObject* found = attacker;
     int32_t distance = 0;
+
     if (attacker == nullptr)
     {
         found = nearestTarget(world, why, distance);
@@ -172,26 +189,33 @@ SimObject* AiAircraft::findTarget(World& world, SimObject* attacker, int32_t why
     else
     {
         Vector3s direction{};
+
         distance = directionTo(direction, attacker->pose.position, pose.position);
+
         if (why != kMessageAttack)
         {
             int32_t reach = kAnswerReachTracked;
+
             if (why != kMessageTracked)
             {
                 reach = kAnswerReach + (why == kMessageHandedOn ? kAnswerReachHanded : 0);
             }
+
             if ((attacker->flags & kObjectPlayer) != 0)
             {
                 reach += kAnswerReachPlayer;
             }
+
             // Ahead it is up to 16 km farther than behind.
             distance = add(distance, shl(add(dot14(direction, pose.axes.axis[0]), 0x4000), 4));
+
             if (reach < distance)
             {
                 return nullptr;
             }
         }
     }
+
     if ((type.flags & kTypeTailGunner) != 0)
     {
         // The tail gunner's: near enough at once, else its countdown to the next look (the lock's age, as the original
@@ -201,12 +225,16 @@ SimObject* AiAircraft::findTarget(World& world, SimObject* attacker, int32_t why
             radarIn = 0;
             return found;
         }
+
         const int32_t wait = world.corrections.has(data::Correction::GunnerWait)
                                  ? sar(sub(distance, kTailGunnerReach / 2), 10)
                                  : lockTime;
+
         radarIn = wait < kTailGunnerWait ? wait : kTailGunnerWait;
+
         return nullptr;
     }
+
     if (found != nullptr)
     {
         if (type.ai.radarKind == 0)
@@ -222,16 +250,19 @@ SimObject* AiAircraft::findTarget(World& world, SimObject* attacker, int32_t why
             radarMode = world.version == data::MissionVersion::FM10 ? kModeOther : farMode(type.ai.radarKind);
         }
     }
+
     return found;
 }
 
 void AiAircraft::lockAndLaunch(World& world)
 {
     radarIn = sub(radarIn, 1);
+
     if (radarIn >= 0)
     {
         return;
     }
+
     const data::AircraftTypeData& type = world.game.tables.aircraftTypes[typeIndex];
     const data::AiRadarMode& radar = world.game.tables.aiRadarModes[radarMode];
     const uint16_t radarKind = type.ai.radarKind;
@@ -242,6 +273,7 @@ void AiAircraft::lockAndLaunch(World& world)
     if (lockTime == 0)
     {
         radarIn = radar.period;
+
         if (radar.searchRange > targetRange && seen && radar.searchCosine < targetCos && at.speed > kSlowTarget &&
             lineOfSight(world, pose.position, at.pose.position))
         {
@@ -257,13 +289,16 @@ void AiAircraft::lockAndLaunch(World& world)
             {
                 world.messages.send({id, at.id, kMessageSearched, 0});
             }
+
             return;
         }
+
         // Not seen: the mode for its range.
         if (radarKind == 0)
         {
             return;
         }
+
         if (targetRange > kModeFarRange)
         {
             radarMode = world.version > data::MissionVersion::FM11 ? farMode(radarKind) : kModeOther;
@@ -272,11 +307,13 @@ void AiAircraft::lockAndLaunch(World& world)
         {
             radarMode = (type.flags & kTypeCloseMode) != 0 ? kModeClose : kModeCloseOther;
         }
+
         return;
     }
 
     lockTime = add(lockTime, kLockSteps);
     radarIn = kLockSteps;
+
     if (radar.trackRange < targetRange || radar.trackCosine > targetCos || targetRange < kLockNearest || !seen ||
         at.speed < kSlowTarget || !lineOfSight(world, pose.position, at.pose.position))
     {
@@ -286,18 +323,22 @@ void AiAircraft::lockAndLaunch(World& world)
     else if (radarKind != 0)
     {
         const PlayerAircraft& player = world.player;
+
         if ((player.flags & kObjectAlive) != 0 && player.side != side)
         {
             // The player in the beam: warned too.
             Vector3s direction{};
             const int32_t distance = directionTo(direction, player.pose.position, pose.position);
+
             if (dot14(direction, toPoint) > kBeamCosine && radar.trackRange > sar(distance, 8))
             {
                 world.messages.send({id, player.id, kMessageEmission, warning});
             }
         }
+
         world.messages.send({id, at.id, kMessageLocked, warning});
     }
+
     if (missileTime != 0 || lockTime <= kLaunchLock)
     {
         return;
@@ -307,20 +348,26 @@ void AiAircraft::lockAndLaunch(World& world)
     const auto& types = world.game.weapons.types;
     const data::WeaponType* chosen = &types[static_cast<size_t>(stations.selectedWeapon)];
     const int32_t facing = lowWord(dot14(pose.axes.axis[0], at.pose.axes.axis[0]));
+
     if (launchReach(chosen->range(), facing, rangeRate) <= targetRange ||
         sub(kLockNearest, sar(rangeRate, 2)) >= targetRange)
     {
         return;
     }
+
     int32_t from = -1;
+
     for (int32_t n = 0; n < type.stationCount && n < static_cast<int32_t>(Stations::kCount); ++n)
     {
         const Station& station = stations.station[static_cast<size_t>(n)];
+
         if (station.weapon < 0 || station.count == 0)
         {
             continue;
         }
+
         const data::WeaponType& weapon = types[static_cast<size_t>(station.weapon)];
+
         if ((weapon.kind & Stations::kFamily) == Stations::kFamilyAtAircraft && weapon.seekerCosine() < targetCos &&
             chosen->range() >= weapon.range() && chosen->seekerCosine() < targetCos &&
             launchReach(weapon.range(), facing, rangeRate) > targetRange)
@@ -329,16 +376,21 @@ void AiAircraft::lockAndLaunch(World& world)
             from = n;
         }
     }
+
     if (from <= 0)
     {
         return; // (Never from station 0: the original's slip.)
     }
+
     int32_t closing = sub(sub(int32_t{chosen->meanSpeed()}, rangeRate), kClosingLoss);
+
     if (closing <= kLeastClosing)
     {
         closing = kLeastClosing;
     }
+
     int32_t flight = quotient(shl(targetRange, 8), closing);
+
     if (flight < kShortestFlight)
     {
         flight = kShortestFlight;
@@ -347,6 +399,7 @@ void AiAircraft::lockAndLaunch(World& world)
     {
         flight = kLongestFlight;
     }
+
     missileTime = flight;
     stations.launch(world, *this, from, target.get());
     radioSay(world, *this, kCallGuidedAway);
@@ -356,54 +409,71 @@ bool AiAircraft::turretAim(const World& world, int16_t& azimuth, int16_t& elevat
 {
     const data::AircraftTypeData& type = world.game.tables.aircraftTypes[typeIndex];
     const Station& gun = stations.station[0];
+
     if ((type.flags & kTypeTailGunner) == 0 || static_cast<uint16_t>(gun.count) == 0)
     {
         return false;
     }
+
     azimuth = 0;
     elevation = 0;
+
     const SimObject* const at = target.get();
+
     // (No weapon at the station: the original reads through none, never so.)
     if (at == nullptr || at == this || targetCos > kTurretBehind || gun.weapon < 0)
     {
         return true;
     }
+
     // The lead from the gun's place, in its own axes.
     const Vector3s place = toOuter(pose.axes, world.game.weapons.stationLayouts[typeIndex].places[0]);
     const Vector3i muzzle = core::fixed::add(pose.position, Vector3i{place.x, place.y, place.z});
     Vector3s along{};
+
     gunLead(along, muzzle, world.game.weapons.types[static_cast<size_t>(gun.weapon)].muzzleSpeed(), *at, *this);
+
     const Vector3s inner = toInner(pose.axes, along);
     const TrigTables& trig = world.game.trigTables();
+
     azimuth = static_cast<int16_t>(arctangent(trig, inner.z, -int32_t{inner.x}));
     elevation =
         static_cast<int16_t>(arctangent(trig, -int32_t{inner.y}, static_cast<int32_t>(length2(inner.x, inner.z))));
+
     return true;
 }
 
 void AiAircraft::fireGun(World& world)
 {
     const data::AircraftTypeData& type = world.game.tables.aircraftTypes[typeIndex];
+
     if (missileTime < 2 && (type.flags & kTypeTailGunner) == 0)
     {
         ++missileTime;
     }
+
     const SimObject& at = *target.get();
+
     if ((world.clock & 0x1F) == 0 && type.ai.radarKind != 0)
     {
         world.messages.send({id, at.id, kMessageLocked, static_cast<int16_t>(type.ai.radarKind & kRadarWarningKind)});
     }
+
     const Station& gun = stations.station[0];
+
     if ((world.clock & 3) != 0 || gun.count == 0 || gun.weapon < 0)
     {
         return;
     }
+
     const uint8_t slot = static_cast<uint8_t>(gun.weapon);
     const Vector3s place = toOuter(pose.axes, world.game.weapons.stationLayouts[typeIndex].places[0]);
     const Vector3i muzzle = core::fixed::add(pose.position, Vector3i{place.x, place.y, place.z});
     Vector3s along{};
+
     gunLead(along, muzzle, world.game.weapons.types[slot].muzzleSpeed(), at, *this);
     radioSay(world, *this, kCallGun);
+
     // (The rounds are never counted: the original's.)
     if (Shell* shell = world.newShell(); shell != nullptr)
     {

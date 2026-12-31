@@ -26,14 +26,17 @@ std::string_view utf8(std::string_view text, GameTextLines lines, std::span<char
 TEST_CASE("game text: one byte a letter made UTF-8, a title one line, a briefing's lines")
 {
     std::array<char, 64> out{};
+
     CHECK(utf8("Bridge", GameTextLines::One, out) == "Bridge");
     CHECK(utf8(" \r\nFirst\r\nflight\t ", GameTextLines::One, out) == "First  flight");
     CHECK(utf8("Wait\x85 caf\xE9 \x80 \x81", GameTextLines::One, out) == "Wait\xE2\x80\xA6 caf\xC3\xA9 \xE2\x82\xAC ?");
     CHECK(utf8("a\r\nb\nc\rd\te\x01\r\n", GameTextLines::Many, out) == "a\nb\nc\nd\te \n");
     CHECK(utf8("", GameTextLines::Many, out).empty());
     CHECK(utf8(" \t ", GameTextLines::One, out).empty());
+
     // Cut at a whole letter.
     std::array<char, 4> small{};
+
     CHECK(utf8("ab\x85", GameTextLines::One, small) == "ab");
     CHECK(utf8("a\x85", GameTextLines::One, small) == "a\xE2\x80\xA6");
 }
@@ -58,6 +61,7 @@ TEST_CASE("mission summary: the sides in words of no country")
 TEST_CASE("mission summary: the title, the time of day and the player's aircraft")
 {
     MadeFile file;
+
     file.head(" Dawn patrol\r\n", "Two aircraft.\r\nReturn.", 16 * 60 * (6 * 60 + 40) + 17);
     file.group(1, 3, 4, 2);    // nobody's
     file.group(1, 5, 2, 4);    // the player in a type he cannot fly: not his (sim.md)
@@ -65,7 +69,9 @@ TEST_CASE("mission summary: the title, the time of day and the player's aircraft
     file.group(4, 0, 7, 4);    // a second is not looked at
     file.weather(-6, 8, true); // 5 m/s
     file.add(0, 2);
+
     const MissionSummary summary = summariseMission(file.whole(), MissionFileKind::Mission);
+
     CHECK(summary.sound());
     CHECK(missionSummaryProblem(summary).empty());
     CHECK(summary.clouds);
@@ -79,11 +85,15 @@ TEST_CASE("mission summary: the title, the time of day and the player's aircraft
     CHECK(summary.playerAircraft == 2);
     CHECK(summary.version == MissionVersion::FM15);
     CHECK(summary.trackSteps == 0);
+
     std::array<char, 64> briefing{};
     const size_t length = missionBriefingText(file.whole(), MissionFileKind::Mission, briefing);
+
     CHECK(std::string_view(briefing.data(), length) == "Two aircraft.\nReturn.");
+
     // As a track it has no recorded flight.
     const MissionSummary track = summariseMission(file.whole(), MissionFileKind::Track);
+
     CHECK(track.state == MissionSummary::State::NoTrackRecords);
     CHECK_FALSE(missionSummaryProblem(track).empty());
     CHECK(track.title() == "Dawn patrol");
@@ -92,9 +102,12 @@ TEST_CASE("mission summary: the title, the time of day and the player's aircraft
 TEST_CASE("mission summary: a day's end, nobody the player, a kind past the types' table")
 {
     MadeFile file;
+
     file.head("", "", 0x151800 + 16 * 60 * 5); // past midnight
     file.add(0, 2);
+
     MissionSummary summary = summariseMission(file.whole(), MissionFileKind::Mission);
+
     CHECK(summary.sound());
     CHECK(summary.title().empty());
     CHECK(summary.minuteOfDay() == 5);
@@ -112,6 +125,7 @@ TEST_CASE("mission summary: a day's end, nobody the player, a kind past the type
 TEST_CASE("mission summary: a track's length, damaged files named")
 {
     MadeFile file;
+
     file.head("Recorded", "", 0);
     file.group(1, 0, 1, 4);
     file.add(0, 2);
@@ -122,9 +136,12 @@ TEST_CASE("mission summary: a track's length, damaged files named")
     file.add(16, 1); // and 16 on another
     file.add(0x61, 1);
     file.add(0x9E, 1);
+
     MissionSummary summary = summariseMission(file.whole(), MissionFileKind::Track);
+
     CHECK(summary.sound());
     CHECK(summary.trackSteps == 48);
+
     // Flown, it is a mission: its steps are nothing to it.
     summary = summariseMission(file.whole(), MissionFileKind::Mission);
     CHECK(summary.sound());
@@ -135,8 +152,10 @@ TEST_CASE("mission summary: a track's length, damaged files named")
     CHECK(summary.state == MissionSummary::State::Unreadable);
     CHECK(missionSummaryProblem(summary) == missionErrorText(MissionError::NoVersion));
     CHECK(missionBriefingText({}, MissionFileKind::Mission, {}) == 0);
+
     // A record past the file's end and nobody the player: the records are lost.
     MadeFile lost;
+
     lost.head("Lost", "", 0);
     lost.add(500, 2);
     lost.add(0x77, 2); // a type the original walks past

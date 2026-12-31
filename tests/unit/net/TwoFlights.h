@@ -49,17 +49,22 @@ inline std::vector<uint8_t> readFile(const std::string& name)
 {
     std::vector<uint8_t> bytes;
     std::FILE* file = std::fopen((std::filesystem::path(kGameDir) / name).string().c_str(), "rb");
+
     if (file == nullptr)
     {
         return bytes;
     }
+
     uint8_t buffer[65536];
     size_t got = 0;
+
     while ((got = std::fread(buffer, 1, sizeof buffer, file)) > 0)
     {
         bytes.insert(bytes.end(), buffer, buffer + got);
     }
+
     std::fclose(file);
+
     return bytes;
 }
 
@@ -69,10 +74,12 @@ public:
     std::span<const uint8_t> file(std::string_view name) override
     {
         auto found = files_.find(std::string(name));
+
         if (found == files_.end())
         {
             found = files_.emplace(std::string(name), readFile(std::string(name))).first;
         }
+
         return found->second;
     }
 
@@ -88,19 +95,24 @@ public:
     std::span<const uint8_t> mapFile(std::string_view name) override
     {
         auto kept = files_.find(std::string(name));
+
         if (kept == files_.end())
         {
             std::vector<uint8_t> file;
+
             if (const std::optional<data::LibraryEntry> entry = library_.find(name))
             {
                 file.resize(entry->size);
+
                 if (library_.read(*entry, file) != data::LibraryRead::Ok)
                 {
                     file.clear();
                 }
             }
+
             kept = files_.emplace(std::string(name), std::move(file)).first;
         }
+
         return kept->second;
     }
 
@@ -119,12 +131,16 @@ struct GameFolder
 inline GameFolder& game()
 {
     static std::unique_ptr<GameFolder> loaded;
+
     if (!loaded)
     {
         loaded = std::make_unique<GameFolder>();
+
         std::vector<uint8_t> scratch(2 * 0x10000);
+
         loaded->result = sim::loadGameData(loaded->folder, loaded->data, scratch);
     }
+
     return *loaded;
 }
 
@@ -138,6 +154,7 @@ struct Computer
     sim::LoadOptions options()
     {
         sim::LoadOptions with;
+
         with.seed = 4321;
         with.split = sim::LoadOptions::kSplitFromClock;
         with.mapFiles = &blocks;
@@ -150,6 +167,7 @@ struct Computer
         with.hitStore = hitStore.get();
         with.network = session.get();
         with.remoteStore = remoteStore.get();
+
         return with;
     }
 
@@ -159,6 +177,7 @@ struct Computer
         session->frameStarts(nowMs);
         world->beginFrame();
         frameTimes.push_back(world->frameClock.timeMs + ms);
+
         return world->runSteps(ms, &states);
     }
 
@@ -166,9 +185,13 @@ struct Computer
     void record(const data::Mission* mission)
     {
         track = std::make_unique<Track>();
+
         const std::span<const uint8_t, sizeof(data::CallsignRecord)> callsign = game().data.callsign;
+
         REQUIRE(data::writeNetworkGameMark(track->bytes, session->ownPlayer()));
+
         const sim::JoinedMission& joined = session->mission();
+
         REQUIRE((mission != nullptr ? data::writeTrackHead(track->bytes, *mission, world->head, callsign)
                                     : data::writeJoinedTrackHead(track->bytes, world->head, joined.title, callsign,
                                                                  joined.weather, joined.group)));
@@ -181,6 +204,7 @@ struct Computer
     {
         const RemoteAircraft* first = nullptr;
         size_t found = 0;
+
         for (SimObject* object = world->objects.first(); object != nullptr; object = object->next())
         {
             if (const RemoteAircraft* const aircraft = object->remoteAircraft())
@@ -189,29 +213,37 @@ struct Computer
                 ++found;
             }
         }
+
         if (count != nullptr)
         {
             *count = found;
         }
+
         return first;
     }
+
     // The player's own and its wingmen flown here.
     size_t ownAircraft() const
     {
         size_t found = 0;
+
         for (const SimObject* object = world->objects.first(); object != nullptr; object = object->next())
         {
             found += (object->flags & sim::kObjectAircraft) != 0 && world->objects.isOwn(object->id) ? 1u : 0u;
         }
+
         return found;
     }
+
     size_t remoteObjects() const
     {
         size_t found = 0;
+
         for (const SimObject* object = world->objects.first(); object != nullptr; object = object->next())
         {
             found += (object->flags & sim::kObjectRemote) != 0 ? 1u : 0u;
         }
+
         return found;
     }
 
@@ -235,6 +267,7 @@ struct Computer
             uint64_t sum = 0xCBF29CE484222325u;
             const auto add = [&sum](int64_t value)
             { sum = (sum ^ static_cast<uint64_t>(value)) * 0x100000001B3u + (sum >> 29); };
+
             for (const SimObject* object = w.objects.first(); object != nullptr; object = object->next())
             {
                 add(object->id);
@@ -245,6 +278,7 @@ struct Computer
                 add(object->pose.position.x);
                 add(object->pose.position.y);
                 add(object->pose.position.z);
+
                 for (const core::fixed::Vector3s& axis : object->pose.axes.axis)
                 {
                     add(axis.x);
@@ -252,11 +286,15 @@ struct Computer
                     add(axis.z);
                 }
             }
+
             of.emplace_back(w.clock, sum);
+
             return true;
         }
+
         std::vector<std::pair<uint32_t, uint64_t>> of;
     };
+
     struct Bytes final : data::TraceSink
     {
         bool write(std::span<const uint8_t> more) override
@@ -264,13 +302,16 @@ struct Computer
             of.insert(of.end(), more.begin(), more.end());
             return true;
         }
+
         std::vector<uint8_t> of;
     };
+
     struct Track
     {
         Bytes bytes;
         data::TrackStepWriter steps;
     };
+
     States states;
     std::vector<int64_t> frameTimes; // the clock each frame ran to
     std::unique_ptr<Track> track;
@@ -299,19 +340,25 @@ struct TwoFlights
         {
             return false;
         }
+
         host.session->host(network.computers[0], network.now);
         host.session->begin(*host.world);
+
         if (host.world->load(mission, host.options()).error != sim::LoadError::None)
         {
             return false;
         }
+
         if (recorded)
         {
             host.record(&mission);
         }
+
         host.session->loaded(&mission);
+
         return true;
     }
+
     void join(const data::Mission* own = nullptr)
     {
         guest.session->join(network.computers[1], network.computers[0].address, own, network.now);
@@ -322,10 +369,12 @@ struct TwoFlights
         for (uint32_t passed = 0; passed < ms; passed += kFrame)
         {
             network.now += kFrame;
+
             if (hostEnd == sim::FrameEnd::Going)
             {
                 hostEnd = host.frame(network.now, kFrame);
             }
+
             if (guest.session->stage() == Session::Stage::Flying && guestEnd == sim::FrameEnd::Going)
             {
                 guestEnd = guest.frame(network.now, kFrame);
@@ -333,15 +382,18 @@ struct TwoFlights
             else if (guest.session->stage() != Session::Stage::Flying)
             {
                 guest.session->poll(network.now);
+
                 if (guest.session->stage() == Session::Stage::MissionReady)
                 {
                     guest.session->begin(*guest.world);
                     guestLoaded = guest.world->loadJoined(guest.session->mission(), guest.options()).error ==
                                   sim::LoadError::None;
+
                     if (recorded)
                     {
                         guest.record(nullptr);
                     }
+
                     guest.session->loaded(nullptr);
                 }
             }
@@ -354,6 +406,7 @@ inline int32_t apart(const SimObject& a, const SimObject& b)
     const int32_t x = std::abs(a.pose.position.x - b.pose.position.x);
     const int32_t y = std::abs(a.pose.position.y - b.pose.position.y);
     const int32_t z = std::abs(a.pose.position.z - b.pose.position.z);
+
     return x > y ? (x > z ? x : z) : (y > z ? y : z);
 }
 
@@ -364,6 +417,7 @@ inline bool noGame()
         MESSAGE("REBORN_GAME_DIR not given: no mission to fly");
         return true;
     }
+
     return false;
 }
 
@@ -374,20 +428,28 @@ inline constexpr int32_t kMetre = 32; // about: the world's units of a metre
 inline void checkPlayed(const Computer& flown, int32_t player, size_t after = 20)
 {
     const std::vector<uint8_t>& bytes = flown.track->bytes.of;
+
     REQUIRE(!flown.track->steps.failed());
+
     data::Mission mission;
+
     REQUIRE(mission.open(bytes, data::MissionStart::Play) == data::MissionError::None);
     CHECK(mission.isNetworkGame());
     CHECK(mission.networkPlayer() == player);
     REQUIRE(mission.isTrack());
+
     data::TrackSteps steps;
+
     REQUIRE(steps.open(bytes, mission.stepsOffset()) == data::TrackError::None);
 
     const auto computer = std::make_unique<Computer>(game());
     Computer& played = *computer;
+
     played.session->play(mission.networkPlayer());
     played.session->begin(*played.world);
+
     sim::LoadOptions options = played.options();
+
     options.start = data::MissionStart::Play;
     options.track = &steps;
     REQUIRE(played.world->load(mission, options).error == sim::LoadError::None);
@@ -397,16 +459,20 @@ inline void checkPlayed(const Computer& flown, int32_t player, size_t after = 20
     CHECK(played.world->playerPlaced);
 
     sim::FrameEnd end = sim::FrameEnd::Going;
+
     for (size_t i = 0; i < flown.frameTimes.size() && end == sim::FrameEnd::Going; ++i)
     {
         end = played.frame(static_cast<uint32_t>(i), flown.frameTimes[i] - played.world->frameClock.timeMs);
     }
+
     size_t same = 0;
+
     while (same < played.states.of.size() && same < flown.states.of.size() &&
            played.states.of[same] == flown.states.of[same])
     {
         ++same;
     }
+
     MESSAGE("player ", player, ": ", bytes.size(), " bytes, ", steps.recordCount(), " records, ", same, " of ",
             flown.states.of.size(), " steps the same");
     CHECK(same == played.states.of.size());

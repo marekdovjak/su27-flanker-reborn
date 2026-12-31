@@ -26,14 +26,18 @@ inline float fadeShare(bool within, float now, float then)
     {
         return within ? 1.0f : 0.0f;
     }
+
     const float inside = within ? now : then;
     const float outside = within ? then : now;
     const float way = inside - outside;
+
     if (!(way > 0.0f))
     {
         return within ? 1.0f : 0.0f;
     }
+
     const float share = inside / way;
+
     return share < 0.0f ? 0.0f : (share > 1.0f ? 1.0f : share);
 }
 
@@ -66,6 +70,7 @@ private:
         Vec3 fraction{};
         std::array<Vec3, 3> axes{};
     };
+
     // The moments kept, no closer than kApartUs: enough for the fade's length at any refresh rate.
     static constexpr uint32_t kApartUs = 8000;
     static constexpr size_t kMoments = kFadeUs / kApartUs + 3;

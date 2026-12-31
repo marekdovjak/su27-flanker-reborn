@@ -101,6 +101,7 @@ struct TimeKeyPair
     size_t before = 0;
     size_t after = 1;
 };
+
 TimeKeyPair timeKeysAround(const TimeOfDayTables& tables, int32_t time);
 
 // The camera's flags of the windows a time lies in, or-ed.

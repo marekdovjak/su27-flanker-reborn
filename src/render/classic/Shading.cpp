@@ -21,14 +21,17 @@ int16_t low16(int32_t value)
 uint8_t shadedColour(uint32_t ramp, int32_t light, uint8_t base)
 {
     uint32_t r = 7;
+
     if (ramp != 0xE)
     {
         r = ramp & 7;
+
         if (r == 7)
         {
             r = 0;
         }
     }
+
     if (light < 0)
     {
         light = 0;
@@ -37,7 +40,9 @@ uint8_t shadedColour(uint32_t ramp, int32_t light, uint8_t base)
     {
         light = 0xFF;
     }
+
     const int32_t index = r == 0 ? (light >> 3) + 0x10 : (light >> 4) + static_cast<int32_t>((r + 2) << 4);
+
     return static_cast<uint8_t>(index + base);
 }
 
@@ -48,22 +53,28 @@ int16_t remapped(const data::PictureTables& tables, uint8_t& ramp, int16_t shade
     const size_t at = ramp & (data::kColourRamps - 1);
     const int32_t factor = low16(x86::shl(int32_t{tables.rampScale[at]}, 6));
     const int16_t scaled = low16(x86::sar(x86::mul(factor, int32_t{shade}), 14));
+
     ramp = tables.colourRamps[at];
+
     return scaled;
 }
 
 uint8_t flatColour(const data::PictureTables& tables, uint16_t colour, int16_t ambient, uint8_t base)
 {
     scene::ColourShade shade = scene::flatShade(tables, colour);
+
     if (shade.own)
     {
         return static_cast<uint8_t>(base + shade.ramp);
     }
+
     int16_t light = low16(x86::sar(x86::mul(int32_t{ambient}, int32_t{shade.brightness}), 14));
+
     if (tables.rampsRemapped)
     {
         light = remapped(tables, shade.ramp, light);
     }
+
     return shadedColour(shade.ramp, light, base);
 }
 
@@ -72,24 +83,30 @@ uint8_t litColour(const data::PictureTables& tables, uint16_t colour, const fixe
                   uint8_t base)
 {
     int16_t light = ambient;
+
     if (sunLight != 0)
     {
         const fixed::Vector3s world = fixed::toOuter(current, normal);
         const fixed::Vector3s& sun = sunDirCamera;
         int16_t facing = x86::add(low16(x86::sar(x86::mul(int32_t{sun.y}, int32_t{world.y}), 14)),
                                   low16(x86::sar(x86::mul(int32_t{sun.z}, int32_t{world.z}), 14)));
+
         facing = x86::add(low16(x86::sar(x86::mul(int32_t{sun.x}, int32_t{world.x}), 14)), facing);
+
         if (facing > 0)
         {
             light = x86::add(light, low16(x86::sar(x86::mul(int32_t{sunLight}, int32_t{facing}), 14)));
         }
     }
+
     scene::ColourShade shade = scene::litShade(tables, colour);
     int16_t lit = low16(x86::sar(x86::mul(int32_t{light}, int32_t{shade.brightness}), 14));
+
     if (tables.rampsRemapped)
     {
         lit = remapped(tables, shade.ramp, lit);
     }
+
     return shadedColour(shade.ramp, lit, base);
 }
 

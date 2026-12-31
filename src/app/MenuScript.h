@@ -79,10 +79,12 @@ class AxisSweep
 {
 public:
     bool begin(const std::string& text, uint64_t nowUs);
+
     bool on() const
     {
         return on_;
     }
+
     void give(data::DeviceState& device, uint64_t nowUs);
 
 private:

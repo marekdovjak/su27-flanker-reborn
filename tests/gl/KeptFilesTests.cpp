@@ -26,9 +26,11 @@ using Bytes = std::vector<uint8_t>;
 Bytes made(std::string_view title, bool track = false)
 {
     reborn::test::MissionSample file;
+
     file.head(title, "", 0);
     file.group(1, 0, 1, 4);
     file.add(0, 2);
+
     if (track)
     {
         file.add(0xD, 2);
@@ -36,16 +38,19 @@ Bytes made(std::string_view title, bool track = false)
         file.add(0x61, 1);
         file.add(0x1E, 1);
     }
+
     return {file.whole().begin(), file.whole().end()};
 }
 
 std::vector<std::string> namesIn(const std::string& folder)
 {
     std::vector<std::string> names;
+
     platform::listFolder(
         folder.c_str(), [](void* user, const char* name, bool)
         { static_cast<std::vector<std::string>*>(user)->push_back(name); }, &names);
     std::sort(names.begin(), names.end());
+
     return names;
 }
 
@@ -60,10 +65,12 @@ struct Folders
         REQUIRE(platform::makeFolder("kept-tests/game/MISSION"));
         REQUIRE(platform::makeFolder("kept-tests/user"));
     }
+
     ~Folders()
     {
         away();
     }
+
     Folders(const Folders&) = delete;
     Folders& operator=(const Folders&) = delete;
 
@@ -77,19 +84,25 @@ struct Folders
             {
                 SDL_RemovePath((std::string(folder) + "/" + name).c_str());
             }
+
             SDL_RemovePath(folder);
         }
     }
+
     static void write(const std::string& path, const Bytes& bytes)
     {
         std::string error;
+
         REQUIRE_MESSAGE(app::writeWholeFile("kept-tests/" + path, bytes, error), error);
     }
+
     static Bytes read(const std::string& path)
     {
         Bytes bytes;
         std::string error;
+
         REQUIRE_MESSAGE(app::readWholeFile("kept-tests/" + path, bytes, error), error);
+
         return bytes;
     }
 };
@@ -101,6 +114,7 @@ TEST_CASE("kept files: the same bytes under a safe name, never over another file
     const Bytes first = made("First");
     const Bytes second = made("Second");
     app::KeptFile kept = app::keepFile(folders.at.player, MissionFileKind::Mission, "../../DAWN.exe", first);
+
     CHECK(kept.end == ShareEnd::Kept);
     CHECK(kept.path == "missions/DAWN.MIS");
     CHECK(folders.read("user/missions/DAWN.MIS") == first);
@@ -109,6 +123,7 @@ TEST_CASE("kept files: the same bytes under a safe name, never over another file
     CHECK(folders.read("user/missions/DAWN.MIS") == first);
     CHECK(folders.read("user/missions/dawn-2.MIS") == second);
     CHECK(app::keepFile(folders.at.player, MissionFileKind::Mission, "DAWN.MIS", first).path == "missions/DAWN-3.MIS");
+
     // A folder has the name, and somebody's half written file.
     REQUIRE(platform::makeFolder("kept-tests/user/missions/FOLDER.MIS"));
     folders.write("user/missions/HALF.MIS.new", {1, 2, 3});
@@ -117,6 +132,7 @@ TEST_CASE("kept files: the same bytes under a safe name, never over another file
     CHECK(folders.read("user/missions/HALF.MIS.new") == Bytes{1, 2, 3});
 
     const Bytes track = made("First", true);
+
     kept = app::keepFile(folders.at.player, MissionFileKind::Track, "DAWN-1.TRK", track);
     CHECK(kept.path == "tracks/DAWN-1.TRK");
     CHECK(folders.read("user/tracks/DAWN-1.TRK") == track);
@@ -128,6 +144,7 @@ TEST_CASE("kept files: what is no mission or recording, or cannot be written, le
 {
     const Folders folders;
     const Bytes good = made("First");
+
     CHECK(app::keepFile(folders.at.player, MissionFileKind::Mission, "A.MIS", {}).end == ShareEnd::NotSound);
     CHECK(app::keepFile(folders.at.player, MissionFileKind::Mission, "A.MIS", Bytes(5000, 0x4D)).end ==
           ShareEnd::NotSound);
@@ -146,28 +163,37 @@ TEST_CASE("kept files: a copy of the game's own file is known, whatever its name
     Folders folders;
     const Bytes games = made("The game's");
     const Bytes own = made("Mine");
+
     folders.write("game/MISSION/G.MIS", games);
     folders.write("game/MISSION/H.MIS", made("The game's other"));
     REQUIRE(platform::makeFolder("kept-tests/user/missions"));
     folders.write("user/missions/COPY.MIS", games);
     folders.write("user/missions/OWN.MIS", own);
+
     std::vector<menu::MissionEntry> entries(16);
     std::vector<uint16_t> shown(entries.size());
     menu::MissionList list(entries, shown);
+
     const auto same = [&](std::string_view path, const Bytes& bytes)
     {
         const std::optional<size_t> entry = list.find(menu::MissionPlace::Player, path);
+
         REQUIRE(entry.has_value());
+
         return app::sameAsGames(folders.at, list, list.entry(*entry), bytes);
     };
+
     app::findMissions(folders.at, list);
     CHECK(same("missions/COPY.MIS", games) == "MISSION/G.MIS"); // before the lines are read
     CHECK(same("missions/OWN.MIS", own).empty());
+
     while (app::readMissions(folders.at, list, 1000000))
     {
     }
+
     CHECK(same("missions/COPY.MIS", games) == "MISSION/G.MIS");
     CHECK(same("missions/OWN.MIS", own).empty());
+
     // The game's folder with the player's in it: the player's own is there twice and still the player's.
     folders.at.game = "kept-tests";
     app::findMissions(folders.at, list);

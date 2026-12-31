@@ -49,7 +49,9 @@ inline uint32_t wordAt(const uint8_t* at)
 {
 #if defined(__GNUC__) || defined(__clang__)
     uint32_t word;
+
     __builtin_memcpy(&word, __builtin_assume_aligned(at, 4), sizeof(word));
+
     return word;
 #else
     return *reinterpret_cast<const uint32_t*>(at); // MSVC knows no rule against it

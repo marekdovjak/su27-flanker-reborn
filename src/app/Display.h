@@ -27,10 +27,12 @@ public:
     bool takeOver(const platform::WindowSettings& settings, bool withPresenter);
     // Classic smooth's renderer (its target of the original's window) made, once; false logged when it cannot be.
     bool makeSmooth();
+
     bool smoothMade() const
     {
         return smoothMade_;
     }
+
     // The context is a new, empty one: GL's functions loaded again and the renderers there were made again (the
     // presenter when `withPresenter`). What others made in GL is given back before. False logged.
     bool renew(bool withPresenter);

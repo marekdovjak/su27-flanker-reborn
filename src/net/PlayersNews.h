@@ -31,11 +31,13 @@ public:
 
     // At every picture. True when words() has just become the news of one who joined or left.
     bool look(const Session& session, const sim::World& world, uint32_t nowMs);
+
     // What stands there now; empty: nothing (somebody is here and it was told, or this player is not the host).
     std::string_view words() const
     {
         return {words_.data(), length_};
     }
+
     // The words are of one who joined or left, not the waiting.
     bool isNews() const
     {
@@ -45,6 +47,7 @@ public:
 private:
     static constexpr size_t kName = 10; // a callsign's letters
     static constexpr size_t kNews = 2 * kPlayers;
+
     struct Player
     {
         bool in = false;    // it has the whole world
@@ -53,6 +56,7 @@ private:
         std::array<char, kName> name{};
         size_t nameLength = 0;
     };
+
     struct News
     {
         bool joined = false;

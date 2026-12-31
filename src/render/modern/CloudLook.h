@@ -47,6 +47,7 @@ struct CloudPlace
     SmokeColour under{};
     Vec3 sun{}; // the sun's direction in the world
 };
+
 void addCloud(SoftSmoke& smoke, const ModernCamera& camera, const CloudShape& shape, const CloudPlace& place,
               Smoke look);
 

@@ -18,15 +18,18 @@ public:
     {
         Close();
     }
+
     // So many samples a second (8,000 to 48,000, the system's rates). KErrNone: the thread runs; the stream itself
     // opens a moment later, and a phone that refuses it (or gives the sound to a call) is asked again.
     TInt Open(TInt rate);
     // KErrNone: its thread ended as asked.
     TInt Close();
+
     TBool IsOpen() const
     {
         return shared_ != nullptr;
     }
+
     // Samples at the end; those there is no room for are dropped.
     void Put(const TInt16* samples, TInt count);
     // Put and not yet given to the system.

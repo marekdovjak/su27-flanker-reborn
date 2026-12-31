@@ -20,6 +20,7 @@ struct Run
     int failures = 0;
     bool caseFailed = false;
 };
+
 Run* g_run = nullptr;
 
 // A line built piece by piece in a fixed buffer.
@@ -32,7 +33,9 @@ public:
         {
             buffer_[length_++] = *text++;
         }
+
         buffer_[length_] = '\0';
+
         return *this;
     }
 
@@ -41,21 +44,27 @@ public:
         char digits[12];
         int count = 0;
         unsigned magnitude = value < 0 ? 0u - static_cast<unsigned>(value) : static_cast<unsigned>(value);
+
         do
         {
             digits[count++] = static_cast<char>('0' + magnitude % 10);
             magnitude /= 10;
         } while (magnitude != 0);
+
         if (value < 0)
         {
             digits[count++] = '-';
         }
+
         char text[13];
+
         for (int i = 0; i < count; ++i)
         {
             text[i] = digits[count - 1 - i];
         }
+
         text[count] = '\0';
+
         return this->text(text);
     }
 
@@ -73,6 +82,7 @@ private:
 const char* fileName(const char* path)
 {
     const char* name = path;
+
     for (const char* at = path; *at != '\0'; ++at)
     {
         if (*at == '/' || *at == '\\')
@@ -80,6 +90,7 @@ const char* fileName(const char* path)
             name = at + 1;
         }
     }
+
     return name;
 }
 } // namespace
@@ -87,6 +98,7 @@ const char* fileName(const char* path)
 Registrar::Registrar(Case& testCase)
 {
     testCase.next = nullptr;
+
     if (g_last == nullptr)
     {
         g_first = &testCase;
@@ -95,6 +107,7 @@ Registrar::Registrar(Case& testCase)
     {
         g_last->next = &testCase;
     }
+
     g_last = &testCase;
 }
 
@@ -104,7 +117,9 @@ bool check(bool condition, const char* file, int line, const char* expression)
     {
         return condition;
     }
+
     ++g_run->checks;
+
     if (!condition)
     {
         ++g_run->failures;
@@ -120,17 +135,20 @@ bool check(bool condition, const char* file, int line, const char* expression)
             .text(expression)
             .send(*g_run);
     }
+
     return condition;
 }
 
 Summary runAll(LineSink sink, void* context)
 {
     Run run;
+
     run.sink = sink;
     run.context = context;
     g_run = &run;
 
     Summary summary;
+
     for (const Case* testCase = g_first; testCase != nullptr; testCase = testCase->next)
     {
         run.current = testCase;
@@ -139,27 +157,34 @@ Summary runAll(LineSink sink, void* context)
         ++summary.cases;
         Line().text("unit.case=").text(run.caseFailed ? "failed " : "ok ").text(testCase->name).send(run);
     }
+
     summary.checks = run.checks;
     summary.failures = run.failures;
     Line().text("unit.cases=").number(summary.cases).send(run);
     Line().text("unit.checks=").number(summary.checks).send(run);
     Line().text("unit.failures=").number(summary.failures).send(run);
     g_run = nullptr;
+
     return summary;
 }
 
 Summary listAll(LineSink sink, void* context)
 {
     Run run;
+
     run.sink = sink;
     run.context = context;
+
     Summary summary;
+
     for (const Case* testCase = g_first; testCase != nullptr; testCase = testCase->next)
     {
         ++summary.cases;
         Line().text("unit.case=listed ").text(testCase->name).send(run);
     }
+
     Line().text("unit.cases=").number(summary.cases).send(run);
+
     return summary;
 }
 

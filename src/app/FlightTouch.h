@@ -35,6 +35,7 @@ struct TouchEntry
     int32_t dx = 0;
     int32_t dy = 0;
 };
+
 // The entry's values ("fire+20", "stick/0/40+100"); false when they are none.
 bool readTouchEntry(std::string_view values, TouchEntry& entry);
 
@@ -57,10 +58,12 @@ public:
     // The controls on for this flight: one flown (its throttle at the start) or a track played. A hidden window lies on
     // no display: a pixel a point, no edges kept, so a script finds the same layout on every machine.
     void start(bool flies, bool inAir, bool hidden, std::vector<TouchEntry> script);
+
     bool on() const
     {
         return on_;
     }
+
     // Where the controls lie; null without them.
     const scene::TouchLayout* layout() const
     {
@@ -72,6 +75,7 @@ public:
     {
         return controls_.stick();
     }
+
     sim::JoystickReading reading(const sim::JoystickReading* real, const sim::JoystickDevice& realHas) const;
     // Another device in use (a joystick, a gamepad): it hides the controls.
     void hide();
@@ -97,11 +101,13 @@ public:
     void giveKeys(const sim::World& world, const std::function<void(uint16_t, bool)>& give);
     // The picture's button pressed since the last call (F12's).
     uint32_t pictureSwitches();
+
     // GRAPHICS pressed in the menu since the last call.
     bool graphicsAsked()
     {
         return std::exchange(graphics_, false);
     }
+
     // The pause's button pressed since the last call.
     bool pauseAsked()
     {

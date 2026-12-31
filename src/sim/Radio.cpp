@@ -13,12 +13,14 @@ void WingmenRadio::addMember(uint32_t member)
         timer = 0;
         return;
     }
+
     for (Place& place : places)
     {
         if (place.member == member)
         {
             return;
         }
+
         if (place.member == 0)
         {
             place.member = static_cast<uint8_t>(member);
@@ -36,6 +38,7 @@ void WingmenRadio::say(uint32_t member, uint8_t call)
             timer = kShown;
             place.timer = kShown;
             place.call = call;
+
             return;
         }
     }
@@ -47,7 +50,9 @@ void WingmenRadio::tick()
     {
         return;
     }
+
     --timer;
+
     for (Place& place : places)
     {
         if (place.timer != 0)
@@ -63,6 +68,7 @@ int32_t WingmenRadio::shown(size_t place) const
     {
         return -1;
     }
+
     return places[place].call;
 }
 

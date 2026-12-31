@@ -23,8 +23,10 @@ struct LampRadii
 inline LampRadii lampRadii(float scale)
 {
     LampRadii r;
+
     r.least = kLampLeast * scale < kLampLeastPixels ? kLampLeastPixels : kLampLeast * scale;
     r.most = kLampMost * scale < r.least ? r.least : kLampMost * scale;
+
     return r;
 }
 
@@ -32,6 +34,7 @@ inline LampRadii lampRadii(float scale)
 inline float lampShare(float distance)
 {
     const float away = distance / kLampHalfLight;
+
     return 1.0f / (1.0f + away * away);
 }
 

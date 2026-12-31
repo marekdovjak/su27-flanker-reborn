@@ -23,6 +23,7 @@ TEST_CASE("clipper: inside, across a side, outside")
     std::array<ScreenPoint, 16> out{};
     const std::array<ClipCorner, 3> inside = {{{0, 0, 100, 0}, {10, 0, 100, 0}, {0, 10, 100, 0}}};
     ClipResult r = clipAndProject(100, 100, out, inside, true);
+
     CHECK(r.status == ClipStatus::Done);
     REQUIRE(r.count == 3);
     CHECK(at(out[0], 0, 0));
@@ -31,6 +32,7 @@ TEST_CASE("clipper: inside, across a side, outside")
 
     // Across x = z: cut at x = 100 on both edges, each cut on the side's edge of the screen.
     const std::array<ClipCorner, 3> across = {{{0, 0, 100, 0}, {200, 0, 100, kOutXPlus}, {0, 50, 100, 0}}};
+
     r = clipAndProject(100, 100, out, across, true);
     REQUIRE(r.count == 4);
     CHECK(at(out[0], 0, 0));
@@ -40,8 +42,11 @@ TEST_CASE("clipper: inside, across a side, outside")
 
     const std::array<ClipCorner, 3> outside = {
         {{200, 0, 100, kOutXPlus}, {300, 0, 100, kOutXPlus}, {200, 50, 100, kOutXPlus}}};
+
     CHECK(clipAndProject(100, 100, out, outside, true).count == 0);
+
     const std::array<ClipCorner, 3> behind = {{{0, 0, -5, kOutNear}, {10, 0, 0, kOutNear}, {0, 10, 1, kOutNear}}};
+
     CHECK(clipAndProject(100, 100, out, behind, true).count == 0);
 
     // Two corners inside give their two points.
@@ -54,12 +59,14 @@ TEST_CASE("clipper: indexed, and where the original would go wrong")
     const std::array<ClipCorner, 3> corners = {{{0, 0, 100, 0}, {10, 0, 100, 0}, {0, 10, 100, 0}}};
     const std::array<uint16_t, 3> order = {2, 1, 0};
     ClipResult r = clipIndexed(100, 100, out, corners, order, true);
+
     REQUIRE(r.count == 3);
     CHECK(at(out[0], 0, 10));
     CHECK(at(out[2], 0, 0));
     CHECK(clipIndexed(100, 100, out, corners, std::span<const uint16_t>(order.data(), 1), true).count == 0);
 
     const std::array<uint16_t, 3> beyond = {0, 1, 7};
+
     r = clipIndexed(100, 100, out, corners, beyond, true);
     CHECK(r.status == ClipStatus::ReadPastEnd);
     CHECK(r.count == 0);
@@ -69,6 +76,7 @@ TEST_CASE("clipper: indexed, and where the original would go wrong")
 
     // A corner coded inside at z = 0: its projection divides by 0.
     const std::array<ClipCorner, 3> flat = {{{0, 0, 0, 0}, {10, 0, 0, 0}, {0, 10, 0, 0}}};
+
     r = clipAndProject(100, 100, out, flat, true);
     CHECK(r.status == ClipStatus::DivisionFault);
     CHECK(r.fault == DivisionFault::DivideByZero);

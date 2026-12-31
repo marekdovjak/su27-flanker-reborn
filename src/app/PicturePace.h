@@ -20,6 +20,7 @@ public:
     {
         return periodNs_;
     }
+
     // The refreshes of the display a picture is to stay, 1 without a limit: one that stays longer came late.
     uint32_t refreshesEach() const
     {

@@ -54,7 +54,9 @@ public:
     {
         return style_;
     }
+
     const SoundSwitches& switches() const;
+
     uint32_t requestsLost() const
     {
         return reader_.lost();

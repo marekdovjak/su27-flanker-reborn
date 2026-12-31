@@ -57,12 +57,15 @@ public:
     void begin(Datagrams& datagrams, std::span<const std::array<uint8_t, 4>> own, const Address& also, uint32_t token,
                uint32_t nowMs);
     void end();
+
     bool looks() const
     {
         return datagrams_ != nullptr;
     }
+
     // Asks on and takes what was answered; true when the list is another. Call it about each frame.
     bool look(uint32_t nowMs);
+
     // In the order they were found.
     std::span<const Found> games() const
     {

@@ -47,6 +47,7 @@ void kind(GameData& game, uint16_t index, uint16_t flags, int16_t health, int16_
           uint16_t wreck = 0)
 {
     data::ObjectKind& k = game.kinds[index];
+
     k.hasShape = true;
     k.flags = flags;
     k.health = health;
@@ -60,18 +61,22 @@ void unitType(GameData& game, uint8_t type, uint16_t classFlags, int16_t unitKin
 {
     data::GroundUnitTables& t = game.groundUnits;
     data::GroundUnitTypeData& d = t.types[type];
+
     d.kind = unitKind;
     d.classFlags = classFlags;
     d.sensor = sensor;
     d.system = system;
     d.firstMount = static_cast<uint16_t>(t.mountCount);
     d.mountCount = mounts;
+
     for (uint16_t i = 0; i < mounts; ++i)
     {
         t.mounts[t.mountCount++].mountType = static_cast<uint8_t>(i % 2);
     }
+
     d.firstChannel = static_cast<uint16_t>(t.channelCount);
     d.channelCount = channels;
+
     for (uint16_t i = 0; i < channels; ++i)
     {
         t.channels[t.channelCount++] = kTrackRadar;
@@ -81,22 +86,29 @@ void unitType(GameData& game, uint8_t type, uint16_t classFlags, int16_t unitKin
 GameData& testGame()
 {
     static GameData* game = nullptr;
+
     if (game != nullptr)
     {
         return *game;
     }
+
     game = new GameData();
+
     GameData& g = *game;
+
     kind(g, 3, 0, 30, 4);
     kind(g, 5, kTargetFlag, 50, 0);
     kind(g, kBuilding, kTargetFlag | 0x1, 100, 12, 20, kRuin);
     kind(g, kRuin, 0, 10, 2, 20, 0);
+
     // The units' kinds: the flags' bits 11..15 the kind's own must not reach the object (0x7000: the placing's).
     for (uint16_t k = 20; k < 28; ++k)
     {
         kind(g, k, static_cast<uint16_t>(kTargetFlag | 0x4 | 0xF000), static_cast<int16_t>(k * 10), 6);
     }
+
     data::GroundUnitTables& t = g.groundUnits;
+
     t.radarTypes[kSearchRadar].searchPeriod = 80;
     t.radarTypes[kSearchRadar].targetSlots = 1;
     t.radarTypes[kTrackRadar].searchPeriod = 64;
@@ -113,6 +125,7 @@ GameData& testGame()
     unitType(g, kSamSearchType, 4 | data::kGroundUnitSamSite, 27, kSearchRadar, 0, 0);
     unitType(g, kNothingType, 0, 20, data::kNoRadarType, 0, 0);
     unitType(g, kOtherSystemType, 3, 22, data::kNoRadarType, 1, 1, 2);
+
     return g;
 }
 
@@ -124,6 +137,7 @@ public:
     {
         return name == name_.view() ? bytes.bytes() : std::span<const uint8_t>();
     }
+
     void set(uint16_t blockZ, uint16_t blockX)
     {
         name_ = data::mapFileName(data::mapBlockCorner(blockZ, data::MapLevel::SubBlock),
@@ -158,6 +172,7 @@ public:
         : store_(new GroundStore()), world_(new World(testGame()))
     {
         World& w = *world_;
+
         w.version = version;
         w.head.minSkill = 0;
         w.head.maxSkill = 3;
@@ -166,11 +181,13 @@ public:
         store_->reset(&g_files, &testGame().kinds, 3);
         w.groundStore = store_;
     }
+
     ~TestWorld()
     {
         delete world_;
         delete store_;
     }
+
     TestWorld(const TestWorld&) = delete;
     TestWorld& operator=(const TestWorld&) = delete;
 
@@ -187,6 +204,7 @@ private:
 data::UnitRecord unit(uint8_t type, int32_t x, int32_t z, uint8_t side = 2, uint8_t skill = 2)
 {
     data::UnitRecord r{};
+
     r.side = side;
     r.type = type;
     r.x = x;
@@ -195,6 +213,7 @@ data::UnitRecord unit(uint8_t type, int32_t x, int32_t z, uint8_t side = 2, uint
     r.heading = 0x1000;
     r.skill = skill;
     r.kind = kBuilding;
+
     return r;
 }
 
@@ -207,6 +226,7 @@ GroundObject* lastUnit(World& world)
 CellEntry* entryOf(World& world, const GroundObject& object)
 {
     CellList* list = world.groundStore->cells.cell(object.cellZ, object.cellX, false);
+
     return list == nullptr || object.cellIndex < 0 ? nullptr : &world.groundStore->cells.entry(*list, object.cellIndex);
 }
 } // namespace
@@ -216,28 +236,37 @@ TEST_CASE("ground objects: a static object of the mission placed in its cell, on
     TestWorld fixture;
     World& world = fixture.world();
     data::UnitRecord r = unit(0xFF, at(kBlockX, 800), at(kBlockZ, -1600), 3);
+
     r.y = 5000;
     REQUIRE(readUnitRecord(world, r));
+
     GroundObject* object = lastUnit(world);
+
     REQUIRE(object != nullptr);
     CHECK(object->id == 1);
     CHECK(object->kind == kBuilding);
     CHECK(object->side == 3);
     CHECK(object->health == 100);
     CHECK(!object->isUnit());
+
     // The kind's flags and on the ground, in the world; no step: on the still list.
     CHECK(object->flags == (kTargetFlag | 0x1 | kObjectOnGround | kObjectAlive));
     CHECK(world.objects.first() == nullptr);
     CHECK(world.objects.firstStill() == object);
+
     // On its kind's height, whatever the record's.
     CHECK(object->pose.position.y == 12 * 8);
+
     const int32_t x = r.x; // (a packed field)
     const int32_t z = r.z;
+
     CHECK(object->pose.position.x == x);
     CHECK(object->pose.position.z == z);
     CHECK(object->cellZ == kBlockZ);
     CHECK(object->cellX == kBlockX);
+
     const CellEntry* e = entryOf(world, *object);
+
     REQUIRE(e != nullptr);
     CHECK(e->object == object);
     CHECK(e->kind == kBuilding);
@@ -252,13 +281,18 @@ TEST_CASE("ground objects: a unit of every class placed by its type")
 {
     TestWorld fixture(data::MissionVersion::FM11);
     World& world = fixture.world();
+
     world.random.seed(0x1234);
+
     core::random::SimRandom expected(0x1234);
+
     // Ids in the file's order; a unit's flags: the kind's but bits 11..15, on the ground, in the world, the step.
     const uint32_t flags = kTargetFlag | 0x4 | kObjectOnGround | kObjectAlive | kObjectSteps;
 
     REQUIRE(readUnitRecord(world, unit(kCombatType, at(kBlockX, 0), at(kBlockZ, 0))));
+
     GroundObject& combat = *lastUnit(world);
+
     CHECK(combat.id == 1);
     CHECK(combat.unitClass == GroundClass::Combat);
     CHECK(combat.kind == 20);
@@ -276,7 +310,9 @@ TEST_CASE("ground objects: a unit of every class placed by its type")
     CHECK(world.unitChannel(combat.firstChannel).countdown == 0);
 
     REQUIRE(readUnitRecord(world, unit(kLauncherType, at(kBlockX, 400), at(kBlockZ, 0))));
+
     GroundObject& launcher = *lastUnit(world);
+
     CHECK(launcher.id == 2);
     CHECK(launcher.unitClass == GroundClass::Launcher);
     CHECK(launcher.skill == 2);
@@ -310,7 +346,9 @@ TEST_CASE("ground objects: a unit of every class placed by its type")
 
     // A type with a SAM site: the site first (no kind, no health, only the step, in no cell), then its search radar.
     REQUIRE(readUnitRecord(world, unit(kSamSearchType, at(kBlockX, 2800), at(kBlockZ, 0))));
+
     GroundObject& site = world.groundObject(world.groundObjectCount() - 2);
+
     CHECK(site.id == 8);
     CHECK(site.unitClass == GroundClass::SamSite);
     CHECK(site.kind == 0);
@@ -323,6 +361,7 @@ TEST_CASE("ground objects: a unit of every class placed by its type")
 
     // Class 0: nothing; a type past the table's: nothing.
     const size_t before = world.groundObjectCount();
+
     REQUIRE(readUnitRecord(world, unit(kNothingType, 0, 0)));
     REQUIRE(readUnitRecord(world, unit(0x1E, 0, 0)));
     CHECK(world.groundObjectCount() == before);
@@ -332,6 +371,7 @@ TEST_CASE("ground objects: FM10's sensors search at once; the skills held betwee
 {
     TestWorld fixture(data::MissionVersion::FM10);
     World& world = fixture.world();
+
     world.random.seed(99);
     REQUIRE(readUnitRecord(world, unit(kEarlyWarningType, at(kBlockX, 0), at(kBlockZ, 0), 2, 9)));
     CHECK(lastUnit(world)->sensor.countdown == 0);
@@ -349,11 +389,15 @@ TEST_CASE("ground objects: a unit by chance is there 7 times in 8, its skill dra
     {
         TestWorld fixture;
         World& world = fixture.world();
+
         world.random.seed(seed);
+
         core::random::SimRandom expected(seed);
         data::UnitRecord r = unit(kLauncherType, at(kBlockX, 0), at(kBlockZ, 0), 2, 3);
+
         r.flags = 0x40;
         REQUIRE(readUnitRecord(world, r));
+
         if (static_cast<int16_t>(expected.draw(8)) == 0)
         {
             CHECK(world.groundObjectCount() == 0);
@@ -363,6 +407,7 @@ TEST_CASE("ground objects: a unit by chance is there 7 times in 8, its skill dra
             REQUIRE(world.groundObjectCount() == 1);
             CHECK(lastUnit(world)->skill == static_cast<uint8_t>(expected.draw(4)));
         }
+
         CHECK(world.random.state() == expected.state());
     }
 }
@@ -372,16 +417,22 @@ TEST_CASE("ground objects: a unit destroyed before the mission is its kind's wre
     TestWorld fixture;
     World& world = fixture.world();
     data::UnitRecord r = unit(kCombatType, at(kBlockX, 400), at(kBlockZ, 800));
+
     r.flags = 0x80;
     r.kind = kRuin;
     REQUIRE(readUnitRecord(world, r));
     CHECK(world.groundObjectCount() == 0);
     CHECK(world.objects.added() == 0);
+
     CellList* list = world.groundStore->cells.cell(kBlockZ, kBlockX, false);
+
     REQUIRE(list != nullptr);
+
     // The sample's two objects, then the wreck.
     REQUIRE(list->count == 3);
+
     const CellEntry& e = world.groundStore->cells.entry(*list, 2);
+
     CHECK(e.kind == kRuin);
     CHECK(e.health == 0);
     CHECK(e.object == nullptr);
@@ -395,8 +446,10 @@ TEST_CASE("map cells: a sub-block's objects read, a list grown by 8, its free en
     TestWorld fixture;
     World& world = fixture.world();
     MapCells& cells = world.groundStore->cells;
+
     // The sample's cell 5: two objects (the first's kind's high bit dropped), their kinds' health.
     CellList* list = cells.cell(kBlockZ, kBlockX, false);
+
     REQUIRE(list != nullptr);
     CHECK(list->count == 2);
     CHECK(list->capacity == 2);
@@ -406,12 +459,16 @@ TEST_CASE("map cells: a sub-block's objects read, a list grown by 8, its free en
     CHECK(cells.entry(*list, 0).health == 30);
     CHECK(cells.entry(*list, 1).kind == 5);
     CHECK(cells.entry(*list, 1).health == 50);
+
     // Another cell of the sub-block: there, empty; a sub-block the map has not: none unless held.
     CellList* other = cells.cell(kBlockZ + 1, kBlockX, false);
+
     REQUIRE(other != nullptr);
     CHECK(other->capacity == 0);
     CHECK(cells.cell(kBlockZ + 8, kBlockX, false) == nullptr);
+
     CellList* held = cells.cell(kBlockZ + 8, kBlockX, true);
+
     REQUIRE(held != nullptr);
     CHECK(cells.cell(kBlockZ + 8, kBlockX, false) == held);
 
@@ -422,13 +479,16 @@ TEST_CASE("map cells: a sub-block's objects read, a list grown by 8, its free en
     CHECK(cells.entry(*list, 0).kind == 3);
     CHECK(cells.entry(*list, 2).health == 100);
     CHECK(cells.add(*list, kBuilding, 1, 2, 3, 4) == 3);
+
     // A freed entry is used when the search comes round to it.
     cells.remove(*list, 0);
     CHECK(list->count == 3);
+
     for (int i = 4; i < 10; ++i)
     {
         CHECK(cells.add(*list, kRuin, 0, 0, 0, 0) == i);
     }
+
     CHECK(cells.add(*list, kRuin, 0, 0, 0, 0) == 0);
     CHECK(list->count == 10);
     CHECK(list->capacity == 10);
@@ -441,14 +501,19 @@ TEST_CASE("map cells: the query in its order, the nearest, a unit's entry moved"
 {
     TestWorld fixture;
     World& world = fixture.world();
+
     // The sample's objects in cell (0x101, 0x201); a building in the cell below and in the one beside.
     REQUIRE(readUnitRecord(world, unit(0xFF, at(kBlockX, 0), at(kBlockZ - 1, 0))));
+
     GroundObject& south = *lastUnit(world);
+
     REQUIRE(readUnitRecord(world, unit(0xFF, at(kBlockX - 1, 0), at(kBlockZ, 0))));
+
     GroundObject& west = *lastUnit(world);
 
     const core::fixed::Vector3i centre{at(kBlockX, 0), 0, at(kBlockZ, 0)};
     GroundQuery query(world.groundStore->cells, world.game.kinds, centre, 0x30000, 0);
+
     // x outer, z inner: (z-1, x-1) none, (z, x-1) west, (z+1, x-1), (z-1, x) south, (z, x) the sample's two.
     REQUIRE(query.next());
     CHECK(query.object() == &west);
@@ -458,7 +523,9 @@ TEST_CASE("map cells: the query in its order, the nearest, a unit's entry moved"
     REQUIRE(query.next());
     CHECK(query.entry().kind == 3);
     CHECK(query.object() == nullptr);
+
     const core::fixed::Vector3i place = query.entryPosition();
+
     CHECK(place.z == at(kBlockZ, 800));
     CHECK(place.x == at(kBlockX, -1600));
     CHECK(place.y == 30 * 8);
@@ -469,20 +536,24 @@ TEST_CASE("map cells: the query in its order, the nearest, a unit's entry moved"
     // With the target flag: the buildings and kind 5.
     GroundQuery targets(world.groundStore->cells, world.game.kinds, centre, 0x30000, kTargetFlag);
     int found = 0;
+
     while (targets.next())
     {
         CHECK(targets.entry().kind != 3);
         ++found;
     }
+
     CHECK(found == 3);
 
     // The nearest with the target flag to a point near the south building; none within a short reach.
     NearestGround nearest = findNearestGround(world.groundStore->cells, world.game.kinds, at(kBlockZ - 1, 100),
                                               at(kBlockX, 100), 96000, kTargetFlag, 0);
+
     CHECK(nearest.object == &south);
     nearest = findNearestGround(world.groundStore->cells, world.game.kinds, at(kBlockZ - 1, 50000), at(kBlockX, 0),
                                 1000, kTargetFlag, 0);
     CHECK(nearest.entry == nullptr);
+
     // Not the kinds with a flag left out.
     nearest = findNearestGround(world.groundStore->cells, world.game.kinds, at(kBlockZ - 1, 100), at(kBlockX, 100),
                                 96000, kTargetFlag, 0x1);
@@ -490,6 +561,7 @@ TEST_CASE("map cells: the query in its order, the nearest, a unit's entry moved"
 
     // Moved within its cell, the same entry; into another cell, a new entry there and the old one free.
     const int32_t index = south.cellIndex;
+
     south.pose.position.x = at(kBlockX, 4000);
     updateCell(world, south);
     CHECK(south.cellIndex == index);
@@ -506,12 +578,17 @@ TEST_CASE("map cells: a hit on the map's objects and a crater")
     TestWorld fixture;
     World& world = fixture.world();
     CellList* list = world.groundStore->cells.cell(kBlockZ, kBlockX, false);
+
     REQUIRE(list != nullptr);
+
     // A building beside the sample's first object.
     const int32_t index = world.groundStore->cells.add(*list, kBuilding, 100, -150, 12, 0);
+
     // At the first object (kind 3, radius 10): within (10 + 5) << 5 = 480 of it and of the building (radius 20).
     const core::fixed::Vector3i point{at(kBlockX, -1600), 0, at(kBlockZ, 800)};
+
     world.groundStore->cells.applyHit(point, 40, 5);
+
     // Kind 3 (30, no wreck) is gone: a free entry; the building (100) is hit.
     CHECK(world.groundStore->cells.entry(*list, 0).kind == 0);
     CHECK(list->count == 2);
@@ -524,13 +601,16 @@ TEST_CASE("map cells: a hit on the map's objects and a crater")
 
     // A crater: its kind's height above the ground's, in the point's cell (held).
     world.groundStore->cells.addObject(kBuilding, {at(kBlockX + 8, 80), 0, at(kBlockZ, 160)}, 0x2000, 800);
+
     CellList* crater = world.groundStore->cells.cell(kBlockZ, kBlockX + 8, false);
+
     REQUIRE(crater != nullptr);
     REQUIRE(crater->count == 1);
     CHECK(world.groundStore->cells.entry(*crater, 0).kind == kBuilding);
     CHECK(world.groundStore->cells.entry(*crater, 0).y == 12 + 100);
     CHECK(world.groundStore->cells.entry(*crater, 0).x == 10);
     CHECK(world.groundStore->cells.entry(*crater, 0).z == 20);
+
     // A kind past the bound: nothing.
     world.groundStore->cells.addObject(0x16B, {at(kBlockX + 8, 80), 0, at(kBlockZ, 160)}, 0, 0);
     CHECK(crater->count == 1);
@@ -540,12 +620,17 @@ TEST_CASE("ground objects: a target mark three steps after the load")
 {
     TestWorld fixture;
     World& world = fixture.world();
+
     REQUIRE(readUnitRecord(world, unit(0xFF, at(kBlockX, 0), at(kBlockZ - 1, 0), 0)));
+
     GroundObject& building = *lastUnit(world);
+
     REQUIRE(readUnitRecord(world, unit(0xFF, at(kBlockX + 4, 0), at(kBlockZ - 1, 0), 3)));
+
     GroundObject& other = *lastUnit(world);
     static TargetMark mark;
     static TargetMark second;
+
     mark.record = {};
     mark.record.mode = 0;
     mark.record.x = at(kBlockX, 300);
@@ -559,6 +644,7 @@ TEST_CASE("ground objects: a target mark three steps after the load")
     CHECK((building.flags & kObjectMarked) == 0);
     world.clock += 3;
     world.events.runDue(world);
+
     // Unsided: mode 0 the other side's of the player's (1): 2. A side of its own is kept.
     CHECK((building.flags & kObjectMarked) != 0);
     CHECK(building.side == 2);
@@ -570,22 +656,35 @@ TEST_CASE("ground objects: the units' steps, a SAM site linked and finished")
 {
     TestWorld fixture(data::MissionVersion::FM10);
     World& world = fixture.world();
+
     world.clock = 0x100 * 5 + 1;
     REQUIRE(readUnitRecord(world, unit(kCombatType, at(kBlockX, 0), at(kBlockZ, 0))));
+
     GroundObject& combat = *lastUnit(world);
+
     REQUIRE(readUnitRecord(world, unit(kEarlyWarningType, at(kBlockX, 400), at(kBlockZ, 0))));
+
     GroundObject& ewr = *lastUnit(world);
+
     // A SAM system: the site and its search radar, two launchers and a track radar near it; a launcher of another
     // side and one of another system left out.
     REQUIRE(readUnitRecord(world, unit(kSamSearchType, at(kBlockX, 8000), at(kBlockZ, 0))));
+
     GroundObject& site = world.groundObject(world.groundObjectCount() - 2);
     GroundObject& search = *lastUnit(world);
+
     REQUIRE(readUnitRecord(world, unit(kLauncherType, at(kBlockX, 9000), at(kBlockZ, 0))));
+
     GroundObject& launcher1 = *lastUnit(world);
+
     REQUIRE(readUnitRecord(world, unit(kLauncherType, at(kBlockX, 9000), at(kBlockZ, 1000))));
+
     GroundObject& launcher2 = *lastUnit(world);
+
     REQUIRE(readUnitRecord(world, unit(kTrackRadarType, at(kBlockX, 9000), at(kBlockZ, -1000))));
+
     GroundObject& track = *lastUnit(world);
+
     REQUIRE(readUnitRecord(world, unit(kLauncherType, at(kBlockX, 9000), at(kBlockZ, 2000), 1)));
     REQUIRE(readUnitRecord(world, unit(kOtherSystemType, at(kBlockX, 9000), at(kBlockZ, 3000))));
 

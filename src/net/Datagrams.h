@@ -23,6 +23,7 @@ struct Address
     {
         return ip == std::array<uint8_t, 4>{};
     }
+
     friend bool operator==(const Address&, const Address&) = default;
 };
 

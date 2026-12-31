@@ -84,15 +84,18 @@ public:
     {
         way_ = way;
     }
+
     SmoothWay way() const
     {
         return way_;
     }
+
     void setEaseRefreshes(uint32_t refreshes)
     {
         ease_ = refreshes;
         easeUs_ = 0.0;
     }
+
     // The correction eased away over a time of the picture's moment (µs; 0 or less: a step's length).
     void setEaseUs(double us)
     {
@@ -105,6 +108,7 @@ public:
     void takeFrame(const scene::FrameSnapshot& snapshot);
     // Forget the frames handed over (a new flight).
     void clear();
+
     // The look over the outside view shown at the next refreshes (the mouse's and touch's, eased; scene.md "The
     // outside view by the mouse and touch"): the outside view's camera turned from the look it was placed with to
     // this one, its eye kept above the floor it was placed with. None by default (the placed camera as it is). `lag`:
@@ -126,45 +130,54 @@ public:
     {
         return camera_;
     }
+
     const scene::smooth::SmoothPose& cameraPose() const
     {
         return cameraPose_;
     }
+
     // The camera's pose is made for the refresh (smoothed, or turned to the outside look) and not the snapshot's own:
     // the renderer refines its camera with cameraPose().
     bool cameraMade() const
     {
         return report_.smoothed || lookTurned_;
     }
+
     // A camera that turns with its subject (a mirror's: CameraSubject::turnsWithIt) at the moment: its eye and look in
     // the subject's pose of the moment. false when the poses are not smoothed or the subject is not among them (the
     // camera's own pose stands).
     bool subjectCamera(const scene::FrameSnapshot& snapshot, const scene::CameraSubject& subject,
                        scene::smooth::SmoothPose& out) const;
+
     // The pose of the snapshot's object i at the moment (its drawn pose when not smoothed).
     const scene::smooth::SmoothPose& object(size_t i) const
     {
         return poses_[i];
     }
+
     size_t objectCount() const
     {
         return poseCount_;
     }
+
     // The moment the poses stand for in steps and 1/65536 of a step (the scene's turning and blinking slots:
     // scene::SceneSlots::set).
     uint32_t momentSteps() const
     {
         return momentSteps_;
     }
+
     uint16_t momentFraction() const
     {
         return momentFraction_;
     }
+
     // The time of day of the step the moment lies in.
     const sim::TimeOfDayState& timeOfDay() const
     {
         return timeOfDay_;
     }
+
     const SmoothReport& report() const
     {
         return report_;
@@ -176,6 +189,7 @@ private:
     {
         return (newest_ + kKeptSteps - back) % kKeptSteps;
     }
+
     void keepSteps(const scene::FrameSnapshot& snapshot, size_t slot);
     void pair(size_t slot);
     // The latest's object i in the step kept `back` before: its index there, or kMaxObjects.

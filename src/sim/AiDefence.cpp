@@ -58,7 +58,9 @@ bool goesForAircraft(const SimObject& object)
     {
         return false;
     }
+
     const SimObject* const at = static_cast<const GuidedBody&>(object).target.get();
+
     return at != nullptr && (at->flags & kObjectAircraft) != 0;
 }
 } // namespace
@@ -68,6 +70,7 @@ void AiAircraft::drawDecoys(World& world, int32_t more)
     if (decoyIn == 0)
     {
         const int16_t range = static_cast<int16_t>(add(reactionTime, more));
+
         decoyIn = int32_t{static_cast<uint16_t>(world.random.draw(range))} + kDecoysFirst;
     }
 }
@@ -77,15 +80,19 @@ void AiAircraft::evade(World& world, SimObject& body)
     if (leader != nullptr)
     {
         const Vector3i apart = core::fixed::sub(pose.position, leader->pose.position);
+
         if (approxLength3(apart.x, apart.y, apart.z) < kFlightNear)
         {
             // Its near leader's to answer.
             world.messages.send({id, leader->id, kMessageLaunched, static_cast<int16_t>(body.id)});
+
             return;
         }
     }
+
     const bool latest = world.version > data::MissionVersion::FM12;
     const bool busy = (aiFlags & kAiBusy) != 0 && mode != kAiFormation;
+
     if (!latest)
     {
         if (mode == kAiMissileDefence || busy)
@@ -97,10 +104,13 @@ void AiAircraft::evade(World& world, SimObject& body)
     {
         threat.set(&body);
     }
+
     const SimObject* const at = target.get();
+
     if (at != nullptr && (at->flags & kObjectMoving) != 0)
     {
         const Vector3i apart = core::fixed::sub(at->pose.position, pose.position);
+
         if (missileTime != 0 || approxLength3(apart.x, apart.y, apart.z) <= kKeptNear)
         {
             return;
@@ -116,10 +126,13 @@ void AiAircraft::evade(World& world, SimObject& body)
             {
                 threat.set(&body);
             }
+
             return;
         }
+
         dropTarget(world, 0);
     }
+
     world.messages.send({id, id, kMessageDefend, static_cast<int16_t>(body.id)});
 }
 
@@ -129,6 +142,7 @@ void AiAircraft::defendAgainst(World& world, SimObject* body)
     {
         keepShots();
     }
+
     resetMode(world);
     mode = kAiMissileDefence;
     aiFlags |= kAiOffRoute | kAiBusy;
@@ -140,19 +154,23 @@ void AiAircraft::defendAgainst(World& world, SimObject* body)
 void AiAircraft::watchThreat(World& world)
 {
     SimObject* const body = threat.get();
+
     if (body == nullptr)
     {
         return;
     }
+
     if (isAlive(body) && goesForAircraft(*body))
     {
         evade(world, *body);
+
         if (target2.get() != threat.get())
         {
             drawDecoys(world, kDecoysDefending);
             return;
         }
     }
+
     threat.set(nullptr);
 }
 
@@ -164,13 +182,17 @@ void AiAircraft::beginDefence(World& world)
         {
             return false;
         }
+
         const Vector3i apart = core::fixed::sub(other->pose.position, pose.position);
         const int32_t distance = approxLength3(apart.x, apart.y, apart.z);
+
         return distance != 0 && distance < kFlightNear;
     };
+
     const Aircraft* const follower = wingman(world);
     const bool nearLeader = near(leader);
     const bool nearWingman = near(follower);
+
     if (!nearLeader && !nearWingman)
     {
         // Alone: by chance, the less skilled of more kinds.
@@ -194,25 +216,30 @@ void AiAircraft::beginDefence(World& world)
     {
         // Beside one of its flight: apart from it, each place in the flight to its own side; its wingman told.
         flightFlags = static_cast<uint16_t>(flightFlags & ~(kFlightJoined | kFlightGlued));
+
         if (nearWingman)
         {
             tellWingman(world, kMessageDefend, static_cast<int16_t>(target2.id()));
         }
+
         constexpr int32_t kPlaces = 4;
         constexpr std::array<int32_t, kPlaces> kFromBehind{kManoeuvreBeamLevelA, kManoeuvreBeamClimbA,
                                                            kManoeuvreBeamClimbB, kManoeuvreBeamLevelB};
         constexpr std::array<int32_t, kPlaces> kFromAhead{kManoeuvreBeamLevelB, kManoeuvreBeamClimbB,
                                                           kManoeuvreBeamClimbA, kManoeuvreBeamLevelA};
         int32_t place = flightPosition() - 1;
+
         if (world.corrections.has(data::Correction::FlightOrders))
         {
             place &= kPlaces - 1; // (one beyond the fourth keeps the manoeuvre it had; corrected, the four again)
         }
+
         if (place < kPlaces)
         {
             manoeuvre = (targetCos > 0 ? kFromAhead : kFromBehind)[static_cast<size_t>(place)];
         }
     }
+
     wantedSpeed = world.game.tables.aircraftTypes[typeIndex].ai.cornerSpeed;
     manoeuvreTime = kDefenceTime;
 }
@@ -222,31 +249,41 @@ void AiAircraft::partFlight(World& world)
     Aircraft* const top = topLeader();
     Aircraft* const follower = wingman(world);
     Aircraft* const tail = flightTail(world);
+
     if (follower == nullptr)
     {
         return;
     }
+
     if (top == this)
     {
         // The lead to its wingman, itself behind the flight's tail.
         follower->leader = nullptr;
         follower->tailId = id;
+
         const int32_t last = sub(int32_t{waypointCount}, 1);
+
         follower->waypoint =
             waypoint < 1 ? int16_t{1} : static_cast<int16_t>(last < waypoint ? last : int32_t{waypoint});
+
         AiAircraft* const own = aiAircraft(world, follower);
+
         if (own != nullptr && own->mode == kAiFormation)
         {
             own->setWaypoint(world, route[own->waypoint].kind);
         }
+
         follower->flightFlags = static_cast<uint16_t>(follower->flightFlags & ~kFlightJoined);
         leader = tail;
+
         return;
     }
+
     if (tail == this)
     {
         return;
     }
+
     top->tailId = id;
     follower->leader = leader;
     leader = tail;
@@ -257,25 +294,30 @@ void AiAircraft::defendNext(World& world)
     // The nearest enemy in the air fought next; none: the end.
     SimObject* nearest = nullptr;
     int32_t distance = kNextTargetReach;
+
     for (SimObject* object = world.objects.first(); object != nullptr; object = object->next())
     {
         if ((object->flags & kObjectMoving) == 0 || !isEnemyInTheAir(*object))
         {
             continue;
         }
+
         Vector3s direction{};
         const int32_t away = directionTo(direction, object->pose.position, pose.position);
+
         if (away < distance)
         {
             distance = away;
             nearest = object;
         }
     }
+
     if (nearest == nullptr)
     {
         ++phase;
         return;
     }
+
     target.set(nearest);
     resetMode(world);
     phase = kCombatBegin;
@@ -288,6 +330,7 @@ void AiAircraft::defendNext(World& world)
 int32_t AiAircraft::modeDefence(World& world)
 {
     const SimObject* const body = target2.get();
+
     if ((world.game.tables.aircraftTypes[typeIndex].flags & kTypeClass) < kFirstFighterClass)
     {
         // The large ones turn away from it, level.
@@ -295,34 +338,44 @@ int32_t AiAircraft::modeDefence(World& world)
         {
             return -1;
         }
+
         const Vector3i& own = pose.position;
         const Vector3i& from = body->pose.position;
         const Vector3i away{sub(mul(own.x, 17), mul(from.x, 16)), own.y, sub(mul(own.z, 17), mul(from.z, 16))};
+
         manoeuvreTime = kTurnAwayTime;
         drawDecoys(world, kDecoysTurning);
+
         return turnTo(world, away) == 0 ? 0 : -1;
     }
+
     switch (phase)
     {
     case kDefenceBegin:
         if (isAlive(body))
         {
             measureAspect(*body);
+
             if (manoeuvreTime <= 0)
             {
                 beginDefence(world);
             }
+
             ++phase;
         }
+
         break;
+
     case kDefenceFlown:
         if (!isAlive(body) || (!goesForAircraft(*body) && (world.clock & kTargetedClock) == 0))
         {
             ++phase;
             break;
         }
+
         measureAspect(*body);
         drawDecoys(world, kDecoysDefending);
+
         if (manoeuvreTime <= 0)
         {
             manoeuvre = manoeuvre == kManoeuvreStraightAway ? kManoeuvreBeamPure : kManoeuvreStraightAway;
@@ -332,10 +385,13 @@ int32_t AiAircraft::modeDefence(World& world)
         {
             partFlight(world);
         }
+
         break;
+
     case kDefenceNext:
         defendNext(world);
         break;
+
     case kDefenceEnd:
         target2.set(nullptr);
         ++phase;
@@ -345,9 +401,11 @@ int32_t AiAircraft::modeDefence(World& world)
         manoeuvreTime = kLevelOffTime;
         world.messages.send({id, topLeader()->id, kMessageFree, static_cast<int16_t>(id)});
         break;
+
     default:
         break;
     }
+
     return pursue(world, target2.get()) != 0 && phase == kDefenceOver ? -1 : 0;
 }
 

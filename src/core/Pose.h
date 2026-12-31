@@ -76,6 +76,7 @@ constexpr int16_t mul14(int32_t a, int32_t b)
 constexpr int32_t mulShift17Wide(int32_t a, int32_t b)
 {
     const int64_t product = x86::mulWide(a, b);
+
     return static_cast<int32_t>(x86::shrd(x86::low32(product), x86::high32(product), 17));
 }
 
@@ -83,6 +84,7 @@ constexpr int32_t mulShift17Wide(int32_t a, int32_t b)
 constexpr Quotient divShift17Wide(int32_t a, int32_t b)
 {
     const x86::Division<int32_t> q = x86::idiv(static_cast<int64_t>(a) * kOne17, b);
+
     return {q.quotient, q.fault};
 }
 
@@ -93,6 +95,7 @@ constexpr Vector3s cross14(const Vector3s& a, const Vector3s& b)
 {
     const auto component = [](int32_t p, int32_t q, int32_t r, int32_t s)
     { return static_cast<int16_t>(x86::sar(x86::sub(x86::mul(p, q), x86::mul(r, s)), 14)); };
+
     return {component(a.y, b.z, a.z, b.y), component(a.z, b.x, a.x, b.z), component(a.x, b.y, a.y, b.x)};
 }
 
@@ -106,6 +109,7 @@ constexpr Axes identityAxes()
 constexpr Axes transpose(const Axes& a)
 {
     Axes out{};
+
     for (size_t row = 0; row < 3; ++row)
     {
         for (size_t column = 0; column < 3; ++column)
@@ -113,6 +117,7 @@ constexpr Axes transpose(const Axes& a)
             out.axis[column].*detail::kShort[row] = a.axis[row].*detail::kShort[column];
         }
     }
+
     return out;
 }
 
@@ -121,14 +126,17 @@ constexpr Axes transpose(const Axes& a)
 constexpr Vector3s toOuter(const Axes& a, const Vector3s& v)
 {
     Vector3s out{};
+
     for (size_t i = 0; i < 3; ++i)
     {
         const auto c = detail::kShort[i];
         const int32_t sum = x86::add(
             x86::add(x86::mul(int32_t{a.axis[0].*c}, int32_t{v.x}), x86::mul(int32_t{a.axis[1].*c}, int32_t{v.y})),
             x86::mul(int32_t{a.axis[2].*c}, int32_t{v.z}));
+
         out.*c = static_cast<int16_t>(x86::sar(sum, 14));
     }
+
     return out;
 }
 
@@ -144,13 +152,16 @@ constexpr Vector3s toInner(const Axes& a, const Vector3s& v)
 constexpr Vector3i toOuter(const Axes& a, const Vector3i& v)
 {
     Vector3i out{};
+
     for (size_t i = 0; i < 3; ++i)
     {
         const auto c = detail::kShort[i];
         const int64_t sum = x86::add(x86::add(x86::mulWide(v.x, a.axis[0].*c), x86::mulWide(v.y, a.axis[1].*c)),
                                      x86::mulWide(v.z, a.axis[2].*c));
+
         out.*detail::kWide[i] = static_cast<int32_t>(x86::shrd(x86::low32(sum), x86::high32(sum), 14));
     }
+
     return out;
 }
 
@@ -159,20 +170,24 @@ constexpr Vector3i toOuter(const Axes& a, const Vector3i& v)
 constexpr Vector3i toOuter(const Pose& p, const Vector3s& v)
 {
     Vector3i out{};
+
     for (size_t i = 0; i < 3; ++i)
     {
         const auto c = detail::kShort[i];
         const int32_t sum = x86::add(x86::add(x86::mul(int32_t{p.axes.axis[0].*c}, int32_t{v.x}),
                                               x86::mul(int32_t{p.axes.axis[1].*c}, int32_t{v.y})),
                                      x86::mul(int32_t{p.axes.axis[2].*c}, int32_t{v.z}));
+
         out.*detail::kWide[i] = x86::add(x86::sar(sum, 14), p.position.*detail::kWide[i]);
     }
+
     return out;
 }
 
 constexpr Vector3i toOuter(const Pose& p, const Vector3i& v)
 {
     const Vector3i turned = toOuter(p.axes, v);
+
     return {x86::add(turned.x, p.position.x), x86::add(turned.y, p.position.y), x86::add(turned.z, p.position.z)};
 }
 
@@ -181,11 +196,14 @@ constexpr Vector3i toOuter(const Pose& p, const Vector3i& v)
 constexpr Pose compose(const Pose& outer, const Pose& inner)
 {
     Pose out{};
+
     out.position = toOuter(outer, inner.position);
+
     for (size_t k = 0; k < 3; ++k)
     {
         out.axes.axis[k] = toOuter(outer.axes, inner.axes.axis[k]);
     }
+
     return out;
 }
 
@@ -194,14 +212,18 @@ constexpr Pose compose(const Pose& outer, const Pose& inner)
 constexpr Pose invertRigid(const Pose& p)
 {
     Pose out{};
+
     out.axes = transpose(p.axes);
+
     for (size_t i = 0; i < 3; ++i)
     {
         const Vector3s& row = p.axes.axis[i];
         const int32_t sum = x86::add(x86::add(mulShift14Wide(p.position.x, row.x), mulShift14Wide(p.position.y, row.y)),
                                      mulShift14Wide(p.position.z, row.z));
+
         out.position.*detail::kWide[i] = x86::neg(sum);
     }
+
     return out;
 }
 
@@ -230,17 +252,22 @@ constexpr InvertedPose invert(const Pose& p)
     const auto triple = [&m, &product](size_t a, size_t b, size_t c)
     { return static_cast<int16_t>(x86::sar(x86::mul(product(a, b), m[c]), 14)); };
     int16_t determinant = triple(1, 5, 6);
+
     determinant = x86::sub(determinant, triple(2, 4, 6));
     determinant = x86::sub(determinant, triple(1, 3, 8));
     determinant = x86::sub(determinant, triple(5, 0, 7));
     determinant = x86::add(determinant, triple(2, 3, 7));
     determinant = x86::add(determinant, triple(4, 0, 8));
+
     const x86::Division<int32_t> k = x86::idiv(int64_t{0x10000000}, int32_t{determinant});
+
     if (k.faulted())
     {
         return {p, k.fault};
     }
+
     const int32_t scale = static_cast<int16_t>(k.quotient);
+
     // The cofactors, each (first pair's product) - (second pair's product), in the inverse's order.
     constexpr std::array<std::array<size_t, 4>, 9> kCofactors = {{{4, 8, 5, 7},
                                                                   {2, 7, 1, 8},
@@ -252,26 +279,34 @@ constexpr InvertedPose invert(const Pose& p)
                                                                   {1, 6, 7, 0},
                                                                   {4, 0, 1, 3}}};
     std::array<int32_t, 9> r{};
+
     for (size_t i = 0; i < 9; ++i)
     {
         const auto& c = kCofactors[i];
         const int16_t cofactor =
             x86::sub(static_cast<int16_t>(product(c[0], c[1])), static_cast<int16_t>(product(c[2], c[3])));
+
         r[i] = static_cast<int16_t>(x86::sar(x86::mul(int32_t{cofactor}, scale), 14));
     }
+
     InvertedPose out{};
+
     for (size_t k3 = 0; k3 < 3; ++k3)
     {
         out.pose.axes.axis[k3] = {static_cast<int16_t>(r[3 * k3]), static_cast<int16_t>(r[3 * k3 + 1]),
                                   static_cast<int16_t>(r[3 * k3 + 2])};
     }
+
     for (size_t i = 0; i < 3; ++i)
     {
         const int32_t sum = x86::add(x86::add(x86::mul(r[i], p.position.x), x86::mul(r[3 + i], p.position.y)),
                                      x86::mul(r[6 + i], p.position.z));
+
         out.pose.position.*detail::kWide[i] = x86::neg(sum);
     }
+
     out.fault = x86::DivisionFault::None;
+
     return out;
 }
 
@@ -286,6 +321,7 @@ constexpr void turnShort(Vector3s& first, Vector3s& second, int32_t s, int32_t c
         const auto m = kShort[i];
         const int32_t a = first.*m;
         const int32_t b = second.*m;
+
         first.*m = x86::add(mul14(c, a), mul14(s, b));
         second.*m = x86::sub(mul14(c, b), mul14(s, a));
     }
@@ -327,9 +363,11 @@ constexpr void turnRoll(const TrigTables& tables, Axes& a, int32_t angle)
 constexpr Axes axesFromAngles(const TrigTables& tables, int32_t heading, int32_t pitch, int32_t roll)
 {
     Axes a = identityAxes();
+
     turnHeading(tables, a, heading);
     turnPitch(tables, a, pitch);
     turnRoll(tables, a, roll);
+
     return a;
 }
 
@@ -340,12 +378,16 @@ constexpr void orthonormalize(Axes& a)
 {
     normalize(a.axis[0]);
     normalize(a.axis[1]);
+
     const int32_t along = static_cast<int16_t>(x86::neg(dot14(a.axis[1], a.axis[0])));
+
     for (size_t i = 0; i < 3; ++i)
     {
         const auto c = detail::kShort[i];
+
         a.axis[1].*c = x86::add(a.axis[1].*c, detail::mul14(a.axis[0].*c, along));
     }
+
     normalize(a.axis[1]);
     a.axis[2] = cross14(a.axis[0], a.axis[1]);
 }
@@ -357,25 +399,35 @@ constexpr void orthonormalize(Axes& a)
 constexpr Axes lookAlong(const Vector3s& forward, const Vector3s& up, uint32_t flags, const Vector3s& keptUp)
 {
     Axes a{};
+
     a.axis[2] = forward;
+
     if ((flags & 1) != 0)
     {
         normalize(a.axis[2]);
     }
+
     a.axis[1] = keptUp;
+
     if ((flags & 2) != 0)
     {
         a.axis[1] = up;
         normalize(a.axis[1]);
+
         const int32_t along = static_cast<int16_t>(dot14(a.axis[2], a.axis[1]));
+
         for (size_t i = 0; i < 3; ++i)
         {
             const auto c = detail::kShort[i];
+
             a.axis[1].*c = x86::sub(a.axis[1].*c, detail::mul14(a.axis[2].*c, along));
         }
+
         normalize(a.axis[1]);
     }
+
     a.axis[0] = cross14(a.axis[1], a.axis[2]);
+
     return a;
 }
 
@@ -393,29 +445,39 @@ constexpr x86::DivisionFault reorthogonalize(Axes& a)
     const int32_t d01 = dot14(first, second);
     const x86::Division<int32_t> k =
         x86::idiv(int64_t{x86::shl(x86::sar(d01, 1), 14)}, x86::add(x86::sar(d11, 1), x86::sar(d00, 1)));
+
     if (k.faulted())
     {
         return k.fault;
     }
+
     const x86::Division<int32_t> s0 = x86::idiv(int64_t{0x8000000}, d00);
+
     if (s0.faulted())
     {
         return s0.fault;
     }
+
     const x86::Division<int32_t> s1 = x86::idiv(int64_t{0x8000000}, d11);
+
     if (s1.faulted())
     {
         return s1.fault;
     }
+
     const int32_t scale0 = x86::add(s0.quotient, int32_t{0x2000});
     const int32_t scale1 = x86::add(s1.quotient, int32_t{0x2000});
+
     for (size_t i = 0; i < 3; ++i)
     {
         const auto c = detail::kShort[i];
+
         a.axis[0].*c = x86::sub(detail::mul14(scale0, first.*c), detail::mul14(k.quotient, second.*c));
         a.axis[1].*c = x86::sub(detail::mul14(scale1, second.*c), detail::mul14(k.quotient, first.*c));
     }
+
     a.axis[2] = cross14(a.axis[0], a.axis[1]);
+
     return x86::DivisionFault::None;
 }
 
@@ -425,14 +487,17 @@ constexpr x86::DivisionFault reorthogonalize(Axes& a)
 constexpr int32_t bitLength(const Vector3i& v)
 {
     int32_t largest = v.x < 0 ? x86::neg(v.x) : v.x;
+
     for (const int32_t c : {v.y, v.z})
     {
         const int32_t m = c < 0 ? x86::neg(c) : c;
+
         if (!(m < largest))
         {
             largest = m;
         }
     }
+
     return x86::add(highestSetBit(static_cast<uint32_t>(largest)), int32_t{1});
 }
 
@@ -441,21 +506,28 @@ constexpr int32_t bitLength(const Vector3i& v)
 constexpr int32_t scaleTo14(const Vector3i& v, Vector3s& out)
 {
     const int32_t bits = bitLength(v);
+
     if (bits > 14)
     {
         const int32_t shift = bits - 14;
+
         out = {static_cast<int16_t>(x86::sar(v.x, shift)), static_cast<int16_t>(x86::sar(v.y, shift)),
                static_cast<int16_t>(x86::sar(v.z, shift))};
+
         return shift;
     }
+
     if (bits == 14 || bits == 0)
     {
         out = {static_cast<int16_t>(v.x), static_cast<int16_t>(v.y), static_cast<int16_t>(v.z)};
         return 0;
     }
+
     const int32_t shift = 14 - bits;
+
     out = {x86::shl(static_cast<int16_t>(v.x), shift), x86::shl(static_cast<int16_t>(v.y), shift),
            x86::shl(static_cast<int16_t>(v.z), shift)};
+
     return -shift;
 }
 
@@ -515,10 +587,12 @@ namespace detail
 constexpr int32_t highestBit64(uint64_t value)
 {
     int32_t index = 63;
+
     while ((value >> index) == 0)
     {
         --index;
     }
+
     return index;
 }
 
@@ -530,15 +604,18 @@ constexpr uint64_t roundToDouble(uint64_t value)
     {
         return value;
     }
+
     const int32_t dropped = highestBit64(value) - 52;
     const uint64_t unit = uint64_t{1} << dropped;
     const uint64_t rest = value & (unit - 1);
     const uint64_t kept = value - rest;
     const uint64_t half = unit >> 1;
+
     if (rest > half || (rest == half && (kept & unit) != 0))
     {
         return kept + unit;
     }
+
     return kept;
 }
 
@@ -547,10 +624,12 @@ constexpr uint64_t squareRoot64(uint64_t value)
 {
     uint64_t root = 0;
     uint64_t bit = uint64_t{1} << 62;
+
     while (bit > value)
     {
         bit >>= 2;
     }
+
     while (bit != 0)
     {
         if (value >= root + bit)
@@ -562,14 +641,17 @@ constexpr uint64_t squareRoot64(uint64_t value)
         {
             root >>= 1;
         }
+
         bit >>= 2;
     }
+
     return root;
 }
 
 constexpr uint64_t square(int32_t value)
 {
     const uint64_t magnitude = value < 0 ? uint64_t{0} - static_cast<uint64_t>(int64_t{value}) : uint64_t(value);
+
     return magnitude * magnitude;
 }
 } // namespace detail
@@ -584,6 +666,7 @@ constexpr int32_t fpuLength(const Vector3i& v)
         detail::roundToDouble(detail::roundToDouble(detail::square(v.y)) + detail::roundToDouble(detail::square(v.z)));
     const uint64_t sum = detail::roundToDouble(yz + detail::roundToDouble(detail::square(v.x)));
     const uint64_t root = detail::squareRoot64(sum);
+
     // The root is below 2^32 (sum < 2^64), so next * next fits 64 bits. sqrt(sum) rounds up to next when it lies
     // above the midpoint of next and the double below it, next - 2^-t: (next^2 - sum) * 2^(t-1) <= root.
     const uint64_t next = root + 1;
@@ -591,6 +674,7 @@ constexpr int32_t fpuLength(const Vector3i& v)
     const int32_t exponent = detail::highestBit64(next);
     const int32_t t = 53 - exponent + ((next & (next - 1)) == 0 ? 1 : 0);
     const uint64_t length = distance <= (root >> (t - 1)) ? next : root;
+
     return static_cast<int32_t>(static_cast<uint32_t>(length));
 }
 
@@ -599,15 +683,19 @@ constexpr int32_t fpuLength(const Vector3i& v)
 constexpr x86::DivisionFault normalizeFine(Vector3i& v)
 {
     const int32_t length = fpuLength(v);
+
     for (const auto c : detail::kWide)
     {
         const Quotient q = divShift17Wide(v.*c, length);
+
         if (q.faulted())
         {
             return q.fault;
         }
+
         v.*c = q.value;
     }
+
     return x86::DivisionFault::None;
 }
 
@@ -625,6 +713,7 @@ constexpr PoseFine identityPoseFine()
 constexpr AxesFine transpose(const AxesFine& a)
 {
     AxesFine out{};
+
     for (size_t row = 0; row < 3; ++row)
     {
         for (size_t column = 0; column < 3; ++column)
@@ -632,6 +721,7 @@ constexpr AxesFine transpose(const AxesFine& a)
             out.axis[column].*detail::kWide[row] = a.axis[row].*detail::kWide[column];
         }
     }
+
     return out;
 }
 
@@ -643,11 +733,13 @@ constexpr void turnFine(Vector3i& first, Vector3i& second, int32_t s, int32_t c)
 {
     const int32_t s8 = x86::shl(s, 3);
     const int32_t c8 = x86::shl(c, 3);
+
     for (size_t i = 0; i < 3; ++i)
     {
         const auto m = kWide[i];
         const int32_t a = first.*m;
         const int32_t b = second.*m;
+
         first.*m = x86::add(mulShift17Wide(a, c8), mulShift17Wide(b, s8));
         second.*m = x86::sub(mulShift17Wide(b, c8), mulShift17Wide(a, s8));
     }
@@ -672,9 +764,11 @@ constexpr void turnRoll(const TrigTables& tables, AxesFine& a, int32_t angle)
 constexpr AxesFine axesFineFromAngles(const TrigTables& tables, int32_t heading, int32_t pitch, int32_t roll)
 {
     AxesFine a = identityAxesFine();
+
     turnHeading(tables, a, heading);
     turnPitch(tables, a, pitch);
     turnRoll(tables, a, roll);
+
     return a;
 }
 
@@ -684,22 +778,29 @@ constexpr AxesFine axesFineFromAngles(const TrigTables& tables, int32_t heading,
 constexpr x86::DivisionFault orthonormalizeFine(AxesFine& a)
 {
     x86::DivisionFault fault = normalizeFine(a.axis[0]);
+
     if (fault != x86::DivisionFault::None)
     {
         return fault;
     }
+
     fault = normalizeFine(a.axis[1]);
+
     if (fault != x86::DivisionFault::None)
     {
         return fault;
     }
+
     addScaledFine(a.axis[1], x86::neg(dotFine(a.axis[1], a.axis[0])), a.axis[0]);
     fault = normalizeFine(a.axis[1]);
+
     if (fault != x86::DivisionFault::None)
     {
         return fault;
     }
+
     a.axis[2] = crossFine(a.axis[0], a.axis[1]);
+
     return x86::DivisionFault::None;
 }
 
@@ -716,23 +817,30 @@ constexpr x86::DivisionFault reorthogonalizeFine(AxesFine& a)
     const int32_t d11 = dotFine(second, second);
     const int32_t d01 = dotFine(first, second);
     const Quotient k = divShift17Wide(d01, x86::add(d00, d11));
+
     if (k.faulted())
     {
         return k.fault;
     }
+
     const Quotient s0 = divShift17Wide(x86::add(d00, kOne17), x86::add(d00, d00));
+
     if (s0.faulted())
     {
         return s0.fault;
     }
+
     const Quotient s1 = divShift17Wide(x86::add(d11, kOne17), x86::add(d11, d11));
+
     if (s1.faulted())
     {
         return s1.fault;
     }
+
     a.axis[0] = sub(scaleFine(s0.value, first), scaleFine(k.value, second));
     a.axis[1] = sub(scaleFine(s1.value, second), scaleFine(k.value, first));
     a.axis[2] = crossFine(a.axis[0], a.axis[1]);
+
     return x86::DivisionFault::None;
 }
 

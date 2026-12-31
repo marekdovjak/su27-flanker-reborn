@@ -12,6 +12,7 @@ extern "C"
     void __aeabi_unwind_cpp_pr0();
     void __aeabi_unwind_cpp_pr1();
 }
+
 [[gnu::used, gnu::retain]] static void (*const kUnwinders[2])() = {&__aeabi_unwind_cpp_pr0, &__aeabi_unwind_cpp_pr1};
 #endif
 
@@ -49,12 +50,15 @@ TInt RateOf(TInt rate)
 TInt Speaker::Start()
 {
     tick_ = CPeriodic::New(CActive::EPriorityStandard);
+
     if (tick_ == nullptr)
     {
         return KErrNoMemory;
     }
+
     lostTicks_ = kAgainTicks; // at the first tick
     tick_->Start(1, kTickUs, TCallBack(&Tick, this));
+
     return KErrNone;
 }
 
@@ -64,8 +68,10 @@ void Speaker::Failed(TInt error)
     {
         openingKeys_ = EFalse;
         shared_.keysError = error;
+
         return;
     }
+
     Lost(error);
 }
 
@@ -96,22 +102,28 @@ void Speaker::GiveL(TInt which)
     TInt16* const to = reinterpret_cast<TInt16*>(const_cast<TUint8*>(parts_[which].Ptr()));
     TUint taken = shared_.taken;
     const TUint drop = shared_.dropTo;
+
     if (static_cast<TInt>(drop - taken) > 0)
     {
         taken = drop;
         sounding_ = EFalse;
     }
+
     const TInt count = Min(static_cast<TInt>(shared_.put - taken), kSoundPart);
+
     for (TInt i = 0; i < count; ++i)
     {
         to[i] = shared_.ring[(taken + static_cast<TUint>(i)) & (kSoundRing - 1)];
     }
+
     Mem::FillZ(to + count, (kSoundPart - count) * static_cast<TInt>(sizeof(TInt16)));
     shared_.taken = taken + static_cast<TUint>(count);
+
     if (count < kSoundPart && sounding_)
     {
         ++shared_.gaps;
     }
+
     sounding_ = count == kSoundPart;
     shared_.given += count;
     parts_[which].SetLength(kSoundPart * static_cast<TInt>(sizeof(TInt16)));
@@ -121,6 +133,7 @@ void Speaker::GiveL(TInt which)
 void Speaker::Begin()
 {
     next_ = 0;
+
     for (TInt i = 0; i < kSoundParts; ++i)
     {
         GiveL(i);
@@ -141,6 +154,7 @@ void Speaker::MaoscOpenComplete(TInt error)
         Lost(error);
         return;
     }
+
     stream_->SetAudioPropertiesL(settings_.iSampleRate, settings_.iChannels);
     stream_->SetVolume(stream_->MaxVolume());
     ++shared_.opened;
@@ -154,12 +168,15 @@ void Speaker::MaoscBufferCopied(TInt error, const TDesC8&)
     {
         return;
     }
+
     if (error != KErrNone)
     {
         Lost(error);
         return;
     }
+
     const TInt which = next_;
+
     next_ = (next_ + 1) % kSoundParts;
     GiveL(which);
 }
@@ -170,13 +187,16 @@ void Speaker::MaoscPlayComplete(TInt error)
     {
         return;
     }
+
     if (error == KErrUnderflow || error == KErrNone)
     {
         // A part came too late for the system: the stream stands, open, until the next.
         ++shared_.gaps;
         Begin();
+
         return;
     }
+
     Lost(error);
 }
 
@@ -190,15 +210,18 @@ void Speaker::OpenKeysL()
 void Speaker::MrccatoCommand(TRemConCoreApiOperationId operation, TRemConCoreApiButtonAction action)
 {
     const TInt step = operation == ERemConCoreApiVolumeUp ? 1 : operation == ERemConCoreApiVolumeDown ? -1 : 0;
+
     if (step == 0)
     {
         return;
     }
+
     if (action == ERemConCoreApiButtonRelease)
     {
         held_ = 0;
         return;
     }
+
     shared_.pressed += step;
     held_ = action == ERemConCoreApiButtonPress ? step : 0;
     heldTicks_ = 0;
@@ -217,10 +240,12 @@ void Speaker::TickL()
         CActiveScheduler::Stop();
         return;
     }
+
     if (held_ != 0 && ++heldTicks_ >= kHoldTicks && (heldTicks_ - kHoldTicks) % kHeldEvery == 0)
     {
         shared_.pressed += held_;
     }
+
     if (lost_ && ++lostTicks_ >= kAgainTicks && (shared_.opened > 0 || tries_ < kMostTries))
     {
         // At the start; and another program's (a call), or an error: again after a while, while the flight lasts.
@@ -230,8 +255,10 @@ void Speaker::TickL()
         lost_ = EFalse;
         sounding_ = EFalse;
         OpenL();
+
         return;
     }
+
     if (shared_.keysError == KRequestPending)
     {
         openingKeys_ = ETrue;

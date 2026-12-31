@@ -52,6 +52,7 @@ public:
     // After the flight: the modern pictures' manifest (modern.txt) written; false with the reason in error (also when
     // a picture could not be drawn or written).
     bool finish(std::string& error);
+
     uint32_t written() const
     {
         return written_;

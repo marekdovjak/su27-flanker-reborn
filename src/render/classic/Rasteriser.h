@@ -98,6 +98,7 @@ public:
         log_ = log;
         logContext_ = context;
     }
+
     uint32_t anomalies(Anomaly kind) const
     {
         return anomalyCounts_[static_cast<size_t>(kind)];
@@ -108,68 +109,83 @@ public:
     {
         target_ = target;
     }
+
     const Target& target() const
     {
         return target_;
     }
+
     void setViewCentre(int16_t x, int16_t y)
     {
         centreX_ = x;
         centreY_ = y;
     }
+
     int16_t viewCentreX() const
     {
         return centreX_;
     }
+
     int16_t viewCentreY() const
     {
         return centreY_;
     }
+
     void setClipRect(ClipRect clip)
     {
         clip_ = clip;
     }
+
     const ClipRect& clipRect() const
     {
         return clip_;
     }
+
     // The colours as frame indices (the engine's colour + the base, as its colour setters add it).
     void setColour(uint8_t frameIndex)
     {
         colour_ = frameIndex;
     }
+
     void setColour2(uint8_t frameIndex)
     {
         colour2_ = frameIndex;
     }
+
     uint8_t colour() const
     {
         return colour_;
     }
+
     uint8_t colour2() const
     {
         return colour2_;
     }
+
     // The fill mode as the engine sets it (a byte; the word's high byte cleared). A polygon writes the word back as
     // (mode & 7) | 0x200 when it chooses its routines anew.
     void setFillMode(uint8_t mode)
     {
         fillMode_ = mode;
     }
+
     uint16_t fillModeWord() const
     {
         return fillMode_;
     }
+
     // The pattern: 8 bytes, a row each, bit 0 the leftmost column; read at each polygon (kept as the original keeps
     // its pointer).
     void setPattern(const uint8_t* pattern)
     {
         pattern_ = pattern;
     }
+
     void setBitmapMode(uint16_t mode)
     {
         bitmapMode_ = mode;
     }
+
     // The font of the text: a converted font's bytes (data's Font: a head of 6 bytes, then the glyphs).
     void setFont(std::span<const uint8_t> font)
     {
@@ -236,10 +252,12 @@ private:
     };
 
     void report(Anomaly kind);
+
     bool inside(int64_t offset) const
     {
         return offset >= 0 && offset < static_cast<int64_t>(target_.size);
     }
+
     void put(int64_t offset, uint8_t value)
     {
         if (inside(offset))
@@ -247,11 +265,14 @@ private:
             target_.pixels[offset] = value;
         }
     }
+
     uint8_t get(int64_t offset) const
     {
         return inside(offset) ? target_.pixels[offset] : uint8_t{0};
     }
+
     void fillBytes(int64_t offset, int32_t count, uint8_t value);
+
     // The part of `count` pixels from an offset that lies in the target (first == end: none), in 32 bits: a loop over
     // it needs no check of its own.
     struct Within
@@ -259,13 +280,16 @@ private:
         uint32_t first;
         uint32_t end;
     };
+
     Within pixelsWithin(int64_t offset, int32_t count) const
     {
         const int64_t size = target_.size;
         const int64_t first = offset < 0 ? 0 : offset;
         const int64_t end = offset + count > size ? size : offset + count;
+
         return first < end ? Within{static_cast<uint32_t>(first), static_cast<uint32_t>(end)} : Within{0, 0};
     }
+
     uint8_t outcode(int16_t x, int16_t y) const;
 
     // The fill.

@@ -13,10 +13,12 @@ template <typename Function>
 bool loadOne(Function& function, const char* name, const char** missing)
 {
     function = reinterpret_cast<Function>(platform::glProcAddress(name));
+
     if (function == nullptr && missing != nullptr)
     {
         *missing = name;
     }
+
     return function != nullptr;
 }
 
@@ -40,14 +42,17 @@ void appendLog(char* log, size_t logSize, size_t& used, std::string_view text)
     {
         return;
     }
+
     for (const char c : text)
     {
         if (used + 1 >= logSize)
         {
             break;
         }
+
         log[used++] = c;
     }
+
     log[used] = '\0';
 }
 
@@ -55,28 +60,39 @@ GLuint compileShader(const Functions& gl, GLenum type, const char* header, const
                      char* log, size_t logSize, size_t& used)
 {
     const GLuint shader = gl.createShader(type);
+
     if (shader == 0)
     {
         appendLog(log, logSize, used, "no shader object");
         return 0;
     }
+
     const GLchar* const sources[] = {header, defines, body};
+
     gl.shaderSource(shader, 3, sources, nullptr);
     gl.compileShader(shader);
+
     GLint compiled = 0;
+
     gl.getShaderiv(shader, kCompileStatus, &compiled);
+
     if (compiled == 0)
     {
         appendLog(log, logSize, used, type == kVertexShader ? "the vertex shader: " : "the fragment shader: ");
+
         if (log != nullptr && used + 1 < logSize)
         {
             GLsizei length = 0;
+
             gl.getShaderInfoLog(shader, static_cast<GLsizei>(logSize - used), &length, log + used);
             used += static_cast<size_t>(length);
         }
+
         gl.deleteShader(shader);
+
         return 0;
     }
+
     return shader;
 }
 
@@ -84,16 +100,20 @@ GLuint compileShader(const Functions& gl, GLenum type, const char* header, const
 void readVersion(std::string_view text, int& major, int& minor)
 {
     size_t i = 0;
+
     while (i < text.size() && text[i] == ' ')
     {
         ++i;
     }
+
     major = 0;
     minor = 0;
+
     for (; i < text.size() && text[i] >= '0' && text[i] <= '9'; ++i)
     {
         major = major * 10 + (text[i] - '0');
     }
+
     if (i < text.size() && text[i] == '.')
     {
         for (++i; i < text.size() && text[i] >= '0' && text[i] <= '9'; ++i)
@@ -119,6 +139,7 @@ bool loadAny(Function& function, std::initializer_list<const char*> names)
             return true;
         }
     }
+
     return false;
 }
 
@@ -131,6 +152,7 @@ void loadOptional(Functions& f)
     // A multisampled framebuffer and its resolve.
     const bool es3 = f.es && f.versionMajor >= 3;
     bool multisample = false;
+
     if (!f.es || es3)
     {
         multisample = loadOne(f.renderbufferStorageMultisample, "glRenderbufferStorageMultisample", nullptr) &&
@@ -149,12 +171,15 @@ void loadOptional(Functions& f)
                           loadOne(f.blitFramebuffer, "glBlitFramebufferNV", nullptr);
         }
     }
+
     if (multisample)
     {
         f.getIntegerv(kMaxSamples, &features.maxSamples);
         multisample = features.maxSamples >= 2;
     }
+
     features.multisample = multisample;
+
     if (!multisample)
     {
         features.maxSamples = 0;
@@ -169,6 +194,7 @@ void loadOptional(Functions& f)
         f.getFloatv(kMaxTextureMaxAnisotropy, &features.maxAnisotropy);
         features.anisotropy = features.maxAnisotropy > 1.0f;
     }
+
     if (!features.anisotropy)
     {
         features.maxAnisotropy = 1.0f;
@@ -177,6 +203,7 @@ void loadOptional(Functions& f)
     // Timer queries: desktop GL 3.3's own (ARB_timer_query), OpenGL ES's EXT_disjoint_timer_query (whose functions
     // ES 3 also has without the suffix).
     bool timer = false;
+
     if (!f.es && (atLeast(f, 3, 3) || hasExtension(f, "GL_ARB_timer_query")))
     {
         timer = loadOne(f.genQueries, "glGenQueries", nullptr) &&
@@ -195,7 +222,9 @@ void loadOptional(Functions& f)
                 loadOne(f.getQueryObjectui64v, "glGetQueryObjectui64vEXT", nullptr);
         features.timerDisjoint = timer;
     }
+
     features.timerQueries = timer;
+
     if (!timer)
     {
         features.timerDisjoint = false;
@@ -231,30 +260,38 @@ bool load(Functions& f, const char** missing, bool optional)
     f.es = version.substr(0, 9) == "OpenGL ES";
     readVersion(f.es ? version.substr(9) : version, f.versionMajor, f.versionMinor);
     f.singleChannelFormat = f.es ? kLuminance : kRed;
+
     GLint framebuffer = 0;
+
     f.getIntegerv(kFramebufferBinding, &framebuffer);
     f.windowFramebuffer = static_cast<GLuint>(framebuffer);
+
     GLint renderbuffer = 0;
+
     f.getIntegerv(kRenderbufferBinding, &renderbuffer);
     f.windowRenderbuffer = static_cast<GLuint>(renderbuffer);
 
     // The float forms where the driver has them, else desktop GL's double forms.
     loadOne(f.clearDepthf, "glClearDepthf", nullptr);
     loadOne(f.depthRangef, "glDepthRangef", nullptr);
+
     if (f.clearDepthf == nullptr && (f.es || !loadOne(f.clearDepthd, "glClearDepth", missing)))
     {
         if (f.es && missing != nullptr)
         {
             *missing = "glClearDepthf";
         }
+
         return false;
     }
+
     if (f.depthRangef == nullptr && (f.es || !loadOne(f.depthRanged, "glDepthRange", missing)))
     {
         if (f.es && missing != nullptr)
         {
             *missing = "glDepthRangef";
         }
+
         return false;
     }
 
@@ -268,71 +305,90 @@ bool load(Functions& f, const char** missing, bool optional)
         {
             return false;
         }
+
         GLuint vertexArray = 0;
+
         f.genVertexArrays(1, &vertexArray);
         f.bindVertexArray(vertexArray);
     }
 
     f.features = Features{};
+
 #if defined(__APPLE__)
     f.features.stencilApart = f.es;
 #else
     f.features.stencilApart = true;
 #endif
+
     if (optional)
     {
         loadOptional(f);
     }
+
     // What the queries of an unknown name may have left.
     while (f.getError() != kNoError)
     {
     }
+
     return true;
 }
 
 const char* contextString(const Functions& functions, GLenum name)
 {
     const GLubyte* text = functions.getString != nullptr ? functions.getString(name) : nullptr;
+
     return text != nullptr ? reinterpret_cast<const char*>(text) : "";
 }
 
 bool hasExtension(const Functions& f, const char* name)
 {
     const std::string_view wanted = name;
+
     if (f.es)
     {
         // One string, the names apart by spaces.
         const std::string_view all = contextString(f, kExtensions);
         size_t at = 0;
+
         while (at < all.size())
         {
             size_t end = all.find(' ', at);
+
             if (end == std::string_view::npos)
             {
                 end = all.size();
             }
+
             if (all.substr(at, end - at) == wanted)
             {
                 return true;
             }
+
             at = end + 1;
         }
+
         return false;
     }
+
     if (f.getStringi == nullptr)
     {
         return false;
     }
+
     GLint count = 0;
+
     f.getIntegerv(kNumExtensions, &count);
+
     for (GLint i = 0; i < count; ++i)
     {
         const GLubyte* text = f.getStringi(kExtensions, static_cast<GLuint>(i));
+
         if (text != nullptr && std::string_view(reinterpret_cast<const char*>(text)) == wanted)
         {
             return true;
         }
     }
+
     return false;
 }
 
@@ -372,20 +428,26 @@ void StreamBuffer::write(const Functions& f, GLenum target, GLsizeiptr size, con
     {
         own_ = static_cast<const char*>(data);
         f.bindBuffer(target, 0);
+
         return;
     }
+
     own_ = nullptr;
     now_ = (now_ + 1) % kBuffers;
+
     if (names_[now_] == 0)
     {
         f.genBuffers(1, &names_[now_]);
     }
+
     f.bindBuffer(target, names_[now_]);
+
     if (sizes_[now_] < size)
     {
         sizes_[now_] = size + size / 4; // the next pictures' may be a little more
         f.bufferData(target, sizes_[now_], nullptr, kDynamicDraw);
     }
+
     f.bufferSubData(target, 0, size, data);
 }
 
@@ -407,13 +469,16 @@ void setSampling(const Functions& f, Filter filter, Wrap wrap, GLfloat anisotrop
                          : filter == Filter::Linear ? kLinear
                                                     : kLinearMipmapLinear;
     const GLint wrapping = wrap == Wrap::Repeat ? kRepeat : kClampToEdge;
+
     f.texParameteri(kTexture2d, kTextureMagFilter, magnify);
     f.texParameteri(kTexture2d, kTextureMinFilter, minify);
     f.texParameteri(kTexture2d, kTextureWrapS, wrapping);
     f.texParameteri(kTexture2d, kTextureWrapT, wrapping);
+
     if (f.features.anisotropy)
     {
         const GLfloat wanted = anisotropy < 1.0f ? 1.0f : anisotropy;
+
         f.texParameterf(kTexture2d, kTextureMaxAnisotropy,
                         wanted > f.features.maxAnisotropy ? f.features.maxAnisotropy : wanted);
     }
@@ -440,7 +505,9 @@ void storeRenderbuffer(const Functions& f, GLsizei samples, GLenum format, GLsiz
 bool attachDepth(const Functions& f, Target& target, bool stencil)
 {
     const GLsizei samples = target.samples;
+
     f.genRenderbuffers(1, &target.depth);
+
     // Each form is stored only when it is tried: EKA2L1 keeps the first one a renderbuffer was given.
     const auto store = [&](GLenum format, int32_t bits)
     {
@@ -449,15 +516,19 @@ bool attachDepth(const Functions& f, Target& target, bool stencil)
         f.framebufferRenderbuffer(kFramebuffer, kDepthAttachment, kRenderbuffer, target.depth);
         target.depthBits = bits;
     };
+
     const auto complete = [&]
     {
         if (f.checkFramebufferStatus(kFramebuffer) != kFramebufferComplete)
         {
             return false;
         }
+
         f.bindRenderbuffer(kRenderbuffer, f.windowRenderbuffer);
+
         return true;
     };
+
     if (stencil && f.features.stencilApart)
     {
         store(kDepthComponent16, 16);
@@ -466,39 +537,48 @@ bool attachDepth(const Functions& f, Target& target, bool stencil)
         storeRenderbuffer(f, samples, kStencilIndex8, target.width, target.height);
         f.framebufferRenderbuffer(kFramebuffer, kStencilAttachment, kRenderbuffer, target.stencil);
         target.stencilBits = 8;
+
         if (complete())
         {
             return true;
         }
+
         f.framebufferRenderbuffer(kFramebuffer, kStencilAttachment, kRenderbuffer, 0);
         f.deleteRenderbuffers(1, &target.stencil);
         target.stencil = 0;
         target.stencilBits = 0;
     }
+
     if (stencil && f.features.packedDepthStencil)
     {
         store(kDepth24Stencil8, 24);
         f.framebufferRenderbuffer(kFramebuffer, kStencilAttachment, kRenderbuffer, target.depth);
         target.stencilBits = 8;
+
         if (complete())
         {
             return true;
         }
+
         f.framebufferRenderbuffer(kFramebuffer, kStencilAttachment, kRenderbuffer, 0);
         target.stencilBits = 0;
     }
+
     // Without the stencil asked for: the finer depth where the driver has it (fewer passes of the world), else as a
     // target that asked none.
     if (stencil && f.features.depth24)
     {
         store(kDepthComponent24, 24);
+
         if (complete())
         {
             return true;
         }
     }
+
     store(kDepthComponent16, 16);
     f.bindRenderbuffer(kRenderbuffer, f.windowRenderbuffer);
+
     return f.checkFramebufferStatus(kFramebuffer) == kFramebufferComplete;
 }
 } // namespace
@@ -510,6 +590,7 @@ bool makeTarget(const Functions& f, Target& target, GLsizei width, GLsizei heigh
     target.width = width;
     target.height = height;
     target.samples = 0;
+
     if (samples > 1 && f.features.multisample)
     {
         target.samples = samples > f.features.maxSamples ? f.features.maxSamples : samples;
@@ -523,10 +604,13 @@ bool makeTarget(const Functions& f, Target& target, GLsizei width, GLsizei heigh
     f.bindTexture(kTexture2d, 0);
 
     GLuint textureFramebuffer = 0;
+
     f.genFramebuffers(1, &textureFramebuffer);
     f.bindFramebuffer(kFramebuffer, textureFramebuffer);
     f.framebufferTexture2D(kFramebuffer, kColorAttachment0, kTexture2d, target.texture, 0);
+
     bool complete = true;
+
     if (target.samples == 0)
     {
         target.framebuffer = textureFramebuffer;
@@ -543,14 +627,18 @@ bool makeTarget(const Functions& f, Target& target, GLsizei width, GLsizei heigh
         f.renderbufferStorageMultisample(kRenderbuffer, target.samples, kRgba8, width, height);
         f.framebufferRenderbuffer(kFramebuffer, kColorAttachment0, kRenderbuffer, target.colour);
     }
+
     complete = complete && (depth ? attachDepth(f, target, stencil)
                                   : f.checkFramebufferStatus(kFramebuffer) == kFramebufferComplete);
+
     if (!complete)
     {
         f.bindFramebuffer(kFramebuffer, f.windowFramebuffer);
         deleteTarget(f, target);
+
         return false;
     }
+
     return true;
 }
 
@@ -576,26 +664,32 @@ void deleteTarget(const Functions& f, Target& target)
     {
         f.deleteFramebuffers(1, &target.resolve);
     }
+
     if (target.framebuffer != 0)
     {
         f.deleteFramebuffers(1, &target.framebuffer);
     }
+
     if (target.colour != 0)
     {
         f.deleteRenderbuffers(1, &target.colour);
     }
+
     if (target.depth != 0)
     {
         f.deleteRenderbuffers(1, &target.depth);
     }
+
     if (target.stencil != 0)
     {
         f.deleteRenderbuffers(1, &target.stencil);
     }
+
     if (target.texture != 0)
     {
         f.deleteTextures(1, &target.texture);
     }
+
     target = Target{};
 }
 
@@ -603,44 +697,62 @@ GLuint makeProgram(const Functions& gl, const char* vertexShader, const char* fr
                    const char* const* attributes, size_t attributeCount, char* log, size_t logSize, const char* defines)
 {
     size_t used = 0;
+
     appendLog(log, logSize, used, "");
+
     const GLuint vertex = compileShader(gl, kVertexShader, gl.es ? kEsVertexHeader : kCoreVertexHeader, defines,
                                         vertexShader, log, logSize, used);
+
     if (vertex == 0)
     {
         return 0;
     }
+
     const GLuint fragment = compileShader(gl, kFragmentShader, gl.es ? kEsFragmentHeader : kCoreFragmentHeader, defines,
                                           fragmentShader, log, logSize, used);
+
     if (fragment == 0)
     {
         gl.deleteShader(vertex);
         return 0;
     }
+
     const GLuint program = gl.createProgram();
+
     gl.attachShader(program, vertex);
     gl.attachShader(program, fragment);
+
     for (size_t i = 0; i < attributeCount; ++i)
     {
         gl.bindAttribLocation(program, static_cast<GLuint>(i), attributes[i]);
     }
+
     gl.linkProgram(program);
+
     // The shaders stay with the program until it is deleted.
     gl.deleteShader(vertex);
     gl.deleteShader(fragment);
+
     GLint linked = 0;
+
     gl.getProgramiv(program, kLinkStatus, &linked);
+
     if (linked == 0)
     {
         appendLog(log, logSize, used, "the program: ");
+
         if (log != nullptr && used + 1 < logSize)
         {
             GLsizei length = 0;
+
             gl.getProgramInfoLog(program, static_cast<GLsizei>(logSize - used), &length, log + used);
         }
+
         gl.deleteProgram(program);
+
         return 0;
     }
+
     return program;
 }
 

@@ -95,10 +95,12 @@ public:
     void radarKey(World& world);
     void eosKey(World& world);
     void gunModeKey(World& world);
+
     void rippleKey()
     {
         flags = static_cast<uint16_t>(flags ^ kRipple);
     }
+
     void centreCursor(World& world);
     // After each of the cockpit's keys: the ground radar's step within 0..2, at 2 in ЗЕМЛЯ the cursor in the middle.
     void limitGroundStep(int16_t masterMode);

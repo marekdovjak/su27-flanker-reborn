@@ -37,10 +37,12 @@ uint32_t read32(std::span<const uint8_t> file, size_t at)
 std::string_view cString(std::span<const uint8_t> bytes, size_t limit)
 {
     size_t length = 0;
+
     while (length < bytes.size() && length < limit && bytes[length] != 0)
     {
         ++length;
     }
+
     return std::string_view(reinterpret_cast<const char*>(bytes.data()), length);
 }
 
@@ -51,13 +53,17 @@ bool readString(std::span<const uint8_t> file, size_t at, std::span<const uint8_
     {
         return false;
     }
+
     const size_t length = read16(file, at);
+
     if (file.size() - at - 2 < length)
     {
         return false;
     }
+
     text = file.subspan(at + 2, length);
     end = at + 2 + length;
+
     return true;
 }
 
@@ -84,6 +90,7 @@ size_t fixedSize(int16_t type)
     case MissionRecordType::FlightGroup:
         break;
     }
+
     return 0;
 }
 
@@ -102,10 +109,12 @@ template <typename Record>
 Record recordAt(std::span<const uint8_t> bytes)
 {
     std::array<uint8_t, sizeof(Record)> plain;
+
     for (size_t i = 0; i < plain.size(); ++i)
     {
         plain[i] = bytes[i];
     }
+
     return std::bit_cast<Record>(plain);
 }
 
@@ -118,9 +127,12 @@ std::span<const uint8_t> recordBody(std::span<const uint8_t> file, size_t body, 
     if (type == static_cast<int16_t>(MissionRecordType::FlightGroup))
     {
         const FlightGroupRecord group = recordAt<FlightGroupRecord>(file.subspan(body));
+
         return file.subspan(body, groupSize(group, readAs));
     }
+
     const size_t fixed = fixedSize(type);
+
     return file.subspan(body, fixed != 0 ? fixed : static_cast<size_t>(length) - 2);
 }
 } // namespace
@@ -138,6 +150,7 @@ std::string_view missionVersionText(MissionVersion version)
     case MissionVersion::FM15:
         return "FM15";
     }
+
     return "unknown";
 }
 
@@ -176,6 +189,7 @@ std::string_view missionErrorText(MissionError error)
     case MissionError::UnitSide:
         return "a unit's side is above 4";
     }
+
     return "unknown error";
 }
 
@@ -187,16 +201,21 @@ WaypointRecord MissionFlightGroup::waypoint(size_t index) const
 MissionFlightGroup MissionRecord::flightGroup() const
 {
     MissionFlightGroup result;
+
     result.group = recordAt<FlightGroupRecord>(body);
+
     size_t at = kGroupSize;
+
     for (size_t i = 0; i < result.group.extraCount; ++i)
     {
         result.extra[i] = read32(body, at);
         at += 4;
     }
+
     result.route = body.subspan(at, kWaypointSize * result.group.waypoints);
     at += result.route.size();
     result.startWaypoint = readAs == MissionVersion::FM15 ? read16(body, at) : 1;
+
     return result;
 }
 
@@ -211,6 +230,7 @@ bool MissionRecordCursor::next(MissionRecord& record)
     {
         return false;
     }
+
     --left_;
     record.offset = offset_;
     record.length = read16(file_, offset_);
@@ -219,6 +239,7 @@ bool MissionRecordCursor::next(MissionRecord& record)
     record.body = recordBody(file_, offset_ + 4, record.length, record.type, readAs_);
     record.whole = file_.subspan(offset_ + 2, record.length);
     offset_ += 2 + static_cast<size_t>(record.length);
+
     return true;
 }
 
@@ -226,6 +247,7 @@ MissionError Mission::fail(MissionError error, size_t offset)
 {
     *this = Mission();
     badOffset_ = offset;
+
     return error;
 }
 
@@ -242,45 +264,57 @@ MissionError checkFlightGroup(const FlightGroupRecord& group)
 MissionError Mission::open(std::span<const uint8_t> file, MissionStart start)
 {
     *this = Mission();
+
     if (file.size() < 4)
     {
         return MissionError::NoVersion;
     }
+
     size_t at = 0;
     size_t extraHeadSize = 0;
+
     if (isMagic(file, kExtraHeadMagic))
     {
         std::span<const uint8_t> name;
         size_t end = 0;
+
         if (!readString(file, 4, name, end) || file.size() - end < 4)
         {
             return fail(MissionError::ExtraHeadCutShort, 4);
         }
+
         // The original keeps the name as a C string and skips its length up to the first 0 byte, plus 6.
         extraHead_ = cString(name, name.size());
         extraHeadSize = extraHead_.size() + 6;
         at = end;
     }
+
     std::span<const uint8_t> magic = file.subspan(at, 4);
+
     if (isMagic(magic, kNetworkGameMagic))
     {
         if (start == MissionStart::Fly)
         {
             return fail(MissionError::NetworkGame, at);
         }
+
         // The number of the player who recorded it, then the mission as in any track.
         constexpr size_t kNetworkHead = kNetworkGameMagic.size() + sizeof(int32_t);
+
         if (file.size() - at < kNetworkHead + 4)
         {
             return fail(MissionError::NoVersion, at);
         }
+
         isNetworkGame_ = true;
         networkPlayer_ = static_cast<int32_t>(read32(file, at + 4));
         at += kNetworkHead;
         extraHeadSize += kNetworkHead;
         magic = file.subspan(at, 4);
     }
+
     bool known = false;
+
     for (size_t i = 0; i < kVersionMagic.size(); ++i)
     {
         if (isMagic(magic, kVersionMagic[i]))
@@ -289,38 +323,50 @@ MissionError Mission::open(std::span<const uint8_t> file, MissionStart start)
             known = true;
         }
     }
+
     if (!known)
     {
         return fail(MissionError::UnknownVersion, at);
     }
+
     at += 4;
+
     if (file.size() - at < 2 + kHeadSize)
     {
         return fail(MissionError::HeadCutShort, at);
     }
+
     // The head is read right after its length; the title is found by the length, as the original seeks to it.
     const size_t headLength = read16(file, at);
+
     head_ = recordAt<MissionHeadRecord>(file.subspan(at + 2));
+
     std::span<const uint8_t> title;
     std::span<const uint8_t> briefing;
     size_t titleAt = headLength + extraHeadSize + 6;
     size_t end = 0;
+
     if (!readString(file, titleAt, title, end))
     {
         return fail(MissionError::TextCutShort, titleAt);
     }
+
     const size_t briefingAt = end;
+
     if (!readString(file, briefingAt, briefing, end))
     {
         return fail(MissionError::TextCutShort, briefingAt);
     }
+
     title_ = cString(title, kMaxTitle);
     briefing_ = cString(briefing, kMaxBriefing);
     readAs_ = start == MissionStart::Fly ? MissionVersion::FM15 : version_;
 
     recordsOffset_ = end;
     at = end;
+
     uint32_t count = 0;
+
     for (;;)
     {
         if (file.size() - at < 2)
@@ -328,52 +374,67 @@ MissionError Mission::open(std::span<const uint8_t> file, MissionStart start)
             recordsEnd_ = MissionRecordsEnd::FileEnd;
             break;
         }
+
         const uint16_t length = read16(file, at);
+
         if (length == 0)
         {
             recordsEnd_ = MissionRecordsEnd::Zero;
             afterRecords_ = file.subspan(at + 2);
+
             if (file.size() - at >= 4 && read16(file, at + 2) == kTrackMark)
             {
                 isTrack_ = true;
                 stepsOffset_ = at + 4;
             }
+
             break;
         }
+
         const size_t body = at + 4;
+
         if (file.size() - at < 4)
         {
             return fail(MissionError::RecordCutShort, at);
         }
+
         const int16_t type = static_cast<int16_t>(read16(file, at + 2));
+
         if (length < 2)
         {
             return fail(MissionError::RecordSize, at);
         }
+
         if (!isKnown(type))
         {
             if (file.size() - at - 2 < length)
             {
                 // The original seeks past the end; its next read fails and the records end there.
                 recordsEnd_ = MissionRecordsEnd::PastEnd;
+
                 break;
             }
         }
         else
         {
             size_t size = fixedSize(type);
+
             if (size == 0)
             {
                 if (file.size() - body < kGroupSize)
                 {
                     return fail(MissionError::RecordCutShort, at);
                 }
+
                 const FlightGroupRecord group = recordAt<FlightGroupRecord>(file.subspan(body));
+
                 if (const MissionError error = checkFlightGroup(group); error != MissionError::None)
                 {
                     return fail(error, at);
                 }
+
                 size = groupSize(group, readAs_);
+
                 // Read as FM15, a group of an older file's size (an older file flown, or its group copied into an
                 // FM15 track the original recorded from it) reads its starting waypoint from the 2 bytes after it.
                 if (readAs_ == MissionVersion::FM15 && static_cast<size_t>(length) - 2 == size - 2)
@@ -382,6 +443,7 @@ MissionError Mission::open(std::span<const uint8_t> file, MissionStart start)
                     {
                         return fail(MissionError::RecordCutShort, at);
                     }
+
                     size -= 2;
                 }
                 else if (readAs_ != version_)
@@ -390,36 +452,44 @@ MissionError Mission::open(std::span<const uint8_t> file, MissionStart start)
                     return fail(MissionError::RecordSize, at);
                 }
             }
+
             if (static_cast<size_t>(length) - 2 != size)
             {
                 return fail(MissionError::RecordSize, at);
             }
+
             if (file.size() - body < size)
             {
                 return fail(MissionError::RecordCutShort, at);
             }
+
             if (type == static_cast<int16_t>(MissionRecordType::Unit) &&
                 recordAt<UnitRecord>(file.subspan(body)).side > kMaxSide)
             {
                 return fail(MissionError::UnitSide, at);
             }
         }
+
         at += 2 + static_cast<size_t>(length);
         ++count;
     }
+
     file_ = file;
     recordCount_ = count;
+
     return MissionError::None;
 }
 
 MissionRecordCursor Mission::records() const
 {
     MissionRecordCursor cursor;
+
     cursor.file_ = file_;
     cursor.offset_ = recordsOffset_;
     cursor.left_ = recordCount_;
     cursor.version_ = version_;
     cursor.readAs_ = readAs_;
+
     return cursor;
 }
 
@@ -430,11 +500,14 @@ bool readObjectDetail(std::string_view text, int32_t& detail)
         detail = kGameObjectDetail;
         return true;
     }
+
     if (text.size() != 1 || text[0] < '0' || text[0] > '3')
     {
         return false;
     }
+
     detail = text[0] - '0';
+
     return true;
 }
 
@@ -442,6 +515,7 @@ int32_t recordedObjectDetail(const Mission& mission)
 {
     MissionRecordCursor cursor = mission.records();
     MissionRecord record;
+
     while (cursor.next(record))
     {
         if (record.type == kObjectDetailRecord && record.body.size() == 1 && record.body[0] <= 3)
@@ -449,6 +523,7 @@ int32_t recordedObjectDetail(const Mission& mission)
             return record.body[0];
         }
     }
+
     return kGameObjectDetail;
 }
 

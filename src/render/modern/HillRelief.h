@@ -49,10 +49,12 @@ public:
     {
         return placeCount_;
     }
+
     size_t neighbourCount() const
     {
         return neighbourCount_;
     }
+
     bool full() const // something had no room: its borders stay as they are
     {
         return full_;
@@ -65,11 +67,13 @@ private:
         float nx, ny, nz;
         float shade;
     };
+
     struct Triangle
     {
         std::array<Corner, 3> corners;
         float centreX, centreZ; // its mesh's
     };
+
     struct Place
     {
         Corner own;
@@ -78,6 +82,7 @@ private:
         float weight;
         int32_t next; // in its square of the grid; -1: the last
     };
+
     static constexpr int32_t kSide = 128; // the grid's squares, 512 m each
     static constexpr uint32_t kNoPlace = 0xFFFFFFFFu;
 

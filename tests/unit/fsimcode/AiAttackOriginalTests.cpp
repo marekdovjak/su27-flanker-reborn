@@ -43,14 +43,17 @@ const Weapons& weapons()
     {
         Weapons out;
         const auto& types = original().game.weapons.types;
+
         for (size_t i = 0; i < types.size(); ++i)
         {
             if (!types[i].present)
             {
                 continue;
             }
+
             const uint32_t kind = types[i].kind;
             const auto slot = static_cast<int32_t>(i);
+
             if ((kind & 0xFF00u) == 0x300)
             {
                 out.rockets.push_back(slot);
@@ -62,18 +65,22 @@ const Weapons& weapons()
             else if ((kind & 0xFF00u) == 0x400)
             {
                 out.guided.push_back(slot);
+
                 if ((kind & 0x80u) != 0)
                 {
                     out.atRadars.push_back(slot);
                 }
             }
+
             if (kind == 0x222 || kind == 0x224 || kind == 0x489)
             {
                 out.special.push_back(slot);
             }
         }
+
         return out;
     }();
+
     return w;
 }
 
@@ -87,22 +94,27 @@ int32_t groundWeapon(Random& r)
 {
     const Weapons& w = weapons();
     const int32_t pick = r.range(0, 99);
+
     if (pick < 30)
     {
         return oneOf(r, w.drops);
     }
+
     if (pick < 50)
     {
         return oneOf(r, w.rockets);
     }
+
     if (pick < 75)
     {
         return oneOf(r, w.guided);
     }
+
     if (pick < 85)
     {
         return oneOf(r, w.atRadars);
     }
+
     return oneOf(r, w.special);
 }
 
@@ -111,18 +123,23 @@ void loadWeapon(Random& r, Sky& sky, AiAircraft& a, int32_t slot)
 {
     const int32_t count = sky.w.game.tables.aircraftTypes[a.typeIndex].stationCount;
     const int32_t last = std::min(count, static_cast<int32_t>(Stations::kCount)) - 1;
+
     if (slot < 0 || last < 1)
     {
         a.stations.selectedWeapon = -1;
         return;
     }
+
     const int32_t n = r.range(1, last);
     Station& s = a.stations.station[static_cast<size_t>(n)];
+
     s = {slot, static_cast<int16_t>(r.chance(10) ? 0 : r.range(1, 6))};
+
     if (n < last && r.chance(50))
     {
         a.stations.station[static_cast<size_t>(n + 1)] = {slot, static_cast<int16_t>(r.range(0, 6))};
     }
+
     a.stations.selectedWeapon = r.chance(95) ? slot : -1;
     a.stations.selectedStation = static_cast<int16_t>(n);
 }
@@ -132,9 +149,12 @@ void aimedAt(Random& r, AiAircraft& a, const SimObject& at, int32_t range)
 {
     const int32_t d = range * 0x100;
     const Vector3i offset{r.range(-d, d), r.range(d / 10, d / 3), r.range(-d, d)};
+
     a.pose.position = {at.pose.position.x + offset.x, at.pose.position.y + offset.y, at.pose.position.z + offset.z};
     a.poseFine.position = positionToFine(a.pose.position);
+
     Vector3s toward{};
+
     scaleTo14(core::fixed::sub(at.pose.position, a.pose.position), toward);
     normalize(toward);
     a.pose.axes.axis[0] = toward;
@@ -160,9 +180,11 @@ void armed(Random& r, Sky& sky, AiAircraft& a, bool rockets = false)
     {
         loadWeapon(r, sky, a, rockets ? rocketsWeapon(r) : groundWeapon(r));
     }
+
     if (a.stations.selectedWeapon < 0)
     {
         const int32_t slot = rockets ? oneOf(r, weapons().rockets) : oneOf(r, weapons().drops);
+
         a.stations.station[1] = {slot, 3};
         a.stations.selectedWeapon = slot;
         a.stations.selectedStation = 1;
@@ -174,24 +196,34 @@ void armed(Random& r, Sky& sky, AiAircraft& a, bool rockets = false)
 void groundScene(Random& r, Sky& sky)
 {
     AiAircraft& a = *sky.ai[0];
+
     sky.w.weaponStore = sky.o.store.get();
+
     const Vector3i centre{r.range(0x100000, 0x500000), 0, r.range(0x100000, 0x500000)};
+
     for (Waypoint& point : sky.route)
     {
         point.position = {centre.x + r.range(-40000, 40000), r.chance(80) ? r.range(0x800, 0x20000) : 400000,
                           centre.z + r.range(-40000, 40000)};
     }
+
     const int32_t reach = r.chance(40) ? 4000 : (r.chance(70) ? 60000 : 400000);
+
     a.pose.position = {centre.x + r.range(-reach, reach), r.range(0x200, 0x20000), centre.z + r.range(-reach, reach)};
     a.poseFine.position = positionToFine(a.pose.position);
+
     const Waypoint& point = sky.route[static_cast<size_t>(a.waypoint)];
+
     sky.addGround(r, static_cast<size_t>(r.range(0, static_cast<int32_t>(kGroundMost))), point.position,
                   r.chance(60) ? 20000 : 330000);
+
     if (!sky.grounds.empty() && r.chance(60))
     {
         const GroundObject& g =
             *sky.grounds[static_cast<size_t>(r.range(0, static_cast<int32_t>(sky.grounds.size()) - 1))];
+
         a.aimPoint = g.pose.position;
+
         if (r.chance(50))
         {
             a.aimPoint.x += r.range(-300, 300);
@@ -202,11 +234,13 @@ void groundScene(Random& r, Sky& sky)
     {
         a.aimPoint = {point.position.x + r.range(-20000, 20000), 0, point.position.z + r.range(-20000, 20000)};
     }
+
     a.aimPoint.y = r.chance(50) ? 0 : r.range(0, 0x20000);
     a.startHeight = r.range(0x500, 0x20000);
     a.targetDistance = r.range(0, 200000);
     a.targetFlags = r.chance(70) ? 0u : (r.chance(50) ? 0x100u : 0x200u);
     loadWeapon(r, sky, a, groundWeapon(r));
+
     if (!sky.grounds.empty() && r.chance(60))
     {
         a.target.set(sky.grounds[static_cast<size_t>(r.range(0, static_cast<int32_t>(sky.grounds.size()) - 1))]);
@@ -243,7 +277,9 @@ void afterGround()
 void flying(Random& r, AiAircraft& a)
 {
     a.speed = r.range(0x40, 900);
+
     const Vector3s& nose = a.pose.axes.axis[0];
+
     a.velocity = {static_cast<int16_t>((nose.x * a.speed) >> 14), static_cast<int16_t>((nose.y * a.speed) >> 14),
                   static_cast<int16_t>((nose.z * a.speed) >> 14)};
 }
@@ -253,6 +289,7 @@ TEST_CASE("original: a ground target's claim, its end and its event")
 {
     GroundObject* g = nullptr;
     SimObject* attacker = nullptr;
+
     compareSkies(
         "GroundObject::claim", kClaim,
         [&](Random& r, Sky& sky)
@@ -275,6 +312,7 @@ TEST_CASE("original: a ground target's claim, its end and its event")
         nothingAfter, false, kGroundCalls);
 
     int16_t hold = 0;
+
     compareSkies(
         "GroundObject::releaseClaim", kReleaseClaim,
         [&](Random& r, Sky& sky)
@@ -305,6 +343,7 @@ TEST_CASE("original: a ground target's claim, its end and its event")
     TargetClaim* event = nullptr;
     std::array<uint32_t, 8> theirEvent{};
     std::array<uint32_t, 3> ended{};
+
     compareSkies(
         "TargetClaim::run", kClaimRun,
         [&](Random& r, Sky& sky)
@@ -349,6 +388,7 @@ TEST_CASE("original: a ground target's claim, its end and its event")
             c.same(sky.theirsOf(event->target.get()), theirEvent[4], "the event's target", call);
         },
         true, kGroundCalls);
+
     if (available())
     {
         MESSAGE("the claims' events: ended " << ended[0] << ", open " << ended[1] << ", to their end " << ended[2]);
@@ -363,6 +403,7 @@ TEST_CASE("original: the weapon chosen at an attack's waypoint")
     static constexpr std::array<int32_t, 8> kKinds{3, 4, 5, 6, 3, 4, 5, 6};
     int32_t kind = 0;
     std::array<uint32_t, 2> chosen{};
+
     compareSkies(
         "setWaypoint", kSetWaypoint,
         [&](Random& r, Sky& sky)
@@ -393,6 +434,7 @@ TEST_CASE("original: the weapon chosen at an attack's waypoint")
             return 0u;
         },
         nothingAfter, false, kGroundCalls);
+
     if (available())
     {
         MESSAGE("a weapon chosen " << chosen[1] << ", none " << chosen[0]);
@@ -404,6 +446,7 @@ TEST_CASE("original: an AI aircraft's attack run")
 {
     size_t climbsDone = 0;
     size_t scattered = 0;
+
     compareSkies(
         "modeAttack", kModeAttack,
         [&](Random& r, Sky& sky)
@@ -479,6 +522,7 @@ TEST_CASE("original: an AI aircraft's attack run")
             return result;
         },
         nothingAfter, true, 4 * kGroundCalls);
+
     afterGround();
     MESSAGE("attack run: " << climbsDone << " at the climb's end, " << scattered << " drop bodies' aims scattered");
     CHECK(scattered > 1000);
@@ -529,6 +573,7 @@ TEST_CASE("original: an AI aircraft's rockets")
         },
         [](Sky&, Arguments&) {}, [](Sky& sky) { return static_cast<uint32_t>(sky.ai[0]->modeRockets(sky.w)); },
         nothingAfter, true, 4 * kGroundCalls);
+
     afterGround();
 }
 
@@ -537,18 +582,22 @@ TEST_CASE("original: an AI aircraft's weapons at the ground")
     const auto prepare = [](Random& r, Sky& sky)
     {
         AiAircraft& a = *sky.ai[0];
+
         groundScene(r, sky);
         gunAtFirstStation(r, a);
+
         if (a.target.get() == nullptr)
         {
             groundsAround(r, sky);
             a.target.set(sky.grounds.back());
         }
+
         if (a.stations.selectedWeapon < 0)
         {
             loadWeapon(r, sky, a, groundWeapon(r));
             a.stations.selectedWeapon = a.stations.station[static_cast<size_t>(a.stations.selectedStation)].weapon;
         }
+
         a.mode = r.chance(50) ? kAiRockets : r.range(kAiAttack, kAiAntiRadar);
         a.targetRange = r.chance(70) ? r.range(0, 0x1000) : r.range(0, 0x8000);
         a.targetCos = r.chance(70) ? r.range(0x3800, 0x4000) : r.range(-0x4000, 0x4000);
@@ -559,6 +608,7 @@ TEST_CASE("original: an AI aircraft's weapons at the ground")
         a.reactionTime = r.range(0x10, 0x80);
         flying(r, a);
     };
+
     compareSkies(
         "launchAtGround", kLaunchAtGround,
         [&](Random& r, Sky& sky)
@@ -576,6 +626,7 @@ TEST_CASE("original: an AI aircraft's weapons at the ground")
             return 0u;
         },
         nothingAfter, false, 2 * kGroundCalls);
+
     compareSkies(
         "fireRockets", kFireRockets,
         [&](Random& r, Sky& sky)
@@ -602,12 +653,14 @@ TEST_CASE("original: an AI aircraft's weapons at the ground")
             return 0u;
         },
         nothingAfter, false, 2 * kGroundCalls);
+
     afterGround();
 }
 
 TEST_CASE("original: an attack on an object on the ground, and a target dropped")
 {
     GroundObject* g = nullptr;
+
     compareSkies(
         "attackGround", kAttackGround,
         [&](Random& r, Sky& sky)
@@ -639,6 +692,7 @@ TEST_CASE("original: an attack on an object on the ground, and a target dropped"
         nothingAfter, false, kGroundCalls);
 
     int16_t hold = 0;
+
     compareSkies(
         "dropTarget", kDropTarget,
         [&](Random& r, Sky& sky)
@@ -664,12 +718,14 @@ TEST_CASE("original: an attack on an object on the ground, and a target dropped"
             return 0u;
         },
         nothingAfter, false, kGroundCalls);
+
     afterGround();
 }
 
 TEST_CASE("original: the AI aircraft's pursuit at an object on the ground")
 {
     GroundObject* g = nullptr;
+
     compareSkies(
         "engage", kEngage,
         [&](Random& r, Sky& sky)
@@ -705,6 +761,7 @@ TEST_CASE("original: the AI aircraft's pursuit at an object on the ground")
             return 0u;
         },
         nothingAfter, false, 2 * kGroundCalls);
+
     afterGround();
 }
 
@@ -713,6 +770,7 @@ TEST_CASE("original: the messages an AI aircraft answers about the ground")
     static constexpr std::array<int16_t, 9> kKinds{0x4, 0x4, 0x5, 0x13, 0x1, 0x6, 0x8, 0x11, 0x12};
     Message message;
     std::array<uint16_t, 6> theirMessage{};
+
     compareSkies(
         "receive", kReceive,
         [&](Random& r, Sky& sky)
@@ -776,6 +834,7 @@ TEST_CASE("original: the messages an AI aircraft answers about the ground")
             return 0u;
         },
         nothingAfter, false, 4 * kGroundCalls);
+
     afterGround();
 }
 
@@ -805,5 +864,6 @@ TEST_CASE("original: the AI aircraft evades a missile in an attack")
             return 0u;
         },
         nothingAfter, false, 2 * kGroundCalls);
+
     afterGround();
 }

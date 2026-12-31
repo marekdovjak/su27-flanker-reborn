@@ -27,6 +27,7 @@ public:
     {
         rates = simRates;
     }
+
     // The levels and fast time's first advance from FSIM.LBB (data::SimTables).
     void setTables(const std::array<data::FrameLevel, data::kFrameLevels>& levels, uint32_t fastTimeStepMs);
 

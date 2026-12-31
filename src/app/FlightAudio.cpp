@@ -65,9 +65,11 @@ void FlightAudio::start(const Options& options, const data::ProgramSettings& set
         platform::log("The sound: off");
         return;
     }
+
     const std::string driver = !options.audioDriver.empty() ? options.audioDriver
                                : options.hiddenWindow       ? kSilentDriver
                                                             : "";
+
     if (!options.video.empty())
     {
         recording_ = std::make_unique<audio::SoundRecording>();
@@ -77,24 +79,32 @@ void FlightAudio::start(const Options& options, const data::ProgramSettings& set
         platform::log((std::string("The sound cannot be had: ") + platform::lastError()).c_str());
         return;
     }
+
     started_ = recording_ == nullptr;
+
     const std::optional<data::SoundTables> tables = data::readSoundTables(files.file(kFsimName));
+
     if (!tables)
     {
         platform::log("The sound: FSIM.LBB holds not the engine's tables; the flight is silent");
         return;
     }
+
     tables_ = *tables;
+
     // The sounds as the original finds a data file: FS.LBB, else the game folder.
     std::string missing;
     size_t had = 0;
+
     for (size_t number = 0; number < data::kSoundCount; ++number)
     {
         const std::string_view name = data::soundFileName(number);
         std::vector<uint8_t> bytes;
+
         if (const std::optional<data::LibraryEntry> entry = world.game.fsLibrary.find(name))
         {
             bytes.resize(entry->size);
+
             if (world.game.fsLibrary.read(*entry, bytes) != data::LibraryRead::Ok)
             {
                 bytes.clear();
@@ -103,9 +113,12 @@ void FlightAudio::start(const Options& options, const data::ProgramSettings& set
         else
         {
             const std::span<const uint8_t> file = files.file(name);
+
             bytes.assign(file.begin(), file.end());
         }
+
         const data::SoundError error = bank_.load(number, bytes);
+
         if (error == data::SoundError::None)
         {
             ++had;
@@ -116,30 +129,40 @@ void FlightAudio::start(const Options& options, const data::ProgramSettings& set
                        (bytes.empty() ? "" : " (" + std::string(data::soundErrorText(error)) + ")");
         }
     }
+
     audio::SoundSettings sound;
+
     sound.style =
         settings.sound == data::SoundSetting::Original ? audio::SoundStyle::Original : audio::SoundStyle::Modern;
     sound.modern.latencyMs = settings.soundLatency;
+
     if (recording_ != nullptr)
     {
         // Enough ahead for the display clock's refresh.
         const uint32_t least = 1000 / options.displayClock + 2;
+
         sound.modern.latencyMs = sound.modern.latencyMs < least ? least : sound.modern.latencyMs;
     }
+
     sound.modern.interpolation =
         settings.soundInterpolation == data::SoundInterpolation::Nearest  ? audio::Interpolation::Nearest
         : settings.soundInterpolation == data::SoundInterpolation::Linear ? audio::Interpolation::Linear
                                                                           : audio::Interpolation::Cubic;
+
     audio::SoundOutput& output = recording_ != nullptr ? static_cast<audio::SoundOutput&>(*recording_)
                                                        : static_cast<audio::SoundOutput&>(output_);
+
     if (!sound_.start(sound, bank_, tables_, output, world))
     {
         platform::log(
             (std::string("The sound's output cannot be opened: ") + platform::lastError() + "; the flight is silent")
                 .c_str());
+
         return;
     }
+
     const float gain = static_cast<float>(settings.soundVolume) / 100.0f;
+
     if (recording_ != nullptr)
     {
         recording_->setGain(gain);
@@ -148,8 +171,11 @@ void FlightAudio::start(const Options& options, const data::ProgramSettings& set
     {
         output_.stream.setGain(gain);
     }
+
     playing_ = true;
+
     const bool original = sound.style == audio::SoundStyle::Original;
+
     platform::log(
         ("The sound: " + std::string(data::soundSettingName(settings.sound)) + " (" +
          (original ? std::string("11025 Hz, 8 bits, the original's mixer")
@@ -173,6 +199,7 @@ void FlightAudio::change(const Options& options, const data::ProgramSettings& be
     {
         stop();
         start(options, settings, files, world);
+
         if (paused)
         {
             pause();
@@ -223,6 +250,7 @@ void FlightAudio::takeRecorded(std::span<int16_t> out)
         recording_->take(out);
         return;
     }
+
     for (int16_t& sample : out)
     {
         sample = 0;
@@ -240,8 +268,10 @@ void FlightAudio::stop()
     {
         platform::log(("The sound's gaps: " + std::to_string(output_.stream.gaps())).c_str());
     }
+
     playing_ = false;
     output_.stream.close();
+
     if (started_)
     {
         platform::stopAudio();

@@ -14,25 +14,31 @@ template <typename Record>
 std::optional<Record> recordAt(const PeImage& image, uint32_t address)
 {
     const std::optional<std::span<const uint8_t>> bytes = image.bytesAt(address, static_cast<uint32_t>(sizeof(Record)));
+
     if (!bytes)
     {
         return std::nullopt;
     }
+
     std::array<uint8_t, sizeof(Record)> plain{};
+
     for (size_t i = 0; i < plain.size(); ++i)
     {
         plain[i] = (*bytes)[i];
     }
+
     return std::bit_cast<Record>(plain);
 }
 
 std::string_view textOf(const std::array<char, 12>& text)
 {
     size_t length = 0;
+
     while (length < text.size() && text[length] != 0)
     {
         ++length;
     }
+
     return {text.data(), length};
 }
 
@@ -44,12 +50,14 @@ std::optional<uint16_t> motorOffset(uint32_t address)
     {
         return std::nullopt;
     }
+
     return static_cast<uint16_t>(address - kMotorTablesAddress);
 }
 
 WeaponType weaponType(const WeaponRecord& record)
 {
     WeaponType type;
+
     type.present = true;
     type.kind = record.kind;
     type.label = record.label;
@@ -66,12 +74,14 @@ WeaponType weaponType(const WeaponRecord& record)
     type.turnLimit = record.turnLimit;
     type.guidance = record.guidance;
     type.collisionFlags = record.collisionFlags;
+
     return type;
 }
 
 PlayerRadar playerRadar(const PlayerRadarRecord& record)
 {
     PlayerRadar radar;
+
     radar.kind = record.kind;
     radar.searchRange = record.searchRange;
     radar.trackRange = record.trackRange;
@@ -89,6 +99,7 @@ PlayerRadar playerRadar(const PlayerRadarRecord& record)
     radar.groundHalfWidth = record.groundHalfWidth;
     radar.groundHalfHeight = record.groundHalfHeight;
     radar.contactLimit = record.contactLimit;
+
     return radar;
 }
 
@@ -99,30 +110,40 @@ bool readWeaponTypes(const PeImage& image, WeaponTables& tables)
     {
         const std::optional<uint32_t> address =
             recordAt<uint32_t>(image, kWeaponTypesAddress + static_cast<uint32_t>(i * 4));
+
         if (!address)
         {
             return false;
         }
+
         if (*address == 0)
         {
             continue;
         }
+
         const std::optional<WeaponRecord> record = recordAt<WeaponRecord>(image, *address);
+
         if (!record)
         {
             return false;
         }
+
         WeaponType& type = tables.types[i];
+
         type = weaponType(*record);
+
         if (type.category() == WeaponCategory::Missile)
         {
             const std::optional<uint16_t> motor = motorOffset(record->motor);
+
             if (!motor)
             {
                 return false;
             }
+
             type.motor = *motor;
         }
+
         for (size_t later = 0; later < kLaterMotorTypeAddresses.size(); ++later)
         {
             if (*address == kLaterMotorTypeAddresses[later] && tables.laterMotorTypes[later] == kNoWeaponSlot)
@@ -131,6 +152,7 @@ bool readWeaponTypes(const PeImage& image, WeaponTables& tables)
             }
         }
     }
+
     return true;
 }
 
@@ -141,29 +163,37 @@ bool readStationLayouts(const PeImage& image, WeaponTables& tables)
     {
         const std::optional<AircraftTypeRecord> type = recordAt<AircraftTypeRecord>(
             image, kAircraftTypesAddress + static_cast<uint32_t>(i * sizeof(AircraftTypeRecord)));
+
         if (!type)
         {
             return false;
         }
+
         if (type->stationLayout == 0)
         {
             continue;
         }
+
         // The count, then each station's x, y, z.
         const std::optional<std::array<int16_t, 1 + 3 * kStations>> layout =
             recordAt<std::array<int16_t, 1 + 3 * kStations>>(image, type->stationLayout);
+
         if (!layout)
         {
             return false;
         }
+
         StationLayout& stations = tables.stationLayouts[i];
+
         stations.present = true;
         stations.count = (*layout)[0];
+
         for (size_t s = 0; s < kStations; ++s)
         {
             stations.places[s] = {(*layout)[1 + 3 * s], (*layout)[2 + 3 * s], (*layout)[3 + 3 * s]};
         }
     }
+
     return true;
 }
 } // namespace
@@ -184,20 +214,24 @@ MotorStep MotorTables::at(int32_t offset) const
     {
         return {};
     }
+
     const size_t entry = static_cast<size_t>(offset);
     const uint32_t age = static_cast<uint32_t>(bytes[entry]) | static_cast<uint32_t>(bytes[entry + 1]) << 8 |
                          static_cast<uint32_t>(bytes[entry + 2]) << 16 | static_cast<uint32_t>(bytes[entry + 3]) << 24;
     const uint16_t acceleration = static_cast<uint16_t>(bytes[entry + 4] | bytes[entry + 5] << 8);
+
     return {static_cast<int32_t>(age), static_cast<int16_t>(acceleration)};
 }
 
 std::optional<WeaponTables> readWeaponTables(std::span<const uint8_t> fsim)
 {
     const std::optional<PeImage> image = PeImage::parse(fsim);
+
     if (!image)
     {
         return std::nullopt;
     }
+
     WeaponTables tables;
     const std::optional<std::span<const uint8_t>> motors = image->bytesAt(kMotorTablesAddress, kMotorTablesSize);
     const std::optional<uint16_t> laterMotor = motorOffset(kLaterMotorAddress);
@@ -205,18 +239,22 @@ std::optional<WeaponTables> readWeaponTables(std::span<const uint8_t> fsim)
     const std::optional<PlayerRadarRecord> radar = recordAt<PlayerRadarRecord>(*image, kPlayerRadarAddress);
     const std::optional<std::array<int16_t, kApproachTables * kApproachBands>> approach =
         recordAt<std::array<int16_t, kApproachTables * kApproachBands>>(*image, kApproachSpeedsAddress);
+
     if (!motors || !laterMotor || !crash || !radar || !approach || !readWeaponTypes(*image, tables) ||
         !readStationLayouts(*image, tables))
     {
         return std::nullopt;
     }
+
     for (size_t i = 0; i < kMotorTablesSize; ++i)
     {
         tables.motors.bytes[i] = (*motors)[i];
     }
+
     tables.laterMotor = *laterMotor;
     tables.crashWarhead = {(*crash)[0], (*crash)[1], (*crash)[2]};
     tables.radar = playerRadar(*radar);
+
     for (size_t t = 0; t < kApproachTables; ++t)
     {
         for (size_t band = 0; band < kApproachBands; ++band)
@@ -224,6 +262,7 @@ std::optional<WeaponTables> readWeaponTables(std::span<const uint8_t> fsim)
             tables.approachSpeeds[t][band] = (*approach)[t * kApproachBands + band];
         }
     }
+
     return tables;
 }
 

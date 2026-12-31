@@ -27,6 +27,7 @@ struct Opened
     explicit Opened(const SampleFlight& flight)
     {
         TraceBufferSink sink(bytes);
+
         ok =
             writeSampleFlight(sink, flight) == TraceWriteError::None && reader.open(sink.written()) == TraceError::None;
     }
@@ -43,13 +44,17 @@ public:
         {
             list_[count_] = difference;
         }
+
         ++count_;
+
         return count_ < limit_;
     }
+
     uint32_t count() const
     {
         return count_;
     }
+
     const TraceDifference& operator[](size_t index) const
     {
         return list_[index];
@@ -74,19 +79,24 @@ public:
         rest_ = rest_.subspan(sizeof(TraceFileHeadRecord));
         waiting_ = read(first_);
     }
+
     bool next(TraceStep& step) override
     {
         if (waiting_)
         {
             waiting_ = false;
             step = first_;
+
             return true;
         }
+
         return read(step);
     }
+
     void toEnd() override
     {
         TraceStep step;
+
         while (next(step))
         {
         }
@@ -98,31 +108,41 @@ private:
         while (error == TraceError::None && !rest_.empty())
         {
             TraceBlockHeadRecord head{};
+
             for (size_t i = 0; i < 4; ++i)
             {
                 head.tag[i] = static_cast<char>(rest_[i]);
             }
+
             head.size = rest_[4] | static_cast<uint32_t>(rest_[5]) << 8;
+
             std::span<const uint8_t> block = rest_.subspan(sizeof(TraceBlockHeadRecord), head.size);
+
             rest_ = rest_.subspan(sizeof(TraceBlockHeadRecord) + head.size);
+
             if (std::string_view(head.tag.data(), 4) == "STEP")
             {
                 for (size_t i = 0; i < block.size(); ++i)
                 {
                     step_[i] = block[i];
                 }
+
                 block = std::span<const uint8_t>(step_).first(block.size());
             }
+
             error = reader.add(head, block);
+
             if (error == TraceError::None && reader.step(head, block, step))
             {
                 return true;
             }
         }
+
         if (error == TraceError::None && !reader.isOpen())
         {
             error = reader.finish();
         }
+
         return false;
     }
 
@@ -136,7 +156,9 @@ TraceNoise noiseOf(std::string_view text)
 {
     TraceNoise noise;
     const TraceNoiseError error = noise.parse(text);
+
     CHECK(error == TraceNoiseError::None);
+
     return noise;
 }
 
@@ -145,13 +167,18 @@ TraceNoise noiseOf(std::string_view text)
 TEST_CASE("trace compare: two traces of the same flight")
 {
     SampleFlight other{};
+
     other.writer = "the recorder 2.0"; // who wrote it is not compared
+
     const Opened a{SampleFlight()};
     const Opened b{other};
+
     REQUIRE(a.ok);
     REQUIRE(b.ok);
+
     Differences differences;
     const TraceComparison result = compareTraces(a.reader, b.reader, TraceNoise(), differences);
+
     CHECK(differences.count() == 0);
     CHECK(result.differences == 0);
     CHECK(result.records == 10);
@@ -162,42 +189,56 @@ TEST_CASE("trace compare: two traces of the same flight")
 TEST_CASE("trace compare: a trace in blocks as they come, the same as the trace whole")
 {
     SampleFlight changed{};
+
     changed.changeStep = 6;
     changed.changeObject = 1;
     changed.changeBy = 1;
+
     SampleFlight shorter{};
+
     shorter.steps = 7;
     shorter.end = TraceEnd::CutShort;
     shorter.reason = "the game ended the flight";
+
     SampleFlight newer{};
+
     newer.newer = true;
+
     for (const SampleFlight& other : {SampleFlight(), changed, shorter, newer})
     {
         std::array<uint8_t, 8192> bytesA{};
         std::array<uint8_t, 8192> bytesB{};
         TraceBufferSink sinkA(bytesA);
         TraceBufferSink sinkB(bytesB);
+
         REQUIRE(writeSampleFlight(sinkA, SampleFlight()) == TraceWriteError::None);
         REQUIRE(writeSampleFlight(sinkB, other) == TraceWriteError::None);
+
         TraceReader a;
         TraceReader b;
+
         REQUIRE(a.open(sinkA.written()) == TraceError::None);
         REQUIRE(b.open(sinkB.written()) == TraceError::None);
+
         Differences whole;
         const TraceComparison held = compareTraces(a, b, TraceNoise(), whole);
 
         InBlocks blocksA(sinkA.written());
         InBlocks blocksB(sinkB.written());
+
         CHECK(blocksA.reader.stepCount() == 1); // the heads and the first step are enough to begin
+
         Differences coming;
         const TraceComparison streamed =
             compareTraces(blocksA.reader, blocksA, blocksB.reader, blocksB, TraceNoise(), coming);
+
         CHECK(blocksA.error == TraceError::None);
         CHECK(blocksB.error == TraceError::None);
         CHECK(streamed.records == held.records);
         CHECK(streamed.values == held.values);
         CHECK(streamed.differences == held.differences);
         REQUIRE(coming.count() == whole.count());
+
         for (uint32_t i = 0; i < whole.count(); ++i)
         {
             CHECK(coming[i].kind == whole[i].kind);
@@ -206,13 +247,16 @@ TEST_CASE("trace compare: a trace in blocks as they come, the same as the trace 
             CHECK(coming[i].countB == whole[i].countB);
             CHECK(coming[i].textB == whole[i].textB);
         }
+
         blocksB.toEnd();
         CHECK(blocksB.reader.isOpen());
         CHECK(blocksB.reader.stepCount() == b.stepCount());
         CHECK(blocksB.reader.end() == b.end());
         CHECK(blocksB.reader.endReason() == b.endReason());
+
         TraceCursor none = blocksB.reader.steps(); // its bytes are gone: no cursor over them
         TraceStep step;
+
         CHECK_FALSE(none.next(step));
     }
 }
@@ -220,18 +264,25 @@ TEST_CASE("trace compare: a trace in blocks as they come, the same as the trace 
 TEST_CASE("trace compare: a field changed")
 {
     SampleFlight changed{};
+
     changed.changeStep = 6;
     changed.changeObject = 1;
     changed.changeBy = 1;
+
     const Opened a{SampleFlight()};
     const Opened b{changed};
+
     REQUIRE(a.ok);
     REQUIRE(b.ok);
+
     Differences differences(1);
     const TraceComparison result = compareTraces(a.reader, b.reader, TraceNoise(), differences);
+
     REQUIRE(differences.count() == 1);
     CHECK(result.differences == 1);
+
     const TraceDifference& first = differences[0];
+
     CHECK(first.kind == TraceDifferenceKind::ObjectField);
     CHECK(first.record == 6);
     CHECK(first.step == 6);
@@ -245,6 +296,7 @@ TEST_CASE("trace compare: a field changed")
 
     // Without a limit: that one value only.
     Differences all;
+
     compareTraces(a.reader, b.reader, TraceNoise(), all);
     CHECK(all.count() == 1);
 }
@@ -252,15 +304,22 @@ TEST_CASE("trace compare: a field changed")
 TEST_CASE("trace compare: objects in another order")
 {
     SampleFlight swapped{};
+
     swapped.swapFrom = 4;
+
     const Opened a{SampleFlight()};
     const Opened b{swapped};
+
     REQUIRE(a.ok);
     REQUIRE(b.ok);
+
     Differences differences(1);
+
     compareTraces(a.reader, b.reader, TraceNoise(), differences);
     REQUIRE(differences.count() == 1);
+
     const TraceDifference& first = differences[0];
+
     CHECK(first.kind == TraceDifferenceKind::ObjectField);
     CHECK(first.step == 4);
     CHECK(first.objectA == 1);
@@ -273,12 +332,15 @@ TEST_CASE("trace compare: objects in another order")
     Differences none;
     TraceComparison result =
         compareTraces(a.reader, b.reader, noiseOf("where id=11 steps 4-\nwhere id=12 steps 4-\n"), none);
+
     CHECK(none.count() == 0);
     CHECK(result.objectsTakenOut == 6 * 2 * 2);
     result = compareTraces(a.reader, b.reader, noiseOf("where id=11 steps 4-"), none);
     CHECK(none.count() == 0);
     CHECK(result.objectsTakenOut == 6 * 2);
+
     Differences some(1);
+
     compareTraces(a.reader, b.reader, noiseOf("where id=10"), some);
     REQUIRE(some.count() == 1);
     CHECK(some[0].kind == TraceDifferenceKind::ObjectField);
@@ -293,13 +355,18 @@ TEST_CASE("trace compare: objects in another order")
 TEST_CASE("trace compare: one trace shorter, one cut short")
 {
     SampleFlight shorter{};
+
     shorter.steps = 7;
+
     const Opened a{SampleFlight()};
     const Opened b{shorter};
+
     REQUIRE(a.ok);
     REQUIRE(b.ok);
+
     Differences differences;
     const TraceComparison result = compareTraces(a.reader, b.reader, TraceNoise(), differences);
+
     REQUIRE(differences.count() == 1);
     CHECK(differences[0].kind == TraceDifferenceKind::Length);
     CHECK(differences[0].record == 7);
@@ -310,15 +377,22 @@ TEST_CASE("trace compare: one trace shorter, one cut short")
 
     // Cut short at the same length: the end differs, with its reason.
     SampleFlight full{};
+
     full.steps = 7;
+
     SampleFlight cut = full;
+
     cut.end = TraceEnd::CutShort;
     cut.reason = "the game ended the flight";
+
     const Opened c{full};
     const Opened d{cut};
+
     REQUIRE(c.ok);
     REQUIRE(d.ok);
+
     Differences end;
+
     compareTraces(c.reader, d.reader, TraceNoise(), end);
     REQUIRE(end.count() == 1);
     CHECK(end[0].kind == TraceDifferenceKind::End);
@@ -328,6 +402,7 @@ TEST_CASE("trace compare: one trace shorter, one cut short")
 
     // The other way round: the longer is B.
     Differences longer;
+
     compareTraces(b.reader, a.reader, TraceNoise(), longer);
     REQUIRE(longer.count() == 1);
     CHECK(longer[0].kind == TraceDifferenceKind::Length);
@@ -338,12 +413,17 @@ TEST_CASE("trace compare: one trace shorter, one cut short")
 TEST_CASE("trace compare: one more object, another head")
 {
     SampleFlight extra{};
+
     extra.extraFrom = 8;
+
     const Opened a{SampleFlight()};
     const Opened b{extra};
+
     REQUIRE(a.ok);
     REQUIRE(b.ok);
+
     Differences differences;
+
     compareTraces(a.reader, b.reader, TraceNoise(), differences);
     REQUIRE(differences.count() == 2);
     CHECK(differences[0].kind == TraceDifferenceKind::ObjectCount);
@@ -355,17 +435,24 @@ TEST_CASE("trace compare: one more object, another head")
     CHECK(differences[0].objectB == 3);
     CHECK(differences[0].idB.asInt() == 99);
     CHECK(differences[1].step == 9);
+
     Differences none;
+
     compareTraces(a.reader, b.reader, noiseOf("where id=99"), none);
     CHECK(none.count() == 0);
 
     SampleFlight mode{};
+
     mode.mode = "FM11";
     mode.otherControls = true;
     mode.otherDamageType = true;
+
     const Opened c{mode};
+
     REQUIRE(c.ok);
+
     Differences head;
+
     compareTraces(a.reader, c.reader, TraceNoise(), head);
     REQUIRE(head.count() == 3);
     CHECK(head[0].kind == TraceDifferenceKind::Property);
@@ -380,8 +467,10 @@ TEST_CASE("trace compare: one more object, another head")
     CHECK(head[2].name == "damage");
     CHECK(head[2].valueA.type == static_cast<uint8_t>(TraceType::I8));
     CHECK(head[2].valueB.type == static_cast<uint8_t>(TraceType::I16));
+
     // Without the heads: the field's type alone.
     Differences fields;
+
     compareTraces(a.reader, c.reader, TraceNoise(), fields, UINT32_MAX, false);
     REQUIRE(fields.count() == 1);
     CHECK(fields[0].kind == TraceDifferenceKind::FieldType);
@@ -391,13 +480,18 @@ TEST_CASE("trace compare: one more object, another head")
 TEST_CASE("trace compare: a newer trace's extra fields are not compared")
 {
     SampleFlight newer{};
+
     newer.newer = true;
+
     const Opened a{SampleFlight()};
     const Opened b{newer};
+
     REQUIRE(a.ok);
     REQUIRE(b.ok);
+
     Differences differences;
     const TraceComparison result = compareTraces(a.reader, b.reader, TraceNoise(), differences);
+
     CHECK(differences.count() == 0);
     CHECK(result.values == 10 * (4 + 3 * 16));
 
@@ -405,9 +499,13 @@ TEST_CASE("trace compare: a newer trace's extra fields are not compared")
     newer.changeStep = 2;
     newer.changeObject = 2;
     newer.changeBy = -5;
+
     const Opened c{newer};
+
     REQUIRE(c.ok);
+
     Differences changed(1);
+
     compareTraces(a.reader, c.reader, TraceNoise(), changed);
     REQUIRE(changed.count() == 1);
     CHECK(changed[0].name == "position.x");
@@ -419,11 +517,14 @@ TEST_CASE("trace compare: a newer trace's extra fields are not compared")
 TEST_CASE("trace compare: noise leaves a difference out")
 {
     SampleFlight changed{};
+
     changed.changeStep = 6;
     changed.changeObject = 1;
     changed.changeBy = 1;
+
     const Opened a{SampleFlight()};
     const Opened b{changed};
+
     REQUIRE(a.ok);
     REQUIRE(b.ok);
 
@@ -433,6 +534,7 @@ TEST_CASE("trace compare: noise leaves a difference out")
         uint32_t differences;
         uint64_t leftOut;
     };
+
     const std::array<Case, 10> cases = {{
         {"field position.x", 0, 30},
         {"field position.x steps 6", 0, 3},
@@ -445,22 +547,27 @@ TEST_CASE("trace compare: noise leaves a difference out")
         {"where side=1", 0, 0},
         {"field random.sim  # a step field\n\n# nothing\n", 1, 10},
     }};
+
     for (const Case& c : cases)
     {
         Differences differences;
         const TraceComparison result = compareTraces(a.reader, b.reader, noiseOf(c.noise), differences);
+
         CHECK(differences.count() == c.differences);
         CHECK(result.leftOut == c.leftOut);
 
         // The same trace twice, its bytes compared at once: the values are counted as one by one.
         Differences none;
         const TraceComparison same = compareTraces(a.reader, a.reader, noiseOf(c.noise), none);
+
         CHECK(none.count() == 0);
         CHECK(same.leftOut == c.leftOut);
         CHECK(same.values == result.values);
     }
+
     Differences differences;
     const TraceComparison result = compareTraces(a.reader, b.reader, noiseOf("steps 5-6"), differences);
+
     CHECK(result.stepsLeftOut == 2);
     CHECK(result.records == 10);
 }
@@ -470,22 +577,30 @@ TEST_CASE("trace compare: a difference within what the noise tolerates")
     for (const int32_t by : {1, -1, 2, -3})
     {
         SampleFlight changed{};
+
         changed.changeStep = 6;
         changed.changeObject = 1;
         changed.changeBy = by;
+
         const Opened a{SampleFlight()};
         const Opened b{changed};
+
         REQUIRE(a.ok);
         REQUIRE(b.ok);
+
         const auto differs = [&](std::string_view noise)
         {
             Differences differences;
             const TraceComparison result = compareTraces(a.reader, b.reader, noiseOf(noise), differences);
+
             CHECK(result.leftOut == 0); // still compared
             CHECK(result.tolerated == (differences.count() == 0 ? 1u : 0u));
+
             return differences.count() != 0;
         };
+
         const bool one = by == 1 || by == -1;
+
         CHECK(differs("field position.x where id=11 steps 6 within 1") == !one);
         CHECK(differs("field position.x within 2\nfield position.x within 1") == (by == -3));
         CHECK_FALSE(differs("field position.x within 3"));
@@ -498,6 +613,7 @@ TEST_CASE("trace compare: a difference within what the noise tolerates")
 TEST_CASE("trace compare: the noise list's text")
 {
     TraceNoise noise;
+
     REQUIRE(noise.parse("# the noise of a flight\n"
                         "field position.x\r\n"
                         "  where id=-1   field damage steps 12-  # a comment\n"
@@ -527,6 +643,7 @@ TEST_CASE("trace compare: the noise list's text")
         TraceNoiseError error;
         uint32_t line;
     };
+
     const std::array<Bad, 20> bad = {{
         {"fields x", TraceNoiseError::UnknownWord, 1},
         {"field x\nobject 5", TraceNoiseError::UnknownWord, 2},
@@ -549,6 +666,7 @@ TEST_CASE("trace compare: the noise list's text")
         {"\n\nsteps 1 steps 2", TraceNoiseError::Twice, 3},
         {"where id=1 where id=2", TraceNoiseError::Twice, 1},
     }};
+
     for (const Bad& b : bad)
     {
         CHECK(noise.parse(b.text) == b.error);
@@ -559,6 +677,7 @@ TEST_CASE("trace compare: the noise list's text")
 
     static std::array<char, (TraceNoise::kMaxEntries + 1) * 8> many{};
     size_t length = 0;
+
     for (size_t i = 0; i <= TraceNoise::kMaxEntries; ++i)
     {
         for (const char c : std::string_view("steps 1\n"))
@@ -566,6 +685,7 @@ TEST_CASE("trace compare: the noise list's text")
             many[length++] = c;
         }
     }
+
     CHECK(noise.parse(std::string_view(many.data(), length - 8)) == TraceNoiseError::None);
     CHECK(noise.count() == TraceNoise::kMaxEntries);
     CHECK(noise.parse(std::string_view(many.data(), length)) == TraceNoiseError::TooMany);
@@ -575,9 +695,12 @@ TEST_CASE("trace compare: the noise list's text")
 TEST_CASE("trace compare: a noise list naming a field neither trace has")
 {
     SampleFlight newer{};
+
     newer.newer = true;
+
     const Opened a{SampleFlight()};
     const Opened b{newer};
+
     REQUIRE(a.ok);
     REQUIRE(b.ok);
     CHECK_FALSE(

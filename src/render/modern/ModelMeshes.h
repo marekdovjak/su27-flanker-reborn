@@ -36,6 +36,7 @@ struct MeshVertex
 
     static constexpr float kNoSecond = -2.0f; // a plain face
 };
+
 static_assert(sizeof(MeshVertex) == 16 * sizeof(float));
 
 // The lists of a mesh's indices (16-bit, into its vertices).
@@ -209,10 +210,12 @@ public:
     // too long.
     void buildAsNeeded(const scene::ObjectModels& models);
     size_t makeWaiting(size_t most, UploadFunction upload, void* context);
+
     size_t waiting() const
     {
         return waitingCount_;
     }
+
     // One model (and those it nests) built; its mesh's number, -1 when the tables are full.
     int32_t add(const data::ModelShape& shape, UploadFunction upload, void* context);
     void clear();
@@ -222,32 +225,40 @@ public:
     {
         const size_t index = kind & 0x1FF;
         const int32_t mesh = index < kindMeshes_.size() ? kindMeshes_[index] : -1;
+
         if (mesh == kNotBuilt)
         {
             kindMeshes_[index] = kWaits;
             waiting_[waitingCount_++] = static_cast<uint16_t>(index);
         }
+
         return mesh < 0 ? -1 : mesh;
     }
+
     const ModelMesh& mesh(int32_t index) const
     {
         return meshes_[static_cast<size_t>(index)];
     }
+
     size_t meshCount() const
     {
         return meshCount_;
     }
+
     const MeshLevel& level(const ModelMesh& mesh, size_t index) const
     {
         return levels_[mesh.firstLevel + index];
     }
+
     // A level of detail of a mesh for a distance (the original's: the last of the leading levels whose distance is
     // above it; none of them: the first, or none when `nested` asks for none then), -1 when none.
     int32_t chooseLevel(const ModelMesh& mesh, float distance, bool nested) const;
+
     const ColourEntry& entry(const ModelMesh& mesh, size_t index) const
     {
         return entries_[mesh.firstEntry + index];
     }
+
     const MeshPart& part(const ModelMesh& mesh, size_t index) const
     {
         return parts_[mesh.firstPart + index];
@@ -304,6 +315,7 @@ private:
     // The scratch of one mesh (its vertices, its lists' indices) and of its faces while it is built: blocks of their
     // own on the heap, made at the first mesh, so no block is larger than a few MB (build.md "Traps": Symbian B).
     bool makeScratch();
+
     struct FaceSpan
     {
         uint32_t firstVertex = 0;
@@ -317,6 +329,7 @@ private:
         float minU = 0.0f, maxU = 0.0f, minV = 0.0f, maxV = 0.0f; // its extent in its plane
         uint8_t axis = 0;
     };
+
     struct Scratch;
     Scratch* scratch_ = nullptr;
     MeshVertex* scratchVertices_ = nullptr; // kScratchVertices of them

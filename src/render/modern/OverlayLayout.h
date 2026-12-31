@@ -35,16 +35,19 @@ struct OverlayMapping
     {
         return left + overlayX * scale;
     }
+
     float y(float overlayY) const
     {
         return overlayY * scale;
     }
+
     // The status line's x: from the target's left edge; the frame's last column and beyond kept at the right edge.
     float statusX(float overlayX) const
     {
         return overlayX >= kOverlayWidth - 1.0f ? static_cast<float>(width) - (kOverlayWidth - overlayX) * scale
                                                 : overlayX * scale;
     }
+
     // A part's x (the status line's across the width, any other's centred).
     float partX(scene::OverlayPart part, float overlayX) const
     {
@@ -75,6 +78,7 @@ struct ScreenPlace
     TargetBox box;
     TargetBox seen;
 };
+
 ScreenPlace screenPlace(const OverlayMapping& mapping, const scene::OverlayItem& marker);
 
 // Whether an overlay polygon is the box of its corners: every side across or down and every corner on the box's
@@ -98,6 +102,7 @@ struct OverlayTrapezoid
     float rightTop = 0.0f;
     float rightBottom = 0.0f;
 };
+
 inline constexpr size_t kMaxOverlayTrapezoids = 32;
 size_t overlayTrapezoids(std::span<const scene::OverlayCorner> corners,
                          std::array<OverlayTrapezoid, kMaxOverlayTrapezoids>& out);
@@ -119,6 +124,7 @@ struct HudShift
     float x = 0.0f;
     float y = 0.0f;
 };
+
 HudShift hudShift(const scene::HudRecord& hud, float noseX, float noseY);
 
 // A body's heading, pitch and bank from its axes (unit vectors in the world), as the simulation takes the player's
@@ -130,6 +136,7 @@ struct HudAngles
     double pitch = 0.0;
     double bank = 0.0;
 };
+
 HudAngles hudAngles(const scene::smooth::Axes3d& axes);
 
 // The HUD's attitude at the picture's moment: the step's (its inputs') moved by the subject's turn from its step's

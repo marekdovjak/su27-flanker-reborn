@@ -15,9 +15,11 @@ namespace reborn::app
 bool parseCommandLine(int argc, char** argv, Options& options, std::string& error)
 {
     bool framePacingGiven = false;
+
     for (int i = 1; i < argc; ++i)
     {
         const std::string_view argument = argv[i];
+
         auto value = [&](std::string_view& out)
         {
             if (i + 1 >= argc)
@@ -25,7 +27,9 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
                 error = std::string(argument) + " needs a value";
                 return false;
             }
+
             out = argv[++i];
+
             return true;
         };
 
@@ -40,15 +44,18 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         else if (argument == "--game")
         {
             std::string_view folder;
+
             if (!value(folder))
             {
                 return false;
             }
+
             if (folder.empty())
             {
                 error = "--game needs a folder";
                 return false;
             }
+
             options.gameFolder = folder;
         }
         else if (argument == "--packed-depth") // for the tests, not in the usage
@@ -62,36 +69,44 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         else if (argument == "--gl")
         {
             std::string_view kind;
+
             if (!value(kind))
             {
                 return false;
             }
+
             if (kind != "es2" && kind != "core")
             {
                 error = "--gl takes es2 or core: " + std::string(kind);
                 return false;
             }
+
             options.glEs2 = kind == "es2";
         }
         else if (argument == "--frames")
         {
             std::string_view text;
+
             if (!value(text))
             {
                 return false;
             }
+
             int64_t frames = 0;
             const auto [end, result] = std::from_chars(text.data(), text.data() + text.size(), frames);
+
             if (result != std::errc{} || end != text.data() + text.size() || frames < 0)
             {
                 error = "--frames needs a number of pictures, 0 or more: " + std::string(text);
                 return false;
             }
+
             options.frames = frames;
         }
         else if (argument == "--view")
         {
             options.view = true;
+
             // The file is optional: a next argument that is not an option.
             if (i + 1 < argc && argv[i + 1][0] != '-' && argv[i + 1][0] != '\0')
             {
@@ -113,30 +128,37 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         else if (argument == "--mirrors")
         {
             std::string_view use;
+
             if (!value(use))
             {
                 return false;
             }
+
             sim::MirrorsUse read = sim::MirrorsUse::Game;
+
             if (!sim::mirrorsUseOf(use, read))
             {
                 error = "--mirrors takes off, game or on: " + std::string(use);
                 return false;
             }
+
             options.mirrors = use;
         }
         else if (argument == "--side-marks")
         {
             std::string_view marks;
+
             if (!value(marks))
             {
                 return false;
             }
+
             if (marks != "flags" && marks != "colours")
             {
                 error = "--side-marks takes flags or colours: " + std::string(marks);
                 return false;
             }
+
             options.sideMarks = marks;
         }
         else if (argument == "--watch-incoming")
@@ -146,202 +168,246 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         else if (argument == "--side-names")
         {
             std::string_view names;
+
             if (!value(names))
             {
                 return false;
             }
+
             if (names != "countries" && names != "plain")
             {
                 error = "--side-names takes countries or plain: " + std::string(names);
                 return false;
             }
+
             options.plainSideNames = names == "plain";
         }
         else if (argument == "--look")
         {
             std::string_view look;
+
             if (!value(look))
             {
                 return false;
             }
+
             if (look != "smooth" && look != "flat")
             {
                 error = "--look takes smooth or flat: " + std::string(look);
                 return false;
             }
+
             options.look = look;
         }
         else if (argument == "--gamepad")
         {
             std::string_view gamepad;
+
             if (!value(gamepad))
             {
                 return false;
             }
+
             if (gamepad != "on" && gamepad != "joystick")
             {
                 error = "--gamepad takes on or joystick: " + std::string(gamepad);
                 return false;
             }
+
             options.gamepad = gamepad;
         }
         else if (argument == "--touch")
         {
             std::string_view touch;
+
             if (!value(touch))
             {
                 return false;
             }
+
             if (touch != "auto" && touch != "on" && touch != "off")
             {
                 error = "--touch takes auto, on or off: " + std::string(touch);
                 return false;
             }
+
             options.touch = touch;
         }
         else if (argument == "--classic-size")
         {
             std::string_view size;
+
             if (!value(size))
             {
                 return false;
             }
+
             if (size != "height" && size != "whole")
             {
                 error = "--classic-size takes height or whole: " + std::string(size);
                 return false;
             }
+
             options.classicSize = size;
         }
         else if (argument.starts_with("--outside-") && data::isProgramSetting(argument.substr(2)))
         {
             // A setting of the outside view by the mouse: read as the settings file reads its line.
             std::string_view text;
+
             if (!value(text))
             {
                 return false;
             }
+
             const std::string line = std::string(argument.substr(2)) + " = " + std::string(text) + "\n";
             data::ProgramSettings probe;
             std::array<data::ProgramSettingsProblem, 1> problems{};
+
             if (data::readProgramSettings(line, probe, problems) != 0)
             {
                 error = std::string(argument) + ": " + std::string(problems[0].reason) + ": " + std::string(text);
                 return false;
             }
+
             options.settingLines += line;
         }
         else if (argument == "--smooth")
         {
             std::string_view way;
+
             if (!value(way))
             {
                 return false;
             }
+
             if (way != "off" && way != "interpolate" && way != "predict")
             {
                 error = "--smooth takes off, interpolate or predict: " + std::string(way);
                 return false;
             }
+
             options.smooth = way;
         }
         else if (argument == "--gathering") // for the tests and measurements, not in the usage
         {
             std::string_view text;
+
             if (!value(text))
             {
                 return false;
             }
+
             if (text != "on" && text != "off")
             {
                 error = "--gathering takes on or off: " + std::string(text);
                 return false;
             }
+
             options.gathering = text;
         }
         else if (argument == "--sound")
         {
             std::string_view style;
+
             if (!value(style))
             {
                 return false;
             }
+
             if (style != "off" && style != "original" && style != "modern")
             {
                 error = "--sound takes off, original or modern: " + std::string(style);
                 return false;
             }
+
             options.sound = style;
         }
         else if (argument == "--sound-volume" || argument == "--sound-latency")
         {
             const bool volume = argument == "--sound-volume";
             std::string_view text;
+
             if (!value(text))
             {
                 return false;
             }
+
             int32_t number = 0;
             const auto [end, result] = std::from_chars(text.data(), text.data() + text.size(), number);
             const int32_t least = volume ? 0 : static_cast<int32_t>(data::ProgramSettings::kLeastSoundLatency);
             const int32_t most = volume ? 100 : static_cast<int32_t>(data::ProgramSettings::kMostSoundLatency);
+
             if (result != std::errc{} || end != text.data() + text.size() || number < least || number > most)
             {
                 error = volume ? "--sound-volume takes 0 to 100: " + std::string(text)
                                : "--sound-latency takes 10 to 500 ms: " + std::string(text);
+
                 return false;
             }
+
             (volume ? options.soundVolume : options.soundLatency) = number;
         }
         else if (argument == "--sound-interpolation")
         {
             std::string_view way;
+
             if (!value(way))
             {
                 return false;
             }
+
             if (way != "nearest" && way != "linear" && way != "cubic")
             {
                 error = "--sound-interpolation takes nearest, linear or cubic: " + std::string(way);
                 return false;
             }
+
             options.soundInterpolation = way;
         }
         else if (argument == "--audio-driver")
         {
             std::string_view driver;
+
             if (!value(driver) || driver.empty())
             {
                 if (error.empty())
                 {
                     error = "--audio-driver needs a driver's name";
                 }
+
                 return false;
             }
+
             options.audioDriver = driver;
         }
         else if (argument == "--frame-pacing")
         {
             std::string_view pacing;
+
             if (!value(pacing))
             {
                 return false;
             }
+
             if (pacing != "steps" && pacing != "original")
             {
                 error = "--frame-pacing takes steps or original: " + std::string(pacing);
                 return false;
             }
+
             options.alignFrames = pacing == "steps";
             framePacingGiven = true;
         }
         else if (argument == "--rates")
         {
             std::string_view rates;
+
             if (!value(rates))
             {
                 return false;
             }
+
             if (!sim::readRates(rates, options.rates))
             {
                 error = "--rates takes 128+16 (the original's), 128+128 or 256+256: " + std::string(rates);
@@ -351,24 +417,29 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         else if (argument == "--object-detail")
         {
             std::string_view which;
+
             if (!value(which))
             {
                 return false;
             }
+
             if (!data::readObjectDetail(which, options.objectDetail))
             {
                 error = "--object-detail takes 0 to 3 or game: " + std::string(which);
                 return false;
             }
+
             options.objectDetailGiven = true;
         }
         else if (argument == "--corrections")
         {
             std::string_view which;
+
             if (!value(which))
             {
                 return false;
             }
+
             if (!data::readCorrections(which, options.corrections.emplace()))
             {
                 error = "--corrections takes none, all or names with commas between them: " + std::string(which);
@@ -378,10 +449,12 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         else if (argument == "--size")
         {
             std::string_view text;
+
             if (!value(text))
             {
                 return false;
             }
+
             // <width>x<height>, each 64 to 16384.
             const size_t x = text.find('x');
             int32_t width = 0;
@@ -390,42 +463,51 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
                               std::from_chars(text.data(), text.data() + x, width).ptr == text.data() + x &&
                               std::from_chars(text.data() + x + 1, text.data() + text.size(), height).ptr ==
                                   text.data() + text.size();
+
             if (!read || x == 0 || x + 1 == text.size() || width < 64 || width > 16384 || height < 64 || height > 16384)
             {
                 error = "--size needs <width>x<height>, each from 64 to 16384: " + std::string(text);
                 return false;
             }
+
             options.windowWidth = width;
             options.windowHeight = height;
         }
         else if (argument == "--renderer")
         {
             std::string_view kind;
+
             if (!value(kind))
             {
                 return false;
             }
+
             if (kind != "modern" && kind != "classic" && kind != "classic-smooth")
             {
                 error = "--renderer takes modern, classic or classic-smooth: " + std::string(kind);
                 return false;
             }
+
             options.renderer = kind;
         }
         else if (argument == "--display-clock")
         {
             std::string_view text;
+
             if (!value(text))
             {
                 return false;
             }
+
             uint32_t hz = 0;
             const auto [end, result] = std::from_chars(text.data(), text.data() + text.size(), hz);
+
             if (result != std::errc{} || end != text.data() + text.size() || hz < 1 || hz > 1000)
             {
                 error = "--display-clock needs a refresh rate from 1 to 1000 Hz: " + std::string(text);
                 return false;
             }
+
             options.displayClock = hz;
         }
         else if (argument == "--play" || argument == "--mission" || argument == "--trace" ||
@@ -436,10 +518,12 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
                  argument == "--video" || argument == "--video-sound" || argument == "--graphics-script")
         {
             std::string_view text;
+
             if (!value(text))
             {
                 return false;
             }
+
             if (text.empty())
             {
                 error = std::string(argument) + (argument == "--keys" || argument == "--press" ||
@@ -447,8 +531,10 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
                                                          argument == "--gamepad-script" || argument == "--device-script"
                                                      ? " needs a script"
                                                      : " needs a file");
+
                 return false;
             }
+
             std::string& target = argument == "--play"                   ? options.play
                                   : argument == "--mission"              ? options.mission
                                   : argument == "--trace"                ? options.trace
@@ -467,6 +553,7 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
                                   : argument == "--video-sound"          ? options.videoSound
                                   : argument == "--graphics-script"      ? options.graphicsScript
                                                                          : options.controlsFrom;
+
             target = text;
         }
         else if (argument == "--host")
@@ -476,18 +563,23 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         else if (argument == "--join" || argument == "--callsign" || argument == "--net-address")
         {
             std::string_view text;
+
             if (!value(text))
             {
                 return false;
             }
+
             const bool name = argument == "--callsign";
+
             if (name ? !data::isCallsign(text) : text.empty() || text.size() > 255)
             {
                 error = std::string(argument) + (name ? " needs a name of 1 to 10 plain letters, digits and signs (no "
                                                         "diacritics, no #, no space at an end)"
                                                       : " needs an address");
+
                 return false;
             }
+
             (argument == "--join"       ? options.join
              : argument == "--callsign" ? options.callsign
                                         : options.netAddress) = text;
@@ -495,26 +587,33 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         else if (argument == "--video-from" || argument == "--video-to")
         {
             std::string_view text;
+
             if (!value(text))
             {
                 return false;
             }
+
             const std::optional<int64_t> ms = secondsToMs(text);
+
             if (!ms)
             {
                 error = std::string(argument) + " needs the seconds of the flight: " + std::string(text);
                 return false;
             }
+
             (argument == "--video-from" ? options.videoFromMs : options.videoToMs) = *ms;
         }
         else if (argument == "--video-every")
         {
             std::string_view text;
+
             if (!value(text))
             {
                 return false;
             }
+
             const auto [end, result] = std::from_chars(text.data(), text.data() + text.size(), options.videoEvery);
+
             if (result != std::errc{} || end != text.data() + text.size() || options.videoEvery < 1 ||
                 options.videoEvery > 1000)
             {
@@ -526,23 +625,28 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
                  argument == "--irregular-pictures" || argument == "--irregular-refreshes")
         {
             std::string_view text;
+
             if (!value(text))
             {
                 return false;
             }
+
             uint32_t number = 0;
             const auto [end, result] = std::from_chars(text.data(), text.data() + text.size(), number);
             const bool whole = result == std::errc{} && end == text.data() + text.size();
+
             if (argument == "--split" && (!whole || number > 7))
             {
                 error = "--split needs a number from 0 to 7: " + std::string(text);
                 return false;
             }
+
             if (!whole)
             {
                 error = std::string(argument) + " needs a number, 0 or more: " + std::string(text);
                 return false;
             }
+
             if (argument == "--steps")
             {
                 options.steps = number;
@@ -568,47 +672,57 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         else if (argument == "--pictures" || argument == "--picture-steps")
         {
             std::string_view text;
+
             if (!value(text))
             {
                 return false;
             }
+
             if (text.empty())
             {
                 error = std::string(argument) + (argument == "--pictures" ? " needs a folder" : " needs a file");
                 return false;
             }
+
             (argument == "--pictures" ? options.pictures : options.pictureSteps) = text;
         }
         else if (argument == "--dialog-answers")
         {
             std::string_view file;
+
             if (!value(file))
             {
                 return false;
             }
+
             options.dialogAnswers = file;
         }
         else if (argument == "--menu-script")
         {
             std::string_view file;
+
             if (!value(file))
             {
                 return false;
             }
+
             options.menuScript = file;
         }
         else if (argument == "--capture" || argument == "--user")
         {
             std::string_view text;
+
             if (!value(text))
             {
                 return false;
             }
+
             if (text.empty())
             {
                 error = std::string(argument) + (argument == "--user" ? " needs a folder" : " needs a file");
                 return false;
             }
+
             (argument == "--user" ? options.userFolder : options.capture) = text;
         }
         else
@@ -617,184 +731,228 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
             return false;
         }
     }
+
     if (options.help || options.version)
     {
         return true;
     }
+
     // A flight named, or one a person will choose: always in the window (app.md "The start").
     const bool named = !options.play.empty() || !options.mission.empty() || !options.join.empty();
     const bool flight = named || (options.attended && !options.view && !options.headless);
+
     if (!options.capture.empty() && !options.view && (!flight || options.headless))
     {
         error = "--capture needs --view or a flight in the window: it writes the viewer's page or the flight's last "
                 "picture";
+
         return false;
     }
+
     if (named && options.view)
     {
         // With a flight --view names the view flown in, chosen at the first step.
         options.viewKeys = std::string(sim::startViewKeys(options.viewFile));
+
         if (options.viewKeys.empty())
         {
             error = "--view with a flight takes outside, tower, ground, chase, ship, map or clock: --view outside";
             return false;
         }
+
         options.view = false;
         options.viewFile.clear();
     }
+
     if (!options.play.empty() && !options.mission.empty())
     {
         error = "--play and --mission: one flight at a time";
         return false;
     }
+
     if (flight && options.view)
     {
         error = "--view and a flight: one at a time";
         return false;
     }
+
     // --pictures with --renderer modern or classic-smooth (without --headless): the flight run as headless, its
     // modern or classic smooth pictures drawn in a hidden window's GL beside the classic frames.
     options.glPictures = flight && !options.headless && !options.pictures.empty() &&
                          (options.renderer == "modern" || options.renderer == "classic-smooth");
+
     if (options.glPictures && (!options.press.empty() || options.displayClock != 0 || !options.frameTimes.empty() ||
                                !options.capture.empty() || options.fullscreen || options.irregularRefreshes >= 0))
     {
         error = "--pictures with --renderer modern or classic-smooth flies as headless: no --press, --display-clock, "
                 "--frame-times, "
                 "--irregular-refreshes, --capture or --fullscreen";
+
         return false;
     }
+
     if (options.packedDepth && !(options.glPictures && options.renderer == "modern"))
     {
         error = "--packed-depth needs the modern pictures: --pictures <folder> --renderer modern";
         return false;
     }
+
     if (options.smallOverlay && !(options.glPictures && options.renderer == "modern"))
     {
         error = "--small-overlay needs the modern pictures: --pictures <folder> --renderer modern";
         return false;
     }
+
     if (!options.gathering.empty() && (!flight || options.headless))
     {
         error = "--gathering needs a flight in the window or its modern pictures: --play <track> or --mission <file> "
                 "without --headless";
+
         return false;
     }
+
     if (!options.look.empty() && (!flight || options.headless))
     {
         error = "--look needs a flight in the window or its modern pictures: --play <track> or --mission <file> "
                 "without --headless";
+
         return false;
     }
+
     if (!options.deviceScript.empty() && (!flight || options.headless || options.glPictures))
     {
         error = "--device-script needs a flight in the window: --play <track> or --mission <file> without --headless";
         return false;
     }
+
     if ((!options.gamepad.empty() || !options.gamepadScript.empty()) &&
         (!flight || options.headless || options.glPictures))
     {
         error =
             "--gamepad and --gamepad-script need a flight in the window: --play <track> or --mission <file> without "
             "--headless";
+
         return false;
     }
+
     if (!options.graphicsScript.empty() && (!flight || options.headless || options.glPictures))
     {
         error = "--graphics-script needs a flight in the window: --play <track> or --mission <file> without --headless";
         return false;
     }
+
     if (!options.touch.empty() && (!flight || options.headless || options.glPictures))
     {
         error = "--touch needs a flight in the window: --play <track> or --mission <file> without --headless";
         return false;
     }
+
     if (!options.classicSize.empty() && (!flight || options.headless || options.glPictures))
     {
         error = "--classic-size needs a flight in the window: --play <track> or --mission <file> without --headless";
         return false;
     }
+
     if (framePacingGiven && (!flight || options.headless || options.glPictures))
     {
         error = "--frame-pacing needs a flight in the window: --play <track> or --mission <file> without --headless";
         return false;
     }
+
     if (!options.smooth.empty() && (!flight || options.headless || options.glPictures))
     {
         error = "--smooth needs a flight in the window: --play <track> or --mission <file> without --headless";
         return false;
     }
+
     if ((!options.sound.empty() || options.soundVolume >= 0 || options.soundLatency >= 0 ||
          !options.soundInterpolation.empty() || !options.audioDriver.empty()) &&
         (!flight || options.headless || options.glPictures))
     {
         error = "--sound, --sound-volume, --sound-latency, --sound-interpolation and --audio-driver need a flight in "
                 "the window: --play <track> or --mission <file> without --headless";
+
         return false;
     }
+
     if (!flight && (options.headless || !options.trace.empty() || !options.debriefing.empty() || options.steps >= 0 ||
                     !options.press.empty()))
     {
         error =
             "--headless, --trace, --debriefing, --steps and --press need a flight: --play <track> or --mission <file>";
+
         return false;
     }
+
     if (options.hosts && (options.mission.empty() || !options.join.empty()))
     {
         error = "--host needs the mission: --mission <file>, and not --join";
         return false;
     }
+
     if ((options.hosts || !options.join.empty()) &&
         (options.headless || options.glPictures || !options.video.empty() || !options.play.empty() ||
          !options.controlsFrom.empty() || options.displayClock != 0))
     {
         error = "--host and --join fly in the window by its clock: no --headless, --play, --pictures, --video, "
                 "--controls-from or --display-clock";
+
         return false;
     }
+
     if ((!options.callsign.empty() || !options.netAddress.empty()) && !options.hosts && options.join.empty() &&
         options.menuScript.empty())
     {
         error = "--callsign and --net-address need a network game: --host or --join <address>";
         return false;
     }
+
     if (!options.record.empty() && options.mission.empty() && options.join.empty())
     {
         error = "--record needs a mission flown: --mission <file> (headless or in the window) or --join";
         return false;
     }
+
     if (flight && !options.headless && !options.glPictures &&
         (!options.clockFrom.empty() || options.irregularPictures >= 0 || !options.pictures.empty()))
     {
         error = "--clock-from, --irregular-pictures and --pictures need --headless (or --pictures with --renderer "
                 "modern or classic-smooth): the window's flight runs by its own clock and shows its pictures";
+
         return false;
     }
+
     if (options.headless && !options.press.empty())
     {
         error = "--press needs the window: it gives the window's keys (without --headless)";
         return false;
     }
+
     if ((!flight || options.headless || options.glPictures) &&
         (!options.mouse.empty() || !options.settingLines.empty()))
     {
         error = "--mouse and --outside-* need a flight in the window: --play <track> or --mission <file> without "
                 "--headless";
+
         return false;
     }
+
     if ((!flight || options.headless) &&
         (!options.renderer.empty() || options.displayClock != 0 || !options.frameTimes.empty()))
     {
         error = "--renderer, --display-clock and --frame-times need a flight in the window: --play <track> or "
                 "--mission <file> without --headless";
+
         return false;
     }
+
     if (options.video.empty() &&
         (!options.videoSound.empty() || options.videoFromMs != 0 || options.videoToMs >= 0 || options.videoEvery != 1))
     {
         error = "--video-sound, --video-from, --video-to and --video-every need --video <file>";
         return false;
     }
+
     if (!options.video.empty())
     {
         if (!flight || options.headless || options.glPictures || options.displayClock == 0 ||
@@ -802,68 +960,83 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         {
             error = "--video needs a flight in the window (--play <track> or --mission <file> without --headless) and "
                     "--display-clock <hz>, its refreshes regular";
+
             return false;
         }
+
         if (options.videoToMs <= options.videoFromMs)
         {
             error = "--video needs --video-to <seconds> after --video-from's";
             return false;
         }
+
         options.hiddenWindow = true;
     }
+
     if (options.headless && (options.fullscreen || options.hiddenWindow || options.windowWidth != 0))
     {
         error = "--fullscreen, --hidden-window and --size need a window (without --headless)";
         return false;
     }
+
     if (options.irregularRefreshes >= 0 && options.displayClock == 0)
     {
         error = "--irregular-refreshes needs --display-clock: it makes that clock's refreshes irregular";
         return false;
     }
+
     if (options.mission.empty() && options.join.empty() && options.menuScript.empty() &&
         (options.seed != 0 || options.split >= 0 || !options.controlsFrom.empty() || !options.keys.empty()))
     {
         error = "--seed, --split, --controls-from and --keys need --mission: a track carries its own";
         return false;
     }
+
     if (!options.keys.empty() && !options.controlsFrom.empty())
     {
         error = "--keys and --controls-from: one script at a time";
         return false;
     }
+
     if (!options.joystick.empty() && (options.mission.empty() || !options.controlsFrom.empty()))
     {
         error = "--joystick needs --mission, and not --controls-from (its trace has its own joystick)";
         return false;
     }
+
     if (!flight && options.irregularPictures >= 0)
     {
         error = "--irregular-pictures needs a flight";
         return false;
     }
+
     if (options.pictures.empty() != options.pictureSteps.empty())
     {
         error = "--pictures and --picture-steps go together: the folder and the steps written";
         return false;
     }
+
     if (!flight && !options.pictures.empty())
     {
         error = "--pictures needs a flight";
         return false;
     }
+
     if (!options.viewKeys.empty() && !options.controlsFrom.empty())
     {
         error = "--view <view> and --controls-from: the view's key and the trace's controls, one script at a time";
         return false;
     }
+
     if (!options.mission.empty() && (options.headless || options.glPictures) && options.steps < 0 &&
         options.controlsFrom.empty())
     {
         error = "--mission needs --steps (or --controls-from, whose trace's steps it runs) with --headless: a mission "
                 "flown without a pilot has no end of its own yet";
+
         return false;
     }
+
     return true;
 }
 

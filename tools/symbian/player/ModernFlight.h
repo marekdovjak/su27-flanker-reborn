@@ -63,31 +63,37 @@ public:
     void take(int64_t sinceStepUs, uint64_t nowUs);
     // The same frame's picture again, at a later moment.
     void again(int64_t sinceStepUs, uint64_t nowUs);
+
     // The outside view turned by the fingers from now on: the look stays the caller's, eased here picture by picture.
     void setLook(scene::OutsideLookControl* look)
     {
         look_ = look;
     }
+
     // A later picture of the same frame is another one: the smooth motion is on.
     bool moves() const
     {
         return !alike_ && settings_.smooth != data::SmoothSetting::Off;
     }
+
     // The controls over the pictures from now on; the shapes stay the caller's.
     void setControls(std::span<const scene::TouchShape> shapes)
     {
         shapes_ = shapes;
     }
+
     // Why it cannot be drawn; empty: nothing.
     std::string_view error() const
     {
         return {error_.data(), errorLength_};
     }
+
     // The ground around the camera and every model the picture wants are made.
     bool whole() const
     {
         return whole_;
     }
+
     Times takeTimes();
     // What the last picture held, for the log.
     void describe(bridge::Path& line) const;

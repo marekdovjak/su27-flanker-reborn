@@ -97,30 +97,36 @@ public:
     {
         return turnX_;
     }
+
     double turnY() const
     {
         return turnY_;
     }
+
     bool turnReset() const
     {
         return turnReset_;
     }
+
     // A hand moved it at the last refresh: a button pressed, a stick or a trigger moved.
     bool moved() const
     {
         return moved_;
     }
+
     // One that flies, the stick, the triggers or the shoulders, moved.
     bool movedFlight() const
     {
         return movedFlight_;
     }
+
     // The triggers as they move the throttle (-1..1, faster positive).
     // The pause's button pressed at this refresh.
     bool pauseAsked() const
     {
         return pauseAsked_;
     }
+
     double throttleBy() const
     {
         return throttleBy_;

@@ -30,14 +30,17 @@ public:
     {
         return iText.Create(kReportSize) == KErrNone;
     }
+
     void Close()
     {
         iText.Close();
     }
+
     const TDesC8& Text() const
     {
         return iText;
     }
+
     TInt Dropped() const
     {
         return iDropped;
@@ -46,11 +49,13 @@ public:
     void Line(const char* text)
     {
         const TPtrC8 line(reinterpret_cast<const TUint8*>(text));
+
         if (line.Length() + 1 > iText.MaxLength() - iText.Length())
         {
             ++iDropped;
             return;
         }
+
         iText.Append(line);
         iText.Append('\n');
     }
@@ -63,6 +68,7 @@ private:
 void ReportLine(const char* line, void* context)
 {
     static_cast<Report*>(context)->Line(line);
+
     // Every line also to RDebug: a run that stops halfway still shows the last case it finished.
     RDebug::Printf("reborn_unit %s: %s", REBORN_UNIT_TAG, line);
 }
@@ -71,11 +77,14 @@ void ReportLine(const char* line, void* context)
 TBool HasOption(const TDesC& option)
 {
     TBuf<64> line;
+
     if (User::CommandLineLength() > line.MaxLength())
     {
         return EFalse;
     }
+
     User::CommandLine(line);
+
     return line.Find(option) != KErrNotFound;
 }
 
@@ -83,40 +92,54 @@ TInt WriteFile(const TDesC8& text, const TDesC& path)
 {
     RFs fs;
     TInt error = fs.Connect();
+
     if (error != KErrNone)
     {
         return error;
     }
+
     error = fs.MkDirAll(path);
+
     if (error == KErrNone || error == KErrAlreadyExists)
     {
         RFile file;
+
         error = file.Replace(fs, path, EFileWrite);
+
         if (error == KErrNone)
         {
             error = file.Write(text);
+
             if (error == KErrNone)
             {
                 error = file.Flush();
             }
+
             file.Close();
         }
     }
+
     fs.Close();
+
     return error;
 }
 
 void ShowNote(const reborn::test::Summary& summary, TInt written)
 {
     RNotifier notifier;
+
     if (notifier.Connect() != KErrNone)
     {
         return;
     }
+
     TBuf<96> line;
+
     line.Format(_L("%d cases, %d failed checks; report %d"), summary.cases, summary.failures, written);
+
     TInt button = 0;
     TRequestStatus status;
+
     notifier.Notify(_L("Reborn unit tests " REBORN_UNIT_TAG), line, _L("OK"), KNullDesC, button, status);
     User::WaitForRequest(status);
     notifier.Close();
@@ -125,16 +148,20 @@ void ShowNote(const reborn::test::Summary& summary, TInt written)
 TInt Run()
 {
     Report report;
+
     if (!report.Create())
     {
         return KErrNoMemory;
     }
+
     report.Line("unit.tag=" REBORN_UNIT_TAG);
     RDebug::Printf("reborn_unit %s: start", REBORN_UNIT_TAG);
+
     const reborn::test::Summary summary = HasOption(_L("-list")) ? reborn::test::listAll(&ReportLine, &report)
                                                                  : reborn::test::runAll(&ReportLine, &report);
 
     TBuf8<48> dropped;
+
     dropped.Format(_L8("unit.lines_dropped=%d"), report.Dropped());
     dropped.ZeroTerminate();
     report.Line(reinterpret_cast<const char*>(dropped.Ptr()));
@@ -142,13 +169,17 @@ TInt Run()
 
     const TInt written = WriteFile(report.Text(), KResultFile);
     const TInt massMemory = WriteFile(report.Text(), KMassMemoryFile);
+
     RDebug::Printf("reborn_unit %s: %d cases, %d checks, %d failed; write C: %d, E: %d", REBORN_UNIT_TAG, summary.cases,
                    summary.checks, summary.failures, written, massMemory);
+
     if (!HasOption(_L("-quiet")))
     {
         ShowNote(summary, written);
     }
+
     report.Close();
+
     return summary.failures;
 }
 
@@ -167,6 +198,7 @@ TInt RunThread(TAny*)
 void ReportPanic(const TDesC8& category, TInt reason)
 {
     TBuf8<KMaxExitCategoryName + 64> text;
+
     text.Format(_L8("unit.tag=%s\nunit.panic=%S %d\n"), REBORN_UNIT_TAG, &category, reason);
     WriteFile(text, KResultFile);
     WriteFile(text, KMassMemoryFile);
@@ -175,30 +207,39 @@ void ReportPanic(const TDesC8& category, TInt reason)
 TInt Main()
 {
     RDebug::Printf("reborn_unit %s: main", REBORN_UNIT_TAG);
+
     RThread thread;
     const TInt created = thread.Create(KThreadName, RunThread, kStack, KMinHeapSize, kHeapMax, nullptr, EOwnerThread);
+
     if (created != KErrNone)
     {
         RDebug::Printf("reborn_unit %s: the thread cannot be made: %d", REBORN_UNIT_TAG, created);
         return created;
     }
+
     TRequestStatus status;
+
     thread.Logon(status);
     thread.Resume();
     User::WaitForRequest(status);
+
     const TExitType type = thread.ExitType();
     const TInt reason = thread.ExitReason();
     TBuf8<KMaxExitCategoryName + 1> category;
+
     category.Copy(thread.ExitCategory());
     thread.Close();
+
     if (type != EExitKill)
     {
         category.ZeroTerminate();
         RDebug::Printf("reborn_unit %s: the thread ended with %d, '%s' %d", REBORN_UNIT_TAG, type, category.Ptr(),
                        reason);
         ReportPanic(category, reason);
+
         return KErrGeneral;
     }
+
     return reason;
 }
 } // namespace
@@ -209,6 +250,7 @@ extern "C" void* reborn_player_allocate(unsigned size)
 {
     return User::Alloc(static_cast<TInt>(size));
 }
+
 extern "C" void reborn_player_free(void* block)
 {
     User::Free(block);

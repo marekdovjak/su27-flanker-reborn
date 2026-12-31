@@ -31,10 +31,12 @@ public:
     {
         return bytes_;
     }
+
     uint32_t size() const
     {
         return size_;
     }
+
     bool empty() const
     {
         return size_ == 0;
@@ -56,6 +58,7 @@ public:
     {
         return number < data::kSoundCount && !sounds_[number].empty();
     }
+
     // The sound's signed samples (empty when missing).
     std::span<const uint8_t> sound(size_t number) const
     {

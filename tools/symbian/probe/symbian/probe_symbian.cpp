@@ -101,6 +101,7 @@ void RunFault(probe::Report& report, FaultCase fault, TInt index)
         thread.Kill(KErrNone);
         thread.Close();
         report.i64(fault.name, status.Int());
+
         return;
     }
 
@@ -151,6 +152,7 @@ TInt64 MicrosecondsSince(const TTime& start)
     TTime now;
 
     now.UniversalTime();
+
     return now.MicroSecondsFrom(start).Int64();
 }
 
@@ -233,6 +235,7 @@ TInt WriteReport(const probe::Report& report, const TDesC& path)
     }
 
     fs.Close();
+
     return error;
 }
 
@@ -268,6 +271,7 @@ TBool IsQuiet()
     }
 
     User::CommandLine(line);
+
     return line.Find(_L("-quiet")) != KErrNotFound;
 }
 
@@ -293,12 +297,14 @@ TInt RunProbe()
 
     RDebug::Printf("reborn_probe %s: %d bytes, write C: %d, E: %d", PROBE_TAG, static_cast<TInt>(report->size()), error,
                    massMemoryError);
+
     if (!IsQuiet())
     {
         ShowNote(error, massMemoryError, static_cast<TInt>(report->size()));
     }
 
     delete report;
+
     return error;
 }
 } // namespace

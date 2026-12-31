@@ -39,6 +39,7 @@ bool pictureInView(const data::Picture& picture, int16_t centreX, int16_t centre
 {
     const int16_t left = add(static_cast<int16_t>(-picture.hotX()), centreX);
     const int16_t top = add(static_cast<int16_t>(-picture.hotY()), centreY);
+
     return !(clip.x2 < left || clip.y2 < top || int32_t{picture.width()} + left <= clip.x1 ||
              int32_t{picture.height()} + top <= clip.y1);
 }
@@ -50,38 +51,50 @@ void cockpit(OverlayList& list, const OverlayData& data, const CockpitPictures& 
     {
         return;
     }
+
     // The cockpit's items at the cockpit picture's offset, by a shake every other picture a pixel lower.
     const int16_t lower = views.cockpitLower ? int16_t{1} : int16_t{0};
+
     list.setCentre(views.cockpit.pictureX, add(views.cockpit.pictureY, lower));
     list.cockpitLight = pictures.light();
     list.setPart(OverlayPart::Cockpit);
+
     const OverlayState& state = list.state();
+
     // All five recorded for the modern renderer's wide windows (the sides beside the panel).
     CockpitRecord& record = list.cockpit();
+
     record.drawn = true;
     record.start = static_cast<uint16_t>(list.count());
     record.state = state;
+
     for (size_t i = 0; i < kCockpitPictureCount; ++i)
     {
         record.pictures[i] = pictures.bytes(data.cockpitPicture[i]);
     }
+
     if (shown.chosenNow)
     {
         // The pictures that show are drawn as they are chosen; then the HUD's box and the instruments'.
         for (size_t i = 0; i < kCockpitPictureCount; ++i)
         {
             const size_t index = data.cockpitPicture[i];
+
             shown.pictures[i] = pictureInView(pictures.picture(index), state.centreX, state.centreY, state.clip);
+
             if (shown.pictures[i])
             {
                 list.picture(pictures.bytes(index), 0, 0);
             }
         }
+
         shown.hud = hudInView(state.centreX, state.centreY, state.clip);
+
         // The mirrors stay as the ask chose them (and synced their cameras then).
         chooseInstruments(state, (views.cockpit.state & kCockpitPadlockAny) != 0, shown.instruments);
         shown.chosenNow = false;
     }
+
     for (size_t i = 0; i < kCockpitPictureCount; ++i)
     {
         if (shown.pictures[i])
@@ -89,30 +102,39 @@ void cockpit(OverlayList& list, const OverlayData& data, const CockpitPictures& 
             list.picture(pictures.bytes(data.cockpitPicture[i]), 0, 0);
         }
     }
+
     list.setPart(OverlayPart::None);
+
     const HudInputs inputs = hudInputs(world);
+
     if (shown.hud)
     {
         drawHud(list, data, inputs, world.game.trigTables());
         list.hud().subjectId = views.subject.id();
     }
+
     const InstrumentInputs instruments = instrumentInputs(world, data);
     const bool lookAway = (views.cockpit.state & kCockpitLookAway) != 0;
     const std::span<const uint8_t> tape = pictures.bytes(data.attitudeTape);
+
     for (; shown.slipPicturesBeside != 0; --shown.slipPicturesBeside)
     {
         InstrumentState& kept = shown.instruments;
+
         if (kept.shown[static_cast<size_t>(Instrument::Climb)])
         {
             kept.climbSlip = nextClimbSlip(kept.climbSlip, instruments.slip);
         }
+
         if (kept.shown[static_cast<size_t>(Instrument::Attitude)])
         {
             kept.attitudeSlip = nextAttitudeSlip(kept.attitudeSlip, instruments.slip);
         }
+
         shown.sideClimbSlip = nextClimbSlip(shown.sideClimbSlip, instruments.slip);
         shown.sideAttitudeSlip = nextAttitudeSlip(shown.sideAttitudeSlip, instruments.slip);
     }
+
     shown.sideClimbSlip = nextClimbSlip(shown.sideClimbSlip, instruments.slip);
     shown.sideAttitudeSlip = nextAttitudeSlip(shown.sideAttitudeSlip, instruments.slip);
     record.instrumentsStart = static_cast<uint16_t>(list.count());
@@ -137,8 +159,10 @@ void cockpit(OverlayList& list, const OverlayData& data, const CockpitPictures& 
 OverlayState cockpitItemState(const Views& views)
 {
     OverlayState state;
+
     state.centreX = views.cockpit.pictureX;
     state.centreY = add(views.cockpit.pictureY, views.cockpitLower ? int16_t{1} : int16_t{0});
+
     return state;
 }
 } // namespace
@@ -150,22 +174,27 @@ bool chooseCockpitItems(Views& views, CockpitShown& shown, const sim::World& wor
     {
         return false;
     }
+
     const OverlayState state = cockpitItemState(views);
+
     shown.hud = hudInView(state.centreX, state.centreY, state.clip);
     chooseInstruments(state, (views.cockpit.state & kCockpitPadlockAny) != 0, shown.instruments);
     chooseMirrors(state, world, shown.instruments);
+
     // The radar screen's camera takes its rectangle here, as the original takes it when the item says it is visible,
     // so a shake between two choices leaves it a row behind the screen's own items (scene.md "The radar screen").
     shown.instruments.screen.camera.left = add(add(state.centreX, kRadarScreenX), -kRadarScreenHalfX);
     shown.instruments.screen.camera.top = add(add(state.centreY, kRadarScreenY), -kRadarScreenHalfY);
     views.cockpit.state = static_cast<uint8_t>(views.cockpit.state & ~(kCockpitChooseItems | kCockpitChooseItems2));
     shown.chosenNow = true;
+
     return true;
 }
 
 void screenContactsPicture(const Views& views, const CockpitShown& shown, bool chosen, sim::World& world)
 {
     const bool among = shown.instruments.shown[static_cast<size_t>(Instrument::RadarScreen)];
+
     world.radarScreenContacts.picture(world, chosen && among, radarScreenShown(views, shown, world));
 }
 
@@ -183,6 +212,7 @@ HudFireControl hudFireControl(const sim::World& world)
     const FireControl& f = p.fireControl;
     const auto flag = [&f](uint16_t bit) { return (f.flags & bit) != 0; };
     HudFireControl out;
+
     out.radarOn = flag(FireControl::kRadarOn);
     out.eosOn = flag(FireControl::kEosOn);
     out.radarSearching = flag(FireControl::kRadarSearching);
@@ -193,10 +223,12 @@ HudFireControl hudFireControl(const sim::World& world)
     out.canFire = f.canFire != 0;
     out.contactCount = f.contactCount;
     out.currentContact = f.currentContact;
+
     for (size_t i = 0; i < f.contacts.size(); ++i)
     {
         out.contacts[i] = {f.contacts[i].blipX, f.contacts[i].blipY};
     }
+
     out.distance = f.distance;
     out.minRange = f.minRange;
     out.maxRange = f.maxRange;
@@ -213,24 +245,32 @@ HudFireControl hudFireControl(const sim::World& world)
     out.readyStations = f.readyStations;
     out.selectedStations = f.selectedStations;
     out.station = p.stations.selectedStation;
+
     const int32_t weapon = p.stations.selectedWeapon;
     const auto& types = world.game.weapons.types;
+
     if (weapon >= 0 && static_cast<size_t>(weapon) < types.size())
     {
         const data::WeaponType& type = types[static_cast<size_t>(weapon)];
+
         out.gun = type.kind == kGunKind;
+
         const std::string_view label = type.labelText();
+
         out.labelLength = static_cast<uint8_t>(label.size() < out.label.size() ? label.size() : out.label.size());
+
         for (size_t i = 0; i < out.labelLength; ++i)
         {
             out.label[i] = label[i];
         }
     }
+
     if (const sim::SimObject* target = f.target.get())
     {
         out.targetSpeed = target->speed;
         out.targetHeight = target->pose.position.y;
     }
+
     return out;
 }
 
@@ -238,6 +278,7 @@ HudInputs hudInputs(const sim::World& world)
 {
     const sim::PlayerAircraft& p = world.player;
     HudInputs in;
+
     in.speed = p.speed;
     in.onWheels = p.regime == sim::PlayerAircraft::kRegimeGround;
     in.airDensity = p.airDensity;
@@ -252,7 +293,9 @@ HudInputs hudInputs(const sim::World& world)
     in.cockpitFlags = p.cockpit;
     in.simClock = world.clock;
     in.masterMode = world.keys.masterMode;
+
     const sim::Navigation& n = p.navigation;
+
     in.navMode = n.mode;
     in.hudSymbols = p.hudSymbols;
     in.directorBank = n.directorBank;
@@ -268,6 +311,7 @@ HudInputs hudInputs(const sim::World& world)
     in.flightUpY = p.fmPose.axes.axis[1].y;
     in.pathUpZ = p.path.axis[1].z;
     in.fire = hudFireControl(world);
+
     return in;
 }
 
@@ -277,10 +321,12 @@ namespace
 std::string_view objectName(const data::OverlayTables& t, const sim::World& world, const sim::SimObject& object)
 {
     const sim::SimObject* const looked = &object;
+
     // An aircraft with a name is named by it: a player's callsign in a network game. Without one the player's aircraft
     // has none (the references' runs show none), another its type's name; a weapon by its name; a ground unit by its
     // type's name, a still ground object by the objects' own name.
     std::string_view name = t.noName.view();
+
     if (const sim::Weapon* weapon = looked->weapon())
     {
         name = weapon->type(world).nameText();
@@ -288,6 +334,7 @@ std::string_view objectName(const data::OverlayTables& t, const sim::World& worl
     else if (const sim::GroundObject* ground = looked->groundObject())
     {
         const auto& types = world.game.groundUnits.types;
+
         name = !ground->isUnit()             ? t.blankName.view()
                : ground->type < types.size() ? types[ground->type].nameText()
                                              : t.blankName.view();
@@ -296,6 +343,7 @@ std::string_view objectName(const data::OverlayTables& t, const sim::World& worl
     {
         const sim::Aircraft& aircraft = static_cast<const sim::Aircraft&>(*looked);
         const size_t type = aircraft.typeIndex;
+
         if (!aircraft.nameText().empty())
         {
             name = aircraft.nameText();
@@ -304,13 +352,16 @@ std::string_view objectName(const data::OverlayTables& t, const sim::World& worl
         {
             const std::array<char, 8>& typeName = world.game.tables.aircraftTypes[type].name;
             size_t n = 0;
+
             while (n < typeName.size() && typeName[n] != 0)
             {
                 ++n;
             }
+
             name = std::string_view(typeName.data(), n);
         }
     }
+
     return name;
 }
 } // namespace
@@ -319,6 +370,7 @@ void drawStatusLine(OverlayList& list, const OverlayData& data, ViewKind view, c
                     const sim::SimObject* looked, const core::fixed::TrigTables& trig)
 {
     const data::OverlayTables& t = data.tables;
+
     list.setPart(OverlayPart::StatusLine);
     list.setBitmapMode(0);
     list.setColour(kBlack);
@@ -332,18 +384,24 @@ void drawStatusLine(OverlayList& list, const OverlayData& data, ViewKind view, c
     // The time of day from the steps' clock (1/16 s).
     int32_t clock = static_cast<int32_t>(static_cast<uint32_t>(world.frameClock.steps) >> 4);
     const int32_t seconds = clock % 60;
+
     clock /= 60;
+
     const int32_t minutes = clock % 60;
+
     clock /= 60;
+
     const int32_t hours = clock % 24;
 
     const size_t index = static_cast<size_t>(view) >= 1 ? static_cast<size_t>(view) - 1 : 0;
     const std::string_view viewName = index < t.viewNames.size() ? t.viewNames[index].view() : std::string_view();
     char line[OverlayItem::kMaxText];
     size_t length = 0;
+
     if (looked == nullptr || (looked->flags & sim::kObjectAlive) == 0)
     {
         const FormatArg args[] = {viewName, t.noName.view(), t.noSide.view(), 0, 0, 0, 0, hours, minutes, seconds};
+
         length = formatText(line, t.statusLineFormat.view(), args);
     }
     else
@@ -366,8 +424,10 @@ void drawStatusLine(OverlayList& list, const OverlayData& data, ViewKind view, c
         const FormatArg args[] = {
             viewName, name,    side,   speed, degrees, altitude, sar(int32_t{looked->velocity.y}, 1),
             hours,    minutes, seconds};
+
         length = formatText(line, t.statusLineFormat.view(), args);
     }
+
     list.text(kStatusTextX, kStatusBarTop, line, static_cast<int32_t>(length));
     list.setFont(OverlayFont::Font8x8, data.font8x8);
     list.setPart(OverlayPart::None);
@@ -406,7 +466,9 @@ constexpr int32_t kLabelLine = 10;
 void drawClockDigits(OverlayList& list, const OverlayData& data, uint32_t steps, const Places& places)
 {
     list.setColour(kWhite);
+
     const ClockDigits digits = clockDigits(steps);
+
     for (size_t i = 0; i < places.size(); ++i)
     {
         if (digits.digits[i] < data.bigDigits.size())
@@ -422,10 +484,12 @@ void drawMapLabel(OverlayList& list, const OverlayData& data, const Views& views
 {
     const MapViewState& map = views.map;
     const sim::SimObject* const object = world.objects.find(static_cast<uint16_t>(map.pickedId));
+
     if ((map.flags & kMapPickedOnScreen) == 0 || object == nullptr)
     {
         return;
     }
+
     const data::OverlayTables& t = data.tables;
     const data::MapTables& m = world.game.map;
     const core::fixed::TrigTables trig = world.game.trigTables();
@@ -442,14 +506,18 @@ void drawMapLabel(OverlayList& list, const OverlayData& data, const Views& views
     constexpr size_t kLines = 6;
     std::array<std::array<char, OverlayItem::kMaxText>, kLines> lines{};
     std::array<size_t, kLines> lengths{};
+
     const auto format = [&](size_t line, const data::OverlayText& text, FormatArg arg)
     {
         const FormatArg args[] = {arg};
+
         lengths[line] = formatText(lines[line], text.view(), args);
     };
+
     format(0, m.labelName, objectName(t, world, *object));
     format(1, m.labelSide, side);
     format(2, m.labelHeading, core::fixed::mulDivShort(core::x86::neg(heading) & 0x3FFF, 0x2D, 0x800).value);
+
     if (moving)
     {
         format(3, m.labelSpeed, (mul(object->speed, 9) & 0xFFFF) / 50 * 10);
@@ -457,7 +525,9 @@ void drawMapLabel(OverlayList& list, const OverlayData& data, const Views& views
                mul(idiv(static_cast<int64_t>(object->pose.position.y), int32_t{0x140}).quotient, 10));
         format(5, m.labelClimb, sar(int32_t{object->velocity.y}, 1));
     }
+
     int32_t width = 0;
+
     for (const size_t length : lengths)
     {
         width = static_cast<int32_t>(length) > width ? static_cast<int32_t>(length) : width;
@@ -466,15 +536,19 @@ void drawMapLabel(OverlayList& list, const OverlayData& data, const Views& views
     list.setColour(object->side < map.sideColours.size() ? map.sideColours[object->side] : uint8_t{0});
     list.setBitmapMode(0);
     list.setFont(OverlayFont::Font8x8, data.font8x8);
+
     const int32_t px = map.pickedX;
     const int32_t py = map.pickedY;
     const bool right = !(kLabelRightmost - width * 8 < px);
     const bool above = py > kLabelLowest;
     const int32_t x = right ? px + kLabelAside : px - kLabelLeftGap - width * 8;
     const int32_t y = above ? py - kLabelAbove : py + kLabelBelow;
+
     list.line(px, py, right ? x : px - kLabelAside, y);
     list.line(x, y, width * 8 + x + 8, y);
+
     const size_t shown = moving ? kLines : 3;
+
     for (size_t i = 0; i < shown; ++i)
     {
         list.text(x, y - kLabelLine + static_cast<int32_t>(i) * (kLabelLine + 2), lines[i],
@@ -488,17 +562,22 @@ void drawMapLabel(OverlayList& list, const OverlayData& data, const Views& views
 void drawRadio(OverlayList& list, const OverlayData& data, const sim::World& world)
 {
     const sim::WingmenRadio& radio = world.radio;
+
     if ((world.player.cockpit & sim::kCockpitMessages) == 0 || radio.timer == 0)
     {
         return;
     }
+
     list.setBitmapMode(0);
     list.setFont(OverlayFont::Status, data.statusFont);
+
     int32_t left = 0;
     int32_t right = kRadioBoxWidth;
+
     for (size_t place = 0; place < sim::WingmenRadio::kPlaces; ++place)
     {
         const int32_t call = radio.shown(place);
+
         if (call >= 0 && static_cast<size_t>(call) < data.tables.radioTexts.size())
         {
             list.setColour(kBlack);
@@ -510,29 +589,37 @@ void drawRadio(OverlayList& list, const OverlayData& data, const sim::World& wor
             list.setFillMode(0);
             list.rectangle(left + 1, -1, right - 1, kRadioBoxBottom - 1);
             list.setColour(kBlack);
+
             const std::string_view text = data.tables.radioTexts[static_cast<size_t>(call)].view();
+
             // Centred in the box as the original reckons it (unsigned: a text wider than the box starts far right).
             const uint32_t indent = (kRadioTextRoom - 8u * static_cast<uint32_t>(text.size())) >> 1;
+
             list.text(static_cast<int32_t>(indent + static_cast<uint32_t>(left)), kRadioTextY,
                       std::span<const char>(text.data(), text.size()), static_cast<int32_t>(text.size()));
         }
+
         left = right;
         right += kRadioBoxWidth;
     }
+
     list.setFont(OverlayFont::Font8x8, data.font8x8);
 }
 
 void drawMap(OverlayList& list, const OverlayData& data, const Views& views, const sim::World& world)
 {
     const MapPicture& picture = views.mapPicture;
+
     for (size_t i = 0; i < picture.markCount; ++i)
     {
         const MapMark& mark = picture.marks[i];
+
         list.setColour(mark.colour);
         list.symbol(mark.glyph == MapGlyph::Aircraft ? data.mapAircraftSymbols[mark.index]
                                                      : data.mapSymbols[mark.index],
                     mark.x, mark.y);
     }
+
     list.setColour(kWhite);
     list.symbol(data.mapSymbols[data::kMapSymbolCursor], views.cursorX, views.cursorY);
     drawMapLabel(list, data, views, world);
@@ -544,14 +631,17 @@ void buildOverlay(OverlayList& list, const OverlayState& start, const OverlayDat
                   const CockpitPictures& pictures, Views& views, CockpitShown& shown, const sim::World& world)
 {
     list.begin(start);
+
     // The font the drawing left set: the original's is kept from picture to picture, and each of its pictures ends
     // with the 8 x 8 (the status line and the HUD set it back last), which the HUD's route data are written in.
     list.setFont(OverlayFont::Font8x8, data.font8x8);
+
     if (!data.loaded || !views.drawn)
     {
         shown.slipPicturesBeside = 0;
         return;
     }
+
     // The view's own items, then the radio, then the outside views' status line.
     switch (views.current)
     {
@@ -567,9 +657,12 @@ void buildOverlay(OverlayList& list, const OverlayState& start, const OverlayDat
     default:
         break;
     }
+
     shown.slipPicturesBeside = 0; // the cockpit's balls took them, no other view moves them
     drawRadio(list, data, world);
+
     const sim::SimObject* looked = nullptr;
+
     switch (views.current)
     {
     case ViewKind::Tower:
@@ -600,6 +693,7 @@ void buildOverlay(OverlayList& list, const OverlayState& start, const OverlayDat
     case ViewKind::None:
         return;
     }
+
     drawStatusLine(list, data, views.current, world, looked, world.game.trigTables());
 }
 

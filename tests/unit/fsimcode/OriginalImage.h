@@ -26,6 +26,7 @@ public:
 
     // Maps the file; false with the reason in error() when it cannot.
     bool load(const std::string& path);
+
     const std::string& error() const
     {
         return error_;

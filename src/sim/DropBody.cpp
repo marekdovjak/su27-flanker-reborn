@@ -53,20 +53,25 @@ int16_t part(int16_t v, int32_t factor)
 int32_t DropBody::decelerationTo(const World& world, const SimObject& target)
 {
     levelSteps = bombFall(type(world).kind, pose.position, velocity).time;
+
     const int32_t dx = sub(target.pose.position.x, pose.position.x);
     const int32_t dz = sub(target.pose.position.z, pose.position.z);
+
     scaleTo14({dx, 0, dz}, direction);
     normalize(direction);
+
     // Along the longer of the two ways.
     const bool alongZ = detail::magnitude(dz) > detail::magnitude(dx);
     const int32_t way = alongZ ? dz : dx;
     const int32_t share = alongZ ? direction.z : direction.x;
     const int32_t level14 = shl(levelSpeed, 14);
     int32_t braking = 0;
+
     if (divide(level14, kLeastDrag) > levelSteps)
     {
         // Still moving when it lands: the way made in the fall's steps.
         const int32_t left = sub(divide(shl(way, 9), levelSteps), sar(mul(share, levelSpeed), 5));
+
         braking = x86::neg(divide(shl(left, 6), levelSteps));
     }
     else if (way > -kNearlyBelow && way < kNearlyBelow)
@@ -77,8 +82,10 @@ int32_t DropBody::decelerationTo(const World& world, const SimObject& target)
     {
         // At rest before it lands: the way made until then.
         const int32_t along = mulShift14Wide(level14, share);
+
         braking = sar(mul(sar(along, 13), divide(shl(along, 6), sar(way, 3))), 11);
     }
+
     return divShift14WideShortDivisor(braking, share).value;
 }
 
@@ -86,6 +93,7 @@ void DropBody::stateRead(const World& world)
 {
     const uint32_t bodyKind = type(world).kind;
     const bool slowed = bodyKind == kBombParachute || bodyKind == kBombRocket;
+
     fastestFall = slowed ? kFastestParachute : kFastest;
     noseTurn = slowed ? kNoseTurnParachute : kNoseTurn;
     levelSpeed = static_cast<int32_t>(length2(velocity.x, velocity.z));
@@ -95,14 +103,18 @@ void DropBody::make(const World& world, const SimObject& shooter, const Vector3s
                     const SimObject* target)
 {
     weaponType = slot;
+
     const data::WeaponType& body = type(world);
+
     constructMoving(world, static_cast<uint32_t>(body.shotKindWhole()));
     changed = kStateAll;
     collision.init(kCollideTerrain | kCollideCellObjects, kFirstCheck);
     side = shooter.side;
     shooterId = shooter.id;
     pose = shooter.pose;
+
     const Vector3s out = toOuter(shooter.pose.axes, offset);
+
     pose.position = {add(pose.position.x, int32_t{out.x}), add(pose.position.y, int32_t{out.y}),
                      add(pose.position.z, int32_t{out.z})};
     speed = shooter.speed;
@@ -113,6 +125,7 @@ void DropBody::make(const World& world, const SimObject& shooter, const Vector3s
     noseTurn = kNoseTurn;
     state = kFalling;
     levelSteps = 0;
+
     if (target != nullptr)
     {
         deceleration = decelerationTo(world, *target);
@@ -121,11 +134,13 @@ void DropBody::make(const World& world, const SimObject& shooter, const Vector3s
     {
         // (The push is not in the fine fall: the original's.)
         const Vector3s& up = shooter.pose.axes.axis[1];
+
         velocity = {low16(velocity.x - (up.x >> kPushShift)), low16(velocity.y - (up.y >> kPushShift)),
                     low16(velocity.z - (up.z >> kPushShift))};
         direction = {pose.axes.axis[0].x, 0, pose.axes.axis[0].z};
         normalize(direction);
         deceleration = kLeastDrag;
+
         if (body.kind == kBombParachute || body.kind == kBombRocket)
         {
             fastestFall = kFastestParachute;
@@ -134,14 +149,17 @@ void DropBody::make(const World& world, const SimObject& shooter, const Vector3s
             deceleration = body.kind == kBombRocket ? kRocketKindDrag : kParachuteDrag;
         }
     }
+
     if (deceleration > 0)
     {
         levelSteps = divide(shl(levelSpeed, 14), deceleration);
+
         if (levelSteps == 0)
         {
             levelSteps = 1;
         }
     }
+
     releaseX = pose.position.x;
     releaseZ = pose.position.z;
     age = 0;
@@ -154,9 +172,12 @@ void DropBody::follow()
     if (levelSteps >= age)
     {
         const int32_t made = sub(mul(levelSpeed, age), sar(mul(sar(mul(deceleration, age), 4), age), 11));
+
         velocity.x = low16(add(sub(mulShift14Wide(made, direction.x), pose.position.x), releaseX));
         velocity.z = low16(add(sub(mulShift14Wide(made, direction.z), pose.position.z), releaseZ));
+
         Vector3s& nose = pose.axes.axis[0];
+
         if (levelSteps == age)
         {
             velocity.x = 0;
@@ -166,8 +187,11 @@ void DropBody::follow()
         else
         {
             Vector3s along = velocity;
+
             normalize(along);
+
             Vector3s away{low16(along.x - nose.x), low16(along.y - nose.y), low16(along.z - nose.z)};
+
             if (low16(0x4000 - dot14(nose, along)) > noseTurn)
             {
                 normalize(away);
@@ -179,13 +203,16 @@ void DropBody::follow()
                 nose = along;
             }
         }
+
         orthonormalize(pose.axes);
     }
+
     if (velocity.y != fastestFall)
     {
         fallFine = velocity.y < fastestFall ? add(fallFine, kBrakePull) : sub(fallFine, kFallPull);
         velocity.y = low16(sar(fallFine, 14));
     }
+
     speed = approxLength3(velocity.x, velocity.y, velocity.z);
 }
 
@@ -196,12 +223,17 @@ void DropBody::drive()
     {
         speed = add(speed, kRocketGain);
     }
+
     state = kRocket;
+
     Vector3s& nose = pose.axes.axis[0];
     const int32_t s = low16(speed);
+
     velocity = {part(nose.x, s), part(nose.y, s), part(nose.z, s)};
+
     const Vector3s& up = pose.axes.axis[1];
     const int32_t sign = nose.y < kRocketSteepNose ? 1 : -1;
+
     nose = {low16(nose.x + sign * (up.x >> 4)), low16(nose.y + sign * (up.y >> 4)), low16(nose.z + sign * (up.z >> 4))};
     orthonormalize(pose.axes);
 }
@@ -209,28 +241,36 @@ void DropBody::drive()
 StepResult DropBody::step(World& world)
 {
     age = add(age, int32_t{1});
+
     if (health <= 0 || (flags & kObjectAlive) == 0)
     {
         return StepResult::Finished;
     }
+
     collision.countdown = low16(collision.countdown - 1);
+
     if (collision.countdown < 1 && collision.check(world, *this) != CollisionHit::None)
     {
         goOff(world, nullptr);
         return StepResult::Finished;
     }
+
     const data::WeaponType& body = type(world);
+
     if (pose.position.y > body.burstHeight())
     {
         follow();
         return StepResult::Going;
     }
+
     if (body.kind == kBombRocket)
     {
         drive();
         return StepResult::Going;
     }
+
     goOff(world, nullptr);
+
     return StepResult::Finished;
 }
 

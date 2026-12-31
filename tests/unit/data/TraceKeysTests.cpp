@@ -10,13 +10,16 @@ using namespace reborn;
 TEST_CASE("trace keys: every code's name back to its code; names of their own and 0xNN")
 {
     std::array<char, 4> scratch{};
+
     for (unsigned code = 0; code < 0x80; ++code)
     {
         const std::string_view name = data::traceKeyName(static_cast<uint8_t>(code), scratch);
         const std::optional<uint8_t> back = data::traceKeyCode(name);
+
         REQUIRE(back.has_value());
         CHECK(*back == static_cast<uint8_t>(code));
     }
+
     CHECK(data::traceKeyName(0x01, scratch) == "escape");
     CHECK(data::traceKeyName(0x0B, scratch) == "0");
     CHECK(data::traceKeyName(0x38, scratch) == "alt");
@@ -47,6 +50,7 @@ TEST_CASE("trace keys: the recorder's key script, its CTRL steps one after its s
     size_t badAt = 0;
     const std::optional<size_t> count =
         data::parseKeyScript("PageUp@16,Down@280+24,h@8,Add@3+2,0x1d@5,NumPad5@1", keys, badAt);
+
     REQUIRE(count.has_value());
     REQUIRE(*count == 12u);
     CHECK(keys[0].step == 2u); // NumPad5@1 pressed: handled after step 1
@@ -76,6 +80,8 @@ TEST_CASE("trace keys: the recorder's key script, its CTRL steps one after its s
     CHECK_FALSE(data::parseKeyScript("H8", keys, badAt).has_value());
     CHECK_FALSE(data::parseKeyScript("H@8+", keys, badAt).has_value());
     CHECK_FALSE(data::parseKeyScript("0x80@1", keys, badAt).has_value());
+
     std::array<data::ScriptedKey, 3> few{};
+
     CHECK_FALSE(data::parseKeyScript("H@1,J@2", few, badAt).has_value());
 }

@@ -43,6 +43,7 @@ public:
     PlayerSound(bridge::Io& io, Screen& screen) : io_(io), screen_(screen) {}
     PlayerSound(const PlayerSound&) = delete;
     PlayerSound& operator=(const PlayerSound&) = delete;
+
     ~PlayerSound() override
     {
         end();
@@ -54,6 +55,7 @@ public:
     void frame(const sim::World& world);
     // Its thread ended and the flight's sound told in the log.
     void end();
+
     // The volume the phone's keys set, %; none: they did not.
     std::optional<uint32_t> volumeSet() const
     {
@@ -65,6 +67,7 @@ public:
     {
         return kRate;
     }
+
     bool start(audio::SampleFormat format, uint32_t rate) override;
     void put(std::span<const uint8_t> bytes) override;
     uint32_t queuedBytes() const override;

@@ -16,6 +16,7 @@ TEST_CASE("start: who is asked")
         bool dialogsOff;
         bool attended;
     };
+
     const Case cases[] = {
         {{"reborn"}, false, true},
         {{"reborn"}, true, false},
@@ -38,6 +39,7 @@ TEST_CASE("start: who is asked")
         {{"reborn", "--hidden-window", "--dialog-answers", "a.txt"}, false, true},
         {{"reborn", "--hidden-window", "--menu-script", "a.txt"}, true, true},
     };
+
     for (const Case& c : cases)
     {
         CAPTURE(c.arguments.back());
@@ -55,6 +57,7 @@ TEST_CASE("start: the game's folder and what runs")
         StartGame game;
         StartRun run;
     };
+
     const Case cases[] = {
         {"alone",
          {true, false, false, false, false, false, false, false, false},
@@ -131,10 +134,13 @@ TEST_CASE("start: the game's folder and what runs")
          StartGame::Given,
          StartRun::Nothing},
     };
+
     for (const Case& c : cases)
     {
         CAPTURE(c.name);
+
         const StartPlan plan = planStart(c.facts);
+
         CHECK(plan.game == c.game);
         CHECK(plan.run == c.run);
     }
@@ -145,9 +151,11 @@ TEST_CASE("start: a mission flown from the menu has the time as its seed, a scri
     // A person in the menu: another flight each time, as the original's (the system's time).
     CHECK(menuFlightSeed(false, 0, false, 1234567) == 1234567);
     CHECK(menuFlightSeed(false, 0, false, 1234568) == 1234568);
+
     // --seed is the player's own word, whatever the time; 0 too.
     CHECK(menuFlightSeed(true, 77, false, 1234567) == 77);
     CHECK(menuFlightSeed(true, 0, false, 1234567) == 0);
+
     // A menu's script (a test, a film) flies the same flight each time.
     CHECK(menuFlightSeed(false, 0, true, 1234567) == 0);
 }
@@ -158,9 +166,11 @@ TEST_CASE("start: a flight from the menu keeps the settings' object detail, a sc
     CHECK(menuFlightObjectDetail(false, -1, false, 3) == 3);
     CHECK(menuFlightObjectDetail(false, -1, false, 1) == 1);
     CHECK(menuFlightObjectDetail(false, -1, false, -1) == -1);
+
     // --object-detail is the player's own word.
     CHECK(menuFlightObjectDetail(true, 0, false, 3) == 0);
     CHECK(menuFlightObjectDetail(true, -1, false, 3) == -1);
+
     // A menu's script flies with the game's own su27.ini, as the original and every comparison with it.
     CHECK(menuFlightObjectDetail(false, -1, true, 3) == -1);
 }

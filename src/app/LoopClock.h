@@ -26,10 +26,12 @@ public:
     {
         return startUs_;
     }
+
     uint64_t us() const
     {
         return displayHz_ != 0 ? startUs_ + displayUs_ : stands_ ? standsAtUs_ : wall_() - stoodUs_;
     }
+
     // The same without the time it stood.
     uint64_t pictureUs() const
     {
@@ -41,14 +43,17 @@ public:
         standsAtUs_ = us();
         stands_ = true;
     }
+
     void goOn()
     {
         if (stands_ && displayHz_ == 0)
         {
             stoodUs_ = wall_() - standsAtUs_;
         }
+
         stands_ = false;
     }
+
     bool stands() const
     {
         return stands_;
@@ -61,11 +66,13 @@ public:
         {
             return;
         }
+
         if (stands_)
         {
             stoodUs_ += 1000000u / displayHz_;
             return;
         }
+
         ++refreshes_;
         displayUs_ = irregular_
                          ? displayUs_ + static_cast<uint64_t>(chance_.draw(12) + 1) * 1000000u / (4u * displayHz_)

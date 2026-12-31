@@ -24,6 +24,7 @@ class SimRandom
 {
 public:
     constexpr SimRandom() = default;
+
     constexpr explicit SimRandom(uint32_t state) : state_(state) {}
 
     constexpr uint32_t state() const
@@ -41,8 +42,10 @@ public:
     constexpr int32_t draw(int32_t range)
     {
         state_ = nextState(state_);
+
         const uint32_t high = (state_ & 0x7FFF0000u) >> 16;
         const uint32_t low16 = static_cast<uint32_t>(range) & 0xFFFFu;
+
         // At most 0x7FFF * 0xFFFF: the product fits 31 bits, so the original's arithmetic shift is a plain one.
         return static_cast<int32_t>((high * low16) >> 15);
     }
@@ -57,6 +60,7 @@ class CloudRandom
 {
 public:
     constexpr CloudRandom() = default;
+
     constexpr explicit CloudRandom(uint32_t state) : state_(state) {}
 
     constexpr uint32_t state() const

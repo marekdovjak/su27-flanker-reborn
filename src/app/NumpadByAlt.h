@@ -42,6 +42,7 @@ private:
         uint16_t place = 0;
         uint16_t given = 0;
     };
+
     std::array<Held, kKeys> held_{};
     size_t count_ = 0;
     uint8_t alts_ = 0; // bit 0 the left one, bit 1 the right one

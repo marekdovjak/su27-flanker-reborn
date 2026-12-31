@@ -20,10 +20,12 @@ std::string_view trimmed(std::string_view text)
     {
         text.remove_prefix(1);
     }
+
     while (!text.empty() && isSpace(text.back()))
     {
         text.remove_suffix(1);
     }
+
     return text;
 }
 
@@ -41,6 +43,7 @@ bool sameWord(std::string_view a, std::string_view b)
     {
         return false;
     }
+
     for (size_t i = 0; i < a.size(); ++i)
     {
         if (lower(a[i]) != lower(b[i]))
@@ -48,6 +51,7 @@ bool sameWord(std::string_view a, std::string_view b)
             return false;
         }
     }
+
     return true;
 }
 
@@ -57,15 +61,19 @@ bool parseNumber(std::string_view text, uint32_t& value)
     {
         return false;
     }
+
     value = 0;
+
     for (const char c : text)
     {
         if (c < '0' || c > '9')
         {
             return false;
         }
+
         value = value * 10 + static_cast<uint32_t>(c - '0');
     }
+
     return true;
 }
 
@@ -76,11 +84,13 @@ bool parseOnOff(std::string_view text, bool& value)
         value = true;
         return true;
     }
+
     if (sameWord(text, "off") || sameWord(text, "no") || sameWord(text, "false") || text == "0")
     {
         value = false;
         return true;
     }
+
     return false;
 }
 
@@ -88,11 +98,14 @@ bool parseOnOff(std::string_view text, bool& value)
 bool gameLineOf(std::string_view line, std::string_view& folder)
 {
     const size_t equals = line.find('=');
+
     if (equals == std::string_view::npos || !sameWord(trimmed(line.substr(0, equals)), "game"))
     {
         return false;
     }
+
     folder = trimmed(line.substr(equals + 1));
+
     return true;
 }
 
@@ -109,23 +122,28 @@ struct Text
             ok = false;
             return;
         }
+
         for (const char c : text)
         {
             out[length++] = c;
         }
     }
+
     void add(uint32_t value)
     {
         std::array<char, 10> digits{};
         size_t count = 0;
+
         do
         {
             digits[count++] = static_cast<char>('0' + value % 10);
             value /= 10;
         } while (value != 0);
+
         while (count > 0)
         {
             const char c = digits[--count];
+
             add(std::string_view(&c, 1));
         }
     }
@@ -136,12 +154,14 @@ struct Text
 std::string_view ProgramSettings::gameFolder() const
 {
     const std::string_view whole(game.data(), game.size());
+
     return whole.substr(0, whole.find('\0'));
 }
 
 std::string_view ProgramSettings::callsignName() const
 {
     const std::string_view whole(callsign.data(), callsign.size());
+
     return whole.substr(0, whole.find('\0'));
 }
 
@@ -151,11 +171,14 @@ bool ProgramSettings::setCallsign(std::string_view name)
     {
         return false;
     }
+
     callsign = {};
+
     for (size_t i = 0; i < name.size() && i + 1 < callsign.size(); ++i) // no longer than that: isCallsign
     {
         callsign[i] = name[i];
     }
+
     return true;
 }
 
@@ -165,11 +188,14 @@ bool ProgramSettings::setGameFolder(std::string_view folder)
     {
         return false;
     }
+
     game = {};
+
     for (size_t i = 0; i < folder.size(); ++i)
     {
         game[i] = folder[i];
     }
+
     return true;
 }
 
@@ -191,6 +217,7 @@ std::string_view smoothSettingName(SmoothSetting smooth)
     case SmoothSetting::Predict:
         return "predict";
     }
+
     return "off";
 }
 
@@ -205,6 +232,7 @@ std::string_view swapSettingName(SwapSetting swap)
     case SwapSetting::Adaptive:
         return "adaptive";
     }
+
     return "adaptive";
 }
 
@@ -226,6 +254,7 @@ std::string_view invertSettingName(InvertSetting invert)
     case InvertSetting::Both:
         return "both";
     }
+
     return "none";
 }
 
@@ -240,6 +269,7 @@ bool invertSettingOf(std::string_view name, InvertSetting& invert)
             return true;
         }
     }
+
     return false;
 }
 
@@ -253,6 +283,7 @@ bool lookSettingOf(std::string_view name, LookSetting& look)
             return true;
         }
     }
+
     return false;
 }
 
@@ -267,6 +298,7 @@ bool rendererSettingOf(std::string_view name, RendererSetting& renderer)
             return true;
         }
     }
+
     return false;
 }
 
@@ -280,6 +312,7 @@ bool smoothSettingOf(std::string_view name, SmoothSetting& smooth)
             return true;
         }
     }
+
     return false;
 }
 
@@ -293,6 +326,7 @@ bool swapSettingOf(std::string_view name, SwapSetting& swap)
             return true;
         }
     }
+
     return false;
 }
 
@@ -307,6 +341,7 @@ std::string_view soundSettingName(SoundSetting sound)
     case SoundSetting::Modern:
         return "modern";
     }
+
     return "modern";
 }
 
@@ -321,6 +356,7 @@ std::string_view soundInterpolationName(SoundInterpolation interpolation)
     case SoundInterpolation::Cubic:
         return "cubic";
     }
+
     return "cubic";
 }
 
@@ -334,6 +370,7 @@ bool soundSettingOf(std::string_view name, SoundSetting& sound)
             return true;
         }
     }
+
     return false;
 }
 
@@ -348,6 +385,7 @@ std::string_view joystickSettingName(JoystickSetting joystick)
     case JoystickSetting::On:
         return "on";
     }
+
     return "on";
 }
 
@@ -366,6 +404,7 @@ bool gamepadSettingOf(std::string_view name, GamepadSetting& gamepad)
             return true;
         }
     }
+
     return false;
 }
 
@@ -384,6 +423,7 @@ bool touchSettingOf(std::string_view name, TouchSetting& touch)
             return true;
         }
     }
+
     return false;
 }
 
@@ -402,6 +442,7 @@ bool classicSizeSettingOf(std::string_view name, ClassicSizeSetting& size)
             return true;
         }
     }
+
     return false;
 }
 
@@ -416,6 +457,7 @@ std::string_view mirrorsSettingName(MirrorsSetting mirrors)
     case MirrorsSetting::On:
         return "on";
     }
+
     return "game";
 }
 
@@ -429,6 +471,7 @@ bool mirrorsSettingOf(std::string_view name, MirrorsSetting& mirrors)
             return true;
         }
     }
+
     return false;
 }
 
@@ -447,6 +490,7 @@ bool sideMarksSettingOf(std::string_view name, SideMarksSetting& marks)
             return true;
         }
     }
+
     return false;
 }
 
@@ -463,6 +507,7 @@ std::string_view hillReliefSettingName(HillReliefSetting relief)
     case HillReliefSetting::Strong:
         return "strong";
     }
+
     return "off";
 }
 
@@ -477,6 +522,7 @@ bool hillReliefSettingOf(std::string_view name, HillReliefSetting& relief)
             return true;
         }
     }
+
     return false;
 }
 
@@ -493,6 +539,7 @@ std::string_view seaSettingName(SeaSetting sea)
     case SeaSetting::Strong:
         return "strong";
     }
+
     return "off";
 }
 
@@ -506,6 +553,7 @@ bool seaSettingOf(std::string_view name, SeaSetting& sea)
             return true;
         }
     }
+
     return false;
 }
 
@@ -520,6 +568,7 @@ std::string_view smokeSettingName(SmokeSetting smoke)
     case SmokeSetting::Strong:
         return "strong";
     }
+
     return "off";
 }
 
@@ -533,6 +582,7 @@ bool smokeSettingOf(std::string_view name, SmokeSetting& smoke)
             return true;
         }
     }
+
     return false;
 }
 
@@ -547,6 +597,7 @@ std::string_view groundShadowsSettingName(GroundShadowsSetting shadows)
     case GroundShadowsSetting::Strong:
         return "strong";
     }
+
     return "off";
 }
 
@@ -561,6 +612,7 @@ bool groundShadowsSettingOf(std::string_view name, GroundShadowsSetting& shadows
             return true;
         }
     }
+
     return false;
 }
 
@@ -574,6 +626,7 @@ bool joystickSettingOf(std::string_view name, JoystickSetting& joystick)
             return true;
         }
     }
+
     return false;
 }
 
@@ -588,6 +641,7 @@ bool soundInterpolationOf(std::string_view name, SoundInterpolation& interpolati
             return true;
         }
     }
+
     return false;
 }
 
@@ -600,58 +654,77 @@ ProgramSettings weakerDeviceSettings()
 {
     // The ground's reach and the detail stay: there they cost nearly nothing.
     ProgramSettings settings;
+
     settings.objectDistance = 2;
     settings.antialiasing = 0;
+
     return settings;
 }
 
 size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std::span<ProgramSettingsProblem> problems)
 {
     size_t count = 0;
+
     const auto problem = [&](uint32_t line, std::string_view reason)
     {
         if (count < problems.size())
         {
             problems[count] = {line, reason};
         }
+
         ++count;
     };
+
     uint32_t lineNumber = 0;
+
     while (!text.empty())
     {
         ++lineNumber;
+
         const size_t newline = text.find('\n');
         std::string_view line = text.substr(0, newline);
+
         text = newline == std::string_view::npos ? std::string_view() : text.substr(newline + 1);
+
         std::string_view folder;
+
         if (gameLineOf(line, folder))
         {
             if (folder.empty() || !settings.setGameFolder(folder))
             {
                 problem(lineNumber, "game takes the folder of Su-27 Flanker SCE 1.5");
             }
+
             continue;
         }
+
         const size_t comment = line.find('#');
+
         if (comment != std::string_view::npos)
         {
             line = line.substr(0, comment);
         }
+
         line = trimmed(line);
+
         if (line.empty())
         {
             continue;
         }
+
         const size_t equals = line.find('=');
+
         if (equals == std::string_view::npos)
         {
             problem(lineNumber, "not a setting: name = value");
             continue;
         }
+
         const std::string_view name = trimmed(line.substr(0, equals));
         const std::string_view value = trimmed(line.substr(equals + 1));
         uint32_t number = 0;
         bool ok = true;
+
         if (sameWord(name, "settings-version"))
         {
             if (!parseNumber(value, number) || number < 1)
@@ -662,6 +735,7 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
         else if (sameWord(name, "renderer"))
         {
             ok = rendererSettingOf(value, settings.renderer);
+
             if (!ok)
             {
                 problem(lineNumber, "renderer takes modern, classic or classic-smooth");
@@ -670,6 +744,7 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
         else if (sameWord(name, "fullscreen"))
         {
             ok = parseOnOff(value, settings.fullscreen);
+
             if (!ok)
             {
                 problem(lineNumber, "fullscreen takes on or off");
@@ -678,6 +753,7 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
         else if (sameWord(name, "night-lights"))
         {
             ok = parseOnOff(value, settings.nightLights);
+
             if (!ok)
             {
                 problem(lineNumber, "night-lights takes on or off");
@@ -686,6 +762,7 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
         else if (sameWord(name, "detail-fade"))
         {
             ok = parseOnOff(value, settings.detailFade);
+
             if (!ok)
             {
                 problem(lineNumber, "detail-fade takes on or off");
@@ -734,6 +811,7 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
         {
             ok = parseNumber(value, number) &&
                  (number == 0 || number == 2 || number == 4 || number == 8 || number == 16);
+
             if (ok)
             {
                 settings.antialiasing = number;
@@ -746,6 +824,7 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
         else if (sameWord(name, "swap"))
         {
             ok = swapSettingOf(value, settings.swap);
+
             if (!ok)
             {
                 problem(lineNumber, "swap takes vsync, adaptive or off");
@@ -770,6 +849,7 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
         else if (sameWord(name, "ground-distance") || sameWord(name, "object-distance") || sameWord(name, "detail"))
         {
             ok = parseNumber(value, number) && number >= 1 && number <= ProgramSettings::kMaxMultiplier;
+
             if (ok)
             {
                 (sameWord(name, "ground-distance")   ? settings.groundDistance
@@ -790,6 +870,7 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
             else
             {
                 ok = parseNumber(value, number) && number <= 3;
+
                 if (ok)
                 {
                     settings.objectDetail = static_cast<int32_t>(number);
@@ -803,6 +884,7 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
         else if (sameWord(name, "smooth"))
         {
             ok = smoothSettingOf(value, settings.smooth);
+
             if (!ok)
             {
                 problem(lineNumber, "smooth takes off, interpolate or predict");
@@ -811,6 +893,7 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
         else if (sameWord(name, "look"))
         {
             ok = lookSettingOf(value, settings.look);
+
             if (!ok)
             {
                 problem(lineNumber, "look takes smooth or flat");
@@ -918,17 +1001,24 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
             size_t read = 0;
             size_t at = 0;
             bool good = true;
+
             while (good && at < value.size())
             {
                 size_t end = value.find(' ', at);
+
                 end = end == std::string_view::npos ? value.size() : end;
+
                 const std::string_view word = value.substr(at, end - at);
+
                 at = end + 1;
+
                 if (word.empty())
                 {
                     continue;
                 }
+
                 uint32_t axis = 0;
+
                 if (read == axes.size())
                 {
                     good = false;
@@ -946,6 +1036,7 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
                     good = false;
                 }
             }
+
             if (good && read == axes.size())
             {
                 settings.joystickAxes = axes;
@@ -991,18 +1082,26 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
             size_t words = 0;
             bool good = true;
             bool none = false;
+
             while (good && at < value.size())
             {
                 size_t end = value.find(' ', at);
+
                 end = end == std::string_view::npos ? value.size() : end;
+
                 const std::string_view word = value.substr(at, end - at);
+
                 at = end + 1;
+
                 if (word.empty())
                 {
                     continue;
                 }
+
                 ++words;
+
                 bool known = false;
+
                 for (size_t i = 0; i < kJoystickAxisWords.size(); ++i)
                 {
                     if (sameWord(word, kJoystickAxisWords[i]))
@@ -1011,13 +1110,16 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
                         invert[i] = true;
                     }
                 }
+
                 if (sameWord(word, "none"))
                 {
                     known = true;
                     none = true;
                 }
+
                 good = known;
             }
+
             if (good && words != 0 && (!none || words == 1))
             {
                 settings.joystickInvert = invert;
@@ -1030,6 +1132,7 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
         else if (sameWord(name, "editor-map"))
         {
             ok = sameWord(value, "perspective") || sameWord(value, "flat");
+
             if (ok)
             {
                 settings.mapPerspective = sameWord(value, "perspective");
@@ -1042,6 +1145,7 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
         else if (sameWord(name, "menu-background"))
         {
             ok = sameWord(value, "live") || sameWord(value, "calm");
+
             if (ok)
             {
                 settings.menuLive = sameWord(value, "live");
@@ -1055,6 +1159,7 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
         {
             ok = parseOnOff(value,
                             sameWord(name, "outside-mouse") ? settings.outsideMouse : settings.outsideMouseClassic);
+
             if (!ok)
             {
                 problem(lineNumber, "outside-mouse and outside-mouse-classic take on or off");
@@ -1063,6 +1168,7 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
         else if (sameWord(name, "outside-invert"))
         {
             ok = invertSettingOf(value, settings.outsideInvert);
+
             if (!ok)
             {
                 problem(lineNumber, "outside-invert takes none, across, up or both");
@@ -1080,6 +1186,7 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
                 uint32_t* value;
                 std::string_view reason;
             };
+
             const Range ranges[] = {
                 {"outside-turn", ProgramSettings::kMinTurn, ProgramSettings::kMaxTurn, &settings.outsideTurn,
                  "outside-turn takes 10 to 1440 degrees"},
@@ -1092,11 +1199,13 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
                 {"outside-ease", 0, ProgramSettings::kMaxEase, &settings.outsideEase,
                  "outside-ease takes 0 to 1000 ms"},
             };
+
             for (const Range& range : ranges)
             {
                 if (sameWord(name, range.name))
                 {
                     ok = parseNumber(value, number) && number >= range.least && number <= range.most;
+
                     if (ok)
                     {
                         *range.value = number;
@@ -1113,6 +1222,7 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
             problem(lineNumber, "an unknown setting");
         }
     }
+
     return count;
 }
 
@@ -1360,6 +1470,7 @@ void addValue(Text& text, const ProgramSettings& settings, std::string_view name
     else if (name == "outside-mouse" || name == "outside-mouse-classic")
     {
         const bool on = name == "outside-mouse" ? settings.outsideMouse : settings.outsideMouseClassic;
+
         text.add(on ? std::string_view("on") : std::string_view("off"));
     }
     else if (name == "outside-invert")
@@ -1415,6 +1526,7 @@ void addValue(Text& text, const ProgramSettings& settings, std::string_view name
         for (size_t i = 0; i < settings.joystickAxes.size(); ++i)
         {
             text.add(i == 0 ? "" : " ");
+
             if (settings.joystickAxes[i] == ProgramSettings::kNoAxis)
             {
                 text.add("none");
@@ -1428,6 +1540,7 @@ void addValue(Text& text, const ProgramSettings& settings, std::string_view name
     else if (name == "joystick-invert")
     {
         bool any = false;
+
         for (size_t i = 0; i < settings.joystickInvert.size(); ++i)
         {
             if (settings.joystickInvert[i])
@@ -1437,6 +1550,7 @@ void addValue(Text& text, const ProgramSettings& settings, std::string_view name
                 any = true;
             }
         }
+
         if (!any)
         {
             text.add("none");
@@ -1462,22 +1576,29 @@ bool addSetting(Text& text, const ProgramSettings& settings, const ProgramSettin
     if (name == "game")
     {
         const std::string_view folder = settings.gameFolder();
+
         text.add(folder.empty() ? "# game =" : "game = ");
         text.add(folder);
+
         return folder.empty();
     }
+
     std::array<char, 32> own{};
     std::array<char, 32> fallback{};
     Text mine{own};
     Text theirs{fallback};
+
     addValue(mine, settings, name);
     addValue(theirs, defaults, name);
+
     const std::string_view value(own.data(), mine.length);
     const bool isDefault = value == std::string_view(fallback.data(), theirs.length);
+
     text.add(isDefault ? "# " : "");
     text.add(name);
     text.add(value.empty() ? " =" : " = ");
     text.add(value);
+
     return isDefault;
 }
 
@@ -1486,7 +1607,9 @@ std::string_view nextLine(std::string_view& text)
 {
     const size_t newline = text.find('\n');
     const std::string_view line = text.substr(0, newline);
+
     text = newline == std::string_view::npos ? std::string_view() : text.substr(newline + 1);
+
     return line;
 }
 
@@ -1494,18 +1617,24 @@ std::string_view nextLine(std::string_view& text)
 bool settingOf(std::string_view line, std::string_view& name, std::string_view& value)
 {
     const size_t comment = line.find('#');
+
     if (comment != std::string_view::npos)
     {
         line = line.substr(0, comment);
     }
+
     line = trimmed(line);
+
     const size_t equals = line.find('=');
+
     if (equals == std::string_view::npos)
     {
         return false;
     }
+
     name = trimmed(line.substr(0, equals));
     value = trimmed(line.substr(equals + 1));
+
     return true;
 }
 
@@ -1520,24 +1649,28 @@ bool isProgramSetting(std::string_view name)
             return true;
         }
     }
+
     return false;
 }
 
 size_t writeProgramSettings(const ProgramSettings& settings, const ProgramSettings& defaults, std::span<char> out)
 {
     Text text{out};
+
     text.add(
         "# Su-27 Flanker Reborn's settings (the command line goes above them). Lines: name = value; # a comment.\n");
     text.add(kDefaultsNote);
     text.add("settings-version = ");
     text.add(kProgramSettingsVersion);
     text.add("\n\n");
+
     for (const SettingLine& line : kSettingLines)
     {
         text.add(line.comment);
         addSetting(text, settings, defaults, line.name);
         text.add("\n");
     }
+
     return text.ok ? text.length : 0;
 }
 
@@ -1548,12 +1681,15 @@ size_t setProgramSettingLine(std::string_view text, const ProgramSettings& setti
     {
         return 0;
     }
+
     std::array<char, ProgramSettings::kMaxGameFolder + 16> own{};
     std::array<char, 64> fallback{};
     Text mine{own};
     Text theirs{fallback};
     const bool isDefault = addSetting(mine, settings, defaults, name);
+
     addSetting(theirs, defaults, defaults, name);
+
     const std::string_view written(own.data(), mine.length);
     const std::string_view defaultLine(fallback.data(), theirs.length);
 
@@ -1563,37 +1699,49 @@ size_t setProgramSettingLine(std::string_view text, const ProgramSettings& setti
     {
         std::string_view its;
         std::string_view value;
+
         return sameWord(name, "game") ? gameLineOf(line, value) : settingOf(line, its, value) && sameWord(its, name);
     };
+
     const auto noteOf = [&](std::string_view line, size_t from)
     {
         size_t at = sameWord(name, "game") ? std::string_view::npos : line.find('#', from);
+
         if (at == std::string_view::npos)
         {
             return std::string_view();
         }
+
         while (at > 0 && isSpace(line[at - 1]))
         {
             --at;
         }
+
         line = line.substr(at);
+
         return !line.empty() && line.back() == '\r' ? line.substr(0, line.size() - 1) : line;
     };
+
     // The comment of the default: `# name = default`, its spaces any, a comment after it allowed.
     const auto commentsDefault = [&](std::string_view line)
     {
         line = trimmed(line);
+
         if (line.empty() || line.front() != '#' || !sets(line.substr(1)))
         {
             return false;
         }
+
         const auto valueOf = [&](std::string_view of)
         {
             std::string_view its;
             std::string_view value;
+
             sameWord(name, "game") ? gameLineOf(of, value) : settingOf(of, its, value);
+
             return value;
         };
+
         return sameWord(valueOf(line.substr(1)), valueOf(defaultLine.substr(1)));
     };
 
@@ -1602,10 +1750,13 @@ size_t setProgramSettingLine(std::string_view text, const ProgramSettings& setti
     size_t comment = kNone; // the first comment of its default
     size_t count = 0;
     bool returns = false; // the file's lines end with "\r\n"
+
     for (std::string_view rest = text; !rest.empty(); ++count)
     {
         const std::string_view line = nextLine(rest);
+
         returns = returns || (!line.empty() && line.back() == '\r');
+
         if (sets(line))
         {
             value = count;
@@ -1615,14 +1766,18 @@ size_t setProgramSettingLine(std::string_view text, const ProgramSettings& setti
             comment = count;
         }
     }
+
     const size_t place = value != kNone ? value : isDefault ? kNone : comment;
     Text result{out};
     size_t number = 0;
     bool broken = true;
+
     for (std::string_view rest = text; !rest.empty(); ++number)
     {
         broken = rest.find('\n') != std::string_view::npos;
+
         const std::string_view line = nextLine(rest);
+
         // Back at the default no line may set it, or an earlier one would come into force.
         if (number == place || (isDefault && sets(line)))
         {
@@ -1634,15 +1789,19 @@ size_t setProgramSettingLine(std::string_view text, const ProgramSettings& setti
         {
             result.add(line);
         }
+
         result.add(broken ? "\n" : "");
     }
+
     if (place == kNone && !isDefault)
     {
         const std::string_view end = returns ? "\r\n" : "\n";
+
         result.add(broken ? "" : end);
         result.add(written);
         result.add(end);
     }
+
     return result.ok ? result.length : 0;
 }
 
@@ -1652,37 +1811,46 @@ void takeProgramSetting(ProgramSettings& settings, const ProgramSettings& from, 
     {
         return;
     }
+
     std::array<char, ProgramSettings::kMaxGameFolder + 16> bytes{};
     Text text{bytes};
+
     addSetting(text, from, from, name);
+
     std::string_view line(bytes.data(), text.length);
+
     if (!line.empty() && line.front() == '#') // the comment of a default
     {
         line.remove_prefix(1);
     }
+
     readProgramSettings(line, settings, {});
 }
 
 size_t setGameFolderLine(std::string_view text, std::string_view folder, std::span<char> out)
 {
     ProgramSettings settings;
+
     return settings.setGameFolder(folder) ? setProgramSettingLine(text, settings, {}, "game", out) : 0;
 }
 
 uint32_t programSettingsVersion(std::string_view text)
 {
     uint32_t version = 1;
+
     while (!text.empty())
     {
         std::string_view name;
         std::string_view value;
         uint32_t number = 0;
+
         if (settingOf(nextLine(text), name, value) && sameWord(name, "settings-version") &&
             parseNumber(value, number) && number >= 1)
         {
             version = number;
         }
     }
+
     return version;
 }
 
@@ -1690,19 +1858,24 @@ size_t upgradeProgramSettings(std::string_view text, const ProgramSettings& defa
                               size_t& changed)
 {
     changed = 0;
+
     Text result{out};
+
     result.add("settings-version = ");
     result.add(kProgramSettingsVersion);
     result.add("\n");
     result.add(kDefaultsNote);
+
     // Version 1's defaults, a computer's: today's, and the earlier ones (smooth off; the distances 4 and 4, the detail
     // 2).
     const ProgramSettings today;
     ProgramSettings earlier;
+
     earlier.smooth = SmoothSetting::Off;
     earlier.groundDistance = 4;
     earlier.objectDistance = 4;
     earlier.detail = 2;
+
     while (!text.empty())
     {
         const bool broken = text.find('\n') != std::string_view::npos;
@@ -1710,18 +1883,21 @@ size_t upgradeProgramSettings(std::string_view text, const ProgramSettings& defa
         std::string_view name;
         std::string_view value;
         bool wasDefault = false;
+
         if (settingOf(line, name, value) && !sameWord(name, "settings-version"))
         {
             for (const ProgramSettings& base : {today, earlier})
             {
                 ProgramSettings read = base;
                 std::array<ProgramSettingsProblem, 1> problems{};
+
                 if (readProgramSettings(line, read, problems) == 0 && read == base)
                 {
                     wasDefault = true;
                 }
             }
         }
+
         if (wasDefault)
         {
             for (const SettingLine& setting : kSettingLines)
@@ -1735,6 +1911,7 @@ size_t upgradeProgramSettings(std::string_view text, const ProgramSettings& defa
                     ++changed;
                 }
             }
+
             if (!line.empty() && line.back() == '\r')
             {
                 result.add("\r");
@@ -1744,11 +1921,13 @@ size_t upgradeProgramSettings(std::string_view text, const ProgramSettings& defa
         {
             result.add(line);
         }
+
         if (broken)
         {
             result.add("\n");
         }
     }
+
     return result.ok ? result.length : 0;
 }
 

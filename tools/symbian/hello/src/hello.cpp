@@ -101,5 +101,6 @@ GLDEF_C TInt E32Main()
     }
 
     __UHEAP_MARKEND;
+
     return error;
 }

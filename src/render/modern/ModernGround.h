@@ -84,6 +84,7 @@ public:
     void destroy();
 
     void setTables(const data::PictureTables& tables);
+
     // The eye's way since the fade's beginning and the picture's time (render-modern.md "The fade"): in the smooth look
     // the tiles and the meshes come and go by it, a region made while one flies comes in; a Fade not on: at once.
     void setFade(const Fade& fade, uint64_t nowUs = 0)
@@ -91,11 +92,13 @@ public:
         fade_ = fade;
         fadeNowUs_ = nowUs;
     }
+
     // The night's points as glowing lamps in the smooth look (render-modern.md "The night's lights").
     void setLamps(bool on)
     {
         lampsOn_ = on;
     }
+
     // The map's blocks (the flight's map library); null: no ground. Forgets every chunk.
     void setMapFiles(sim::MapFiles* files);
     // The ground's distance: the original's reach times this (1 to 64).
@@ -105,27 +108,33 @@ public:
     // off and another the chunks are made anew, each drawn as it was until it is. False (`log` filled) when it cannot
     // be drawn: it is off then.
     bool setRelief(Relief relief, char* log = nullptr, size_t logSize = 0);
+
     Relief relief() const
     {
         return relief_;
     }
+
     // The sea's look in the smooth look (render-modern.md "The sea"; off is the default). False (`log` filled) when it
     // cannot be drawn: it is off then.
     bool setSea(Sea sea, char* log = nullptr, size_t logSize = 0);
+
     Sea sea() const
     {
         return seaLook_;
     }
+
     // The flight's time at the picture's moment (seconds): the waves drift with it.
     void setMoment(double seconds)
     {
         moment_ = seconds;
     }
+
     // A clock of µs the building is timed by (the report's buildUs); null: not timed.
     void setClock(uint64_t (*clock)())
     {
         timer_ = clock;
     }
+
     // With a clock: no step of a picture's building begun past so many µs (kBuildBudgetUs unless told otherwise), nor
     // after so many of the heavy ones.
     void setBuildBudget(uint64_t us, uint32_t heavySteps = kHeavySteps)
@@ -179,6 +188,7 @@ private:
     const std::array<data::GroundStyleRecord, data::kGroundStyles>* styleColours_ = nullptr;
 
     struct Chunk;
+
     struct Part
     {
         gl::GLuint vertices = 0;
@@ -188,6 +198,7 @@ private:
         int32_t count = 0;
         bool mesh = false;
     };
+
     // Of a pass drawn in cells: a part's indices in the list sent.
     struct Chosen
     {
@@ -197,6 +208,7 @@ private:
         size_t count = 0;
         size_t whole = 0; // the meshes' first ones, neither coming nor going
     };
+
     // A chunk's contested faces (scene.md "The ground's meshes"): their part of the meshes, its indices put in the
     // order of the faces' layers seen from the picture's eye when it differs from the order they hold.
     struct Contested
@@ -219,6 +231,7 @@ private:
         Vec3 low;               // their box (metres from the chunk's centre)
         Vec3 high;
     };
+
     struct Chunk
     {
         bool used = false;
@@ -236,6 +249,7 @@ private:
         size_t partCount = 0;
         Contested* contested = nullptr; // none: null
     };
+
     struct Scratch;
     struct Hills;
     struct Water;
@@ -299,10 +313,12 @@ private:
     void attributes(const PackedLayout& layout, const gl::StreamBuffer* stream);
     // Corners into the buffer bound, packed over themselves; how they lie in it.
     PackedLayout store(std::span<scene::GroundVertex> corners);
+
     bool fades() const
     {
         return fade_.on && look_ == Look::Smooth;
     }
+
     // How much of a chunk shows: less than 1 for a moment after it was made while one flies.
     float shareOf(const Chunk& chunk) const;
 
@@ -370,6 +386,7 @@ private:
     bool seaSent_ = false;                       // this picture's
     bool dotsSent_ = false;
     bool farSeaPassed_ = false; // its pass, this picture's first
+
     // The frame's palette in a texture: the view's, and the one with the screen's look (setScreenLook).
     struct PaletteTexture
     {
@@ -378,7 +395,9 @@ private:
         const std::array<data::GroundStyleRecord, data::kGroundStyles>* styles = nullptr; // whose it holds
         data::FramePalette palette{};
     };
+
     std::array<PaletteTexture, 2> palettes_{};
+
     struct Uniforms
     {
         gl::GLint matrix = -1, offset = -1, reach = -1, meshes = -1, flags = -1, farStyles = -1, patternRows = -1,
@@ -387,6 +406,7 @@ private:
                   made = -1, tiled = -1, tile = -1, strength = -1, waterColours = -1, skyLow = -1, skyHigh = -1,
                   seaHaze = -1, glint = -1, waves = -1, waveEye = -1, windEye = -1, mask = -1, maskEye = -1;
     };
+
     struct Program
     {
         void findUniforms(const gl::Functions& f);
@@ -395,6 +415,7 @@ private:
         uint8_t reads = 0;   // the corner's vectors it reads, a bit for each
         uint32_t setFor = 0; // the prepared picture (clock_) whose numbers it has
     };
+
     std::array<Program, kPrograms> programs_{};
     const Program* used_ = nullptr;
     uint8_t arrays_ = 0; // the arrays on, a bit for each

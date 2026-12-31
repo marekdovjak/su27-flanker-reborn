@@ -29,9 +29,11 @@ struct Log
             text[size++] = static_cast<char>('0' + number);
         }
     }
+
     bool is(const char* expected) const
     {
         size_t i = 0;
+
         for (; expected[i] != '\0'; ++i)
         {
             if (i >= size || text[i] != expected[i])
@@ -39,6 +41,7 @@ struct Log
                 return false;
             }
         }
+
         return i == size;
     }
 };
@@ -56,26 +59,32 @@ public:
     StepResult step(World& world) override
     {
         gLog.add('s', number);
+
         if (spawn != nullptr)
         {
             world.objects.add(*spawn);
             spawn = nullptr;
         }
+
         if (send)
         {
             world.messages.send({id, MessageQueue::kEveryObject, 7, static_cast<int16_t>(number)});
             send = false;
         }
+
         return result;
     }
+
     void oldStep(World&) override
     {
         gLog.add('o', number);
     }
+
     void flightModelStep(World&) override
     {
         gLog.add('f', number);
     }
+
     void receive(World&, const Message& message) override
     {
         gLog.add('r', number);
@@ -97,6 +106,7 @@ public:
         gLog.add('e', number);
         return again;
     }
+
     EventType type() const override
     {
         return kind;
@@ -111,12 +121,14 @@ public:
 GameData& emptyGame()
 {
     static GameData& game = *new GameData(); // (large: on the heap)
+
     return game;
 }
 
 World& freshWorld(data::MissionVersion version)
 {
     static World* world = nullptr;
+
     if (world != nullptr)
     {
         world->~World();
@@ -126,8 +138,10 @@ World& freshWorld(data::MissionVersion version)
     {
         world = new World(emptyGame());
     }
+
     world->version = version;
     gLog = Log();
+
     return *world;
 }
 } // namespace
@@ -138,6 +152,7 @@ TEST_CASE("object list: ids, buckets, the two lists, removing")
     Probe a(1);
     Probe b(2, 0); // never steps: the other list
     Probe c(3, kObjectFlightModel);
+
     list.add(a);
     list.add(b);
     list.add(c);
@@ -177,24 +192,29 @@ TEST_CASE("object list: ids wrap at 12 bits; two in one bucket")
     ObjectList list;
     Probe a(1);
     Probe b(2);
+
     for (int i = 0; i < 0xFF; ++i) // ids 1..0xFF given and taken back
     {
         list.add(a);
         list.remove(a);
     }
+
     list.add(a);
     list.add(b);
     CHECK(a.id == 0x100);
     CHECK(b.id == 0x101);
     list.remove(b);
+
     for (int i = 0x102; i <= 0x1000; ++i)
     {
         list.add(b);
         list.remove(b);
     }
+
     list.add(b);
     CHECK(b.id == 1); // 0x1001 & 0xFFF
     CHECK(list.added() == 0x1001u);
+
     // ids 1 and 0x100 in one bucket: (1 + 0x100) & 0xFF
     CHECK(ObjectList::bucketOf(1) == ObjectList::bucketOf(0x100));
     CHECK(list.find(1) == &b);
@@ -207,12 +227,16 @@ TEST_CASE("object list: ids wrap at 12 bits; two in one bucket")
 TEST_CASE("events: by their time, a new one before those of its time, a delay below 0 last")
 {
     World& world = freshWorld(data::MissionVersion::FM15);
+
     world.clock = 100;
+
     std::array<Countdown, 4> events{};
+
     for (int i = 0; i < 4; ++i)
     {
         events[static_cast<size_t>(i)].number = i;
     }
+
     world.events.schedule(events[0], 5, world.clock);
     world.events.schedule(events[1], 2, world.clock);
     world.events.schedule(events[2], 5, world.clock);           // before 0: the same time
@@ -237,6 +261,7 @@ TEST_CASE("events: by their time, a new one before those of its time, a delay be
 TEST_CASE("world: the clock through milliseconds, to a whole 1/8 s")
 {
     World& world = freshWorld(data::MissionVersion::FM10);
+
     world.setClock(739200);
     CHECK(world.clock == 739200u);
     world.setClock(739201);
@@ -253,15 +278,19 @@ TEST_CASE("world: an older mode's step in the original's order")
     Probe first(1, kObjectSteps | kObjectFlightModel);
     Probe second(2, kObjectSteps);
     Probe made(3, kObjectSteps | kObjectFlightModel);
+
     world.objects.add(first);
     world.objects.add(second); // list: second, first
     second.spawn = &made;
     first.send = true;
     first.result = StepResult::Finished;
+
     Countdown event;
+
     event.number = 9;
     world.events.schedule(event, 0, world.clock);
     world.step();
+
     // the event; the list from its head; the one made during it; the finished removed; the message to every object;
     // the older step of the objects with the flight model; no 128 Hz steps below FM12.
     CHECK(gLog.is("e9s2s1s3r3r2o3"));
@@ -277,10 +306,14 @@ TEST_CASE("world: an older mode's step in the original's order")
 TEST_CASE("world: FM15's 128 Hz steps split around the objects' step")
 {
     World& world = freshWorld(data::MissionVersion::FM15);
+
     world.split = 3;
+
     Probe aircraft(1, kObjectSteps | kObjectFlightModel);
+
     world.objects.add(aircraft);
     world.step();
+
     // the first step: none before (none due yet), 8 - 3 = 5 due before the next, the other 3 now
     CHECK(gLog.is("s1f1f1f1"));
     CHECK(world.fmStepsDue == 5);
@@ -297,10 +330,12 @@ public:
     bool afterStep(World& world) override
     {
         speeds[count++] = world.frameClock.speed;
+
         if (count == 1)
         {
             world.keyQueue.push(kKeyS);
         }
+
         return count < stopAfter;
     }
 
@@ -313,16 +348,19 @@ public:
 std::array<data::FrameLevel, data::kFrameLevels> testLevels()
 {
     std::array<data::FrameLevel, data::kFrameLevels> levels{};
+
     for (size_t i = 0; i < levels.size(); ++i)
     {
         levels[i] = {static_cast<int32_t>(31 + 8 * i), static_cast<int32_t>(10 + i), 2};
     }
+
     return levels;
 }
 
 TEST_CASE("frame clock: the time in ms, the steps and the 1/128 s part it reaches")
 {
     FrameClock clock;
+
     CHECK(clock.set(739200) == 739200u);
     CHECK(clock.timeMs == 46200000);
     CHECK(clock.part == 0);
@@ -335,12 +373,14 @@ TEST_CASE("frame clock: the time in ms, the steps and the 1/128 s part it reache
     clock.advance(1);
     CHECK(clock.steps == 739202u);
     CHECK(clock.part == 0);
+
     // set's slip: through whole 1/8 s, an even step
     CHECK(clock.set(739201) == 739200u);
     CHECK(clock.timeMs == 46200062);
     CHECK(clock.part == 0);
     CHECK(clock.firstMsOfStep(739201) == 46200063);
     CHECK(clock.stepStartMs(739201) == 46200062);
+
     // the files below FM15: no part, the drawn poses up to 20 ms ahead
     clock.predict = true;
     clock.set(10);
@@ -355,6 +395,7 @@ TEST_CASE("frame clock: the time in ms, the steps and the 1/128 s part it reache
 TEST_CASE("frame clock: the pictures' pacing, a late picture, the speed, fast time")
 {
     FrameClock clock;
+
     clock.setTables(testLevels(), 1000);
     clock.resume();
     CHECK(clock.level == 5);
@@ -372,11 +413,13 @@ TEST_CASE("frame clock: the pictures' pacing, a late picture, the speed, fast ti
     CHECK(clock.nextDueMs == 1142u + 79 + 8);
     CHECK(clock.lateness == 0);
     CHECK(clock.advanceLatenessMs() == 0);
+
     // more than `times` (2) pictures in a row with spare time: a level faster
     clock.present(clock.nextDueMs - 50);
     clock.present(clock.nextDueMs - 50);
     clock.present(clock.nextDueMs - 50);
     CHECK(clock.level == 5);
+
     // a lateness of more than a second counts as one; stopped, none
     clock.lateness = 5000;
     CHECK(clock.advanceLatenessMs() == 1000);
@@ -385,16 +428,19 @@ TEST_CASE("frame clock: the pictures' pacing, a late picture, the speed, fast ti
     clock.lateness = 300;
     CHECK(clock.advanceLatenessMs() == 0);
     CHECK(clock.pace(2100) == 0);
+
     // at four times the speed the lateness is a quarter of it in the wall clock's ms
     clock.speed = 4;
     clock.lateness = 200;
     CHECK(clock.advanceLatenessMs() == 50);
     clock.lateness = 0;
+
     // the time set: the next picture due a period after the next pacing
     clock.speed = 1;
     clock.set(16);
     CHECK(clock.pace(5000) == 71);
     CHECK(clock.nextDueMs == 5000u + 71 + 71);
+
     // Ctrl+A doubles up to 4 more a time, not from level 15; S stops or goes back to the normal speed
     clock.accelerate();
     CHECK(clock.speed == 2);
@@ -415,12 +461,14 @@ TEST_CASE("frame clock: the pictures' pacing, a late picture, the speed, fast ti
     CHECK(clock.level == 17);
     clock.setLevel(-1);
     CHECK(clock.level == 0);
+
     // the window left: stopped, the speed kept
     clock.speed = 4;
     clock.pause();
     CHECK(clock.speed == 0);
     clock.resumeAfterPause();
     CHECK(clock.speed == 4);
+
     // fast time: its own advance, a second more while the pictures keep up; the level stays
     clock.fastTime = true;
     CHECK(clock.pace(9000) == 2000);
@@ -433,11 +481,13 @@ TEST_CASE("frame clock: the pictures' pacing, a late picture, the speed, fast ti
 TEST_CASE("frame clock: the window's next picture moved onto the nearest step's moment")
 {
     FrameClock clock;
+
     clock.setTables(testLevels(), 1000);
     clock.resume();
     clock.advance(clock.pace(1000)); // the first: 71 ms, due at 1071
     CHECK(clock.timeMs == 71);
     clock.present(1050);
+
     // By the period the next picture's time is 142; the nearest step's first ms 125 (step 2; 188 is farther than half
     // a period): due 17 ms sooner, its advance 17 ms shorter, the next one a period after it.
     clock.alignNextToStep();
@@ -450,10 +500,12 @@ TEST_CASE("frame clock: the window's next picture moved onto the nearest step's 
     CHECK(clock.steps == 2);
     CHECK(clock.part == 0);
     CHECK(clock.nextDueMs == 1054u + 71);
+
     // The next: 196 by the period, step 3's 188 is 8 ms sooner.
     clock.present(1100);
     clock.alignNextToStep();
     CHECK(clock.alignMs == -8);
+
     // Not at another speed, nor in fast time: as the original paces.
     clock.alignMs = 0;
     clock.speed = 2;
@@ -468,9 +520,12 @@ TEST_CASE("frame clock: the window's next picture moved onto the nearest step's 
 TEST_CASE("world: a frame runs the steps its time reaches, the 128 Hz steps by the clock's part")
 {
     World& world = freshWorld(data::MissionVersion::FM15);
+
     world.forcedSplit = LoadOptions::kSplitFromClock;
     world.setClock(0);
+
     Probe aircraft(1, kObjectSteps | kObjectFlightModel);
+
     world.objects.add(aircraft);
     CHECK(world.runFrame(70) == FrameEnd::Going); // 70 ms: step 1, part 0
     CHECK(gLog.is("s1"));
@@ -493,6 +548,7 @@ TEST_CASE("world: a frame runs the steps its time reaches, the 128 Hz steps by t
     world.runFrame(200); // a late picture, 340 ms: steps 3..5 at once, each with the part 3
     CHECK(gLog.is("f1f1f1f1f1f1f1s1f1f1f1f1f1f1f1f1s1f1f1f1f1f1f1f1f1s1f1f1f1"));
     CHECK(world.clock == 5u);
+
     // forced: the part whatever the time
     world.forcedSplit = 6;
     gLog = Log();
@@ -503,28 +559,38 @@ TEST_CASE("world: a frame runs the steps its time reaches, the 128 Hz steps by t
 TEST_CASE("world: the frame's keys read before each step; the listener stops the frame")
 {
     World& world = freshWorld(data::MissionVersion::FM15);
+
     world.setClock(0);
     world.frameClock.speed = 1;
+
     Probe aircraft(1, kObjectSteps | kObjectFlightModel);
+
     world.objects.add(aircraft);
+
     SpeedListener listener;
+
     listener.stopAfter = 2;
+
     // four steps due; the pause key the listener pushes after the first is read before the second; it stops after two
     CHECK(world.runFrame(260, &listener) == FrameEnd::Stopped);
     CHECK(listener.count == 2);
     CHECK(listener.speeds[0] == 1);
     CHECK(listener.speeds[1] == 0);
     CHECK(world.clock == 2u);
+
     // a full key queue drops the key pushed into it
     KeyQueue queue;
+
     for (uint8_t key = 1; key <= KeyQueue::kSlots; ++key)
     {
         queue.push(key);
     }
+
     for (uint8_t key = 1; key < KeyQueue::kSlots; ++key)
     {
         CHECK(queue.pop() == key);
     }
+
     CHECK(queue.pop() == 0);
     CHECK(queue.empty());
 }
@@ -532,14 +598,18 @@ TEST_CASE("world: the frame's keys read before each step; the listener stops the
 TEST_CASE("world: the rates as parameters: the split follows the flight model's sub-steps")
 {
     static World* world = nullptr;
+
     if (world == nullptr)
     {
         world = new World(emptyGame(), SimRates{16, 4});
     }
+
     world->version = data::MissionVersion::FM15;
     world->forcedSplit = 1;
     gLog = Log();
+
     Probe aircraft(1, kObjectSteps | kObjectFlightModel);
+
     world->objects.add(aircraft);
     world->runFrame(70);
     world->runFrame(62);
@@ -550,8 +620,11 @@ TEST_CASE("world: the rates as parameters: the split follows the flight model's 
 TEST_CASE("world: no object left: the clock jumps to the mission's next event, or the end code 8")
 {
     World& world = freshWorld(data::MissionVersion::FM10);
+
     world.clock = 10;
+
     Countdown group;
+
     group.kind = EventType::FlightGroup;
     world.events.schedule(group, 50, world.clock);
     world.beginFrame();
@@ -559,6 +632,7 @@ TEST_CASE("world: no object left: the clock jumps to the mission's next event, o
     CHECK(world.flightEnd == kFlightOn);
 
     World& empty = freshWorld(data::MissionVersion::FM10);
+
     empty.beginFrame();
     CHECK(empty.flightEnd == kFlightMissionDone);
 }
@@ -566,6 +640,7 @@ TEST_CASE("world: no object left: the clock jumps to the mission's next event, o
 TEST_CASE("world: a frame's end: a crash or an ejection lets the flight go on, a quit and a track's end do not")
 {
     World& world = freshWorld(data::MissionVersion::FM10);
+
     for (const int32_t code :
          {kFlightCrashed, kFlightCollided, kFlightEjected, kFlightMidAir, kFlightMissionDone, kFlightEnd9})
     {
@@ -573,6 +648,7 @@ TEST_CASE("world: a frame's end: a crash or an ejection lets the flight go on, a
         CHECK_FALSE(world.endFrame());
         CHECK(world.flightEnd == kFlightOn);
     }
+
     for (const int32_t code : {kFlightQuit, kFlightTrackEnded})
     {
         world.flightEnd = code;
@@ -584,12 +660,15 @@ TEST_CASE("world: a frame's end: a crash or an ejection lets the flight go on, a
 TEST_CASE("stations: loaded from the extra values, emptied as their category leaves them")
 {
     data::SimTables tables{};
+
     tables.weaponTypes[1] = {true, 0x100, 0, 0x5, 0x6, 0x6, 0};    // a gun
     tables.weaponTypes[2] = {true, 0x200, 4, 0x10, 0x10, 0x10, 0}; // a bomb whose shot is the pylon's
     tables.weaponTypes[3] = {true, 0x400, 9, 0, 0, 0, 0};          // a missile
     tables.weaponTypes[4] = {true, 0x500, 2, 0, 0, 0, 0};          // another category
+
     Stations stations;
     std::array<uint32_t, Stations::kCount> extra{};
+
     extra[0] = 0x10096; // the gun, 150 rounds
     extra[1] = 0x20000; // a bomb station, empty
     extra[2] = 0x30002; // two missiles
@@ -620,6 +699,7 @@ TEST_CASE("stations: loaded from the extra values, emptied as their category lea
 TEST_CASE("airfields: the nearest, a near one at once")
 {
     data::SimTables tables{};
+
     tables.airfields[0].position = {0, 0, 0};
     tables.airfields[1].position = {100000, 0, 0};
     tables.airfields[2].position = {130000, 0, 0};
@@ -627,7 +707,9 @@ TEST_CASE("airfields: the nearest, a near one at once")
     tables.airfields[4].position = {1000000, 0, 0};
     tables.airfields[5].position = {1000000, 0, 0};
     tables.olderAirfield.position = {5, 6, 7};
+
     Airfields airfields;
+
     airfields.reset(tables);
     CHECK(airfields.nearest({120000, 0, 0}) == 1); // near enough: taken though slot 2 is nearer
     CHECK(airfields.nearest({180000, 0, 0}) == 2); // none near enough: the nearest

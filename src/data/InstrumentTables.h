@@ -224,18 +224,22 @@ public:
     {
         return head_;
     }
+
     const InstrumentShape& wantedCourse() const
     {
         return wantedCourse_;
     }
+
     const InstrumentShape& legCourse() const
     {
         return legCourse_;
     }
+
     const InstrumentShape& drift() const
     {
         return drift_;
     }
+
     // The byte `index` of the table at an offset (0 past the file's end, where the original reads on).
     uint8_t length(uint16_t table, int32_t index) const;
 

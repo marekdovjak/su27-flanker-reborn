@@ -40,6 +40,7 @@ public:
     // Before a frame: what the flight shows now and the ms since the last frame, then the keys and the stick given.
     // `placed`: the view is one whose camera turns round an object (its snapshot's camera.outside.placed).
     void frame(sim::FlightRun& run, scene::ViewKind view, bool placed, const scene::OverlayList* overlay, uint32_t ms);
+
     // The outside view by the fingers the controls did not take and by the held keys (scene.md "The outside view by the
     // mouse and touch"), as reborn's window turns it. `even`: the modern look's camera follows the numpad's steps, so
     // a held key's come by the clock and not by the keyboard's repeat.
@@ -48,6 +49,7 @@ public:
         look_.setSettings(settings);
         evenKeys_ = even && settings.easeMs != 0;
     }
+
     scene::OutsideLookControl& look()
     {
         return look_;
@@ -61,14 +63,17 @@ public:
     {
         return fingers_;
     }
+
     uint32_t fingersAtOnce() const
     {
         return atOnce_;
     }
+
     uint32_t keysPressed() const
     {
         return keysPressed_;
     }
+
     uint32_t keysGiven() const
     {
         return keysGiven_;

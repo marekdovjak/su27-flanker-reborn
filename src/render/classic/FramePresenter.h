@@ -39,6 +39,7 @@ public:
     {
         return width_;
     }
+
     int32_t height() const
     {
         return height_;

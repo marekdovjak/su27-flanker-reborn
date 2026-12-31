@@ -56,15 +56,18 @@ public:
     {
         return head_;
     }
+
     int32_t rows() const
     {
         return head_.height & ~kSymbolDrawingOrder;
     }
+
     // Its bytes, the head and the rows.
     size_t size() const
     {
         return sizeof(SymbolHeadRecord) + static_cast<size_t>(rows()) * static_cast<size_t>(head_.bytesPerRow);
     }
+
     // A pixel (x < width, y < rows()): in the file's order the high bit of a row's first byte is its leftmost pixel,
     // in drawing order the low bit.
     bool pixel(int32_t x, int32_t y) const;

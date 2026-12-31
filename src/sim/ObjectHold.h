@@ -18,25 +18,32 @@ public:
         {
             return;
         }
+
         if (object != nullptr)
         {
             object->holds = static_cast<uint16_t>(object->holds + 1);
         }
+
         SimObject* const before = object_;
+
         object_ = object;
+
         if (before != nullptr)
         {
             before->holds = static_cast<uint16_t>(before->holds - 1);
+
             if (before->holds == 0)
             {
                 before->released();
             }
         }
     }
+
     SimObject* get() const
     {
         return object_;
     }
+
     // Its id: 0 for nothing, a removed object or a map's own.
     uint16_t id() const
     {

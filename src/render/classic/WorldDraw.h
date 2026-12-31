@@ -145,11 +145,13 @@ public:
         log_ = log;
         logContext_ = context;
     }
+
     void setLevelFunction(LevelFunction function, void* context)
     {
         levelFunction_ = function;
         levelContext_ = context;
     }
+
     uint32_t anomalies(WorldAnomaly kind) const
     {
         return anomalyCounts_[static_cast<size_t>(kind)];
@@ -172,15 +174,18 @@ public:
     void setRandomCount(uint32_t count);
     // How many were drawn since that seed (walked: for a picture or two).
     uint32_t randomCount() const;
+
     // The drawing's random generator as it is, and set again (a picture drawn twice from the same numbers).
     uint32_t randomSeed() const
     {
         return drawSeed_;
     }
+
     void setRandomSeed(uint32_t seed)
     {
         drawSeed_ = seed;
     }
+
     // The map's tiles as the original's OpenGL driver reads them (their polygons cut convex: classic smooth), or as the
     // files hold them (nullptr: classic flat).
     void setConvexTiles(ConvexTiles* tiles)
@@ -334,6 +339,7 @@ private:
     static constexpr size_t kModelVertices = 1022;                    // DrawModel's corners on its stack
     static constexpr int32_t kModelDepth = 24;                        // the nesting followed (SCE 1.5: 6, the shadow)
     static constexpr size_t kSmoothCorners = 512;                     // DrawModel's corners' colours on its stack
+
     struct ModelBuffer
     {
         std::array<ClipCorner, kModelVertices> corners{};
@@ -343,6 +349,7 @@ private:
         // faces before at this depth left there (the original's stack, kept from call to call here; 0 at first).
         std::array<uint8_t, kSmoothCorners> cornerColours{};
     };
+
     const scene::ObjectModels* models_ = nullptr;
     std::array<ModelItem, kModelItems> modelItems_{};
     size_t modelItemCount_ = 0;

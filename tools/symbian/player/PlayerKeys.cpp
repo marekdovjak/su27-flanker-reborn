@@ -18,6 +18,7 @@ struct Arrow
     uint16_t place;  // the arrow's own
     uint16_t numpad; // with Shift: the view turned
 };
+
 constexpr Arrow kArrows[] = {
     {kScanLeft, kExtended | 0x4B, sim::kKeyNum4},
     {kScanRight, kExtended | 0x4D, sim::kKeyNum6},
@@ -30,6 +31,7 @@ struct Place
     int32_t scan;
     uint16_t place;
 };
+
 // A whole keyboard's keys that are the game's by their places, as on a PC (F1 to F11 and the numpad: placeOf).
 constexpr Place kPlaces[] = {
     {kScanTab, sim::kKeyTab},        {kScanHome, kExtended | 0x47},     {kScanEnd, kExtended | 0x4F},
@@ -51,10 +53,12 @@ uint16_t placeOf(int32_t scan)
     {
         return scan == kScanF11 ? uint16_t{sim::kKeyF11} : static_cast<uint16_t>(sim::kKeyF1 + (scan - kScanF1));
     }
+
     if (scan >= kScanNumSlash && scan <= kScanNumPeriod)
     {
         return kNumpad[scan - kScanNumSlash];
     }
+
     for (const Place& p : kPlaces)
     {
         if (p.scan == scan)
@@ -62,6 +66,7 @@ uint16_t placeOf(int32_t scan)
             return p.place;
         }
     }
+
     return 0;
 }
 
@@ -70,6 +75,7 @@ struct Character
     char character;
     uint16_t place;
 };
+
 // The game's own keys by their characters, then those that stand for keys a phone has not.
 constexpr Character kCharacters[] = {
     {'Q', sim::kKeyQ},
@@ -128,6 +134,7 @@ uint16_t placeOfCharacter(char character)
             return c.place;
         }
     }
+
     return 0;
 }
 } // namespace
@@ -141,6 +148,7 @@ const PlayerKeys::Held* PlayerKeys::held(int32_t scan) const
             return &h;
         }
     }
+
     return nullptr;
 }
 
@@ -150,15 +158,18 @@ size_t PlayerKeys::press(int32_t scan, uint16_t place, bool ctrl, std::span<Game
     {
         return 0; // pressed already: a character of a key that acted when it went down
     }
+
     for (Held& h : held_)
     {
         if (!h.used)
         {
             h = {scan, {place, true, ctrl}, true};
             keys[0] = h.key;
+
             return 1;
         }
     }
+
     return 0;
 }
 
@@ -166,6 +177,7 @@ size_t PlayerKeys::down(int32_t scan, uint32_t modifiers, std::span<GameKey, kMo
 {
     const bool ctrl = (modifiers & kModifierCtrls) != 0;
     const bool shift = (modifiers & kModifierShifts) != 0;
+
     for (const Arrow& arrow : kArrows)
     {
         if (arrow.scan == scan)
@@ -173,17 +185,22 @@ size_t PlayerKeys::down(int32_t scan, uint32_t modifiers, std::span<GameKey, kMo
             return press(scan, shift ? arrow.numpad : arrow.place, ctrl && !shift, keys);
         }
     }
+
     switch (scan)
     {
     case kScanSpace:
         return press(scan, shift ? sim::kKeyNum5 : sim::kKeySpace, false, keys); // with Shift the look ahead
+
     case kScanEnter:
         return press(scan, sim::kKeyTab, false, keys); // the lock
+
     case kScanBackspace:
         return press(scan, sim::kKeyBackspace, false, keys);
+
     default:
     {
         const uint16_t place = placeOf(scan);
+
         return place == 0 ? 0 : press(scan, place, ctrl, keys);
     }
     }
@@ -196,20 +213,25 @@ size_t PlayerKeys::character(int32_t scan, uint32_t code, uint32_t modifiers, bo
     {
         // Of a key held only the view's turn goes on, as the keyboard's repeat of the numpad does on a PC.
         const Held* const h = held(scan);
+
         if (h != nullptr && scene::CameraKeysHeld::cameraKey(h->key.place))
         {
             keys[0] = h->key;
             return 1;
         }
+
         return 0;
     }
+
     if (scan == kScanBackspace || scan == kScanEnter || scan == kScanSpace || placeOf(scan) != 0 ||
         held(scan) != nullptr)
     {
         return 0;
     }
+
     const bool ctrl = (modifiers & kModifierCtrls) != 0;
     char character = 0;
+
     if (code >= 'a' && code <= 'z')
     {
         character = static_cast<char>(code - 'a' + 'A');
@@ -222,12 +244,15 @@ size_t PlayerKeys::character(int32_t scan, uint32_t code, uint32_t modifiers, bo
     {
         character = static_cast<char>(code);
     }
+
     if (!ctrl && (character == 'U' || character == 'Y'))
     {
         wish_ = character == 'U' ? ViewWish::Outside : ViewWish::Map;
         return 0;
     }
+
     const uint16_t place = placeOfCharacter(character);
+
     return place == 0 ? 0 : press(scan, place, ctrl, keys);
 }
 
@@ -239,16 +264,20 @@ size_t PlayerKeys::up(int32_t scan, std::span<GameKey, kMost> keys)
         {
             h.used = false;
             keys[0] = {h.key.place, false, h.key.ctrl};
+
             return 1;
         }
     }
+
     return 0;
 }
 
 ViewWish PlayerKeys::wish()
 {
     const ViewWish asked = wish_;
+
     wish_ = ViewWish::None;
+
     return asked;
 }
 

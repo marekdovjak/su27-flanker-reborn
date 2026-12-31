@@ -25,6 +25,7 @@ struct Place
 {
     double x, y;
 };
+
 constexpr Place kFly{180.0, 105.0}; // the first page's large button
 constexpr Place kRecordings{262.0, 175.0};
 constexpr Place kEncyclopedia{98.0, 232.0};
@@ -57,8 +58,10 @@ size_t count(const Phone& phone, const std::string& begin)
 bool isMission(const std::filesystem::path& path)
 {
     std::string end = path.extension().string();
+
     std::transform(end.begin(), end.end(), end.begin(),
                    [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; });
+
     return end == ".mis" || end == ".trk";
 }
 
@@ -68,14 +71,18 @@ void inOrder(const std::filesystem::path& folder, std::vector<std::string>& file
 {
     std::vector<std::filesystem::path> here;
     std::vector<std::filesystem::path> folders;
+
     for (const auto& entry : std::filesystem::directory_iterator(folder))
     {
         (entry.is_directory() ? folders : here).push_back(entry.path());
     }
+
     const auto byName = [](const std::filesystem::path& a, const std::filesystem::path& b)
     { return a.filename().string() < b.filename().string(); };
+
     std::sort(here.begin(), here.end(), byName);
     std::sort(folders.begin(), folders.end(), byName);
+
     for (const std::filesystem::path& file : here)
     {
         if (isMission(file))
@@ -83,6 +90,7 @@ void inOrder(const std::filesystem::path& folder, std::vector<std::string>& file
             files.push_back(file.generic_string());
         }
     }
+
     for (const std::filesystem::path& within : folders)
     {
         inOrder(within, files);
@@ -96,17 +104,25 @@ TEST_CASE("player menu game: the missions and recordings of the desktop's list, 
     {
         return;
     }
+
     Phone phone;
+
     press(phone, 20000, kQuit);
+
     const player::MenuEnding ending = phone.menu("");
+
     INFO(phone.log());
     CHECK(ending == player::MenuEnding::Quit);
+
     std::vector<std::string> expected;
+
     inOrder(kGameDir, expected);
     CHECK(count(phone, "player.files=" + std::to_string(expected.size())) == 1);
     CHECK(count(phone, "player.lines_read=") == 1);
+
     // Each file read once for its line, in the list's order.
     std::vector<std::string> read;
+
     for (const std::string& path : phone.read)
     {
         if (isMission(path))
@@ -114,6 +130,7 @@ TEST_CASE("player menu game: the missions and recordings of the desktop's list, 
             read.push_back(std::filesystem::path(path).generic_string());
         }
     }
+
     CHECK(read == expected);
     CHECK(phone.blocks.empty());
 }
@@ -124,9 +141,11 @@ TEST_CASE("player menu game: ten flights one after another keep no memory, the l
     {
         return;
     }
+
     Phone phone;
     constexpr size_t kFlights = 10;
     uint32_t at = 20000; // the lines are read
+
     for (size_t i = 0; i < kFlights; ++i)
     {
         press(phone, at, i == 0 ? kFly : kAgain);
@@ -134,10 +153,13 @@ TEST_CASE("player menu game: ten flights one after another keep no memory, the l
         press(phone, at + 2500, kEndFlight);
         at += 22000;
     }
+
     press(phone, at, kToList);
     press(phone, at + 1000, kBack);
     press(phone, at + 2000, kQuit);
+
     const player::MenuEnding ending = phone.menu("-trace live.trace");
+
     INFO(phone.log());
     CHECK(ending == player::MenuEnding::Quit);
     CHECK(count(phone, "Flew T_FREEF.MIS") == kFlights);
@@ -148,7 +170,9 @@ TEST_CASE("player menu game: ten flights one after another keep no memory, the l
     CHECK(phone.staysAfter.front() == phone.staysAfter.back());
     CHECK(phone.blocks.empty());
     REQUIRE(phone.written.count("user\\last-mission.txt") == 1);
+
     const std::vector<uint8_t>& last = phone.written["user\\last-mission.txt"];
+
     CHECK(std::string(last.begin(), last.end()) == "game: MISSION/T_FREEF.MIS\n");
 }
 
@@ -158,20 +182,26 @@ TEST_CASE("player menu game: a recording watched by its own buttons, left by Bac
     {
         return;
     }
+
     Phone phone;
+
     press(phone, 20000, kRecordings);
     press(phone, 21000, kFirstLine);
     press(phone, 22000, kPlay);
     press(phone, 24000, kFlightMenu);
     press(phone, 24500, kEndFlight);
     press(phone, 46000, kAgain);
+
     Input leave{};
+
     leave.kind = Input::Kind::Leave; // what the window's thread makes of the key
     phone.script.emplace_back(48000, leave);
     press(phone, 70000, kToList);
     press(phone, 71000, kBack);
     press(phone, 72000, kQuit);
+
     const player::MenuEnding ending = phone.menu("");
+
     INFO(phone.log());
     CHECK(ending == player::MenuEnding::Quit);
     CHECK(count(phone, "player.controls=to watch") == 2);
@@ -186,9 +216,12 @@ TEST_CASE("player menu game: the settings are kept in the file, the flight recor
     {
         return;
     }
+
     Phone phone;
+
     // A file of the player's own: what is not changed on the pages stays as it is.
     const std::string own = "settings-version = 2\n# mine\nsound-volume = 30\n";
+
     phone.written["user\\reborn.ini"].assign(own.begin(), own.end());
     press(phone, 20000, kSettings);
     press(phone, 21000, kMirrorsOn);
@@ -196,7 +229,9 @@ TEST_CASE("player menu game: the settings are kept in the file, the flight recor
     press(phone, 23000, kTabGame);
     press(phone, 24000, kRecord);
     press(phone, 25000, kBack);
+
     uint32_t at = 26000;
+
     for (int i = 0; i < 2; ++i)
     {
         press(phone, at, i == 0 ? kFly : kAgain);
@@ -204,26 +239,36 @@ TEST_CASE("player menu game: the settings are kept in the file, the flight recor
         press(phone, at + 3500, kEndFlight);
         at += 23000;
     }
+
     press(phone, at, kToList);
     press(phone, at + 1000, kBack);
     press(phone, at + 2000, kQuit);
+
     const player::MenuEnding ending = phone.menu("");
+
     INFO(phone.log());
     CHECK(ending == player::MenuEnding::Quit);
+
     const std::vector<uint8_t>& kept = phone.written["user\\reborn.ini"];
+
     CHECK(std::string(kept.begin(), kept.end()) == own + "mirrors = on\nside-marks = colours\nrecord = on\n");
     CHECK(count(phone, "Flew T_FREEF.MIS") == 2);
     CHECK(count(phone, "player.recorded=user\\tracks\\T_FREEF-1.TRK") == 1);
     CHECK(count(phone, "player.recorded=user\\tracks\\T_FREEF-2.TRK") == 1);
+
     // Each is a recording with the flight's steps, and in the list after its flight.
     for (const char* name : {"user\\tracks\\T_FREEF-1.TRK", "user\\tracks\\T_FREEF-2.TRK"})
     {
         CAPTURE(name);
         REQUIRE(phone.written.count(name) == 1);
+
         const data::MissionSummary summary = data::summariseMission(phone.written[name], data::MissionFileKind::Track);
+
         CHECK(summary.sound());
     }
+
     std::vector<std::string> expected;
+
     inOrder(kGameDir, expected);
     CHECK(count(phone, "player.files=" + std::to_string(expected.size() + 2)) == 1);
     CHECK(phone.blocks.empty());
@@ -235,9 +280,13 @@ TEST_CASE("player menu game: the volume set by the phone's keys in a flight is k
     {
         return;
     }
+
     Phone phone;
+
     phone.sounds = true;
+
     const std::string own = "settings-version = 2\n# mine\nsound-volume = 30\nrenderer = modern\n";
+
     phone.written["user\\reborn.ini"].assign(own.begin(), own.end());
     press(phone, 20000, kFly);
     phone.volumeKeys = {{22000, -1}, {22200, -1}};
@@ -246,13 +295,17 @@ TEST_CASE("player menu game: the volume set by the phone's keys in a flight is k
     press(phone, 45000, kToList);
     press(phone, 46000, kBack);
     press(phone, 47000, kQuit);
+
     const player::MenuEnding ending = phone.menu("");
+
     INFO(phone.log());
     CHECK(ending == player::MenuEnding::Quit);
     CHECK(phone.soundsOpened == 1);
     CHECK_FALSE(phone.soundOpen);
     CHECK(count(phone, "player.volume=16 %, by the phone's keys") == 1);
+
     const std::vector<uint8_t>& kept = phone.written["user\\reborn.ini"];
+
     CHECK(std::string(kept.begin(), kept.end()) ==
           "settings-version = 2\n# mine\nsound-volume = 16\nrenderer = modern\n");
 }
@@ -263,17 +316,25 @@ TEST_CASE("player menu game: without a file the settings' defaults are written")
     {
         return;
     }
+
     Phone phone;
+
     press(phone, 20000, kQuit);
     CHECK(phone.menu("") == player::MenuEnding::Quit);
     INFO(phone.log());
     REQUIRE(phone.written.count("user\\reborn.ini") == 1);
+
     const std::vector<uint8_t>& made = phone.written["user\\reborn.ini"];
     const std::string_view text(reinterpret_cast<const char*>(made.data()), made.size());
+
     CHECK(data::programSettingsVersion(text) == data::kProgramSettingsVersion);
+
     data::ProgramSettings settings;
+
     settings.record = true;
+
     std::array<data::ProgramSettingsProblem, 1> problems{};
+
     CHECK(data::readProgramSettings(text, settings, problems) == 0);
 }
 
@@ -283,9 +344,12 @@ TEST_CASE("player menu game: the encyclopedia opened, its model turned, left for
     {
         return;
     }
+
     Phone phone;
+
     press(phone, 20000, kEncyclopedia);
     press(phone, 23000, kThirdLine);
+
     // A finger across the model turns it, two apart bring it nearer.
     phone.finger(24000, Input::Kind::FingerDown, 0, 160.0, 170.0);
     phone.finger(24100, Input::Kind::FingerMove, 0, 200.0, 180.0);
@@ -307,7 +371,9 @@ TEST_CASE("player menu game: the encyclopedia opened, its model turned, left for
     press(phone, 35000, kEncyclopedia);
     press(phone, 38000, kBack);
     press(phone, 40000, kQuit);
+
     const player::MenuEnding ending = phone.menu("");
+
     INFO(phone.log());
     CHECK(ending == player::MenuEnding::Quit);
     CHECK(count(phone, "player.encyclopedia=") == 2);
@@ -323,7 +389,9 @@ TEST_CASE("player menu game: the live scene goes with the pages, not with a flig
     {
         return;
     }
+
     Phone phone;
+
     phone.scenes = true;
     press(phone, 4000, kFly);
     press(phone, 6000, kFlightMenu);
@@ -333,7 +401,9 @@ TEST_CASE("player menu game: the live scene goes with the pages, not with a flig
     press(phone, 10000, kEncyclopedia);
     press(phone, 40000, kBack);
     press(phone, 41000, kQuit);
+
     const player::MenuEnding ending = phone.menu("");
+
     INFO(phone.log());
     CHECK(ending == player::MenuEnding::Quit);
     CHECK(phone.scenesBegun == 2);
@@ -343,6 +413,7 @@ TEST_CASE("player menu game: the live scene goes with the pages, not with a flig
     CHECK(count(phone, "player.scene=off") == 0);
     CHECK(phone.scenePages > 100);
     CHECK(phone.scenePages < phone.pages);
+
     // Each at the device's time of day.
     REQUIRE(phone.sceneTimes.size() == 2);
     CHECK(phone.sceneTimes[0] >= int64_t{phone.dayMs});
@@ -359,7 +430,9 @@ TEST_CASE("player menu game: the live scene follows the device's clock when it i
     {
         return;
     }
+
     Phone phone;
+
     phone.scenes = true;
     phone.clockSetAt = 8000;
     press(phone, 20000, kQuit);
@@ -376,16 +449,21 @@ TEST_CASE("player menu game: a live scene the device stopped with twice stays of
     {
         return;
     }
+
     for (const char tries : {'1', '2'})
     {
         CAPTURE(tries);
+
         Phone phone;
+
         phone.scenes = true;
         phone.written["user\\live-scene.txt"] = {static_cast<uint8_t>(tries)};
         press(phone, 3000, kQuit);
         CHECK(phone.menu("") == player::MenuEnding::Quit);
         INFO(phone.log());
+
         const bool on = tries == '1';
+
         CHECK(phone.scenesBegun == (on ? 1 : 0));
         CHECK(count(phone, "player.scene=off: the device stopped") == (on ? 0 : 1));
         CHECK(phone.written.count("user\\live-scene.txt") == (on ? 0 : 1));
@@ -398,36 +476,46 @@ TEST_CASE("player menu game: the encyclopedia's models drawn by classic flat, no
     {
         return;
     }
+
     Phone phone;
     const std::string folder = std::string(kGameDir) + "\\";
     bridge::Io io = phone.io(folder);
     player::ModelBook* const book = player::ModelBook::read(io);
+
     INFO(phone.log());
     REQUIRE(book != nullptr);
     CHECK(book->problem().empty());
+
     const menu::Encyclopedia& all = book->encyclopedia();
+
     CHECK(all.entries().size() > 100);
     CHECK(all.texts().count() == 144);
+
     constexpr int32_t kWide = 200;
     constexpr int32_t kHigh = 160;
     constexpr float kRadius = 70.0f;
     std::vector<uint8_t> picture(static_cast<size_t>(kWide * kHigh));
+
     for (const menu::Encyclopedia::Entry& entry : all.entries())
     {
         for (size_t version = 0; version < entry.count; ++version)
         {
             const uint16_t kind = all.kind(entry, version);
+
             CAPTURE(kind);
             CAPTURE(std::string(entry.title.text()));
+
             for (const float heading : {30.0f, 120.0f, 210.0f, 300.0f})
             {
                 CAPTURE(heading);
                 book->drawKind(kind, heading, 15.0f, kRadius, picture, kWide, kHigh);
+
                 int32_t seen = 0;
                 int32_t least = kWide;
                 int32_t most = -1;
                 int32_t highest = kHigh;
                 int32_t lowest = -1;
+
                 for (int32_t i = 0; i < kWide * kHigh; ++i)
                 {
                     if (picture[static_cast<size_t>(i)] != player::ModelBook::kNothing)
@@ -439,6 +527,7 @@ TEST_CASE("player menu game: the encyclopedia's models drawn by classic flat, no
                         lowest = std::max(lowest, i / kWide);
                     }
                 }
+
                 CHECK(seen > 20);
                 CHECK(least > 0);
                 CHECK(most < kWide - 1);

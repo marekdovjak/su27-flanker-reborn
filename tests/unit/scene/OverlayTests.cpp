@@ -37,7 +37,9 @@ struct Made
 Made made(std::string_view format, std::initializer_list<FormatArg> args)
 {
     Made m;
+
     m.length = formatText(m.buffer, format, std::span<const FormatArg>(args.begin(), args.size()));
+
     return m;
 }
 
@@ -45,21 +47,27 @@ Made made(std::string_view format, std::initializer_list<FormatArg> args)
 constexpr std::array<uint16_t, core::fixed::TrigTables::kSineEntries> linearSine()
 {
     std::array<uint16_t, core::fixed::TrigTables::kSineEntries> table{};
+
     for (size_t i = 0; i < table.size(); ++i)
     {
         table[i] = static_cast<uint16_t>(i < 256 ? i * 64 : 0x4000);
     }
+
     return table;
 }
+
 constexpr std::array<uint16_t, core::fixed::TrigTables::kArctangentEntries> linearArctangent()
 {
     std::array<uint16_t, core::fixed::TrigTables::kArctangentEntries> table{};
+
     for (size_t i = 0; i < table.size(); ++i)
     {
         table[i] = static_cast<uint16_t>(i * 8);
     }
+
     return table;
 }
+
 constexpr std::array<uint16_t, core::fixed::TrigTables::kSineEntries> kSine = linearSine();
 constexpr std::array<uint16_t, core::fixed::TrigTables::kArctangentEntries> kArctangent = linearArctangent();
 constexpr core::fixed::TrigTables kTrig{kSine, kArctangent};
@@ -88,16 +96,21 @@ TEST_CASE("overlay: the texts of the HUD's and the status line's formats")
     CHECK(made("%-10.10s|", {std::string_view()}).view() == "          |");
     CHECK(made("%6s|", {std::string_view("Me")}).view() == "    Me|");
     CHECK(made("100%%", {}).view() == "100%");
+
     // An argument missing writes nothing for its conversion.
     CHECK(made("a%db", {}).view() == "ab");
+
     // The status line as the original's format makes it.
     const Made line = made(
         "%-8.8s %-10.10s %-6.6s  Spd: %-5d Hdg: %-4d Alt: %-5ld Clm: %-4d %2.2d:%2.2d:%2.2d",
         {std::string_view("Outside"), std::string_view(), std::string_view("Me    "), 1170, 107, 1990, 0, 12, 50, 50});
+
     CHECK(line.view() == "Outside             Me      Spd: 1170  Hdg: 107  Alt: 1990  Clm: 0    12:50:50");
+
     // Cut at the buffer's size.
     std::array<char, 3> small{};
     const FormatArg args[] = {123456};
+
     CHECK(formatText(small, "%d", args) == 3);
     CHECK(small[2] == '3');
 }
@@ -105,6 +118,7 @@ TEST_CASE("overlay: the texts of the HUD's and the status line's formats")
 TEST_CASE("overlay: the heading tape's labels")
 {
     std::array<char, 8> out{};
+
     CHECK(headingLabel(out, "%2.2d", -2500) == 2);
     CHECK(std::string_view(out.data(), 2) == "11"); // -25 + 36
     headingLabel(out, "%2.2d", 0);
@@ -123,22 +137,26 @@ TEST_CASE("overlay: the aircraft symbol's turn")
 {
     const std::array<int16_t, 4> in = {100, 0, 0, -50};
     std::array<int16_t, 4> out{};
+
     // Below 0x2D either way: a copy (also of a count's low 30 bits).
     rotatePoints(out, in, 2, 0x2C, 100, 100, kTrig);
     CHECK(out == in);
     out = {};
     rotatePoints(out, in, 2, -0x2C, 100, 100, kTrig);
     CHECK(out == in);
+
     // A quarter turn: x' = -y, y' = x.
     rotatePoints(out, in, 2, 0x1000, 100, 100, kTrig);
     CHECK(out[0] == 0);
     CHECK(out[1] == 100);
     CHECK(out[2] == 50);
     CHECK(out[3] == 0);
+
     // The screen's aspect scales the sine: across by a / b, down by b / a.
     rotatePoints(out, in, 2, 0x1000, 200, 100, kTrig);
     CHECK(out[1] == 50);
     CHECK(out[2] == 100);
+
     // Nothing for a count of 0.
     out = {7, 7, 7, 7};
     rotatePoints(out, in, 0, 0x1000, 100, 100, kTrig);
@@ -151,6 +169,7 @@ TEST_CASE("overlay: the list keeps each call's drawing state")
     OverlayList* const owned = new OverlayList;
     OverlayList& list = *owned;
     OverlayState start;
+
     start.centreX = 99;
     start.colour2 = 5;
     start.fill = 3;
@@ -165,7 +184,9 @@ TEST_CASE("overlay: the list keeps each call's drawing state")
     list.setFillMode(0);
     list.rectangle(0, 463, 639, 480);
     REQUIRE(list.count() == 1);
+
     const OverlayItem& bar = list.item(0);
+
     CHECK(bar.kind == OverlayKind::Polygon);
     CHECK(bar.state.colour == 17); // the engine's colour + the base
     CHECK(bar.state.colour2 == 5);
@@ -197,6 +218,7 @@ TEST_CASE("overlay: the list keeps each call's drawing state")
     REQUIRE(list.count() == 6);
     CHECK(list.item(5).x1 == 1);
     CHECK(list.item(5).x2 == 3);
+
     // The first of its lines has the whole's width and its middle, the others none (a line alone 1).
     CHECK(list.item(0).thick == 1);
     CHECK(list.item(1).thick == 3);
@@ -211,6 +233,7 @@ TEST_CASE("overlay: the list keeps each call's drawing state")
 
     // A text keeps its count and its characters.
     const char mode[5] = {'\x8D', '\x80', '\x82', ' ', 0};
+
     list.text(-111, 100, mode, 5);
     REQUIRE(list.count() == 7);
     CHECK(list.item(6).count == 5);
@@ -219,10 +242,12 @@ TEST_CASE("overlay: the list keeps each call's drawing state")
 
     // Items past the list's room are counted.
     list.begin(start);
+
     for (size_t i = 0; i < OverlayList::kMaxItems + 3; ++i)
     {
         list.line(0, 0, 1, 1);
     }
+
     CHECK(list.count() == OverlayList::kMaxItems);
     CHECK(list.dropped() == 3);
     delete owned;
@@ -231,12 +256,16 @@ TEST_CASE("overlay: the list keeps each call's drawing state")
 TEST_CASE("overlay: the HUD's box against the clip")
 {
     const OverlayClip frame{};
+
     CHECK(hudInView(0, 0, frame));
+
     // Looking down at the panel the HUD's box still reaches the frame's top rows.
     CHECK(hudInView(0, -240, frame));
+
     // Its box's bottom 0x74 below its centre 0xB0: gone once the centre is 0x124 above the frame.
     CHECK(hudInView(0, -0x124, frame));
     CHECK_FALSE(hudInView(0, -0x125, frame));
+
     // Across: the box 0x7F either side of 0x13F.
     CHECK(hudInView(-0x1BE, 0, frame));
     CHECK_FALSE(hudInView(-0x1BF, 0, frame));
@@ -247,18 +276,21 @@ TEST_CASE("overlay: drawn by the rasteriser with each item's state")
 {
     std::array<uint8_t, 64 * 48> pixels{};
     render::classic::Rasteriser raster;
+
     raster.setTarget({pixels.data(), static_cast<uint32_t>(pixels.size()), 64});
     raster.setClipRect({0, 0, 63, 47});
 
     // On the heap: the list is larger than a Symbian thread's stack allows beside the case (build.md "Traps").
     OverlayList* const owned = new OverlayList;
     OverlayList& list = *owned;
+
     list.begin(OverlayState{});
     list.setColour(0); // frame index 10
     list.line(0, 40, 63, 40);
     list.setColour(7); // 17
     list.setFillMode(0);
     list.rectangle(0, 41, 63, 47);
+
     // A line clipped to a narrowed clip around a moved centre.
     list.setCentre(10, 10);
     list.narrowClip(0, 0, 5, 5);
@@ -281,5 +313,6 @@ TEST_CASE("overlay: drawn by the rasteriser with each item's state")
 TEST_CASE("overlay: the tables refused from a file that is no PE file")
 {
     const std::array<uint8_t, 16> bytes{};
+
     CHECK_FALSE(data::readOverlayTables(bytes).has_value());
 }

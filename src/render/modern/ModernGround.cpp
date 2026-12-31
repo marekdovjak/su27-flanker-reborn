@@ -643,6 +643,7 @@ float floatOf(int64_t value)
 int32_t floorDiv(int64_t value, int64_t by)
 {
     const int64_t q = value / by;
+
     return static_cast<int32_t>(q * by > value ? q - 1 : q);
 }
 
@@ -651,20 +652,24 @@ bool holds(const data::TerrainPolygon& polygon, float z, float x)
 {
     const int32_t count = polygon.head().count;
     bool inside = false;
+
     for (int32_t i = 0, j = count - 1; i < count; j = i++)
     {
         const data::MapPointRecord a = polygon.point(i);
         const data::MapPointRecord b = polygon.point(j);
+
         if ((a.z > z) != (b.z > z))
         {
             const float at = static_cast<float>(a.x) + (z - static_cast<float>(a.z)) * static_cast<float>(b.x - a.x) /
                                                            static_cast<float>(b.z - a.z);
+
             if (x < at)
             {
                 inside = !inside;
             }
         }
     }
+
     return inside;
 }
 
@@ -702,6 +707,7 @@ struct ModernGround::Water
     data::MapRegion region;
     int32_t next = 0;   // the mask's region looked at next
     float share = 0.0f; // of the far sea, that comes in
+
     // The dots left out: of the tiles near the eye, which lie on water.
     struct Tile
     {
@@ -711,6 +717,7 @@ struct ModernGround::Water
         int32_t x = 0;
         uint32_t onWater = 0; // a bit for each dot
     };
+
     std::array<Tile, 64> tiles{};
 
     // The map's again.
@@ -740,6 +747,7 @@ ModernGround::~ModernGround()
 void ModernGround::Program::findUniforms(const Functions& f)
 {
     const auto at = [&](const char* name) { return f.getUniformLocation(id, name); };
+
     u.matrix = at("matrix");
     u.offset = at("offset");
     u.reach = at("reach");
@@ -781,7 +789,9 @@ bool ModernGround::create(const Functions& functions, char* log, size_t logSize,
 {
     destroy();
     gl_ = &functions;
+
     const Functions& f = functions;
+
     struct Text
     {
         const char* vertex;
@@ -789,6 +799,7 @@ bool ModernGround::create(const Functions& functions, char* log, size_t logSize,
         const char* defines;
         uint8_t reads; // the vectors it reads, a bit for each
     };
+
     const std::array<Text, kPlainPrograms> texts{{{kFlatVertex, kFlatFragment, "", 0x1D},
                                                   {kLevelVertex, kLevelFragment, "", 0x0D},
                                                   {kLevelVertex, kLevelFragment, "#define REBORN_POINTS\n", 0x1D},
@@ -796,36 +807,46 @@ bool ModernGround::create(const Functions& functions, char* log, size_t logSize,
                                                   {kMeshVertex, kMeshFragment, "", 0x1F},
                                                   {kMeshVertex, kMeshComesFragment, "", 0x1F},
                                                   {kDotVertex, kDotFragment, "", 0x15}}};
+
     for (size_t i = 0; i < texts.size(); ++i)
     {
         if (smoothAlone && i == static_cast<size_t>(ProgramKind::Flat))
         {
             continue;
         }
+
         Program& program = programs_[i];
+
         program.id = makeProgram(f, texts[i].vertex, texts[i].fragment, kAttributes, 5, log, logSize, texts[i].defines);
+
         if (program.id == 0)
         {
             destroy();
             return false;
         }
+
         program.findUniforms(f);
         program.reads = texts[i].reads;
     }
+
     if (scratch_ == nullptr)
     {
         scratch_ = new (std::nothrow) Scratch;
     }
+
     if (scratch_ == nullptr)
     {
         destroy();
         return false;
     }
+
     if (haveTables_)
     {
         scratch_->builder.setTables(tables_);
     }
+
     f.activeTexture(kTexture0);
+
     for (PaletteTexture& own : palettes_)
     {
         own = PaletteTexture{};
@@ -833,6 +854,7 @@ bool ModernGround::create(const Functions& functions, char* log, size_t logSize,
         f.bindTexture(kTexture2d, own.texture);
         setSampling(f, Filter::Nearest, Wrap::ClampToEdge);
     }
+
     // The dots' and the sea's quads: two triangles each. Their corners may be in the program's memory; then so are
     // these: a driver that keeps them (a Nokia E7's) waits at the draw for all the chip was given, to read back which
     // corners it wants.
@@ -841,25 +863,30 @@ bool ModernGround::create(const Functions& functions, char* log, size_t logSize,
         const uint16_t v = static_cast<uint16_t>(4 * i);
         const std::array<uint16_t, 6> q{v, static_cast<uint16_t>(v + 1), static_cast<uint16_t>(v + 2),
                                         v, static_cast<uint16_t>(v + 2), static_cast<uint16_t>(v + 3)};
+
         for (size_t k = 0; k < 6; ++k)
         {
             quads_[6 * i + k] = q[k];
         }
     }
+
     if (!f.features.programArrays)
     {
         f.genBuffers(1, &quadIndices_);
         f.bindBuffer(kElementArrayBuffer, quadIndices_);
         f.bufferData(kElementArrayBuffer, static_cast<GLsizeiptr>(sizeof quads_), quads_.data(), kStaticDraw);
     }
+
     if (relief_ != Relief::Off && !makeHills(log, logSize))
     {
         relief_ = Relief::Off;
     }
+
     if (seaLook_ != Sea::Off && !makeSea(log, logSize))
     {
         seaLook_ = Sea::Off;
     }
+
     return true;
 }
 
@@ -867,25 +894,32 @@ bool ModernGround::setRelief(Relief relief, char* log, size_t logSize)
 {
     const bool plain = relief_ == Relief::Off;
     const bool tiled = relief_ > Relief::Smooth;
+
     relief_ = relief;
+
     if (plain != (relief == Relief::Off)) // the pieces' borders joined or not
     {
         building_ = nullptr;
+
         for (Chunk& chunk : chunks_)
         {
             chunk.again = chunk.built && chunk.present;
         }
     }
+
     if (gl_ == nullptr || (plain == (relief == Relief::Off) && tiled == (relief > Relief::Smooth)))
     {
         return true; // made with the rest, or the same programs
     }
+
     freeHills(relief == Relief::Off);
+
     if (relief != Relief::Off && !makeHills(log, logSize))
     {
         setRelief(Relief::Off);
         return false;
     }
+
     return true;
 }
 
@@ -894,34 +928,42 @@ bool ModernGround::makeHills(char* log, size_t logSize)
     const Functions& f = *gl_;
     const bool tiled = relief_ > Relief::Smooth;
     const char* const defines = tiled ? "#define REBORN_RELIEF 2\n" : "#define REBORN_RELIEF 1\n";
+
     for (const ProgramKind kind : {ProgramKind::Hills, ProgramKind::HillsCome})
     {
         Program& program = programs_[static_cast<size_t>(kind)];
+
         program.id = makeProgram(f, kMeshVertex, kind == ProgramKind::Hills ? kMeshFragment : kMeshComesFragment,
                                  kAttributes, 5, log, logSize, defines);
+
         if (program.id == 0)
         {
             freeHills();
             return false;
         }
+
         program.findUniforms(f);
         program.reads = 0x1F;
     }
+
     if (hills_ == nullptr)
     {
         hills_ = new (std::nothrow) Hills;
     }
+
     if (hills_ == nullptr)
     {
         freeHills();
         return false;
     }
+
     if (tiled)
     {
         constexpr size_t kPixels = kReliefTile * kReliefTile;
         uint8_t* const rgba = new (std::nothrow) uint8_t[4 * kPixels];
         float* const work = new (std::nothrow) float[2 * kPixels];
         const bool made = rgba != nullptr && work != nullptr;
+
         if (made)
         {
             makeReliefTile({rgba, 4 * kPixels}, {work, 2 * kPixels});
@@ -935,14 +977,17 @@ bool ModernGround::makeHills(char* log, size_t logSize)
             f.generateMipmap(kTexture2d);
             f.activeTexture(kTexture0);
         }
+
         delete[] rgba;
         delete[] work;
+
         if (!made)
         {
             freeHills();
             return false;
         }
     }
+
     return true;
 }
 
@@ -952,17 +997,21 @@ void ModernGround::freeHills(bool all)
     for (const ProgramKind kind : {ProgramKind::Hills, ProgramKind::HillsCome})
     {
         Program& program = programs_[static_cast<size_t>(kind)];
+
         if (program.id != 0)
         {
             gl_->deleteProgram(program.id);
         }
+
         program = Program{};
     }
+
     if (reliefTile_ != 0)
     {
         gl_->deleteTextures(1, &reliefTile_);
         reliefTile_ = 0;
     }
+
     if (all)
     {
         delete hills_;
@@ -976,17 +1025,22 @@ bool ModernGround::setSea(Sea sea, char* log, size_t logSize)
     {
         return true;
     }
+
     seaLook_ = sea;
+
     if (gl_ == nullptr)
     {
         return true; // made with the rest
     }
+
     freeSea(sea == Sea::Off);
+
     if (sea != Sea::Off && !makeSea(log, logSize))
     {
         seaLook_ = Sea::Off;
         return false;
     }
+
     return true;
 }
 
@@ -1001,51 +1055,65 @@ bool ModernGround::makeSea(char* log, size_t logSize)
 #undef REBORN_SEA_PROGRAMS
     const auto& defines = kDefines[static_cast<size_t>(seaLook_) - 1];
     const std::array<const char*, 4> own{defines[0], defines[1], defines[2], ""};
+
     for (size_t i = 0; i < own.size(); ++i)
     {
         const bool far = i == 3;
         Program& program = programs_[static_cast<size_t>(ProgramKind::Sea) + i];
+
         program.id = makeProgram(f, far ? kFarSeaVertex : kLevelVertex, far ? kFarSeaFragment : kLevelFragment,
                                  kAttributes, 5, log, logSize, own[i]);
+
         if (program.id == 0)
         {
             freeSea();
             return false;
         }
+
         program.findUniforms(f);
         program.reads = far ? 0x01 : (i == 0 ? 0x0D : 0x1D);
     }
+
     if (water_ == nullptr)
     {
         water_ = new (std::nothrow) Water;
+
         if (water_ == nullptr)
         {
             freeSea();
             return false;
         }
+
         water_->forget();
+
         std::array<std::array<GLfloat, 4>, 4 * kSeaWallSides> corners{};
+
         for (size_t i = 0; i < corners.size(); ++i)
         {
             const size_t k = i & 3;
             const double turn = static_cast<double>(i / 4 + (k == 1 || k == 2 ? 1 : 0)) / kSeaWallSides;
             double sine = 0.0;
             double cosine = 0.0;
+
             scene::smooth::sineCosine(6.283185307179586 * turn, sine, cosine);
             corners[i] = {static_cast<GLfloat>(sine), static_cast<GLfloat>(cosine), k > 1 ? 1.0f : 0.0f, 0.0f};
         }
+
         f.genBuffers(1, &water_->wall);
         f.bindBuffer(kArrayBuffer, water_->wall);
         f.bufferData(kArrayBuffer, static_cast<GLsizeiptr>(sizeof corners), corners.data(), kStaticDraw);
     }
+
     if (seaLook_ == Sea::Soft)
     {
         return true;
     }
+
     constexpr size_t kPixels = kWavesTile * kWavesTile;
     uint8_t* const rgba = new (std::nothrow) uint8_t[4 * kPixels];
     float* const work = new (std::nothrow) float[2 * kPixels];
     const bool made = rgba != nullptr && work != nullptr;
+
     if (made)
     {
         makeWavesTile({rgba, 4 * kPixels}, {work, 2 * kPixels});
@@ -1059,12 +1127,15 @@ bool ModernGround::makeSea(char* log, size_t logSize)
         f.generateMipmap(kTexture2d);
         f.activeTexture(kTexture0);
     }
+
     delete[] rgba;
     delete[] work;
+
     if (!made)
     {
         freeSea();
     }
+
     return made;
 }
 
@@ -1075,27 +1146,33 @@ void ModernGround::freeSea(bool all)
          {ProgramKind::Sea, ProgramKind::SeaPoints, ProgramKind::SeaLamps, ProgramKind::FarSea})
     {
         Program& program = programs_[static_cast<size_t>(kind)];
+
         if (program.id != 0)
         {
             gl_->deleteProgram(program.id);
         }
+
         program = Program{};
     }
+
     if (water_ == nullptr)
     {
         return;
     }
+
     if (water_->waves != 0)
     {
         gl_->deleteTextures(1, &water_->waves);
         water_->waves = 0;
     }
+
     if (all)
     {
         if (water_->map != 0)
         {
             gl_->deleteTextures(1, &water_->map);
         }
+
         gl_->deleteBuffers(1, &water_->wall);
         delete water_;
         water_ = nullptr;
@@ -1108,37 +1185,48 @@ void ModernGround::lookForSea(bool complete)
     constexpr int32_t kAll = SeaMask::kRegions * SeaMask::kRegions;
     Water& water = *water_;
     bool read = false;
+
     while (water.next < kAll && (complete || !read))
     {
         const int32_t z = water.next / SeaMask::kRegions;
         const int32_t x = water.next % SeaMask::kRegions;
+
         ++water.next;
+
         const auto block = [](int32_t i) { return static_cast<uint16_t>(16 * (i - SeaMask::kRegions / 2)); };
         const data::MapFileName name = data::mapFileName(block(z), block(x), data::MapLevel::Region);
         const std::span<const uint8_t> bytes = files_->mapFile(name.view());
+
         read = !bytes.empty();
+
         if (read && water.region.open(bytes) == data::MapError::None)
         {
             water.mask.set(z, x, water.region.tile());
         }
+
         if (water.next == kAll)
         {
             const Functions& f = *gl_;
+
             if (water.map == 0)
             {
                 f.genTextures(1, &water.map);
             }
+
             f.activeTexture(kTexture0 + 1);
             f.bindTexture(kTexture2d, water.map);
             setSampling(f, Filter::Mipmaps, Wrap::ClampToEdge);
             f.pixelStorei(kUnpackAlignment, 4);
+
             constexpr GLsizei kSide = static_cast<GLsizei>(SeaMask::kSide);
+
             f.texImage2D(kTexture2d, 0, static_cast<GLint>(f.singleChannelFormat), kSide, kSide, 0,
                          f.singleChannelFormat, kUnsignedByte, water.mask.pixels().data());
             f.generateMipmap(kTexture2d);
             f.activeTexture(kTexture0);
         }
     }
+
     if (water.next == kAll)
     {
         water.share = complete || water.share + kSeaComes >= 1.0f ? 1.0f : water.share + kSeaComes;
@@ -1153,9 +1241,12 @@ void ModernGround::destroy()
         {
             freeChunk(chunk);
         }
+
         freeHills();
         freeSea();
+
         const Functions& f = *gl_;
+
         for (const Program& program : programs_)
         {
             if (program.id != 0)
@@ -1163,14 +1254,17 @@ void ModernGround::destroy()
                 f.deleteProgram(program.id);
             }
         }
+
         for (StreamBuffer* stream : {&dotStream_, &seaStream_, &listStream_, &ownListStream_})
         {
             stream->destroy(*gl_);
         }
+
         if (quadIndices_ != 0)
         {
             f.deleteBuffers(1, &quadIndices_);
         }
+
         for (const PaletteTexture& own : palettes_)
         {
             if (own.texture != 0)
@@ -1179,6 +1273,7 @@ void ModernGround::destroy()
             }
         }
     }
+
     programs_ = {};
     quadIndices_ = 0;
     palettes_ = {};
@@ -1194,10 +1289,12 @@ void ModernGround::setTables(const data::PictureTables& tables)
     tables_ = tables;
     layers_ = scene::groundLayers(tables_);
     haveTables_ = true;
+
     if (scratch_ != nullptr)
     {
         scratch_->builder.setTables(tables_);
     }
+
     for (Chunk& chunk : chunks_)
     {
         freeChunk(chunk);
@@ -1210,12 +1307,15 @@ void ModernGround::setMapFiles(sim::MapFiles* files)
     {
         freeChunk(chunk);
     }
+
     files_ = files;
     blocks_.reset();
+
     if (files_ != nullptr)
     {
         blocks_.emplace(*files_);
     }
+
     if (water_ != nullptr)
     {
         water_->forget();
@@ -1236,16 +1336,19 @@ void ModernGround::setLook(Look look)
             freeChunk(chunk);
         }
     }
+
     look_ = look;
 }
 
 void ModernGround::freeChunk(Chunk& chunk)
 {
     freeParts(chunk);
+
     if (building_ == &chunk)
     {
         building_ = nullptr;
     }
+
     chunk = Chunk{};
 }
 
@@ -1256,22 +1359,27 @@ void ModernGround::freeParts(Chunk& chunk)
         for (size_t i = 0; i < chunk.partCount; ++i)
         {
             gl_->deleteBuffers(1, &chunk.parts[i].vertices);
+
             if (chunk.parts[i].indices != 0)
             {
                 gl_->deleteBuffers(1, &chunk.parts[i].indices);
             }
         }
+
         if (chunk.contested != nullptr)
         {
             gl_->deleteBuffers(1, &chunk.contested->vertices);
             gl_->deleteBuffers(1, &chunk.contested->indices);
         }
     }
+
     delete chunk.contested;
+
     for (size_t i = 0; i < chunk.partCount; ++i)
     {
         delete chunk.parts[i].cells;
     }
+
     chunk.parts = {};
     chunk.partCount = 0;
     chunk.contested = nullptr;
@@ -1286,12 +1394,14 @@ ModernGround::Chunk* ModernGround::find(uint16_t z, uint16_t x)
             return &chunk;
         }
     }
+
     return nullptr;
 }
 
 ModernGround::Chunk* ModernGround::take(uint16_t z, uint16_t x)
 {
     Chunk* slot = nullptr;
+
     for (Chunk& chunk : chunks_)
     {
         if (!chunk.used)
@@ -1299,19 +1409,23 @@ ModernGround::Chunk* ModernGround::take(uint16_t z, uint16_t x)
             slot = &chunk;
             break;
         }
+
         if (chunk.lastUse != clock_ && (slot == nullptr || chunk.lastUse < slot->lastUse))
         {
             slot = &chunk;
         }
     }
+
     if (slot == nullptr)
     {
         return nullptr;
     }
+
     freeChunk(*slot);
     slot->used = true;
     slot->z = z;
     slot->x = x;
+
     return slot;
 }
 
@@ -1335,11 +1449,14 @@ int32_t ModernGround::buildStep()
                 building_ = &chunk;
             }
         }
+
         if (building_ == nullptr)
         {
             return 0;
         }
+
         buildStep_ = hills_ != nullptr ? -kBeside : 0;
+
         if (hills_ != nullptr)
         {
             hills_->seams.begin();
@@ -1350,25 +1467,32 @@ int32_t ModernGround::buildStep()
             scratch_->builder.begin(building_->z, building_->x, scratch_->vertices, scratch_->indices);
         }
     }
+
     Chunk& chunk = *building_;
     scene::GroundChunkBuilder& builder = scratch_->builder;
     int32_t work = 1;
+
     if (buildStep_ < 0)
     {
         work = lookBeside(chunk) ? 2 : 1;
+
         if (++buildStep_ == 0)
         {
             builder.begin(chunk.z, chunk.x, scratch_->vertices, scratch_->indices);
         }
+
         return work;
     }
+
     if (builder.facesWaiting() > 0)
     {
         // The rivals of the sub-block just added, between its step and the next.
         work = builder.facesWaiting() > kFewFaces ? 2 : 1;
         builder.findRivals();
+
         return work;
     }
+
     if (buildStep_ == 0)
     {
         if (const data::MapRegion* region = blocks_->region(chunk.z, chunk.x))
@@ -1383,6 +1507,7 @@ int32_t ModernGround::buildStep()
         const int32_t s = buildStep_ - 1;
         const uint16_t z = static_cast<uint16_t>(chunk.z + 4 * (s & 3));
         const uint16_t x = static_cast<uint16_t>(chunk.x + 4 * (s >> 2));
+
         if (const data::MapSubBlock* sub = blocks_->subBlock(z, x))
         {
             chunk.present = true;
@@ -1405,7 +1530,9 @@ int32_t ModernGround::buildStep()
         building_ = nullptr;
         work = chunk.present ? 2 : 1;
     }
+
     ++buildStep_;
+
     return work;
 }
 
@@ -1421,16 +1548,20 @@ bool ModernGround::lookBeside(const Chunk& chunk)
     const uint16_t blockX = static_cast<uint16_t>(chunk.x + 4 * x);
     const bool read = !blocks_->holdsSubBlock(blockZ, blockX);
     const data::MapSubBlock* const sub = blocks_->subBlock(blockZ, blockX);
+
     if (sub == nullptr)
     {
         return false;
     }
+
     scene::GroundChunkBuilder& builder = scratch_->builder;
+
     builder.begin(chunk.z, chunk.x, scratch_->vertices, scratch_->indices);
     builder.addNeighbour(blockZ, blockX, *sub);
     builder.finish(scratch_->sorted);
     hills_->seams.addNeighbours({scratch_->vertices.data(), builder.vertexCount()},
                                 {scratch_->indices.data(), builder.meshIndexCount()});
+
     return read;
 }
 
@@ -1442,22 +1573,28 @@ size_t ModernGround::joinHills()
     const std::span<scene::GroundVertex> corners(scratch_->vertices.data(), builder.vertexCount());
     const std::span<const uint32_t> indices(scratch_->indices.data() + builder.flatIndexCount(),
                                             builder.meshIndexCount());
+
     if (hills_->joined >= indices.size())
     {
         return 0;
     }
+
     if (hills_->joined == 0)
     {
         hills_->seams.findPlaces(corners, hills_->placeOf);
     }
+
     const size_t left = indices.size() - hills_->joined;
     const size_t count = left < kJoinedAtOnce ? left : kJoinedAtOnce;
+
     hills_->seams.gather(corners, indices.subspan(hills_->joined, count));
     hills_->joined += count;
+
     if (hills_->joined == indices.size())
     {
         hills_->seams.apply(corners, hills_->placeOf);
     }
+
     return count;
 }
 
@@ -1465,13 +1602,16 @@ void ModernGround::upload(Chunk& chunk)
 {
     const Functions& f = *gl_;
     scene::GroundChunkBuilder& builder = scratch_->builder;
+
     freeParts(chunk);
     chunk.madeUs = chunk.again ? chunk.madeUs : madeUs_; // in place of the one of before: it does not come in again
     chunk.built = true;
     chunk.again = false;
     chunk.highest = builder.highest();
     ++chunksMade_;
+
     const scene::GroundCounts& counts = builder.counts();
+
     made_.polygons += counts.polygons;
     made_.polygonsLeftOut += counts.polygonsLeftOut;
     made_.polygonsForced += counts.polygonsForced;
@@ -1484,17 +1624,22 @@ void ModernGround::upload(Chunk& chunk)
     made_.subBlocks += counts.subBlocks;
     made_.cells += counts.cells;
     made_.full = made_.full || counts.full;
+
     if (!chunk.present || builder.indexCount() == 0)
     {
         return;
     }
+
     // The sea level's triangles and the meshes' apart, each in parts of at most 65,536 vertices (16-bit indices).
     const size_t vertexCount = builder.vertexCount();
+
     for (size_t i = 0; i < vertexCount; ++i)
     {
         scratch_->vertexMap[i] = kNoPartVertex;
     }
+
     std::span<const uint32_t> all(scratch_->indices.data(), builder.indexCount());
+
     if (inCells_ && look_ == Look::Smooth && builder.contestedIndexCount() > 0)
     {
         layerContested();
@@ -1504,25 +1649,31 @@ void ModernGround::upload(Chunk& chunk)
     {
         all = all.first(all.size() - builder.contestedIndexCount());
     }
+
     for (int range = 0; range < 2; ++range)
     {
         const std::span<const uint32_t> indices =
             range == 0 ? all.first(builder.flatIndexCount()) : all.subspan(builder.flatIndexCount());
         size_t first = 0;
+
         while (first * 3 < indices.size() && chunk.partCount < kMaxParts)
         {
             const MeshPart part =
                 nextMeshPart(indices, first, std::span<uint32_t>(scratch_->vertexMap.data(), vertexCount),
                              scratch_->partVertices, scratch_->partIndices);
+
             if (part.triangleCount == 0)
             {
                 break;
             }
+
             for (size_t i = 0; i < part.vertexCount; ++i)
             {
                 scratch_->partData[i] = scratch_->vertices[scratch_->partVertices[i]];
             }
+
             Part& made = chunk.parts[chunk.partCount++];
+
             made.mesh = range == 1;
             made.count = static_cast<int32_t>(3 * part.triangleCount);
             made.cells = cellsOf({scratch_->partData.data(), part.vertexCount},
@@ -1530,11 +1681,13 @@ void ModernGround::upload(Chunk& chunk)
             f.genBuffers(1, &made.vertices);
             f.bindBuffer(kArrayBuffer, made.vertices);
             made.layout = store({scratch_->partData.data(), part.vertexCount});
+
             if (made.cells != nullptr)
             {
                 first += part.triangleCount;
                 continue;
             }
+
             f.genBuffers(1, &made.indices);
             f.bindBuffer(kElementArrayBuffer, made.indices);
             f.bufferData(kElementArrayBuffer, static_cast<GLsizeiptr>(3 * part.triangleCount * sizeof(uint16_t)),
@@ -1552,20 +1705,25 @@ GroundCells* ModernGround::cellsOf(std::span<const scene::GroundVertex> vertices
     {
         return nullptr;
     }
+
     if (list_ == nullptr)
     {
         list_ = new (std::nothrow) uint16_t[kListIndices];
     }
+
     if (list_ == nullptr || indices.size() > kListIndices)
     {
         return nullptr;
     }
+
     GroundCells* cells = new (std::nothrow) GroundCells;
+
     if (cells != nullptr && !cells->make(vertices, indices, meshes))
     {
         delete cells;
         cells = nullptr;
     }
+
     return cells;
 }
 
@@ -1579,6 +1737,7 @@ void ModernGround::layerContested()
                                       builder.contestedIndexCount());
     const uint32_t used = scene::contestedLayers(faces, builder.rivals(), nullptr, scratch_->keys, scratch_->layers);
     size_t written = 0;
+
     for (size_t layer = 0; layer < used; ++layer)
     {
         for (size_t i = 0; i < faces.size(); ++i)
@@ -1586,12 +1745,14 @@ void ModernGround::layerContested()
             for (size_t k = 0; scratch_->layers[i] == layer && k < faces[i].indexCount; ++k)
             {
                 const uint32_t corner = indices[faces[i].firstIndex + k];
+
                 scratch_->vertices[corner].cornerX =
                     static_cast<float>(layer < kMaxLayers ? layer : kMaxLayers - 1) * kLayerShare;
                 scratch_->sorted[written++] = corner;
             }
         }
     }
+
     for (size_t i = 0; i < written; ++i)
     {
         indices[i] = scratch_->sorted[i];
@@ -1604,15 +1765,19 @@ bool ModernGround::uploadContested(Chunk& chunk, std::span<const uint32_t> indic
     const scene::GroundChunkBuilder& builder = scratch_->builder;
     const MeshPart part = nextMeshPart(indices, 0, std::span<uint32_t>(scratch_->vertexMap.data(), vertexCount),
                                        scratch_->partVertices, scratch_->partIndices);
+
     if (3 * part.triangleCount != indices.size())
     {
         return false;
     }
+
     Contested* made = new (std::nothrow) Contested;
+
     if (made == nullptr)
     {
         return false;
     }
+
     made->faceCount = builder.contested().size();
     made->rivalCount = builder.rivals().size();
     made->indexCount = indices.size();
@@ -1620,38 +1785,48 @@ bool ModernGround::uploadContested(Chunk& chunk, std::span<const uint32_t> indic
     made->rivals = new (std::nothrow) scene::FaceRivals[made->rivalCount];
     made->layers = new (std::nothrow) uint8_t[made->faceCount];
     made->source = new (std::nothrow) uint16_t[made->indexCount];
+
     if (made->faces == nullptr || made->rivals == nullptr || made->layers == nullptr || made->source == nullptr)
     {
         delete made;
         return false;
     }
+
     for (size_t i = 0; i < made->faceCount; ++i)
     {
         made->faces[i] = builder.contested()[i];
     }
+
     for (size_t i = 0; i < made->rivalCount; ++i)
     {
         made->rivals[i] = builder.rivals()[i];
     }
+
     for (size_t i = 0; i < made->indexCount; ++i)
     {
         made->source[i] = scratch_->partIndices[i];
     }
+
     for (size_t i = 0; i < part.vertexCount; ++i)
     {
         const scene::GroundVertex& v = scratch_->vertices[scratch_->partVertices[i]];
+
         scratch_->partData[i] = v;
+
         const Vec3 at{v.x, v.y, v.z};
         const auto lower = [](float a, float b) { return a < b ? a : b; };
+
         made->low = i == 0 ? at : Vec3{lower(made->low.x, v.x), lower(made->low.y, v.y), lower(made->low.z, v.z)};
         made->high =
             i == 0 ? at : Vec3{-lower(-made->high.x, -v.x), -lower(-made->high.y, -v.y), -lower(-made->high.z, -v.z)};
     }
+
     f.genBuffers(1, &made->vertices);
     f.genBuffers(1, &made->indices);
     f.bindBuffer(kArrayBuffer, made->vertices);
     made->layout = store({scratch_->partData.data(), part.vertexCount});
     chunk.contested = made;
+
     return true;
 }
 
@@ -1661,11 +1836,14 @@ void ModernGround::orderContested(const Chunk& chunk, const core::fixed::Vector3
     // simulation's, the same from everywhere (a face's light would jump as the eye moves).
     Contested& c = *chunk.contested;
     const bool smooth = look_ == Look::Smooth;
+
     if (smooth && c.fixed)
     {
         return;
     }
+
     c.fixed = smooth;
+
     const std::span<const scene::ContestedFace> faces(c.faces, c.faceCount);
     const std::span<const scene::FaceRivals> rivals(c.rivals, c.rivalCount);
     const core::fixed::Vector3i centre = chunkCentre(chunk);
@@ -1674,34 +1852,43 @@ void ModernGround::orderContested(const Chunk& chunk, const core::fixed::Vector3
     const uint32_t used =
         scene::contestedLayers(faces, rivals, smooth ? nullptr : &from, scratch_->keys, scratch_->layers);
     bool same = c.layerCount > 0;
+
     for (size_t i = 0; i < c.faceCount; ++i)
     {
         same = same && c.layers[i] == scratch_->layers[i];
         c.layers[i] = scratch_->layers[i];
     }
+
     if (same)
     {
         return;
     }
+
     ++report_.contestedOrdered;
     c.layerCount = used < kMaxLayers ? used : kMaxLayers;
+
     size_t written = 0;
+
     for (size_t layer = 0; layer < c.layerCount; ++layer)
     {
         for (size_t i = 0; i < c.faceCount; ++i)
         {
             const size_t own = c.layers[i] < kMaxLayers ? c.layers[i] : kMaxLayers - 1;
+
             if (own != layer)
             {
                 continue;
             }
+
             for (size_t k = 0; k < c.faces[i].indexCount; ++k)
             {
                 scratch_->partIndices[written++] = c.source[c.faces[i].firstIndex + k];
             }
         }
+
         c.ends[layer] = static_cast<int32_t>(written);
     }
+
     gl_->bindBuffer(kElementArrayBuffer, c.indices);
     streamData(*gl_, kElementArrayBuffer, static_cast<GLsizeiptr>(written * sizeof(uint16_t)),
                scratch_->partIndices.data());
@@ -1721,56 +1908,74 @@ void ModernGround::prepare(const ModernCamera& camera, const scene::ViewCamera& 
                            const scene::FrameSnapshot& snapshot, bool complete)
 {
     const uint32_t made = report_.chunksMade;
+
     report_ = GroundReport{};
     report_.chunksMade = made;
     drawnCount_ = 0;
     dotVertices_ = 0;
     seaSent_ = dotsSent_ = farSeaPassed_ = false;
     shownAny_ = {};
+
     if (gl_ == nullptr || !haveTables_)
     {
         return;
     }
+
     takeHorizon(camera, view, snapshot);
+
     if (!blocks_ || scratch_ == nullptr)
     {
         return;
     }
+
     ++clock_;
+
     const core::fixed::Vector3i& eye = camera.position;
+
     reach_ = scene::groundReach(eye.y);
+
     const float m = static_cast<float>(multiplier_);
+
     meshReach_ = m * reach_.metres[2];
     meshReach_ = meshReach_ < kMostReach ? meshReach_ : kMostReach;
     report_.reach = meshReach_;
+
     const bool smooth = look_ == Look::Smooth;
     int32_t rings = smooth ? static_cast<int32_t>((meshReach_ + kHalfDiagonal) / kRegionMetres) + 1
                            : reach_.rings * static_cast<int32_t>(multiplier_);
+
     rings = rings > kMaxRings ? kMaxRings : rings;
 
     for (Chunk& chunk : chunks_)
     {
         chunk.wanted = false;
     }
+
     squares_ = scene::groundSquares(eye, rings);
     squareChunks_.fill(nullptr);
+
     for (int32_t i = -rings; i <= rings; ++i)
     {
         for (int32_t k = -rings; k <= rings; ++k)
         {
             const uint16_t z = squares_.regionZ(i);
             const uint16_t x = squares_.regionX(k);
+
             // The square's nearest point to the eye (metres, across the ground).
             const float distance = squares_.nearestMetres(i, k);
+
             if (smooth && distance > meshReach_)
             {
                 continue;
             }
+
             Chunk* chunk = find(z, x);
+
             if (chunk == nullptr && (chunk = take(z, x)) == nullptr)
             {
                 continue;
             }
+
             chunk->wanted = true;
             chunk->lastUse = clock_;
             ++report_.chunksWanted;
@@ -1782,22 +1987,28 @@ void ModernGround::prepare(const ModernCamera& camera, const scene::ViewCamera& 
     // A little of the building at each picture (one step, or as many as setBuildBudget says, that read a block or
     // upload a chunk, and with a clock no more steps begun past its budget); all of it before a complete one.
     madeUs_ = fades() && !complete ? fadeNowUs_ : 0;
+
     uint32_t heavy = 0;
     const uint64_t buildStart = timer_ != nullptr ? timer_() : 0;
+
     for (uint32_t steps = 0; complete || steps < 256; ++steps)
     {
         const int32_t work = buildStep();
+
         if (work == 0)
         {
             break;
         }
+
         ++report_.stepsBuilt;
         heavy += work == 2 ? 1 : 0;
+
         if (!complete && (heavy >= heavySteps_ || (timer_ != nullptr && timer_() - buildStart >= buildBudgetUs_)))
         {
             break;
         }
     }
+
     report_.buildUs = timer_ != nullptr ? static_cast<int64_t>(timer_() - buildStart) : -1;
     report_.chunksMade = chunksMade_;
     report_.counts = made_;
@@ -1808,36 +2019,46 @@ void ModernGround::prepare(const ModernCamera& camera, const scene::ViewCamera& 
         {
             continue;
         }
+
         ++report_.chunksKept;
+
         if (chunk.wanted && (!chunk.built || chunk.again))
         {
             ++report_.chunksPending;
         }
+
         if (chunk.wanted && chunk.built && chunk.present && (chunk.partCount > 0 || chunk.contested != nullptr) &&
             drawnCount_ < drawn_.size())
         {
             drawn_[drawnCount_++] = &chunk;
         }
     }
+
     makeDots(camera, snapshot);
     report_.dots = static_cast<uint32_t>(dotVertices_ / 4);
 
     // The smooth look: the sea past the map's last regions, where a square's region is known to be absent.
     seaVertices_ = 0;
+
     if (smooth)
     {
         std::array<scene::RegionState, scene::GroundSquares::kMaxSquares> states{};
+
         for (size_t i = 0; i < squares_.count(); ++i)
         {
             const Chunk* chunk = squareChunks_[i];
+
             states[i] = chunk == nullptr || !chunk->built
                             ? scene::RegionState::Unknown
                             : (chunk->present ? scene::RegionState::Present : scene::RegionState::Absent);
         }
+
         seaVertices_ = scene::seaBeyondMap(squares_, meshReach_, states, tables_, sea_);
         seaEye_ = eye;
     }
+
     report_.seaSquares = static_cast<uint32_t>(seaVertices_ / 4);
+
     if (smooth && water_ != nullptr && styleColours_ == nullptr)
     {
         lookForSea(complete);
@@ -1847,19 +2068,25 @@ void ModernGround::prepare(const ModernCamera& camera, const scene::ViewCamera& 
 bool ModernGround::visible(const ModernCamera& camera, const Chunk& chunk, const DepthPass& pass) const
 {
     core::fixed::Vector3i centre = chunkCentre(chunk);
+
     centre.y = static_cast<int32_t>(chunk.highest * 16.0f);
+
     const Vec3 c = camera.toCamera(camera.relative(centre));
     const float r = (kHalfDiagonal + chunk.highest * 0.5f) * 32.0f;
+
     if (c.z + r < pass.nearPlane || c.z - r > pass.farPlane)
     {
         return false;
     }
+
     const auto outside = [&](float tangent, float across, float sign)
     {
         // The side plane across = tangent * z; outside when the centre lies beyond it by more than the radius.
         const float d = sign * (across - tangent * c.z) / squareRoot(1.0f + tangent * tangent);
+
         return d > r;
     };
+
     return !(outside(camera.tangentX(static_cast<float>(camera.width)), c.x, 1.0f) ||
              outside(camera.tangentX(0.0f), c.x, -1.0f) ||
              outside(camera.tangentY(static_cast<float>(camera.height)), c.y, 1.0f) ||
@@ -1872,40 +2099,48 @@ int32_t ModernGround::topmostStyle(uint16_t flags, int32_t z, int32_t x)
     const uint16_t blockX = data::mapBlockOf(x);
     int32_t bestRank = -1;
     int32_t best = -1;
+
     const auto look = [&](const data::TerrainTile& tile, uint16_t bz, uint16_t bx, data::MapLevel level, float unit)
     {
         const float pz = floatOf(int64_t{z} - data::mapBlockCentre(bz, level)) / unit;
         const float px = floatOf(int64_t{x} - data::mapBlockCentre(bx, level)) / unit;
         data::TerrainItemCursor cursor = tile.items();
         data::TerrainItem item;
+
         while (cursor.next(item))
         {
             if (item.classId != data::MapClass::Polygon)
             {
                 continue;
             }
+
             const data::TerrainPolygon polygon = item.polygon();
             const int16_t style = polygon.head().style;
+
             if (scene::groundStyle(tables_, style) == nullptr || style == scene::kStyleNeverDrawn ||
                 polygon.head().detailSize < 2 || ((flags & kFlagUnfilled) != 0 && style != scene::kStyleAlwaysFilled) ||
                 layers_.rank[static_cast<size_t>(style)] <= bestRank || !holds(polygon, pz, px))
             {
                 continue;
             }
+
             bestRank = layers_.rank[static_cast<size_t>(style)];
             best = style;
         }
     };
+
     if (const data::MapRegion* region = blocks_->region(blockZ, blockX))
     {
         look(region->tile(), blockZ, blockX, data::MapLevel::Region, 128.0f);
     }
+
     if (const data::MapSubBlock* sub = blocks_->subBlock(blockZ, blockX))
     {
         look(sub->tile(), blockZ, blockX, data::MapLevel::SubBlock, 32.0f);
         look(sub->cell(static_cast<size_t>(((blockX & 3) << 2) | (blockZ & 3))).tile, blockZ, blockX,
              data::MapLevel::Cell, 8.0f);
     }
+
     return best;
 }
 
@@ -1918,23 +2153,32 @@ uint8_t ModernGround::underFirstDot(const ModernCamera& camera, const scene::Fra
     float px = 0.0f;
     float py = 0.0f;
     const Vec3 c = camera.toCamera(camera.relative({x, 0, z}));
+
     camera.project(c, px, py);
+
     const int32_t column = static_cast<int32_t>(px / camera.scale) & 3;
     const int32_t row = static_cast<int32_t>(py / camera.scale) & 3;
+
     const auto chosen = [&](uint8_t colour, uint8_t colour2, size_t pattern)
     {
         const uint8_t bits = pattern < tables_.fillPatterns.size() ? tables_.fillPatterns[pattern][row] : 0xFF;
+
         return static_cast<uint8_t>((((bits >> column) & 1) != 0 ? colour : colour2) + data::kGameColourBase);
     };
+
     if (best != nullptr)
     {
         return best->fillMode == 0 ? static_cast<uint8_t>(best->colour + data::kGameColourBase)
                                    : static_cast<uint8_t>(chosen(best->colour, best->colour2, best->pattern));
     }
+
     const SkyElevation& elevation = report_.horizon;
     scene::SkyBands bands(tables_);
+
     bands.setGroundLevels(report_.viewAltitude);
+
     const float e = elevation(px, py);
+
     for (int32_t b = 0; bands.band(b) != nullptr; ++b)
     {
         if (static_cast<float>(bands.band(b)->level) <= e)
@@ -1942,16 +2186,19 @@ uint8_t ModernGround::underFirstDot(const ModernCamera& camera, const scene::Fra
             return chosen(bands.band(b)->colour, bands.band(b)->colour2, bands.band(b)->pattern);
         }
     }
+
     return 0;
 }
 
 uint16_t ModernGround::cameraFlags(const scene::FrameSnapshot& snapshot) const
 {
     const uint16_t view = snapshot.timeOfDay.cameraFlags;
+
     if (styleColours_ == nullptr)
     {
         return view;
     }
+
     return static_cast<uint16_t>(scene::kScreenCameraFlags | (view & (kFlagMeshes | kFlagMeshesFar)));
 }
 
@@ -1960,17 +2207,21 @@ uint32_t ModernGround::dotsOnWater(uint16_t flags, int32_t tileZ, int32_t tileX)
 {
     Water::Tile& tile = water_->tiles[static_cast<size_t>((tileZ & 7) * 8 + (tileX & 7))];
     const bool filled = (flags & kFlagUnfilled) == 0;
+
     if (!tile.known || tile.filled != filled || tile.z != tileZ || tile.x != tileX)
     {
         tile = {true, filled, tileZ, tileX, 0};
+
         for (size_t p = 0; p < data::kGroundDotPoints; ++p)
         {
             const int64_t z = (int64_t{tileZ} << 15) + (1 << 14) + 2 * int64_t{tables_.groundDotPoints[p][0]};
             const int64_t x = (int64_t{tileX} << 15) + (1 << 14) + 2 * int64_t{tables_.groundDotPoints[p][1]};
             const bool on = isWaterStyle(topmostStyle(flags, static_cast<int32_t>(z), static_cast<int32_t>(x)));
+
             tile.onWater |= on ? 1u << p : 0u;
         }
     }
+
     return tile.onWater;
 }
 
@@ -1983,12 +2234,14 @@ void ModernGround::makeDots(const ModernCamera& camera, const scene::FrameSnapsh
     {
         return;
     }
+
     const core::fixed::Vector3i& eye = camera.position;
     const Vec3& ahead = camera.axes[2];
     const int64_t tileUnits = int64_t{1} << 15;
     const int32_t tz = floorDiv(eye.z, tileUnits);
     const int32_t tx = floorDiv(eye.x, tileUnits);
     const bool waves = water_ != nullptr && seaLook_ > Sea::Soft && look_ == Look::Smooth && styleColours_ == nullptr;
+
     for (int32_t i = -3; i <= 3; ++i)
     {
         for (int32_t k = -3; k <= 3; ++k)
@@ -1997,6 +2250,7 @@ void ModernGround::makeDots(const ModernCamera& camera, const scene::FrameSnapsh
             const int64_t cx = (int64_t{tx + k} << 15) + (tileUnits >> 1);
             bool reached = true;
             float distance6 = 0.0f;
+
             for (int32_t level = 0; level <= 6 && reached; ++level)
             {
                 const int64_t side = int64_t{kRegionUnits} >> level;
@@ -2006,20 +2260,26 @@ void ModernGround::makeDots(const ModernCamera& camera, const scene::FrameSnapsh
                 const float depth = dot(rel, ahead) / 256.0f; // the original's units of a tile's centre (8 m)
                 const float radius = static_cast<float>(tables_.tileRadii[static_cast<size_t>(level)]);
                 const float distance = squareRoot(dot(rel, rel)) / 32.0f;
+
                 reached = depth + radius > 0.0f && depth <= 1.25f * radius + 1.0f &&
                           distance <= reach_.metres[static_cast<size_t>(level)];
                 distance6 = distance;
             }
+
             const uint16_t blockZ = data::mapBlockOf(static_cast<int32_t>(cz));
             const uint16_t blockX = data::mapBlockOf(static_cast<int32_t>(cx));
+
             if (!reached || blocks_->subBlock(blockZ, blockX) == nullptr)
             {
                 continue;
             }
+
             const size_t count = distance6 / 8.0f > 62.0f ? 8 : data::kGroundDotPoints;
+
             // The sea's waves stand for the dots there.
             const uint32_t left = waves ? dotsOnWater(cameraFlags(snapshot), tz + i, tx + k) : 0;
             size_t first = dotVertices_;
+
             for (size_t p = 0; p < count && dotVertices_ + 4 <= dots_.size(); ++p)
             {
                 const int64_t z = cz + 2 * int64_t{tables_.groundDotPoints[p][0]};
@@ -2028,17 +2288,21 @@ void ModernGround::makeDots(const ModernCamera& camera, const scene::FrameSnapsh
                 const Vec3 c = camera.toCamera(rel);
                 float px = 0.0f;
                 float py = 0.0f;
+
                 if (((left >> p) & 1) != 0 || !camera.project(c, px, py) || px < 0.0f || py < 0.0f ||
                     px >= static_cast<float>(camera.width) || py >= static_cast<float>(camera.height))
                 {
                     continue;
                 }
+
                 if (first == dotVertices_)
                 {
                     const uint8_t under =
                         underFirstDot(camera, snapshot, static_cast<int32_t>(z), static_cast<int32_t>(x));
+
                     dotColour_ = (under == 0xDC || under == 0xE2) ? kDotsLight : kDotsDark;
                 }
+
                 const int32_t index = 6 - static_cast<int32_t>(squareRoot(dot(rel, rel)) / 4096.0f);
                 const float size =
                     index < 1
@@ -2046,9 +2310,11 @@ void ModernGround::makeDots(const ModernCamera& camera, const scene::FrameSnapsh
                         : static_cast<float>(tables_.dotSymbols[static_cast<size_t>(index & 7)].symbol().head().width);
                 constexpr std::array<std::array<float, 2>, 4> corners{
                     {{-1.0f, -1.0f}, {1.0f, -1.0f}, {1.0f, 1.0f}, {-1.0f, 1.0f}}};
+
                 for (const auto& corner : corners)
                 {
                     scene::GroundVertex& v = dots_[dotVertices_++];
+
                     v = scene::GroundVertex{};
                     v.x = rel.x / 32.0f;
                     v.y = rel.y / 32.0f;
@@ -2069,7 +2335,9 @@ PackedLayout ModernGround::store(std::span<scene::GroundVertex> corners)
 {
     const PackedLayout layout = packs_ ? packedCorners(corners) : plainCorners();
     const size_t bytes = packs_ ? packCorners(corners, layout) : corners.size_bytes();
+
     gl_->bufferData(kArrayBuffer, static_cast<GLsizeiptr>(bytes), corners.data(), kStaticDraw);
+
     return layout;
 }
 
@@ -2084,21 +2352,25 @@ void ModernGround::attributes(const PackedLayout& layout, const StreamBuffer* st
 {
     using Type = PackedVector::Type;
     const Functions& f = *gl_;
+
     if (used_->u.tiled >= 0)
     {
         f.uniform1f(used_->u.tiled, layout.tiled ? 1.0f : 0.0f);
     }
+
     for (GLuint i = 0; i < layout.vectors.size(); ++i)
     {
         if ((used_->reads & (1u << i)) == 0)
         {
             continue;
         }
+
         const PackedVector& vector = layout.vectors[i];
         const GLenum type = vector.type == Type::Byte           ? kByte
                             : vector.type == Type::UnsignedByte ? kUnsignedByte
                             : vector.type == Type::Float        ? kFloat
                                                                 : kShort;
+
         f.vertexAttribPointer(i, vector.count, type, vector.type == Type::Share ? kTrue : kFalse, layout.stride,
                               stream != nullptr ? stream->at(vector.offset) : offsetPointer(vector.offset));
     }
@@ -2114,12 +2386,15 @@ void ModernGround::use(ProgramKind kind, const ModernCamera& camera, const scene
 {
     const Functions& f = *gl_;
     Program& program = programs_[static_cast<size_t>(kind)];
+
     used_ = &program;
     f.useProgram(program.id);
+
     // Its vectors' arrays and no other: a driver reads each that is on.
     for (GLuint i = 0; i < 5; ++i)
     {
         const uint8_t bit = static_cast<uint8_t>(1u << i);
+
         if (((arrays_ ^ program.reads) & bit) != 0)
         {
             if ((program.reads & bit) != 0)
@@ -2132,26 +2407,33 @@ void ModernGround::use(ProgramKind kind, const ModernCamera& camera, const scene
             }
         }
     }
+
     arrays_ = program.reads;
+
     std::array<float, 16> matrix{};
+
     camera.matrix(pass.nearPlane, pass.farPlane, matrix);
     f.uniformMatrix4fv(program.u.matrix, 1, kFalse, matrix.data());
+
     if (program.u.tile >= 0) // in every pass: what is drawn between them may take the unit
     {
         f.activeTexture(kTexture0 + 1);
         f.bindTexture(kTexture2d, reliefTile_);
         f.activeTexture(kTexture0);
     }
+
     if (program.u.waves >= 0 || program.u.mask >= 0)
     {
         f.activeTexture(kTexture0 + 1);
         f.bindTexture(kTexture2d, program.u.waves >= 0 ? water_->waves : water_->map);
         f.activeTexture(kTexture0);
     }
+
     if (program.setFor == clock_)
     {
         return; // the rest is the same in every pass of a prepared picture
     }
+
     program.setFor = clock_;
     setUniforms(program.u, camera, snapshot);
 }
@@ -2160,6 +2442,7 @@ void ModernGround::use(ProgramKind kind, const ModernCamera& camera, const scene
 void ModernGround::setUniforms(const Uniforms& u, const ModernCamera& camera, const scene::FrameSnapshot& snapshot)
 {
     const Functions& f = *gl_;
+
     const auto send1 = [&](GLint place, float x)
     {
         if (place >= 0)
@@ -2167,6 +2450,7 @@ void ModernGround::setUniforms(const Uniforms& u, const ModernCamera& camera, co
             f.uniform1f(place, x);
         }
     };
+
     const auto send3 = [&](GLint place, float x, float y, float z)
     {
         if (place >= 0)
@@ -2174,6 +2458,7 @@ void ModernGround::setUniforms(const Uniforms& u, const ModernCamera& camera, co
             f.uniform3f(place, x, y, z);
         }
     };
+
     const auto send4 = [&](GLint place, float x, float y, float z, float w)
     {
         if (place >= 0)
@@ -2181,41 +2466,55 @@ void ModernGround::setUniforms(const Uniforms& u, const ModernCamera& camera, co
             f.uniform4f(place, x, y, z, w);
         }
     };
+
     const float m = static_cast<float>(multiplier_);
     const bool smooth = look_ == Look::Smooth;
     const uint16_t flags = cameraFlags(snapshot);
+
     const auto capped = [&](size_t level)
     {
         const float r = m * reach_.metres[level];
+
         return r < kMostReach ? r : kMostReach;
     };
+
     send4(u.reach, capped(0), capped(2), capped(4), meshReach_);
+
     const float farSet = (flags & kFlagMeshesFar) != 0 ? 1.0f : 0.0f;
+
     send4(u.meshes, smooth ? kMeshNearMost : m * kMeshNear, m * kMeshNearMost, smooth ? kMeshFarStep : m * kMeshFarStep,
           farSet);
     send3(u.flags, (flags & kFlagPoints) != 0 ? 1.0f : 0.0f, (flags & kFlagStyleOneDots) != 0 ? 1.0f : 0.0f,
           (flags & kFlagUnfilled) != 0 ? 0.0f : 1.0f);
+
     std::array<float, 4 * 18> rows{};
     std::array<float, 18> share{};
+
     for (size_t p = 0; p < 18; ++p)
     {
         int32_t set = 0;
+
         for (size_t r = 0; r < 4; ++r)
         {
             const uint8_t bits =
                 p < data::kFillPatterns ? static_cast<uint8_t>(tables_.fillPatterns[p][r] & 0x0F) : uint8_t{0x0F};
+
             rows[4 * p + r] = static_cast<float>(bits);
+
             for (int b = 0; b < 4; ++b)
             {
                 set += (bits >> b) & 1;
             }
         }
+
         share[p] = static_cast<float>(set) / 16.0f;
     }
+
     if (u.patternRows >= 0) // the flat look's
     {
         f.uniform4fv(u.patternRows, 18, rows.data());
     }
+
     if (u.patternShare >= 0)
     {
         f.uniform1fv(u.patternShare, 18, share.data());
@@ -2224,6 +2523,7 @@ void ModernGround::setUniforms(const Uniforms& u, const ModernCamera& camera, co
     // The meshes' far styles: their colours and pattern, or (smooth) the colour these are seen as, not much lighter
     // than the ground at the horizon.
     std::array<float, 3 * kMeshFarStyles> far{};
+
     for (size_t s = 0; s < kMeshFarStyles; ++s)
     {
         const data::MeshStyleRecord& style = tables_.meshStyles[s];
@@ -2232,6 +2532,7 @@ void ModernGround::setUniforms(const Uniforms& u, const ModernCamera& camera, co
         const size_t pattern = style.pattern >= 0 && static_cast<size_t>(style.pattern) < data::kFillPatterns
                                    ? static_cast<size_t>(style.pattern)
                                    : size_t{kStyleSolid};
+
         if (smooth)
         {
             const data::Rgb& set = snapshot.palette[static_cast<size_t>(a)];
@@ -2239,15 +2540,19 @@ void ModernGround::setUniforms(const Uniforms& u, const ModernCamera& camera, co
             const auto seen = [&](uint8_t x, uint8_t y) { return (y + (x - y) * share[pattern]) / 255.0f; };
             const std::array<float, 3> held =
                 farHillColour({seen(set.r, clear.r), seen(set.g, clear.g), seen(set.b, clear.b)}, haze_);
+
             far[3 * s] = held[0];
             far[3 * s + 1] = held[1];
             far[3 * s + 2] = held[2];
+
             continue;
         }
+
         far[3 * s] = static_cast<float>(a);
         far[3 * s + 1] = static_cast<float>(b);
         far[3 * s + 2] = static_cast<float>(pattern);
     }
+
     if (u.farStyles >= 0)
     {
         f.uniform3fv(u.farStyles, static_cast<GLsizei>(kMeshFarStyles), far.data());
@@ -2255,73 +2560,102 @@ void ModernGround::setUniforms(const Uniforms& u, const ModernCamera& camera, co
 
     // The meshes' shades: the palette from the lowest of the near styles' colours.
     int32_t base = 255;
+
     for (size_t s = 9; s < data::kMeshStyles; ++s)
     {
         const int32_t c = (tables_.meshStyles[s].colour + data::kGameColourBase) & 0xFF;
+
         base = c < base ? c : base;
     }
+
     std::array<float, 3 * 32> shades{};
+
     for (size_t i = 0; i < 32; ++i)
     {
         const data::Rgb& rgb = snapshot.palette[static_cast<size_t>((base + static_cast<int32_t>(i)) & 0xFF)];
+
         shades[3 * i] = rgb.r / 255.0f;
         shades[3 * i + 1] = rgb.g / 255.0f;
         shades[3 * i + 2] = rgb.b / 255.0f;
     }
+
     if (u.shades >= 0)
     {
         f.uniform3fv(u.shades, 32, shades.data());
     }
+
     send1(u.shadeBase, static_cast<float>(base));
+
     const core::fixed::Vector3s& s = snapshot.timeOfDay.sunDirection;
     Vec3 sun{s.x / 16384.0f, s.y / 16384.0f, s.z / 16384.0f};
     const float length = squareRoot(dot(sun, sun));
+
     if (length > 0.0f)
     {
         sun = Vec3{sun.x / length, sun.y / length, sun.z / length};
     }
+
     send3(u.sun, sun.x, sun.y, sun.z);
+
     const float ambient = snapshot.timeOfDay.ambient / 16384.0f;
     const float light = snapshot.timeOfDay.sunLight / 16384.0f;
+
     send3(u.light, ambient, light, ambient + light * (sun.y > 0.0f ? sun.y : 0.0f));
     send3(u.pixel, 2.0f / static_cast<float>(camera.width), 2.0f / static_cast<float>(camera.height), camera.scale);
+
     const SkyElevation& elevation = report_.horizon;
+
     send4(u.horizon, elevation.at, elevation.perX, elevation.perY,
           elevation.ok ? static_cast<float>(horizonLevel(tables_)) : 1.0e9f);
+
     const float hazeEnd = meshReach_ / 1000.0f;
+
     send3(u.target, static_cast<float>(camera.height), 0.15f * hazeEnd, hazeEnd);
     send3(u.hazeColour, haze_.r / 255.0f, haze_.g / 255.0f, haze_.b / 255.0f);
+
     const LampRadii radii = lampRadii(camera.scale);
     const float halfKm = kLampHalfLight / 32000.0f;
+
     send4(u.lamps, glowing(snapshot) ? kLampGlow * camera.pixelsY : 0.0f, radii.least, radii.most,
           1.0f / (halfKm * halfKm));
+
     const bool fading = fades();
     const Vec3 way = fading ? fade_.moved : Vec3{};
+
     send4(u.before, way.x, way.y, way.z, fading ? 1.0f : 0.0f);
+
     if (fading)
     {
         // The levels' reaches go with the eye's height.
         const scene::GroundReach then = scene::groundReach(camera.position.y - static_cast<int32_t>(fade_.moved.y));
+
         const auto cappedThen = [&](size_t level)
         {
             const float r = m * then.metres[level];
+
             return r < kMostReach ? r : kMostReach;
         };
+
         send4(u.reachBefore, cappedThen(0), cappedThen(2), cappedThen(4), cappedThen(2));
     }
+
     send1(u.made, 1.0f);
+
     if (u.palette >= 0)
     {
         f.uniform1i(u.palette, 0);
     }
+
     if (u.tile >= 0)
     {
         f.uniform1i(u.tile, 1);
     }
+
     if (u.seaHaze >= 0)
     {
         const SeaNumbers sea = seaNumbers(seaLook_, camera.position, moment_, snapshot, tables_);
         const std::array<uint8_t, 4> water = waterColours(tables_);
+
         send4(u.waterColours, water[0], water[1], water[2], water[3]);
         send3(u.skyLow, sea.skyLow[0], sea.skyLow[1], sea.skyLow[2]);
         send3(u.skyHigh, sea.skyHigh[0], sea.skyHigh[1], sea.skyHigh[2]);
@@ -2329,10 +2663,13 @@ void ModernGround::setUniforms(const Uniforms& u, const ModernCamera& camera, co
         send4(u.glint, sea.glint[0], sea.glint[1], sea.glint[2], sea.glint[3]);
         send4(u.waveEye, sea.waves[0], sea.waves[1], sea.waves[2], sea.waves[3]);
         send4(u.windEye, sea.wind[0], sea.wind[1], sea.wind[2], sea.wind[3]);
+
         constexpr float kSide = static_cast<float>(SeaMask::kRegions);
+
         send4(u.maskEye, 0.5f + floatOf(camera.position.x) / kRegionUnits / kSide,
               0.5f + floatOf(camera.position.z) / kRegionUnits / kSide, 32000.0f / kRegionUnits / kSide,
               floatOf(camera.position.y) / 32000.0f);
+
         for (const GLint texture : {u.waves, u.mask})
         {
             if (texture >= 0)
@@ -2341,6 +2678,7 @@ void ModernGround::setUniforms(const Uniforms& u, const ModernCamera& camera, co
             }
         }
     }
+
     send1(u.strength, relief_ == Relief::Strong ? 1.0f : 0.5f);
     send1(u.under, 0.0f);
 }
@@ -2355,31 +2693,41 @@ GroundView ModernGround::viewOf(const ModernCamera& camera, const scene::FrameSn
     GroundView view =
         groundView(camera, pass, camera.relative(chunkCentre(chunk)), 2.0f + (glow > square ? glow : square));
     const float m = static_cast<float>(multiplier_);
+
     // While it fades, what the eye saw where it was comes along: the farther of the two reaches.
     const float moved = fades() ? squareRoot(dot(fade_.moved, fade_.moved)) / 32.0f : 0.0f;
     const scene::GroundReach then =
         fades() ? scene::groundReach(camera.position.y - static_cast<int32_t>(fade_.moved.y)) : reach_;
+
     const auto farther = [&](float now, float before)
     {
         const float a = now < kMostReach ? now : kMostReach;
         const float b = (before < kMostReach ? before : kMostReach) + moved;
+
         return (a > b ? a : b) + 1.0f; // a metre, for what the floats lose
     };
+
     for (size_t level = 0; level < view.reach.size(); ++level)
     {
         view.reach[level] = farther(m * reach_.metres[2 * level], m * then.metres[2 * level]);
     }
+
     view.meshReach = farther(meshReach_, m * then.metres[2]);
+
     const uint16_t flags = cameraFlags(snapshot);
+
     view.dots = (flags & kFlagStyleOneDots) != 0;
     view.points = (flags & kFlagPoints) != 0;
     view.farSets = look_ != Look::Smooth;
+
     // A mesh within both reaches by more than the eye moved shows all of itself.
     if (shareOf(chunk) >= 1.0f)
     {
         const float before = m * then.metres[2] < kMostReach ? m * then.metres[2] : kMostReach;
+
         view.meshWhole = (meshReach_ < before ? meshReach_ : before) - moved - 2.0f;
     }
+
     return view;
 }
 
@@ -2389,7 +2737,9 @@ float ModernGround::shareOf(const Chunk& chunk) const
     {
         return 1.0f;
     }
+
     const uint64_t age = fadeNowUs_ - chunk.madeUs;
+
     return age >= kFadeUs ? 1.0f : static_cast<float>(age) / static_cast<float>(kFadeUs);
 }
 
@@ -2408,10 +2758,14 @@ void ModernGround::drawFarSea(const ModernCamera& camera, const scene::FrameSnap
     {
         return;
     }
+
     const Functions& f = *gl_;
+
     use(ProgramKind::FarSea, camera, snapshot, pass);
+
     // Its foot where the sea begins to show, its top a little over the eye's level: the horizon's cut ends it.
     const float foot = -floatOf(camera.position.y) * kSeaWall / (0.9f * meshReach_ * 32.0f);
+
     f.uniform3f(used_->u.offset, kSeaWall, foot, 0.002f * kSeaWall);
     f.uniform1f(used_->u.made, water_->share);
     f.bindBuffer(kArrayBuffer, water_->wall);
@@ -2433,11 +2787,14 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
     {
         return;
     }
+
     const Functions& f = *gl_;
     PaletteTexture& own = palettes_[styleColours_ != nullptr ? 1 : 0];
+
     if (!own.set || !(own.palette == snapshot.palette) || styleColours_ != own.styles)
     {
         std::array<uint8_t, 256 * 4> rgba{};
+
         for (size_t i = 0; i < snapshot.palette.size(); ++i)
         {
             rgba[i * 4] = snapshot.palette[i].r;
@@ -2445,6 +2802,7 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
             rgba[i * 4 + 2] = snapshot.palette[i].b;
             rgba[i * 4 + 3] = 255;
         }
+
         // A look's styles: where a chunk holds the view's style colour, the look's colour is shown instead.
         if (styleColours_ != nullptr)
         {
@@ -2452,6 +2810,7 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
             {
                 const size_t from = (tables_.groundStyles[style].colour + data::kGameColourBase) & 0xFF;
                 const size_t to = ((*styleColours_)[style].colour + data::kGameColourBase) & 0xFF;
+
                 if (from < snapshot.palette.size() && to < snapshot.palette.size())
                 {
                     rgba[from * 4] = snapshot.palette[to].r;
@@ -2460,6 +2819,7 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
                 }
             }
         }
+
         own.styles = styleColours_;
         f.activeTexture(kTexture0);
         f.bindTexture(kTexture2d, own.texture);
@@ -2468,8 +2828,10 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
         own.palette = snapshot.palette;
         own.set = true;
     }
+
     f.activeTexture(kTexture0);
     f.bindTexture(kTexture2d, own.texture);
+
     // The programs of this picture.
     const bool smooth = look_ == Look::Smooth;
     const bool points = (cameraFlags(snapshot) & (kFlagPoints | kFlagStyleOneDots)) != 0;
@@ -2480,86 +2842,109 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
                                                   : (sea ? ProgramKind::SeaPoints : ProgramKind::LevelPoints);
     const bool relieved = smooth && hills_ != nullptr && styleColours_ == nullptr; // the radar's screen without
     const ProgramKind meshes = relieved ? ProgramKind::Hills : smooth ? ProgramKind::Meshes : ProgramKind::Flat;
+
     if (sea && !farSeaPassed_)
     {
         farSeaPassed_ = true;
         drawFarSea(camera, snapshot, pass, covered);
     }
+
     use(level, camera, snapshot, pass);
 
     std::array<bool, (2 * kMaxRings + 1) * (2 * kMaxRings + 1)> shown{};
+
     for (size_t i = 0; i < drawnCount_; ++i)
     {
         shown[i] = visible(camera, *drawn_[i], pass);
     }
+
     const auto place = [&](const Chunk& chunk)
     {
         const Vec3 offset = camera.relative(chunkCentre(chunk));
+
         f.uniform3f(used_->u.offset, offset.x, offset.y, offset.z);
+
         if (fades() && used_->u.made >= 0)
         {
             f.uniform1f(used_->u.made, shareOf(chunk));
         }
     };
+
     // The parts in cells: what the view may show of them goes into the list, the sea level's and the meshes' at once.
     const bool meshesDrawn = (cameraFlags(snapshot) & kFlagMeshes) != 0;
     size_t chosen = 0;
     size_t sent = 0; // of the chosen, drawn
     size_t listed = 0;
     bool ownLists = false; // written over the list
+
     std::array<bool, (2 * kMaxRings + 1) * (2 * kMaxRings + 1)> contestedShown = shown;
+
     const auto send = [&](StreamBuffer& stream, size_t indices, StreamBuffer::Data what)
     { stream.write(f, kElementArrayBuffer, static_cast<GLsizeiptr>(indices * sizeof(uint16_t)), list_, what); };
+
     if (inCells_)
     {
         for (size_t i = 0; i < drawnCount_; ++i)
         {
             const Chunk& chunk = *drawn_[i];
+
             if (!shown[i])
             {
                 continue;
             }
+
             const GroundView view = viewOf(camera, snapshot, pass, chunk);
+
             contestedShown[i] = chunk.contested != nullptr && view.box(chunk.contested->low, chunk.contested->high);
+
             for (size_t p = 0; p < chunk.partCount; ++p)
             {
                 const Part& part = chunk.parts[p];
+
                 if (part.cells == nullptr || (part.mesh && !meshesDrawn) || chosen == chosen_.size() ||
                     listed + part.cells->indexCount() > kListIndices)
                 {
                     ownLists = ownLists || part.cells != nullptr;
                     continue; // one the list has no room for: by itself, when it is drawn
                 }
+
                 const std::span<uint16_t> room{list_ + listed, kListIndices - listed};
                 size_t whole = 0;
                 const size_t count =
                     part.mesh ? part.cells->chooseMeshes(view, room, whole) : part.cells->choose(view, room);
+
                 chosen_[chosen++] = {&chunk, &part, listed, count, fades() ? whole : count};
                 listed += count;
             }
         }
+
         if (listed != 0)
         {
             send(listStream_, listed, ownLists ? StreamBuffer::Data::Passes : StreamBuffer::Data::Stays);
         }
     }
+
     enum class Which : uint8_t
     {
         Level,
         Meshes,    // neither coming nor going
         MeshesCome // or not known to be so
     };
+
     const auto drawParts = [&](Which which)
     {
         sent = 0;
+
         for (size_t i = 0; i < drawnCount_; ++i)
         {
             if (!shown[i])
             {
                 continue;
             }
+
             const Chunk& chunk = *drawn_[i];
             bool placed = false;
+
             for (size_t p = 0; p < chunk.partCount; ++p)
             {
                 const Part& part = chunk.parts[p];
@@ -2567,12 +2952,14 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
                 size_t count = static_cast<size_t>(part.count);
                 const bool listedPart = sent < chosen && chosen_[sent].part == &part;
                 size_t whole = fades() ? 0 : count;
+
                 if (listedPart)
                 {
                     first = chosen_[sent].first;
                     count = chosen_[sent].count;
                     whole = chosen_[sent++].whole;
                 }
+
                 if (which == Which::Meshes)
                 {
                     count = whole;
@@ -2582,17 +2969,22 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
                     first += whole;
                     count -= whole;
                 }
+
                 if (part.mesh != (which != Which::Level) || count == 0)
                 {
                     continue;
                 }
+
                 if (!placed)
                 {
                     placed = true;
                     place(chunk);
                 }
+
                 attributes(part.vertices, part.layout);
+
                 const StreamBuffer* stream = nullptr;
+
                 if (part.cells == nullptr)
                 {
                     f.bindBuffer(kElementArrayBuffer, part.indices);
@@ -2608,47 +3000,60 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
                     stream = &ownListStream_;
                     send(ownListStream_, count, StreamBuffer::Data::Passes);
                 }
+
                 const size_t from = first * sizeof(uint16_t);
+
                 f.drawElements(kTriangles, static_cast<GLsizei>(count), kUnsignedShort,
                                stream != nullptr ? stream->at(from) : offsetPointer(from));
             }
         }
     };
+
     // The ground at sea level in its layers' order, without depth: nothing lies below it, so it hides nothing. First
     // the sea past the map's last regions (only where no region is), as a region's tile's polygons.
     covered ? f.enable(kDepthTest) : f.disable(kDepthTest);
     f.depthFunc(kLequal);
     f.depthMask(kFalse);
+
     if (seaVertices_ > 0)
     {
         const Vec3 offset = camera.relative({seaEye_.x, 0, seaEye_.z});
+
         f.uniform3f(used_->u.offset, offset.x, offset.y, offset.z);
+
         if (!seaSent_)
         {
             seaSent_ = true;
             seaStream_.write(f, kArrayBuffer, static_cast<GLsizeiptr>(seaVertices_ * sizeof(scene::GroundVertex)),
                              sea_.data(), StreamBuffer::Data::Stays);
         }
+
         seaStream_.bind(f, kArrayBuffer);
         attributes(plainCorners(), &seaStream_);
         drawQuads(seaVertices_ / 4);
     }
+
     // The glowing lamps, the topmost of their region's layers, blend with what they lie on (the rest is opaque).
     const bool blends = glowing(snapshot) || fades();
+
     if (blends)
     {
         f.enable(kBlend);
         f.blendFunc(kSrcAlpha, kOneMinusSrcAlpha);
     }
+
     drawParts(Which::Level);
+
     if (blends)
     {
         f.disable(kBlend);
     }
+
     if (fades())
     {
         f.uniform1f(used_->u.made, 1.0f); // the next pass' sea and the dots
     }
+
     for (size_t i = 0; i < drawnCount_; ++i)
     {
         if (shown[i] && !shownAny_[i])
@@ -2657,56 +3062,70 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
             ++report_.chunksDrawn;
         }
     }
+
     if (dotVertices_ > 0)
     {
         if (smooth)
         {
             use(ProgramKind::Dots, camera, snapshot, pass);
         }
+
         f.uniform3f(used_->u.offset, 0.0f, 0.0f, 0.0f);
+
         if (!dotsSent_)
         {
             dotsSent_ = true;
             dotStream_.write(f, kArrayBuffer, static_cast<GLsizeiptr>(dotVertices_ * sizeof(scene::GroundVertex)),
                              dots_.data(), StreamBuffer::Data::Stays);
         }
+
         dotStream_.bind(f, kArrayBuffer);
         attributes(plainCorners(), &dotStream_);
         drawQuads(dotVertices_ / 4);
     }
+
     // The meshes over it, with depth.
     if (meshesDrawn)
     {
         f.enable(kDepthTest);
         f.depthFunc(kLess);
         f.depthMask(kTrue);
+
         if (used_ != &programs_[static_cast<size_t>(meshes)])
         {
             use(meshes, camera, snapshot, pass);
         }
+
         drawParts(Which::Meshes);
+
         if (fades())
         {
             use(relieved ? ProgramKind::HillsCome : ProgramKind::MeshesCome, camera, snapshot, pass);
             drawParts(Which::MeshesCome);
         }
+
         // The faces that lie in almost one plane with others, the topmost first, each layer under the one before.
         for (size_t i = 0; i < drawnCount_; ++i)
         {
             Contested* contested = contestedShown[i] ? drawn_[i]->contested : nullptr;
+
             if (contested == nullptr)
             {
                 continue;
             }
+
             if (contested->orderedAt != clock_)
             {
                 contested->orderedAt = clock_;
                 orderContested(*drawn_[i], camera.position);
             }
+
             place(*drawn_[i]);
             attributes(contested->vertices, contested->layout);
             f.bindBuffer(kElementArrayBuffer, contested->indices);
+
             int32_t first = 0;
+
             for (size_t layer = 0; layer < contested->layerCount; ++layer)
             {
                 f.uniform1f(used_->u.under, static_cast<float>(layer) * kLayerShare);
@@ -2715,8 +3134,10 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
                 first = contested->ends[layer];
             }
         }
+
         f.uniform1f(used_->u.under, 0.0f);
     }
+
     for (GLuint i = 0; i < 5; ++i)
     {
         if ((arrays_ & (1u << i)) != 0)
@@ -2724,6 +3145,7 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
             f.disableVertexAttribArray(i);
         }
     }
+
     arrays_ = 0;
     f.disable(kDepthTest);
     f.depthMask(kTrue);

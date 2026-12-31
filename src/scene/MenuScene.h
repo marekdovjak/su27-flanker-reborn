@@ -34,6 +34,7 @@ struct MenuSceneShot
     OutsideLook look;
     float axis = 0.0f; // how far right of the picture's middle the view's axis lies, in its pixels
 };
+
 // The aircraft in the middle of the room from `left` to `right` of a picture of width x height pixels, farther away
 // where the room is narrower than it is.
 MenuSceneShot menuSceneShot(float width, float height, float left, float right);

@@ -39,6 +39,7 @@ std::span<uint8_t> rowsFont(int16_t height)
 {
     fileBytes[0] = 0;
     set16(1, static_cast<uint16_t>(height));
+
     for (size_t row = 0; row < static_cast<size_t>(height); ++row)
     {
         for (size_t glyph = 0; glyph < 256; ++glyph)
@@ -46,6 +47,7 @@ std::span<uint8_t> rowsFont(int16_t height)
             fileBytes[3 + glyph + row * 256] = pattern(glyph, row, 0);
         }
     }
+
     return file(3 + 256 * static_cast<size_t>(height));
 }
 
@@ -53,9 +55,11 @@ std::span<uint8_t> rowsFont(int16_t height)
 std::span<uint8_t> glyphsFont(uint16_t kind, uint16_t width, uint16_t height)
 {
     const size_t rowBytes = (static_cast<size_t>(width) + 7) / 8;
+
     set16(0, kind);
     set16(2, width);
     set16(4, height);
+
     for (size_t glyph = 0; glyph < 256; ++glyph)
     {
         for (size_t row = 0; row < height; ++row)
@@ -66,12 +70,14 @@ std::span<uint8_t> glyphsFont(uint16_t kind, uint16_t width, uint16_t height)
             }
         }
     }
+
     return file(6 + 256 * rowBytes * height);
 }
 
 FontError opened(std::span<const uint8_t> bytes)
 {
     Font font;
+
     return font.open(bytes);
 }
 } // namespace
@@ -84,6 +90,7 @@ TEST_CASE("font: the bits of a byte reversed")
     CHECK(reversedBits(0xF0) == 0x0F);
     CHECK(reversedBits(0x38) == 0x1C);
     CHECK(reversedBits(0xA5) == 0xA5);
+
     for (uint32_t value = 0; value < 256; ++value)
     {
         CHECK(reversedBits(reversedBits(static_cast<uint8_t>(value))) == value);
@@ -94,6 +101,7 @@ TEST_CASE("font: the older form transposed into glyphs")
 {
     const std::span<uint8_t> bytes = rowsFont(3);
     Font font;
+
     REQUIRE(font.open(bytes) == FontError::None);
     CHECK(font.form() == FontForm::Rows);
     CHECK(font.width() == 8);
@@ -101,8 +109,11 @@ TEST_CASE("font: the older form transposed into glyphs")
     CHECK(font.rowBytes() == 1);
     CHECK(font.glyphSize() == 3);
     CHECK(font.convertedSize() == bytes.size() + 3);
+
     const std::span<uint8_t> drawing(drawnBytes.data(), font.convertedSize());
+
     REQUIRE(font.convert(drawing) == FontError::None);
+
     // The head {1, 8, height}.
     CHECK(drawing[0] == 1);
     CHECK(drawing[1] == 0);
@@ -110,7 +121,9 @@ TEST_CASE("font: the older form transposed into glyphs")
     CHECK(drawing[3] == 0);
     CHECK(drawing[4] == 3);
     CHECK(drawing[5] == 0);
+
     bool same = true;
+
     for (size_t glyph = 0; glyph < 256; ++glyph)
     {
         for (size_t row = 0; row < 3; ++row)
@@ -118,13 +131,17 @@ TEST_CASE("font: the older form transposed into glyphs")
             same = same && drawing[6 + glyph * 3 + row] == reversedBits(pattern(glyph, row, 0));
         }
     }
+
     CHECK(same);
+
     // The file's leftmost pixel is its byte's high bit.
     bool pixels = true;
+
     for (uint32_t x = 0; x < 8; ++x)
     {
         pixels = pixels && fontPixel(drawing, 'A', x, 2) == (((pattern('A', 2, 0) >> (7 - x)) & 1) != 0);
     }
+
     CHECK(pixels);
     CHECK_FALSE(fontPixel(drawing, 'A', 8, 0));
     CHECK_FALSE(fontPixel(drawing, 'A', 0, 3));
@@ -135,6 +152,7 @@ TEST_CASE("font: the drawing form, its bits reversed in each byte")
     // 12 pixels wide: two bytes a row, the second's low 4 bits past the width.
     const std::span<uint8_t> bytes = glyphsFont(0x0201, 12, 3);
     Font font;
+
     REQUIRE(font.open(bytes) == FontError::None);
     CHECK(font.form() == FontForm::Glyphs);
     CHECK(font.width() == 12);
@@ -142,25 +160,35 @@ TEST_CASE("font: the drawing form, its bits reversed in each byte")
     CHECK(font.rowBytes() == 2);
     CHECK(font.glyphSize() == 6);
     CHECK(font.convertedSize() == bytes.size());
+
     const std::span<uint8_t> drawing(drawnBytes.data(), font.convertedSize());
+
     REQUIRE(font.convert(drawing) == FontError::None);
+
     // The head as the file has it, the kind too.
     for (size_t i = 0; i < 6; ++i)
     {
         CHECK(drawing[i] == bytes[i]);
     }
+
     bool same = true;
+
     for (size_t i = 6; i < bytes.size(); ++i)
     {
         same = same && drawing[i] == reversedBits(bytes[i]);
     }
+
     CHECK(same);
+
     bool pixels = true;
+
     for (uint32_t x = 0; x < 12; ++x)
     {
         const uint8_t byte = pattern(200, 1, x / 8);
+
         pixels = pixels && fontPixel(drawing, 200, x, 1) == (((byte >> (7 - x % 8)) & 1) != 0);
     }
+
     CHECK(pixels);
     CHECK_FALSE(fontPixel(drawing, 200, 12, 1));
     CHECK_FALSE(fontPixel(drawing.first(5), 0, 0, 0));
@@ -168,6 +196,7 @@ TEST_CASE("font: the drawing form, its bits reversed in each byte")
 
     // 6 pixels wide, one byte a row.
     const std::span<uint8_t> narrow = glyphsFont(1, 6, 2);
+
     REQUIRE(font.open(narrow) == FontError::None);
     CHECK(font.width() == 6);
     CHECK(font.rowBytes() == 1);
@@ -202,6 +231,7 @@ TEST_CASE("font: damaged fonts")
     CHECK(opened(file(6)) == FontError::Empty);
     glyphsFont(1, 8, 0);
     CHECK(opened(file(6)) == FontError::Empty);
+
     // A head whose glyphs the original's 32-bit product wraps to no bytes: (0xFFFF + 7) / 8 * 0x800 * 256.
     glyphsFont(1, 0xFFFF, 0);
     set16(4, 0x800);
@@ -213,6 +243,7 @@ TEST_CASE("font: damaged fonts")
 
     // Conversion: not open, a failed open, a buffer a byte short.
     Font font;
+
     CHECK(font.convert(drawnBytes) == FontError::NotOpen);
     REQUIRE(font.open(rowsFont(2)) == FontError::None);
     CHECK(font.convert(std::span<uint8_t>(drawnBytes.data(), 6 + 512 - 1)) == FontError::BufferTooSmall);

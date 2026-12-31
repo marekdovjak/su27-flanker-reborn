@@ -35,6 +35,7 @@ struct Short
 Short idiv16(int32_t dividend, int16_t divisor)
 {
     const x86::Division<int16_t> q = x86::idiv(dividend, divisor);
+
     return {q.quotient, q.fault};
 }
 
@@ -69,19 +70,26 @@ private:
             {
                 return stop(ClipStatus::ReadPastEnd);
             }
+
             corner = corners_[static_cast<size_t>(ref)];
+
             return true;
         }
+
         if (ref == kRefNone)
         {
             return stop(ClipStatus::ReadPastEnd);
         }
+
         if (ref == kRefA && !cornerAWritten_)
         {
             return stop(ClipStatus::Uninitialised);
         }
+
         const int32_t at = place(ref);
+
         corner = {word(at), word(at + 2), word(at + 4), static_cast<uint16_t>(word(at + 6))};
+
         return true;
     }
 
@@ -104,11 +112,14 @@ private:
     bool code(int32_t ref, uint16_t& value)
     {
         ClipCorner corner{};
+
         if (!read(ref, corner))
         {
             return false;
         }
+
         value = corner.code;
+
         return true;
     }
 
@@ -118,6 +129,7 @@ private:
         {
             stop_ = {status, fault};
         }
+
         return false;
     }
 
@@ -130,10 +142,12 @@ private:
         {
             return place >= 0 ? place : kRefNone;
         }
+
         if (place < 0 || static_cast<size_t>(place) >= indices_.size())
         {
             return kRefNone; // the original reads the word past the indices; used only if the walk goes on
         }
+
         return indices_[static_cast<size_t>(place)];
     }
 
@@ -144,6 +158,7 @@ private:
         ++place_;
         edi_ = cornerAt(place_);
         remaining_ = x86::sub(remaining_, int16_t{1});
+
         return remaining_ > 0;
     }
 
@@ -192,19 +207,24 @@ bool Clipper::intersectEdge(uint8_t mask, int32_t target, uint16_t& result)
 {
     ClipCorner a{};
     ClipCorner b{};
+
     if (!read(esi_, a) || !read(edi_, b))
     {
         return false;
     }
+
     uint8_t plane = 0;
     int16_t best = 0x7FFF;
+
     const auto tryPlane = [&](uint8_t bit, int16_t numerator, int16_t denominator)
     {
         const Short t = idiv16(x86::mul(int32_t{numerator}, int32_t{0x4000}), denominator);
+
         if (t.fault != x86::DivisionFault::None)
         {
             return stop(ClipStatus::DivisionFault, t.fault);
         }
+
         if (t.value < best)
         {
             best = t.value;
@@ -213,78 +233,100 @@ bool Clipper::intersectEdge(uint8_t mask, int32_t target, uint16_t& result)
             fractionWritten_ = true;
             plane = bit;
         }
+
         return true;
     };
+
     if ((mask & kOutNear) != 0)
     {
         const int16_t n = x86::sub(a.z, int16_t{1});
+
         if (!tryPlane(kOutNear, n, x86::sub(a.z, b.z)))
         {
             return false;
         }
     }
+
     if ((mask & kOutXPlus) != 0)
     {
         const int16_t n = x86::sub(a.z, a.x);
+
         if (!tryPlane(kOutXPlus, n, x86::add(x86::sub(n, b.z), b.x)))
         {
             return false;
         }
     }
+
     if ((mask & kOutXMinus) != 0)
     {
         const int16_t n = x86::add(a.z, a.x);
+
         if (!tryPlane(kOutXMinus, n, x86::sub(x86::sub(n, b.z), b.x)))
         {
             return false;
         }
     }
+
     if ((mask & kOutYPlus) != 0)
     {
         const int16_t n = x86::sub(a.z, a.y);
+
         if (!tryPlane(kOutYPlus, n, x86::add(x86::sub(n, b.z), b.y)))
         {
             return false;
         }
     }
+
     if ((mask & kOutYMinus) != 0)
     {
         const int16_t n = x86::add(a.z, a.y);
+
         if (!tryPlane(kOutYMinus, n, x86::sub(x86::sub(n, b.z), b.y)))
         {
             return false;
         }
     }
+
     if (!fractionWritten_)
     {
         return stop(ClipStatus::Uninitialised);
     }
+
     // From the end the fraction counts from: a negative distance measures from the other end.
     int16_t fraction = numerator_;
     ClipCorner from = a;
     ClipCorner to = b;
+
     if (numerator_ < 0)
     {
         fraction = x86::neg(x86::sub(numerator_, denominator_));
         from = b;
         to = a;
     }
+
     const int32_t at = place(target);
     const Short x = idiv16(x86::mul(int32_t{x86::sub(to.x, from.x)}, int32_t{fraction}), denominator_);
+
     if (x.fault != x86::DivisionFault::None)
     {
         return stop(ClipStatus::DivisionFault, x.fault);
     }
+
     setWord(at, x86::add(x.value, from.x));
+
     const Short y = idiv16(x86::mul(int32_t{x86::sub(to.y, from.y)}, int32_t{fraction}), denominator_);
+
     if (y.fault != x86::DivisionFault::None)
     {
         return stop(ClipStatus::DivisionFault, y.fault);
     }
+
     setWord(at + 2, x86::add(y.value, from.y));
+
     const int16_t cx = word(at);
     const int16_t cy = word(at + 2);
     int16_t z = 0;
+
     if ((plane & kOutNear) != 0)
     {
         z = 1;
@@ -297,36 +339,48 @@ bool Clipper::intersectEdge(uint8_t mask, int32_t target, uint16_t& result)
     {
         z = (plane & kOutYMinus) != 0 ? x86::neg(cy) : cy;
     }
+
     setWord(at + 4, z);
+
     uint16_t made = 0;
+
     if (!(z > 0))
     {
         made |= kOutNear;
     }
+
     if (!(z > cx))
     {
         made |= kOutXPlus;
     }
+
     if (!(z > cy))
     {
         made |= kOutYPlus;
     }
+
     const int16_t minusZ = x86::neg(z);
+
     if (!(minusZ < cx))
     {
         made |= kOutXMinus;
     }
+
     if (!(minusZ < cy))
     {
         made |= kOutYMinus;
     }
+
     made &= static_cast<uint16_t>(a.code | b.code);
     setWord(at + 6, static_cast<int16_t>(made));
+
     if (target == kRefA)
     {
         cornerAWritten_ = true;
     }
+
     result = static_cast<uint16_t>(mask & static_cast<uint8_t>(made | plane));
+
     return true;
 }
 
@@ -336,11 +390,14 @@ bool Clipper::intersectEdge(uint8_t mask, int32_t target, uint16_t& result)
 bool Clipper::emitVertex()
 {
     ClipCorner corner{};
+
     if (!read(ebx_, corner))
     {
         return false;
     }
+
     const uint8_t sides = static_cast<uint8_t>(corner.code & 0x0F);
+
     if (sides == 0)
     {
         sideRun_ = 0;
@@ -349,6 +406,7 @@ bool Clipper::emitVertex()
     {
         int32_t at = sideRun_;
         bool keep = true;
+
         if (sideRun_ >= 2)
         {
             if ((frame_[static_cast<size_t>(at - 1)] & frame_[static_cast<size_t>(at - 2)] & sides) != 0)
@@ -356,28 +414,35 @@ bool Clipper::emitVertex()
                 sideRun_ = x86::sub(sideRun_, int16_t{1});
                 --written_;
                 --at;
+
                 if ((sides & 0x03) != 0 && (sides & 0x0C) != 0 && sides == frame_[static_cast<size_t>(at - 1)])
                 {
                     keep = false;
                 }
             }
         }
+
         if (!keep)
         {
             return true;
         }
+
         if (at < 0 || at >= kFrameBytes)
         {
             return stop(ClipStatus::SideCodesOverrun);
         }
+
         frame_[static_cast<size_t>(at)] = sides;
         sideRun_ = x86::add(sideRun_, int16_t{1});
     }
+
     if (written_ < 0 || static_cast<size_t>(written_) >= out_.size())
     {
         return stop(ClipStatus::OutputFull);
     }
+
     ScreenPoint& point = out_[static_cast<size_t>(written_)];
+
     if ((sides & (kOutXMinus | kOutXPlus)) != 0)
     {
         point.x = (sides & kOutXMinus) != 0 ? x86::neg(halfWidth_) : halfWidth_;
@@ -385,12 +450,15 @@ bool Clipper::emitVertex()
     else
     {
         const Short x = idiv16(x86::mul(int32_t{corner.x}, int32_t{halfWidth_}), corner.z);
+
         if (x.fault != x86::DivisionFault::None)
         {
             return stop(ClipStatus::DivisionFault, x.fault);
         }
+
         point.x = x.value;
     }
+
     if ((sides & (kOutYMinus | kOutYPlus)) != 0)
     {
         point.y = (sides & kOutYPlus) != 0 ? halfHeight_ : x86::neg(halfHeight_);
@@ -398,13 +466,17 @@ bool Clipper::emitVertex()
     else
     {
         const Short y = idiv16(x86::mul(int32_t{corner.y}, int32_t{halfHeight_}), corner.z);
+
         if (y.fault != x86::DivisionFault::None)
         {
             return stop(ClipStatus::DivisionFault, y.fault);
         }
+
         point.y = y.value;
     }
+
     ++written_;
+
     return true;
 }
 
@@ -416,11 +488,14 @@ bool Clipper::clipPolygon()
     uint16_t value = 0;
     uint16_t ax = 0;
     int32_t pushed = kRefNone;
+
     ebx_ = esi_;
+
     if (!code(esi_, value))
     {
         return false;
     }
+
     if ((value & kOutNear) != 0)
     {
         // The first corner behind the near plane: on to the first one in front, and the edge cut there.
@@ -430,205 +505,263 @@ bool Clipper::clipPolygon()
             {
                 return false;
             }
+
             if ((value & kOutNear) == 0)
             {
                 break;
             }
+
             if (!next())
             {
                 return true;
             }
         }
+
         std::swap(esi_, edi_);
         ebx_ = kRefA;
+
         if (!intersectEdge(kOutNear, ebx_, ax))
         {
             return false;
         }
+
         std::swap(esi_, edi_);
     }
+
     if (!code(ebx_, cx))
     {
         return false;
     }
+
 inside_or_out: // 0x410ED4: the edge's start code in cx
     if (++rounds_ > roundLimit_)
     {
         return stop(ClipStatus::LoopsForEver);
     }
+
     if (cx == 0)
     {
         inside_ = x86::add(inside_, int16_t{1});
+
         if (!code(edi_, value))
         {
             return false;
         }
+
         if (value == 0)
         {
             ebx_ = edi_;
+
             if (!emitVertex())
             {
                 return false;
             }
+
             const bool more = next();
+
             if (!code(esi_, cx))
             {
                 return false;
             }
+
             if (more)
             {
                 goto inside_or_out;
             }
+
             return true;
         }
+
         // 0x410EFE: the edge leaves the view.
         ebx_ = kRefB;
+
         if (!intersectEdge(static_cast<uint8_t>(value), ebx_, ax))
         {
             return false;
         }
+
         if ((ax & kOutNear) != 0)
         {
             goto behind;
         }
+
         if (!emitVertex() || !code(ebx_, cx))
         {
             return false;
         }
+
         goto inside_or_out;
     }
+
     // 0x410F21: the start outside.
     if (!code(edi_, value))
     {
         return false;
     }
+
     if ((value & cx) == 0)
     {
         std::swap(esi_, edi_);
         ebx_ = kRefB;
+
         if (!intersectEdge(static_cast<uint8_t>(cx), ebx_, ax))
         {
             return false;
         }
+
         std::swap(esi_, edi_);
+
         if (!code(ebx_, value))
         {
             return false;
         }
+
         if ((value & kOutNear) == 0)
         {
             const uint16_t saved = ax;
+
             if (!emitVertex() || !code(ebx_, value))
             {
                 return false;
             }
+
             cx = static_cast<uint16_t>(saved ^ value);
+
             goto inside_or_out;
         }
     }
+
     // 0x410F58
     if (!code(edi_, value))
     {
         return false;
     }
+
     if ((value & kOutNear) != 0)
     {
         ebx_ = kRefB;
+
         if (!intersectEdge(kOutNear, ebx_, ax))
         {
             return false;
         }
+
     behind: // 0x410F72: the corner on the near plane emitted, the corners behind it passed over.
         if (!emitVertex())
         {
             return false;
         }
+
         pushed = ebx_;
+
         for (;;)
         {
             if (!next())
             {
                 // 0x410FA8: the end came behind the near plane; closed, the edge back to the first cut.
                 esi_ = pushed;
+
                 if (!closed_)
                 {
                     return true;
                 }
+
                 edi_ = kRefA;
+
                 if (!code(esi_, cx))
                 {
                     return false;
                 }
+
                 goto inside_or_out;
             }
+
             if (!code(edi_, value))
             {
                 return false;
             }
+
             if ((value & kOutNear) == 0)
             {
                 break;
             }
         }
+
         ebx_ = kRefC;
         std::swap(esi_, edi_);
+
         if (!intersectEdge(kOutNear, ebx_, ax))
         {
             return false;
         }
+
         esi_ = pushed;
         edi_ = ebx_;
         previous();
+
         if (!code(esi_, cx))
         {
             return false;
         }
+
         goto inside_or_out;
     }
+
     // 0x410FC2: the end outside too; a corner of the screen it reaches is emitted.
     if (cx != value && (value & 0x03) != 0 && (value & 0x0C) != 0)
     {
         ebx_ = edi_;
+
         if (!emitVertex())
         {
             return false;
         }
     }
+
     {
         const bool more = next();
+
         if (!code(esi_, cx))
         {
             return false;
         }
+
         if (more)
         {
             goto inside_or_out;
         }
     }
+
     return true;
 }
 
 ClipResult Clipper::run(int32_t count)
 {
     remaining_ = static_cast<int16_t>(count);
+
     // Each round of the walk passes an edge or cuts one at a plane: a run that ends needs a few per corner.
     roundLimit_ = 32 * (static_cast<int32_t>(static_cast<uint16_t>(count)) + 2);
     place_ = 0;
     edi_ = cornerAt(0);
     esi_ = edi_;
+
     if (closed_)
     {
         esi_ = cornerAt(static_cast<int32_t>(static_cast<uint16_t>(count)) - 1);
     }
+
     if (!clipPolygon())
     {
         return {0, stop_.status, stop_.fault};
     }
+
     int16_t points = static_cast<int16_t>(written_);
+
     if (inside_ == 0 && written_ <= 2)
     {
         points = 0;
     }
+
     return {points, ClipStatus::Done, x86::DivisionFault::None};
 }
 
@@ -638,6 +771,7 @@ ClipResult clipAndProject(int16_t halfWidth, int16_t halfHeight, std::span<Scree
                           std::span<const ClipCorner> corners, bool closed)
 {
     Clipper clipper(halfWidth, halfHeight, out, corners, {}, closed);
+
     return clipper.run(static_cast<int32_t>(corners.size()));
 }
 
@@ -648,7 +782,9 @@ ClipResult clipIndexed(int16_t halfWidth, int16_t halfHeight, std::span<ScreenPo
     {
         return {0, ClipStatus::Done, core::x86::DivisionFault::None};
     }
+
     Clipper clipper(halfWidth, halfHeight, out, corners, indices, closed);
+
     return clipper.run(static_cast<int32_t>(indices.size()));
 }
 

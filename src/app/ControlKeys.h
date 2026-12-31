@@ -39,12 +39,14 @@ private:
         Function,
         Nothing, // a key taken from its function and given to none
     };
+
     struct Held
     {
         uint16_t place = 0;
         Does does = Does::Pass;
         uint8_t function = data::kNoFunction;
     };
+
     // Ctrl, Shift and Alt, the left and the right one of each.
     static constexpr std::array<uint16_t, 6> kModifiers{0x1D, 0x11D, 0x2A, 0x36, 0x38, 0x138};
     static constexpr size_t kMostHeld = 32;

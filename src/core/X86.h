@@ -47,6 +47,7 @@ template <WrappingValue T>
 constexpr T add(T a, std::type_identity_t<T> b)
 {
     using W = detail::Wide<T>;
+
     return static_cast<T>(static_cast<W>(static_cast<W>(static_cast<std::make_unsigned_t<T>>(a)) +
                                          static_cast<W>(static_cast<std::make_unsigned_t<T>>(b))));
 }
@@ -55,6 +56,7 @@ template <WrappingValue T>
 constexpr T sub(T a, std::type_identity_t<T> b)
 {
     using W = detail::Wide<T>;
+
     return static_cast<T>(static_cast<W>(static_cast<W>(static_cast<std::make_unsigned_t<T>>(a)) -
                                          static_cast<W>(static_cast<std::make_unsigned_t<T>>(b))));
 }
@@ -71,6 +73,7 @@ template <WrappingValue T>
 constexpr T mul(T a, std::type_identity_t<T> b)
 {
     using W = detail::Wide<T>;
+
     return static_cast<T>(static_cast<W>(static_cast<W>(static_cast<std::make_unsigned_t<T>>(a)) *
                                          static_cast<W>(static_cast<std::make_unsigned_t<T>>(b))));
 }
@@ -109,11 +112,14 @@ template <Register T>
 constexpr T shl(T value, int32_t count)
 {
     const uint32_t n = detail::maskedCount(count);
+
     if (n >= detail::kBits<T>)
     {
         return T{0};
     }
+
     const uint32_t bits = static_cast<std::make_unsigned_t<T>>(value);
+
     return static_cast<T>(static_cast<std::make_unsigned_t<T>>(bits << n));
 }
 
@@ -122,11 +128,14 @@ template <Register T>
 constexpr T shr(T value, int32_t count)
 {
     const uint32_t n = detail::maskedCount(count);
+
     if (n >= detail::kBits<T>)
     {
         return T{0};
     }
+
     const uint32_t bits = static_cast<std::make_unsigned_t<T>>(value);
+
     return static_cast<T>(static_cast<std::make_unsigned_t<T>>(bits >> n));
 }
 
@@ -137,10 +146,12 @@ constexpr T sar(T value, int32_t count)
     using S = std::make_signed_t<T>;
     const uint32_t n = detail::maskedCount(count);
     const int32_t signedValue = static_cast<S>(value); // sign-extended to 32 bits
+
     if (n >= detail::kBits<T>)
     {
         return static_cast<T>(static_cast<S>(signedValue < 0 ? -1 : 0));
     }
+
     return static_cast<T>(static_cast<S>(signedValue >> n)); // arithmetic in C++20
 }
 
@@ -150,10 +161,12 @@ constexpr T rol(T value, int32_t count)
 {
     const uint32_t n = detail::maskedCount(count) % detail::kBits<T>;
     const uint32_t bits = static_cast<std::make_unsigned_t<T>>(value);
+
     if (n == 0)
     {
         return value;
     }
+
     return static_cast<T>(static_cast<std::make_unsigned_t<T>>((bits << n) | (bits >> (detail::kBits<T> - n))));
 }
 
@@ -162,10 +175,12 @@ constexpr T ror(T value, int32_t count)
 {
     const uint32_t n = detail::maskedCount(count) % detail::kBits<T>;
     const uint32_t bits = static_cast<std::make_unsigned_t<T>>(value);
+
     if (n == 0)
     {
         return value;
     }
+
     return static_cast<T>(static_cast<std::make_unsigned_t<T>>((bits >> n) | (bits << (detail::kBits<T> - n))));
 }
 
@@ -173,10 +188,12 @@ constexpr T ror(T value, int32_t count)
 constexpr uint32_t shld(uint32_t dest, uint32_t source, int32_t count)
 {
     const uint32_t n = detail::maskedCount(count);
+
     if (n == 0)
     {
         return dest;
     }
+
     return (dest << n) | (source >> (32 - n));
 }
 
@@ -185,10 +202,12 @@ constexpr uint32_t shld(uint32_t dest, uint32_t source, int32_t count)
 constexpr uint32_t shrd(uint32_t dest, uint32_t source, int32_t count)
 {
     const uint32_t n = detail::maskedCount(count);
+
     if (n == 0)
     {
         return dest;
     }
+
     return (dest >> n) | (source << (32 - n));
 }
 
@@ -237,7 +256,9 @@ constexpr Division<T> idiv(Dividend<T> dividend, T divisor)
     {
         return {T{0}, T{0}, DivisionFault::DivideByZero};
     }
+
     const int64_t wideDividend = dividend;
+
     if (divisor == -1)
     {
         // -dividend, computed apart: INT64_MIN / -1 would leave int64_t (it faults like any quotient too large).
@@ -245,18 +266,24 @@ constexpr Division<T> idiv(Dividend<T> dividend, T divisor)
         {
             return {T{0}, T{0}, DivisionFault::QuotientTooLarge};
         }
+
         const int64_t quotient = -wideDividend;
+
         if (quotient < std::numeric_limits<T>::min() || quotient > std::numeric_limits<T>::max())
         {
             return {T{0}, T{0}, DivisionFault::QuotientTooLarge};
         }
+
         return {static_cast<T>(quotient), T{0}, DivisionFault::None};
     }
+
     const int64_t quotient = wideDividend / divisor;
+
     if (quotient < std::numeric_limits<T>::min() || quotient > std::numeric_limits<T>::max())
     {
         return {T{0}, T{0}, DivisionFault::QuotientTooLarge};
     }
+
     return {static_cast<T>(quotient), static_cast<T>(wideDividend % divisor), DivisionFault::None};
 }
 
@@ -269,12 +296,15 @@ constexpr Division<T> div(Dividend<T> dividend, T divisor)
     {
         return {T{0}, T{0}, DivisionFault::DivideByZero};
     }
+
     const uint64_t wideDividend = dividend;
     const uint64_t quotient = wideDividend / divisor;
+
     if (quotient > std::numeric_limits<T>::max())
     {
         return {T{0}, T{0}, DivisionFault::QuotientTooLarge};
     }
+
     return {static_cast<T>(quotient), static_cast<T>(wideDividend % divisor), DivisionFault::None};
 }
 

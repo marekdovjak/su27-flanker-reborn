@@ -45,6 +45,7 @@ void noseAlong(fixed::Axes& axes, const Vector3s& direction)
 {
     axes.axis[0] = direction;
     axes.axis[1] = {0, 0x4000, 0};
+
     if (direction.x == 0 && direction.z == 0)
     {
         if (direction.y == 0)
@@ -77,8 +78,11 @@ void Effect::makeAlong(const World& world, uint32_t effectKind, const Vector3i& 
     lifetime = steps;
     drag = x86::sar(effectDrag, 4);
     noseAlong(pose.axes, direction);
+
     const int32_t s = static_cast<int16_t>(alongSpeed);
+
     speed = alongSpeed;
+
     // The nose's x as made (after a vertical direction's fix), the direction's y and z.
     velocity = {low16(x86::sar(x86::mul(int32_t{pose.axes.axis[0].x}, s), 14)),
                 low16(x86::sar(x86::mul(int32_t{direction.y}, s), 14)),
@@ -96,10 +100,12 @@ void Effect::makeMoving(World& world, uint32_t effectKind, const Vector3i& posit
     lifetime = steps;
     drag = x86::sar(effectDrag, 4);
     scale = effectScale;
+
     if (scale == 0 && world.version != data::MissionVersion::FM10)
     {
         // Its whole state to send (a network game's). The decoys' flags kept by chance.
         changed = kStateAll;
+
         if ((flags & kObjectSeenByRadar) != 0)
         {
             if (static_cast<int16_t>(world.random.draw(3)) == 0)
@@ -115,6 +121,7 @@ void Effect::makeMoving(World& world, uint32_t effectKind, const Vector3i& posit
             }
         }
     }
+
     noseAlong(pose.axes, moving);
     velocity = moving;
     speed = static_cast<int16_t>(fixed::length(velocity));
@@ -136,6 +143,7 @@ void Effect::makeStill(const World& world, uint32_t effectKind, const Vector3i& 
     velocity = {0, 0, 0};
     speed = 0;
     flags |= kObjectSteps | kObjectFlightModel;
+
     // (Its fine velocity is what the original's memory held: nothing reads it while it stands.)
     placed();
 }
@@ -143,30 +151,37 @@ void Effect::makeStill(const World& world, uint32_t effectKind, const Vector3i& 
 StepResult Effect::step(World&)
 {
     age = x86::add(age, int32_t{1});
+
     if (lifetime < age)
     {
         return StepResult::Finished;
     }
+
     if (age == kInfraredUntil)
     {
         flags &= ~uint32_t{kObjectSeenByInfrared};
     }
+
     if (age == kRadarUntil)
     {
         flags &= ~uint32_t{kObjectSeenByRadar};
     }
+
     if (speed == 0)
     {
         return StepResult::Going;
     }
+
     if (pose.position.y <= 0)
     {
         // On the ground: it lies there; a weapon's (a store jettisoned) is finished.
         velocity = {0, 0, 0};
         speed = 0;
         pose.position.y = 0;
+
         return (flags & kObjectWeapon) != 0 ? StepResult::Finished : StepResult::Going;
     }
+
     if (drag > 0)
     {
         velocityFine.y = x86::sub(velocityFine.y, kGravity);
@@ -182,14 +197,17 @@ StepResult Effect::step(World&)
     {
         return StepResult::Going;
     }
+
     velocity = {low16(x86::sar(velocityFine.x, 14)), low16(x86::sar(velocityFine.y, 14)),
                 low16(x86::sar(velocityFine.z, 14))};
+
     if ((age & 3) == 0)
     {
         fixed::scaleTo14(velocityFine, pose.axes.axis[0]);
         fixed::orthonormalize(pose.axes);
         speed = static_cast<int16_t>(fixed::length(velocity));
     }
+
     return StepResult::Going;
 }
 
@@ -209,11 +227,14 @@ void EffectStore::reset()
 void dropDragChute(World& world, const SimObject& aircraft)
 {
     Effect* chute = world.newEffect();
+
     if (chute == nullptr)
     {
         return;
     }
+
     const Vector3i at{aircraft.pose.position.x, 0, aircraft.pose.position.z};
+
     chute->makeAlong(world, kKindDragChute, at, 0, aircraft.pose.axes.axis[0], kChuteSteps, Effect::kNeverMoves);
     world.objects.add(*chute);
 }
@@ -238,21 +259,25 @@ void dropDecoys(World& world, const SimObject& aircraft)
         puff->makeMoving(world, kKindDecoyPuff, centre, moving, kPuffSteps, kPuffDrag, 0);
         world.objects.add(*puff);
     }
+
     // The two decoys, to the right and to the left, each followed by its trail. (A decoy not made still gets its trail,
     // as the original's: it follows nothing and ages.)
     for (const int32_t sign : {1, -1})
     {
         Effect* decoy = world.newEffect();
+
         if (decoy != nullptr)
         {
             const Vector3i place{x86::add(centre.x, sign * aside.x), x86::add(centre.y, sign * aside.y),
                                  x86::add(centre.z, sign * aside.z)};
             const Vector3s away{low16(moving.x + sign * thrown.x), low16(moving.y + sign * thrown.y),
                                 low16(moving.z + sign * thrown.z)};
+
             decoy->makeMoving(world, kKindDecoy, place, away, kDecoySteps, sign > 0 ? kRightDecoyDrag : kLeftDecoyDrag,
                               0);
             world.objects.add(*decoy);
         }
+
         if (Trail* trail = world.newTrail(); trail != nullptr)
         {
             trail->make(world, decoy, kDecoyTrailColour, kDecoyTrailWidthShift, kDecoyTrailWidth, kDecoyTrailFlags);

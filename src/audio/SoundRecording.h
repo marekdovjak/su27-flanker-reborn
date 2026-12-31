@@ -26,6 +26,7 @@ public:
     {
         return kRate;
     }
+
     bool start(SampleFormat format, uint32_t rate) override;
     void put(std::span<const uint8_t> bytes) override;
     uint32_t queuedBytes() const override;
@@ -36,11 +37,13 @@ public:
     {
         gain_ = gain;
     }
+
     // The samples a second as the style started it.
     uint32_t rate() const
     {
         return rate_;
     }
+
     // The next `out.size()` samples played.
     void take(std::span<int16_t> out);
 

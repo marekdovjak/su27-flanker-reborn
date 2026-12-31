@@ -71,15 +71,18 @@ public:
     // A point in the camera's axes to the target's pixels (from the top left, continuous: pixel i spans i..i+1);
     // false when it is not ahead.
     bool project(const Vec3& camera, float& x, float& y) const;
+
     // The tangents of a target's point (continuous pixels): across (right) and down.
     float tangentX(float x) const
     {
         return (x - centreX) / pixelsX;
     }
+
     float tangentY(float y) const
     {
         return (y - centreY) / pixelsY;
     }
+
     // The matrix (GL's order: by columns) from positions relative to the camera (world axes, world units) to clip
     // space, the depth from `nearPlane` to `farPlane` (world units, 0 < near < far).
     void matrix(float nearPlane, float farPlane, std::array<float, 16>& out) const;

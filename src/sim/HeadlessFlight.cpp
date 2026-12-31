@@ -40,28 +40,36 @@ public:
                 text_[length_++] = c;
             }
         }
+
         return *this;
     }
+
     Line& operator<<(uint64_t number)
     {
         std::array<char, 20> digits{};
         size_t count = 0;
+
         do
         {
             digits[count++] = static_cast<char>('0' + number % 10);
             number /= 10;
         } while (number != 0);
+
         while (count > 0)
         {
             const char digit = digits[--count];
+
             *this << std::string_view(&digit, 1);
         }
+
         return *this;
     }
+
     Line& operator<<(uint32_t number)
     {
         return *this << static_cast<uint64_t>(number);
     }
+
     Line& operator<<(int32_t number)
     {
         if (number < 0)
@@ -69,23 +77,30 @@ public:
             *this << std::string_view("-");
             return *this << (0 - static_cast<uint64_t>(static_cast<int64_t>(number)));
         }
+
         return *this << static_cast<uint64_t>(number);
     }
+
     // Thousandths as a decimal with three places ("1.234").
     Line& thousandths(uint64_t value)
     {
         *this << value / 1000 << std::string_view(".");
+
         const uint64_t part = value % 1000;
+
         if (part < 100)
         {
             *this << std::string_view("0");
         }
+
         if (part < 10)
         {
             *this << std::string_view("0");
         }
+
         return *this << part;
     }
+
     std::string_view view() const
     {
         return std::string_view(text_.data(), length_);
@@ -104,6 +119,7 @@ public:
     Made() = default;
     Made(const Made&) = delete;
     Made& operator=(const Made&) = delete;
+
     ~Made()
     {
         if (object_ != nullptr)
@@ -116,17 +132,22 @@ public:
     bool make(FlightHost& host, Arguments&&... arguments)
     {
         const std::span<uint8_t> memory = host.memory(sizeof(T));
+
         if (memory.size() < sizeof(T) || reinterpret_cast<uintptr_t>(memory.data()) % alignof(T) != 0)
         {
             return false;
         }
+
         object_ = new (memory.data()) T(std::forward<Arguments>(arguments)...);
+
         return true;
     }
+
     T* operator->() const
     {
         return object_;
     }
+
     T& operator*() const
     {
         return *object_;
@@ -154,10 +175,13 @@ public:
                 return blocks_[i].bytes;
             }
         }
+
         std::span<const uint8_t> bytes;
+
         if (const std::optional<data::LibraryEntry> entry = library_.find(name))
         {
             const std::span<uint8_t> memory = host_.memory(entry->size);
+
             if (memory.size() < entry->size)
             {
                 full_ = true;
@@ -167,18 +191,23 @@ public:
                 bytes = memory.first(entry->size);
             }
         }
+
         if (count_ == kMaxBlocks || name.size() > blocks_[0].name.text.size())
         {
             full_ = true;
             return bytes;
         }
+
         Block& block = blocks_[count_++];
+
         for (size_t i = 0; i < name.size(); ++i)
         {
             block.name.text[i] = name[i];
         }
+
         block.name.length = static_cast<uint8_t>(name.size());
         block.bytes = bytes;
+
         return bytes;
     }
 
@@ -206,6 +235,7 @@ private:
 std::string_view baseName(std::string_view path)
 {
     const size_t slash = path.find_last_of("/\\");
+
     return slash == std::string_view::npos ? path : path.substr(slash + 1);
 }
 
@@ -223,6 +253,7 @@ constexpr size_t kMaxJoystickReadings = size_t{1} << 18;
 void applyReading(JoystickReading& reading, const data::ScriptedJoystick& scripted)
 {
     const int16_t value = static_cast<int16_t>(scripted.value);
+
     switch (scripted.input)
     {
     case data::JoystickInput::X:
@@ -263,6 +294,7 @@ int32_t readingValue(const JoystickReading& reading, data::JoystickInput input)
     case data::JoystickInput::Linear:
         return reading.linear;
     }
+
     return 0;
 }
 
@@ -272,14 +304,17 @@ JoystickReading startReading(std::span<const data::ScriptedJoystick> readings)
 {
     JoystickReading reading{data::kJoystickReadingCentre, data::kJoystickReadingCentre, data::kJoystickReadingCentre,
                             data::kJoystickReadingCentre, 0};
+
     for (const data::ScriptedJoystick& scripted : readings)
     {
         if (scripted.step != 0)
         {
             break;
         }
+
         applyReading(reading, scripted);
     }
+
     return reading;
 }
 
@@ -288,15 +323,19 @@ template <typename T>
 std::span<T> array(FlightHost& host, size_t count)
 {
     const std::span<uint8_t> memory = host.memory(count * sizeof(T) + 1);
+
     if (memory.size() <= count * sizeof(T) || reinterpret_cast<uintptr_t>(memory.data()) % alignof(T) != 0)
     {
         return {};
     }
+
     T* const first = reinterpret_cast<T*>(memory.data());
+
     for (size_t i = 0; i < count; ++i)
     {
         new (first + i) T();
     }
+
     return std::span<T>(first, count);
 }
 
@@ -320,8 +359,10 @@ public:
         for (; nextKey_ < keys_.size() && keys_[nextKey_].step <= done; ++nextKey_)
         {
             const data::ScriptedKey& key = keys_[nextKey_];
+
             world.keyQueue.push(key.pressed ? key.code : static_cast<uint8_t>(key.code | kKeyReleased));
         }
+
         for (; nextReading_ < readings_.size() && readings_[nextReading_].step <= done; ++nextReading_)
         {
             applyReading(world.input.joystick, readings_[nextReading_]);
@@ -345,37 +386,47 @@ public:
         if (timer_ != nullptr)
         {
             const uint64_t spent = timer_->ticks() - mark_;
+
             outcome_.allTicks += spent;
+
             if (spent > outcome_.slowestTicks || done == 0)
             {
                 outcome_.slowestTicks = spent;
                 outcome_.slowestStep = done;
             }
         }
+
         if (recorder_ != nullptr)
         {
             error = recorder_->record(world, done);
+
             if (error != data::TraceWriteError::None)
             {
                 return false;
             }
         }
+
         ++done;
+
         if (world.debriefing != nullptr)
         {
             world.debriefing->stepDone();
         }
+
         if (world.flightEnd == kFlightQuit)
         {
             quit = true; // the end dialog: the next key read ends the flight
             return false;
         }
+
         if (done >= steps_)
         {
             return false;
         }
+
         pushKeys(world);
         frameStarts();
+
         return true;
     }
 
@@ -401,16 +452,19 @@ std::span<data::TraceControl> keyControls(FlightHost& host, std::span<const data
 {
     const std::span<data::TraceControl> controls = array<data::TraceControl>(host, keys.size());
     const std::span<char> names = array<char>(host, keys.size() * kControlName);
+
     if (controls.size() != keys.size() || names.size() != keys.size() * kControlName)
     {
         return {};
     }
+
     for (size_t i = 0; i < keys.size(); ++i)
     {
         std::array<char, 4> nameScratch{};
         const std::string_view keyName = data::traceKeyName(keys[i].code, nameScratch);
         char* const name = names.data() + i * kControlName;
         size_t length = 0;
+
         for (const std::string_view part : {data::kTraceKeyPrefix, keyName})
         {
             for (const char c : part)
@@ -421,8 +475,10 @@ std::span<data::TraceControl> keyControls(FlightHost& host, std::span<const data
                 }
             }
         }
+
         controls[i] = data::TraceControl{keys[i].step, std::string_view(name, length), keys[i].pressed ? 1 : 0};
     }
+
     return controls;
 }
 
@@ -430,15 +486,18 @@ std::span<data::TraceControl> keyControls(FlightHost& host, std::span<const data
 std::span<data::TraceControl> joystickControls(FlightHost& host, std::span<const data::ScriptedJoystick> readings)
 {
     const std::span<data::TraceControl> controls = array<data::TraceControl>(host, readings.size());
+
     if (controls.size() != readings.size())
     {
         return {};
     }
+
     for (size_t i = 0; i < readings.size(); ++i)
     {
         controls[i] =
             data::TraceControl{readings[i].step, data::traceJoystickName(readings[i].input), readings[i].value};
     }
+
     return controls;
 }
 
@@ -448,17 +507,22 @@ std::span<data::TraceControl> mergeControls(FlightHost& host, std::span<const da
                                             std::span<const data::TraceControl> second)
 {
     const std::span<data::TraceControl> all = array<data::TraceControl>(host, first.size() + second.size());
+
     if (all.size() != first.size() + second.size())
     {
         return {};
     }
+
     size_t a = 0;
     size_t b = 0;
+
     for (data::TraceControl& control : all)
     {
         const bool fromFirst = b == second.size() || (a < first.size() && first[a].step <= second[b].step);
+
         control = fromFirst ? first[a++] : second[b++];
     }
+
     return all;
 }
 
@@ -466,10 +530,12 @@ std::span<data::TraceControl> mergeControls(FlightHost& host, std::span<const da
 void writeDevice(Line& line, const JoystickDevice& device)
 {
     line << std::string_view("x y");
+
     if (device.throttle)
     {
         line << std::string_view(" throttle");
     }
+
     if (device.rudder)
     {
         line << std::string_view(" rudder");
@@ -483,32 +549,40 @@ std::optional<JoystickDevice> readDevice(std::string_view words)
     bool x = false;
     bool y = false;
     size_t at = 0;
+
     while (at < words.size())
     {
         size_t end = words.find(' ', at);
+
         if (end == std::string_view::npos)
         {
             end = words.size();
         }
+
         const std::string_view word = words.substr(at, end - at);
         bool& seen = word == "x" ? x : word == "y" ? y : word == "throttle" ? device.throttle : device.rudder;
+
         if ((word != "x" && word != "y" && word != "throttle" && word != "rudder") || seen)
         {
             return std::nullopt;
         }
+
         seen = true;
         at = end + 1;
     }
+
     if (!x || !y)
     {
         return std::nullopt;
     }
+
     return device;
 }
 
 void writeHex(Line& line, std::span<const uint8_t> bytes)
 {
     constexpr std::string_view kDigits = "0123456789abcdef";
+
     for (const uint8_t byte : bytes)
     {
         line << kDigits.substr(byte >> 4, 1) << kDigits.substr(byte & 0xF, 1);
@@ -518,20 +592,25 @@ void writeHex(Line& line, std::span<const uint8_t> bytes)
 std::optional<std::array<uint8_t, data::kJoystickCalibrationSize>> readHex(std::string_view text)
 {
     std::array<uint8_t, data::kJoystickCalibrationSize> bytes{};
+
     if (text.size() != 2 * bytes.size())
     {
         return std::nullopt;
     }
+
     for (size_t i = 0; i < text.size(); ++i)
     {
         const char c = text[i];
         const int digit = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
+
         if (digit < 0)
         {
             return std::nullopt;
         }
+
         bytes[i / 2] = static_cast<uint8_t>(bytes[i / 2] << 4 | digit);
     }
+
     return bytes;
 }
 
@@ -565,6 +644,7 @@ struct FlightRun::Parts
         {
             return target == nullptr || target->write(bytes);
         }
+
         data::TraceSink* target = nullptr;
     };
 
@@ -577,6 +657,7 @@ struct FlightRun::Parts
     bool frameEnded(FrameEnd end);
     bool chooseJoystick();
     bool quitFirst();
+
     FlightOutcome failed()
     {
         failedRun = true;
@@ -660,48 +741,62 @@ struct FlightRun::Parts
 bool FlightRun::Parts::chooseJoystick()
 {
     joystick = {};
+
     if (!setup.controls.empty())
     {
         const std::optional<std::string_view> device = controlsTrace->property(data::kTraceJoystick);
+
         if (!device)
         {
             return true;
         }
+
         const std::optional<std::string_view> hex = controlsTrace->property(data::kTraceJoystickCalibration);
         const std::optional<JoystickDevice> read = readDevice(*device);
         const auto bytes = hex ? readHex(*hex) : std::nullopt;
         const auto calibration = bytes ? data::readJoystickCalibration(*bytes) : std::nullopt;
+
         if (!read || !calibration)
         {
             host.log((Line() << setup.controlsPath << std::string_view(": its joystick ('") << *device
                              << std::string_view("' and its calibration) does not read"))
                          .view());
+
             return false;
         }
+
         joystick = {true, *read, *calibration};
+
         return true;
     }
+
     JoystickUse use = setup.joystickUse;
+
     if (!joystickReadings.empty())
     {
         // A script is a joystick that answers, with the axes it names.
         joystick.device.present = true;
+
         for (const data::ScriptedJoystick& reading : joystickReadings)
         {
             joystick.device.throttle |= reading.input == data::JoystickInput::Throttle;
             joystick.device.rudder |= reading.input == data::JoystickInput::Rudder;
         }
+
         use = JoystickUse::On;
     }
     else
     {
         joystick.device = setup.windowJoystick;
     }
+
     const bool wanted = use == JoystickUse::On || (use == JoystickUse::Game && game->flyWithJoystick);
+
     if (!joystick.device.present || !wanted)
     {
         return true;
     }
+
     if (setup.joystickCalibration.empty())
     {
         joystick.calibration = joystickCalibrationFor(joystick.device);
@@ -716,9 +811,12 @@ bool FlightRun::Parts::chooseJoystick()
                          << static_cast<uint64_t>(data::kJoystickCalibrationSize)
                          << std::string_view(" bytes: the joystick does not read the controls (as the original)"))
                      .view());
+
         return true;
     }
+
     joystick.selected = true;
+
     return true;
 }
 
@@ -729,13 +827,17 @@ void FlightRun::Parts::picture(FrameEnd end)
     {
         return;
     }
+
     if (setup.pictures != nullptr)
     {
         setup.pictures->picture(*world);
     }
+
     // The one value the radar screen's drawing leaves the steps (sim.md "What the simulation reads from the picture").
     world->player.fireControl.radarScreenPicture(*world);
+
     const bool coloursChanged = world->endPicture();
+
     if (setup.pictures != nullptr)
     {
         setup.pictures->pictureEnd(*world, coloursChanged);
@@ -751,13 +853,16 @@ bool FlightRun::Parts::frameEnded(FrameEnd end)
                          << data::traceWriteErrorText(run->error))
                      .view());
         failedRun = true;
+
         return true;
     }
+
     if (end == FrameEnd::FlightEnded || run->quit)
     {
         ended = true;
         return true;
     }
+
     return false;
 }
 
@@ -766,18 +871,22 @@ bool FlightRun::Parts::frameEnded(FrameEnd end)
 bool FlightRun::Parts::quitFirst()
 {
     world->readKeys();
+
     if (world->flightEnd != kFlightQuit)
     {
         return false;
     }
+
     world->endFrame();
     ended = true;
+
     return true;
 }
 
 FlightRun::FlightRun(GameFiles& files, const FlightSetup& setup, FlightHost& host) : host_(host)
 {
     const std::span<uint8_t> memory = host.memory(sizeof(Parts));
+
     if (memory.size() >= sizeof(Parts) && reinterpret_cast<uintptr_t>(memory.data()) % alignof(Parts) == 0)
     {
         parts_ = new (memory.data()) Parts(files, setup, host);
@@ -809,30 +918,40 @@ bool FlightRun::open()
         logNoMemory(host_);
         return false;
     }
+
     Parts& p = *parts_;
     const FlightSetup& setup = p.setup;
     FlightHost& host = p.host;
+
     p.playing = setup.play;
+
     const bool playing = p.playing;
 
     // The game's data.
     const std::span<uint8_t> scratch = host.memory(2 * 0x10000);
+
     if (!p.game.make(host) || scratch.size() < 2 * 0x10000)
     {
         logNoMemory(host);
         p.failed();
+
         return false;
     }
+
     const GameDataResult loaded = loadGameData(p.files, *p.game, scratch);
+
     if (loaded.error != GameDataError::None)
     {
         host.log((Line() << loaded.file << std::string_view(": ") << gameDataErrorText(loaded.error)).view());
         p.failed();
+
         return false;
     }
+
     if (!setup.callsign.empty())
     {
         p.game->callsign = {};
+
         for (size_t i = 0; i < setup.callsign.size() && i + 1 < p.game->callsign.size(); ++i)
         {
             p.game->callsign[i] = static_cast<uint8_t>(setup.callsign[i]);
@@ -841,16 +960,20 @@ bool FlightRun::open()
 
     // The flight's file.
     const std::string_view fileName = baseName(setup.path);
+
     if (!p.mission.make(host) || !p.track.make(host))
     {
         logNoMemory(host);
         p.failed();
+
         return false;
     }
+
     const data::MissionError opened =
         setup.joined != nullptr
             ? data::MissionError::None
             : p.mission->open(setup.file, playing ? data::MissionStart::Play : data::MissionStart::Fly);
+
     if (opened != data::MissionError::None)
     {
         host.log((Line() << setup.path << std::string_view(": ") << data::missionErrorText(opened)
@@ -858,15 +981,19 @@ bool FlightRun::open()
                          << std::string_view(")"))
                      .view());
         p.failed();
+
         return false;
     }
+
     if (p.mission->isNetworkGame() && (setup.network == nullptr || !setup.network->plays()))
     {
         host.log((Line() << fileName << std::string_view(": a recorded network game, which this program does not play"))
                      .view());
         p.failed();
+
         return false;
     }
+
     if (setup.track != nullptr && (playing || p.mission->recordsEnd() == data::MissionRecordsEnd::PastEnd))
     {
         // The original's recorder copies each record as it is read: past the file's end its read fails, its fatal
@@ -878,8 +1005,10 @@ bool FlightRun::open()
                                                        "recorder stops at with its fatal error 6: not recorded"))
                      .view());
         p.failed();
+
         return false;
     }
+
     if (p.mission->recordsEnd() == data::MissionRecordsEnd::PastEnd)
     {
         host.log((Line() << std::string_view("Warning: ") << fileName
@@ -887,6 +1016,7 @@ bool FlightRun::open()
                                              "reads it, without the records from there on"))
                      .view());
     }
+
     if (playing)
     {
         if (!p.mission->isTrack())
@@ -894,17 +1024,20 @@ bool FlightRun::open()
             host.log((Line() << std::string_view("Warning: ") << fileName
                              << std::string_view(" has no step records: played as a mission flown without keys"))
                          .view());
+
             if (setup.steps < 0)
             {
                 host.log(
                     (Line() << fileName << std::string_view(": a file without step records needs --steps")).view());
                 p.failed();
+
                 return false;
             }
         }
         else
         {
             const data::TrackError trackError = p.track->open(setup.file, p.mission->stepsOffset());
+
             if (trackError != data::TrackError::None)
             {
                 host.log((Line() << setup.path << std::string_view(": ") << data::trackErrorText(trackError)
@@ -912,9 +1045,12 @@ bool FlightRun::open()
                                  << std::string_view(")"))
                              .view());
                 p.failed();
+
                 return false;
             }
+
             p.isTrack = true;
+
             if (p.track->end() == data::TrackEnd::CutShort)
             {
                 host.log((Line() << std::string_view("Warning: ") << fileName
@@ -924,6 +1060,7 @@ bool FlightRun::open()
             }
         }
     }
+
     const bool isTrack = p.isTrack;
 
     // The scripted controls: another trace's (a mission flown by a script: its keys, each a key of the frame before
@@ -932,19 +1069,25 @@ bool FlightRun::open()
     {
         logNoMemory(host);
         p.failed();
+
         return false;
     }
+
     if (!setup.controls.empty())
     {
         const data::TraceError traceError = p.controlsTrace->open(setup.controls);
+
         if (traceError != data::TraceError::None)
         {
             host.log(
                 (Line() << setup.controlsPath << std::string_view(": ") << data::traceErrorText(traceError)).view());
             p.failed();
+
             return false;
         }
+
         const uint32_t count = p.controlsTrace->controlCount();
+
         if (count > kMaxScriptedKeys + kMaxJoystickReadings)
         {
             host.log((Line() << setup.controlsPath << std::string_view(": more than ")
@@ -952,18 +1095,24 @@ bool FlightRun::open()
                              << std::string_view(" scripted controls"))
                          .view());
             p.failed();
+
             return false;
         }
+
         p.controls = array<data::TraceControl>(host, count);
+
         uint32_t keyCount = 0;
         uint32_t readingCount = 0;
+
         for (uint32_t i = 0; i < count; ++i)
         {
             const bool joystick = p.controlsTrace->control(i).control.substr(0, data::kTraceJoystickPrefix.size()) ==
                                   data::kTraceJoystickPrefix;
+
             keyCount += joystick ? 0u : 1u;
             readingCount += joystick ? 1u : 0u;
         }
+
         if (keyCount > kMaxScriptedKeys || readingCount > kMaxJoystickReadings)
         {
             host.log((Line() << setup.controlsPath << std::string_view(": more than ")
@@ -972,24 +1121,33 @@ bool FlightRun::open()
                              << std::string_view(" joystick readings in its scripted controls"))
                          .view());
             p.failed();
+
             return false;
         }
+
         p.scriptedKeys = array<data::ScriptedKey>(host, keyCount);
         p.joystickReadings = array<data::ScriptedJoystick>(host, readingCount);
+
         if (p.controls.size() != count || p.scriptedKeys.size() != keyCount ||
             p.joystickReadings.size() != readingCount)
         {
             logNoMemory(host);
             p.failed();
+
             return false;
         }
+
         size_t keyAt = 0;
         size_t readingAt = 0;
+
         for (uint32_t i = 0; i < count; ++i)
         {
             const data::TraceControl control = p.controlsTrace->control(i);
+
             p.controls[i] = control;
+
             const std::string_view controlName = control.control;
+
             if (const std::optional<data::JoystickInput> input = data::traceJoystickInput(controlName))
             {
                 if (control.value < 0 || control.value > data::joystickInputMost(*input))
@@ -999,16 +1157,22 @@ bool FlightRun::open()
                                      << std::string_view(" is no joystick's reading"))
                                  .view());
                     p.failed();
+
                     return false;
                 }
+
                 p.joystickReadings[readingAt++] = data::ScriptedJoystick{control.step, *input, control.value};
+
                 continue;
             }
+
             std::optional<uint8_t> code;
+
             if (controlName.substr(0, data::kTraceKeyPrefix.size()) == data::kTraceKeyPrefix)
             {
                 code = data::traceKeyCode(controlName.substr(data::kTraceKeyPrefix.size()));
             }
+
             if (!code || (control.value != 0 && control.value != 1))
             {
                 host.log((Line() << setup.controlsPath << std::string_view(": the scripted control ") << controlName
@@ -1016,8 +1180,10 @@ bool FlightRun::open()
                                  << std::string_view(" is no key pressed (1) or let go (0)"))
                              .view());
                 p.failed();
+
                 return false;
             }
+
             p.scriptedKeys[keyAt++] = data::ScriptedKey{control.step, *code, control.value != 0};
         }
     }
@@ -1027,14 +1193,18 @@ bool FlightRun::open()
         const std::span<data::ScriptedKey> parsed = capacity <= 2 * kMaxScriptedKeys
                                                         ? array<data::ScriptedKey>(host, capacity)
                                                         : std::span<data::ScriptedKey>();
+
         if (parsed.size() != capacity)
         {
             logNoMemory(host);
             p.failed();
+
             return false;
         }
+
         size_t badAt = 0;
         const std::optional<size_t> count = data::parseKeyScript(setup.keys, parsed, badAt);
+
         if (!count)
         {
             host.log((Line() << std::string_view("--keys: '") << setup.keys
@@ -1042,31 +1212,40 @@ bool FlightRun::open()
                              << static_cast<uint64_t>(badAt + 1) << std::string_view(")"))
                          .view());
             p.failed();
+
             return false;
         }
+
         p.scriptedKeys = parsed.first(*count);
         p.controls = keyControls(host, p.scriptedKeys);
+
         if (p.controls.size() != *count)
         {
             logNoMemory(host);
             p.failed();
+
             return false;
         }
     }
+
     if (setup.controls.empty() && !setup.joystick.empty())
     {
         const size_t capacity = setup.joystick.size() / 5 + 1;
         const std::span<data::ScriptedJoystick> parsed = capacity <= kMaxJoystickReadings
                                                              ? array<data::ScriptedJoystick>(host, capacity)
                                                              : std::span<data::ScriptedJoystick>();
+
         if (parsed.size() != capacity)
         {
             logNoMemory(host);
             p.failed();
+
             return false;
         }
+
         size_t badAt = 0;
         const std::optional<size_t> count = data::parseJoystickScript(setup.joystick, parsed, badAt);
+
         if (!count)
         {
             host.log((Line() << std::string_view("--joystick: '") << setup.joystick
@@ -1074,17 +1253,23 @@ bool FlightRun::open()
                              << static_cast<uint64_t>(badAt + 1) << std::string_view(")"))
                          .view());
             p.failed();
+
             return false;
         }
+
         p.joystickReadings = parsed.first(*count);
+
         const std::span<data::TraceControl> readings = joystickControls(host, p.joystickReadings);
         const std::span<data::TraceControl> all = mergeControls(host, p.controls, readings);
+
         if (readings.size() != *count || all.size() != p.controls.size() + *count)
         {
             logNoMemory(host);
             p.failed();
+
             return false;
         }
+
         p.controls = all;
     }
 
@@ -1092,50 +1277,67 @@ bool FlightRun::open()
     if (!setup.clock.empty())
     {
         const data::TraceError traceError = p.clockTrace->open(setup.clock);
+
         if (traceError != data::TraceError::None)
         {
             host.log((Line() << setup.clockPath << std::string_view(": ") << data::traceErrorText(traceError)).view());
             p.failed();
+
             return false;
         }
+
         const std::optional<size_t> timeField = p.clockTrace->stepFields().find("time.ms");
+
         if (!timeField)
         {
             host.log(
                 (Line() << setup.clockPath << std::string_view(": no step field time.ms: no clock to fly by")).view());
             p.failed();
+
             return false;
         }
+
         const data::TraceField& field = p.clockTrace->stepFields().field(*timeField);
         size_t count = 0;
         data::TraceStep step;
+
         for (data::TraceCursor cursor = p.clockTrace->steps(); cursor.next(step) && count <= kMaxClockSteps;)
         {
             ++count;
         }
+
         p.stepTimes = count <= kMaxClockSteps ? array<int64_t>(host, count) : std::span<int64_t>();
+
         if (p.stepTimes.size() != count)
         {
             logNoMemory(host);
             p.failed();
+
             return false;
         }
+
         // Each step's count of pictures too, when the trace has it (the original's pictures that ran no step).
         const std::optional<size_t> picturesField = p.clockTrace->stepFields().find("pictures");
+
         if (picturesField)
         {
             p.stepPictures = array<uint32_t>(host, count);
+
             if (p.stepPictures.size() != count)
             {
                 logNoMemory(host);
                 p.failed();
+
                 return false;
             }
         }
+
         size_t at = 0;
+
         for (data::TraceCursor cursor = p.clockTrace->steps(); at < count && cursor.next(step); ++at)
         {
             p.stepTimes[at] = data::traceValue(field, step.values).asInt();
+
             if (picturesField)
             {
                 p.stepPictures[at] = static_cast<uint32_t>(
@@ -1149,22 +1351,29 @@ bool FlightRun::open()
     {
         logNoMemory(host);
         p.failed();
+
         return false;
     }
+
     World& world = *p.world;
     LoadOptions load;
+
     load.start = playing ? data::MissionStart::Play : data::MissionStart::Fly;
+
     // The ground under the flight and the map's cells, from the map in the map's slot (the load places the mission's
     // ground objects into their cells).
     const bool demoMap = setup.joined == nullptr && usesDemoMap(*p.mission, load.start);
+
     if (!p.mapFiles.make(host, demoMap ? p.game->demoMapLibrary : p.game->mapLibrary, host) ||
         !p.ground.make(host, *p.mapFiles) || !p.groundStore.make(host) || !p.aiStore.make(host) ||
         !p.trailStore.make(host) || !p.effectStore.make(host) || !p.weaponStore.make(host) || !p.hitStore.make(host))
     {
         logNoMemory(host);
         p.failed();
+
         return false;
     }
+
     load.mapFiles = &*p.mapFiles;
     load.ground = &*p.ground;
     load.groundStore = &*p.groundStore;
@@ -1173,65 +1382,84 @@ bool FlightRun::open()
     load.effectStore = &*p.effectStore;
     load.weaponStore = &*p.weaponStore;
     load.hitStore = &*p.hitStore;
+
     if (setup.debriefing != nullptr)
     {
         if (!p.debriefing.make(host))
         {
             logNoMemory(host);
             p.failed();
+
             return false;
         }
+
         p.debriefing->keepNotes(setup.notes);
         load.debriefing = &*p.debriefing;
     }
+
     load.seed = setup.seed;
     load.corrections = setup.corrections;
+
     // A track is played as it was flown: with its own object detail when it names one.
     const int32_t recorded = setup.joined == nullptr && load.start == data::MissionStart::Play
                                  ? data::recordedObjectDetail(*p.mission)
                                  : data::kGameObjectDetail;
+
     load.objectDetail = recorded >= 0 ? recorded : setup.objectDetail;
+
     // With --clock-from the split is the clock's, unless one is forced too (a live reference recorded with the split
     // forced: its pictures' moments from its trace, its split the harness's).
     load.split = setup.split >= 0       ? static_cast<int8_t>(setup.split)
                  : !setup.clock.empty() ? LoadOptions::kSplitFromClock
                                         : int8_t{0};
     load.track = isTrack ? &*p.track : nullptr;
+
     if (!p.chooseJoystick())
     {
         p.failed();
         return false;
     }
+
     world.joystick = p.joystick;
     world.mirrors = setup.mirrors == MirrorsUse::On || (setup.mirrors == MirrorsUse::Game && p.game->mirrorsOption);
     world.sideColours = setup.sideColours;
     world.watchIncoming = setup.watchIncoming;
     world.input.joystick = !p.joystickReadings.empty() ? startReading(p.joystickReadings) : setup.windowJoystickStart;
+
     if (setup.network != nullptr)
     {
         if (!p.remoteStore.make(host))
         {
             logNoMemory(host);
             p.failed();
+
             return false;
         }
+
         load.network = setup.network;
         load.remoteStore = &*p.remoteStore;
+
         if (!setup.network->plays())
         {
             // The players share the time: a step's part is where it stands.
             load.split = LoadOptions::kSplitFromClock;
         }
+
         setup.network->begin(world);
     }
+
     p.result = setup.joined != nullptr ? world.loadJoined(*setup.joined, load) : world.load(*p.mission, load);
+
     if (p.result.error != LoadError::None)
     {
         host.log((Line() << fileName << std::string_view(": ") << loadErrorText(p.result.error)).view());
         p.failed();
+
         return false;
     }
+
     world.drawnPrediction = setup.drawnPrediction;
+
     // The track written: its head as the mission is read (the head as applied, its stamp the flight's seed), then a
     // record as each step ends.
     if (setup.track != nullptr)
@@ -1240,10 +1468,13 @@ bool FlightRun::open()
         {
             logNoMemory(host);
             p.failed();
+
             return false;
         }
+
         const bool marked =
             setup.network == nullptr || data::writeNetworkGameMark(*setup.track, setup.network->ownPlayer());
+
         if (!marked || !(setup.joined != nullptr
                              ? data::writeJoinedTrackHead(*setup.track, world.head, setup.joined->title,
                                                           p.game->callsign, setup.joined->weather, setup.joined->group,
@@ -1253,16 +1484,20 @@ bool FlightRun::open()
         {
             host.log("The track cannot be written");
             p.failed();
+
             return false;
         }
+
         p.trackWriter->begin(*setup.track);
         world.recorder = &*p.trackWriter;
     }
+
     if (setup.network != nullptr)
     {
         setup.network->loaded(setup.joined != nullptr ? nullptr : &*p.mission);
         world.track.readJoining(world);
     }
+
     if (setup.pictures != nullptr)
     {
         setup.pictures->firstPicture(world);
@@ -1271,6 +1506,7 @@ bool FlightRun::open()
     // How many steps: a track's to its end (its last record is read in the step after its last whole step, unless the
     // clock passes it by); a mission's --steps, else as many as the controls' trace has, else no limit (a window's).
     uint32_t steps = UINT32_MAX;
+
     if (isTrack)
     {
         steps = p.track->lastStep() + 1;
@@ -1279,6 +1515,7 @@ bool FlightRun::open()
     {
         steps = p.controlsTrace->stepCount();
     }
+
     if (setup.steps >= 0 && (!isTrack || static_cast<uint64_t>(setup.steps) < steps))
     {
         steps = static_cast<uint64_t>(setup.steps) > UINT32_MAX ? UINT32_MAX : static_cast<uint32_t>(setup.steps);
@@ -1286,14 +1523,19 @@ bool FlightRun::open()
 
     // The trace's head (with traceHead written at the end: the first one dropped).
     p.tracing = setup.trace != nullptr;
+
     if (p.tracing && !p.recorder.make(host, p.sink))
     {
         logNoMemory(host);
         p.failed();
+
         return false;
     }
+
     data::sha256ToHex(data::Sha256::of(setup.file), p.sha);
+
     const bool clockSplit = world.version == data::MissionVersion::FM15 && world.forcedSplit < 0;
+
     if (world.version != data::MissionVersion::FM15)
     {
         p.split << std::string_view("none");
@@ -1306,6 +1548,7 @@ bool FlightRun::open()
     {
         p.split << std::string_view("forced ") << static_cast<uint32_t>(world.split);
     }
+
     p.seed << world.head.stamp;
     p.info.writer = setup.writer;
     p.info.flight = playing && isTrack ? "track" : "mission";
@@ -1314,7 +1557,9 @@ bool FlightRun::open()
     p.info.mode = data::missionVersionText(world.version);
     p.info.split = p.split.view();
     p.info.seed = p.seed.view();
+
     const SimRates original{};
+
     if (setup.rates.stepsPerSecond != original.stepsPerSecond ||
         setup.rates.flightModelSubSteps != original.flightModelSubSteps)
     {
@@ -1322,6 +1567,7 @@ bool FlightRun::open()
                 << static_cast<uint32_t>(setup.rates.stepsPerSecond);
         p.info.rates = p.rates.view();
     }
+
     for (const data::CorrectionName& one : data::kCorrectionNames)
     {
         if (world.corrections.has(one.correction))
@@ -1329,8 +1575,10 @@ bool FlightRun::open()
             p.corrections << std::string_view(p.corrections.view().empty() ? "" : ",") << one.name;
         }
     }
+
     p.info.corrections = p.corrections.view();
     p.info.controls = p.controls;
+
     if (p.joystick.selected)
     {
         writeDevice(p.joystickDevice, p.joystick.device);
@@ -1338,27 +1586,36 @@ bool FlightRun::open()
         p.info.joystick = p.joystickDevice.view();
         p.info.joystickCalibration = p.joystickCalibration.view();
     }
+
     p.info.timeField = clockSplit;
+
     if (p.tracing)
     {
         p.sink.target = setup.traceHead != nullptr ? nullptr : setup.trace;
+
         const data::TraceWriteError error = p.recorder->begin(p.info);
+
         p.sink.target = setup.trace;
+
         if (error != data::TraceWriteError::None)
         {
             host.log((Line() << std::string_view("The trace's head: ") << data::traceWriteErrorText(error)).view());
             p.failed();
+
             return false;
         }
     }
+
     // The window's keys kept for the head written at the end (with the script's, at most as many as a script holds).
     if (p.tracing && setup.traceHead != nullptr)
     {
         p.windowKeys = array<Parts::WindowKey>(host, kMaxScriptedKeys - p.controls.size());
+
         if (p.windowKeys.size() != kMaxScriptedKeys - p.controls.size())
         {
             logNoMemory(host);
             p.failed();
+
             return false;
         }
     }
@@ -1371,66 +1628,85 @@ bool FlightRun::open()
     {
         steps = static_cast<uint32_t>(p.stepTimes.size());
     }
+
     p.steps = steps;
     p.timing = setup.time && host.ticksPerSecond() != 0;
+
     // The window's joystick's readings kept for the head written at the end: the start's at step 0.
     if (p.tracing && setup.traceHead != nullptr && p.joystick.selected && p.joystickReadings.empty())
     {
         p.windowReadings = array<data::ScriptedJoystick>(host, kMaxJoystickReadings);
+
         if (p.windowReadings.size() != kMaxJoystickReadings)
         {
             logNoMemory(host);
             p.failed();
+
             return false;
         }
+
         p.windowKept = world.input.joystick;
+
         for (size_t i = 0; i < data::kJoystickInputs; ++i)
         {
             const auto input = static_cast<data::JoystickInput>(i);
+
             if (input == data::JoystickInput::Linear && p.windowKept.linear == 0)
             {
                 continue; // the original's way is not said; one chosen later is a control of its own step
             }
+
             p.latestReading[i] = p.windowReadingCount;
             p.windowReadings[p.windowReadingCount++] = {0, input, readingValue(p.windowKept, input)};
         }
     }
+
     if (!p.run.make(host, p.tracing ? &*p.recorder : nullptr, p.scriptedKeys, p.joystickReadings, steps,
                     p.timing ? &host : nullptr, p.outcome))
     {
         logNoMemory(host);
         p.failed();
+
         return false;
     }
+
     p.pictureChance.seed(static_cast<uint32_t>(setup.irregularPictures < 0 ? 0 : setup.irregularPictures));
     p.run->pushKeys(world);
     p.opened = true;
+
     return true;
 }
 
 bool FlightRun::headlessFrame()
 {
     Parts& p = *parts_;
+
     if (!p.opened || p.failedRun || p.ended || p.run->done >= p.steps)
     {
         return false;
     }
+
     HeadlessRun& run = *p.run;
     World& world = *p.world;
     const FlightSetup& setup = p.setup;
+
     run.frameStarts();
     world.beginFrame();
+
     if (p.quitFirst())
     {
         return false;
     }
+
     FrameClock& time = world.frameClock;
     const int64_t frameTime =
         run.done >= p.stepTimes.size() ? time.firstMsOfStep(core::x86::add(world.clock, 1u)) : p.stepTimes[run.done];
+
     if (setup.irregularPictures >= 0)
     {
         // Up to two pictures before it, each at a time before the next step's start.
         const int64_t before = time.firstMsOfStep(core::x86::add(world.clock, 1u)) - 1;
+
         for (int16_t extra = static_cast<int16_t>(p.pictureChance.draw(3)); extra > 0 && time.timeMs < before; --extra)
         {
             const int64_t at = time.timeMs +
@@ -1438,55 +1714,76 @@ bool FlightRun::headlessFrame()
                                    before - time.timeMs < 0x7FFF ? before - time.timeMs : 0x7FFF))) +
                                1;
             const uint32_t stepsBefore = run.done;
+
             ++p.pictures;
+
             const FrameEnd extraEnd = world.runSteps(at - time.timeMs, &run);
+
             p.picture(extraEnd);
+
             if (extraEnd != FrameEnd::Going)
             {
                 break;
             }
+
             p.emptyPictures += run.done == stepsBefore ? 1u : 0u;
             run.frameStarts();
             world.beginFrame();
         }
     }
+
     // The clock trace's pictures that ran no step before this frame: each at a time between the last frame's and this
     // one's, spread evenly and before the next step's start (the recording holds their count, not their times). The
     // pictures before the first step's count the load's first picture, which this program's first picture is.
     const uint32_t picturesBefore = run.done == 0                      ? 1u
                                     : run.done < p.stepPictures.size() ? p.stepPictures[run.done - 1] + 1u
                                                                        : 0u;
+
     if (run.done < p.stepPictures.size() && p.stepPictures[run.done] > picturesBefore)
     {
         const uint32_t between = p.stepPictures[run.done] - picturesBefore;
         const int64_t from = time.timeMs;
         const int64_t before = time.firstMsOfStep(core::x86::add(world.clock, 1u)) - 1;
+
         for (uint32_t k = 1; k <= between; ++k)
         {
             int64_t at = from + (frameTime - from) * static_cast<int64_t>(k) / static_cast<int64_t>(between + 1);
+
             at = at > before ? before : at;
             at = at < time.timeMs ? time.timeMs : at;
+
             const uint32_t stepsBefore = run.done;
+
             ++p.pictures;
+
             const FrameEnd emptyEnd = world.runSteps(at - time.timeMs, &run);
+
             p.picture(emptyEnd);
+
             if (p.frameEnded(emptyEnd))
             {
                 return false;
             }
+
             p.emptyPictures += run.done == stepsBefore ? 1u : 0u;
             run.frameStarts();
             world.beginFrame();
         }
     }
+
     const uint32_t stepsBefore = run.done;
+
     ++p.pictures;
+
     const FrameEnd end = world.runSteps(frameTime - time.timeMs, &run);
+
     p.picture(end);
+
     if (p.frameEnded(end))
     {
         return false;
     }
+
     if (run.done == stepsBefore && end == FrameEnd::Going)
     {
         host_.log((Line() << setup.clockPath << std::string_view(": the time ")
@@ -1494,18 +1791,22 @@ bool FlightRun::headlessFrame()
                           << run.done << std::string_view(" reaches no step: the clock trace is not this flight's"))
                       .view());
         p.failedRun = true;
+
         return false;
     }
+
     return run.done < p.steps;
 }
 
 void FlightRun::windowKey(uint8_t code)
 {
     Parts& p = *parts_;
+
     if (!p.opened || !p.world->keyQueue.push(code) || p.windowKeys.empty())
     {
         return;
     }
+
     if (p.windowKeyCount == p.windowKeys.size())
     {
         if (!p.windowKeysCut)
@@ -1516,39 +1817,49 @@ void FlightRun::windowKey(uint8_t code)
                                                   "from its controls"))
                           .view());
         }
+
         return;
     }
+
     p.windowKeys[p.windowKeyCount++] = Parts::WindowKey{p.run->done, code};
 }
 
 void FlightRun::windowJoystick(const JoystickReading& reading)
 {
     Parts& p = *parts_;
+
     // The first step sees the start's readings (those the load centred the joystick at): only from the second on
     // the window's, so the trace's step 0 holds the start's alone.
     if (!p.opened || !p.joystick.selected || !p.joystickReadings.empty() || p.run->done == 0)
     {
         return;
     }
+
     p.world->input.joystick = reading;
+
     if (p.windowReadings.empty())
     {
         return;
     }
+
     for (size_t i = 0; i < data::kJoystickInputs; ++i)
     {
         const auto input = static_cast<data::JoystickInput>(i);
         const int32_t value = readingValue(reading, input);
+
         if (value == readingValue(p.windowKept, input))
         {
             continue;
         }
+
         data::ScriptedJoystick& latest = p.windowReadings[p.latestReading[i]];
+
         if (latest.step == p.run->done)
         {
             latest.value = value;
             continue;
         }
+
         if (p.windowReadingCount == p.windowReadings.size())
         {
             if (!p.windowReadingsCut)
@@ -1559,11 +1870,14 @@ void FlightRun::windowJoystick(const JoystickReading& reading)
                                                       "does not replay from its controls"))
                               .view());
             }
+
             return;
         }
+
         p.latestReading[i] = p.windowReadingCount;
         p.windowReadings[p.windowReadingCount++] = {p.run->done, input, value};
     }
+
     p.windowKept = reading;
 }
 
@@ -1575,29 +1889,41 @@ bool FlightRun::joystickReads() const
 bool FlightRun::windowFrame(uint32_t nowMs)
 {
     Parts& p = *parts_;
+
     if (!p.opened || p.failedRun || p.ended || p.run->done >= p.steps)
     {
         return false;
     }
+
     World& world = *p.world;
+
     p.run->frameStarts();
+
     if (p.setup.network != nullptr)
     {
         p.setup.network->frameStarts(nowMs);
     }
+
     world.beginFrame();
+
     const int64_t advance = world.frameClock.pace(nowMs);
+
     if (p.quitFirst())
     {
         return false;
     }
+
     ++p.pictures;
+
     const FrameEnd end = world.runSteps(advance, &*p.run);
+
     p.picture(end);
+
     if (p.frameEnded(end))
     {
         return false;
     }
+
     return end == FrameEnd::Going && p.run->done < p.steps;
 }
 
@@ -1607,34 +1933,43 @@ static bool writeHead(FlightRun::Parts& p)
 {
     FlightHost& host = p.host;
     const std::span<data::ScriptedKey> keys = array<data::ScriptedKey>(host, p.windowKeyCount);
+
     if (keys.size() != p.windowKeyCount)
     {
         logNoMemory(host);
         return false;
     }
+
     for (size_t i = 0; i < p.windowKeyCount; ++i)
     {
         const uint8_t code = p.windowKeys[i].code;
+
         keys[i] = data::ScriptedKey{p.windowKeys[i].step, static_cast<uint8_t>(code & ~kKeyReleased),
                                     (code & kKeyReleased) == 0};
     }
+
     const std::span<data::TraceControl> windowKeys = keyControls(host, keys);
     const std::span<data::ScriptedJoystick> readings = p.windowReadings.first(p.windowReadingCount);
+
     // The readings by their step (an input's change is kept at its step, so they come mixed).
     for (size_t i = 1; i < readings.size(); ++i)
     {
         const data::ScriptedJoystick reading = readings[i];
         size_t j = i;
+
         for (; j > 0 && readings[j - 1].step > reading.step; --j)
         {
             readings[j] = readings[j - 1];
         }
+
         readings[j] = reading;
     }
+
     const std::span<data::TraceControl> windowReadings = joystickControls(host, readings);
     const std::span<data::TraceControl> window = mergeControls(host, windowKeys, windowReadings);
     const std::span<data::TraceControl> all = mergeControls(host, p.controls, window);
     Made<TraceRecorder> head;
+
     if (windowKeys.size() != keys.size() || windowReadings.size() != readings.size() ||
         window.size() != keys.size() + readings.size() || all.size() != p.controls.size() + window.size() ||
         !head.make(host, *p.setup.traceHead))
@@ -1642,14 +1977,19 @@ static bool writeHead(FlightRun::Parts& p)
         logNoMemory(host);
         return false;
     }
+
     TraceRunInfo info = p.info;
+
     info.controls = all;
+
     const data::TraceWriteError error = head->begin(info);
+
     if (error != data::TraceWriteError::None)
     {
         host.log((Line() << std::string_view("The trace's head: ") << data::traceWriteErrorText(error)).view());
         return false;
     }
+
     return true;
 }
 
@@ -1658,13 +1998,17 @@ FlightOutcome FlightRun::finish()
     if (parts_ == nullptr || !parts_->opened)
     {
         FlightOutcome outcome;
+
         return failed(outcome);
     }
+
     Parts& p = *parts_;
+
     if (p.failedRun)
     {
         return failed(p.outcome);
     }
+
     World& world = *p.world;
     HeadlessRun& run = *p.run;
     FlightHost& host = host_;
@@ -1678,13 +2022,16 @@ FlightOutcome FlightRun::finish()
     if (!p.ended && run.done >= p.steps && run.keysDue())
     {
         run.pushKeys(world);
+
         if (world.runSteps(0, nullptr) == FrameEnd::FlightEnded)
         {
             p.ended = true;
         }
     }
+
     const bool ended = p.ended;
     const uint32_t done = run.done;
+
     p.outcome.steps = done;
 
     // A track's end and its own quit finish it, as the script's last step finishes a mission flown; the game's quit
@@ -1693,6 +2040,7 @@ FlightOutcome FlightRun::finish()
     const bool trackQuit = ended && isTrack && world.flightEnd == kFlightQuit;
     const bool limited = !ended && isTrack && done >= p.steps;
     Line endText;
+
     if (trackEnded)
     {
         endText << std::string_view("the track's end");
@@ -1713,20 +2061,26 @@ FlightOutcome FlightRun::finish()
     {
         endText << std::string_view("a step limit");
     }
+
     Line played;
+
     played << (playing ? std::string_view("Played ") : std::string_view("Flew ")) << fileName << std::string_view(": ")
            << p.info.mode << std::string_view(", ") << done << std::string_view(" steps");
+
     if (!endText.view().empty())
     {
         played << std::string_view(", ended by ") << endText.view();
     }
+
     host.log(played.view());
+
     if (setup.irregularPictures >= 0 || !p.stepTimes.empty())
     {
         host.log((Line() << std::string_view("Pictures: ") << p.pictures << std::string_view(", ") << p.emptyPictures
                          << std::string_view(" of them put between without a step"))
                      .view());
     }
+
     if (isTrack)
     {
         host.log((Line() << std::string_view("The track's records read: ")
@@ -1734,30 +2088,35 @@ FlightOutcome FlightRun::finish()
                          << static_cast<uint32_t>(p.track->recordCount()))
                      .view());
     }
+
     if (world.aiAircraftNotMade != 0)
     {
         host.log((Line() << std::string_view("Not made: ") << static_cast<uint32_t>(world.aiAircraftNotMade)
                          << std::string_view(" AI aircraft (their store full): the flight is not the original's"))
                      .view());
     }
+
     if (world.trailsNotMade != 0)
     {
         host.log((Line() << std::string_view("Not made: ") << static_cast<uint32_t>(world.trailsNotMade)
                          << std::string_view(" trails (the trails' store full): the flight is not the original's"))
                      .view());
     }
+
     if (world.effectsNotMade != 0)
     {
         host.log((Line() << std::string_view("Not made: ") << static_cast<uint32_t>(world.effectsNotMade)
                          << std::string_view(" effects (the effects' store full): the flight is not the original's"))
                      .view());
     }
+
     if (world.weaponsNotMade != 0)
     {
         host.log((Line() << std::string_view("Not made: ") << static_cast<uint32_t>(world.weaponsNotMade)
                          << std::string_view(" weapons (the weapons' store full): the flight is not the original's"))
                      .view());
     }
+
     if (const uint32_t lost = world.hitsNotKept + world.destructionsNotMade + world.plumesNotMade + world.seatsNotMade +
                               p.groundStore->passingNotMade + p.groundStore->reloadsNotMade +
                               p.groundStore->claimsNotMade;
@@ -1769,26 +2128,32 @@ FlightOutcome FlightRun::finish()
                                              "the original's"))
                      .view());
     }
+
     if (p.groundStore->cells.lost() != 0)
     {
         host.log((Line() << std::string_view("The map's cells could not keep ") << p.groundStore->cells.lost()
                          << std::string_view(" objects or blocks: the flight is not the original's"))
                      .view());
+
         return failed(p.outcome);
     }
+
     if (p.mapFiles->full())
     {
         host.log((Line() << std::string_view("A map block could not be kept (no memory, or more than ")
                          << static_cast<uint64_t>(KeptMapFiles::kMaxBlocks)
                          << std::string_view(" blocks): the flight is not the original's"))
                      .view());
+
         return failed(p.outcome);
     }
+
     if (p.timing && done != 0)
     {
         // In microseconds, written as milliseconds with three places.
         const uint64_t perSecond = host.ticksPerSecond();
         Line timed;
+
         timed << std::string_view("Steps timed: the slowest ");
         timed.thousandths(p.outcome.slowestTicks * 1000000 / perSecond);
         timed << std::string_view(" ms (step ") << p.outcome.slowestStep << std::string_view("), on average ");
@@ -1798,6 +2163,7 @@ FlightOutcome FlightRun::finish()
         timed << std::string_view(" s");
         host.log(timed.view());
     }
+
     if (p.tracing)
     {
         // A window's track closed before its end is cut short like a step limit's; a mission flown ends where its
@@ -1805,17 +2171,21 @@ FlightOutcome FlightRun::finish()
         const bool cutShort = (ended && !trackEnded && !trackQuit) || (isTrack && !ended);
         const data::TraceWriteError error =
             p.recorder->finish(cutShort ? data::TraceEnd::CutShort : data::TraceEnd::Finished, endText.view());
+
         if (error != data::TraceWriteError::None)
         {
             host.log((Line() << std::string_view("The trace's end: ") << data::traceWriteErrorText(error)).view());
             return failed(p.outcome);
         }
+
         p.outcome.traceSteps = p.recorder->stepCount();
+
         if (setup.traceHead != nullptr && !writeHead(p))
         {
             return failed(p.outcome);
         }
     }
+
     if (world.recorder != nullptr)
     {
         // The record being written when the flight ended is not: the original's ends so too (its last steps are
@@ -1825,40 +2195,49 @@ FlightOutcome FlightRun::finish()
             host.log("The track cannot be written");
             return failed(p.outcome);
         }
+
         host.log((Line() << std::string_view("The track: ") << world.recorder->recordsWritten()
                          << std::string_view(" records over ") << world.recorder->stepsEnded()
                          << std::string_view(" steps"))
                      .view());
     }
+
     if (world.debriefing != nullptr)
     {
         world.debriefing->flightOver();
+
         if (world.debriefing->lost() != 0)
         {
             host.log((Line() << std::string_view("The debriefing could not keep ") << world.debriefing->lost()
                              << std::string_view(" events: it is not the original's"))
                          .view());
         }
+
         if (!world.debriefing->write(*setup.debriefing))
         {
             host.log("The debriefing cannot be written");
             return failed(p.outcome);
         }
     }
+
     p.outcome.exitCode = 0;
+
     return p.outcome;
 }
 
 FlightOutcome runFlight(GameFiles& files, const FlightSetup& setup, FlightHost& host)
 {
     FlightRun run(files, setup, host);
+
     if (!run.open())
     {
         return run.finish();
     }
+
     while (run.headlessFrame())
     {
     }
+
     return run.finish();
 }
 
@@ -1871,16 +2250,21 @@ bool readNumber(std::string_view text, int64_t& number)
     {
         return false;
     }
+
     int64_t value = 0;
+
     for (const char c : text)
     {
         if (c < '0' || c > '9')
         {
             return false;
         }
+
         value = value * 10 + (c - '0');
     }
+
     number = value;
+
     return true;
 }
 } // namespace
@@ -1888,106 +2272,132 @@ bool readNumber(std::string_view text, int64_t& number)
 FlightArgumentsError parseFlightArguments(std::span<const std::string_view> words, FlightArguments& arguments)
 {
     bool headless = false;
+
     for (size_t i = 0; i < words.size(); ++i)
     {
         const std::string_view word = words[i];
+
         if (word == "--headless")
         {
             headless = true;
             continue;
         }
+
         if (word == "--time")
         {
             arguments.time = true;
             continue;
         }
+
         if (word == "--small-pictures")
         {
             arguments.smallPictures = true;
             continue;
         }
+
         if (word == "--rates")
         {
             if (i + 1 >= words.size())
             {
                 return {"a value is missing after ", word};
             }
+
             if (!readRates(words[++i], arguments.rates))
             {
                 return {"--rates takes 128+16 (the original's), 128+128 or 256+256: ", words[i]};
             }
+
             continue;
         }
+
         if (word == "--object-detail")
         {
             if (i + 1 >= words.size())
             {
                 return {"a value is missing after ", word};
             }
+
             if (!data::readObjectDetail(words[++i], arguments.objectDetail))
             {
                 return {"--object-detail takes 0 to 3 or game: ", words[i]};
             }
+
             continue;
         }
+
         if (word == "--corrections")
         {
             if (i + 1 >= words.size())
             {
                 return {"a value is missing after ", word};
             }
+
             if (!data::readCorrections(words[++i], arguments.corrections))
             {
                 return {"--corrections takes none, all or names with commas between them (corrections.md): ", words[i]};
             }
+
             continue;
         }
+
         if (word == "--mirrors")
         {
             if (i + 1 >= words.size())
             {
                 return {"a value is missing after ", word};
             }
+
             if (!mirrorsUseOf(words[++i], arguments.mirrors))
             {
                 return {"--mirrors takes off, game or on: ", words[i]};
             }
+
             continue;
         }
+
         if (word == "--view")
         {
             if (i + 1 >= words.size())
             {
                 return {"a value is missing after ", word};
             }
+
             arguments.viewKeys = startViewKeys(words[++i]);
+
             if (arguments.viewKeys.empty())
             {
                 return {"--view with a flight takes outside, tower, ground, chase, ship, map or clock: ", words[i]};
             }
+
             continue;
         }
+
         const bool text = word == "--game" || word == "--play" || word == "--mission" || word == "--trace" ||
                           word == "--controls-from" || word == "--keys" || word == "--clock-from" ||
                           word == "--pictures" || word == "--picture-steps" || word == "--debriefing" ||
                           word == "--record" || word == "--joystick" || word == "--joystick-calibration";
         const bool number =
             word == "--steps" || word == "--seed" || word == "--split" || word == "--irregular-pictures";
+
         if (!text && !number)
         {
             return {"unknown option: ", word};
         }
+
         if (i + 1 >= words.size())
         {
             return {"a value is missing after ", word};
         }
+
         const std::string_view value = words[++i];
+
         if (text)
         {
             if (value.empty())
             {
                 return {"a value is missing after ", word};
             }
+
             std::string_view& target = word == "--game"                   ? arguments.game
                                        : word == "--play"                 ? arguments.play
                                        : word == "--mission"              ? arguments.mission
@@ -2001,14 +2411,19 @@ FlightArgumentsError parseFlightArguments(std::span<const std::string_view> word
                                        : word == "--joystick"             ? arguments.joystick
                                        : word == "--joystick-calibration" ? arguments.joystickCalibration
                                                                           : arguments.controlsFrom;
+
             target = value;
+
             continue;
         }
+
         int64_t read = 0;
+
         if (!readNumber(value, read))
         {
             return {"not a whole number of 0 or more: ", value};
         }
+
         if (word == "--steps")
         {
             arguments.steps = read;
@@ -2019,6 +2434,7 @@ FlightArgumentsError parseFlightArguments(std::span<const std::string_view> word
             {
                 return {"--seed needs a number below 2^32: ", value};
             }
+
             arguments.seed = static_cast<uint32_t>(read);
         }
         else if (word == "--irregular-pictures")
@@ -2031,53 +2447,66 @@ FlightArgumentsError parseFlightArguments(std::span<const std::string_view> word
             {
                 return {"--split needs a number from 0 to 7: ", value};
             }
+
             arguments.split = static_cast<int32_t>(read);
         }
     }
+
     static_cast<void>(headless); // the program has no window anyway; taken for reborn's command line
+
     if (arguments.game.empty())
     {
         return {"a flight needs the game: --game <folder>", {}};
     }
+
     if (arguments.play.empty() == arguments.mission.empty())
     {
         return {"one flight: --play <track> or --mission <file>", {}};
     }
+
     if (arguments.mission.empty() &&
         (arguments.seed != 0 || arguments.split >= 0 || !arguments.controlsFrom.empty() || !arguments.keys.empty()))
     {
         return {"--seed, --split, --controls-from and --keys need --mission: a track carries its own", {}};
     }
+
     if (!arguments.keys.empty() && !arguments.controlsFrom.empty())
     {
         return {"--keys and --controls-from: one script at a time", {}};
     }
+
     if (!arguments.record.empty() && arguments.mission.empty())
     {
         return {"--record needs --mission: a mission flown is written as a track", {}};
     }
+
     if (!arguments.joystick.empty() && (arguments.mission.empty() || !arguments.controlsFrom.empty()))
     {
         return {"--joystick needs --mission, and not --controls-from (its trace has its own joystick)", {}};
     }
+
     if (!arguments.joystickCalibration.empty() && arguments.joystick.empty())
     {
         return {"--joystick-calibration goes with --joystick", {}};
     }
+
     if (arguments.pictures.empty() != arguments.pictureSteps.empty())
     {
         return {"--pictures and --picture-steps go together: the folder and the steps written", {}};
     }
+
     if (arguments.smallPictures && arguments.pictures.empty())
     {
         return {"--small-pictures goes with --pictures", {}};
     }
+
     if (!arguments.mission.empty() && arguments.steps < 0 && arguments.controlsFrom.empty())
     {
         return {"--mission needs --steps (or --controls-from, whose trace's steps it runs): a mission flown without a "
                 "pilot has no end of its own yet",
                 {}};
     }
+
     return {};
 }
 
@@ -2095,6 +2524,7 @@ bool readRates(std::string_view text, SimRates& rates)
     {
         return false;
     }
+
     return true;
 }
 
@@ -2105,9 +2535,11 @@ std::string_view startViewKeys(std::string_view view)
         std::string_view word;
         std::string_view keys;
     };
+
     static constexpr StartView kViews[] = {{"outside", "F2@0"}, {"tower", "F3@0"}, {"ground", "F4@0"},
                                            {"chase", "F6@0"},   {"ship", "F8@0"},  {"map", "F10@0"},
                                            {"clock", "F11@0"}};
+
     for (const StartView& known : kViews)
     {
         if (known.word == view)
@@ -2115,6 +2547,7 @@ std::string_view startViewKeys(std::string_view view)
             return known.keys;
         }
     }
+
     return {};
 }
 
@@ -2129,6 +2562,7 @@ std::string_view mirrorsUseName(MirrorsUse use)
     case MirrorsUse::On:
         return "on";
     }
+
     return "game";
 }
 
@@ -2142,6 +2576,7 @@ bool mirrorsUseOf(std::string_view word, MirrorsUse& use)
             return true;
         }
     }
+
     return false;
 }
 

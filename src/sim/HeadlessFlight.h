@@ -31,11 +31,13 @@ public:
     virtual void log(std::string_view line) = 0;
     // `size` bytes kept until the run ends, aligned for any object; empty when there is no memory.
     virtual std::span<uint8_t> memory(size_t size) = 0;
+
     // A counter for the steps' times and its ticks a second; 0 a second: no times.
     virtual uint64_t ticks()
     {
         return 0;
     }
+
     virtual uint64_t ticksPerSecond()
     {
         return 0;

@@ -39,11 +39,14 @@ struct Region
     explicit Region(std::initializer_list<std::pair<uint16_t, std::vector<std::array<int16_t, 2>>>> polygons)
     {
         bytes->u16(0);
+
         const auto tile = bytes->beginTile(static_cast<uint16_t>(polygons.size()));
+
         for (const auto& [style, points] : polygons)
         {
             bytes->polygonAt(style, 100, points);
         }
+
         bytes->endTile(tile);
         REQUIRE(block.open(bytes->bytes()) == data::MapError::None);
     }
@@ -53,16 +56,20 @@ struct Region
 data::PictureTables tables()
 {
     data::PictureTables made;
+
     made.skyBandsHead = {3, 3};
+
     for (size_t i = 0; i < 4; ++i)
     {
         made.skyBands[i].colour = static_cast<uint8_t>(i);
         made.skyBands[i].colour2 = static_cast<uint8_t>(i);
     }
+
     for (size_t style = 0; style < data::kGroundStyles; ++style)
     {
         made.groundStyles[style].colour = static_cast<uint8_t>(0x30 + style);
     }
+
     return made;
 }
 } // namespace
@@ -72,7 +79,9 @@ TEST_CASE("the sea's waves: the tile goes over its edges, leans no way, and keep
     constexpr size_t kSide = modern::kWavesTile;
     std::vector<uint8_t> tile(4 * kSide * kSide);
     std::vector<float> work(2 * kSide * kSide);
+
     modern::makeWavesTile(tile, work);
+
     double across = 0.0;
     double up = 0.0;
     double square = 0.0;
@@ -80,6 +89,7 @@ TEST_CASE("the sea's waves: the tile goes over its edges, leans no way, and keep
     int inside = 0; // the most two pixels side by side differ
     int edge = 0;
     bool steep = true;
+
     for (size_t y = 0; y < kSide; ++y)
     {
         for (size_t x = 0; x < kSide; ++x)
@@ -88,18 +98,25 @@ TEST_CASE("the sea's waves: the tile goes over its edges, leans no way, and keep
             const uint8_t* const pixel = &tile[4 * (y * kSide + x)];
             const double a = pixel[0] / 127.5 - 1.0;
             const double b = pixel[1] / 127.5 - 1.0;
+
             across += a;
             up += b;
             square += a * a + b * b;
+
             const double both = a * a + b * b < 0.5 ? a * a + b * b : 0.5; // the most the blue holds
+
             steep = steep && std::abs(pixel[2] / 510.0 - both) < 0.02;
             held += pixel[2] / 510.0;
+
             const int step = std::abs(red(x + 1) - red(x));
             int& kept = x + 1 == kSide ? edge : inside;
+
             kept = step > kept ? step : kept;
         }
     }
+
     constexpr double kPixels = kSide * kSide;
+
     CHECK(std::abs(across / kPixels) < 0.01);
     CHECK(std::abs(up / kPixels) < 0.01);
     CHECK(square / kPixels == doctest::Approx(0.0625).epsilon(0.03)); // 1/4 at the root of the mean
@@ -112,6 +129,7 @@ TEST_CASE("the sea's waves: the tile goes over its edges, leans no way, and keep
 TEST_CASE("the sea's mask: the regions' water, sea where the map has no region")
 {
     const auto mask = std::make_unique<modern::SeaMask>();
+
     mask->clear();
     CHECK(held(*mask, 0, 0, 0, 0) == 255);
     CHECK(held(*mask, kMiddle, kMiddle, 5, 5) == 255);
@@ -120,7 +138,9 @@ TEST_CASE("the sea's mask: the regions' water, sea where the map has no region")
     const Region half({{0, {{-8192, -8192}, {-8192, 8192}, {0, 8192}, {0, -8192}}},
                        {1, {{-4096, -4096}, {-4096, 4096}, {-2048, 4096}, {-2048, -4096}}},
                        {4, {{2048, 0}, {2048, 2048}, {4096, 2048}, {4096, 0}}}});
+
     mask->set(kMiddle, kMiddle + 1, half.block.tile());
+
     for (size_t column = 0; column < modern::SeaMask::kPerRegion; ++column)
     {
         CAPTURE(column);
@@ -133,6 +153,7 @@ TEST_CASE("the sea's mask: the regions' water, sea where the map has no region")
 
     // A coast across the pixels: each holds its share.
     const Region corner({{0, {{-8192, -8192}, {-8192, 8192}, {8192, -8192}}}});
+
     mask->set(3, 4, corner.block.tile());
     CHECK(held(*mask, 3, 4, 0, 0) == 255);
     CHECK(held(*mask, 3, 4, 15, 15) == 0);
@@ -150,17 +171,20 @@ TEST_CASE("the sea's numbers: the sky's colours, the glint where the sun is seen
 {
     const auto snapshot = std::make_unique<scene::FrameSnapshot>();
     const data::PictureTables made = tables();
+
     snapshot->palette[data::kGameColourBase] = {255, 0, 0};        // high in the sky
     snapshot->palette[data::kGameColourBase + 2] = {0, 0, 255};    // at the horizon
     snapshot->palette[data::kGameColourBase + 0x30] = {0, 255, 0}; // the sea's own
     snapshot->timeOfDay.sunDirection = {0, 0x2D41, 0x2D41};
     snapshot->timeOfDay.sunLight = 0x4000;
     snapshot->timeOfDay.cameraFlags = 2; // the sun is shown
+
     const reborn::core::fixed::Vector3i eye{0, 1000 * 32, 0};
     const auto numbers = [&](modern::Sea sea, double seconds = 0.0)
     { return modern::seaNumbers(sea, eye, seconds, *snapshot, made); };
 
     const modern::SeaNumbers day = numbers(modern::Sea::Soft);
+
     CHECK(day.skyHigh[0] == 1.0f);
     CHECK(day.skyLow[2] == 1.0f);
     CHECK(day.haze[1] + day.haze[2] == doctest::Approx(1.0f)); // between the sea and the sky
@@ -195,6 +219,7 @@ TEST_CASE("the sea's numbers: the sky's colours, the glint where the sun is seen
 
     // The waves drift with the flight's time and stay where they are without it.
     CHECK(numbers(modern::Sea::Waves, 10.0).waves != numbers(modern::Sea::Waves).waves);
+
     for (const float place : numbers(modern::Sea::Strong, 5000.0).waves)
     {
         CHECK(place >= 0.0f);

@@ -32,9 +32,11 @@ bool makePagePainter(void* memory, char* failed, unsigned size)
 {
     PagePainter* const pages = new (memory) PagePainter();
     const char* missing = "";
+
     if (!render::gl::load(pages->functions, &missing))
     {
         unsigned length = 0;
+
         for (const std::string_view part : {std::string_view("no function "), std::string_view(missing)})
         {
             for (const char c : part)
@@ -45,9 +47,12 @@ bool makePagePainter(void* memory, char* failed, unsigned size)
                 }
             }
         }
+
         failed[length] = '\0';
+
         return false;
     }
+
     return pages->painter.create(pages->functions, failed, size);
 }
 

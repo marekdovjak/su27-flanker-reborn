@@ -109,6 +109,7 @@ struct TouchBox
     {
         return halfWide > 0.0;
     }
+
     bool contains(double px, double py, double margin) const;
 };
 
@@ -119,35 +120,43 @@ class TouchLayout
 {
 public:
     void set(const TouchArea& area);
+
     const TouchArea& area() const
     {
         return area_;
     }
+
     bool phone() const
     {
         return phone_;
     }
+
     // The first of the aircraft's systems a phone's menu holds, with all after it up to the EOS.
     TouchControl firstInMenu() const
     {
         return area_.pocket ? TouchControl::Flaps : TouchControl::WheelBrakes;
     }
+
     // The pixels of a layout unit.
     double unit() const
     {
         return unit_;
     }
+
     // A control's place; not made() when this layout has none.
     const TouchBox& box(TouchControl control) const
     {
         return boxes_[static_cast<size_t>(control)];
     }
+
     // A master mode's place (the first is 0) in the choice of them over the HUD.
     static constexpr size_t kModes = 6;
+
     const TouchBox& modeOverHud(size_t mode) const
     {
         return modes_[mode];
     }
+
     // Where a finger takes the stick (its ring and a little beside it, for a thumb put there blind); the HUD's glass
     // with the pilot looking ahead.
     static constexpr double kStickReach = 12.0;
@@ -156,11 +165,14 @@ public:
     // the knob's middle stays in the ring and the knob goes half over it. Less on the small phone, whose ring lies at
     // the screen's edge.
     static constexpr double kPocketStickWay = 0.68; // of the ring's radius
+
     double stickWay() const
     {
         const double radius = box(TouchControl::Stick).halfWide;
+
         return area_.pocket ? radius * kPocketStickWay : radius;
     }
+
     bool onHud(double x, double y) const;
 
 private:
@@ -249,18 +261,22 @@ public:
     static constexpr double kEjectUs = 2000000.0;
 
     void setArea(const TouchArea& area);
+
     const TouchLayout& layout() const
     {
         return layout_;
     }
+
     // A control's place now: the layout's, a master mode's over the HUD while their choice is open.
     const TouchBox& box(TouchControl control) const;
     void setFlight(const TouchFlight& flight);
+
     // The virtual joystick the fingers move (a gamepad and the keyboard's flying keys beside them).
     VirtualStick& stick()
     {
         return stick_;
     }
+
     const VirtualStick& stick() const
     {
         return stick_;
@@ -286,6 +302,7 @@ public:
     void hide();
     // The system's "back": an open list closes, else the menu opens.
     void back();
+
     bool hidden() const
     {
         return hidden_;
@@ -307,6 +324,7 @@ private:
         Modes,
         Views,
     };
+
     struct Finger
     {
         bool used = false;
@@ -368,6 +386,7 @@ public:
 
         bool operator==(const Given&) const = default;
     };
+
     static constexpr size_t kPending = 64;
     // The steps the lock is held at least: one of them is one the radar's search takes it at.
     static constexpr uint32_t kLockSteps = 17;
@@ -385,6 +404,7 @@ private:
         uint32_t step = 0;
         bool used = false;
     };
+
     void push(uint16_t place, bool pressed);
 
     std::array<Given, kPending> pending_{};

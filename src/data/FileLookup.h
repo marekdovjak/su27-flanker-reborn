@@ -30,6 +30,7 @@ public:
     {
         slots_[slot] = library;
     }
+
     const Library* slot(size_t slot) const
     {
         return slots_[slot];

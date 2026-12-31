@@ -18,6 +18,7 @@ const char* drawing(char c)
     {
         c = static_cast<char>(c - 'a' + 'A');
     }
+
     switch (c)
     {
     case 'A':
@@ -156,10 +157,12 @@ float leftOf(char c)
 float touchTextWidth(std::string_view text)
 {
     float wide = 0.0f;
+
     for (const char c : text)
     {
         wide += advance(c);
     }
+
     return text.empty() ? 0.0f : (wide - (kAdvance - kAcross)) / kDown;
 }
 
@@ -167,33 +170,41 @@ size_t touchText(std::string_view text, std::span<TouchStroke> strokes)
 {
     size_t count = 0;
     float at = -touchTextWidth(text) * kDown / 2.0f;
+
     for (const char c : text)
     {
         const float left = at + leftOf(c);
         bool penDown = false;
         float fromX = 0.0f;
         float fromY = 0.0f;
+
         for (const char* p = drawing(c); *p != '\0';)
         {
             if (*p == ' ')
             {
                 penDown = false;
                 ++p;
+
                 continue;
             }
+
             const float x = (left + static_cast<float>(p[0] - '0')) / kDown;
             const float y = (static_cast<float>(p[1] - '0') - kDown / 2.0f) / kDown;
+
             if (penDown && count < strokes.size())
             {
                 strokes[count++] = {fromX, fromY, x, y};
             }
+
             fromX = x;
             fromY = y;
             penDown = true;
             p += 2;
         }
+
         at += advance(c);
     }
+
     return count;
 }
 

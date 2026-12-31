@@ -14,6 +14,7 @@ constexpr CGFloat kKeyHeight = 30.0; // the bar's
 void push(SDL_Scancode scancode, bool pressed)
 {
     SDL_Event event{};
+
     event.type = pressed ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
     event.key.windowID = SDL_GetWindowID(SDL_GetKeyboardFocus());
     event.key.scancode = scancode;
@@ -27,6 +28,7 @@ void push(SDL_Scancode scancode, bool pressed)
 NSImage* keyFace(int number, NSString* name)
 {
     NSString* key = [NSString stringWithFormat:@"F%d", number];
+
     return [NSImage
          imageWithSize:NSMakeSize(kKeyWidth - 2.0, kKeyHeight)
                flipped:NO
@@ -53,6 +55,7 @@ NSImage* keyFace(int number, NSString* name)
 
 @interface RebornFunctionKeys : NSObject <NSTouchBarDelegate>
 @property(nonatomic, copy) NSArray<NSString*>* names;
+
 @end
 
 @implementation RebornFunctionKeys
@@ -60,28 +63,37 @@ NSImage* keyFace(int number, NSString* name)
 - (NSTouchBarItem*)touchBar:(NSTouchBar*)touchBar makeItemForIdentifier:(NSTouchBarItemIdentifier)identifier
 {
     (void)touchBar;
+
     NSMutableArray<NSView*>* keys = [NSMutableArray array];
+
     for (NSUInteger i = 0; i < self.names.count; ++i)
     {
         const int number = static_cast<int>(i) + 1;
         NSButton* key = [NSButton buttonWithImage:keyFace(number, self.names[i])
                                            target:self
                                            action:@selector(touched:)];
+
         key.tag = static_cast<NSInteger>(i);
         key.accessibilityLabel = [NSString stringWithFormat:@"F%d %@", number, self.names[i]];
         [key.widthAnchor constraintEqualToConstant:kKeyWidth].active = YES;
         [keys addObject:key];
     }
+
     NSStackView* row = [NSStackView stackViewWithViews:keys];
+
     row.spacing = kKeySpace;
+
     NSCustomTouchBarItem* item = [[NSCustomTouchBarItem alloc] initWithIdentifier:identifier];
+
     item.view = row;
+
     return item;
 }
 
 - (void)touched:(NSButton*)key
 {
     const SDL_Scancode scancode = static_cast<SDL_Scancode>(SDL_SCANCODE_F1 + key.tag);
+
     push(scancode, true);
     push(scancode, false);
 }
@@ -95,24 +107,33 @@ void showFunctionKeys(SDL_Window* window, const std::array<const char*, 12>& nam
 {
     NSWindow* shown = (__bridge NSWindow*)SDL_GetPointerProperty(SDL_GetWindowProperties(window),
                                                                  SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, nullptr);
+
     if (shown == nil)
     {
         return;
     }
+
     if (names[0] == nullptr)
     {
         shown.touchBar = nil;
         return;
     }
+
     static RebornFunctionKeys* keys = nil; // the bar keeps its delegate weakly
+
     keys = [[RebornFunctionKeys alloc] init];
+
     NSMutableArray<NSString*>* words = [NSMutableArray array];
+
     for (const char* name : names)
     {
         [words addObject:@(name != nullptr ? name : "")];
     }
+
     keys.names = words;
+
     NSTouchBar* bar = [[NSTouchBar alloc] init];
+
     bar.delegate = keys;
     bar.defaultItemIdentifiers = @[ kKeysItem ];
     shown.touchBar = bar;

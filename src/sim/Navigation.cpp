@@ -72,10 +72,12 @@ int32_t divide(int32_t a, int32_t b)
 uint16_t wrapCourse(uint16_t course)
 {
     course = static_cast<uint16_t>(course & 0x3FFF);
+
     if (static_cast<int16_t>(course) > 0x2000)
     {
         course = static_cast<uint16_t>(course - 0x4000);
     }
+
     return course;
 }
 
@@ -83,10 +85,12 @@ uint16_t wrapCourse(uint16_t course)
 int32_t bankLimit(const PlayerAircraft& player)
 {
     const int32_t pressure = player.pressureControl;
+
     if (pressure >= kBankFullPressure)
     {
         return kBankMost;
     }
+
     return add(divide(mul(sub(pressure, kBankFullPressure), kBankMost), kBankFullPressure), kBankMost);
 }
 
@@ -103,7 +107,9 @@ int32_t halfWithin(int32_t value, int32_t most)
     {
         return -most;
     }
+
     const int32_t half = sar(value, 1);
+
     return half >= most ? most : half;
 }
 
@@ -118,6 +124,7 @@ int32_t productShift12(int32_t a, int32_t b, bool whole)
 int32_t reach(int16_t speed)
 {
     const int16_t part = static_cast<int16_t>(divide(speed, 0x23));
+
     return sar(shl(mul(int32_t{part}, int32_t{speed}), 5), 1);
 }
 } // namespace
@@ -126,9 +133,11 @@ void Navigation::start(const PlayerAircraft& player, const World& world)
 {
     landingPhase = kToThreshold;
     mode = kNone;
+
     // The route's last point (a route of no points: its first, where the original reads before the route).
     const int32_t home =
         world.airfields.nearest(player.route[player.waypointCount <= 0 ? 0 : player.waypointCount - 1].position);
+
     airfield = home < 0 ? kNoAirfield : static_cast<int16_t>(home);
     approachSlot = home < 0 ? 0 : home;
     approach = world.airfields.approach(static_cast<size_t>(approachSlot), world.game.trigTables());
@@ -141,16 +150,20 @@ void Navigation::setLegCourse(const PlayerAircraft& player, const TrigTables& tr
         const Vector3i& to = player.route[player.waypoint].position;
         const Vector3i& from = player.route[player.waypoint - 1].position;
         Vector3s leg;
+
         scaleTo14(fixed::sub(to, from), leg);
         legCourse = static_cast<uint16_t>(arctangent(trig, leg.z, leg.x) & 0x3FFF);
+
         return;
     }
+
     legCourse = static_cast<uint16_t>(approach.heading);
 }
 
 void Navigation::nextMode(PlayerAircraft& player, const World& world)
 {
     Autopilot& autopilot = player.autopilot;
+
     autopilot.modes = kAllHolds;
     autopilot.trimRoll = 0;
     autopilot.targetBank = 0;
@@ -159,71 +172,89 @@ void Navigation::nextMode(PlayerAircraft& player, const World& world)
     wantedAltitude = player.pose.position.y;
     altitudeError = 0;
     landingPhase = kToThreshold;
+
     switch (mode)
     {
     case kNone:
         mode = kRoute;
+
         if (player.waypoint >= player.waypointCount)
         {
             player.waypoint = 0;
         }
+
         // The first waypoint from the current one not of a take-off or a landing.
         while (player.waypoint < player.waypointCount)
         {
             const int16_t kind = player.route[player.waypoint].kind;
+
             if (kind != kWaypointTakeOff && kind != kWaypointLanding)
             {
                 break;
             }
+
             ++player.waypoint;
         }
+
         if (player.waypoint < player.waypointCount)
         {
             break;
         }
+
         // None to fly to: the return.
         [[fallthrough]];
+
     case kRoute:
         mode = kReturn;
         autopilot.trimRudder = 0;
         break;
+
     case kReturn:
         autopilot.modes = kAltitudeOnly;
         mode = kLanding;
         landingPhase = kToThreshold;
         autopilot.trimRudder = 0;
         break;
+
     case kLanding:
         autopilot.modes = kAltitudeOnly;
         mode = kNone;
         break;
+
     default:
         break;
     }
+
     setLegCourse(player, world.game.trigTables());
 }
 
 void Navigation::step(PlayerAircraft& player, World& world)
 {
     player.hudSymbols = 0;
+
     switch (mode)
     {
     case kNone:
         directorPitch = 0;
         directorBank = 0;
         break;
+
     case kRoute:
         route(player, world);
         break;
+
     case kReturn:
         returnHome(player, world);
         break;
+
     case kLanding:
         landing(player, world);
         break;
+
     default:
         break;
     }
+
     if (player.regime == PlayerAircraft::kRegimeGround)
     {
         player.autopilot.targetPitch = 0;
@@ -235,15 +266,20 @@ void Navigation::step(PlayerAircraft& player, World& world)
 void Navigation::stepDirectorPitch(const PlayerAircraft& player)
 {
     const int32_t towards = sub(sub(int32_t{player.autopilot.targetPitch}, int32_t{directorPitch}), player.pitch);
+
     directorPitch = static_cast<int16_t>(add(sar(towards, 1), int32_t{directorPitch}));
 }
 
 void Navigation::route(PlayerAircraft& player, World& world)
 {
     const TrigTables trig = world.game.trigTables();
+
     player.hudSymbols |= kHudSymbolWaypoint | kHudSymbolRouteData;
+
     const uint16_t keys = world.input.keys;
+
     world.input.keys = static_cast<uint16_t>(keys & ~kButtonContact);
+
     if ((keys & kButtonContact) != 0)
     {
         // The next waypoint not of a take-off or a landing. The original searches for ever when every waypoint is
@@ -251,33 +287,44 @@ void Navigation::route(PlayerAircraft& player, World& world)
         for (int16_t tries = 0; tries < player.waypointCount; ++tries)
         {
             ++player.waypoint;
+
             if (player.waypoint >= player.waypointCount)
             {
                 player.waypoint = 0;
             }
+
             const int16_t kind = player.route[player.waypoint].kind;
+
             if (kind != kWaypointTakeOff && kind != kWaypointLanding)
             {
                 break;
             }
         }
+
         setLegCourse(player, trig);
     }
+
     toPoint(player, trig, player.route[player.waypoint].position);
+
     const int16_t speed = player.route[player.waypoint].speed;
+
     wantedSpeed = speed;
+
     if (reach(speed) > distance)
     {
         ++player.waypoint;
+
         if (player.waypoint == player.waypointCount)
         {
             // After the last the first, whatever its kind (the key above looks for one to fly to; corrected this too).
             player.waypoint = 0;
+
             if (world.corrections.has(data::Correction::RouteRound))
             {
                 for (int16_t i = 0; i < player.waypointCount; ++i)
                 {
                     const int16_t kind = player.route[i].kind;
+
                     if (kind != kWaypointTakeOff && kind != kWaypointLanding)
                     {
                         player.waypoint = i;
@@ -291,9 +338,12 @@ void Navigation::route(PlayerAircraft& player, World& world)
             nextMode(player, world);
             return;
         }
+
         setLegCourse(player, trig);
     }
+
     const int32_t height = player.route[player.waypoint].position.y;
+
     wantedAltitude = height;
     wantedAltitudeM = static_cast<int16_t>(sar(height, 5));
     holdCourse(player);
@@ -306,24 +356,34 @@ void Navigation::route(PlayerAircraft& player, World& world)
 void Navigation::returnHome(PlayerAircraft& player, World& world)
 {
     const TrigTables trig = world.game.trigTables();
+
     player.hudSymbols |= kHudSymbolWaypoint | kHudSymbolRouteData;
+
     const uint16_t keys = world.input.keys;
+
     world.input.keys = static_cast<uint16_t>(keys & ~kButtonContact);
+
     if ((keys & kButtonContact) != 0)
     {
         // The next airfield's slot, and the approach of the airfield nearest to it (the old one let go: nothing).
         airfield = static_cast<int16_t>(airfield + 1);
+
         if (airfield >= static_cast<int16_t>(kSlots))
         {
             airfield = 0;
         }
+
         const int32_t nearest = world.airfields.nearest(world.airfields.slot(static_cast<size_t>(airfield)).position);
+
         approachSlot = nearest < 0 ? 0 : nearest;
         approach = world.airfields.approach(static_cast<size_t>(approachSlot), trig);
         setLegCourse(player, trig);
     }
+
     toPoint(player, trig, approach.entry);
+
     int32_t above = 0;
+
     if (distance < kReturnNear)
     {
         wantedSpeed = kReturnNearSpeed;
@@ -339,13 +399,16 @@ void Navigation::returnHome(PlayerAircraft& player, World& world)
         wantedSpeed = kReturnFarSpeed;
         above = kReturnFarHeight;
     }
+
     const int32_t height = add(approach.entry.y, above);
+
     wantedAltitude = height;
     wantedAltitudeM = static_cast<int16_t>(sar(height, 5));
     holdAltitude(player, trig, world.corrections.has(data::Correction::Rounding));
     holdCourse(player);
     stepDirectorPitch(player);
     directorBank = static_cast<int16_t>(neg(int32_t{courseError}));
+
     if (reach(wantedSpeed) > distance)
     {
         nextMode(player, world);
@@ -358,8 +421,10 @@ void Navigation::landing(PlayerAircraft& player, World& world)
     Autopilot& autopilot = player.autopilot;
     const Vector3i& position = player.pose.position;
     Vector3s direction;
+
     directionTo(direction, position, approach.threshold); // from the threshold to the aircraft
     distance = approxLength2(sub(position.x, approach.threshold.x), sub(position.z, approach.threshold.z));
+
     const int32_t onGlide = dot14(direction, approach.glide);
 
     switch (landingPhase)
@@ -368,15 +433,18 @@ void Navigation::landing(PlayerAircraft& player, World& world)
     {
         player.hudSymbols |= kHudSymbolWaypoint;
         wantedCourse = static_cast<uint16_t>(arctangent(trig, direction.z, neg(int32_t{direction.x})) & 0x3FFF);
+
         if (kCaptureDistance > distance)
         {
             levelDirection(direction, approach.threshold, position);
             wantedCourse = static_cast<uint16_t>(arctangent(trig, neg(int32_t{direction.z}), direction.x) & 0x3FFF);
+
             // The lining up is the direction's before it was made level (the original's).
             if (kCaptureCosine < onGlide && kCaptureDistance > distance && player.altitude > kLeastLandingAltitude)
             {
                 landingPhase = kGlidePath;
                 autopilot.modes |= kBankAndPitch;
+
                 if (player.emptyMassRatio < kLight)
                 {
                     speedTable = 2;
@@ -387,40 +455,60 @@ void Navigation::landing(PlayerAircraft& player, World& world)
                 }
             }
         }
+
         courseError = static_cast<int16_t>(wrapCourse(static_cast<uint16_t>(wantedCourse - player.heading)));
         directorPitch = 0;
         directorBank = static_cast<int16_t>(neg(int32_t{courseError}));
         wantedSpeed = static_cast<int16_t>(player.speed);
         autopilot.targetPitch = static_cast<int16_t>(player.pitch);
         autopilot.targetBank = static_cast<int16_t>(player.bank);
+
         return;
     }
+
     case kGlidePath:
     {
         const std::array<int16_t, data::kApproachBands>& speeds = world.game.weapons.approachSpeeds[speedTable];
+
         player.hudSymbols |= kHudSymbolRouteData;
+
         // Across the localizer: the angle off the runway's axis to the point past its far end.
         levelDirection(direction, approach.beyond, position);
+
         const Vector3s cross = cross14(approach.along, direction);
         const int32_t ahead = dot14(direction, approach.along);
+
         wantedCourse = static_cast<uint16_t>(arctangent(trig, neg(int32_t{direction.z}), direction.x) & 0x3FFF);
+
         const int16_t across =
             static_cast<int16_t>(neg(int32_t{static_cast<int16_t>(arctangent(trig, cross.y, ahead))}));
+
         localizer = across;
         courseError = across;
+
         // Above or below the glide path: the angle up from the threshold.
         directionTo(direction, position, approach.threshold);
+
         const Vector3s back{neg(approach.along.x), neg(approach.along.y), neg(approach.along.z)};
         const int32_t down = dot14(back, direction);
+
         glidePath = static_cast<int16_t>(
             sub(int32_t{static_cast<int16_t>(arctangent(trig, direction.y, down))}, int32_t{kGlideAngle}));
+
         const int32_t length = levelDirection(direction, position, approach.touchdown);
+
         lateral = mulShift14Wide(length, dot14(approach.across, direction));
+
         const int32_t height = add(approach.touchdown.y, mulShift14Wide(distance, int32_t{approach.glide.y}));
+
         wantedAltitude = height;
+
         const int16_t heightM = static_cast<int16_t>(sar(height, 5));
+
         wantedAltitudeM = heightM;
+
         const int32_t above = sub(int32_t{heightM}, sar(approach.touchdown.y, 5));
+
         if (above > kBandHigh)
         {
             wantedSpeed = speeds[0];
@@ -437,6 +525,7 @@ void Navigation::landing(PlayerAircraft& player, World& world)
         {
             wantedSpeed = speeds[3];
         }
+
         if (kCaptureCosine > down || kCaptureDistance < distance)
         {
             // Off the cone or too far back: to the threshold again (the steps below still run).
@@ -444,10 +533,12 @@ void Navigation::landing(PlayerAircraft& player, World& world)
             autopilot.trimRoll = 0;
             autopilot.modes = static_cast<uint16_t>(autopilot.modes & ~kBankAndPitch);
         }
+
         alignRunway(player, world.corrections.has(data::Correction::Rounding));
         holdAltitude(player, trig, world.corrections.has(data::Correction::Rounding));
         stepDirectorPitch(player);
         directorBank = courseError;
+
         if (dot14(direction, approach.along) > 0)
         {
             // Past the touchdown: the flare (the side offset turned, which nothing reads any more).
@@ -459,26 +550,33 @@ void Navigation::landing(PlayerAircraft& player, World& world)
             flareTimer = kFlareSteps;
             wantedSpeed = speeds[3];
         }
+
         return;
     }
+
     case kFlare:
     {
         flareTimer = sub(flareTimer, 1);
         player.hudSymbols |= kHudSymbolWaypoint;
+
         const uint16_t course = static_cast<uint16_t>(0x4000 - approach.heading);
+
         wantedCourse = course;
         courseError = static_cast<int16_t>(wrapCourse(static_cast<uint16_t>(course - player.heading)));
         holdAltitude(player, trig, world.corrections.has(data::Correction::Rounding));
         holdCourse(player);
         stepDirectorPitch(player);
         directorBank = static_cast<int16_t>(neg(int32_t{courseError}));
+
         if (player.regime == PlayerAircraft::kRegimeGround || flareTimer == 0)
         {
             autopilot.modes = static_cast<uint16_t>(autopilot.modes & ~kBankAndPitch);
             landingPhase = kToThreshold;
         }
+
         return;
     }
+
     default:
         return;
     }
@@ -488,11 +586,16 @@ void Navigation::toPoint(const PlayerAircraft& player, const TrigTables& trig, c
 {
     Vector3i to = fixed::sub(point, player.pose.position);
     Vector3s direction;
+
     scaleTo14(to, direction);
     normalize(direction);
+
     Vector3s path{player.fmStep.x, 0, player.fmStep.z};
+
     normalize(path);
+
     const Vector3s cross = cross14(path, direction);
+
     courseError = static_cast<int16_t>(arctangent(trig, cross.y, dot14(direction, path)));
     wantedCourse = static_cast<uint16_t>(arctangent(trig, neg(int32_t{direction.z}), direction.x) & 0x3FFF);
     to.y = 0;
@@ -506,6 +609,7 @@ void Navigation::holdAltitude(PlayerAircraft& player, const TrigTables& trig, bo
     const int32_t climb = productShift12(sar(player.speedFine, 10), int32_t{player.fmPose.axes.axis[0].y}, whole);
     const int32_t lead = add(half, divide(mul(divide(mul(climb, nearness), kHeightError), nearness), kHeightError));
     const bool near = lead >= 0 ? lead < kNearHeight : lead > -kNearHeight;
+
     if (!near && !(mode == kLanding && landingPhase == kGlidePath))
     {
         altitudeError = 0;
@@ -513,6 +617,7 @@ void Navigation::holdAltitude(PlayerAircraft& player, const TrigTables& trig, bo
     else
     {
         const int32_t sum = add(sar(half, 4), altitudeError);
+
         if (sum < -kIntegralMost)
         {
             altitudeError = -kIntegralMost;
@@ -522,31 +627,41 @@ void Navigation::holdAltitude(PlayerAircraft& player, const TrigTables& trig, bo
             altitudeError = sum >= kIntegralMost ? kIntegralMost : sum;
         }
     }
+
     int32_t cosBank = static_cast<int16_t>(cosine(trig, player.bank));
+
     if (cosBank < kLeastCosine)
     {
         cosBank = kLeastCosine;
     }
+
     const int32_t lowest = player.speed >= kLowestPitchSpeed ? divide(kLowestPitchFactor, player.speed) : kLowestPitch;
     const int32_t pitch =
         sub(sub(add(sar(sub(int32_t{0x4000}, cosBank), 4), int32_t{player.alpha}), sar(altitudeError, 3)), lead);
+
     if (lowest > pitch)
     {
         player.autopilot.targetPitch = static_cast<int16_t>(lowest);
         return;
     }
+
     player.autopilot.targetPitch = static_cast<int16_t>(pitch >= kHighestPitch ? kHighestPitch : pitch);
 }
 
 void Navigation::holdCourse(PlayerAircraft& player)
 {
     Autopilot& autopilot = player.autopilot;
+
     courseError = static_cast<int16_t>(wrapCourse(static_cast<uint16_t>(courseError)));
+
     const int16_t error = static_cast<int16_t>(sub(int32_t{courseError}, int32_t{player.beta}));
+
     courseError = error;
+
     const int32_t wanted = neg(mul(int32_t{error}, 4));
     const int32_t limit = bankLimit(player);
     int32_t bank = 0;
+
     if (wanted < neg(limit))
     {
         bank = neg(limit);
@@ -555,6 +670,7 @@ void Navigation::holdCourse(PlayerAircraft& player)
     {
         bank = limit >= wanted ? wanted : limit;
     }
+
     if ((bank < 0 ? neg(bank) : bank) > kRudderBelow)
     {
         autopilot.trimRudder = 0;
@@ -565,6 +681,7 @@ void Navigation::holdCourse(PlayerAircraft& player)
         const int32_t turn =
             add(add(divide(mul(int32_t{player.rates.y}, 9), 6), mul(int32_t{error}, 3)), player.betaDelta);
         const int32_t step = sar(mul(turn, 2), 3);
+
         if (step < -kRudderStep)
         {
             autopilot.trimRudder = static_cast<int16_t>(sub(int32_t{autopilot.trimRudder}, kRudderStep));
@@ -572,9 +689,12 @@ void Navigation::holdCourse(PlayerAircraft& player)
         else
         {
             const int16_t change = static_cast<int16_t>(step >= kRudderStep ? kRudderStep : step);
+
             autopilot.trimRudder = static_cast<int16_t>(add(int32_t{autopilot.trimRudder}, int32_t{change}));
         }
+
         int16_t trim = autopilot.trimRudder;
+
         if (trim < -kRudderMost)
         {
             trim = static_cast<int16_t>(-kRudderMost);
@@ -583,9 +703,11 @@ void Navigation::holdCourse(PlayerAircraft& player)
         {
             trim = static_cast<int16_t>(kRudderMost);
         }
+
         autopilot.targetBank = 0;
         autopilot.trimRudder = trim;
     }
+
     if ((player.lamps & kLampAuto) == 0)
     {
         autopilot.trimRudder = 0;
@@ -598,6 +720,7 @@ void Navigation::alignRunway(PlayerAircraft& player, bool whole)
     const int32_t side = dot14(player.fmPose.axes.axis[0], approach.across);
     const int16_t wind = static_cast<int16_t>(length(player.wind));
     int32_t drift = productShift12(add(shl(int32_t{wind}, 4), sar(player.speedFine, 10)), side, whole);
+
     if (drift < -kDriftMost)
     {
         drift = -kDriftMost;
@@ -606,13 +729,16 @@ void Navigation::alignRunway(PlayerAircraft& player, bool whole)
     {
         drift = kDriftMost;
     }
+
     const int32_t limit = bankLimit(player);
     const int32_t bank = sar(neg(add(offset, drift)), 2);
+
     if (neg(limit) > bank)
     {
         player.autopilot.targetBank = static_cast<int16_t>(neg(limit));
         return;
     }
+
     player.autopilot.targetBank = static_cast<int16_t>(limit >= bank ? bank : limit);
 }
 

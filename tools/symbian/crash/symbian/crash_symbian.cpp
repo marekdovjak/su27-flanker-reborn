@@ -48,6 +48,7 @@ Mode ModeAsked()
 
     User::CommandLine(line);
     line.Trim();
+
     const TInt space = line.Locate(' ');
     const TPtrC word = space < 0 ? TPtrC(line) : line.Left(space);
 
@@ -82,7 +83,9 @@ extern "C" CRASH_NOINLINE void BreakHere(TInt index)
 CRASH_NOINLINE TInt Recurse(TInt depth)
 {
     volatile TUint8 block[4096];
+
     block[depth & 4095] = static_cast<TUint8>(depth);
+
     return Recurse(depth + 1) + block[(depth * 7) & 4095];
 }
 
@@ -96,22 +99,30 @@ CRASH_NOINLINE TInt CrashInner(Mode mode)
             BreakHere(i);
             User::After(200000);
         }
+
         return KErrNone;
+
     case Mode::Panic:
         User::Panic(_L("REBORN-TEST"), 42);
         break;
+
     case Mode::Null:
         *reinterpret_cast<volatile TInt*>(g_zero) = 0x5A5A;
         break;
+
     case Mode::Divide:
         return 100 / g_zero;
+
     case Mode::Stack:
         return Recurse(0);
+
     case Mode::Leave:
         User::Leave(-5);
         break;
+
     case Mode::Exit:
         return 7;
+
     case Mode::Unknown:
         break;
     }
@@ -122,15 +133,20 @@ CRASH_NOINLINE TInt CrashInner(Mode mode)
 CRASH_NOINLINE TInt CrashMiddle(Mode mode)
 {
     const TInt result = CrashInner(mode);
+
     g_sink = g_sink + 1;
+
     return result;
 }
 
 CRASH_NOINLINE TInt CrashOuter(Mode mode)
 {
     RDebug::Printf("reborn_crash %s: mode %d", CRASH_TAG, static_cast<TInt>(mode));
+
     const TInt result = CrashMiddle(mode);
+
     g_sink = g_sink + 1;
+
     return result;
 }
 } // namespace
@@ -146,7 +162,9 @@ GLDEF_C TInt E32Main()
 {
     CTrapCleanup* cleanup = CTrapCleanup::New();
     const TInt result = CrashOuter(ModeAsked());
+
     delete cleanup;
+
     return result;
 }
 #endif

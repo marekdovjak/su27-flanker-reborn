@@ -11,10 +11,12 @@ template <typename Record>
 Record recordAt(std::span<const uint8_t> bytes, size_t at)
 {
     std::array<uint8_t, sizeof(Record)> plain;
+
     for (size_t i = 0; i < plain.size(); ++i)
     {
         plain[i] = bytes[at + i];
     }
+
     return std::bit_cast<Record>(plain);
 }
 } // namespace
@@ -32,16 +34,19 @@ std::string_view hudLayoutErrorText(HudLayoutError error)
     case HudLayoutError::Shape:
         return "the HUD's aircraft symbol runs past the file";
     }
+
     return "an unknown error";
 }
 
 HudLayoutError HudLayout::open(std::span<const uint8_t> file)
 {
     *this = HudLayout();
+
     if (file.size() < sizeof(HudLayoutRecord))
     {
         return HudLayoutError::CutShort;
     }
+
     const HudLayoutRecord head = recordAt<HudLayoutRecord>(file, 0);
 
     // Every glyph the layout names, with the byte of the word that names it.
@@ -50,12 +55,15 @@ HudLayoutError HudLayout::open(std::span<const uint8_t> file)
         uint16_t offset;
         size_t at;
     };
+
     std::array<Named, 22> glyphs{};
     size_t count = 0;
+
     for (size_t i = 0; i < head.glyphs.size(); ++i)
     {
         glyphs[count++] = {head.glyphs[i], 2 * i};
     }
+
     glyphs[count++] = {head.headingTapeLayout.frameGlyph,
                        offsetof(HudLayoutRecord, headingTapeLayout) + offsetof(HudTapeRecord, frameGlyph)};
     glyphs[count++] = {head.headingTapeLayout.ticksGlyph,
@@ -66,13 +74,16 @@ HudLayoutError HudLayout::open(std::span<const uint8_t> file)
     glyphs[count++] = {head.landingScaleLayout.glyph,
                        offsetof(HudLayoutRecord, landingScaleLayout) + offsetof(HudScaleRecord, glyph)};
     glyphs[count++] = {head.landingMarkGlyph, offsetof(HudLayoutRecord, landingMarkGlyph)};
+
     for (size_t i = 0; i < count; ++i)
     {
         if (glyphs[i].offset == 0)
         {
             continue;
         }
+
         Symbol symbol;
+
         if (glyphs[i].offset < kHudOffsetBase || glyphs[i].offset - kHudOffsetBase > file.size() ||
             symbol.open(file.subspan(glyphs[i].offset - kHudOffsetBase)) != SymbolError::None)
         {
@@ -80,15 +91,19 @@ HudLayoutError HudLayout::open(std::span<const uint8_t> file)
             return HudLayoutError::Glyph;
         }
     }
+
     if (head.aircraftSymbol != 0)
     {
         const size_t at = static_cast<size_t>(head.aircraftSymbol) - kHudOffsetBase;
+
         if (head.aircraftSymbol < kHudOffsetBase || at > file.size() || file.size() - at < sizeof(HudShapeHead))
         {
             badOffset_ = offsetof(HudLayoutRecord, aircraftSymbol);
             return HudLayoutError::Shape;
         }
+
         const HudShapeHead shape = recordAt<HudShapeHead>(file, at);
+
         if (shape.count < 0 ||
             (file.size() - at - sizeof(HudShapeHead)) / sizeof(HudPlace) < static_cast<size_t>(shape.count))
         {
@@ -96,15 +111,19 @@ HudLayoutError HudLayout::open(std::span<const uint8_t> file)
             return HudLayoutError::Shape;
         }
     }
+
     file_ = file;
     head_ = head;
+
     return HudLayoutError::None;
 }
 
 Symbol HudLayout::glyph(uint16_t offset) const
 {
     Symbol symbol;
+
     symbol.open(file_.subspan(offset - kHudOffsetBase));
+
     return symbol;
 }
 
@@ -114,6 +133,7 @@ HudShapeHead HudLayout::aircraftSymbolHead() const
     {
         return {};
     }
+
     return recordAt<HudShapeHead>(file_, head_.aircraftSymbol - kHudOffsetBase);
 }
 

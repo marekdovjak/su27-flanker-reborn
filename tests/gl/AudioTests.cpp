@@ -19,6 +19,7 @@ bool gapsBecome(const platform::AudioStream& stream, uint32_t count)
     {
         platform::sleep(10);
     }
+
     return stream.gaps() == count;
 }
 } // namespace
@@ -26,11 +27,15 @@ bool gapsBecome(const platform::AudioStream& stream, uint32_t count)
 TEST_CASE("the sound's stream counts each time the device ran out, once")
 {
     REQUIRE(platform::startAudio("dummy"));
+
     {
         platform::AudioStream stream;
+
         CHECK_FALSE(stream.put(std::array<uint8_t, 4>{})); // not open
         REQUIRE(stream.open(platform::AudioFormat::Unsigned8, 8000));
+
         static constexpr std::array<uint8_t, 1600> kFifthOfSecond{};
+
         platform::sleep(100);
         CHECK(stream.gaps() == 0); // nothing put yet: no gap
 
@@ -50,5 +55,6 @@ TEST_CASE("the sound's stream counts each time the device ran out, once")
         REQUIRE(stream.open(platform::AudioFormat::Unsigned8, 8000));
         CHECK(stream.gaps() == 0);
     }
+
     platform::stopAudio();
 }

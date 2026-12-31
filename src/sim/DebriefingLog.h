@@ -52,10 +52,12 @@ public:
     {
         return std::span<const data::DebriefingEvent>(events_).first(count_);
     }
+
     uint32_t lost() const
     {
         return lost_;
     }
+
     // The debriefing's file; false when the sink failed.
     bool write(data::TraceSink& sink) const;
 

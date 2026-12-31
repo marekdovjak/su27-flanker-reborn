@@ -66,6 +66,7 @@ public:
     // Its origin moved to 8 units ahead of its object's nose (the object's axis 0 << 3): the places from the newest to
     // the oldest (when the ring has not wrapped) shifted by the move; the fine position and the drawn pose from it.
     void moveOrigin();
+
     // Lets its object go (the original's reference set to none).
     void letGo()
     {

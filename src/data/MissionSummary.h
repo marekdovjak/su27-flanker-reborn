@@ -57,15 +57,18 @@ struct MissionSummary
     {
         return {titleBytes.data(), titleLength};
     }
+
     bool sound() const
     {
         return state == State::Sound;
     }
+
     // Who flies with the player in a network game of this mission (joinable): one of the other side is his enemy.
     bool against() const
     {
         return joinable && otherSide != side;
     }
+
     // The time of day at the start, 0..1439.
     uint32_t minuteOfDay() const;
 };

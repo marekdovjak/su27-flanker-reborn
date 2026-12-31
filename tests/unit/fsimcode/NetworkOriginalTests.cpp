@@ -72,6 +72,7 @@ constexpr uint32_t kFtolImport = 0x51C488;
 constexpr uint32_t kViewObject = 0x51AFDC; // the outside view's object, a counted reference
 
 constexpr size_t kRemoteSize = 0x1C4;
+
 namespace remoteAt
 {
 constexpr uint32_t kChanged = 0xA1;
@@ -103,6 +104,7 @@ void* __cdecl hookNew(uint32_t)
 {
     return g_block.data();
 }
+
 void __cdecl hookDelete(void*) {}
 
 struct Original
@@ -119,24 +121,30 @@ struct Original
     {
         std::memcpy(image.bytesAt(place), &value, sizeof(T));
     }
+
     uint32_t mapped(uint32_t place)
     {
         return address(image.bytesAt(place));
     }
+
     void lead(uint32_t place, const void* to)
     {
         uint8_t* code = image.bytesAt(place);
         const uint32_t distance = address(to) - (address(code) + 5);
+
         code[0] = 0xE9;
         std::memcpy(code + 1, &distance, 4);
     }
+
     uint32_t weapon(int32_t slot)
     {
         uint32_t at = 0;
+
         if (slot >= 0)
         {
             std::memcpy(&at, image.bytesAt(data::kWeaponTypesAddress + 4u * static_cast<uint32_t>(slot)), 4);
         }
+
         return at;
     }
 };
@@ -147,31 +155,38 @@ Original& original()
     {
         Original* o = new Original;
         const std::string folder = reborn::test::gameFolder();
+
         if (folder.empty())
         {
             o->error = "no game folder (REBORN_GAME_DIR)";
             return o;
         }
+
         const std::string path = folder + "/FSIM.LBB";
+
         if (!o->image.load(path))
         {
             o->error = o->image.error();
             return o;
         }
+
         const std::optional<std::vector<uint8_t>> bytes = readWhole(path);
         const std::optional<data::TrigTableData> trig = bytes ? data::readTrigTables(*bytes) : std::nullopt;
         const std::optional<data::SimTables> tables = bytes ? data::readSimTables(*bytes) : std::nullopt;
         const std::optional<data::WeaponTables> weapons = bytes ? data::readWeaponTables(*bytes) : std::nullopt;
         const HMODULE msvcrt = LoadLibraryA("msvcrt.dll");
         void* ftol = msvcrt != nullptr ? reinterpret_cast<void*>(GetProcAddress(msvcrt, "_ftol")) : nullptr;
+
         if (!trig || !tables || !weapons || ftol == nullptr)
         {
             o->error = path + ": the tables cannot be read, or no _ftol in msvcrt.dll";
             return o;
         }
+
         o->game.trig = *trig;
         o->game.tables = *tables;
         o->game.weapons = *weapons;
+
         for (size_t i = 1; i < weapons->types.size(); ++i)
         {
             if (weapons->types[i].present)
@@ -179,20 +194,25 @@ Original& original()
                 o->weapons.push_back(static_cast<int32_t>(i));
             }
         }
+
         // Each weapon type's own number (its first byte), which the program's start writes.
         for (const int32_t slot : o->weapons)
         {
             uint32_t type = 0;
+
             std::memcpy(&type, o->image.bytesAt(data::kWeaponTypesAddress + 4u * static_cast<uint32_t>(slot)), 4);
             *reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(type)) = static_cast<uint8_t>(slot);
         }
+
         o->put<uint32_t>(kFtolImport, address(ftol));
         o->lead(kOperatorNew, reinterpret_cast<const void*>(&hookNew));
         o->lead(kOperatorDelete, reinterpret_cast<const void*>(&hookDelete));
         o->world = std::make_unique<World>(o->game);
         o->world->remoteStore = o->remotes.get();
+
         return o;
     }();
+
     return *loaded;
 }
 
@@ -203,6 +223,7 @@ bool available()
         MESSAGE("skipped: " << original().error);
         return false;
     }
+
     return true;
 }
 
@@ -222,6 +243,7 @@ Vector3s randomVelocity(Random& random)
 void randomAircraft(Random& random, AiAircraft& a, World& world, const std::vector<int32_t>& weapons)
 {
     const TrigTables trig = world.game.trigTables();
+
     a.kind = static_cast<uint32_t>(random.range(1, static_cast<int32_t>(data::kObjectKinds) - 1));
     a.side = static_cast<uint8_t>(random.range(0, 4));
     a.health = random.range(-100, 700);
@@ -242,6 +264,7 @@ void randomAircraft(Random& random, AiAircraft& a, World& world, const std::vect
     a.switches.moving = static_cast<uint16_t>(random.chance(30) ? Switches::kChanged : 0);
     a.stations.emptied = static_cast<uint16_t>(random.chance(30) ? random.next() & 0xFFF : 0);
     a.pilotOutToSend = random.chance(10);
+
     for (Station& station : a.stations.station)
     {
         station.weapon = random.chance(30) ? -1 : weapons[random.next() % static_cast<uint32_t>(weapons.size())];
@@ -257,6 +280,7 @@ struct OriginalSender
     void from(const AiAircraft& a)
     {
         Original& o = original();
+
         bytes.fill(0);
         poke(bytes.data(), at::kVtable, o.mapped(kAiAircraftVtable));
         poke(bytes.data(), remoteAt::kKind, a.kind);
@@ -277,6 +301,7 @@ struct OriginalSender
         poke(bytes.data(), at::kStations, a.stations.emptied);
         poke(bytes.data(), remoteAt::kPilot, static_cast<uint8_t>(a.pilotOutToSend ? 0x80 : 0));
         poke(bytes.data(), remoteAt::kChanged, a.changed);
+
         for (uint32_t i = 0; i < 12; ++i)
         {
             poke(bytes.data(), at::kStation + 6 * i, a.stations.station[i].count);
@@ -289,21 +314,26 @@ struct OriginalSender
 std::vector<Field> fieldsOf(const RemoteAircraft& a)
 {
     std::vector<Field> f;
+
     f.reserve(96);
+
     static constexpr std::array<const char*, 3> kAxes{"pose.axis0", "pose.axis1", "pose.axis2"};
     static constexpr std::array<const char*, 3> kFineAxes{"fine.axis0", "fine.axis1", "fine.axis2"};
     static constexpr std::array<const char*, 2> kStateAxes{"state.axis0", "state.axis1"};
     static constexpr std::array<const char*, 2> kStateFine{"state.fine0", "state.fine1"};
+
     for (uint32_t i = 0; i < 3; ++i)
     {
         addVector(f, kAxes[i], at::kPose + 6 * i, a.pose.axes.axis[i]);
         addVector(f, kFineAxes[i], at::kPoseFine + 12 * i, a.poseFine.axes.axis[i]);
     }
+
     for (uint32_t i = 0; i < 2; ++i)
     {
         addVector(f, kStateAxes[i], remoteAt::kStateAxes + 6 * i, a.state.axis[i]);
         addVector(f, kStateFine[i], remoteAt::kStateAxesFine + 12 * i, a.state.axisFine[i]);
     }
+
     addVector(f, "pose.position", at::kPose + 0x12, a.pose.position);
     addVector(f, "fine.position", at::kPoseFine + 0x24, a.poseFine.position);
     addVector(f, "state.position", remoteAt::kStatePosition, a.state.position);
@@ -326,12 +356,14 @@ std::vector<Field> fieldsOf(const RemoteAircraft& a)
     f.push_back({"lagSteps", "", remoteAt::kLag, 4, a.lagSteps});
     f.push_back({"stepsSince", "", remoteAt::kStepsSince, 4, a.stepsSince});
     f.push_back({"airIn", "", remoteAt::kAirIn, 4, a.airIn});
+
     for (uint32_t i = 0; i < 12; ++i)
     {
         f.push_back({"station.count", "", at::kStation + 6 * i, 2, a.stations.station[i].count});
         f.push_back({"station.weapon", "", at::kStation + 6 * i + 2, 4,
                      static_cast<int32_t>(original().weapon(a.stations.station[i].weapon))});
     }
+
     return f;
 }
 } // namespace
@@ -342,6 +374,7 @@ TEST_CASE("original: an aircraft's states written and read, another computer's a
     {
         return;
     }
+
     const FpuAsTheGame fpu;
     Original& o = original();
     World& world = *o.world;
@@ -350,12 +383,16 @@ TEST_CASE("original: an aircraft's states written and read, another computer's a
     Comparison readBack("another computer's aircraft: a state read");
     Comparison flown("another computer's aircraft: its steps");
     ObjectStates states;
+
     states.begin();
     o.put<int32_t>(kPoseClock, 0);
     o.put<int32_t>(kPoseCount, 0);
+
     const auto sender = std::make_unique<AiAircraft>();
+
     alignas(8) static std::array<uint8_t, kRemoteSize + 16> theirs{};
     alignas(8) static std::array<uint8_t, 512> theirBytes{};
+
     std::array<uint8_t, 512> ourBytes{};
     RemoteAircraft* ours = nullptr;
     uint32_t clock = 1000;
@@ -363,9 +400,11 @@ TEST_CASE("original: an aircraft's states written and read, another computer's a
     for (size_t n = 0; n < kStates; ++n)
     {
         const bool whole = ours == nullptr || random.chance(8);
+
         clock += 2;
         world.clock = clock;
         o.put<uint32_t>(kClock, clock);
+
         if (whole)
         {
             randomAircraft(random, *sender, world, o.weapons);
@@ -375,9 +414,11 @@ TEST_CASE("original: an aircraft's states written and read, another computer's a
         {
             // Flown on a little, some things changed.
             const Vector3s v = sender->velocity;
+
             sender->pose.position = {sender->pose.position.x + 2 * v.x + random.range(-40, 40),
                                      sender->pose.position.y + 2 * v.y + random.range(-40, 40),
                                      sender->pose.position.z + 2 * v.z + random.range(-40, 40)};
+
             if (random.chance(20))
             {
                 sender->velocity = randomVelocity(random);
@@ -386,46 +427,61 @@ TEST_CASE("original: an aircraft's states written and read, another computer's a
                                    static_cast<int16_t>(random.range(-0xFFF, 0xFFF)),
                                    static_cast<int16_t>(random.range(-0x1FFF, 0x1FFF)));
             }
+
             sender->alpha = static_cast<int16_t>(random.range(-0x800, 0x1000));
+
             if (random.chance(10))
             {
                 sender->switches.on = static_cast<uint16_t>(random.range(0, 0x7F));
                 sender->switches.moving = static_cast<uint16_t>(sender->switches.moving | Switches::kChanged);
             }
+
             if (random.chance(10))
             {
                 sender->stations.emptied = static_cast<uint16_t>(random.next() & 0xFFF);
             }
+
             if (random.chance(5))
             {
                 sender->ecm = static_cast<uint8_t>(random.next());
                 sender->reportedTo = static_cast<uint8_t>(random.next());
             }
+
             sender->pilotOutToSend = random.chance(2);
         }
 
         // Written by both.
         OriginalSender their;
+
         their.from(*sender);
+
         Buffer buffer{address(theirBytes.data()), address(theirBytes.data()), static_cast<uint32_t>(theirBytes.size())};
         const std::array<uint32_t, 1> argument{address(&buffer)};
         const OriginalResult wrote = o.image.callThis(kWriteState, address(their.bytes.data()), argument.data(), 1);
+
         REQUIRE(wrote.exception == 0);
+
         const size_t size = buffer.cursor - buffer.start;
         ByteWriter out(ourBytes);
+
         REQUIRE(states.write(world, *sender, out));
         written.call();
         written.same(static_cast<int64_t>(out.size()), static_cast<int64_t>(size), "size", n);
+
         for (size_t i = 0; i < size && i < out.size(); ++i)
         {
             written.same(ourBytes[i], theirBytes[i], text("byte %u", static_cast<unsigned>(i)).c_str(), n);
         }
+
         written.same(sender->changed, their.bytes[remoteAt::kChanged], "changed", n);
 
         // Read by both from the original's bytes.
         const int32_t lag = random.chance(10) ? random.range(-6, 0) : random.range(0, 6);
+
         o.put<int32_t>(kLagSteps, lag);
+
         ByteReader in(std::span<const uint8_t>(theirBytes).first(size));
+
         if (whole)
         {
             o.remotes->reset();
@@ -433,7 +489,9 @@ TEST_CASE("original: an aircraft's states written and read, another computer's a
             REQUIRE(ours != nullptr);
             theirs.fill(0);
             poke(theirs.data(), at::kVtable, o.mapped(kRemoteAircraftVtable));
+
             const Vector3i up{0, 0x20000, 0};
+
             poke(theirs.data(), remoteAt::kStateAxesFine, up);
             poke(theirs.data(), remoteAt::kStateAxesFine + 12, up);
         }
@@ -441,11 +499,15 @@ TEST_CASE("original: an aircraft's states written and read, another computer's a
         {
             REQUIRE(ObjectStates::read(world, *ours, in, lag) == ObjectStates::Read::Done);
         }
+
         CHECK(in.left() == 0);
         buffer.cursor = buffer.start;
+
         const OriginalResult read = o.image.callThis(kReadState, address(theirs.data()), argument.data(), 1);
+
         REQUIRE(read.exception == 0);
         readBack.call();
+
         for (const Field& field : fieldsOf(*ours))
         {
             compareField(field, theirs.data(), std::string(), readBack, n);
@@ -454,17 +516,22 @@ TEST_CASE("original: an aircraft's states written and read, another computer's a
         // Flown on by both.
         const int32_t steps = random.chance(3) ? 200 : random.range(1, 4);
         const bool older = random.chance(30);
+
         for (int32_t s = 0; s < steps; ++s)
         {
             const int32_t end = ours->step(world) == StepResult::Finished ? 1 : 0;
             const OriginalResult stepped = o.image.callThis(kStep, address(theirs.data()));
+
             flown.call();
+
             if (stepped.exception != 0)
             {
                 flown.skip();
                 continue;
             }
+
             flown.same(end, static_cast<int32_t>(stepped.eax), "the result", n);
+
             if (older)
             {
                 ours->oldStep(world);
@@ -479,16 +546,19 @@ TEST_CASE("original: an aircraft's states written and read, another computer's a
                 }
             }
         }
+
         for (const Field& field : fieldsOf(*ours))
         {
             compareField(field, theirs.data(), std::string(), flown, n);
         }
+
         // What differs would differ from here on: both start anew.
         if ((ours->flags & kObjectNotRemovable) == 0)
         {
             ours = nullptr;
         }
     }
+
     written.check();
     readBack.check();
     flown.check();
@@ -586,12 +656,14 @@ struct Named
 Named& named()
 {
     static Named* n = new Named;
+
     return *n;
 }
 
 uint32_t theirsOf(const SimObject* object)
 {
     const Named& n = named();
+
     for (size_t i = 0; i < n.ours.size(); ++i)
     {
         if (object == &n.ours[i])
@@ -599,16 +671,19 @@ uint32_t theirsOf(const SimObject* object)
             return address(n.theirs[i].data());
         }
     }
+
     if (object == &n.point)
     {
         return address(n.theirPoint.data());
     }
+
     return object != nullptr && object->groundObject() != nullptr ? address(n.theirMapObject.data()) : 0;
 }
 
 void* __cdecl hookFindObject(int32_t id)
 {
     Named& n = named();
+
     for (size_t i = 0; i < Named::kKnown; ++i)
     {
         if (n.ours[i].id == static_cast<uint16_t>(id))
@@ -616,12 +691,14 @@ void* __cdecl hookFindObject(int32_t id)
             return n.theirs[i].data();
         }
     }
+
     return nullptr;
 }
 
 void __cdecl hookFindNearest(uint32_t* out, int32_t z, int32_t x, int32_t radius, uint32_t flags, uint32_t notFlags)
 {
     Named& n = named();
+
     ++n.queries;
     CHECK(radius == 0xA0);
     CHECK((flags & 0xFFFF) == 0);
@@ -634,6 +711,7 @@ void* __cdecl hookNewDrawn(uint32_t)
     ++named().trails;
     return nullptr;
 }
+
 void __cdecl hookAddObject(void*) {}
 
 // The image and the world with what these classes need besides.
@@ -647,6 +725,7 @@ struct Bodies
     std::vector<uint8_t> shells; // the weapon types by what they make
     std::vector<uint8_t> dropBodies;
     std::vector<uint8_t> guidedBodies;
+
     // A weapon type the tables do not have: its number is all of it that is read.
     alignas(8) std::array<std::array<uint8_t, 8>, 256> noTypes{};
 };
@@ -658,12 +737,14 @@ Bodies& bodies()
         Bodies* b = new Bodies;
         Original& o = original();
         World& w = *o.world;
+
         w.version = data::MissionVersion::FM12;
         w.weaponStore = b->weapons.get();
         w.trailStore = b->trails.get();
         w.effectStore = b->effects.get();
         w.hitStore = b->hits.get();
         w.groundStore = b->ground.get();
+
         for (const int32_t slot : o.weapons)
         {
             switch (o.game.weapons.types[static_cast<size_t>(slot)].category())
@@ -682,10 +763,12 @@ Bodies& bodies()
                 break;
             }
         }
+
         for (size_t i = 0; i < b->noTypes.size(); ++i)
         {
             b->noTypes[i][0] = static_cast<uint8_t>(i);
         }
+
         o.lead(kNewDrawn, reinterpret_cast<const void*>(&hookNewDrawn));
         o.lead(kAddObject, reinterpret_cast<const void*>(&hookAddObject));
         o.lead(kFindObject, reinterpret_cast<const void*>(&hookFindObject));
@@ -693,6 +776,7 @@ Bodies& bodies()
         o.put<uint32_t>(kViewObject, 1); // no body's owner
 
         Named& n = named();
+
         for (size_t i = 0; i < n.ours.size(); ++i)
         {
             if (i < Named::kKnown)
@@ -703,26 +787,36 @@ Bodies& bodies()
             {
                 n.ours[i].id = 0x7ABC;
             }
+
             poke(n.theirs[i].data(), at::kRefCount, 1000000);
             poke(n.theirs[i].data(), at::kId, n.ours[i].id);
         }
+
         poke(n.theirPoint.data(), at::kRefCount, 1000000);
         poke(n.theirMapObject.data(), at::kRefCount, 1000000);
+
         // One object of the map, where the reader looks for the point.
         b->ground->reset(nullptr, &o.game.kinds, 0);
+
         const Vector3i at{0x00500000, 0, 0x00700000};
+
         b->ground->cells.addObject(5, at, 0, 0);
+
         const NearestGround nearest = findNearestGround(b->ground->cells, o.game.kinds, at.z, at.x, 0xA0, 0, 0);
+
         REQUIRE(nearest.entry != nullptr);
         n.mapObject = nearest.position;
+
         return b;
     }();
+
     return *loaded;
 }
 
 uint32_t weaponAddress(uint8_t slot)
 {
     const uint32_t type = slot < 0x45 ? original().weapon(slot) : 0u;
+
     return type != 0 ? type : address(bodies().noTypes[slot].data());
 }
 
@@ -732,6 +826,7 @@ int64_t signed16(uint16_t value)
 {
     return static_cast<int16_t>(value);
 }
+
 int64_t signed32(uint32_t value)
 {
     return static_cast<int32_t>(value);
@@ -740,15 +835,18 @@ int64_t signed32(uint32_t value)
 void addObject(std::vector<Field>& f, const SimObject& a)
 {
     f.reserve(96);
+
     static constexpr std::array<const char*, 3> kAxes{"pose.axis0", "pose.axis1", "pose.axis2"};
     static constexpr std::array<const char*, 3> kDrawnAxes{"drawn.axis0", "drawn.axis1", "drawn.axis2"};
     static constexpr std::array<const char*, 3> kFineAxes{"fine.axis0", "fine.axis1", "fine.axis2"};
+
     for (uint32_t i = 0; i < 3; ++i)
     {
         addVector(f, kAxes[i], at::kPose + 6 * i, a.pose.axes.axis[i]);
         addVector(f, kDrawnAxes[i], bodyAt::kDrawn + 6 * i, a.drawn.axes.axis[i]);
         addVector(f, kFineAxes[i], at::kPoseFine + 12 * i, a.poseFine.axes.axis[i]);
     }
+
     addVector(f, "pose.position", at::kPose + 0x12, a.pose.position);
     addVector(f, "drawn.position", bodyAt::kDrawn + 0x12, a.drawn.position);
     addVector(f, "fine.position", at::kPoseFine + 0x24, a.poseFine.position);
@@ -774,16 +872,19 @@ void addCollision(std::vector<Field>& f, uint32_t place, const Collision& c)
 std::vector<Field> bodyFields(const GroundObject& a)
 {
     std::vector<Field> f;
+
     addObject(f, a);
     f.push_back({"type", "", bodyAt::kUnitType, 4,
                  signed32(original().mapped(data::kGroundUnitTypesAddress) + a.type * kGroundUnitTypeSize)});
     f.push_back({"heading", "", bodyAt::kHeading, 4, a.heading});
+
     return f;
 }
 
 std::vector<Field> bodyFields(const Shell& a)
 {
     std::vector<Field> f;
+
     addObject(f, a);
     f.push_back({"created", "", bodyAt::kCreated, 4, signed32(a.created)});
     f.push_back({"lifetime", "", bodyAt::kShellLifetime, 4, a.lifetime});
@@ -791,12 +892,14 @@ std::vector<Field> bodyFields(const Shell& a)
     f.push_back({"weapon", "", bodyAt::kShellWeapon, 4, signed32(weaponAddress(a.weaponType))});
     addCollision(f, bodyAt::kShellCollision, a.collision);
     f.push_back({"shooter", "", bodyAt::kShellShooter, 2, signed16(a.shooterId)});
+
     return f;
 }
 
 std::vector<Field> bodyFields(const DropBody& a)
 {
     std::vector<Field> f;
+
     addObject(f, a);
     f.push_back({"created", "", bodyAt::kCreated, 4, signed32(a.created)});
     f.push_back({"state", "", bodyAt::kDropState, 2, a.state});
@@ -813,12 +916,14 @@ std::vector<Field> bodyFields(const DropBody& a)
     f.push_back({"releaseZ", "", bodyAt::kDropReleaseZ, 4, a.releaseZ});
     addCollision(f, bodyAt::kDropCollision, a.collision);
     f.push_back({"shooter", "", bodyAt::kDropShooter, 2, signed16(a.shooterId)});
+
     return f;
 }
 
 std::vector<Field> bodyFields(const GuidedBody& a)
 {
     std::vector<Field> f;
+
     addObject(f, a);
     f.push_back({"created", "", bodyAt::kCreated, 4, signed32(a.created)});
     f.push_back({"age", "", bodyAt::kGuidedAge, 4, a.age});
@@ -833,12 +938,14 @@ std::vector<Field> bodyFields(const GuidedBody& a)
     f.push_back({"motor", "", bodyAt::kGuidedMotor, 4,
                  signed32(original().mapped(data::kMotorTablesAddress) + static_cast<uint32_t>(a.motor))});
     f.push_back({"shooter", "", bodyAt::kGuidedShooter, 2, signed16(a.shooterId)});
+
     return f;
 }
 
 std::vector<Field> bodyFields(const Effect& a)
 {
     std::vector<Field> f;
+
     addObject(f, a);
     f.push_back({"created", "", bodyAt::kCreated, 4, signed32(a.created)});
     f.push_back({"age", "", bodyAt::kEffectAge, 4, a.age});
@@ -846,18 +953,21 @@ std::vector<Field> bodyFields(const Effect& a)
     f.push_back({"scale", "", bodyAt::kEffectScale, 4, a.scale});
     f.push_back({"drag", "", bodyAt::kEffectDrag, 4, a.drag});
     addVector(f, "velocityFine", bodyAt::kEffectFine, a.velocityFine);
+
     return f;
 }
 
 std::vector<Field> bodyFields(const EjectionSeat& a)
 {
     std::vector<Field> f;
+
     addObject(f, a);
     f.push_back({"created", "", bodyAt::kCreated, 4, signed32(a.created)});
     f.push_back({"state", "", bodyAt::kSeatState, 2, a.parachuteToCome ? 1 : 0});
     f.push_back({"phase", "", bodyAt::kSeatPhase, 1, static_cast<int8_t>(a.phase)});
     f.push_back({"age", "", bodyAt::kSeatAge, 4, a.age});
     addVector(f, "velocityFine", bodyAt::kSeatFine, a.velocityFine);
+
     return f;
 }
 
@@ -945,18 +1055,24 @@ void randomBody(Random& r, DropBody& a)
 void randomTarget(Random& r, GuidedBody& a)
 {
     Named& n = named();
+
     if ((a.state & GuidedBody::kAtPoint) != 0)
     {
         n.point.pose.position = n.mapObject;
+
         if (r.chance(20))
         {
             n.point.pose.position.x += r.range(0x200, 100000) * 8; // out of the reader's reach
         }
+
         a.target.set(&n.point);
         poke(n.theirPoint.data(), at::kPose + 0x12, n.point.pose.position);
+
         return;
     }
+
     const int32_t which = r.range(0, 9);
+
     a.target.set(which == 0   ? nullptr
                  : which == 1 ? &n.ours[Named::kKnown]
                               : &n.ours[static_cast<size_t>(which) % Named::kKnown]);
@@ -965,6 +1081,7 @@ void randomTarget(Random& r, GuidedBody& a)
 void randomBody(Random& r, GuidedBody& a)
 {
     Named& n = named();
+
     randomWeapon(r, a, bodies().guidedBodies);
     sometimesNoType(r, a);
     a.age = randomShort(r);
@@ -999,22 +1116,27 @@ uint32_t vtableOf(const GroundObject& a)
 {
     return kUnitVtables[static_cast<size_t>(a.unitClass) - 1];
 }
+
 uint32_t vtableOf(const Shell&)
 {
     return kShellVtable;
 }
+
 uint32_t vtableOf(const DropBody&)
 {
     return kDropBodyVtable;
 }
+
 uint32_t vtableOf(const GuidedBody&)
 {
     return kGuidedBodyVtable;
 }
+
 uint32_t vtableOf(const Effect& a)
 {
     return a.droppedStore ? kDroppedStoreVtable : kEffectVtable;
 }
+
 uint32_t vtableOf(const EjectionSeat&)
 {
     return kSeatVtable;
@@ -1026,19 +1148,24 @@ uint8_t changeSome(Random& r, SimObject& a)
     randomPlace(r, a);
     a.ecm = static_cast<uint8_t>(r.next());
     a.reportedTo = static_cast<uint8_t>(r.next());
+
     return static_cast<uint8_t>(r.next() & (kStateEcm | kStatePose));
 }
+
 uint8_t changeMore(Random& r, SimObject& a)
 {
     return changeSome(r, a);
 }
+
 uint8_t changeMore(Random& r, GuidedBody& a)
 {
     const uint8_t parts = changeSome(r, a);
+
     // (Another target is another object: the original sends an object's id here, never a point.)
     a.state = static_cast<uint16_t>(r.range(0, 0xF));
     a.age = randomShort(r);
     randomTarget(r, a);
+
     return static_cast<uint8_t>(parts | (r.next() & kStateTarget));
 }
 
@@ -1051,17 +1178,22 @@ void letGo(World& world, T& object)
         object.target.set(nullptr);
         object.owner.set(nullptr);
     }
+
     for (SimObject* other = world.objects.first(); other != nullptr;)
     {
         SimObject* const next = other->next();
+
         if (other->trail() != nullptr)
         {
             other->flags &= ~uint32_t{kObjectNotRemovable};
             world.objects.remove(*other);
         }
+
         other = next;
     }
+
     Bodies& b = bodies();
+
     b.trails->made = {};
     b.effects->made = {};
     b.hits->seats.made = {};
@@ -1076,17 +1208,21 @@ uint32_t routineOf(uint32_t vtable, uint32_t slot)
 {
     Original& o = original();
     uint32_t routine = 0;
+
     std::memcpy(&routine, o.image.bytesAt(vtable + slot), 4);
+
     return routine - o.mapped(kOperatorNew) + kOperatorNew;
 }
 
 uint32_t trailsOf(const World& world)
 {
     uint32_t count = 0;
+
     for (const SimObject* object = world.objects.first(); object != nullptr; object = object->next())
     {
         count += object->trail() != nullptr ? 1u : 0u;
     }
+
     return count;
 }
 
@@ -1097,21 +1233,28 @@ void compareClass(const char* name, uint32_t readVtable)
     {
         return;
     }
+
     const FpuAsTheGame fpu;
     Original& o = original();
     World& world = *o.world;
+
     bodies();
+
     Random random;
     const std::string writtenName = std::string(name) + ": a state written";
     const std::string readName = std::string(name) + ": a state read";
     Comparison written(writtenName.c_str());
     Comparison readBack(readName.c_str());
     ObjectStates states;
+
     states.begin();
+
     const auto sender = std::make_unique<T>();
+
     alignas(8) std::array<uint8_t, 0x100> theirSender{};
     alignas(8) std::array<uint8_t, 0x100> theirs{};
     alignas(8) std::array<uint8_t, 256> theirBytes{};
+
     std::array<uint8_t, 256> ourBytes{};
     T* ours = nullptr;
     size_t refusals = 0;
@@ -1120,6 +1263,7 @@ void compareClass(const char* name, uint32_t readVtable)
     for (size_t n = 0; n < kBodies; ++n)
     {
         const bool whole = ours == nullptr || random.chance(30);
+
         if (whole)
         {
             randomBody(random, *sender);
@@ -1132,44 +1276,60 @@ void compareClass(const char* name, uint32_t readVtable)
 
         // Written by both.
         theirSender.fill(0);
+
         for (const Field& field : bodyFields(*sender))
         {
             writeField(theirSender.data(), field);
         }
+
         const uint32_t vtable = vtableOf(*sender);
+
         poke(theirSender.data(), at::kVtable, o.mapped(vtable));
         poke(theirSender.data(), remoteAt::kChanged, sender->changed);
+
         Buffer buffer{address(theirBytes.data()), address(theirBytes.data()), static_cast<uint32_t>(theirBytes.size())};
         const std::array<uint32_t, 1> argument{address(&buffer)};
         const OriginalResult wrote =
             o.image.callThis(routineOf(vtable, kWriteSlot), address(theirSender.data()), argument.data(), 1);
+
         REQUIRE(wrote.exception == 0);
+
         const size_t size = buffer.cursor - buffer.start;
         ByteWriter out(ourBytes);
+
         REQUIRE(states.write(world, *sender, out));
         written.call();
         written.same(static_cast<int64_t>(out.size()), static_cast<int64_t>(size), "size", n);
+
         for (size_t i = 0; i < size && i < out.size(); ++i)
         {
             written.same(ourBytes[i], theirBytes[i], text("byte %u", static_cast<unsigned>(i)).c_str(), n);
         }
+
         written.same(sender->changed, theirSender[remoteAt::kChanged], "changed", n);
+
         int32_t theirFlags = 0;
+
         std::memcpy(&theirFlags, theirSender.data() + at::kFlags, 4);
         written.same(signed32(sender->flags), theirFlags, "the sender's flags", n);
 
         // Read by both from the original's bytes.
         const int32_t lag = random.chance(10) ? random.range(-6, 0) : random.range(0, 6);
+
         o.put<int32_t>(kLagSteps, lag);
+
         ByteReader in(std::span<const uint8_t>(theirBytes).first(size));
         ObjectStates::Read result = ObjectStates::Read::Done;
+
         named().trails = 0;
+
         if (whole)
         {
             if (ours != nullptr)
             {
                 letGo(world, *ours);
             }
+
             ours = static_cast<T*>(ObjectStates::make(world, in, lag));
             result = ours != nullptr ? ObjectStates::Read::Done : ObjectStates::Read::Refused;
             theirs.fill(0);
@@ -1181,34 +1341,44 @@ void compareClass(const char* name, uint32_t readVtable)
             result = ObjectStates::read(world, *ours, in, lag);
             ++parts;
         }
+
         buffer.cursor = buffer.start;
+
         const OriginalResult read = o.image.callThis(routineOf(readVtable != 0 ? readVtable : vtable, kReadSlot),
                                                      address(theirs.data()), argument.data(), 1);
+
         REQUIRE(read.exception == 0);
         readBack.call();
         readBack.same(result == ObjectStates::Read::Refused, read.eax == kRefusedByOriginal, "refused", n);
         readBack.same(result == ObjectStates::Read::Gone, (read.eax & 0xFF) == 0 && read.eax != kRefusedByOriginal,
                       "gone", n);
+
         if (result == ObjectStates::Read::Refused || ours == nullptr)
         {
             ++refusals;
             ours = nullptr;
             letGo(world, *sender);
+
             continue;
         }
+
         CHECK(in.left() == 0);
         readBack.same(whole ? trailsOf(world) : 0u, named().trails, "a trail made", n);
+
         for (const Field& field : bodyFields(*ours))
         {
             compareField(field, theirs.data(), std::string(), readBack, n);
         }
     }
+
     MESSAGE(std::string(name) << ": " << refusals << " refused by both, " << parts << " read in parts");
     CHECK(parts > 1000);
+
     if (ours != nullptr)
     {
         letGo(world, *ours);
     }
+
     letGo(world, *sender);
     written.check();
     readBack.check();
@@ -1233,6 +1403,7 @@ TEST_CASE("original: a falling weapon's states written and read")
 TEST_CASE("original: a guided weapon's states written and read, its target an object or a point on the ground")
 {
     compareClass<GuidedBody>("a guided weapon", 0);
+
     if (available())
     {
         CHECK(named().queries > 1000);

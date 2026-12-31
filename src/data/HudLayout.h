@@ -191,10 +191,12 @@ public:
     {
         return head_;
     }
+
     // A glyph by its offset (one of the layout's, not 0).
     Symbol glyph(uint16_t offset) const;
     HudShapeHead aircraftSymbolHead() const;
     HudPlace aircraftSymbolPoint(int32_t index) const; // index < aircraftSymbolHead().count
+
     size_t badOffset() const
     {
         return badOffset_;

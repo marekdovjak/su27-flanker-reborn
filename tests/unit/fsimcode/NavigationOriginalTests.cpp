@@ -61,6 +61,7 @@ constexpr uint32_t kDistance = 0x1F;
 constexpr uint32_t kCourseError = 0x23;
 constexpr uint32_t kLateral = 0x43;
 } // namespace nav
+
 constexpr uint32_t kApproachAcross = 0x68;
 constexpr size_t kApproachSize = 0x70;
 
@@ -89,12 +90,15 @@ public:
         state_ ^= state_ << 13;
         state_ ^= state_ >> 17;
         state_ ^= state_ << 5;
+
         return state_;
     }
+
     int32_t range(int32_t low, int32_t high) // low..high
     {
         return low + static_cast<int32_t>(next() % static_cast<uint32_t>(high - low + 1));
     }
+
     bool chance(uint32_t percent)
     {
         return next() % 100 < percent;
@@ -114,37 +118,45 @@ public:
     {
         ++calls_;
     }
+
     void skip()
     {
         ++skipped_;
     }
+
     void same(int64_t ours, int64_t theirs, const char* field, uint64_t call)
     {
         if (ours == theirs)
         {
             return;
         }
+
         if (call != lastDifferent_)
         {
             lastDifferent_ = call;
             ++differences_;
         }
+
         if (first_.empty())
         {
             char buffer[256];
+
             std::snprintf(buffer, sizeof buffer, "call %llu, %s: ours %lld, the original's %lld",
                           static_cast<unsigned long long>(call), field, static_cast<long long>(ours),
                           static_cast<long long>(theirs));
             first_ = buffer;
         }
     }
+
     void check() const
     {
         MESSAGE(std::string(name_) << ": " << calls_ << " calls, " << skipped_ << " skipped (a division fault)");
+
         if (differences_ != 0)
         {
             MESSAGE(std::string(name_) << ": " << differences_ << " differ, the first: " << first_);
         }
+
         CHECK(calls_ > 0);
         CHECK(differences_ == 0);
     }
@@ -166,18 +178,23 @@ uint32_t address(const void* p)
 std::optional<std::vector<uint8_t>> readWhole(const std::string& path)
 {
     std::FILE* file = nullptr;
+
     if (fopen_s(&file, path.c_str(), "rb") != 0 || file == nullptr)
     {
         return std::nullopt;
     }
+
     std::vector<uint8_t> bytes;
     uint8_t buffer[65536];
     size_t got = 0;
+
     while ((got = std::fread(buffer, 1, sizeof buffer, file)) > 0)
     {
         bytes.insert(bytes.end(), buffer, buffer + got);
     }
+
     std::fclose(file);
+
     return bytes;
 }
 
@@ -193,13 +210,17 @@ struct Original
     {
         std::memcpy(image.bytesAt(place), &value, sizeof(T));
     }
+
     template <typename T>
     T get(uint32_t place)
     {
         T value{};
+
         std::memcpy(&value, image.bytesAt(place), sizeof(T));
+
         return value;
     }
+
     uint32_t mapped(uint32_t place)
     {
         return address(image.bytesAt(place));
@@ -212,27 +233,35 @@ Original& original()
     {
         Original* o = new Original;
         const std::string folder = reborn::test::gameFolder();
+
         if (folder.empty())
         {
             o->error = "no game folder (REBORN_GAME_DIR)";
             return o;
         }
+
         const std::string path = folder + "/FSIM.LBB";
+
         if (!o->image.load(path))
         {
             o->error = o->image.error();
             return o;
         }
+
         const std::optional<std::vector<uint8_t>> bytes = readWhole(path);
         const std::optional<data::TrigTableData> trig = bytes ? data::readTrigTables(*bytes) : std::nullopt;
+
         if (!trig)
         {
             o->error = path + ": the tables cannot be read";
             return o;
         }
+
         o->game.trig = *trig;
+
         return o;
     }();
+
     return *loaded;
 }
 
@@ -243,6 +272,7 @@ bool available()
         MESSAGE("skipped: " << original().error);
         return false;
     }
+
     return true;
 }
 
@@ -253,14 +283,19 @@ public:
     FpuAsTheGame()
     {
         _controlfp_s(&saved_, 0, 0);
+
         unsigned int unused = 0;
+
         _controlfp_s(&unused, _PC_53 | _RC_NEAR, _MCW_PC | _MCW_RC);
     }
+
     FpuAsTheGame(const FpuAsTheGame&) = delete;
     FpuAsTheGame& operator=(const FpuAsTheGame&) = delete;
+
     ~FpuAsTheGame()
     {
         unsigned int unused = 0;
+
         _controlfp_s(&unused, saved_, _MCW_PC | _MCW_RC);
     }
 
@@ -272,11 +307,14 @@ Vector3s randomUnit(Random& random)
 {
     Vector3s v{static_cast<int16_t>(random.range(-0x4000, 0x4000)), static_cast<int16_t>(random.range(-0x4000, 0x4000)),
                static_cast<int16_t>(random.range(-0x4000, 0x4000))};
+
     if (v.x == 0 && v.y == 0 && v.z == 0)
     {
         v.x = 0x4000;
     }
+
     normalize(v);
+
     return v;
 }
 
@@ -291,6 +329,7 @@ struct State
     void make(Random& random)
     {
         PlayerAircraft& p = *player;
+
         p.pose.position = {random.range(-4000000, 4000000), random.range(-0x2000, 0x80000),
                            random.range(-4000000, 4000000)};
         p.speed = random.chance(5) ? random.range(-100, 0) : random.range(0, 1400);
@@ -304,11 +343,13 @@ struct State
         p.fmStep = {static_cast<int16_t>(random.range(-0x2000, 0x2000)),
                     static_cast<int16_t>(random.range(-0x2000, 0x2000)),
                     static_cast<int16_t>(random.range(-0x2000, 0x2000))};
+
         if (random.chance(2))
         {
             p.fmStep.x = 0;
             p.fmStep.z = 0;
         }
+
         p.fmPose.axes.axis[0] = randomUnit(random);
         p.pressureControl = random.chance(30) ? random.range(0, 1200) : random.range(0, 0x10000);
         p.wind = {static_cast<int16_t>(random.range(-0x400, 0x400)), static_cast<int16_t>(random.range(-0x100, 0x100)),
@@ -319,6 +360,7 @@ struct State
         p.autopilot.targetPitch = static_cast<int16_t>(random.range(-0x1000, 0x1000));
 
         Navigation& n = navigation;
+
         mode = static_cast<int32_t>(random.range(0, 3));
         n.mode = mode;
         n.landingPhase = static_cast<uint8_t>(random.range(1, 3));
@@ -337,6 +379,7 @@ struct State
     void put(Original& o) const
     {
         const PlayerAircraft& p = *player;
+
         o.put(kPlayer + at::kPosition, p.pose.position);
         o.put(kPlayer + at::kSpeed, p.speed);
         o.put(kPlayer + at::kAlpha, p.alpha);
@@ -354,7 +397,9 @@ struct State
         o.put(kControls + 0xA, p.autopilot.targetBank);
         o.put(kControls + 0x14, p.autopilot.trimRudder);
         o.put(kNavigationMode, mode);
+
         const Navigation& n = navigation;
+
         o.put(kNavigation + nav::kApproach, address(approach.data()));
         o.put(kNavigation + nav::kLandingPhase, n.landingPhase);
         o.put(kNavigation + nav::kWantedAltitude, n.wantedAltitude);
@@ -371,26 +416,32 @@ TEST_CASE("navigation (original): the altitude held")
     {
         return;
     }
+
     Original& o = original();
     const TrigTables trig = o.game.trigTables();
     Random random;
     State s;
     Comparison c("Navigation_holdAltitude");
+
     for (uint64_t call = 0; call < 2000000; ++call)
     {
         s.make(random);
         s.put(o);
+
         const OriginalResult r = o.image.callThis(kHoldAltitude, o.mapped(kNavigation));
+
         if (r.exception != 0)
         {
             c.skip();
             continue;
         }
+
         c.call();
         s.navigation.holdAltitude(*s.player, trig);
         c.same(s.player->autopilot.targetPitch, o.get<int16_t>(kControls + 0x8), "targetPitch", call);
         c.same(s.navigation.altitudeError, o.get<int32_t>(kNavigation + nav::kAltitudeError), "altitudeError", call);
     }
+
     c.check();
 }
 
@@ -400,32 +451,40 @@ TEST_CASE("navigation (original): the course held")
     {
         return;
     }
+
     Original& o = original();
     Random random;
     State s;
     Comparison c("Navigation_holdCourse");
+
     for (uint64_t call = 0; call < 2000000; ++call)
     {
         s.make(random);
+
         if (random.chance(50))
         {
             // Nearly on course: the rudder's trim.
             s.navigation.courseError =
                 static_cast<int16_t>(x86::add(int32_t{s.player->beta}, random.range(-0x80, 0x80)));
         }
+
         s.put(o);
+
         const OriginalResult r = o.image.callThis(kHoldCourse, o.mapped(kNavigation));
+
         if (r.exception != 0)
         {
             c.skip();
             continue;
         }
+
         c.call();
         s.navigation.holdCourse(*s.player);
         c.same(s.navigation.courseError, o.get<int16_t>(kNavigation + nav::kCourseError), "courseError", call);
         c.same(s.player->autopilot.targetBank, o.get<int16_t>(kControls + 0xA), "targetBank", call);
         c.same(s.player->autopilot.trimRudder, o.get<int16_t>(kControls + 0x14), "trimRudder", call);
     }
+
     c.check();
 }
 
@@ -435,25 +494,31 @@ TEST_CASE("navigation (original): the runway lined up")
     {
         return;
     }
+
     Original& o = original();
     FpuAsTheGame fpu;
     Random random;
     State s;
     Comparison c("Navigation_alignRunway");
+
     for (uint64_t call = 0; call < 2000000; ++call)
     {
         s.make(random);
         s.put(o);
+
         const OriginalResult r = o.image.callThis(kAlignRunway, o.mapped(kNavigation));
+
         if (r.exception != 0)
         {
             c.skip();
             continue;
         }
+
         c.call();
         s.navigation.alignRunway(*s.player);
         c.same(s.player->autopilot.targetBank, o.get<int16_t>(kControls + 0xA), "targetBank", call);
     }
+
     c.check();
 }
 
@@ -463,33 +528,41 @@ TEST_CASE("navigation (original): to a point")
     {
         return;
     }
+
     Original& o = original();
     const TrigTables trig = o.game.trigTables();
     Random random;
     State s;
     Comparison c("Navigation_toPoint");
+
     for (uint64_t call = 0; call < 2000000; ++call)
     {
         s.make(random);
+
         const Vector3i& at = s.player->pose.position;
         Vector3i point =
             random.chance(90)
                 ? Vector3i{x86::add(at.x, random.range(-3000000, 3000000)), random.range(0, 0x40000),
                            x86::add(at.z, random.range(-3000000, 3000000))}
                 : Vector3i{x86::add(at.x, random.range(-64, 64)), at.y, x86::add(at.z, random.range(-64, 64))};
+
         s.put(o);
+
         const uint32_t args[1] = {address(&point)};
         const OriginalResult r = o.image.callThis(kToPoint, o.mapped(kNavigation), args, 1);
+
         if (r.exception != 0)
         {
             c.skip();
             continue;
         }
+
         c.call();
         s.navigation.toPoint(*s.player, trig, point);
         c.same(s.navigation.courseError, o.get<int16_t>(kNavigation + nav::kCourseError), "courseError", call);
         c.same(s.navigation.wantedCourse, o.get<uint16_t>(kNavigation + nav::kWantedCourse), "wantedCourse", call);
         c.same(s.navigation.distance, o.get<int32_t>(kNavigation + nav::kDistance), "distance", call);
     }
+
     c.check();
 }

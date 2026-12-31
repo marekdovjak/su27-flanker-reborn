@@ -60,18 +60,21 @@ GameData& effectsGame()
             g.weapons.stationLayouts[0].places[3] = {100, -40, 0};
             return g;
         }());
+
     return game;
 }
 
 EffectStore& effects()
 {
     static EffectStore* store = new EffectStore();
+
     return *store;
 }
 
 TrailStore& trails()
 {
     static TrailStore* store = new TrailStore();
+
     return *store;
 }
 
@@ -79,6 +82,7 @@ TrailStore& trails()
 World& freshWorld(data::MissionVersion version = data::MissionVersion::FM15)
 {
     static World* world = nullptr;
+
     if (world != nullptr)
     {
         world->~World();
@@ -88,6 +92,7 @@ World& freshWorld(data::MissionVersion version = data::MissionVersion::FM15)
     {
         world = new World(effectsGame());
     }
+
     effects().reset();
     trails().reset();
     world->effectStore = &effects();
@@ -95,7 +100,9 @@ World& freshWorld(data::MissionVersion version = data::MissionVersion::FM15)
     world->version = version;
     world->clock = 1000;
     world->random.seed(0x12345678);
+
     PlayerAircraft& player = world->player;
+
     world->playerPlaced = true;
     player.kind = 0x44;
     player.flags = kObjectAlive | kObjectSteps | kObjectAircraft;
@@ -108,6 +115,7 @@ World& freshWorld(data::MissionVersion version = data::MissionVersion::FM15)
     player.decoys.fill(PlayerDecoys::kFull);
     player.failures = 0;
     player.typeIndex = 0;
+
     return *world;
 }
 
@@ -121,10 +129,12 @@ std::array<SimObject*, 8> listed(World& world)
 {
     std::array<SimObject*, 8> out{};
     size_t n = 0;
+
     for (SimObject* object = world.objects.first(); object != nullptr && n < out.size(); object = object->next())
     {
         out[n++] = object;
     }
+
     return out;
 }
 } // namespace
@@ -132,9 +142,12 @@ std::array<SimObject*, 8> listed(World& world)
 TEST_CASE("effects: the drag chute lies on the ground under the aircraft along its nose and never moves")
 {
     World& world = freshWorld();
+
     world.player.pose.axes.axis[0] = {0x2B6E, 0x400, 0x2FBC}; // a nose a little up: the chute keeps it as given
     dropDragChute(world, world.player);
+
     const Effect* chute = effectOf(world.objects.first());
+
     REQUIRE(chute != nullptr);
     CHECK(chute->kind == kKindDragChute);
     CHECK(chute->id == 1);
@@ -150,15 +163,18 @@ TEST_CASE("effects: the drag chute lies on the ground under the aircraft along i
     CHECK(chute->created == 1000);
     CHECK(chute->poseFine.position.x == 100000 * 8);
     CHECK(chute->drawn.position.x == chute->pose.position.x);
+
     // Its axes orthonormalised from the nose with the up axis straight up.
     CHECK(chute->pose.axes.axis[1].x != 0);
 
     Effect& e = const_cast<Effect&>(*chute);
+
     for (int32_t i = 1; i <= 0x280; ++i)
     {
         REQUIRE(e.step(world) == StepResult::Going);
         e.flightModelStep(world);
     }
+
     CHECK(e.age == 0x280);
     CHECK(e.pose.position.x == 100000);
     CHECK(e.step(world) == StepResult::Finished);
@@ -168,6 +184,7 @@ TEST_CASE("effects: Q drops a puff and two decoys with their trails, one pair ev
 {
     World& world = freshWorld(data::MissionVersion::FM10);
     const uint32_t soundsBefore = world.sounds.written();
+
     world.handleKey(kKeyQ);
     CHECK(world.player.decoys.count == PlayerDecoys::kFull - 1);
     CHECK(world.player.decoys.nextClock == 1000 + 0x20);
@@ -179,13 +196,16 @@ TEST_CASE("effects: Q drops a puff and two decoys with their trails, one pair ev
     const Effect* puff = effectOf(list[4]);
     const Effect* right = effectOf(list[3]);
     const Effect* left = effectOf(list[1]);
+
     REQUIRE(puff != nullptr);
     REQUIRE(right != nullptr);
     REQUIRE(left != nullptr);
     REQUIRE(list[2] != nullptr);
     REQUIRE(list[0] != nullptr);
+
     const Trail* rightTrail = list[2]->trail();
     const Trail* leftTrail = list[0]->trail();
+
     REQUIRE(rightTrail != nullptr);
     REQUIRE(leftTrail != nullptr);
     CHECK(puff->id == 1);
@@ -202,9 +222,11 @@ TEST_CASE("effects: Q drops a puff and two decoys with their trails, one pair ev
 
     CHECK(puff->kind == kKindDecoyPuff);
     CHECK(right->kind == kKindDecoy);
+
     // FM10: the kinds' flags kept whole.
     CHECK(puff->flags == (kObjectAlive | kObjectMovingParts | 0x6));
     CHECK(right->flags == (kObjectAlive | kObjectMovingParts | 0x5));
+
     // A third of the radius (0x300 << 5) behind: -0x2000 along x; the up axis >> 8 on the velocity.
     CHECK(puff->pose.position.x == 100000 - 0x2000);
     CHECK(puff->pose.position.y == 20000);
@@ -214,6 +236,7 @@ TEST_CASE("effects: Q drops a puff and two decoys with their trails, one pair ev
     CHECK(puff->lifetime == 0x140);
     CHECK(puff->drag == (0x2333 >> 4));
     CHECK(puff->velocityFine.x == 400 << 14);
+
     // The decoys 0x80 to either side (the right axis >> 7), thrown apart by 0x10 (>> 10).
     CHECK(right->pose.position.z == -50000 + 0x80);
     CHECK(left->pose.position.z == -50000 - 0x80);
@@ -230,6 +253,7 @@ TEST_CASE("effects: Q drops a puff and two decoys with their trails, one pair ev
     world.clock = 1000 + 0x20;
     world.handleKey(kKeyQ);
     CHECK(world.player.decoys.count == PlayerDecoys::kFull - 2);
+
     // None with the dispenser failed, none left, none on the ground.
     world.clock += 0x20;
     world.player.failures = kFailDecoys;
@@ -250,13 +274,17 @@ TEST_CASE("effects: from FM11 the decoys keep their seekers' flags only by chanc
 {
     World& world = freshWorld(data::MissionVersion::FM15);
     core::random::SimRandom expected(0x12345678);
+
     // The puff (flag 2): a draw of 3; each decoy (flag 1): a draw of 2.
     const bool puffKeeps = static_cast<int16_t>(expected.draw(3)) != 0;
     const bool rightKeeps = static_cast<int16_t>(expected.draw(2)) != 0;
     const bool leftKeeps = static_cast<int16_t>(expected.draw(2)) != 0;
+
     dropDecoys(world, world.player);
     CHECK(world.random.state() == expected.state());
+
     const std::array<SimObject*, 8> list = listed(world);
+
     REQUIRE(list[4] != nullptr);
     REQUIRE(list[3] != nullptr);
     REQUIRE(list[1] != nullptr);
@@ -267,7 +295,9 @@ TEST_CASE("effects: from FM11 the decoys keep their seekers' flags only by chanc
 
     // A failure of the dispenser takes the decoys left.
     world.player.decoys.count = 7;
+
     FailureEvent failure;
+
     failure.failures = kFailDecoys;
     failure.delay = 0;
     failure.run(world);
@@ -278,37 +308,48 @@ TEST_CASE("effects: the step: gravity and drag on the fine velocity, the nose ev
 {
     World& world = freshWorld(data::MissionVersion::FM10);
     Effect& e = *world.newEffect();
+
     e.makeMoving(world, kKindDecoy, {0, 5000, 0}, {400, 100, 0}, 0x70, 0x400, 0);
     CHECK(e.drag == 0x40);
+
     // Step 1: y less gravity, then each part less its drag's share (>> 14).
     REQUIRE(e.step(world) == StepResult::Going);
+
     const int32_t y0 = (100 << 14) - Effect::kGravity;
+
     CHECK(e.velocityFine.x == (400 << 14) - (((400 << 14) * 0x40) >> 14));
     CHECK(e.velocityFine.y == y0 - static_cast<int32_t>((static_cast<int64_t>(y0) * 0x40) >> 14));
     CHECK(e.velocity.x == static_cast<int16_t>(e.velocityFine.x >> 14));
     CHECK(e.velocity.y == static_cast<int16_t>(e.velocityFine.y >> 14));
+
     // The older modes' move: the velocity on the position once a step.
     e.oldStep(world);
     CHECK(e.pose.position.x == e.velocity.x);
+
     for (int32_t i = 2; i < Effect::kInfraredUntil; ++i)
     {
         e.step(world);
     }
+
     CHECK((e.flags & kObjectSeenByInfrared) != 0);
     e.step(world);
     CHECK((e.flags & kObjectSeenByInfrared) == 0);
     CHECK((e.flags & 0x4) != 0);
+
     // Every 4th step the nose along the fine velocity and the speed its length.
     CHECK(e.pose.axes.axis[0].y < 0);
     CHECK(e.speed == static_cast<int32_t>(core::fixed::length(e.velocity)));
+
     while (e.age < 0x70)
     {
         e.step(world);
     }
+
     CHECK(e.step(world) == StepResult::Finished);
 
     // On the ground it lies still; a store jettisoned (a weapon's) is finished there.
     Effect& g = *world.newEffect();
+
     g.makeMoving(world, kKindDecoy, {0, 0, 0}, {10, -10, 0}, 0x100, 0, 0);
     CHECK(g.step(world) == StepResult::Going);
     CHECK(g.speed == 0);
@@ -321,6 +362,7 @@ TEST_CASE("effects: the step: gravity and drag on the fine velocity, the nose ev
 
     // Still: the identity at its place, never moving.
     Effect& s = *world.newEffect();
+
     s.makeStill(world, kKindDecoyPuff, {7, 8, 9}, 20, 0x2000);
     CHECK(s.drag == Effect::kNeverMoves);
     CHECK(s.scale == 0x2000);
@@ -330,6 +372,7 @@ TEST_CASE("effects: the step: gravity and drag on the fine velocity, the nose ev
 
     // Along a vertical direction: its up axis along x; the speed's low 16 bits for the velocity.
     Effect& a = *world.newEffect();
+
     a.makeAlong(world, kKindDecoyPuff, {0, 0, 0}, 0x10100, {0, 0x4000, 0}, 30, 0x100);
     CHECK(a.speed == 0x10100);
     CHECK(a.velocity.y == 0x100);
@@ -342,10 +385,14 @@ TEST_CASE("effects: the step: gravity and drag on the fine velocity, the nose ev
 TEST_CASE("effects: a slot is used again only when its effect has left the world and no trail follows it")
 {
     World& world = freshWorld(data::MissionVersion::FM10);
+
     dropDecoys(world, world.player);
+
     const Effect* first = world.newEffect();
+
     REQUIRE(first != nullptr);
     CHECK(first == &effects().effects[3]);
+
     // Every effect of the list gone (as finished and removed): the puff's slot comes free, the decoys' stay while their
     // trails are in the world.
     for (Effect& e : effects().effects)
@@ -355,17 +402,22 @@ TEST_CASE("effects: a slot is used again only when its effect has left the world
             world.objects.remove(e);
         }
     }
+
     // A slot is taken when its effect is added: until then it stays free.
     Effect* again = world.newEffect();
+
     REQUIRE(again == &effects().effects[0]);
     CHECK(world.newEffect() == again);
     again->makeStill(world, kKindDecoyPuff, {0, 0, 0}, 10, 0);
     world.objects.add(*again);
+
     Effect* next = world.newEffect();
+
     REQUIRE(next == &effects().effects[3]);
     next->makeStill(world, kKindDecoyPuff, {0, 0, 0}, 10, 0);
     world.objects.add(*next);
     CHECK(world.newEffect() == &effects().effects[4]);
+
     for (Trail& t : trails().trails)
     {
         if (t.id != 0)
@@ -373,6 +425,7 @@ TEST_CASE("effects: a slot is used again only when its effect has left the world
             world.objects.remove(t);
         }
     }
+
     CHECK(world.newEffect() == &effects().effects[1]);
 
     world.effectStore = nullptr;
@@ -385,6 +438,7 @@ TEST_CASE("effects: Ctrl+W jettisons the first loaded pair of stations in the ai
     World& world = freshWorld(data::MissionVersion::FM10);
     PlayerAircraft& player = world.player;
     std::array<uint32_t, 12> extra{};
+
     extra[1] = (kTestWeapon << 16) | 1;
     extra[2] = (kTestWeapon << 16) | 1;
     extra[3] = (kTestJammer << 16) | 1;
@@ -398,6 +452,7 @@ TEST_CASE("effects: Ctrl+W jettisons the first loaded pair of stations in the ai
 
     world.handleKey(kKeyCtrl);
     world.handleKey(kKeyW);
+
     // Stations 1 and 2 dropped (a pair ends at the even one), the jammer on 3 kept.
     CHECK(player.stations.station[1].weapon == -1);
     CHECK(player.stations.station[2].weapon == -1);
@@ -407,9 +462,11 @@ TEST_CASE("effects: Ctrl+W jettisons the first loaded pair of stations in the ai
     CHECK((player.cockpit & kCockpitReload) != 0);
     CHECK(player.aero.storesDrag == 21 - 2 * 9);
     CHECK(player.massFine == player.engines.fuel + world.game.tables.flight.emptyMass + (100 << 10));
+
     const std::array<SimObject*, 8> list = listed(world);
     const Effect* second = effectOf(list[0]);
     const Effect* first = effectOf(list[1]);
+
     REQUIRE(first != nullptr);
     REQUIRE(second != nullptr);
     CHECK(first->kind == kStorePylon);
@@ -424,10 +481,12 @@ TEST_CASE("effects: Ctrl+W jettisons the first loaded pair of stations in the ai
     CHECK(first->velocity.y == -0x10); // less the up axis >> 10
     CHECK(first->lifetime == 0x140);
     CHECK(first->drag == (0x23D >> 4));
+
     // Again: the jammer pod, its jamming off and to send.
     world.handleKey(kKeyW);
     CHECK(player.stations.station[3].weapon == -1);
     CHECK(player.ecm == 0xC0);
+
     // Not while rolling fast.
     player.ecm = 0;
     player.rates.x = 0xCC;
@@ -439,7 +498,9 @@ TEST_CASE("effects: Ctrl+W jettisons the first loaded pair of stations in the ai
     player.regime = PlayerAircraft::kRegimeGround;
     player.speed = 0;
     player.decoys.count = 3;
+
     const int32_t dragBefore = player.aero.storesDrag;
+
     world.handleKey(kKeyW);
     CHECK(player.stations.station[1].weapon == static_cast<int32_t>(kTestWeapon));
     CHECK(player.stations.station[3].weapon == static_cast<int32_t>(kTestJammer));
@@ -448,9 +509,11 @@ TEST_CASE("effects: Ctrl+W jettisons the first loaded pair of stations in the ai
     CHECK(player.massFine == player.engines.fuel + world.game.tables.flight.emptyMass + (1100 << 10));
     CHECK(player.mass == (player.massFine >> 12));
     CHECK((player.cockpit & kCockpitReload) == 0);
+
     // Only once.
     world.handleKey(kKeyW);
     CHECK(player.aero.storesDrag == dragBefore + 9 + 9 + 3);
+
     // Corrected: the stores' alone, whatever was there.
     world.corrections = {static_cast<uint32_t>(data::Correction::ReloadDrag)};
     player.cockpit = static_cast<uint16_t>(player.cockpit | kCockpitReload);

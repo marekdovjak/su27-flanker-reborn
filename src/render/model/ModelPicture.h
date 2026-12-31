@@ -36,6 +36,7 @@ struct PixelBox
     float right = 0.0f;
     float bottom = 0.0f;
 };
+
 // Where on the target.
 struct ModelRoom
 {
@@ -76,6 +77,7 @@ public:
     // After setModels, in the current context; false when its programs cannot be made (the driver's log in `log`).
     bool create(const gl::Functions& functions, char* log, size_t logSize);
     void destroy();
+
     bool made() const
     {
         return gl_ != nullptr;

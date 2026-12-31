@@ -88,30 +88,37 @@ public:
     {
         return !bytes_.empty();
     }
+
     PictureForm form() const
     {
         return form_;
     }
+
     uint16_t width() const
     {
         return width_;
     }
+
     uint16_t height() const
     {
         return height_;
     }
+
     int16_t hotX() const
     {
         return hotX_;
     }
+
     int16_t hotY() const
     {
         return hotY_;
     }
+
     uint16_t colourCount() const
     {
         return colourCount_;
     }
+
     // The picture's bytes as the original counts them from its head (the bytes given may go on after them).
     uint32_t size() const
     {

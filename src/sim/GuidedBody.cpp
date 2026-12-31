@@ -122,7 +122,9 @@ Vector3s unitAlong(const Vector3i& v)
 {
     const int32_t over = bitLength(v) > 14 ? bitLength(v) - 14 : 0;
     Vector3s out{low16(sar(v.x, over)), low16(sar(v.y, over)), low16(sar(v.z, over))};
+
     normalize(out);
+
     return out;
 }
 
@@ -130,6 +132,7 @@ Vector3s unitAlong(const Vector3i& v)
 int32_t motorTable(const World& world, uint8_t slot)
 {
     const data::WeaponTables& tables = world.game.weapons;
+
     if (world.version > data::MissionVersion::FM12)
     {
         for (const uint8_t later : tables.laterMotorTypes)
@@ -140,6 +143,7 @@ int32_t motorTable(const World& world, uint8_t slot)
             }
         }
     }
+
     return tables.types[slot].motor;
 }
 
@@ -169,7 +173,9 @@ void GuidedBody::make(const World& world, SimObject& launcher, const Vector3s& o
                       SimObject& at, uint8_t slot, SimObject* guide)
 {
     weaponType = slot;
+
     const data::WeaponType& body = type(world);
+
     constructMoving(world, static_cast<uint32_t>(body.pylonKind));
     changed = kStateAll;
     collision.init(body.collisionFlags, kFirstCheck);
@@ -179,20 +185,25 @@ void GuidedBody::make(const World& world, SimObject& launcher, const Vector3s& o
     state = kToWarn;
     shooterId = launcher.id;
     side = launcher.side;
+
     Axes& axes = pose.axes;
+
     if ((launcher.flags & kObjectMoving) != 0)
     {
         pose = launcher.pose;
+
         const Vector3s& up = axes.axis[1];
         const Vector3s push = (body.guidance & kDropped) != 0
                                   ? Vector3s{low16(-up.x >> 11), low16(-up.y >> 11), low16(-up.z >> 11)}
                                   : shifted(axes.axis[0], 6);
+
         velocity = sum(launcher.velocity, push);
         speed = low16(static_cast<int32_t>(length(velocity)));
     }
     else
     {
         pose.position = launcher.pose.position;
+
         if ((body.guidance & kStraightUp) != 0)
         {
             scaleTo14(fixed::sub(at.pose.position, pose.position), axes.axis[1]);
@@ -205,35 +216,45 @@ void GuidedBody::make(const World& world, SimObject& launcher, const Vector3s& o
             axes.axis[1] = axis.x == 0 && axis.z == 0 ? Vector3s{0x4000, 0, 0} : Vector3s{0, 0x4000, 0};
             speed = kAlongSpeed;
         }
+
         orthonormalize(axes);
         velocity = scaled(axes.axis[0], speed);
     }
+
     const Vector3s out = toOuter(launcher.pose.axes, offset);
+
     pose.position = {add(pose.position.x, int32_t{out.x}), add(pose.position.y, int32_t{out.y}),
                      add(pose.position.z, int32_t{out.z})};
     target.set(&at);
     owner.set(guide != nullptr ? guide : &launcher);
     motor = motorTable(world, slot);
+
     const Vector3i away = fixed::sub(at.pose.position, pose.position);
+
     targetDistance = approxLength3(away.x, away.y, away.z);
+
     if (at.id == 0)
     {
         state |= kAtPoint;
     }
+
     placed();
 }
 
 void GuidedBody::receive(World& world, const Message& message)
 {
     const uint32_t seeker = type(world).kind;
+
     if (message.kind != kMessageGuidanceLost || (seeker != kSemiActive && seeker != kCommand))
     {
         return;
     }
+
     if (age < 0x20 && !burning(world))
     {
         motor += kEntry;
     }
+
     lose(world);
     target.set(nullptr);
 }
@@ -250,6 +271,7 @@ GuidedBody::Sight GuidedBody::look()
 {
     const Pose& at = target.get()->pose;
     Sight sight;
+
     sight.aspect = dot14(pose.axes.axis[0], at.axes.axis[0]);
     sight.away = fixed::sub(at.position, pose.position);
     sight.distance = approxLength3(sight.away.x, sight.away.y, sight.away.z);
@@ -257,6 +279,7 @@ GuidedBody::Sight GuidedBody::look()
     sight.closing = sub(targetDistance, sight.distance);
     targetDistance = sight.distance;
     sight.noseCosine = dot14(sight.direction, pose.axes.axis[0]);
+
     return sight;
 }
 
@@ -265,12 +288,15 @@ void GuidedBody::pickAnother(World& world, uint32_t seen, int16_t cone, const Si
 {
     SimObject* const before = target.get();
     const uint16_t idBefore = before->id;
+
     target.set(seekerPick(world, seen, cone, targetDistance, *this, before, sight.direction));
+
     if (target.get() != before)
     {
         changed |= kStateTarget;
         world.sendStatesNow = true;
     }
+
     if (world.version > data::MissionVersion::FM11 && target.get() != nullptr && target.get()->id != idBefore)
     {
         state |= kToWarn;
@@ -281,6 +307,7 @@ GuidedBody::Seen GuidedBody::seek(World& world, const Sight& sight)
 {
     const data::WeaponType& body = type(world);
     const bool due = (world.clock & kSeekerPeriod) == 0;
+
     switch (body.kind)
     {
     case kRearInfrared:
@@ -290,13 +317,17 @@ GuidedBody::Seen GuidedBody::seek(World& world, const Sight& sight)
         {
             state |= kAtSun;
             target.set(nullptr);
+
             return Seen::Sun;
         }
+
         if ((due || (target.get()->flags & kSeenByHeat) == 0) && targetDistance < kWarnWithin)
         {
             pickAnother(world, kSeenByHeat, kHeatCone, sight);
         }
+
         break;
+
     case kSemiActive:
     case kCommand:
         // (No owner: another computer's body whose owner is not known here, its player gone since.)
@@ -305,7 +336,9 @@ GuidedBody::Seen GuidedBody::seek(World& world, const Sight& sight)
         {
             return Seen::Lost;
         }
+
         [[fallthrough]];
+
     case kActive:
         if (targetDistance > kOwnRadarWithin)
         {
@@ -318,14 +351,18 @@ GuidedBody::Seen GuidedBody::seek(World& world, const Sight& sight)
         {
             pickAnother(world, kSeenByRadar, kRadarCone, sight);
         }
+
         break;
+
     default:
         break;
     }
+
     const SimObject* const followed = target.get();
     const bool gone = followed == nullptr || ((followed->flags & kObjectAlive) == 0 && (body.guidance & kLead) != 0);
     const bool outside = body.seekerCosine() > sight.noseCosine;
     const bool notClosing = sight.closing < kLeastClosing && age > kClosingFrom;
+
     return gone || outside || notClosing ? Seen::Lost : Seen::Kept;
 }
 
@@ -336,11 +373,13 @@ void GuidedBody::climb(int32_t guidance, Vector3i& away) const
     {
         return;
     }
+
     const int32_t x = detail::magnitude(away.x);
     const int32_t z = detail::magnitude(away.z);
     const int32_t level = z < x ? add(sar(z, 1), x) : add(z, sar(x, 1));
     const int32_t beyond = sub(level, kClimbFrom);
     int32_t up = sar(beyond, 2);
+
     if ((guidance & kClimbLess) != 0)
     {
         up = sar(beyond, 4);
@@ -349,6 +388,7 @@ void GuidedBody::climb(int32_t guidance, Vector3i& away) const
     {
         up = add(up, sar(beyond, 3));
     }
+
     if (up > 0)
     {
         away.y = add(away.y, up);
@@ -360,10 +400,13 @@ void GuidedBody::aim(World& world, Sight& sight)
 {
     const uint32_t guidance = type(world).guidance;
     Vector3i& away = sight.away;
+
     if ((guidance & kCruise) != 0 && sight.distance >= kCruiseEnd)
     {
         int32_t slope = add(sub(sar(sight.distance, 2), pose.position.y), sar(sight.distance, 3));
+
         slope = slope < 0 ? 0 : slope;
+
         if ((guidance & kOverTerrain) == 0)
         {
             holdHeight = targetDistance < kCruiseLowWithin ? kCruiseLow : kCruiseHigh;
@@ -371,36 +414,48 @@ void GuidedBody::aim(World& world, Sight& sight)
         else
         {
             terrainIn = sub(terrainIn, int32_t{1});
+
             if (terrainIn < 1)
             {
                 terrainIn = terrainAhead(world, *this, kTerrainClimb, holdHeight, kTerrainFloor, 0);
                 holdHeight = add(holdHeight, kTerrainOver);
             }
         }
+
         const int32_t over = mul(sub(pose.position.y, holdHeight), sar(sight.distance, 16));
+
         away.y = sub(away.y, slope < over ? slope : over);
+
         return;
     }
+
     if ((guidance & (kCruise | kLead)) != kLead)
     {
         if ((guidance & (kCruise | kClimb | kClimbLess)) != 0)
         {
             climb(static_cast<int32_t>(guidance), away);
         }
+
         return;
     }
+
     // Where the target will be; jamming shortens the lead; higher when far.
     const SimObject& followed = *target.get();
     const int32_t closing = sight.closing < kLeadLeastClosing ? kLeadLeastClosing : sight.closing;
     int32_t steps = sar(divide(targetDistance, closing), 2);
+
     if ((followed.ecm & kEcmLevel) != 0 && (guidance & kWeave) == 0)
     {
         steps = sar(steps, followed.ecm & 0x1F);
     }
+
     away.x = add(away.x, mul(int32_t{followed.velocity.x}, steps));
     away.z = add(away.z, mul(int32_t{followed.velocity.z}, steps));
+
     const int32_t loft = sub(sar(targetDistance, 8), kLoftFrom);
+
     away.y = add(away.y, mul(loft < 0 ? 0 : loft, 0x20));
+
     if (velocity.y > 0)
     {
         away.y = add(away.y, mul(int32_t{followed.velocity.y}, steps));
@@ -411,11 +466,14 @@ void GuidedBody::turnTo(const World& world, Sight& sight)
 {
     const int32_t most = type(world).turnLimit;
     Vector3s& nose = pose.axes.axis[0];
+
     scaleTo14(sight.away, sight.direction);
     normalize(sight.direction);
+
     if (most < sub(int32_t{0x4000}, dot14(nose, sight.direction)))
     {
         Vector3s turn = difference(sight.direction, nose);
+
         normalize(turn);
         nose = sum(nose, scaled(turn, most));
         normalize(nose);
@@ -433,12 +491,16 @@ void GuidedBody::straighten(const World& world, Sight& sight)
 {
     Vector3s& nose = pose.axes.axis[0];
     Vector3s along = velocity;
+
     normalize(along);
+
     const int32_t cosine =
         world.corrections.has(data::Correction::FirstTurn) ? int32_t{dot14(nose, along)} : int32_t{sight.noseCosine};
+
     if (sub(int32_t{0x4000}, cosine) > kStraightenTurn)
     {
         Vector3s turn = difference(along, nose);
+
         normalize(turn);
         nose = sum(nose, scaled(turn, kStraightenTurn));
     }
@@ -446,16 +508,19 @@ void GuidedBody::straighten(const World& world, Sight& sight)
     {
         nose = along;
     }
+
     sight.direction = along;
 }
 
 void GuidedBody::walkMotor(const World& world)
 {
     const data::MotorTables& motors = world.game.weapons.motors;
+
     while (inTables(motor) && motors.at(motor).fromAge > age)
     {
         motor -= kEntry;
     }
+
     while (inTables(motor) && motors.at(motor + kEntry).fromAge < age)
     {
         motor += kEntry;
@@ -466,21 +531,27 @@ void GuidedBody::changeSpeed(const World& world)
 {
     const data::WeaponType& body = type(world);
     const auto atLeast = [](int32_t change) { return change < -2 ? -2 : change; };
+
     if (body.maxSpeed() < speed)
     {
         speed = add(speed, atLeast(sar(sub(int32_t{body.maxSpeed()}, speed), 4)));
         return;
     }
+
     speed = add(speed, int32_t{world.game.weapons.motors.at(motor).acceleration});
+
     const int16_t noseUp = pose.axes.axis[0].y;
+
     if ((body.guidance & kDive) != 0 && noseUp < 0)
     {
         int32_t change = -int32_t{noseUp} >> 9;
         const int32_t most = add(sar(pose.position.y, 9), kDiveSpeed);
+
         if (most < speed)
         {
             change = sar(sub(most, speed), 4);
         }
+
         speed = add(speed, change > 0 ? 1 : atLeast(change));
     }
 }
@@ -491,12 +562,16 @@ void GuidedBody::fly(const World& world, Vector3s along)
     {
         walkMotor(world);
     }
+
     changeSpeed(world);
+
     if ((type(world).guidance & kWeave) != 0 && targetDistance > kWeaveBeyond)
     {
         const Vector3s aside = shifted(pose.axes.axis[2], 5);
+
         along = (age & 4) != 0 ? sum(along, aside) : difference(along, aside);
     }
+
     velocity = scaled(along, low16(speed));
     orthonormalize(pose.axes);
 }
@@ -507,6 +582,7 @@ int32_t GuidedBody::smokeLeft() const
     {
         return -1;
     }
+
     return age < kSmokeSteps ? kSmokeSteps - age : 0;
 }
 
@@ -518,9 +594,11 @@ void GuidedBody::burnOut(World& world)
         trail->makeAt(world, this, {0, 0, 0}, kSmokeColour, kSmokeWidthShift, kSmokeWidth, kTrailShort);
         world.objects.add(*trail);
     }
+
     kind = kSmokeKind;
     age = 0;
     state |= kWentOff;
+
     while (inTables(motor) && burning(world))
     {
         motor += kEntry;
@@ -531,87 +609,112 @@ StepResult GuidedBody::finish()
 {
     target.set(nullptr);
     owner.set(nullptr);
+
     return StepResult::Finished;
 }
 
 StepResult GuidedBody::step(World& world)
 {
     const data::WeaponType& body = type(world);
+
     age = add(age, int32_t{1});
+
     if (body.flightTime < age || health < 1)
     {
         if ((state & kWentOff) != 0)
         {
             return finish();
         }
+
         goOff(world, nullptr);
         burnOut(world);
+
         return StepResult::Going;
     }
+
     collision.countdown = low16(collision.countdown - 1);
+
     if (collision.countdown < 1 && collision.check(world, *this) != CollisionHit::None)
     {
         if ((state & kWentOff) == 0)
         {
             goOff(world, nullptr);
         }
+
         return finish();
     }
+
     if ((state & kWentOff) != 0)
     {
         return age > kSmokeSteps ? finish() : StepResult::Going;
     }
+
     if ((state & kAtSun) != 0)
     {
         age = add(age, int32_t{1});
+
         Vector3s sun = shifted(world.timeOfDay.state.sunDirection, 4);
+
         normalize(sun);
         pose.axes.axis[0] = sun;
         fly(world, sun);
+
         return StepResult::Going;
     }
+
     // (No target: another computer's body whose new target is not known here yet: straight on until it is.)
     if ((state & kLost) != 0 || target.get() == nullptr)
     {
         fly(world, pose.axes.axis[0]);
         return StepResult::Going;
     }
+
     if ((state & kToWarn) != 0 && targetDistance < kWarnWithin)
     {
         state = static_cast<uint16_t>(state & ~kToWarn);
+
         const int16_t arg = world.version > data::MissionVersion::FM11 ? low16(id) : int16_t{0};
+
         world.messages.send({id, target.get()->id, kMessageLaunched, arg});
     }
 
     Sight sight = look();
+
     if ((flags & kObjectRemote) == 0 && age > kSeekerFrom)
     {
         const Seen seen = seek(world, sight);
+
         if (seen == Seen::Sun)
         {
             fly(world, sight.direction);
             return StepResult::Going;
         }
+
         if (seen == Seen::Lost)
         {
             lose(world);
             return StepResult::Going;
         }
     }
+
     if ((body.guidance & kLead) != 0 && detail::magnitude(sight.closing) > divide(sight.distance, 4))
     {
         // It passes the target within this step.
         SimObject& followed = *target.get();
+
         if ((followed.flags & kPassingFlag) != 0)
         {
             data::Warhead warhead = body.warhead;
+
             warhead.damage =
                 low16(sar(mul(add(detail::magnitude(sight.aspect), kAspectLeast), int32_t{warhead.damage}), 14));
             weaponGoesOff(world, *this, followed.pose.position, warhead, &followed);
             burnOut(world);
         }
+
         return StepResult::Going;
     }
+
     if (age > body.guideAfter)
     {
         aim(world, sight);
@@ -621,7 +724,9 @@ StepResult GuidedBody::step(World& world)
     {
         straighten(world, sight);
     }
+
     fly(world, sight.direction);
+
     return StepResult::Going;
 }
 

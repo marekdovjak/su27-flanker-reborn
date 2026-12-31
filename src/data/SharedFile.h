@@ -31,12 +31,14 @@ struct SafeFileName
     {
         return {bytes.data(), size};
     }
+
     // Without it.
     std::string_view stem() const
     {
         return name().substr(0, size - 4);
     }
 };
+
 SafeFileName safeFileName(std::string_view sent, MissionFileKind kind);
 
 // How the sharing of one file ended. The numbers go over the network (net/SharingPackets.h).

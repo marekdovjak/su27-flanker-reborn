@@ -30,6 +30,7 @@ void removeFromInbox(NSURL* address)
                                  .firstObject;
     NSString* const inbox = [documents URLByAppendingPathComponent:@"Inbox"].URLByResolvingSymlinksInPath.path;
     NSURL* const file = address.URLByResolvingSymlinksInPath;
+
     if (inbox != nil && [file.URLByDeletingLastPathComponent.path isEqualToString:inbox])
     {
         [NSFileManager.defaultManager removeItemAtURL:file error:nil];
@@ -44,7 +45,9 @@ void giveAddress(id /*self*/, SEL /*command*/, NSURL* address)
     {
         return;
     }
+
     static const dispatch_queue_t reader = dispatch_queue_create("given files", DISPATCH_QUEUE_SERIAL);
+
     countReading(1);
     dispatch_async(reader, ^{
       const BOOL allowed = [address startAccessingSecurityScopedResource];
@@ -75,11 +78,13 @@ void startAppleFiles()
 {
     const SEL name = NSSelectorFromString(@"handleURL:");
     const Class scene = NSClassFromString(@"SDLUIKitSceneDelegate");
+
     if (scene == Nil || class_getInstanceMethod(scene, name) == nullptr)
     {
         log("Files cannot be opened with this program: SDL's part for it is another");
         return;
     }
+
     class_replaceMethod(scene, name, reinterpret_cast<IMP>(giveAddress), "v@:@");
 }
 
@@ -98,6 +103,7 @@ void setAppleDrops(SDL_Window* window, bool takes)
 {
     NSWindow* const shown = (__bridge NSWindow*)SDL_GetPointerProperty(SDL_GetWindowProperties(window),
                                                                        SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, nullptr);
+
     if (takes)
     {
         [shown registerForDraggedTypes:@[ NSPasteboardTypeFileURL ]];

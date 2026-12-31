@@ -35,7 +35,9 @@ int32_t altitudeOfHeight(int32_t y)
     {
         return 1;
     }
+
     const int32_t metres = sar(y, 5);
+
     return metres >= kHighestAltitude ? kHighestAltitude : metres;
 }
 
@@ -56,6 +58,7 @@ bool PlayerAircraft::place(World& world, const Vector3i& position, uint16_t star
     aero.pitchDamping = tables.pitchDamping;
     aero.groundLift = tables.groundLift;
     aero.groundPitch = tables.groundPitch;
+
     // The pilot's controls cleared, their reader chosen: the joystick's (centred) or the keyboard's.
     world.input.clear();
     world.input.selectReader(world.joystick);
@@ -80,6 +83,7 @@ bool PlayerAircraft::place(World& world, const Vector3i& position, uint16_t star
     {
         flags |= kObjectPlayer;
     }
+
     fmPose = pose;
     path = transpose(fmPose.axes);
     fmPoseFine.axes = toFine(fmPose.axes);
@@ -95,20 +99,25 @@ bool PlayerAircraft::place(World& world, const Vector3i& position, uint16_t star
     alphaRate = 0;
     slowStepIn = 0;
     airDensity = 0x1000;
+
     const AirData air = airAt(world.atmosphere, altitude, speed);
+
     mach = air.mach;
     airDensity = air.density;
     engines.reset();
     world.engineTrails = {};
     engines.maxThrust = tables.thrustRows[0].maxThrust;
     engines.afterburnerThrust = tables.thrustRows[0].afterburnerThrust;
+
     // The fuel: the group's pilot bytes 4..7 as a 32-bit value, in kg.
     const std::array<uint8_t, 8>& pilots = flightGroup.record.pilots;
     const uint32_t fuelKg = static_cast<uint32_t>(pilots[4]) | static_cast<uint32_t>(pilots[5]) << 8 |
                             static_cast<uint32_t>(pilots[6]) << 16 | static_cast<uint32_t>(pilots[7]) << 24;
+
     engines.fuel = shl(static_cast<int32_t>(fuelKg), 10);
     engines.state = {EngineState::Running, EngineState::Running};
     engines.thrustAndFuel(tables, world.atmosphere, mach, altitude);
+
     if ((switches.on & Switches::kGear) != 0)
     {
         regime = kRegimeGround;
@@ -120,14 +129,17 @@ bool PlayerAircraft::place(World& world, const Vector3i& position, uint16_t star
         engines.thrust = {engines.maxThrust, engines.maxThrust};
         world.input.throttle = kMilitaryThrottle;
         qScaled = sar(mul(sar(mul(airDensity, speed), 12), speed), 6);
+
         if (qScaled != 0)
         {
             alpha = static_cast<int16_t>(x86::idiv(x86::Dividend<int32_t>{kTrimmedAlpha}, qScaled).quotient);
         }
     }
+
     updatePose(game);
     oldPosition = {shl(fmPose.position.x, 2), shl(fmPose.position.y, 2), shl(fmPose.position.z, 2)};
     fmPosition = {shl(oldPosition.x, 3), shl(oldPosition.y, 3), shl(oldPosition.z, 3)};
+
     // The stores of the record's extra count (the original's loop, not the stations' own count).
     massFine =
         add(add(engines.fuel, tables.emptyMass), stations.storesMass(flightGroup.record.extraCount, game.tables));
@@ -146,10 +158,12 @@ bool PlayerAircraft::place(World& world, const Vector3i& position, uint16_t star
     world.radio.addMember(0);
     world.playerPlaced = true;
     cockpit = static_cast<uint16_t>((cockpit & ~kCockpitEjected) | kCockpitMessages);
+
     if (world.bareKindFlag && aero.storesDrag == 0)
     {
         kind = 0xFF;
     }
+
     return true;
 }
 
@@ -163,21 +177,26 @@ void PlayerAircraft::startNavigation(const World& world)
 void PlayerAircraft::updateSwitches(const World& world)
 {
     const std::array<int16_t, 7>& whole = world.game.tables.switchTravel;
+
     switches.advance(world.clock, whole);
     switches.moving = static_cast<uint16_t>(switches.moving & (Switches::kParts | Switches::kChanged));
     switchLamps = switches.on;
+
     if ((world.clock & 2) != 0)
     {
         switchLamps ^= uint32_t{switches.moving} & Switches::kParts;
     }
+
     switchEffects.drag = 0;
     switchEffects.lift = 0;
     switchEffects.pitchMoment = 0;
+
     for (size_t i = 0; i < data::kSwitchEffects; ++i)
     {
         const data::SwitchEffect& effect = world.game.tables.flight.switchEffects[i];
         const int32_t part = static_cast<int16_t>(
             x86::idiv(x86::Dividend<int32_t>{shl(int32_t{switches.travel[i]}, 14)}, int32_t{whole[i]}).quotient);
+
         switchEffects.drag = add(switchEffects.drag, sar(mul(effect.drag, part), 14));
         switchEffects.lift = add(switchEffects.lift, sar(mul(effect.lift, part), 14));
         switchEffects.pitchMoment = add(switchEffects.pitchMoment, sar(mul(effect.pitchMoment, part), 14));
@@ -190,6 +209,7 @@ void PlayerAircraft::startCobra()
         mach < kCobraMostMach && (lamps & kLampAutopilots) == 0 && (failures & kFailEngines) == 0)
     {
         const int32_t rate = x86::idiv(x86::Dividend<int32_t>{mul(qScaled, 20)}, speed).quotient;
+
         cobraRate = rate;
         regime = kRegimeCobra;
         alphaRate = rate;
@@ -210,21 +230,26 @@ void PlayerAircraft::startFalling()
 void PlayerAircraft::updatePose(const GameData& game)
 {
     const TrigTables trig = game.trigTables();
+
     bodyAxes = identityAxes();
     turnHeading(trig, bodyAxes, beta);
     turnPitch(trig, bodyAxes, alpha);
+
     if (regime != kRegimeFalling)
     {
         pose.axes = fmPose.axes;
         turnHeading(trig, pose.axes, beta);
+
         const int16_t a = alpha;
         const int16_t magnitudeOfA = a < 0 ? x86::neg(a) : a;
+
         if (magnitudeOfA < kSmallAlpha)
         {
             // |a| < 0xE3: a << 14 fits and the division cannot fault.
             const int32_t pushBy = static_cast<int16_t>(shl(int32_t{a}, 14) / kAlphaPushDivisor);
             Vector3s& nose = pose.axes.axis[0];
             const Vector3s& up = pose.axes.axis[1];
+
             nose.x = x86::add(nose.x, static_cast<int16_t>(sar(mul(int32_t{up.x}, pushBy), 14)));
             nose.y = x86::add(nose.y, static_cast<int16_t>(sar(mul(int32_t{up.y}, pushBy), 14)));
             nose.z = x86::add(nose.z, static_cast<int16_t>(sar(mul(int32_t{up.z}, pushBy), 14)));
@@ -235,12 +260,16 @@ void PlayerAircraft::updatePose(const GameData& game)
             turnPitch(trig, pose.axes, a);
         }
     }
+
     if (regime == kRegimeGround)
     {
         const data::GearContact& gear = game.tables.gearContact;
+
         fmPose.position.y = gear.contactHeight;
         fmPoseFine.position.y = shl(gear.contactHeight, 3);
+
         const Vector3s contact = toOuter(pose.axes, gear.point);
+
         pose.position = {sub(fmPose.position.x, int32_t{contact.x}), sub(gear.poseHeight, int32_t{contact.y}),
                          sub(fmPose.position.z, int32_t{contact.z})};
     }
@@ -248,6 +277,7 @@ void PlayerAircraft::updatePose(const GameData& game)
     {
         pose.position = fmPose.position;
     }
+
     poseFine.axes = toFine(pose.axes);
     poseFine.position = positionToFine(pose.position);
 }
@@ -255,11 +285,14 @@ void PlayerAircraft::updatePose(const GameData& game)
 void Warnings::set(int32_t warning, int32_t warningSteps)
 {
     const uint32_t bit = 1u << (static_cast<uint32_t>(warning) & 0x1F);
+
     if ((bit & kAll) == 0)
     {
         return;
     }
+
     bits = static_cast<uint16_t>(bits | bit);
+
     if (warning >= kCaution && warning <= kLaunch)
     {
         steps[static_cast<size_t>(warning - kCaution)] = warningSteps;
@@ -278,20 +311,25 @@ void Warnings::countDown()
     {
         return;
     }
+
     uint16_t left = bits;
+
     for (int32_t warning = kCaution; warning <= kLaunch; ++warning)
     {
         const uint16_t bit = static_cast<uint16_t>(1u << warning);
         int32_t& count = steps[static_cast<size_t>(warning - kCaution)];
+
         if ((bits & bit) != 0)
         {
             count = x86::sub(count, 1);
+
             if (count <= 0)
             {
                 left = static_cast<uint16_t>(left & ~bit);
             }
         }
     }
+
     bits = left;
 }
 

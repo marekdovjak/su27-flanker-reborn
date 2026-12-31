@@ -88,11 +88,14 @@ Vector3s halfTurn(const AiAircraft& aircraft, int16_t& length)
                          static_cast<int16_t>(static_cast<int16_t>(aircraft.toPoint.y - nose.y) >> 1),
                          static_cast<int16_t>(static_cast<int16_t>(aircraft.toPoint.z - nose.z) >> 1)};
     int16_t len = static_cast<int16_t>(core::fixed::length(delta));
+
     if (len >= kHalfTurnMost)
     {
         len = kHalfTurnMost;
     }
+
     length = len;
+
     return delta;
 }
 
@@ -100,8 +103,10 @@ Vector3s halfTurn(const AiAircraft& aircraft, int16_t& length)
 Vector3i toward(AiAircraft& aircraft, const Vector3i& point)
 {
     const Vector3i offset{sub(point.x, aircraft.pose.position.x), 0, sub(point.z, aircraft.pose.position.z)};
+
     scaleTo14(offset, aircraft.toPoint);
     normalize(aircraft.toPoint);
+
     return offset;
 }
 } // namespace
@@ -109,6 +114,7 @@ Vector3i toward(AiAircraft& aircraft, const Vector3i& point)
 int32_t AiAircraft::levelOff(World& world)
 {
     const Axes& a = pose.axes;
+
     if (fromFm12(world) && a.axis[0].x == 0 && a.axis[0].z == 0)
     {
         toPoint = {a.axis[1].x, 0, a.axis[1].z};
@@ -117,38 +123,50 @@ int32_t AiAircraft::levelOff(World& world)
     {
         toPoint = {a.axis[0].x, 0, a.axis[0].z};
     }
+
     normalize(toPoint);
+
     const int16_t ahead = static_cast<int16_t>(dot14(toPoint, pose.axes.axis[0]));
+
     wantedUp = ahead > kNoseNearlyLevel ? Vector3s{0, kUp, 0} : toPoint;
+
     const int16_t roll = static_cast<int16_t>(rollToWantedUp(world));
     const int16_t above = static_cast<int16_t>(dot14(toPoint, pose.axes.axis[1]));
+
     wantedRates.z = static_cast<int16_t>(shl(arctangent(world.game.trigTables(), above, ahead), 2));
+
     if (wantedRates.z != 0 || magnitude16(roll) >= kRolled)
     {
         return 0;
     }
+
     pose.axes.axis[1] = {0, kUp, 0};
     pose.axes.axis[0] = toPoint;
     fineUpright(*this);
     poseFine.axes.axis[0] = toFine(toPoint);
     renormalize(world, *this);
     wantedRates.x = 0;
+
     return 1;
 }
 
 int32_t AiAircraft::rollToWantedUp(World& world)
 {
     const Axes& a = pose.axes;
+
     // The wanted up without its part along the nose.
     Vector3s up = wantedUp;
     const int32_t along = static_cast<int16_t>(-static_cast<int16_t>(dot14(up, a.axis[0])));
+
     up.x = static_cast<int16_t>(up.x + sar(mul(int32_t{a.axis[0].x}, along), 14));
     up.y = static_cast<int16_t>(up.y + sar(mul(int32_t{a.axis[0].y}, along), 14));
     up.z = static_cast<int16_t>(up.z + sar(mul(int32_t{a.axis[0].z}, along), 14));
     normalize(up);
+
     const Vector3s cross = cross14(a.axis[1], up);
     const int32_t cosine = dot14(a.axis[1], up);
     int16_t roll = static_cast<int16_t>(arctangent(world.game.trigTables(), dot14(cross, a.axis[0]), cosine));
+
     if (roll < -0x1000)
     {
         roll = -0x1000;
@@ -157,9 +175,11 @@ int32_t AiAircraft::rollToWantedUp(World& world)
     {
         roll = 0x1000;
     }
+
     const int32_t angle = roll;
     const int32_t rate = angle * 4;
     const int32_t most = world.game.tables.aircraftTypes[typeIndex].ai.rollRate;
+
     if (-most > rate)
     {
         wantedRates.x = static_cast<int16_t>(-most);
@@ -168,12 +188,14 @@ int32_t AiAircraft::rollToWantedUp(World& world)
     {
         wantedRates.x = static_cast<int16_t>(most < rate ? most : rate);
     }
+
     return angle;
 }
 
 int32_t AiAircraft::climbTo(World& world, int32_t height, int32_t pitch)
 {
     const data::AircraftAiData& ai = world.game.tables.aircraftTypes[typeIndex].ai;
+
     switch (turnStep)
     {
     case kStepLevel:
@@ -181,18 +203,24 @@ int32_t AiAircraft::climbTo(World& world, int32_t height, int32_t pitch)
         {
             ++turnStep;
         }
+
         break;
+
     case kStepBank:
     {
         // Upright.
         wantedUp = {0, kUp, 0};
+
         const int32_t roll = rollToWantedUp(world);
+
         if ((roll < 0 ? -roll : roll) < kRolled)
         {
             ++turnStep;
         }
+
         break;
     }
+
     case kStepTurn:
     {
         // Pitch toward the climb (or the dive) for the height left, until the vertical speed's pull-out reaches it.
@@ -200,17 +228,25 @@ int32_t AiAircraft::climbTo(World& world, int32_t height, int32_t pitch)
         {
             height = wantedHeight;
         }
+
         toPoint = {pose.axes.axis[0].x, 0, pose.axes.axis[0].z};
+
         const int32_t left = sub(height, pose.position.y);
+
         normalize(toPoint);
+
         const int16_t vy = velocity.y;
         const int32_t pullOut = quotient(mul(mul(int32_t{pose.axes.axis[0].y}, vy), 3), 5);
+
         wantedRates.z = vy > 0 ? int16_t{0x1E} : static_cast<int16_t>(pitchLimit);
+
         const int32_t leftMagnitude = left < 0 ? x86::neg(left) : left;
+
         // (A pitch limit whose low 16 bits are 0 divides by zero: the original's fault, never met.)
         if (quotient(pullOut, wantedRates.z) < leftMagnitude && leftMagnitude >= kClimbClose)
         {
             int32_t angle = 0;
+
             if (static_cast<int32_t>(static_cast<uint32_t>(left) & 0xFFFFFFE0u) < -32000)
             {
                 angle = -1000;
@@ -218,16 +254,20 @@ int32_t AiAircraft::climbTo(World& world, int32_t height, int32_t pitch)
             else
             {
                 angle = sar(left, 5);
+
                 if (angle >= 1000)
                 {
                     angle = 1000;
                 }
             }
+
             angle = shl(angle, 5);
+
             if (pitch == 0)
             {
                 pitch = ai.climbSine;
             }
+
             if (angle < ai.diveSine)
             {
                 angle = ai.diveSine;
@@ -236,38 +276,48 @@ int32_t AiAircraft::climbTo(World& world, int32_t height, int32_t pitch)
             {
                 angle = pitch;
             }
+
             toPoint.y = static_cast<int16_t>(angle);
             normalize(toPoint);
+
             int16_t length = 0;
             const Vector3s delta = halfTurn(*this, length);
             int32_t rate = length;
+
             if (delta.y <= 0)
             {
                 rate = -rate;
             }
+
             wantedRates.z = static_cast<int16_t>(rate * 2);
         }
         else
         {
             ++turnStep;
         }
+
         break;
     }
+
     case kStepRollOut:
     {
         // Pitch back to level, upright.
         toPoint = {pose.axes.axis[0].x, 0, pose.axes.axis[0].z};
         normalize(toPoint);
+
         int16_t length = 0;
         const Vector3s delta = halfTurn(*this, length);
         int32_t rate = length;
+
         if (delta.y <= 0)
         {
             rate = -rate;
         }
+
         pose.axes.axis[1] = {0, kUp, 0};
         wantedRates.z = static_cast<int16_t>(rate * 2);
         fineUpright(*this);
+
         if (magnitude16(wantedRates.z) <= 4)
         {
             rates.z = 0;
@@ -276,14 +326,19 @@ int32_t AiAircraft::climbTo(World& world, int32_t height, int32_t pitch)
             poseFine.axes.axis[0] = toFine(toPoint);
             renormalize(world, *this);
             turnStep = kStepLevel;
+
             return 1;
         }
+
         renormalize(world, *this);
+
         break;
     }
+
     default:
         break;
     }
+
     return 0;
 }
 
@@ -291,8 +346,11 @@ int32_t AiAircraft::turnTo(World& world, const Vector3i& point)
 {
     const data::AircraftAiData& ai = world.game.tables.aircraftTypes[typeIndex].ai;
     const Vector3i offset = toward(*this, point);
+
     trimAlpha = sar(sub(int32_t{800}, int32_t{indicatedSpeed}), 2);
+
     Axes& a = pose.axes;
+
     switch (turnStep)
     {
     case kStepLevel:
@@ -300,48 +358,63 @@ int32_t AiAircraft::turnTo(World& world, const Vector3i& point)
         {
             ++turnStep;
         }
+
         break;
+
     case kStepBank:
     {
         // Bank toward the point.
         if (fromFm12(world))
         {
             const int32_t ahead = dot14(a.axis[0], toPoint);
+
             if (ahead > kLinedUp)
             {
                 turnStep = kStepRollOut;
                 return 0;
             }
+
             if (ahead > kNearlyLinedUp)
             {
                 const int32_t aside = dot14(toPoint, a.axis[2]);
+
                 wantedRates.y =
                     static_cast<int16_t>(shl(arctangent(world.game.trigTables(), x86::neg(aside), ahead), 2));
+
                 return 0;
             }
+
             int32_t lean = ai.turnFactor;
+
             if (ahead <= kHalfLean)
             {
                 lean = sar(lean, 1);
             }
+
             if (lean != 0)
             {
                 // The point within one and a half turns' radius: no turn, upright.
                 const int32_t radius = sar(mul(mul(lean, speed), speed), 15);
                 const int32_t distance = approxLength3(offset.x, offset.y, offset.z);
+
                 if (quotient(mul(radius, 3), 2) > distance)
                 {
                     nearPoint = 2;
                     turnStep = kStepRollOut;
                     wantedUp = {0, kUp, 0};
+
                     return 0;
                 }
             }
+
             const int16_t noseZ = a.axis[0].z;
+
             wantedUp.y = static_cast<int16_t>(lean);
             wantedUp.x = static_cast<int16_t>(sar(-int32_t{noseZ}, 1));
             wantedUp.z = static_cast<int16_t>(sar(int32_t{a.axis[0].x}, 1));
+
             const Vector3s toSide{static_cast<int16_t>(-noseZ), 0, a.axis[0].x};
+
             if (dot14(toPoint, toSide) < 0)
             {
                 wantedUp.x = static_cast<int16_t>(sar(int32_t{a.axis[0].z}, 1));
@@ -352,14 +425,19 @@ int32_t AiAircraft::turnTo(World& world, const Vector3i& point)
         else
         {
             const int16_t noseZ = static_cast<int16_t>(-a.axis[0].z);
+
             wantedUp = {noseZ, static_cast<int16_t>(ai.turnFactor), a.axis[0].x};
+
             const Vector3s toSide{noseZ, 0, a.axis[0].x};
+
             if (dot14(toPoint, toSide) < 0)
             {
                 wantedUp = {a.axis[0].z, static_cast<int16_t>(ai.turnFactor), static_cast<int16_t>(-a.axis[0].x)};
             }
         }
+
         normalize(wantedUp);
+
         if (magnitude16(static_cast<int16_t>(rollToWantedUp(world))) < kRolled)
         {
             poseFine.axes.axis[0].y = 0;
@@ -367,8 +445,10 @@ int32_t AiAircraft::turnTo(World& world, const Vector3i& point)
             ++turnStep;
             renormalize(world, *this);
         }
+
         break;
     }
+
     case kStepTurn:
     {
         // The level turn at this bank, the nose kept level, until the turn needed is less than its pitch rate or the
@@ -377,39 +457,54 @@ int32_t AiAircraft::turnTo(World& world, const Vector3i& point)
         a.axis[0].y = 0;
         renormalize(world, *this);
         velocity.y = 0;
+
         int16_t length = 0;
+
         halfTurn(*this, length);
+
         int16_t needed = static_cast<int16_t>(length * 2);
         int32_t perSpeed = speed;
+
         if (perSpeed <= 1)
         {
             perSpeed = 1;
         }
+
         perSpeed = quotient(kLevelTurnRate, perSpeed);
+
         const int16_t upY = a.axis[1].y;
+
         // (An up axis level, y 0, divides by zero: the original's fault, never met in a bank.)
         const int16_t pitchRate = static_cast<int16_t>(
             static_cast<int16_t>(static_cast<int16_t>(shl(quotient(0x200000, upY), 2)) - (upY >> 5)));
+
         wantedRates.z = static_cast<int16_t>(sar(mul(int32_t{pitchRate}, perSpeed), 9));
         wantedRates.y = static_cast<int16_t>(sar(mul(int32_t{static_cast<int16_t>(a.axis[2].y >> 5)}, perSpeed), 9));
+
         if (needed > 0x4000)
         {
             needed = 0x4000;
         }
+
         int32_t reach =
             quotient(mul(mul(int32_t{needed}, speed), 3), static_cast<int32_t>(length2(wantedRates.y, wantedRates.z)));
+
         reach = sar(reach, 1);
+
         if (approxLength3(offset.x, offset.y, offset.z) < reach)
         {
             nearPoint = 2;
         }
+
         if (wantedRates.z > needed || nearPoint == 2)
         {
             wantedUp = {0, kUp, 0};
             ++turnStep;
         }
+
         break;
     }
+
     case kStepRollOut:
         if (magnitude16(static_cast<int16_t>(rollToWantedUp(world))) < kRolled)
         {
@@ -420,23 +515,30 @@ int32_t AiAircraft::turnTo(World& world, const Vector3i& point)
             renormalize(world, *this);
             turnStep = kStepLevel;
             wantedRates.x = 0;
+
             if (dot14(a.axis[0], toPoint) > 0 && nearPoint != 2)
             {
                 return 1;
             }
+
             nearPoint = 1;
+
             return 2;
         }
+
         break;
+
     default:
         break;
     }
+
     return 0;
 }
 
 int32_t AiAircraft::flyTo(World& world, const Vector3i& point)
 {
     trimAlpha = sar(sub(int32_t{800}, int32_t{indicatedSpeed}), 2);
+
     switch (manoeuvre)
     {
     case kFlyStraight:
@@ -451,6 +553,7 @@ int32_t AiAircraft::flyTo(World& world, const Vector3i& point)
         {
             // Aimed again: the point behind turns, else the steps to it (at most 0xA0) until the next aim.
             const Vector3i offset = toward(*this, point);
+
             if (static_cast<int16_t>(dot14(pose.axes.axis[0], toPoint)) <= 0)
             {
                 ++manoeuvre;
@@ -458,36 +561,46 @@ int32_t AiAircraft::flyTo(World& world, const Vector3i& point)
             else
             {
                 uint16_t steps = static_cast<uint16_t>(quotient(approxLength3(offset.x, offset.y, offset.z), speed));
+
                 if (steps >= kMostFlyToSteps)
                 {
                     steps = kMostFlyToSteps;
                 }
+
                 manoeuvreTime = steps;
             }
         }
+
         break;
+
     case kFlyBehind:
         if (climbTo(world, pose.position.y, 0) != 0)
         {
             manoeuvre = kFlyStraight;
             return -1;
         }
+
         break;
+
     case kFlyTurn:
     {
         const int16_t turned = static_cast<int16_t>(turnTo(world, point));
+
         if (turned == 1)
         {
             ++manoeuvre;
             return -2;
         }
+
         if (turned == 2)
         {
             manoeuvre = kFlyStraight;
             return -1;
         }
+
         break;
     }
+
     case kFlyTrack:
     {
         // Every 16th step the nose set onto the point while it is far ahead; then there.
@@ -495,36 +608,49 @@ int32_t AiAircraft::flyTo(World& world, const Vector3i& point)
         {
             break;
         }
+
         const Vector3i offset = toward(*this, point);
         const int32_t beyond = sub(approxLength3(offset.x, offset.y, offset.z), shl(speed, 5));
+
         pose.axes.axis[1] = {0, kUp, 0};
         fineUpright(*this);
+
         const int16_t ahead = static_cast<int16_t>(dot14(pose.axes.axis[0], toPoint));
+
         if (beyond > 0 && ahead > kOnTrack)
         {
             pose.axes.axis[0] = toPoint;
             poseFine.axes.axis[0] = toFine(toPoint);
             renormalize(world, *this);
+
             break;
         }
+
         manoeuvre = kFlyStraight;
         renormalize(world, *this);
+
         return -1;
     }
+
     default:
         break;
     }
+
     return 0;
 }
 
 int32_t AiAircraft::modeRoute(World& world)
 {
     int32_t result = 0;
+
     aiFlags |= kAiFollowsTerrain;
+
     const Waypoint& point = route[waypoint];
+
     if (modeStep == 1)
     {
         const int32_t turned = turnTo(world, point.position);
+
         if (turned == 1)
         {
             ++modeStep;
@@ -540,6 +666,7 @@ int32_t AiAircraft::modeRoute(World& world)
     {
         result = flyTo(world, point.position);
     }
+
     if (result == -1)
     {
         // A waypoint that locks the altitude: no terrain following, the collision check on the ground and its
@@ -548,13 +675,16 @@ int32_t AiAircraft::modeRoute(World& world)
         {
             aiFlags |= kAiAltitudeLocked;
             collision.flags = static_cast<uint8_t>(collision.flags | kCollideTerrain | kCollideCellObjects);
+
             return result;
         }
+
         if (point.kind == kAiPointUnlockAltitude)
         {
             unlockAltitude();
         }
     }
+
     return result;
 }
 

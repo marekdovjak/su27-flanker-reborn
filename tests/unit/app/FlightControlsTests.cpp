@@ -24,7 +24,9 @@ constexpr uint16_t kAlt = 0x38;
 uint8_t fn(std::string_view id)
 {
     const uint8_t function = data::controlFunctionOf(id);
+
     REQUIRE(function != data::kNoFunction);
+
     return function;
 }
 
@@ -50,12 +52,15 @@ struct Game
     {
         given.clear();
         keys.key(place, true, repeat);
+
         return given;
     }
+
     std::string up(uint16_t place)
     {
         given.clear();
         keys.key(place, false, false);
+
         return given;
     }
 };
@@ -63,11 +68,13 @@ struct Game
 data::DeviceState stick(uint16_t product = 1)
 {
     data::DeviceState d;
+
     d.id = {0x1000, product, 0, false};
     d.name = "Stick";
     d.axisCount = 4;
     d.buttonCount = 16;
     d.hatCount = 1;
+
     return d;
 }
 } // namespace
@@ -75,28 +82,35 @@ data::DeviceState stick(uint16_t product = 1)
 TEST_CASE("control keys: with nothing assigned every key passes as it is")
 {
     Game g;
+
     for (uint16_t place = 1; place < 0x180; ++place)
     {
         std::array<char, 8> scratch{};
         const std::string name(data::keyPlaceName(place, scratch));
+
         CHECK(g.down(place) == "+" + name + " ");
         CHECK(g.down(place, true) == "*" + name + " ");
         CHECK(g.up(place) == "-" + name + " ");
     }
+
     for (const uint16_t with : {kCtrl, uint16_t{0x11D}, kShift, uint16_t{0x36}, kAlt, uint16_t{0x138}})
     {
         g.down(with);
+
         for (uint16_t place = 1; place < 0x180; ++place)
         {
             if (data::isModifierPlace(place))
             {
                 continue;
             }
+
             std::array<char, 8> scratch{};
             const std::string name(data::keyPlaceName(place, scratch));
+
             CHECK(g.down(place) == "+" + name + " ");
             CHECK(g.up(place) == "-" + name + " ");
         }
+
         g.up(with);
     }
 }
@@ -104,6 +118,7 @@ TEST_CASE("control keys: with nothing assigned every key passes as it is")
 TEST_CASE("control keys: a key assigned gives the function's own, and one taken away nothing")
 {
     Game g;
+
     g.controls.setKey(fn("gear"), {0x31, 0}, false); // N
     CHECK(g.down(0x31) == "+G ");
     CHECK(g.down(0x31, true) == "*G ");
@@ -116,6 +131,7 @@ TEST_CASE("control keys: a key assigned gives the function's own, and one taken 
     g.controls.setKey(fn("fire"), {0x1E, 0}, false); // A
     CHECK(g.down(0x1E) == "+Space ");
     CHECK(g.up(0x1E) == "-Space ");
+
     // With Shift it is still that key, the Shift the game's; R, taken from the throttle, is no more it.
     CHECK(g.down(kShift) == "+Shift ");
     CHECK(g.down(0x1E) == "+Space ");
@@ -129,6 +145,7 @@ TEST_CASE("control keys: a key assigned gives the function's own, and one taken 
 TEST_CASE("control keys: Ctrl, Shift and Alt made and put back round a function's key")
 {
     Game g;
+
     g.controls.setKey(fn("eject"), {0x31, 0}, false);
     CHECK(g.down(0x31) == "+Ctrl +E -E -Ctrl ");
     CHECK(g.down(0x31, true).empty()); // once
@@ -162,6 +179,7 @@ TEST_CASE("control keys: Ctrl, Shift and Alt made and put back round a function'
 TEST_CASE("control keys: a trim held on a button leaves the other keys what they are")
 {
     Game g;
+
     g.given.clear();
     g.keys.press(fn("trim-forward"));
     CHECK(g.given == "+Ctrl +Semicolon ");
@@ -176,6 +194,7 @@ TEST_CASE("control keys: a trim held on a button leaves the other keys what they
     g.given.clear();
     g.keys.release(fn("trim-left"));
     CHECK(g.given == "-Comma -Ctrl ");
+
     // The player's own Ctrl beside it.
     g.keys.press(fn("trim-left"));
     CHECK(g.down(kCtrl) == "+Ctrl ");
@@ -187,6 +206,7 @@ TEST_CASE("control keys: let go while a trim is held, a key or a function is let
 {
     // (Under Ctrl the game takes a key for a command and never clears what its press began: the trigger would stay.)
     Game g;
+
     g.keys.press(fn("trim-forward"));
     CHECK(g.down(0x39) == "-Ctrl +Space +Ctrl +Semicolon ");
     CHECK(g.up(0x39) == "-Ctrl -Space +Ctrl +Semicolon ");
@@ -216,6 +236,7 @@ TEST_CASE("control keys: let go while a trim is held, a key or a function is let
 TEST_CASE("control keys: a function held by two things is let go with the last one")
 {
     Game g;
+
     g.controls.setKey(fn("fire"), {0x31, 0}, true);
     CHECK(g.down(0x31) == "+Space ");
     g.given.clear();
@@ -233,10 +254,13 @@ TEST_CASE("flight controls: the first joystick flies as it always did, its hat l
     Game g;
     FlightControls f(g.controls, {});
     std::array<data::DeviceState, 1> d{stick()};
+
     d[0].axes = {1000, -2000, 32767, 4};
     f.refresh(d, 0, true, true, g.keys);
     CHECK(f.device() == sim::JoystickDevice{true, true, true});
+
     const sim::JoystickReading now = sim::joystickReadingOf(std::span<const int16_t>(d[0].axes).first(4), 0, {});
+
     CHECK(f.reading() == now);
     CHECK(f.takeNews().size() == 1);
     CHECK(g.given.empty());
@@ -255,6 +279,7 @@ TEST_CASE("flight controls: the first joystick flies as it always did, its hat l
     f.refresh(d, 1000 + FlightControls::kAgainFirstUs + FlightControls::kAgainUs, true, true, g.keys);
     CHECK(g.given == "*Num8 *Num8 ");
     g.given.clear();
+
     // Taken away: what it held is let go.
     f.refresh({}, 2000000, true, true, g.keys);
     CHECK(g.given == "-Space -Num8 ");
@@ -267,6 +292,7 @@ TEST_CASE("flight controls: a button held since before, or for a page, does noth
     Game g;
     FlightControls f(g.controls, {});
     std::array<data::DeviceState, 1> d{stick()};
+
     d[0].pressed = 1;
     f.refresh(d, 0, true, true, g.keys);
     f.refresh(d, 10, true, true, g.keys);
@@ -291,12 +317,15 @@ TEST_CASE("flight controls: the window left, what a device holds is let go in th
 {
     Game g;
     data::DeviceProfile own;
+
     own.id = stick(1).id;
     REQUIRE(own.bind(control("button1"), fn("fire")));
     REQUIRE(own.bind(control("button2"), fn("trim-forward")));
     REQUIRE(g.controls.keep(own));
+
     std::array<data::DeviceState, 1> d{stick(1)};
     FlightControls f(g.controls, {});
+
     f.refresh(d, 0, true, true, g.keys);
     d[0].pressed = 3;
     f.refresh(d, 1, true, true, g.keys);
@@ -324,13 +353,17 @@ TEST_CASE("flight controls: assigned anew in the flight, nothing stays held and 
     Game g;
     FlightControls f(g.controls, {});
     std::array<data::DeviceState, 1> d{stick()};
+
     d[0].axes = {20000, -20000, 8000, 9000};
     f.refresh(d, 0, true, true, g.keys);
     CHECK(f.takeNews().size() == 1);
+
     const sim::JoystickReading before = f.reading();
+
     d[0].pressed = 1;
     f.refresh(d, 10, true, true, g.keys);
     CHECK(g.given == "+Space ");
+
     // The page: the stick and the rudder in the middle, the throttle as it was, whatever is moved.
     f.setAside(true);
     d[0].axes = {-30000, 30000, -30000, -30000};
@@ -340,8 +373,10 @@ TEST_CASE("flight controls: assigned anew in the flight, nothing stays held and 
     CHECK(f.reading().y == data::kJoystickReadingCentre);
     CHECK(f.reading().rudder == data::kJoystickReadingCentre);
     CHECK(f.reading().throttle == before.throttle);
+
     // The button is another function's, the throttle nobody's.
     data::DeviceProfile profile;
+
     profile.id = d[0].id;
     profile.setName("Stick");
     REQUIRE(profile.bind(control("axis1"), data::kAxisRoll, {}));
@@ -370,23 +405,33 @@ TEST_CASE("flight controls: a stick, a lever and pedals of three devices are one
 {
     Game g;
     data::DeviceProfile lever;
+
     lever.id = stick(2).id;
     REQUIRE(lever.bind(control("axis1"), data::kAxisThrottle));
     REQUIRE(g.controls.keep(lever));
+
     data::DeviceProfile pedals;
+
     pedals.id = stick(3).id;
+
     data::AxisTuning reversed;
+
     reversed.reversed = true;
     REQUIRE(pedals.bind(control("axis3"), data::kAxisRudder, reversed));
     REQUIRE(g.controls.keep(pedals));
+
     std::array<data::DeviceState, 3> d{stick(2), stick(3), stick(1)};
+
     d[0].axes[0] = -32768;
     d[1].axes[2] = 32767;
+
     FlightControls f(g.controls, {});
+
     f.refresh(d, 0, true, true, g.keys);
     CHECK(f.device() == sim::JoystickDevice{true, true, true});
     CHECK(f.reading().throttle == 0);
     CHECK(f.reading().rudder == 0);
+
     // The usual joystick has a throttle and a rudder too: the one a hand moved last counts.
     d[2].axes[2] = 32767;
     f.refresh(d, 1, true, true, g.keys);
@@ -404,20 +449,26 @@ TEST_CASE("flight controls: an axis not squared says so to the simulation, a cha
 {
     Game g;
     data::DeviceProfile own;
+
     own.id = stick(1).id;
+
     data::AxisTuning straight;
+
     straight.linear = true;
     REQUIRE(own.bind(control("axis1"), data::kAxisRoll, straight));
     REQUIRE(own.bind(control("axis2"), data::kAxisPitch));
     REQUIRE(own.bind(control("axis3"), data::kAxisRudder, straight));
     REQUIRE(g.controls.keep(own));
+
     std::array<data::DeviceState, 1> d{stick(1)};
     FlightControls f(g.controls, {});
+
     f.refresh(d, 0, true, true, g.keys);
     CHECK(f.reading().linear == (data::kJoystickAxisX | data::kJoystickAxisRudder));
 
     // The virtual joystick beside a stick without a rudder: its own rudder is squared.
     const scene::VirtualStick virtualStick;
+
     CHECK(app::virtualReading(virtualStick, &f.reading(), {true, false, false}).linear == data::kJoystickAxisX);
     CHECK(app::virtualReading(virtualStick, nullptr, {}).linear == 0);
 
@@ -432,15 +483,20 @@ TEST_CASE("flight controls: what is assigned of a gamepad leaves its layout")
 {
     Game g;
     data::DeviceProfile pad;
+
     pad.id = {0x045E, 0x02A1, 0, true};
     REQUIRE(pad.bind(control("button2"), fn("gear")));
     REQUIRE(pad.bind(control("axis5+"), fn("wheel-brakes")));
     REQUIRE(g.controls.keep(pad));
+
     std::array<data::DeviceState, 1> d{};
+
     d[0].id = pad.id;
     d[0].axisCount = 6;
     d[0].buttonCount = 14;
+
     FlightControls f(g.controls, {});
+
     f.refresh(d, 0, true, true, g.keys);
     CHECK(f.padButtons() == 2);
     CHECK(f.padAxes() == 1u << 4);
@@ -456,26 +512,35 @@ TEST_CASE("flight controls: a gamepad's assigned stick is no joystick: it lies o
 {
     Game g;
     data::DeviceProfile pad;
+
     pad.id = {0x045E, 0x02A1, 0, true};
+
     data::AxisTuning reversed;
+
     reversed.reversed = true;
     REQUIRE(pad.bind(control("axis1"), data::kAxisRoll));
     REQUIRE(pad.bind(control("axis2"), data::kAxisPitch, reversed));
     REQUIRE(g.controls.keep(pad));
+
     data::DeviceProfile real;
+
     real.id = stick(1).id;
     REQUIRE(real.bind(control("axis1"), data::kAxisRoll));
     REQUIRE(real.bind(control("axis2"), data::kAxisPitch));
     REQUIRE(real.bind(control("axis3"), data::kAxisThrottle));
     REQUIRE(real.bind(control("axis4"), data::kAxisRudder));
     REQUIRE(g.controls.keep(real));
+
     std::array<data::DeviceState, 2> d{};
+
     d[0].id = pad.id;
     d[0].axisCount = 6;
     d[0].buttonCount = 14;
     d[0].axes[1] = 32767;
     d[1] = stick(1);
+
     FlightControls f(g.controls, {});
+
     f.refresh(std::span(d).first(1), 0, true, true, g.keys);
     CHECK(f.device() == sim::JoystickDevice{true, false, false});
     CHECK(f.padDevice() == sim::JoystickDevice{true, false, false});
@@ -485,8 +550,11 @@ TEST_CASE("flight controls: a gamepad's assigned stick is no joystick: it lies o
     // Over the virtual joystick: the stick the pad's assigned one, tuned; the throttle and the rudder the virtual
     // one's.
     scene::VirtualStick own;
+
     own.setThrottle(0x400);
+
     const sim::JoystickReading flown = app::virtualReading(own, &f.reading(), f.device());
+
     CHECK(flown.y == 0);
     CHECK(flown.x == data::kJoystickReadingCentre);
     CHECK(flown.throttle == own.reading().throttle);
@@ -499,7 +567,9 @@ TEST_CASE("flight controls: a gamepad's assigned stick is no joystick: it lies o
     CHECK(f.stick());
     CHECK(f.device() == sim::JoystickDevice{true, true, true});
     CHECK(f.padDevice() == sim::JoystickDevice{true, false, false});
+
     const sim::JoystickReading over = app::virtualReading(own, &f.reading(), f.padDevice());
+
     CHECK(over.y == 0);
     CHECK(over.throttle == own.reading().throttle);
 }
@@ -508,15 +578,19 @@ TEST_CASE("flight controls: a script's joystick")
 {
     std::vector<app::DeviceEntry> entries;
     std::string wrong;
+
     REQUIRE(app::readDeviceScript("button5@10+3,hat1-up@11,axis1@0=-50+100", entries, wrong));
     REQUIRE(entries.size() == 3);
+
     data::DeviceState d = app::scriptedDevice(entries, 11);
+
     CHECK(d.pressed == 1u << 4);
     CHECK(d.hats[0] == data::kHatUp);
     CHECK(d.axes[0] == -16383);
     d = app::scriptedDevice(entries, 13);
     CHECK(d.pressed == 0);
     CHECK(d.hats[0] == 0);
+
     for (const char* const bad :
          {"button17@1", "button1", "button1@x", "button1@1=5", "hat2-up@1", "axis1@1=200", "a@1"})
     {

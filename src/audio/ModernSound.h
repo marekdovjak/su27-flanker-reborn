@@ -72,10 +72,12 @@ public:
     {
         return rate_;
     }
+
     const SoundSwitches& switches() const
     {
         return switches_;
     }
+
     size_t queued() const
     {
         return queuedCount_;

@@ -28,7 +28,9 @@ void Put32(TUint8* at, TUint32 value)
 void WriteAll(RFs& fs, const TDesC& path, const TDesC8& bytes)
 {
     fs.MkDirAll(path);
+
     RFile file;
+
     if (file.Replace(fs, path, EFileWrite) == KErrNone)
     {
         file.Write(bytes);
@@ -41,12 +43,16 @@ TInt Encode(const CFbsBitmap& bitmap, RBuf8& out)
     const TSize size = bitmap.SizeInPixels();
     const TInt row = (size.iWidth * 3 + 3) & ~3;
     const TInt error = out.CreateMax(kHeadBytes + row * size.iHeight);
+
     if (error != KErrNone)
     {
         return error;
     }
+
     out.FillZ();
+
     TUint8* bytes = const_cast<TUint8*>(out.Ptr());
+
     bytes[0] = 'B';
     bytes[1] = 'M';
     Put32(bytes + 2, static_cast<TUint32>(out.Length()));
@@ -57,12 +63,15 @@ TInt Encode(const CFbsBitmap& bitmap, RBuf8& out)
     bytes[26] = 1;
     bytes[28] = 24;
     bitmap.BeginDataAccess();
+
     const TUint8* pixels = reinterpret_cast<const TUint8*>(bitmap.DataAddress());
     const TInt stride = bitmap.DataStride();
+
     for (TInt y = 0; y < size.iHeight; ++y)
     {
         const TUint8* from = pixels + stride * y;
         TUint8* to = bytes + kHeadBytes + row * (size.iHeight - 1 - y);
+
         for (TInt x = 0; x < size.iWidth; ++x, from += 4, to += 3)
         {
             to[0] = from[0];
@@ -70,7 +79,9 @@ TInt Encode(const CFbsBitmap& bitmap, RBuf8& out)
             to[2] = from[2];
         }
     }
+
     bitmap.EndDataAccess(ETrue);
+
     return KErrNone;
 }
 
@@ -79,41 +90,53 @@ TInt Take(RWsSession& ws, RFs& fs, const char*& what)
     CWsScreenDevice* screen = new CWsScreenDevice(ws);
     CFbsBitmap* bitmap = nullptr;
     RBuf8 file;
+
     what = "no screen device";
+
     TInt error = screen == nullptr ? KErrNoMemory : screen->Construct();
+
     if (error == KErrNone)
     {
         what = "no bitmap";
         bitmap = new CFbsBitmap;
         error = bitmap == nullptr ? KErrNoMemory : bitmap->Create(screen->SizeInPixels(), EColor16MU);
     }
+
     if (error == KErrNone)
     {
         what = "no copy of the screen";
         error = screen->CopyScreenToBitmap(bitmap);
     }
+
     if (error == KErrNone)
     {
         what = "no memory for the file";
         error = Encode(*bitmap, file);
     }
+
     if (error == KErrNone)
     {
         what = "ok";
+
         TBuf<32> name;
+
         if (User::CommandLineLength() <= name.MaxLength())
         {
             User::CommandLine(name);
             name.TrimAll();
         }
+
         TFileName path(KFolder);
+
         path.Append(name.Length() > 0 ? static_cast<const TDesC&>(name) : static_cast<const TDesC&>(KPicture()));
         path.Append(KExtension);
         WriteAll(fs, path, file);
     }
+
     file.Close();
     delete bitmap;
     delete screen;
+
     return error;
 }
 } // namespace
@@ -122,20 +145,26 @@ int main()
 {
     RFs fs;
     TInt error = fs.Connect();
+
     if (error != KErrNone)
     {
         return error;
     }
+
     RWsSession ws;
     const char* what = "no window server";
+
     if ((error = ws.Connect()) == KErrNone)
     {
         error = Take(ws, fs, what);
         ws.Close();
     }
+
     TBuf8<96> line;
+
     line.Format(_L8("shot.result=%s (%d)\n"), what, error);
     WriteAll(fs, KReport, line);
     fs.Close();
+
     return error;
 }

@@ -29,6 +29,7 @@ struct WeatherValues
 
     bool operator==(const WeatherValues&) const = default;
 };
+
 inline constexpr int32_t kLeastCloudBase = 2000; // the simulation holds the clouds between them
 inline constexpr int32_t kMostCloudBase = 4000;
 
@@ -45,6 +46,7 @@ struct SystemFacts
     uint16_t bit = 0; // of FailureRecord::failures
     std::string_view name;
 };
+
 // Those the original's editor offers.
 inline constexpr std::array<SystemFacts, 13> kFailingSystems{{{0x0001, "Radar"},
                                                               {0x0004, "Optical sensor"},

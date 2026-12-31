@@ -36,12 +36,16 @@ bool setMenuScene(std::span<uint8_t> mission, int64_t msOfDay)
     {
         return false;
     }
+
     const uint32_t clock = static_cast<uint32_t>(msOfDay * 16 / 1000);
+
     for (size_t i = 0; i < 4; ++i)
     {
         mission[kClockAt + i] = static_cast<uint8_t>(clock >> (8 * i));
     }
+
     mission[kBareKindAt] = 0;
+
     return true;
 }
 
@@ -50,39 +54,53 @@ MenuSceneShot menuSceneShot(float width, float height, float left, float right)
     const float needs = kWide * height;
     const float has = right - left;
     double farther = has > 0.0f && has < needs ? static_cast<double>(needs / has) : 1.0;
+
     farther = farther * kDistance > kFarthest ? kFarthest / kDistance : farther;
+
     MenuSceneShot shot;
+
     shot.look.heading = kHeading / 360.0 * kAngleTurn;
     shot.look.pitch = kPitch / 360.0 * kAngleTurn;
     shot.look.zoom = kDistance * farther;
     shot.axis = (left + right - width) / 2.0f + kLeftOfAxis * height / static_cast<float>(farther);
+
     return shot;
 }
 
 void lightenMenuNight(FrameSnapshot& snapshot)
 {
     sim::TimeOfDayState& day = snapshot.timeOfDay;
+
     day.ambient = day.ambient < kNightAmbient ? kNightAmbient : day.ambient;
     day.sunLight = day.sunLight < kNightLight ? kNightLight : day.sunLight;
+
     int32_t sum = 0;
+
     for (size_t i = kDayFirst; i < kDayLast; ++i)
     {
         const data::Rgb& colour = snapshot.palette[i];
+
         sum += colour.r + colour.g + colour.b;
     }
+
     constexpr int32_t kWanted = kNightMean * 3 * static_cast<int32_t>(kDayLast - kDayFirst);
+
     if (sum <= 0 || sum >= kWanted)
     {
         return;
     }
+
     const auto lighter = [sum](uint8_t part)
     {
         const int32_t value = part * kWanted / sum;
+
         return static_cast<uint8_t>(value > 255 ? 255 : value);
     };
+
     for (size_t i = kDayFirst; i < kDayLast; ++i)
     {
         data::Rgb& colour = snapshot.palette[i];
+
         colour = {lighter(colour.r), lighter(colour.g), lighter(colour.b)};
     }
 }

@@ -45,6 +45,7 @@ public:
     // LoadCockpitFiles). On an error file() names the file.
     OverlayDataError load(sim::GameFiles& files, const sim::GameData& game, sim::FlightHost& host,
                           CockpitPictures& pictures, bool mirrors = false);
+
     std::string_view file() const
     {
         return file_;

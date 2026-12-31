@@ -523,34 +523,44 @@ void setUnitValues(data::TraceRecordValues& o, const World& world, const SimObje
     {
         o.setInt(i, 0);
     }
+
     const GroundObject* unit = object.groundObject();
+
     if (unit == nullptr || !unit->isUnit())
     {
         return;
     }
+
     o.setInt(kUnitSkill, unit->skill);
+
     if (unit->hasSensor())
     {
         o.setInt(kUnitSensorCountdown, unit->sensor.countdown);
     }
+
     if (unit->channelCount > 0)
     {
         const UnitChannel& channel = world.unitChannel(unit->firstChannel);
+
         o.setInt(kUnitChannelCountdown, channel.countdown);
         o.setInt(kUnitChannelTargets, channel.slots);
+
         // The first slot's alone: 0 while it is free, whatever the others hold.
         if (channel.slots > 0)
         {
             o.setInt(kUnitChannelTarget, channel.targets[0].target.id());
         }
     }
+
     if (unit->mountCount > 0)
     {
         const UnitMount& mount = world.unitMount(unit->firstMount);
+
         o.setInt(kUnitMountRounds, mount.rounds);
         o.setInt(kUnitMountCountdown, mount.countdown);
         o.setInt(kUnitMountTarget, mount.target.id());
     }
+
     if (unit->hasLaunchDelay())
     {
         o.setInt(kUnitLaunchDelay, unit->launchDelay);
@@ -565,11 +575,13 @@ public:
     void add(T value)
     {
         const auto bits = static_cast<std::make_unsigned_t<T>>(value);
+
         for (size_t i = 0; i < sizeof(T); ++i)
         {
             hash_ = (hash_ ^ static_cast<uint8_t>(bits >> (8 * i))) * 0x01000193u;
         }
     }
+
     uint32_t value() const
     {
         return hash_;
@@ -583,19 +595,24 @@ private:
 void setContactsValues(data::TraceRecordValues& s, size_t& i, const World& world, uint8_t side)
 {
     const SideContacts* table = world.contacts.peek(side);
+
     if (table == nullptr)
     {
         s.setInt(i++, -1);
         s.setInt(i++, 0);
+
         return;
     }
+
     ContactsHash hash;
+
     for (const SideContact& entry : table->entries)
     {
         if (entry.id == 0)
         {
             continue;
         }
+
         hash.add(entry.id);
         hash.add(entry.seen);
         hash.add(entry.position.x);
@@ -604,6 +621,7 @@ void setContactsValues(data::TraceRecordValues& s, size_t& i, const World& world
         hash.add(entry.marks);
         hash.add(entry.heading);
     }
+
     s.setInt(i++, table->count);
     s.setInt(i++, hash.value());
 }
@@ -613,6 +631,7 @@ void setStillValues(data::TraceRecordValues& s, size_t& i, const World& world)
 {
     int32_t count = 0;
     ContactsHash hash;
+
     for (const SimObject* object = world.objects.firstStill(); object != nullptr; object = object->next())
     {
         ++count;
@@ -621,6 +640,7 @@ void setStillValues(data::TraceRecordValues& s, size_t& i, const World& world)
         hash.add(object->flags);
         hash.add(object->health);
     }
+
     s.setInt(i++, count);
     s.setInt(i++, hash.value());
 }
@@ -630,9 +650,11 @@ void setMapValues(data::TraceRecordValues& s, size_t& i, const HitStore* store)
 {
     const size_t hits = store != nullptr ? store->mapHitCount : 0;
     ContactsHash hitsHash;
+
     for (size_t n = hits; n-- > 0;)
     {
         const MapHit& hit = store->mapHits[n];
+
         hitsHash.add(hit.position.x);
         hitsHash.add(hit.position.y);
         hitsHash.add(hit.position.z);
@@ -640,19 +662,24 @@ void setMapValues(data::TraceRecordValues& s, size_t& i, const HitStore* store)
         hitsHash.add(hit.radius);
         hitsHash.add(hit.clock);
     }
+
     s.setInt(i++, static_cast<int64_t>(hits));
     s.setInt(i++, hitsHash.value());
+
     const size_t craters = store != nullptr ? store->craterCount : 0;
     ContactsHash cratersHash;
+
     for (size_t n = craters; n-- > 0;)
     {
         const Crater& crater = store->craters[n];
+
         cratersHash.add(crater.kind);
         cratersHash.add(crater.position.x);
         cratersHash.add(crater.position.y);
         cratersHash.add(crater.position.z);
         cratersHash.add(crater.clock);
     }
+
     s.setInt(i++, static_cast<int64_t>(craters));
     s.setInt(i++, cratersHash.value());
 }
@@ -661,12 +688,14 @@ void setMapValues(data::TraceRecordValues& s, size_t& i, const HitStore* store)
 uint32_t fireContactsHash(const FireControl& f)
 {
     ContactsHash hash;
+
     for (size_t n = 0; n < f.contacts.size() && static_cast<int32_t>(n) < f.contactCount; ++n)
     {
         hash.add(f.contacts[n].object.id());
         hash.add(f.contacts[n].blipY);
         hash.add(f.contacts[n].blipX);
     }
+
     return hash.value();
 }
 
@@ -675,6 +704,7 @@ void setStepValues(data::TraceRecordValues& s, const World& world, bool timeFiel
 {
     const PlayerAircraft& p = world.player;
     size_t i = 0;
+
     // The sub-steps the step ran after its objects (the part its frame's time gave, or the one forced).
     s.setInt(i++, world.rates.flightModelSubSteps - world.fmStepsDue);
     s.setInt(i++, world.clock);
@@ -734,7 +764,9 @@ void setStepValues(data::TraceRecordValues& s, const World& world, bool timeFiel
     s.setInt(i++, p.engines.burnt[1]);
     s.setInt(i++, p.engines.maxThrust);
     s.setInt(i++, p.engines.afterburnerThrust);
+
     const PlayerInput& input = world.input;
+
     s.setInt(i++, input.pitch);
     s.setInt(i++, input.roll);
     s.setInt(i++, input.rudder);
@@ -805,11 +837,14 @@ void setStepValues(data::TraceRecordValues& s, const World& world, bool timeFiel
     s.setInt(i++, p.path.axis[2].x);
     s.setInt(i++, p.path.axis[2].y);
     s.setInt(i++, p.path.axis[2].z);
+
     for (uint8_t side = 0; side < SideContactsTables::kSides; ++side)
     {
         setContactsValues(s, i, world, side);
     }
+
     const Navigation& n = p.navigation;
+
     s.setInt(i++, world.keys.masterMode);
     s.setInt(i++, n.mode);
     s.setInt(i++, n.landingPhase);
@@ -832,7 +867,9 @@ void setStepValues(data::TraceRecordValues& s, const World& world, bool timeFiel
     s.setInt(i++, p.decoys.nextClock);
     setStillValues(s, i, world);
     setMapValues(s, i, world.hitStore);
+
     const FireControl& f = p.fireControl;
+
     s.setInt(i++, f.flags);
     s.setInt(i++, f.radarMode);
     s.setInt(i++, f.aimMode);
@@ -890,6 +927,7 @@ void setStepValues(data::TraceRecordValues& s, const World& world, bool timeFiel
     s.setInt(i++, p.stations.selectedWeapon < 0 ? 0 : p.stations.selectedWeapon);
     s.setInt(i++, p.stations.selectedStation);
     s.setInt(i++, p.ecm);
+
     if (timeField)
     {
         s.setInt(i++, world.frameClock.timeMs);
@@ -909,6 +947,7 @@ void setVector(data::TraceRecordValues& values, size_t first, const core::fixed:
     values.setInt(first + 1, v.y);
     values.setInt(first + 2, v.z);
 }
+
 // A trail's fields: its kind, offset, steps, age, width, the object it follows, its newest place; 0 for any other
 // object.
 void setTrailValues(data::TraceRecordValues& o, const SimObject& object)
@@ -917,11 +956,14 @@ void setTrailValues(data::TraceRecordValues& o, const SimObject& object)
     {
         o.setInt(i, 0);
     }
+
     const Trail* trail = object.trail();
+
     if (trail == nullptr)
     {
         return;
     }
+
     o.setInt(kTrailFlags, trail->kindFlags);
     o.setInt(kTrailWidthShift, trail->widthShift);
     o.setInt(kTrailColour, trail->colour);
@@ -933,10 +975,12 @@ void setTrailValues(data::TraceRecordValues& o, const SimObject& object)
     o.setInt(kTrailWidth, trail->width);
     o.setInt(kTrailObject, trail->followed != nullptr ? trail->followed->id : 0);
     o.setInt(kTrailHead, trail->head);
+
     // The newest place: none written before the first step.
     if (trail->steps != Trail::kFirstSteps)
     {
         const core::fixed::Vector3s& p = trail->points[static_cast<size_t>(trail->head)];
+
         o.setInt(kTrailPoint, p.x);
         o.setInt(kTrailPoint + 1, p.y);
         o.setInt(kTrailPoint + 2, p.z);
@@ -947,19 +991,24 @@ void setTrailValues(data::TraceRecordValues& o, const SimObject& object)
 void setStoresValues(data::TraceRecordValues& o, const SimObject& object)
 {
     o.setInt(kEcm, object.ecm);
+
     if ((object.flags & kObjectAircraft) == 0)
     {
         o.setInt(kStoresEmptied, 0);
         o.setInt(kStoresHash, 0);
+
         return;
     }
+
     const Stations& stations = static_cast<const Aircraft&>(object).stations;
     ContactsHash hash;
+
     for (const Station& s : stations.station)
     {
         hash.add(s.count);
         hash.add(static_cast<uint8_t>(s.weapon < 0 ? 0 : s.weapon));
     }
+
     o.setInt(kStoresEmptied, stations.emptied);
     o.setInt(kStoresHash, hash.value());
 }
@@ -972,11 +1021,14 @@ void setWeaponValues(data::TraceRecordValues& o, const SimObject& object, const 
     {
         o.setInt(i, 0);
     }
+
     const Weapon* weapon = object.weapon();
+
     if (weapon == nullptr)
     {
         return;
     }
+
     o.setInt(kWeaponType, weapon->weaponType);
     o.setInt(kWeaponShooter, weapon->shooterId);
     o.setInt(kWeaponCreated, weapon->created);
@@ -985,11 +1037,13 @@ void setWeaponValues(data::TraceRecordValues& o, const SimObject& object, const 
     o.setInt(kWeaponCollisionGroundIn, weapon->collision.groundIn);
     o.setInt(kWeaponCollisionTileObjectsIn, weapon->collision.cellObjectsIn);
     o.setInt(kWeaponCollisionObjectsIn, weapon->collision.objectsIn);
+
     if (const Shell* shell = weapon->shell(); shell != nullptr)
     {
         o.setInt(kWeaponLifetime, shell->lifetime);
         setVector(o, kWeaponFine, shell->velocityFine);
     }
+
     if (const DropBody* body = weapon->dropBody(); body != nullptr)
     {
         o.setInt(kWeaponAge, body->age);
@@ -1004,6 +1058,7 @@ void setWeaponValues(data::TraceRecordValues& o, const SimObject& object, const 
         o.setInt(kDropReleaseX, body->releaseX);
         o.setInt(kDropReleaseZ, body->releaseZ);
     }
+
     if (const GuidedBody* body = weapon->guidedBody(); body != nullptr)
     {
         o.setInt(kWeaponAge, body->age);
@@ -1025,15 +1080,19 @@ void setEffectValues(data::TraceRecordValues& o, const SimObject& object)
     {
         o.setInt(i, 0);
     }
+
     const Effect* effect = object.effect();
+
     if (effect == nullptr)
     {
         return;
     }
+
     o.setInt(kEffectAge, effect->age);
     o.setInt(kEffectLifetime, effect->lifetime);
     o.setInt(kEffectScale, effect->scale);
     o.setInt(kEffectDrag, effect->drag);
+
     if (effect->drag >= 0)
     {
         setVector(o, kEffectFine, effect->velocityFine);
@@ -1044,6 +1103,7 @@ void setEffectValues(data::TraceRecordValues& o, const SimObject& object)
 void setPlumeValues(data::TraceRecordValues& o, const SimObject& object)
 {
     const SmokePlume* plume = object.plume();
+
     o.setInt(kPlumeObject, plume != nullptr && plume->followed != nullptr ? plume->followed->id : 0);
     o.setInt(kPlumeSize, plume != nullptr ? plume->size : 0);
     o.setInt(kPlumeAge, plume != nullptr ? plume->age : 0);
@@ -1058,10 +1118,13 @@ void setAiValues(data::TraceRecordValues& o, const AiAircraft* a)
         {
             o.setInt(i, 0);
         }
+
         return;
     }
+
     size_t i = kAi;
     const auto put = [&o, &i](int64_t value) { o.setInt(i++, value); };
+
     put(a->mode);
     put(a->modeStep);
     put(a->phase);
@@ -1120,12 +1183,14 @@ void setAiValues(data::TraceRecordValues& o, const AiAircraft* a)
     put(a->collision.cellObjectsIn);
     put(a->collision.objectsIn);
     put(a->switches.on);
+
     for (const core::fixed::Vector3i& axis : a->poseFine.axes.axis)
     {
         put(axis.x);
         put(axis.y);
         put(axis.z);
     }
+
     put(a->poseFine.position.x);
     put(a->poseFine.position.y);
     put(a->poseFine.position.z);
@@ -1158,6 +1223,7 @@ data::TraceWriteError TraceRecorder::begin(const TraceRunInfo& info)
         {"writer.code", "this program's simulation"},
     }};
     size_t count = 8;
+
     // The rates and the corrections only when not the original's (deliberate deviations, sim.md "The rates",
     // corrections.md); the joystick only when it
     // read the controls (sim.md "The joystick").
@@ -1165,22 +1231,27 @@ data::TraceWriteError TraceRecorder::begin(const TraceRunInfo& info)
     {
         properties[count++] = {"rates", info.rates};
     }
+
     if (!info.corrections.empty())
     {
         properties[count++] = {"corrections", info.corrections};
     }
+
     if (!info.joystick.empty())
     {
         properties[count++] = {data::kTraceJoystick, info.joystick};
         properties[count++] = {data::kTraceJoystickCalibration, info.joystickCalibration};
     }
+
     data::TraceHeadSpec head;
+
     head.properties = std::span<const data::TraceProperty>(properties).first(count);
     head.controls = info.controls;
     timeField_ = info.timeField;
     head.stepFields =
         std::span<const TraceFieldSpec>(kStepFields).first(timeField_ ? kStepFields.size() : kStepFieldsWithoutTime);
     head.objectFields = kObjectFields;
+
     return writer_.begin(head);
 }
 
@@ -1190,11 +1261,14 @@ data::TraceWriteError TraceRecorder::record(const World& world, uint32_t step)
 
     const uint32_t count = static_cast<uint32_t>(world.objects.count());
     data::TraceWriteError error = writer_.beginStep(step, count);
+
     if (error != data::TraceWriteError::None)
     {
         return error;
     }
+
     data::TraceRecordValues& o = writer_.objectValues();
+
     for (const SimObject* object = world.objects.first(); object != nullptr; object = object->next())
     {
         o.setInt(kId, object->id);
@@ -1203,10 +1277,12 @@ data::TraceWriteError TraceRecorder::record(const World& world, uint32_t step)
         o.setInt(kFlags, object->flags);
         o.setInt(kHealth, object->health);
         setVector(o, kPosition, object->pose.position);
+
         for (size_t a = 0; a < 3; ++a)
         {
             setVector(o, kAxes + 3 * a, object->pose.axes.axis[a]);
         }
+
         setVector(o, kVelocity, object->velocity);
         o.setInt(kSpeed, object->speed);
         setVector(o, kAircraftVelocity, object->aircraftVelocity);
@@ -1218,11 +1294,13 @@ data::TraceWriteError TraceRecorder::record(const World& world, uint32_t step)
         setEffectValues(o, *object);
         setPlumeValues(o, *object);
         error = writer_.writeObject();
+
         if (error != data::TraceWriteError::None)
         {
             return error;
         }
     }
+
     return writer_.endStep();
 }
 

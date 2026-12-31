@@ -29,6 +29,7 @@ struct MapVertex
     float east = 0.0f;
     uint8_t rgba[4] = {0, 0, 0, 255};
 };
+
 static_assert(sizeof(MapVertex) == 16);
 
 // A part of a region: at most 65,536 corners.
@@ -88,6 +89,7 @@ struct MapLens
     // Into a program in use: `scale` clip units a metre (north, east) and `over`; `depth`; `middle`.
     void set(const gl::Functions& functions, gl::GLint scale, gl::GLint depth, gl::GLint middle) const;
 };
+
 // `highest`: the ground's highest place in metres.
 MapLens lensOf(const MapView& view, int32_t width, int32_t height, float highest);
 
@@ -103,16 +105,20 @@ public:
     void destroy();
     // The ground handed to the GPU; `mesh` is not needed after it.
     void setMesh(const MapMesh& mesh);
+
     bool hasMesh() const
     {
         return !parts_.empty();
     }
+
     // Over the whole bound framebuffer, which has a depth.
     void draw(const MapView& view, int32_t width, int32_t height);
+
     size_t partsDrawn() const
     {
         return drawn_;
     }
+
     float highest() const
     {
         return highest_;
@@ -129,6 +135,7 @@ private:
         float reach = 0.0f; // the farthest corner from the centre, across
         bool relief = false;
     };
+
     void freeParts();
 
     const gl::Functions* gl_ = nullptr;

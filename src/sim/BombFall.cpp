@@ -53,10 +53,13 @@ BombFall bombFall(uint32_t kind, const Vector3i& position, const Vector3s& veloc
     const int32_t down = kind == kBombGuided ? int32_t{velocity.y} : int32_t{velocity.y} - kEjectorPush;
     int32_t fastest = kFastestFall;
     std::array<int32_t, 2> drags{kLeastDrag, kLeastDrag};
+
     if (kind == kBombParachute || kind == kBombRocket)
     {
         fastest = kFastestParachuteFall;
+
         const int32_t drag = kind == kBombRocket ? kRocketDrag : kParachuteDrag;
+
         drags = {drag, drag};
     }
     else if (kind == kBombGuided)
@@ -72,6 +75,7 @@ BombFall bombFall(uint32_t kind, const Vector3i& position, const Vector3s& veloc
         add(sub(mul(down, changeTime), sar(mul(sar(mul(pull, changeTime), 4), changeTime), 11)), position.y);
 
     BombFall fall;
+
     if (heightThen > 0)
     {
         fall.time = sub(changeTime, divide(heightThen, fastest));
@@ -81,38 +85,50 @@ BombFall bombFall(uint32_t kind, const Vector3i& position, const Vector3s& veloc
         const int32_t lead = divide(shl(down, 14), pull);
         int32_t root = static_cast<int32_t>(
             squareRoot(static_cast<uint32_t>(add(divide(shl(position.y, 9), sar(pull, 6)), mul(lead, lead)))));
+
         if (pull < 0)
         {
             root = x86::neg(root);
         }
+
         fall.time = add(root, lead);
     }
 
     Vector3s along{velocity.x, 0, velocity.z};
+
     normalize(along);
+
     const size_t ends = drags[0] == drags[1] ? 1 : 2;
+
     for (size_t i = 0; i < ends; ++i)
     {
         const int32_t drag = drags[i];
+
         // The level speed at the end; braked to nothing before it, it goes no further.
         int32_t levelAtEnd = sub(level, productShifted(sar(drag, 3), fall.time, 11));
         int32_t moving = fall.time;
+
         if (levelAtEnd < 0)
         {
             levelAtEnd = 0;
             moving = divide(shl(level, 14), drag);
         }
+
         const int32_t lost = productShifted(productShifted(drag, moving, 4), moving, 11);
         Vector3i& end = i == 0 ? fall.impact : fall.nearest;
+
         end = {add(sub(mul(int32_t{velocity.x}, moving), mulShift14Wide(lost, along.x)), position.x), 0,
                add(sub(mul(int32_t{velocity.z}, moving), mulShift14Wide(lost, along.z)), position.z)};
+
         if (i == 0 && kind == kBombRocket)
         {
             const int32_t carried = static_cast<int16_t>(shl(sub(kRocketLevelSpeed, levelAtEnd), 4));
+
             end.x = add(end.x, part14(along.x, carried));
             end.z = add(end.z, part14(along.z, carried));
         }
     }
+
     return fall;
 }
 

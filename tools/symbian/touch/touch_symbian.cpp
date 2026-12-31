@@ -18,6 +18,7 @@
 #ifndef REBORN_TOUCH_TAG
 #define REBORN_TOUCH_TAG "unknown"
 #endif
+
 #ifndef REBORN_TOUCH_UID3
 #define REBORN_TOUCH_UID3 0
 #endif
@@ -63,6 +64,7 @@ private:
     void Pointer(const TAdvancedPointerEvent& pointer);
     void Key(const char* what, const TKeyEvent& key, TInt repeats);
     void Draw();
+
     TUint32 Ms() const
     {
         return (User::NTickCount() - start_) * static_cast<TUint32>(tickUs_) / 1000;
@@ -84,6 +86,7 @@ private:
 void Test::Line(const TDesC8& line)
 {
     RDebug::Printf("reborn_touch: %S", &line);
+
     if (log_.Length() + line.Length() + 1 <= log_.MaxLength())
     {
         log_.Append(line);
@@ -94,7 +97,9 @@ void Test::Line(const TDesC8& line)
 void Test::WriteLog()
 {
     fs_.MkDirAll(KLogFile);
+
     RFile file;
+
     if (file.Replace(fs_, KLogFile, EFileWrite) == KErrNone)
     {
         file.Write(log_);
@@ -106,18 +111,25 @@ void Test::WriteLog()
 void Test::Pointer(const TAdvancedPointerEvent& pointer)
 {
     ++pointers_;
+
     if (pointer.IsAdvancedPointerEvent())
     {
         ++advanced_;
     }
+
     const TInt number = pointer.PointerNumber();
+
     if (number < 0 || number >= kFingers)
     {
         return;
     }
+
     Finger& finger = fingers_[number];
+
     finger.at = pointer.iPosition;
+
     const char* what = nullptr;
+
     switch (pointer.iType)
     {
     case TPointerEvent::EButton1Down:
@@ -125,29 +137,38 @@ void Test::Pointer(const TAdvancedPointerEvent& pointer)
         finger.down = ETrue;
         finger.moves = 0;
         break;
+
     case TPointerEvent::EButton1Up:
         what = "up";
         finger.down = EFalse;
         break;
+
     case TPointerEvent::EDrag:
         if (finger.moves++ % kMoveEvery == 0)
         {
             what = "move";
         }
+
         break;
+
     default:
         what = "other";
         break;
     }
+
     TInt count = 0;
+
     for (TInt i = 0; i < kFingers; ++i)
     {
         count += fingers_[i].down ? 1 : 0;
     }
+
     most_ = count > most_ ? count : most_;
+
     if (what != nullptr)
     {
         TBuf8<128> line;
+
         line.Format(_L8("touch.finger=%d %s at %d,%d, %d ms, type %d, moves %d, down at once %d"), number, what,
                     finger.at.iX, finger.at.iY, Ms(), static_cast<TInt>(pointer.iType), finger.moves, count);
         Line(line);
@@ -157,7 +178,9 @@ void Test::Pointer(const TAdvancedPointerEvent& pointer)
 void Test::Key(const char* what, const TKeyEvent& key, TInt repeats)
 {
     ++keys_;
+
     TBuf8<128> line;
+
     line.Format(_L8("touch.key=%s, scan %d, code %u, modifiers 0x%x, repeats %d, %d ms"), what, key.iScanCode,
                 key.iCode, key.iModifiers, repeats, Ms());
     Line(line);
@@ -172,20 +195,27 @@ void Test::Draw()
     gc_->SetBrushStyle(CGraphicsContext::ESolidBrush);
     gc_->SetBrushColor(KRgbBlack);
     gc_->DrawRect(TRect(app_.size));
+
     TInt bar = 0;
+
     for (TInt i = 0; i < kFingers; ++i)
     {
         if (!fingers_[i].down)
         {
             continue;
         }
+
         const TUint32 c = kColours[i];
+
         gc_->SetBrushColor(TRgb((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF));
+
         const TPoint half(kDisc / 2, kDisc / 2);
+
         gc_->DrawEllipse(TRect(fingers_[i].at - half, fingers_[i].at + half));
         gc_->DrawRect(TRect(TPoint(10 + bar * 44, 6), TSize(36, 14)));
         ++bar;
     }
+
     gc_->Deactivate();
     app_.window.EndRedraw();
     app_.ws.Flush();
@@ -194,33 +224,44 @@ void Test::Draw()
 TInt Test::Run()
 {
     TInt error = fs_.Connect();
+
     if (error == KErrNone)
     {
         error = log_.Create(kLogSize);
     }
+
     if (error != KErrNone)
     {
         return error;
     }
+
     HAL::Get(HAL::ENanoTickPeriod, tickUs_);
     start_ = User::NTickCount();
+
     const char* failed = "no graphics context";
+
     error = app_.Open(TUid::Uid(REBORN_TOUCH_UID3), KCaption, EFalse, failed, ETrue);
+
     if (error == KErrNone)
     {
         error = app_.screen->CreateContext(gc_);
     }
+
     TBuf8<128> line;
+
     if (error != KErrNone)
     {
         line.Format(_L8("touch.error=%s, %d"), failed, error);
         Line(line);
         WriteLog();
+
         return error;
     }
+
     TInt has = -1;
     TInt most = -1;
     TInt has3d = -1;
+
     HAL::Get(HAL::EPointerNumberOfPointers, has);
     HAL::Get(HAL::EPointerMaxPointers, most);
     HAL::Get(HAL::EPointer3D, has3d);
@@ -232,75 +273,96 @@ TInt Test::Run()
     Draw();
 
     RTimer timer;
+
     error = timer.CreateLocal();
+
     if (error != KErrNone)
     {
         return error;
     }
+
     TRequestStatus eventStatus;
     TRequestStatus timerStatus;
+
     app_.ws.EventReady(&eventStatus);
     timer.After(timerStatus, kTickUs);
+
     TBool focused = app_.Focused();
     const char* ending = nullptr;
     TInt written = log_.Length();
+
     for (TInt seconds = 0; ending == nullptr;)
     {
         User::WaitForAnyRequest();
+
         if (timerStatus != KRequestPending)
         {
             User::ResetInactivityTime();
+
             if (log_.Length() != written)
             {
                 WriteLog();
                 written = log_.Length();
             }
+
             if (++seconds >= kMostSeconds)
             {
                 ending = "three minutes";
             }
+
             timer.After(timerStatus, kTickUs);
         }
         else if (eventStatus != KRequestPending)
         {
             TWsEvent event;
+
             app_.ws.GetEvent(event);
             app_.ws.EventReady(&eventStatus);
+
             switch (event.Type())
             {
             case EEventPointer:
                 Pointer(*event.Pointer());
                 Draw();
                 break;
+
             case EEventKeyDown:
                 Key("down", *event.Key(), 0);
                 break;
+
             case EEventKeyUp:
                 Key("up", *event.Key(), 0);
                 break;
+
             case EEventKey:
                 Key("key", *event.Key(), event.Key()->iRepeats);
                 break;
+
             case EEventFocusGained:
                 focused = ETrue;
                 break;
+
             case EEventFocusLost:
                 if (focused)
                 {
                     ending = "sent to the background";
                 }
+
                 break;
+
             case EEventScreenDeviceChanged:
                 app_.FollowScreen();
                 line.Format(_L8("touch.screen=%dx%d"), app_.size.iWidth, app_.size.iHeight);
                 Line(line);
                 Draw();
                 break;
+
             default:
                 break;
             }
         }
     }
+
     app_.ws.EventReadyCancel();
     User::WaitForRequest(eventStatus);
     timer.Cancel();
@@ -313,6 +375,7 @@ TInt Test::Run()
     Line(line);
     Line(_L8("touch.end=ok"));
     WriteLog();
+
     return KErrNone;
 }
 } // namespace
@@ -320,5 +383,6 @@ TInt Test::Run()
 int main()
 {
     Test test;
+
     return test.Run();
 }

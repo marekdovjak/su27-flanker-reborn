@@ -62,12 +62,16 @@ bool FramePresenter::create(const Functions& functions, char* log, size_t logSiz
 {
     destroy();
     gl_ = &functions;
+
     const Functions& gl = functions;
+
     program_ = makeProgram(gl, kVertexShader, kFragmentShader, kAttributes, 2, log, logSize);
+
     if (program_ == 0)
     {
         return false;
     }
+
     gl.useProgram(program_);
     gl.uniform1i(gl.getUniformLocation(program_, "picture"), 0);
     gl.uniform1i(gl.getUniformLocation(program_, "palette"), 1);
@@ -84,8 +88,10 @@ bool FramePresenter::create(const Functions& functions, char* log, size_t logSiz
     gl.activeTexture(kTexture0);
     gl.bindTexture(kTexture2d, pictureTexture_);
     setNearest(gl);
+
     // A row of one channel is as long as the picture is wide: no padding to 4 bytes.
     gl.pixelStorei(kUnpackAlignment, 1);
+
     return scaler_.create(gl, log, logSize);
 }
 
@@ -95,24 +101,31 @@ void FramePresenter::destroy()
     {
         return;
     }
+
     const Functions& gl = *gl_;
+
     scaler_.destroy();
+
     if (program_ != 0)
     {
         gl.deleteProgram(program_);
     }
+
     if (quad_ != 0)
     {
         gl.deleteBuffers(1, &quad_);
     }
+
     if (pictureTexture_ != 0)
     {
         gl.deleteTextures(1, &pictureTexture_);
     }
+
     if (paletteTexture_ != 0)
     {
         gl.deleteTextures(1, &paletteTexture_);
     }
+
     program_ = quad_ = pictureTexture_ = paletteTexture_ = 0;
     width_ = height_ = 0;
     gl_ = nullptr;
@@ -126,10 +139,14 @@ void FramePresenter::setPicture(std::span<const uint8_t> indices, int32_t width,
         width_ = height_ = 0;
         return;
     }
+
     const Functions& gl = *gl_;
+
     gl.activeTexture(kTexture0);
     gl.bindTexture(kTexture2d, pictureTexture_);
+
     const GLenum format = gl.singleChannelFormat;
+
     gl.texImage2D(kTexture2d, 0, static_cast<GLint>(format), width, height, 0, format, kUnsignedByte, indices.data());
     width_ = width;
     height_ = height;
@@ -141,7 +158,9 @@ void FramePresenter::setPalette(const data::FramePalette& palette)
     {
         return;
     }
+
     std::array<uint8_t, 256 * 4> rgba{};
+
     for (size_t i = 0; i < palette.size(); ++i)
     {
         rgba[i * 4] = palette[i].r;
@@ -149,7 +168,9 @@ void FramePresenter::setPalette(const data::FramePalette& palette)
         rgba[i * 4 + 2] = palette[i].b;
         rgba[i * 4 + 3] = 255;
     }
+
     const Functions& gl = *gl_;
+
     gl.activeTexture(kTexture0 + 1);
     gl.bindTexture(kTexture2d, paletteTexture_);
     gl.texImage2D(kTexture2d, 0, static_cast<GLint>(kRgba), 256, 1, 0, kRgba, kUnsignedByte, rgba.data());
@@ -159,13 +180,16 @@ void FramePresenter::setPalette(const data::FramePalette& palette)
 void FramePresenter::drawQuad() const
 {
     const Functions& gl = *gl_;
+
     gl.useProgram(program_);
     gl.activeTexture(kTexture0 + 1);
     gl.bindTexture(kTexture2d, paletteTexture_);
     gl.activeTexture(kTexture0);
     gl.bindTexture(kTexture2d, pictureTexture_);
     gl.bindBuffer(kArrayBuffer, quad_);
+
     constexpr GLsizei kStride = 4 * sizeof(GLfloat);
+
     gl.vertexAttribPointer(kPosition, 2, kFloat, kFalse, kStride, nullptr);
     gl.vertexAttribPointer(kTexel, 2, kFloat, kFalse, kStride, reinterpret_cast<const void*>(2 * sizeof(GLfloat)));
     gl.enableVertexAttribArray(kPosition);
@@ -179,26 +203,32 @@ void FramePresenter::draw(int32_t areaWidth, int32_t areaHeight, PictureFit fit)
     {
         return;
     }
+
     const Functions& gl = *gl_;
     const PicturePlace place = picturePlace(areaWidth, areaHeight, width_, height_, fit);
     const bool scaled = fit == PictureFit::Fill && scaler_.begin(place, width_, height_);
+
     if (scaled)
     {
         drawQuad();
         scaler_.end();
     }
+
     gl.viewport(0, 0, areaWidth, areaHeight);
     gl.clearColor(0.1f, 0.1f, 0.1f, 1.0f);
     gl.clear(kColorBufferBit);
+
     if (place.width <= 0 || place.height <= 0)
     {
         return;
     }
+
     if (scaled)
     {
         scaler_.draw(place, areaHeight);
         return;
     }
+
     setPlaceViewport(gl, place, areaHeight);
     drawQuad();
 }
@@ -210,9 +240,11 @@ bool FramePresenter::capture(std::span<uint8_t> rgba) const
     {
         return false;
     }
+
     const Functions& gl = *gl_;
     GLuint target = 0;
     GLuint framebuffer = 0;
+
     gl.genTextures(1, &target);
     gl.activeTexture(kTexture0);
     gl.bindTexture(kTexture2d, target);
@@ -221,7 +253,9 @@ bool FramePresenter::capture(std::span<uint8_t> rgba) const
     gl.genFramebuffers(1, &framebuffer);
     gl.bindFramebuffer(kFramebuffer, framebuffer);
     gl.framebufferTexture2D(kFramebuffer, kColorAttachment0, kTexture2d, target, 0);
+
     const bool complete = gl.checkFramebufferStatus(kFramebuffer) == kFramebufferComplete;
+
     if (complete)
     {
         gl.viewport(0, 0, width_, height_);
@@ -229,9 +263,11 @@ bool FramePresenter::capture(std::span<uint8_t> rgba) const
         gl.pixelStorei(kPackAlignment, 4); // rows of R, G, B, A are whole words
         gl.readPixels(0, 0, width_, height_, kRgba, kUnsignedByte, rgba.data());
     }
+
     gl.bindFramebuffer(kFramebuffer, gl.windowFramebuffer);
     gl.deleteFramebuffers(1, &framebuffer);
     gl.deleteTextures(1, &target);
+
     return complete && gl.getError() == kNoError;
 }
 

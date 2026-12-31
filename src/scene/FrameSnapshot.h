@@ -33,10 +33,13 @@ namespace reborn::scene
 inline constexpr uint16_t kScreenCameraFlags = 0x4000;
 inline constexpr int16_t kScreenSunLight = 0x2333;
 inline constexpr int16_t kScreenAmbient = 0x2999;
+
 inline constexpr core::fixed::Vector3s kScreenSunDirection = []
 {
     core::fixed::Vector3s v{0, 1, -1};
+
     core::fixed::normalize(v);
+
     return v;
 }();
 

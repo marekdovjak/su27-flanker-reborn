@@ -30,14 +30,17 @@ public:
     // The host's game told to those who look for one (net/GameSearch.h): the mission's title (UTF-8), whether the other
     // player flies for the other side, the host's callsign as the game has it.
     void tell(std::string_view title, bool against, std::string_view callsign);
+
     bool isOpen() const
     {
         return session_ != nullptr;
     }
+
     bool joins() const
     {
         return joins_;
     }
+
     net::Session& session()
     {
         return *session_;
@@ -48,10 +51,12 @@ public:
     using GoOn = bool (*)();
     bool waitForMission(GoOn goOn = nullptr);
     bool waitForFlight(GoOn goOn = nullptr);
+
     bool givenUp() const
     {
         return givenUp_;
     }
+
     // The flight is over: why, when the host or the network ended it, logged and returned, else empty. The others are
     // told. The host's mission stays with the session as long as this lives: longer than the flight.
     std::string close();

@@ -36,6 +36,7 @@ public:
     protected:
         ~OnTheWay() = default;
     };
+
     OnTheWay* onTheWay = nullptr;
 
     class Computer final : public net::Datagrams
@@ -52,10 +53,12 @@ public:
                 network->put(address, to, bytes);
             }
         }
+
         size_t receive(net::Address& from, std::span<uint8_t> into) override
         {
             return connected ? network->take(address, from, into) : 0;
         }
+
         bool isOwn(const net::Address& other) const override
         {
             return other == address;
@@ -78,6 +81,7 @@ public:
         random_ = random_ * 1664525u + 1013904223u;
         return random_ >> 8;
     }
+
     void seed(uint32_t seed)
     {
         random_ = seed;
@@ -87,15 +91,19 @@ public:
     {
         ++sent;
         bytesSent += static_cast<uint32_t>(bytes.size());
+
         if ((random() & 0xFF) < lostOf256)
         {
             ++lost;
             return;
         }
+
         const int times = (random() & 0xFF) < doubledOf256 ? 2 : 1;
+
         for (int i = 0; i < times; ++i)
         {
             Datagram* datagram = nullptr;
+
             for (Datagram& room : datagrams_)
             {
                 if (room.size == 0)
@@ -104,20 +112,24 @@ public:
                     break;
                 }
             }
+
             if (datagram == nullptr || bytes.size() > datagram->bytes.size())
             {
                 ++noRoom;
                 return;
             }
+
             datagram->from = from;
             datagram->to = to;
             datagram->size = bytes.size();
             datagram->order = ++order_;
             datagram->at = now + delay + (delaySpread != 0 ? random() % delaySpread : 0);
+
             for (size_t b = 0; b < bytes.size(); ++b)
             {
                 datagram->bytes[b] = bytes[b];
             }
+
             if (onTheWay != nullptr)
             {
                 onTheWay->pass(to, datagram->bytes, datagram->size);
@@ -128,6 +140,7 @@ public:
     size_t take(const net::Address& to, net::Address& from, std::span<uint8_t> into)
     {
         Datagram* first = nullptr;
+
         for (Datagram& datagram : datagrams_)
         {
             if (datagram.size != 0 && datagram.to == to && datagram.at <= now &&
@@ -137,17 +150,22 @@ public:
                 first = &datagram;
             }
         }
+
         if (first == nullptr)
         {
             return 0;
         }
+
         const size_t size = first->size < into.size() ? first->size : into.size();
+
         for (size_t b = 0; b < size; ++b)
         {
             into[b] = first->bytes[b];
         }
+
         from = first->from;
         first->size = 0;
+
         return size;
     }
 
@@ -161,6 +179,7 @@ private:
         size_t size = 0;
         std::array<uint8_t, net::kPacketBytes> bytes{};
     };
+
     std::array<Datagram, 2048> datagrams_{};
     uint32_t random_ = 1;
     uint32_t order_ = 0;

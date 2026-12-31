@@ -65,11 +65,13 @@ constexpr Label kLabels[] = {
 std::string_view digits(uint32_t v, std::span<char> out)
 {
     size_t at = out.size();
+
     do
     {
         out[--at] = static_cast<char>('0' + v % 10);
         v /= 10;
     } while (v != 0 && at != 0);
+
     return {out.data() + at, out.size() - at};
 }
 
@@ -92,10 +94,12 @@ size_t TouchControls::shapes(std::span<TouchShape> out) const
         {
             return;
         }
+
         const TouchBox& b = box(control);
         const bool on = lit(control);
         const bool down = held(control);
         const bool fire = control == TouchControl::Fire;
+
         s.box(b,
               down              ? (fire ? kFireHeld : kHeldFill)
               : on              ? kLitFill
@@ -109,9 +113,11 @@ size_t TouchControls::shapes(std::span<TouchShape> out) const
             // How long it was held, filling from the left.
             const Finger* finger = holding(control);
             const double share = finger == nullptr ? 0.0 : finger->heldUs / kEjectUs;
+
             if (share > 0.03)
             {
                 TouchBox filled = b;
+
                 filled.halfWide = b.halfWide * (share > 1.0 ? 1.0 : share);
                 filled.x = b.x - b.halfWide + filled.halfWide;
                 filled.corner = b.corner < filled.halfWide ? b.corner : filled.halfWide;
@@ -127,16 +133,19 @@ size_t TouchControls::shapes(std::span<TouchShape> out) const
                             : popup_ == Popup::Modes && ofList(control)                       ? 17.0
                                                                                               : 13.0;
         const double most = b.halfWide * 2.0 - (roundButton(control) ? 14.0 : 16.0) * unit;
+
         if (control == TouchControl::Pause)
         {
             s.text(flight_.speed == 0 ? kPlaySign : kPauseSign, b.x, b.y, high, most, kText);
             return;
         }
+
         if (control == TouchControl::Time)
         {
             std::array<char, 12> number{};
             std::array<char, 20> words{};
             size_t length = 0;
+
             const auto append = [&](std::string_view text)
             {
                 for (const char c : text)
@@ -144,14 +153,18 @@ size_t TouchControls::shapes(std::span<TouchShape> out) const
                     words[length++] = c;
                 }
             };
+
             append("TIME X");
             append(digits(flight_.speed, number));
             s.text({words.data(), length}, b.x, b.y, high, most, kText);
+
             return;
         }
+
         if (control == TouchControl::Modes)
         {
             const bool narrow = layout_.area().pocket; // no room for the list's sign beside the word
+
             for (const Label& label : kLabels)
             {
                 if (label.control >= TouchControl::Navigation && label.control <= TouchControl::Helmet &&
@@ -160,12 +173,15 @@ size_t TouchControls::shapes(std::span<TouchShape> out) const
                     s.text(label.text, narrow ? b.x : b.x - 10.0 * unit, b.y, high, most, kText);
                 }
             }
+
             if (!narrow)
             {
                 s.text("\x03", b.x + b.halfWide - 18.0 * unit, b.y, 9.0, 0.0, kText);
             }
+
             return;
         }
+
         for (const Label& label : kLabels)
         {
             if (label.control == control)
@@ -178,59 +194,78 @@ size_t TouchControls::shapes(std::span<TouchShape> out) const
     if (shown(TouchControl::Throttle))
     {
         const TouchBox& b = box(TouchControl::Throttle);
+
         s.box(b, kFill, kLine, 1.5);
+
         const double thumbHalf = kThumbHalf * unit;
         const double way = b.halfHigh - thumbHalf;
         const double stop = b.y + way - 2.0 * way * kStopAt;
+
         // The afterburner's part above the stop, the stop's line.
         TouchBox burning = b;
         const double burningBottom = stop - thumbHalf;
+
         burning.halfHigh = (burningBottom - (b.y - b.halfHigh)) / 2.0;
         burning.y = b.y - b.halfHigh + burning.halfHigh;
         burning.corner = b.corner < burning.halfHigh ? b.corner : burning.halfHigh;
         s.box(burning, kBurning, kNone, 0.0);
+
         TouchBox line = b;
+
         line.y = burningBottom;
         line.halfHigh = 1.5 * unit;
         line.corner = 1.0 * unit;
         s.box(line, kText, kNone, 0.0);
+
         TouchBox thumb = b;
+
         thumb.y = b.y + way - 2.0 * way * stick_.lever();
         thumb.halfWide = b.halfWide + 6.0 * unit;
         thumb.halfHigh = thumbHalf;
         thumb.corner = 9.0 * unit;
         s.box(thumb, held(TouchControl::Throttle) ? kText : Colour{0.92f, 0.95f, 0.96f, 0.82f}, kLine, 1.0);
+
         std::array<char, 12> number{};
         constexpr int32_t kMilitary = VirtualStick::kThrottleMilitary;
         const int32_t throttle = stick_.throttle();
         const bool afterburner = throttle >= VirtualStick::kThrottleAfterburner;
         const uint32_t percent = static_cast<uint32_t>((throttle * 100 + kMilitary / 2) / kMilitary);
+
         s.text(afterburner ? std::string_view("AB") : digits(percent, number), thumb.x, thumb.y, small ? 11.0 : 14.0,
                0.0, kDarkText);
+
         if (!small)
         {
             s.text("THROTTLE", b.x + 4.0 * unit, b.y + b.halfHigh + 17.0 * unit, 10.0, 0.0, kText);
         }
     }
+
     if (shown(TouchControl::Rudder))
     {
         const TouchBox& b = box(TouchControl::Rudder);
+
         s.box(b, kFill, kLine, 1.5);
+
         TouchBox mark = b;
+
         mark.halfWide = 1.0 * unit;
         mark.halfHigh = b.halfHigh * 0.6;
         mark.corner = 1.0 * unit;
         s.box(mark, kLine, kNone, 0.0);
+
         TouchBox knob = b;
         const double radius = b.halfHigh - 3.0 * unit;
+
         knob.x = b.x + stick_.rudder() * (b.halfWide - b.halfHigh);
         knob.halfWide = knob.halfHigh = knob.corner = radius;
         s.box(knob, held(TouchControl::Rudder) ? kText : kKnob, kLine, 1.0);
+
         if (!small)
         {
             s.text("RUDDER", b.x, b.y + b.halfHigh + 15.0 * unit, 10.0, 0.0, kText);
         }
     }
+
     if (shown(TouchControl::Stick))
     {
         const TouchBox& ring = box(TouchControl::Stick);
@@ -238,20 +273,27 @@ size_t TouchControls::shapes(std::span<TouchShape> out) const
         const double way = layout_.stickWay();
         double x = stick_.x();
         double y = stick_.y();
+
         // The knob's middle stays within the ring in its corners too.
         const double square = x * x + y * y;
+
         if (square > 1.0)
         {
             double root = square;
+
             for (int32_t i = 0; i < 8; ++i)
             {
                 root = (root + square / root) / 2.0;
             }
+
             x /= root;
             y /= root;
         }
+
         s.box(ring, finger != nullptr ? kFill : kFaintFill, finger != nullptr ? kLine : kFaintLine, 2.0);
+
         TouchBox knob = ring;
+
         knob.x = ring.x + x * way;
         knob.y = ring.y + y * way;
         knob.halfWide = knob.halfHigh = knob.corner = ring.halfWide * 0.32;
@@ -266,15 +308,18 @@ size_t TouchControls::shapes(std::span<TouchShape> out) const
         {
             s.box(under, kPanel, kFaintLine, 1.0);
         }
+
         for (size_t i = static_cast<size_t>(TouchControl::Fire); i < static_cast<size_t>(TouchControl::Head); ++i)
         {
             const TouchControl control = static_cast<TouchControl>(i);
+
             if (ofList(control) == lists)
             {
                 button(control);
             }
         }
     }
+
     return s.count();
 }
 

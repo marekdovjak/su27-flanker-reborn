@@ -20,25 +20,31 @@ public:
     // The mission was just loaded: whether the player's flight is still to come (one there from the start, or none in
     // the mission: false).
     bool start(const sim::World& world);
+
     bool on() const
     {
         return on_;
     }
+
     // Before a picture: the words, empty once the player flies. `keys`: with those of the keyboard that do something.
     std::string_view look(const sim::World& world, bool keys);
     // Another aircraft is in the world and no view was chosen: true once, for the outside view (F2) to be taken.
     bool takesOutsideView(const sim::World& world, const FrameSnapshot& snapshot);
+
     // Whether `snapshot` is a picture of nothing, for the place where the flight begins to stand in.
     bool standsIn(const FrameSnapshot& snapshot) const
     {
         return on_ && !snapshot.viewDrawn;
     }
+
     // The place found, once, by the picture's own ground (not the simulation's); false: the route has none.
     bool findPlace(const sim::World& world, sim::Ground& ground);
+
     bool placed() const
     {
         return placed_;
     }
+
     // `snapshot` made to show it.
     void showPlace(FrameSnapshot& snapshot) const;
 

@@ -124,6 +124,7 @@ struct DeviceState
     std::array<uint8_t, kMostHats> hats{};
     uint64_t pressed = 0; // bit i: button i
 };
+
 inline constexpr std::array<std::string_view, 14> kPadButtonNames{
     "A", "B", "X", "Y", "LB", "RB", "L STICK", "R STICK", "UP", "DOWN", "LEFT", "RIGHT", "VIEW", "MENU"};
 inline constexpr std::array<std::string_view, 6> kPadAxisNames{"LEFT X", "LEFT Y", "RIGHT X", "RIGHT Y", "LT", "RT"};
@@ -146,6 +147,7 @@ struct DeviceControl
 
     bool operator==(const DeviceControl&) const = default;
 };
+
 // Its name in the file (`button1`, `hat1-up`, `axis3`, `axis6+`), numbers from 1; and back, Kind::None for no name.
 std::string_view deviceControlName(const DeviceControl& control, std::array<char, 16>& scratch);
 DeviceControl deviceControlOf(std::string_view name);
@@ -171,6 +173,7 @@ struct AxisTuning
 
     bool operator==(const AxisTuning&) const = default;
 };
+
 // An axis's deflection 0..1 as tuned (without the reverse), for the way 0..1.
 double tunedDeflection(const AxisTuning& tuning, double way);
 // The axis -32768..32767 as the simulation's joystick reads it (0..0x3FFF, its middle 0x2000). `lever`: the throttle,
@@ -203,10 +206,12 @@ struct DeviceProfile
 
     std::string_view nameText() const;
     void setName(std::string_view text);
+
     std::span<const DeviceBinding> all() const
     {
         return {bindings.data(), count};
     }
+
     const DeviceBinding* find(const DeviceControl& control) const;
     // The function's first control; null for none.
     const DeviceBinding* findFunction(uint8_t function) const;
@@ -267,6 +272,7 @@ struct ControlsProblem
     uint32_t line = 0;
     std::string_view reason;
 };
+
 // The assignments of a file's text over the usual ones. What does not read is left out and told in `problems` (up to
 // problems.size(); all of them counted).
 size_t readControls(std::string_view text, Controls& controls, std::span<ControlsProblem> problems);

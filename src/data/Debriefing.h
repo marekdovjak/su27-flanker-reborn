@@ -96,15 +96,19 @@ public:
     {
         return head_;
     }
+
     std::string_view title() const
     {
         return title_;
     }
+
     size_t eventCount() const
     {
         return events_.size() / sizeof(DebriefingEvent);
     }
+
     DebriefingEvent event(size_t index) const;
+
     // The file's bytes up to its events' end.
     size_t size() const
     {

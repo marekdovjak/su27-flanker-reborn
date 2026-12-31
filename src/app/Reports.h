@@ -50,11 +50,13 @@ public:
     // The reports done since: logged, and the latest one's modern picture copied to the clipboard through `window`
     // (null: not copied, the window hidden). Called at every refresh; `wait` waits for every report first.
     void poll(platform::Window* window, bool wait = false);
+
     // How many were written, how many failed.
     uint32_t written() const
     {
         return written_;
     }
+
     uint32_t failed() const
     {
         return failed_;
@@ -70,6 +72,7 @@ private:
         std::atomic<bool> done{false};
         std::thread thread;
     };
+
     static void write(Job& job);
 
     std::vector<std::unique_ptr<Job>> jobs_;

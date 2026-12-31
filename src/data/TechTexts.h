@@ -34,10 +34,12 @@ public:
     bool read(std::span<const uint8_t> file);
 
     const TechText& of(size_t kind) const; // an empty one when there is none
+
     size_t count() const
     {
         return count_;
     }
+
     size_t leftOut() const // the entries of no kind and the second ones
     {
         return leftOut_;
@@ -55,6 +57,7 @@ struct TechLine
     std::string_view value; // the second one; empty: the line has none
     bool deeper = false;    // it belongs to a line above: it starts with a blank
 };
+
 // The next line of `lines`, which moves past it; false at the end. An empty line has neither column.
 bool nextTechLine(std::string_view& lines, TechLine& line);
 

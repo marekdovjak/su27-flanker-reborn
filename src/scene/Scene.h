@@ -35,15 +35,18 @@ public:
     {
         return count_;
     }
+
     const data::Picture& picture(size_t i) const
     {
         return pictures_[i];
     }
+
     // A picture's bytes as the drawing takes them (mapped as the picture is).
     std::span<const uint8_t> bytes(size_t i) const
     {
         return bytes_[i];
     }
+
     int32_t light() const
     {
         return light_;

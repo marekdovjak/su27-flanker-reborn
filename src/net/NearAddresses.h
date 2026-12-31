@@ -26,11 +26,14 @@ public:
     {
         return count_ * kHostsOfNetwork;
     }
+
     Ip at(size_t index) const
     {
         const std::array<uint8_t, 3>& network = networks_[index / kHostsOfNetwork];
+
         return {network[0], network[1], network[2], static_cast<uint8_t>(index % kHostsOfNetwork + 1)};
     }
+
     // Whether it is on one of these networks.
     bool has(const Ip& ip) const;
 

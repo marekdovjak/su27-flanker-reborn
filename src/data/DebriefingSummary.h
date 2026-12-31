@@ -57,9 +57,11 @@ struct DebriefingCounts
     void add(const DebriefingObject& object, bool named)
     {
         const bool alone = named || object.player;
+
         for (size_t i = 0; i < size; ++i)
         {
             const DebriefingObject& one = kinds[i].object;
+
             if (one.kind == object.kind && one.side == object.side && one.group == object.group &&
                 kinds[i].alone == alone && (!alone || one.id == object.id))
             {
@@ -67,6 +69,7 @@ struct DebriefingCounts
                 return;
             }
         }
+
         if (size < kRoom)
         {
             kinds[size++] = {object, 1, alone};
@@ -154,23 +157,28 @@ public:
     {
         return end_;
     }
+
     uint32_t endClock() const // of that end; 0: the flight's
     {
         return endClock_;
     }
+
     bool ejected() const
     {
         return ejected_;
     }
+
     // With ShotDown, OwnWeapon, Crashed (0: nothing had hit it): the weapon's kind and who fired it.
     uint16_t byWeapon() const
     {
         return byWeapon_;
     }
+
     uint16_t byWeaponClass() const
     {
         return byWeaponClass_;
     }
+
     const DebriefingObject& by() const
     {
         return by_;
@@ -186,24 +194,29 @@ public:
     {
         return std::span<const DebriefingWeapon>(weapons_).first(weaponCount_);
     }
+
     const DebriefingLoss& loss(size_t side, DebriefingGroup group) const
     {
         return losses_[side][static_cast<size_t>(group)];
     }
+
     // The mission's marked targets that are this side's: how many (0 without notes) and their losses, which are among
     // the others' too.
     uint32_t marked(size_t side) const
     {
         return marked_[side];
     }
+
     const DebriefingLoss& markedLoss(size_t side) const
     {
         return markedLosses_[side];
     }
+
     std::span<const DebriefingLine> lines() const
     {
         return std::span<const DebriefingLine>(lines_).first(lineCount_);
     }
+
     // What found no room in the lists above.
     uint32_t leftOut() const
     {
@@ -227,6 +240,7 @@ private:
         std::array<bool, 4> destroyedBy{};
         uint8_t nextLine = 0;
     };
+
     // What is known of an id.
     struct Known
     {
@@ -239,6 +253,7 @@ private:
         bool ended = false;
         uint32_t order = 0; // when it came, among all: 0 never
     };
+
     // What an id stands for. The ids go round in a long flight (12 bits, and the original gives one again whether
     // its object is still there or not), so a released object may come with the id of an aircraft still flying:
     // the two are kept apart, the released objects in a table of their own.
@@ -246,6 +261,7 @@ private:
     {
         return released ? released_[id] : known_[id];
     }
+
     // The one of an id that did something to another: of the two, the one that came later.
     Known& doer(uint16_t id)
     {
@@ -263,10 +279,12 @@ private:
     void hitOnLine(uint16_t line, Victim& victim, bool destroyed);
     uint16_t addLine(uint32_t clock, DebriefingLine::What what, const DebriefingObject& who);
     uint16_t victimOf(const DebriefingObject& object, const FlightNotes::GroundHit* place);
+
     bool named(uint16_t id) const
     {
         return notes_ != nullptr && !notes_->nameOf(id).empty();
     }
+
     void readNotes(const FlightNotes& notes);
     void joinSalvos();
     void sortLines();

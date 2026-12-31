@@ -10,10 +10,12 @@ PicturePlace picturePlace(int32_t areaWidth, int32_t areaHeight, int32_t picture
     {
         return {};
     }
+
     int64_t width = 0;
     int64_t height = 0;
     const int64_t wholeFactor =
         areaWidth / pictureWidth < areaHeight / pictureHeight ? areaWidth / pictureWidth : areaHeight / pictureHeight;
+
     if (fit == PictureFit::Whole && wholeFactor >= 1)
     {
         width = pictureWidth * wholeFactor;
@@ -29,6 +31,7 @@ PicturePlace picturePlace(int32_t areaWidth, int32_t areaHeight, int32_t picture
         height = areaHeight;
         width = static_cast<int64_t>(areaHeight) * pictureWidth / pictureHeight;
     }
+
     return {static_cast<int32_t>((areaWidth - width) / 2), static_cast<int32_t>((areaHeight - height) / 2),
             static_cast<int32_t>(width), static_cast<int32_t>(height)};
 }
@@ -39,17 +42,21 @@ int32_t sharpFactor(const PicturePlace& place, int32_t pictureWidth, int32_t pic
     {
         return 0;
     }
+
     if (place.width % pictureWidth == 0 && place.height % pictureHeight == 0 &&
         place.width / pictureWidth == place.height / pictureHeight)
     {
         return 0;
     }
+
     const int32_t across = (place.width - 1) / pictureWidth + 1;
     const int32_t down = (place.height - 1) / pictureHeight + 1;
     int32_t factor = across > down ? across : down;
     const int32_t longest = pictureWidth > pictureHeight ? pictureWidth : pictureHeight;
     const int32_t most = mostTexels / longest;
+
     factor = factor < most ? factor : most;
+
     return factor > 1 ? factor : 1;
 }
 

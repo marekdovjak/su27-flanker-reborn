@@ -49,6 +49,7 @@ public:
         bytes_.insert(bytes_.end(), bytes.begin(), bytes.end());
         return true;
     }
+
     const std::vector<uint8_t>& bytes() const
     {
         return bytes_;
@@ -70,10 +71,12 @@ public:
     bool close(std::string& error);
     // The file, when it is open, closed and deleted: no flight began for it.
     void drop();
+
     bool isOpen() const
     {
         return open_;
     }
+
     const std::string& path() const
     {
         return path_;

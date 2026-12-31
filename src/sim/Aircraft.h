@@ -143,6 +143,7 @@ public:
     {
         return pose;
     }
+
     virtual const core::fixed::PoseFine& flightPoseFine() const
     {
         return poseFine;

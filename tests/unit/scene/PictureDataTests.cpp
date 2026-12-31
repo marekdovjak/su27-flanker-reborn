@@ -33,11 +33,13 @@ struct Bytes
             data[size++] = static_cast<uint8_t>(v);
         }
     }
+
     void u16(uint32_t v)
     {
         u8(v);
         u8(v >> 8);
     }
+
     void set16(size_t at, uint32_t v)
     {
         if (at + 1 < data.size())
@@ -46,14 +48,17 @@ struct Bytes
             data[at + 1] = static_cast<uint8_t>(v >> 8);
         }
     }
+
     uint16_t here() const
     {
         return static_cast<uint16_t>(size + data::kModelOffsetBase);
     }
+
     std::span<const uint8_t> bytes() const
     {
         return {data.data(), size};
     }
+
     std::array<uint8_t, 256> data{};
     size_t size = 0;
 };
@@ -64,19 +69,25 @@ void writePartModel(Bytes& b, uint16_t visibility, std::span<const std::array<ui
 {
     b.size = 0;
     b.u8(0x2E);
+
     for (int i = 0; i < 0x1A; ++i)
     {
         b.u8(0);
     }
+
     const uint16_t table = b.here();
+
     b.u16(0); // the colour word 0
     b.u16(3);
+
     for (const std::array<int16_t, 2> p : {std::array<int16_t, 2>{0, 0}, {100, 1000}, {200, 3000}})
     {
         b.u16(static_cast<uint16_t>(p[0]));
         b.u16(static_cast<uint16_t>(p[1]));
     }
+
     const uint16_t face = b.here();
+
     b.u8(0x10);
     b.u16(0); // no nested model
     b.u16(visibility);
@@ -84,11 +95,13 @@ void writePartModel(Bytes& b, uint16_t visibility, std::span<const std::array<ui
     b.u16(0);
     b.u16(0);
     b.u16(static_cast<uint16_t>(commands.size()));
+
     for (const std::array<uint16_t, 2>& c : commands)
     {
         b.u16(c[0]);
         b.u16((c[0] & data::kModelCommandSource) == 0x200 ? table : c[1]);
     }
+
     b.set16(0x13, b.here()); // the faces
     b.u16(1);
     b.u16(face);
@@ -97,6 +110,7 @@ void writePartModel(Bytes& b, uint16_t visibility, std::span<const std::array<ui
 void colourBytes(Bytes& b, std::span<const int16_t> words)
 {
     b.size = 0;
+
     for (const int16_t w : words)
     {
         b.u16(static_cast<uint16_t>(w));
@@ -106,25 +120,31 @@ void colourBytes(Bytes& b, std::span<const int16_t> words)
 data::PictureTables sampleTables()
 {
     data::PictureTables t{};
+
     for (size_t i = 0; i < t.sceneSlots.size(); ++i)
     {
         t.sceneSlots[i] = static_cast<int16_t>(100 + i);
     }
+
     for (size_t i = 0; i < t.colourRamps.size(); ++i)
     {
         t.colourRamps[i] = static_cast<uint8_t>(0x40 + i);
     }
+
     for (size_t i = 0; i < t.defaultBrightness.size(); ++i)
     {
         t.defaultBrightness[i] = static_cast<int16_t>(0x10 * i);
         t.defaultRamps[i] = static_cast<uint8_t>(i + 1);
     }
+
     t.skyBandsHead = {2, 3};
+
     for (size_t i = 0; i < 5; ++i)
     {
         t.skyBands[i] = {static_cast<int16_t>(0x1000 - 0x100 * static_cast<int32_t>(i)), static_cast<uint8_t>(i),
                          static_cast<uint8_t>(i), 0};
     }
+
     return t;
 }
 
@@ -134,6 +154,7 @@ TEST_CASE("scene: the scene's slots as a picture writes them")
 {
     const data::PictureTables t = sampleTables();
     SceneSlots slots;
+
     slots.set(t, 0x40, 0x10); // night (no sun's flag), dusk
     CHECK(slots.slots()[0] == 7);
     CHECK(slots.slots()[1] == static_cast<int16_t>(0x10 * -0xCC));
@@ -144,6 +165,7 @@ TEST_CASE("scene: the scene's slots as a picture writes them")
     CHECK(slots.slots()[6] == 0);
     CHECK(slots.slots()[7] == 8);
     CHECK(slots.slots()[8] == 108);
+
     // The last two the seed as it stands; past the table nothing.
     CHECK(slots.word(62, 0x12345678u) == std::optional<int16_t>(int16_t{0x5678}));
     CHECK(slots.word(63, 0x12345678u) == std::optional<int16_t>(int16_t{0x1234}));
@@ -166,12 +188,17 @@ TEST_CASE("scene: a colour word resolved and shaded")
 {
     const data::PictureTables t = sampleTables();
     SceneSlots slots;
+
     slots.set(t, 2, 0);
+
     Bytes b;
     const std::array<int16_t, 3> words{0x0F03, -2, 0x0013};
+
     colourBytes(b, words);
+
     const ColourWords colours{b.bytes()};
     SlotReads reads;
+
     CHECK(resolveColour(0x0F03, colours, slots, 0, reads) == 0x0F03);           // not indexed
     CHECK(resolveColour(0x8001, colours, slots, 0, reads) == 0xFFFE);           // the model's word 1
     CHECK(resolveColour(0xC00A, colours, slots, 0, reads) == 110);              // the scene's slot 10
@@ -184,6 +211,7 @@ TEST_CASE("scene: a colour word resolved and shaded")
     CHECK(reads.pastScene == 1);
 
     ColourWords moved = colours;
+
     moved.moveOn(2);
     CHECK(moved.word(0) == std::optional<int16_t>(int16_t{0x13}));
     moved.moveOn(2);
@@ -191,11 +219,13 @@ TEST_CASE("scene: a colour word resolved and shaded")
 
     // Flat: the ramp drawn of the low 5 bits; its own index when self-lit or without brightness.
     ColourShade s = flatShade(t, 0x0F03);
+
     CHECK(s.ramp == 0x43);
     CHECK(s.brightness == 0xF0);
     CHECK_FALSE(s.own);
     CHECK(flatShade(t, 0x0F13).own);
     CHECK(flatShade(t, 0x0003).own);
+
     // Lit: the low 5 bits, or the defaults of the low 4 bits without brightness.
     s = litShade(t, 0x0A15);
     CHECK(s.ramp == 0x15);
@@ -212,6 +242,7 @@ TEST_CASE("scene: the drawing's random numbers")
 {
     uint32_t seed = 1;
     const int32_t first = drawRandom(seed, 1000);
+
     CHECK(seed == 0x15A4E36u);
     CHECK(first == static_cast<int32_t>(((0x15A4E36u & 0x7FFF0000u) >> 16) * 1000u) >> 15);
     seed = 0xFFFFFFFFu;
@@ -222,12 +253,18 @@ TEST_CASE("scene: a part's visibility and its commands decoded")
 {
     const data::PictureTables t = sampleTables();
     SceneSlots night;
+
     night.set(t, 0, 0);
+
     SceneSlots day;
+
     day.set(t, 2, 0);
+
     Bytes colourData;
     const std::array<int16_t, 4> words{10, 150, 7, 0x4000};
+
     colourBytes(colourData, words);
+
     const ColourWords colours{colourData.bytes()};
 
     const std::array<std::array<uint16_t, 2>, 9> commands{{
@@ -242,17 +279,26 @@ TEST_CASE("scene: a part's visibility and its commands decoded")
         {0x0007, 0},      // an unknown operation: the part is not drawn
     }};
     Bytes b;
+
     writePartModel(b, 0x8081, commands);
+
     data::Model model;
+
     REQUIRE(model.open(b.bytes()) == data::ModelError::None);
+
     const data::ModelShape& shape = model.root();
+
     REQUIRE(shape.faceCount() == 1);
+
     const data::ModelFace face = shape.face(0);
 
     SlotReads reads;
+
     CHECK(partHidden(face.part(), colours, night, 0, reads));     // slot 0 is 7 at night: bit 0
     CHECK_FALSE(partHidden(face.part(), colours, day, 0, reads)); // 0 by day
+
     data::ModelPartRecord inverted = face.part();
+
     inverted.visibility = 0x0001; // the model's word 0 (10) inverted: bit 0 set
     CHECK(partHidden(inverted, colours, day, 0, reads));
     inverted.visibility = 0x0002; // bit 1 of ~10 clear
@@ -263,6 +309,7 @@ TEST_CASE("scene: a part's visibility and its commands decoded")
     uint32_t expectedSeed = 77;
     PartCommands decoded(shape, face, colours, day, seed);
     PartCommand c;
+
     CHECK(decoded.next(c, reads) == PartStep::Command);
     CHECK(c.operation == PartOperation::MoveX);
     CHECK(c.value == 100);
@@ -274,7 +321,9 @@ TEST_CASE("scene: a part's visibility and its commands decoded")
     CHECK(c.value == -day.slots()[3]);
     CHECK(decoded.next(c, reads) == PartStep::Command);
     CHECK(c.operation == PartOperation::Pitch);
+
     const int32_t random = drawRandom(expectedSeed, 1000);
+
     CHECK(c.value == random);
     CHECK(seed == expectedSeed);
     CHECK(decoded.next(c, reads) == PartStep::Command);
@@ -298,21 +347,30 @@ TEST_CASE("scene: a part's visibility and its commands decoded")
 
     // A value before the table's first point: the part is not drawn; the commands' end.
     const std::array<std::array<uint16_t, 2>, 2> before{{{0x8000, 5}, {0x821D, 0}}};
+
     writePartModel(b, 0, before);
     REQUIRE(model.open(b.bytes()) == data::ModelError::None);
+
     const std::array<int16_t, 1> negative{-5};
     Bytes negativeData;
+
     colourBytes(negativeData, negative);
+
     const data::ModelFace second = model.root().face(0);
     PartCommands tableBefore(model.root(), second, ColourWords{negativeData.bytes()}, day, seed);
+
     CHECK(tableBefore.next(c, reads) == PartStep::Command);
     CHECK(c.value == -5);
     CHECK(tableBefore.next(c, reads) == PartStep::NotDrawn);
+
     const std::array<std::array<uint16_t, 2>, 1> one{{{0x0000, 1}}};
+
     writePartModel(b, 0, one);
     REQUIRE(model.open(b.bytes()) == data::ModelError::None);
+
     const data::ModelFace third = model.root().face(0);
     PartCommands single(model.root(), third, colours, day, seed);
+
     CHECK(single.next(c, reads) == PartStep::Command);
     CHECK(single.next(c, reads) == PartStep::End);
 }
@@ -321,6 +379,7 @@ TEST_CASE("scene: the sky's bands' ground levels and the styles")
 {
     const data::PictureTables t = sampleTables();
     SkyBands bands(t);
+
     CHECK(bands.count() == 5);
     CHECK(bands.setGroundLevels(0x1000) == 0);
     CHECK(bands.band(4)->level == static_cast<int16_t>(0x8201));
@@ -329,6 +388,7 @@ TEST_CASE("scene: the sky's bands' ground levels and the styles")
     CHECK(bands.band(1)->level == 0xF00); // the sky's as the file holds them
     CHECK(bands.band(5) == nullptr);
     CHECK(bands.band(-1) == nullptr);
+
     // Far down: below everything under -0x4000.
     CHECK(bands.setGroundLevels(0x10000) == 0);
     CHECK(bands.band(3)->level == static_cast<int16_t>(0x8201));
@@ -349,15 +409,21 @@ TEST_CASE("scene: the sky's bands' ground levels and the styles")
 TEST_CASE("scene: the sky's band above the horizon and a band's colour seen as one")
 {
     data::PictureTables t = sampleTables();
+
     REQUIRE(horizonSkyBand(t) == &t.skyBands[1]); // the ground's from 2 on
+
     data::FramePalette palette{};
+
     palette[10 + 3] = {200, 100, 0};
     palette[10 + 7] = {0, 50, 255};
+
     data::SkyBandRecord band{0, 3, 7, 0};
+
     // Pattern 0 clear: the second colour; a pattern past the table: solid, the colour.
     CHECK(bandColour(t, band, palette) == data::Rgb{0, 50, 255});
     band.pattern = static_cast<uint8_t>(t.fillPatterns.size());
     CHECK(bandColour(t, band, palette) == data::Rgb{200, 100, 0});
+
     // Half the 4 x 4 bits set (only the low 4 bits of rows 0..3 count): the mean, rounded.
     t.fillPatterns[3] = {0xF5, 0x0A, 0x05, 0xFA, 0xFF, 0xFF, 0xFF, 0xFF};
     band.pattern = 3;

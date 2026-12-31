@@ -27,6 +27,7 @@ constexpr int32_t kOrderNear = 0x1F400;       // without a guided body at aircra
 int16_t magnitude16(int16_t value)
 {
     const int32_t v = value;
+
     return static_cast<int16_t>(v < 0 ? -v : v);
 }
 
@@ -37,6 +38,7 @@ void autopilotKey(PlayerAircraft& player, uint32_t lamp, uint32_t otherLamp)
     {
         return;
     }
+
     if ((player.lamps & lamp) != 0)
     {
         player.autopilot.active = Autopilot::kRelease;
@@ -56,17 +58,21 @@ void PlayerAircraft::command(World& world, uint8_t key)
     {
         return;
     }
+
     const std::array<int16_t, 7>& wholeTravel = world.game.tables.switchTravel;
+
     switch (key)
     {
     case kKeyW: // the wheel brakes while held
         switches.on = static_cast<uint16_t>(switches.on | Switches::kWheelBrakes);
         wheelBrake = kWheelBrakeFriction;
         break;
+
     case kKeyW | kKeyReleased:
         switches.on = static_cast<uint16_t>(switches.on & ~Switches::kWheelBrakes);
         wheelBrake = 0;
         break;
+
     case kKeyP: // the drag chute, once, on the ground while rolling
         if ((cockpit & kCockpitChuteUsed) == 0 && regime == kRegimeGround && speed > kChuteAboveSpeed)
         {
@@ -74,81 +80,106 @@ void PlayerAircraft::command(World& world, uint8_t key)
             switches.toggle(Switches::kChute, world.clock, wholeTravel);
             cockpit = static_cast<uint16_t>(cockpit | kCockpitChuteUsed);
         }
+
         break;
+
     case kKeyA: // the autopilot holds the bank and the pitch
         autopilotKey(*this, kLampAuto, kLampAltitudeHold);
         break;
+
     case kKeyH: // the autopilot holds the altitude
         autopilotKey(*this, kLampAltitudeHold, kLampAuto);
         break;
+
     case kKeyF: // the flaps
         if ((failures & kFailHydraulics) == 0)
         {
             world.sounds.queue(kSoundFlaps);
             switches.toggle(Switches::kFlaps, world.clock, wholeTravel);
         }
+
         break;
+
     case kKeyB: // the air brake
         if ((failures & kFailHydraulics) == 0)
         {
             world.sounds.queue(kSoundAirbrake);
             switches.toggle(Switches::kAirbrake, world.clock, wholeTravel);
         }
+
         break;
+
     case kKeyL: // refuelling on the ground at rest, dumping fuel in the air, while held
         switches.on = static_cast<uint16_t>(switches.on | Switches::kRefuel);
         break;
+
     case kKeyL | kKeyReleased:
         switches.on = static_cast<uint16_t>(switches.on & ~Switches::kRefuel);
         break;
+
     case kKeyK: // the Cobra, within its limits (the flight model's)
         startCobra();
         break;
+
     case kKeyE: // the jammer
         if ((failures & kFailJammer) == 0)
         {
             ecm = static_cast<uint8_t>(ecm ^ kEcmByKey);
         }
+
         break;
+
     case kKeyI: // the radar
         if ((failures & kFailRadar) == 0)
         {
             fireControl.radarKey(world);
         }
+
         break;
+
     case kKeyO: // the EOS
         if ((failures & kFailEos) == 0)
         {
             fireControl.eosKey(world);
         }
+
         break;
+
     case kKeyC: // the gun before the other weapons
         fireControl.gunModeKey(world);
         break;
+
     case kKeyV: // the ripple
         fireControl.rippleKey();
         break;
+
     default:
         break;
     }
+
     if (regime == kRegimeGround)
     {
         return;
     }
+
     switch (key)
     {
     case kKeyHome: // the flight's orders: rejoin (to every follower)
         tellFollowers(world, kMessageRejoin, 0);
         return;
+
     case kKeyEnd: // the wingmen let go (to the first that answers)
         tellFlight(world, kMessageOrderBugout, 0);
         return;
+
     case kKeyInsert: // the close formation toggled (to every follower)
         tellFollowers(world, kMessageCloseFormation, 0);
         return;
+
     case kKeyDelete: // break off, then back on the route (to the first that answers)
         tellFlight(world, kMessageOrderRoute, 0);
         return;
+
     case kKeyQ: // the decoys: a pair every 0x20 steps while any are left and the dispenser works
         if ((failures & kFailDecoys) == 0 && world.clock >= static_cast<uint32_t>(decoys.nextClock) && decoys.count > 0)
         {
@@ -157,14 +188,18 @@ void PlayerAircraft::command(World& world, uint8_t key)
             dropDecoys(world, *this);
             world.sounds.queue(kSoundDecoys);
         }
+
         return;
+
     case kKeyLeftBracket:
     case kKeyRightBracket:
         orderAttack(world, key);
         return;
+
     default:
         break;
     }
+
     if (key == kKeyG)
     {
         if ((switches.on & Switches::kGear) != 0)
@@ -174,15 +209,19 @@ void PlayerAircraft::command(World& world, uint8_t key)
                 switches.toggle(Switches::kGear, world.clock, wholeTravel);
                 world.sounds.queue(kSoundGear);
             }
+
             return;
         }
+
         if (qScaled >= kGearDownBelowQ)
         {
             return;
         }
+
         switches.toggle(Switches::kGear, world.clock, wholeTravel);
         world.sounds.queue(kSoundGear);
         cockpit = static_cast<uint16_t>(cockpit | kCockpitReload);
+
         if (world.keys.masterMode != kMasterNavigation)
         {
             // Back to НАВ, its submode to НАВ through the landing's next mode; the fire control's stations unselected
@@ -202,24 +241,30 @@ void PlayerAircraft::orderAttack(World& world, uint8_t key)
     {
         return;
     }
+
     const bool ahead = key == kKeyLeftBracket;
+
     // The radar searching in ДВБ ([ only) or the EOS searching: their current contact, an enemy, to the flight.
     const uint16_t sensors = fireControl.flags;
+
     if ((ahead && world.keys.masterMode == kMasterLongRange && fireControl.radarMode == FireControl::kRadarSearch &&
          (sensors & FireControl::kRadarSearching) != 0) ||
         (sensors & FireControl::kEosSearching) != 0)
     {
         const SimObject* const contact =
             fireControl.contacts[static_cast<size_t>(fireControl.currentContact)].object.get();
+
         if (contact != nullptr)
         {
             if (contact->side != side)
             {
                 tellFlight(world, kMessageAttack, static_cast<int16_t>(contact->id));
             }
+
             return;
         }
     }
+
     // The nearest enemy aircraft its side's radars see within 15 km ahead or behind: first one no member has as its
     // target, then any. Each round without one: its first member that answers says no (so twice, the original's;
     // corrected, after the last).
@@ -227,6 +272,7 @@ void PlayerAircraft::orderAttack(World& world, uint8_t key)
     {
         SimObject* best = nullptr;
         int32_t nearest = kOrderReach;
+
         for (SimObject* object = world.objects.first(); object != nullptr; object = object->next())
         {
             if ((object->flags & kObjectMoving) == 0 || !isEnemyInTheAir(*object) ||
@@ -234,21 +280,27 @@ void PlayerAircraft::orderAttack(World& world, uint8_t key)
             {
                 continue;
             }
+
             Vector3s direction{};
             const int32_t distance = directionTo(direction, object->pose.position, pose.position);
             const int32_t along = core::fixed::dot14(pose.axes.axis[0], direction);
+
             if ((ahead && along < 0) || (!ahead && along > 0) || distance >= nearest)
             {
                 continue;
             }
+
             nearest = distance;
             best = object;
         }
+
         ++round;
+
         if (best == nullptr && round < 2 && world.corrections.has(data::Correction::FlightOrders))
         {
             continue;
         }
+
         if (best == nullptr)
         {
             for (Aircraft* member = flightTail(world); member != nullptr && member != this; member = member->leader)
@@ -265,26 +317,31 @@ void PlayerAircraft::orderAttack(World& world, uint8_t key)
             // The nearest member that answers with a guided body at aircraft (each member's choice made) or near it.
             Aircraft* chosen = nullptr;
             int32_t closest = kOrderMemberReach;
+
             for (Aircraft* member = flightTail(world); member != nullptr && member != this; member = member->leader)
             {
                 if ((member->flightFlags & kFlightJoined) == 0)
                 {
                     continue;
                 }
+
                 const Vector3i apart = core::fixed::sub(member->pose.position, best->pose.position);
                 const int32_t distance = core::fixed::approxLength3(apart.x, apart.y, apart.z);
+
                 if ((member->chooseGuided(world) || distance <= kOrderNear) && distance < closest)
                 {
                     closest = distance;
                     chosen = member;
                 }
             }
+
             if (chosen != nullptr)
             {
                 world.messages.send({id, chosen->id, kMessageAttack, static_cast<int16_t>(best->id)});
                 return;
             }
         }
+
         if (round >= 2)
         {
             return;
@@ -295,34 +352,42 @@ void PlayerAircraft::orderAttack(World& world, uint8_t key)
 void PlayerAircraft::storesKey(World& world)
 {
     const data::SimTables& tables = world.game.tables;
+
     if (regime == kRegimeGround)
     {
         if (speed != 0 || (cockpit & kCockpitReload) == 0)
         {
             return;
         }
+
         // Reloaded: the stations from the group's record (its weapon types were checked when it was placed), the mass
         // and the stores' drag of the layout's stations (the original's onto the drag there), the decoys filled.
         stations.load(groupExtra, tables);
         changed |= kStateStations;
         world.sendStatesNow = true;
         massFine = x86::add(engines.fuel, tables.flight.emptyMass);
+
         if (world.corrections.has(data::Correction::ReloadDrag))
         {
             aero.storesDrag = 0;
         }
+
         const size_t count = static_cast<size_t>(tables.aircraftTypes[typeIndex].stationCount);
+
         for (size_t i = 0; i < count && i < Stations::kCount; ++i)
         {
             const Station& s = stations.station[i];
+
             if (s.weapon >= 0)
             {
                 const data::WeaponTypeData& weapon = tables.weaponTypes[static_cast<size_t>(s.weapon)];
                 const int32_t stores = static_cast<uint16_t>(s.count);
+
                 massFine = x86::add(massFine, x86::shl(x86::mul(weapon.mass, stores), 10));
                 aero.storesDrag = x86::add(aero.storesDrag, x86::mul(int32_t{weapon.drag}, stores));
             }
         }
+
         decoys.fill(PlayerDecoys::kFull);
         mass = x86::sar(massFine, 12);
         cockpit = static_cast<uint16_t>(cockpit & ~kCockpitReload);
@@ -331,12 +396,15 @@ void PlayerAircraft::storesKey(World& world)
                           static_cast<int32_t>(static_cast<uint32_t>(tables.flight.emptyMass) & 0xFFFFF000u), 2)},
                       mass)
                 .quotient;
+
         return;
     }
+
     if (magnitude16(rates.x) < kJettisonRollBelow && magnitude16(alpha) < kJettisonAlphaBelow)
     {
         int16_t rounds = 0;
         const uint32_t gone = stations.jettison(world, *this, rounds);
+
         cockpit = static_cast<uint16_t>(cockpit | kCockpitReload);
         fireControl.storesJettisoned(gone, rounds);
     }
@@ -355,9 +423,12 @@ void PlayerAircraft::eject(World& world)
     {
         return;
     }
+
     cockpit = static_cast<uint16_t>((cockpit | kCockpitEjected) & ~kCockpitMessages);
     world.radio.timer = 0;
+
     const int16_t throttle = world.input.throttle;
+
     world.input.clear();
     world.input.throttle = throttle;
     flightFlags = static_cast<uint16_t>(flightFlags | kFlightPilotOut);

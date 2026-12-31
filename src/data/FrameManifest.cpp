@@ -20,11 +20,14 @@ std::string_view nextWord(std::string_view line, size_t& position)
     {
         ++position;
     }
+
     const size_t start = position;
+
     while (position < line.size() && !isSpace(line[position]))
     {
         ++position;
     }
+
     return line.substr(start, position - start);
 }
 
@@ -34,20 +37,26 @@ bool parseStep(std::string_view text, uint32_t& step)
     {
         return false;
     }
+
     uint64_t value = 0;
+
     for (const char c : text)
     {
         if (c < '0' || c > '9')
         {
             return false;
         }
+
         value = value * 10 + static_cast<uint64_t>(c - '0');
     }
+
     if (value > UINT32_MAX)
     {
         return false;
     }
+
     step = static_cast<uint32_t>(value);
+
     return true;
 }
 
@@ -58,18 +67,23 @@ bool parseHeadings(std::string_view text, std::span<int16_t> headings, size_t& c
     {
         const size_t comma = text.find(',');
         uint32_t heading = 0;
+
         if (!parseStep(text.substr(0, comma), heading) || heading > UINT16_MAX)
         {
             return false;
         }
+
         headings[count] = static_cast<int16_t>(static_cast<uint16_t>(heading));
+
         if (comma == std::string_view::npos)
         {
             ++count;
             return true;
         }
+
         text = text.substr(comma + 1);
     }
+
     return false;
 }
 
@@ -80,6 +94,7 @@ bool isFileName(std::string_view name)
     {
         return false;
     }
+
     for (const char c : name)
     {
         if (c == '/' || c == '\\' || c == ':')
@@ -87,6 +102,7 @@ bool isFileName(std::string_view name)
             return false;
         }
     }
+
     return true;
 }
 
@@ -117,6 +133,7 @@ std::string_view frameManifestErrorText(FrameManifestError error)
     case FrameManifestError::TooMany:
         return "more frames than this program reads";
     }
+
     return "unknown error";
 }
 
@@ -124,38 +141,48 @@ size_t frameFileName(uint32_t step, std::string_view view, std::span<char> name)
 {
     std::array<char, 10> digits{};
     size_t count = 0;
+
     do
     {
         digits[count++] = static_cast<char>('0' + step % 10);
         step /= 10;
     } while (step != 0);
+
     const size_t numberSize = count < 5 ? 5 : count;
     const size_t size = numberSize + (view.empty() ? 0 : 1 + view.size()) + 4;
+
     if (size > name.size())
     {
         return 0;
     }
+
     size_t at = 0;
+
     for (size_t i = count; i < numberSize; ++i)
     {
         name[at++] = '0';
     }
+
     while (count > 0)
     {
         name[at++] = digits[--count];
     }
+
     if (!view.empty())
     {
         name[at++] = '-';
+
         for (const char c : view)
         {
             name[at++] = c;
         }
     }
+
     for (const char c : std::string_view(".bmp"))
     {
         name[at++] = c;
     }
+
     return size;
 }
 
@@ -164,30 +191,41 @@ FrameManifestError FrameManifest::parse(std::string_view text)
     count_ = 0;
     craterCount_ = 0;
     errorLine_ = 0;
+
     uint32_t lineNumber = 0;
+
     while (!text.empty())
     {
         ++lineNumber;
+
         const size_t newline = text.find('\n');
         std::string_view line = text.substr(0, newline);
+
         text = newline == std::string_view::npos ? std::string_view() : text.substr(newline + 1);
+
         const size_t comment = line.find('#');
+
         if (comment != std::string_view::npos)
         {
             line = line.substr(0, comment);
         }
 
         FrameManifestEntry entry;
+
         entry.line = lineNumber;
+
         bool any = false;
         bool haveStep = false;
         FrameManifestError error = FrameManifestError::None;
         size_t position = 0;
+
         for (std::string_view word = nextWord(line, position); !word.empty() && error == FrameManifestError::None;
              word = nextWord(line, position))
         {
             any = true;
+
             const std::string_view value = nextWord(line, position);
+
             if (word == "craters" && !haveStep)
             {
                 error = value.empty()                                   ? FrameManifestError::NoValue
@@ -196,9 +234,12 @@ FrameManifestError FrameManifest::parse(std::string_view text)
                         : !nextWord(line, position).empty()             ? FrameManifestError::UnknownWord
                                                                         : FrameManifestError::None;
                 any = false; // no frame's line
+
                 break;
             }
+
             const bool counted = word == "random" || word == "refreshed" || word == "pictures" || word == "time";
+
             if (word != "step" && word != "view" && word != "file" && !counted)
             {
                 error = FrameManifestError::UnknownWord;
@@ -221,6 +262,7 @@ FrameManifestError FrameManifest::parse(std::string_view text)
                                                 : word == "pictures"  ? entry.pictures
                                                                       : entry.time;
                 uint32_t number = 0;
+
                 error = into                        ? FrameManifestError::Twice
                         : !parseStep(value, number) ? FrameManifestError::BadStep
                                                     : FrameManifestError::None;
@@ -241,30 +283,37 @@ FrameManifestError FrameManifest::parse(std::string_view text)
                 entry.file = value;
             }
         }
+
         if (error == FrameManifestError::None && any && !haveStep)
         {
             error = FrameManifestError::NoStep;
         }
+
         if (error == FrameManifestError::None && any && find(entry.step, entry.view))
         {
             error = FrameManifestError::Duplicate;
         }
+
         if (error == FrameManifestError::None && any && count_ == kMaxEntries)
         {
             error = FrameManifestError::TooMany;
         }
+
         if (error != FrameManifestError::None)
         {
             count_ = 0;
             craterCount_ = 0;
             errorLine_ = lineNumber;
+
             return error;
         }
+
         if (any)
         {
             entries_[count_++] = entry;
         }
     }
+
     return FrameManifestError::None;
 }
 
@@ -277,6 +326,7 @@ std::optional<size_t> FrameManifest::find(uint32_t step, std::string_view view) 
             return i;
         }
     }
+
     return std::nullopt;
 }
 

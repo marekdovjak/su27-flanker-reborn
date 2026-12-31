@@ -36,10 +36,12 @@ public:
     {
         return this;
     }
+
     bool isMissile() const override
     {
         return true;
     }
+
     // Its motor's table entry at its age still drives it.
     bool burning(const World& world) const;
     // Once it has gone off: the steps its smoke still stays, 0 in the last (the picture's); else -1.
@@ -67,6 +69,7 @@ private:
         int32_t noseCosine = 0; // of the direction off the nose
         int32_t aspect = 0;     // of the target's nose off its own
     };
+
     enum class Seen : uint8_t
     {
         Kept,

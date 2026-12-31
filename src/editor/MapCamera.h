@@ -31,10 +31,12 @@ class MapCamera
 public:
     // The place on the page the map's middle lies at, and how wide and high the part of the page is that shows it.
     void setPlace(double x, double y, double wide, double high);
+
     void setBounds(const MapBounds& bounds)
     {
         bounds_ = bounds;
     }
+
     const MapBounds& bounds() const
     {
         return bounds_;
@@ -44,27 +46,33 @@ public:
     {
         return north_;
     }
+
     double east() const
     {
         return east_;
     }
+
     // Metres of the ground at sea level a point of the page is wide.
     double scale() const
     {
         return scale_;
     }
+
     double middleX() const
     {
         return x_;
     }
+
     double middleY() const
     {
         return y_;
     }
+
     bool perspective() const
     {
         return perspective_;
     }
+
     // The middle and the zoom stay.
     void setPerspective(bool on, const GroundHeight& ground);
     // Metres above the sea; 0 without perspective.

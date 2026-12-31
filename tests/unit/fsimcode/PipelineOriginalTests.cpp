@@ -106,6 +106,7 @@ public:
         state_ ^= state_ << 13;
         state_ ^= state_ >> 17;
         state_ ^= state_ << 5;
+
         return state_;
     }
 
@@ -115,6 +116,7 @@ public:
         const uint32_t bits = next();
         const uint32_t width = next() % 33;
         const uint32_t masked = width == 32 ? bits : bits & ((1u << width) - 1);
+
         return (next() & 1) != 0 ? masked : static_cast<uint32_t>(-static_cast<int32_t>(masked));
     }
 
@@ -161,9 +163,11 @@ std::string text(const char* format, ...)
 {
     char buffer[1024];
     va_list arguments;
+
     va_start(arguments, format);
     std::vsnprintf(buffer, sizeof buffer, format, arguments);
     va_end(arguments);
+
     return buffer;
 }
 
@@ -178,7 +182,9 @@ public:
     void same(bool equal, Describe describe)
     {
         std::lock_guard<std::mutex> lock(mutex_);
+
         ++calls_;
+
         if (!equal && differences_++ == 0)
         {
             first_ = describe();
@@ -189,11 +195,14 @@ public:
     void merge(uint64_t calls, uint64_t differences, const std::string& first, uint64_t skipped)
     {
         std::lock_guard<std::mutex> lock(mutex_);
+
         calls_ += calls;
+
         if (differences != 0 && differences_ == 0)
         {
             first_ = first;
         }
+
         differences_ += differences;
         skipped_ += skipped;
     }
@@ -202,10 +211,12 @@ public:
     {
         MESSAGE(std::string(name_) << ": " << calls_ << " calls"
                                    << (skipped_ != 0 ? text(", %llu left out", skipped_) : std::string()));
+
         if (differences_ != 0)
         {
             MESSAGE(std::string(name_) << ": " << differences_ << " differences, the first: " << first_);
         }
+
         CHECK(differences_ == 0);
     }
 
@@ -230,6 +241,7 @@ struct Tally
     void same(bool equal, Describe describe)
     {
         ++calls;
+
         if (!equal && differences++ == 0)
         {
             first = describe();
@@ -242,6 +254,7 @@ void parallel(Comparison& comparison, uint64_t count, uint32_t seed, const std::
 {
     const uint32_t threads = std::max(1u, std::min(8u, std::thread::hardware_concurrency()));
     std::vector<std::thread> pool;
+
     for (uint32_t t = 0; t < threads; ++t)
     {
         pool.emplace_back(
@@ -257,6 +270,7 @@ void parallel(Comparison& comparison, uint64_t count, uint32_t seed, const std::
                 comparison.merge(tally.calls, tally.differences, tally.first, tally.skipped);
             });
     }
+
     for (std::thread& thread : pool)
     {
         thread.join();
@@ -288,36 +302,47 @@ Original& original()
     {
         Original* o = new Original;
         const std::string folder = reborn::test::gameFolder();
+
         if (folder.empty())
         {
             o->error = "no game folder (REBORN_GAME_DIR)";
             return o;
         }
+
         const std::string path = folder + "/FSIM.LBB";
+
         if (!o->image.load(path))
         {
             o->error = o->image.error();
             return o;
         }
+
         std::vector<uint8_t> bytes;
         std::FILE* file = nullptr;
+
         if (fopen_s(&file, path.c_str(), "rb") == 0 && file != nullptr)
         {
             uint8_t buffer[65536];
             size_t got = 0;
+
             while ((got = std::fread(buffer, 1, sizeof buffer, file)) > 0)
             {
                 bytes.insert(bytes.end(), buffer, buffer + got);
             }
+
             std::fclose(file);
         }
+
         o->tables = reborn::data::readTrigTables(bytes);
+
         if (!o->tables)
         {
             o->error = path + ": the tables cannot be read";
         }
+
         return o;
     }();
+
     return *loaded;
 }
 
@@ -328,6 +353,7 @@ bool available()
         MESSAGE("skipped: " << original().error);
         return false;
     }
+
     return true;
 }
 
@@ -353,7 +379,9 @@ template <typename T>
 T get(const uint8_t* bytes, size_t at)
 {
     T value{};
+
     std::memcpy(&value, bytes + at, sizeof(T));
+
     return value;
 }
 
@@ -366,8 +394,10 @@ void putPose(uint8_t* bytes, size_t at, const Pose& p)
 Pose getPose(const uint8_t* bytes, size_t at)
 {
     Pose p{};
+
     std::memcpy(&p.axes, bytes + at, sizeof(Axes));
     std::memcpy(&p.position, bytes + at + 0x12, sizeof(Vector3i));
+
     return p;
 }
 
@@ -421,6 +451,7 @@ struct RawCamera
     {
         std::string d;
         const ScreenView view = get<ScreenView>(bytes, 0x04);
+
         if (std::memcmp(&view, &c.view, sizeof view) != 0)
         {
             d +=
@@ -428,41 +459,52 @@ struct RawCamera
                      view.width, view.height, view.left, view.top, view.right, view.bottom, c.view.originX,
                      c.view.originY, c.view.width, c.view.height, c.view.left, c.view.top, c.view.right, c.view.bottom);
         }
+
         if (get<int16_t>(bytes, 0x14) != c.flags || get<int16_t>(bytes, 0x16) != c.unknown16 ||
             get<int16_t>(bytes, 0x18) != c.distanceShift)
         {
             d += " flags";
         }
+
         const Vector3s scale = get<Vector3s>(bytes, 0x1A);
+
         if (!sameShort(scale, c.scale))
         {
             d += text(" scale (%d %d %d) / (%d %d %d)", scale.x, scale.y, scale.z, c.scale.x, c.scale.y, c.scale.z);
         }
+
         if (get<int16_t>(bytes, 0x20) != c.halfWidth || get<int16_t>(bytes, 0x22) != c.halfHeight)
         {
             d += text(" half sizes %d %d / %d %d", get<int16_t>(bytes, 0x20), get<int16_t>(bytes, 0x22), c.halfWidth,
                       c.halfHeight);
         }
+
         if (!samePose(getPose(bytes, 0x28), c.own.pose))
         {
             d += " own " + text(getPose(bytes, 0x28)) + " / " + text(c.own.pose);
         }
+
         if (!samePose(getPose(bytes, 0xA1), c.pose))
         {
             d += " pose " + text(getPose(bytes, 0xA1)) + " / " + text(c.pose);
         }
+
         const ViewCorners corners = get<ViewCorners>(bytes, 0xE1);
+
         if (std::memcmp(&corners, &c.corners, sizeof corners) != 0)
         {
             d += text(" corners (%d %d %d %d %d) / (%d %d %d %d %d)", corners.left, corners.top, corners.right,
                       corners.bottom, corners.distance, c.corners.left, c.corners.top, c.corners.right,
                       c.corners.bottom, c.corners.distance);
         }
+
         const bool currentIsOwn = get<uint32_t>(bytes, 0x24) == self() + 0x28;
+
         if (currentIsOwn != (c.current == &c.own))
         {
             d += " current";
         }
+
         return d;
     }
 };
@@ -489,6 +531,7 @@ struct RawTransform
         bytes[0x69] = t.unit;
         bytes[0x6A] = t.extraShift;
         put(bytes, 0x6B, t.eye);
+
         // The vertex functions the original's own code calls through.
         put(bytes, 0x71, address(original().image.at(t.projected ? kPoints2 : kVertices2)));
         put(bytes, 0x75, address(original().image.at(t.projected ? kPoints3 : kVertices3)));
@@ -497,36 +540,45 @@ struct RawTransform
     std::string differs(const Transform& t) const
     {
         std::string d;
+
         if (!samePose(getPose(bytes, 0), t.pose))
         {
             d += " pose";
         }
+
         if (get<uint32_t>(bytes, 0x1E) != (t.projected ? 1u : 0u))
         {
             d += " projected";
         }
+
         if (get<int16_t>(bytes, 0x22) != t.clip)
         {
             d += " clip";
         }
+
         if (!samePose(getPose(bytes, 0x2C), t.scaled))
         {
             d += " scaled " + text(getPose(bytes, 0x2C)) + " / " + text(t.scaled);
         }
+
         if (!samePose(getPose(bytes, 0x4A), t.applied))
         {
             d += " applied " + text(getPose(bytes, 0x4A)) + " / " + text(t.applied);
         }
+
         if (bytes[0x68] != t.shift || bytes[0x69] != t.unit || bytes[0x6A] != t.extraShift)
         {
             d += text(" shifts %d %d %d / %d %d %d", bytes[0x68], bytes[0x69], bytes[0x6A], t.shift, t.unit,
                       t.extraShift);
         }
+
         const Vector3s eye = get<Vector3s>(bytes, 0x6B);
+
         if (!sameShort(eye, t.eye))
         {
             d += text(" eye (%d %d %d) / (%d %d %d)", eye.x, eye.y, eye.z, t.eye.x, t.eye.y, t.eye.z);
         }
+
         return d;
     }
 };
@@ -549,21 +601,26 @@ Axes randomAxes(Random& random)
     if (random.chance(30))
     {
         Axes a{};
+
         for (Vector3s& v : a.axis)
         {
             v = randomShort(random);
         }
+
         return a;
     }
+
     Axes a = axesFromAngles(tables(), static_cast<int32_t>(random.next()), static_cast<int32_t>(random.next()),
                             static_cast<int32_t>(random.next()));
     const int32_t spread = random.chance(50) ? 0 : random.chance(50) ? 4 : 300;
+
     for (Vector3s& v : a.axis)
     {
         v.x = static_cast<int16_t>(v.x + random.around(spread));
         v.y = static_cast<int16_t>(v.y + random.around(spread));
         v.z = static_cast<int16_t>(v.z + random.around(spread));
     }
+
     return a;
 }
 
@@ -604,7 +661,9 @@ TEST_CASE("original: the camera's inverse of its pose")
     {
         return;
     }
+
     Comparison comparison("Pose_inverse");
+
     parallel(comparison, 3000000, 0x1234567u,
              [](Random& random, Tally& tally)
              {
@@ -630,6 +689,7 @@ TEST_CASE("original: the camera's inverse of its pose")
                                             text(mine.pose).c_str(), static_cast<int>(mine.fault));
                             });
              });
+
     comparison.check();
 }
 
@@ -639,12 +699,14 @@ TEST_CASE("original: the camera made, initialised, prepared, its corners and its
     {
         return;
     }
+
     OriginalImage& o = image();
     Random random(0x51ED270Bu);
     Comparison constructed("Camera_construct and Camera_init");
     Comparison prepared("Camera_prepare");
     Comparison corners("Camera_setCorners");
     Comparison viewRect("Camera_setViewRect");
+
     const auto sizeOf = [&random]() -> int16_t
     {
         switch (random.next() % 4)
@@ -659,6 +721,7 @@ TEST_CASE("original: the camera made, initialised, prepared, its corners and its
             return static_cast<int16_t>(random.around(10));
         }
     };
+
     for (int i = 0; i < 400000; ++i)
     {
         // Made and initialised for a target and an aspect (the original's globals).
@@ -666,17 +729,21 @@ TEST_CASE("original: the camera made, initialised, prepared, its corners and its
         const int16_t height = sizeOf();
         const int16_t aspectX = random.chance(50) ? int16_t{4} : sizeOf();
         const int16_t aspectY = random.chance(50) ? int16_t{3} : sizeOf();
+
         put(o.bytesAt(kTargetWidth), 0, width);
         put(o.bytesAt(kTargetHeight), 0, height);
         put(o.bytesAt(kAspectX), 0, aspectX);
         put(o.bytesAt(kAspectY), 0, aspectY);
+
         RawCamera raw;
         Camera mine(width, height, aspectX, aspectY);
         const DivisionFault initFault = mine.init(aspectX, aspectY);
+
         if (initFault == DivisionFault::None)
         {
             // Made (the constructor's own frame of exception handlers is left out of a fault: never one here).
             const OriginalResult made = o.callThis(kCameraConstruct, raw.self());
+
             constructed.same(
                 made.exception == 0 && raw.differs(mine).empty(), [&]
                 { return text("target %d x %d, aspect %d:%d:", width, height, aspectX, aspectY) + raw.differs(mine); });
@@ -685,9 +752,12 @@ TEST_CASE("original: the camera made, initialised, prepared, its corners and its
         {
             // Camera_init alone, its fault compared.
             RawCamera again;
+
             again.from(mine);
+
             const OriginalResult r = o.callThis(kCameraInit, again.self());
             const DivisionFault fault = mine.init(aspectX, aspectY);
+
             constructed.same(faultOf(r.exception) == fault && again.differs(mine).empty(),
                              [&]
                              {
@@ -696,6 +766,7 @@ TEST_CASE("original: the camera made, initialised, prepared, its corners and its
                                              static_cast<int>(fault)) +
                                         again.differs(mine);
                              });
+
             continue;
         }
 
@@ -705,20 +776,25 @@ TEST_CASE("original: the camera made, initialised, prepared, its corners and its
                         randomShortOf(random, random.chance(50) ? 20000 : 32767),
                         randomShortOf(random, random.chance(50) ? 20000 : 32767),
                         random.chance(5) ? int16_t{0} : randomShortOf(random, 32767)};
+
         if (random.chance(5))
         {
             mine.corners.left = mine.corners.right = 0;
         }
+
         if (random.chance(5))
         {
             mine.corners = {0, 0, 0, 0, mine.corners.distance};
         }
+
         mine.view = {random.component(), random.component(), sizeOf(),           sizeOf(),
                      random.component(), random.component(), random.component(), random.component()};
         mine.pose = randomPose(random);
         raw.from(mine);
+
         DivisionFault fault = mine.prepare();
         OriginalResult r = o.callThis(kCameraPrepare, raw.self());
+
         prepared.same(
             faultOf(r.exception) == fault && raw.differs(mine).empty(), [&]
             { return text("fault %d / %d", static_cast<int>(faultOf(r.exception)), int(fault)) + raw.differs(mine); });
@@ -731,9 +807,12 @@ TEST_CASE("original: the camera made, initialised, prepared, its corners and its
         const int32_t distance = random.chance(10)  ? random.around(3)
                                  : random.chance(5) ? random.wide()
                                                     : random.around(40000);
+
         raw.from(mine);
         fault = mine.setCorners(l, t, rr, b, distance);
+
         const uint32_t cornerArgs[] = {u(l), u(t), u(rr), u(b), u(distance)};
+
         r = o.callThis(kCameraSetCorners, raw.self(), cornerArgs, 5);
         corners.same(
             faultOf(r.exception) == fault && raw.differs(mine).empty(), [&]
@@ -743,14 +822,18 @@ TEST_CASE("original: the camera made, initialised, prepared, its corners and its
         const int16_t top = random.component();
         const int16_t w = sizeOf();
         const int16_t h = sizeOf();
+
         raw.from(mine);
         fault = mine.setViewRect(left, top, w, h);
+
         const uint32_t viewArgs[] = {u(left), u(top), u(w), u(h)};
+
         r = o.callThis(kCameraSetViewRect, raw.self(), viewArgs, 4);
         viewRect.same(
             faultOf(r.exception) == fault && raw.differs(mine).empty(), [&]
             { return text("fault %d / %d", static_cast<int>(faultOf(r.exception)), int(fault)) + raw.differs(mine); });
     }
+
     constructed.check();
     prepared.check();
     corners.check();
@@ -763,12 +846,14 @@ TEST_CASE("original: the camera placed and looking along, its distance and spher
     {
         return;
     }
+
     Comparison placed("Camera_setPose");
     Comparison looking("Camera_lookAlong");
     Comparison distance("Camera_distanceTo");
     Comparison visible("Camera_sphereVisible");
     Comparison inView("SphereInView");
     Comparison cameraInView("Camera_sphereInView");
+
     parallel(placed, 1000000, 0x77AA1234u,
              [&](Random& random, Tally& tally)
              {
@@ -798,6 +883,7 @@ TEST_CASE("original: the camera placed and looking along, its distance and spher
                  looking.same(e.find("own") == std::string::npos && e.find("pose") == std::string::npos,
                               [&] { return text("flags %u:", flags) + e; });
              });
+
     parallel(distance, 4000000, 0x31415926u,
              [&](Random& random, Tally& tally)
              {
@@ -876,6 +962,7 @@ TEST_CASE("original: the camera placed and looking along, its distance and spher
                                    });
                  mine.current = &mine.own;
              });
+
     placed.check();
     looking.check();
     distance.check();
@@ -892,10 +979,12 @@ TEST_CASE("original: a transform prepared, projected, linked, its distance and f
     {
         return;
     }
+
     Comparison prepared("PrepareTransform");
     Comparison projected("Transform_projectToPixels");
     Comparison distance("Transform_distanceTo");
     Comparison facing("Transform_facing");
+
     parallel(prepared, 3000000, 0xC0FFEE11u,
              [&](Random& random, Tally& tally)
              {
@@ -951,6 +1040,7 @@ TEST_CASE("original: a transform prepared, projected, linked, its distance and f
                  facing.same(static_cast<int32_t>(f.eax) == faces,
                              [&] { return text("%d / %d", static_cast<int32_t>(f.eax), faces); });
              });
+
     prepared.check();
     projected.check();
     distance.check();
@@ -963,33 +1053,50 @@ TEST_CASE("original: transforms linked into their camera")
     {
         return;
     }
+
     Comparison linked("Transform_construct, _constructFromCurrent, _unlink");
     Random random(0xABCDEF01u);
+
     for (int i = 0; i < 100000; ++i)
     {
         Camera camera(640, 480, 4, 3);
         RawCamera rawCamera;
+
         rawCamera.from(camera);
         put(rawCamera.bytes, 0x24, rawCamera.self() + 0x28);
+
         const Pose pose = randomPose(random);
         const uint8_t shift = static_cast<uint8_t>(random.next() % 10);
         RawTransform first;
         RawTransform second;
         uint8_t poseBytes[0x20] = {};
+
         putPose(poseBytes, 0, pose);
+
         const uint32_t constructArgs[] = {rawCamera.self(), address(poseBytes), shift};
+
         image().callThis(kTransformConstruct, first.self(), constructArgs, 3);
+
         Transform mineFirst;
+
         mineFirst.begin(camera, pose, shift);
+
         const int16_t clip = random.chance(50) ? int16_t{0x1F} : int16_t{0};
+
         put(first.bytes, 0x22, clip);
         mineFirst.clip = clip;
+
         const uint32_t currentArgs[] = {rawCamera.self()};
+
         image().callThis(kTransformFromCurrent, second.self(), currentArgs, 1);
+
         Transform mineSecond;
+
         mineSecond.beginFromCurrent(camera);
+
         bool equal = first.differs(mineFirst).empty() && samePose(getPose(second.bytes, 0), mineSecond.pose) &&
                      get<int16_t>(second.bytes, 0x22) == mineSecond.clip;
+
         equal = equal && get<uint32_t>(rawCamera.bytes, 0x24) == second.self() && camera.current == &mineSecond &&
                 get<uint32_t>(second.bytes, 0x28) == first.self() && mineSecond.saved == &mineFirst &&
                 get<uint32_t>(first.bytes, 0x28) == rawCamera.self() + 0x28 && mineFirst.saved == &camera.own;
@@ -1001,6 +1108,7 @@ TEST_CASE("original: transforms linked into their camera")
                 camera.current == &camera.own && get<uint32_t>(first.bytes, 0x24) == 0 && mineFirst.camera == nullptr;
         linked.same(equal, [&] { return first.differs(mineFirst); });
     }
+
     linked.check();
 }
 
@@ -1012,10 +1120,12 @@ TEST_CASE("original: the vertex functions, into corners and projected")
     {
         return;
     }
+
     Comparison corners2("TransformVertices2");
     Comparison corners3("TransformVertices3");
     Comparison points2("the projected TransformVertices2");
     Comparison points3("the projected TransformVertices3");
+
     parallel(
         corners2, 2000000, 0x600DF00Du,
         [&](Random& random, Tally& tally)
@@ -1090,6 +1200,7 @@ TEST_CASE("original: the vertex functions, into corners and projected")
                              std::memcmp(originalPoints.data(), minePoints.data(), sizeof minePoints) == 0,
                          [&] { return text("fault %d / %d", int(faultOf(r.exception)), int(fault)); });
         });
+
     corners2.check();
     corners3.check();
     points2.check();
@@ -1107,8 +1218,10 @@ ClipCorner cornerOf(int16_t x, int16_t y, int16_t z)
     const Pose identity{identityAxes(), {0, 0, 0}};
     const Vector3s v{x, y, z};
     std::array<ClipCorner, 1> out{};
+
     cornersThrough(identity, out, std::span<const Vector3s>(&v, 1));
     c.code = out[0].code;
+
     return c;
 }
 
@@ -1123,12 +1236,15 @@ std::vector<ClipCorner> randomPolygon(Random& random, int count)
         random.chance(70) ? static_cast<int32_t>(random.next() % static_cast<uint32_t>(size + 1)) : random.around(size);
     const int32_t spread = 1 + static_cast<int32_t>(random.next() % static_cast<uint32_t>(size));
     std::vector<ClipCorner> corners;
+
     for (int i = 0; i < count; ++i)
     {
         const auto clamp = [](int32_t v) { return static_cast<int16_t>(v < -32768 ? -32768 : v > 32767 ? 32767 : v); };
+
         corners.push_back(cornerOf(clamp(cx + random.around(spread)), clamp(cy + random.around(spread)),
                                    clamp(cz + random.around(spread))));
     }
+
     return corners;
 }
 
@@ -1141,6 +1257,7 @@ std::optional<OriginalResult> callWithin(const std::function<OriginalResult()>& 
         const std::function<OriginalResult()>* call;
         OriginalResult result;
     } job{&call, {}};
+
     HANDLE thread = CreateThread(
         nullptr, 0,
         [](void* p) -> DWORD
@@ -1150,14 +1267,19 @@ std::optional<OriginalResult> callWithin(const std::function<OriginalResult()>& 
             return 0;
         },
         &job, 0, nullptr);
+
     REQUIRE(thread != nullptr);
+
     const bool returned = WaitForSingleObject(thread, milliseconds) == WAIT_OBJECT_0;
+
     if (!returned)
     {
         TerminateThread(thread, 1);
         WaitForSingleObject(thread, INFINITE);
     }
+
     CloseHandle(thread);
+
     return returned ? std::optional<OriginalResult>(job.result) : std::nullopt;
 }
 
@@ -1176,6 +1298,7 @@ struct EndlessCheck
             if (returned++ == 0)
             {
                 std::lock_guard<std::mutex> lock(mutex);
+
                 first = describe();
             }
         }
@@ -1211,11 +1334,13 @@ TEST_CASE("original: the clipper and the projection, plain and indexed")
     {
         return;
     }
+
     Comparison plain("ClipAndProject");
     Comparison indexed("PolygonFromVertices");
     EndlessCheck endless;
     EndlessCheck endlessIndexed;
     std::array<std::atomic<uint64_t>, 8> statuses{};
+
     parallel(plain, 3000000, 0xD15EA5E5u,
              [&](Random& random, Tally& tally)
              {
@@ -1341,13 +1466,16 @@ TEST_CASE("original: the clipper and the projection, plain and indexed")
                                               hereIndexed.count, int(hereIndexed.status));
                               });
              });
+
     const char* names[] = {"done",        "division fault",    "loops for ever", "side codes overrun",
                            "output full", "read past the end", "input too long", "uninitialised"};
     std::string counts;
+
     for (size_t i = 0; i < statuses.size(); ++i)
     {
         counts += text(" %s %llu", names[i], static_cast<unsigned long long>(statuses[i].load()));
     }
+
     MESSAGE("ClipAndProject here:" << counts);
     plain.check();
     indexed.check();
@@ -1361,8 +1489,10 @@ TEST_CASE("original: a tile's polygon drawn and a projected polygon from its ver
     {
         return;
     }
+
     Comparison terrain("DrawTerrainPolygon");
     Comparison copied("PolygonFromVertices, projected");
+
     parallel(terrain, 1000000, 0x7E77A1Au,
              [&](Random& random, Tally& tally)
              {
@@ -1451,6 +1581,7 @@ TEST_CASE("original: a tile's polygon drawn and a projected polygon from its ver
                                  std::memcmp(theirCopy.data(), mineCopy.data(), kOutPoints * sizeof(ScreenPoint)) == 0,
                              [&] { return text("%d: %d / %d", n, copiedCount, c.count); });
              });
+
     terrain.check();
     copied.check();
 }
@@ -1463,7 +1594,9 @@ TEST_CASE("original: the draw list sorted far to near")
     {
         return;
     }
+
     Comparison sorted("DrawList_sort");
+
     parallel(sorted, 200000, 0x50E7ED11u,
              [&](Random& random, Tally& tally)
              {
@@ -1531,6 +1664,7 @@ TEST_CASE("original: the draw list sorted far to near")
                                 return d;
                             });
              });
+
     sorted.check();
 }
 
@@ -1540,87 +1674,120 @@ TEST_CASE("original: draw items allocated and put on the list, the pool's and th
     {
         return;
     }
+
     OriginalImage& o = image();
     Comparison added("DrawPool_alloc, Camera_addDrawItem");
     Random random(0xADD17E35u);
     std::vector<uint8_t> pool(kDrawPoolBytes + 0x2000);
     std::vector<DrawEntry> theirList(kDrawListLength + 1);
+
     struct Kind
     {
         DrawItemKind kind;
         uint32_t table;
         uint32_t asked;
     };
+
     const Kind kinds[] = {
         {DrawItemKind::Polygon, kPolygonItemTable, 0x100D}, {DrawItemKind::Points, kPointsItemTable, 0x100B},
         {DrawItemKind::Glyph, kGlyphItemTable, 0xD},        {DrawItemKind::Pixel, kPixelItemTable, 9},
         {DrawItemKind::Model, kModelItemTable, 0x62},       {DrawItemKind::Smoke, kSmokeItemTable, 0xE}};
+
     for (int scene = 0; scene < 300; ++scene)
     {
         put(o.bytesAt(kDrawPool), 0, address(pool.data()));
+
         const uint32_t bytes = random.chance(70) ? uint32_t{kDrawPoolBytes} : random.next() % 30000;
         const uint32_t beginArgs[] = {address(pool.data()), bytes};
+
         o.callStack(kPoolBegin, beginArgs, 2);
+
         RawCamera camera;
+
         put(camera.bytes, 0xFF, address(theirList.data()));
         put(camera.bytes, 0x103, int16_t{0});
+
         DrawList mine;
+
         mine.begin();
+
         DrawPool minePool;
+
         minePool.begin(static_cast<int32_t>(bytes));
+
         // The list's own pool counts the bytes too; this test follows the pool of the given size.
         const int items = static_cast<int>(random.next() % 2600);
         bool equal = true;
+
         for (int i = 0; i < items && equal; ++i)
         {
             const Kind& k = kinds[random.chance(70) ? 3 : random.next() % 6];
             const uint32_t allocArgs[] = {k.asked};
             const uint32_t place = o.callStack(kPoolAlloc, allocArgs, 1).eax;
             const std::optional<uint32_t> here = minePool.allocate(k.asked);
+
             equal = (place != 0) == here.has_value() && (place == 0 || place - address(pool.data()) == *here);
+
             if (place == 0)
             {
                 const uint32_t addArgs[] = {0, 0};
+
                 o.callThis(kAddDrawItem, camera.self(), addArgs, 2); // a NULL item: nothing
+
                 continue;
             }
+
             // The item: its table, its count of points or words.
             const int16_t count = static_cast<int16_t>(random.next() % (k.kind == DrawItemKind::Model ? 0x1D : 0x400));
             const uint8_t extra = static_cast<uint8_t>(random.chance(90) ? 0 : 1);
             uint8_t* item = pool.data() + (place - address(pool.data()));
+
             put(item, 0, address(o.at(k.table)));
             put(item, 0x0A, count);
             item[0x0C] = extra;
+
             if (k.kind == DrawItemKind::Points)
             {
                 put(item, 0x09, count);
             }
+
             if (k.kind == DrawItemKind::Model)
             {
                 put(item, 0x28, count);
             }
+
             const int32_t depth = random.chance(50) ? random.around(0x7FFF) : random.wide();
             const uint32_t addArgs[] = {place, u(depth)};
+
             o.callThis(kAddDrawItem, camera.self(), addArgs, 2);
+
             const int32_t size = drawItemBytes(k.kind, count, k.kind == DrawItemKind::Polygon ? extra : 0);
             const std::optional<uint32_t> number = mine.add(size, depth);
+
             if (number)
             {
                 minePool.commit(static_cast<uint32_t>(size));
             }
+
             const int16_t theirCount = get<int16_t>(camera.bytes, 0x103);
+
             equal = equal && theirCount == mine.count();
+
             if (equal && number)
             {
                 const DrawEntry& e = theirList[static_cast<size_t>(*number)];
+
                 equal = e.item == *here && e.depth == depth;
             }
+
             equal = equal && get<uint32_t>(o.bytesAt(kPoolNext), 0) - address(pool.data()) == minePool.next() &&
                     get<uint32_t>(o.bytesAt(kPoolLeft), 0) == minePool.left();
         }
+
         added.same(equal, [&] { return text("scene %d", scene); });
         o.callStack(kPoolEnd, nullptr, 0);
     }
+
     added.check();
 }
 
@@ -1632,25 +1799,32 @@ TEST_CASE("original: a tile's corner against the view (TerrainOutcode)")
     {
         return;
     }
+
     // The routine reads the camera through a global: one thread.
     Comparison outcode("TerrainOutcode");
     OriginalImage& o = image();
     std::array<uint8_t, 0x105> camera{};
+
     put(o.bytesAt(kTerrainCamera), 0, address(camera.data()));
+
     Random random(0x0C0DE5u);
+
     for (int i = 0; i < 1000000; ++i)
     {
         const Vector3s scale = random.chance(50) ? Vector3s{12288, 16384, 7094}
                                                  : Vector3s{random.component(), random.component(), random.component()};
+
         put(camera.data(), 0x1A, scale.x);
         put(camera.data(), 0x1C, scale.y);
         put(camera.data(), 0x1E, scale.z);
+
         const int32_t limit = random.chance(50) ? 3000 : 0x7FFF;
         const Vector3s point = {static_cast<int16_t>(random.around(limit)), static_cast<int16_t>(random.around(limit)),
                                 static_cast<int16_t>(random.around(limit))};
         const uint32_t args[] = {address(&point)};
         const OriginalResult r = o.callStack(kTerrainOutcode, args, 1);
         const uint32_t mine = terrainOutcode(scale, point);
+
         outcode.same(r.eax == mine,
                      [&]
                      {
@@ -1658,6 +1832,7 @@ TEST_CASE("original: a tile's corner against the view (TerrainOutcode)")
                                      scale.y, scale.z, r.eax, mine);
                      });
     }
+
     put(o.bytesAt(kTerrainCamera), 0, uint32_t{0});
     outcode.check();
 }

@@ -47,10 +47,12 @@ public:
     {
         return refused_;
     }
+
     bool ok() const
     {
         return refused_ == MissionError::None && !failed_;
     }
+
     size_t size() const
     {
         return size_;

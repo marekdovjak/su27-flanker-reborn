@@ -22,9 +22,11 @@ static int probeUse()
 {
     char a[8] = {'a', 'b', 'c', static_cast<char>(g_input), 0};
     char b[8];
+
     void* (*volatile copy)(void*, const void*, std::size_t) = std::memcpy;
     std::size_t (*volatile length)(const char*) = std::strlen;
     copy(b, a, 5);
+
     return static_cast<int>(length(b));
 }
 #elif defined(PROBE_H_cmath)
@@ -32,6 +34,7 @@ static int probeUse()
 static int probeUse()
 {
     volatile double x = 2.0;
+
     return static_cast<int>(std::sqrt(x) * std::sin(x) * 100);
 }
 #elif defined(PROBE_H_type_traits)
@@ -51,6 +54,7 @@ static int probeUse()
 static int probeUse()
 {
     volatile unsigned x = 0xF0;
+
     return std::popcount(static_cast<unsigned>(x));
 }
 #elif defined(PROBE_H_new)
@@ -60,6 +64,7 @@ static int probeUse()
     void* p = ::operator new(sizeof(int) * g_input, std::nothrow);
     int v = p ? 5 : 0;
     ::operator delete(p);
+
     return v;
 }
 #elif defined(PROBE_H_utility)
@@ -67,6 +72,7 @@ static int probeUse()
 static int probeUse()
 {
     auto p = std::make_pair(1, 2);
+
     return p.first + p.second;
 }
 #elif defined(PROBE_H_array)
@@ -74,6 +80,7 @@ static int probeUse()
 static int probeUse()
 {
     std::array<int, 3> a{1, 2, 3};
+
     return a[2];
 }
 #elif defined(PROBE_H_initializer_list)
@@ -81,6 +88,7 @@ static int probeUse()
 static int probeUse()
 {
     std::initializer_list<int> l{1, 2};
+
     return static_cast<int>(l.size());
 }
 #elif defined(PROBE_H_climits)
@@ -100,13 +108,19 @@ static int probeUse()
 static int sum(int count, ...)
 {
     va_list args;
+
     va_start(args, count);
+
     int s = 0;
+
     for (int i = 0; i < count; ++i)
         s += va_arg(args, int);
+
     va_end(args);
+
     return s;
 }
+
 static int probeUse()
 {
     return sum(3, 1, 2, 3);
@@ -116,6 +130,7 @@ static int probeUse()
 static int probeUse()
 {
     char text[16];
+
     return std::snprintf(text, sizeof(text), "%d", 42);
 }
 #elif defined(PROBE_H_cstdlib)
@@ -124,8 +139,11 @@ static int probeUse()
 {
     void* (*volatile allocate)(std::size_t) = std::malloc;
     void (*volatile release)(void*) = std::free;
+
     void* p = allocate(16 * g_input);
+
     release(p);
+
     return p ? 1 : 0;
 }
 #elif defined(PROBE_H_algorithm)
@@ -133,7 +151,9 @@ static int probeUse()
 static int probeUse()
 {
     int a[] = {3, 1, 2};
+
     std::sort(a, a + 3);
+
     return a[0];
 }
 #elif defined(PROBE_H_numeric)
@@ -141,6 +161,7 @@ static int probeUse()
 static int probeUse()
 {
     int a[] = {1, 2, 3};
+
     return std::accumulate(a, a + 3, 0);
 }
 #elif defined(PROBE_H_iterator)
@@ -148,6 +169,7 @@ static int probeUse()
 static int probeUse()
 {
     int a[] = {1, 2, 3};
+
     return static_cast<int>(std::distance(std::begin(a), std::end(a)));
 }
 #elif defined(PROBE_H_tuple)
@@ -155,6 +177,7 @@ static int probeUse()
 static int probeUse()
 {
     auto t = std::make_tuple(1, 2);
+
     return std::get<1>(t);
 }
 #elif defined(PROBE_H_compare)
@@ -170,6 +193,7 @@ static T twice(T v)
 {
     return v + v;
 }
+
 static int probeUse()
 {
     return twice(21);
@@ -179,6 +203,7 @@ static int probeUse()
 static int probeUse()
 {
     std::optional<int> o = 4;
+
     return o.value_or(0);
 }
 #elif defined(PROBE_H_variant)
@@ -186,6 +211,7 @@ static int probeUse()
 static int probeUse()
 {
     std::variant<int, float> v = 3;
+
     return std::get<int>(v);
 }
 #elif defined(PROBE_H_span)
@@ -194,6 +220,7 @@ static int probeUse()
 {
     int a[] = {1, 2, 3};
     std::span<int> s(a);
+
     return static_cast<int>(s.size());
 }
 #elif defined(PROBE_H_string_view)
@@ -201,6 +228,7 @@ static int probeUse()
 static int probeUse()
 {
     std::string_view s = "flanker";
+
     return static_cast<int>(s.find('k'));
 }
 #elif defined(PROBE_H_bitset)
@@ -208,6 +236,7 @@ static int probeUse()
 static int probeUse()
 {
     std::bitset<8> b(0x0F);
+
     return static_cast<int>(b.count());
 }
 #elif defined(PROBE_H_functional)
@@ -215,6 +244,7 @@ static int probeUse()
 static int probeUse()
 {
     std::function<int(int)> f = [](int x) { return x * 2; };
+
     return f(21);
 }
 #elif defined(PROBE_H_memory)
@@ -223,6 +253,7 @@ static int probeUse()
 {
     auto p = std::make_unique<int>(7);
     auto s = std::make_shared<int>(8);
+
     return *p + *s;
 }
 #elif defined(PROBE_H_vector)
@@ -230,7 +261,9 @@ static int probeUse()
 static int probeUse()
 {
     std::vector<int> v{1, 2, 3};
+
     v.push_back(4);
+
     return static_cast<int>(v.size());
 }
 #elif defined(PROBE_H_string)
@@ -238,7 +271,9 @@ static int probeUse()
 static int probeUse()
 {
     std::string s = "su";
+
     s += "-27";
+
     return static_cast<int>(s.size());
 }
 #elif defined(PROBE_H_charconv)
@@ -247,6 +282,7 @@ static int probeUse()
 {
     char text[8];
     auto r = std::to_chars(text, text + 8, 1234);
+
     return static_cast<int>(r.ptr - text);
 }
 #elif defined(PROBE_H_random)
@@ -254,6 +290,7 @@ static int probeUse()
 static int probeUse()
 {
     std::mt19937 g(5489u);
+
     return static_cast<int>(g() & 0xFF);
 }
 #elif defined(PROBE_H_ranges)
@@ -262,8 +299,10 @@ static int probeUse()
 {
     int a[] = {1, 2, 3, 4};
     int n = 0;
+
     for (int x : a | std::views::filter([](int v) { return v % 2 == 0; }))
         n += x;
+
     return n;
 }
 #elif defined(PROBE_H_source_location)
@@ -277,9 +316,13 @@ static int probeUse()
 static int probeUse()
 {
     std::atomic<int> a{1};
+
     a.fetch_add(2);
+
     std::atomic<long long> b{1};
+
     b.fetch_add(2);
+
     return a.load() + static_cast<int>(b.load());
 }
 #elif defined(PROBE_H_chrono)
@@ -287,6 +330,7 @@ static int probeUse()
 static int probeUse()
 {
     auto t = std::chrono::steady_clock::now();
+
     return static_cast<int>(t.time_since_epoch().count() & 1);
 }
 #elif defined(PROBE_H_mutex)
@@ -295,6 +339,7 @@ static int probeUse()
 {
     std::mutex m;
     std::lock_guard<std::mutex> lock(m);
+
     return 1;
 }
 #elif defined(PROBE_H_thread)
@@ -303,7 +348,9 @@ static int probeUse()
 {
     int x = 0;
     std::thread t([&x] { x = 5; });
+
     t.join();
+
     return x;
 }
 #else

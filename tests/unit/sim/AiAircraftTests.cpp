@@ -21,6 +21,7 @@ namespace
 GameData& emptyGame()
 {
     static GameData& game = *new GameData(); // (large: on the heap)
+
     return game;
 }
 
@@ -34,8 +35,10 @@ public:
     {
         delete aircraft_;
     }
+
     OwnedAircraft(const OwnedAircraft&) = delete;
     OwnedAircraft& operator=(const OwnedAircraft&) = delete;
+
     AiAircraft* operator->() const
     {
         return aircraft_;
@@ -50,6 +53,7 @@ World& freshWorld()
 {
     static World* world = nullptr;
     static AiStore* store = nullptr;
+
     if (world != nullptr)
     {
         world->~World();
@@ -60,8 +64,10 @@ World& freshWorld()
         world = new World(emptyGame());
         store = new AiStore();
     }
+
     store->reset();
     world->aiStore = store;
+
     return *world;
 }
 
@@ -76,15 +82,18 @@ struct Flight
 Flight flightOfThree(World& world)
 {
     Flight f{world.newAiAircraft(), world.newAiAircraft(), world.newAiAircraft()};
+
     for (AiAircraft* a : {f.first, f.second, f.third})
     {
         a->flags = kObjectAircraft | kObjectMovingParts;
         a->flightFlags = kFlightCanLead | kFlightJoined;
         world.objects.add(*a);
     }
+
     f.second->leader = f.first;
     f.third->leader = f.second;
     f.first->tailId = static_cast<int16_t>(f.third->id);
+
     return f;
 }
 } // namespace
@@ -93,6 +102,7 @@ TEST_CASE("aircraft: a flight's top leader, its tail and each one's wingman")
 {
     World& world = freshWorld();
     const Flight f = flightOfThree(world);
+
     CHECK(f.third->topLeader() == f.first);
     CHECK(f.first->topLeader() == f.first);
     CHECK(f.second->flightTail(world) == f.third);
@@ -105,19 +115,24 @@ TEST_CASE("aircraft: leaving the flight: the tail goes, one before it tells its 
 {
     World& world = freshWorld();
     const Flight f = flightOfThree(world);
+
     // The second is not the tail: its wingman is told (the message 0xC), nothing else changes.
     f.second->leaveFlight(world);
     REQUIRE(!world.messages.empty());
+
     const Message told = world.messages.take();
+
     CHECK(told.from == f.second->id);
     CHECK(told.to == f.third->id);
     CHECK(told.kind == kMessageTakeTheLead);
     CHECK(f.third->leader == f.second);
+
     // The tail goes: the flight's tail is its leader now.
     f.third->leaveFlight(world);
     CHECK(f.third->leader == nullptr);
     CHECK((f.third->flightFlags & (kFlightCanLead | kFlightJoined)) == 0);
     CHECK(f.first->tailId == static_cast<int16_t>(f.second->id));
+
     // The new tail goes, the one left alone: no tail, no lead.
     f.second->leaveFlight(world);
     CHECK(f.second->leader == nullptr);
@@ -129,6 +144,7 @@ TEST_CASE("aircraft: the top leader detached: its wingman leads the rest")
 {
     World& world = freshWorld();
     const Flight f = flightOfThree(world);
+
     f.first->detach(world, 0);
     CHECK(f.second->leader == nullptr);
     CHECK(f.second->tailId == static_cast<int16_t>(f.third->id));
@@ -142,13 +158,17 @@ TEST_CASE("aircraft: a flight's places, its followers told one by one, the fligh
 {
     World& world = freshWorld();
     const Flight f = flightOfThree(world);
+
     CHECK(f.first->flightPosition() == 1);
     CHECK(f.second->flightPosition() == 2);
     CHECK(f.third->flightPosition() == 3);
+
     // The followers: the first tells the second, then the second the third (taken the last sent first).
     CHECK(f.first->tellFollowers(world, kMessageRejoin, 0));
     REQUIRE(!world.messages.empty());
+
     Message told = world.messages.take();
+
     CHECK(told.from == f.second->id);
     CHECK(told.to == f.third->id);
     CHECK(told.kind == kMessageRejoin);
@@ -158,6 +178,7 @@ TEST_CASE("aircraft: a flight's places, its followers told one by one, the fligh
     CHECK(told.to == f.second->id);
     CHECK(world.messages.empty());
     CHECK_FALSE(f.third->tellFollowers(world, kMessageRejoin, 0));
+
     // The flight: the first member from the tail up that answers (joined), never the teller.
     CHECK(f.first->tellFlight(world, kMessageOrderRoute, 0));
     REQUIRE(!world.messages.empty());
@@ -175,6 +196,7 @@ TEST_CASE("aircraft: a flight split: the second leaves with its wingman, the top
 {
     World& world = freshWorld();
     const Flight f = flightOfThree(world);
+
     f.second->split(world, 0);
     CHECK(f.second->leader == nullptr);
     CHECK(f.second->tailId == f.third->id);
@@ -189,23 +211,27 @@ TEST_CASE("AI aircraft: the flight's messages: close formation, rejoin, break of
     World& world = freshWorld();
     const Flight f = flightOfThree(world);
     AiAircraft& a = *f.third;
+
     a.pose.position.y = 1000; // flying (the type's ground height 0)
     a.mode = kAiRoute;
     a.receive(world, Message{f.first->id, a.id, kMessageCloseFormation, 0});
     CHECK((a.flightFlags & kFlightClose) != 0);
     a.receive(world, Message{f.first->id, a.id, kMessageCloseFormation, 0});
     CHECK((a.flightFlags & kFlightClose) == 0);
+
     // Rejoin: not joined, flying: the formation, joined.
     a.flightFlags = kFlightFree;
     a.receive(world, Message{f.first->id, a.id, kMessageRejoin, 0});
     CHECK(a.mode == kAiFormation);
     CHECK((a.flightFlags & kFlightJoined) != 0);
     CHECK((a.flightFlags & kFlightFree) == 0);
+
     // Break off: free, the formation's break with the route ordered.
     a.receive(world, Message{f.first->id, a.id, kMessageOrderBugout, 0});
     CHECK((a.flightFlags & kFlightFree) != 0);
     CHECK((a.flightFlags & kFlightOrderRoute) != 0);
     CHECK(a.phase == 4);
+
     // Ordered once: a second order does nothing.
     a.phase = 2;
     a.receive(world, Message{f.first->id, a.id, kMessageOrderRoute, 0});
@@ -218,6 +244,7 @@ TEST_CASE("AI aircraft: told it is destroyed: it falls, its wingman is told to l
     const Flight f = flightOfThree(world);
     data::AircraftTypeData& type = emptyGame().tables.aircraftTypes[0];
     std::array<Waypoint, 1> route{};
+
     f.second->route = route.data();
     f.third->route = route.data();
     f.second->flags |= 0xFF;
@@ -231,7 +258,9 @@ TEST_CASE("AI aircraft: told it is destroyed: it falls, its wingman is told to l
     CHECK(f.second->mode == kAiDestroyed);
     CHECK((f.second->flightFlags & kFlightPilotOut) == 0);
     REQUIRE(!world.messages.empty());
+
     const Message told = world.messages.take();
+
     CHECK(told.to == f.third->id);
     CHECK(told.kind == kMessageTakeTheLead);
     CHECK(world.messages.empty());
@@ -249,6 +278,7 @@ TEST_CASE("AI aircraft: the older move: the position on by the velocity, the rat
 {
     World& world = freshWorld();
     OwnedAircraft a;
+
     a->pose.axes = identityAxes();
     a->pose.position = {1000, 2000, 3000};
     a->velocity = {10, -20, 30};
@@ -261,6 +291,7 @@ TEST_CASE("AI aircraft: the older move: the position on by the velocity, the rat
     CHECK(a->rates.x == 0);
     CHECK(a->rates.y == 1);
     CHECK(a->rates.z == 4);
+
     // The nose: the up axis' 4/0x4000 added (the pitch), the side axis' -1/0x4000 (the yaw); made orthonormal, the
     // yaw's -1 rounds to -2 (the orthonormalisation agrees with the original's, AiOriginalTests.cpp).
     CHECK(a->pose.axes.axis[0].y == 4);
@@ -271,11 +302,14 @@ TEST_CASE("AI aircraft: the 128 Hz move: the fine position on by the velocity, t
 {
     World& world = freshWorld();
     OwnedAircraft a;
+
     a->pose.axes = identityAxes();
+
     for (size_t i = 0; i < 3; ++i)
     {
         a->poseFine.axes.axis[i] = toFine(a->pose.axes.axis[i]);
     }
+
     a->poseFine.position = positionToFine({1000, 2000, 3000});
     a->velocity = {8, 16, -24};
     a->flightModelStep(world);
@@ -293,12 +327,16 @@ TEST_CASE("AI aircraft: a radar's lock: an FM10 file draws its answer's chance, 
 {
     World& world = freshWorld();
     const Flight f = flightOfThree(world);
+
     f.first->pose.position.y = 10000;
     f.second->pose.position.y = 10000;
     f.first->skillShift = 0;
     f.first->flightFlags = kFlightCanLead; // a top leader is not joined
+
     const Message locked{500, 1, kMessageLocked, 0};
+
     world.random.seed(0x1234);
+
     const uint32_t before = world.random.state();
 
     world.version = data::MissionVersion::FM15;
@@ -307,7 +345,9 @@ TEST_CASE("AI aircraft: a radar's lock: an FM10 file draws its answer's chance, 
 
     // One draw, the leader's, whoever of the flight is locked.
     world.version = data::MissionVersion::FM10;
+
     core::random::SimRandom expected(0x1234);
+
     expected.draw(1);
     f.first->receive(world, locked);
     CHECK(world.random.state() == expected.state());

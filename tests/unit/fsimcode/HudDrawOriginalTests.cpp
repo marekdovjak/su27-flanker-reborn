@@ -75,23 +75,29 @@ public:
     std::span<const uint8_t> file(std::string_view name) override
     {
         const auto found = files_.find(std::string(name));
+
         if (found != files_.end())
         {
             return found->second;
         }
+
         std::vector<uint8_t> bytes;
         std::FILE* file = nullptr;
+
         if (fopen_s(&file, (reborn::test::gameFolder() + "/" + std::string(name)).c_str(), "rb") == 0 &&
             file != nullptr)
         {
             uint8_t buffer[65536];
             size_t got = 0;
+
             while ((got = std::fread(buffer, 1, sizeof buffer, file)) > 0)
             {
                 bytes.insert(bytes.end(), buffer, buffer + got);
             }
+
             std::fclose(file);
         }
+
         return files_.emplace(std::string(name), std::move(bytes)).first->second;
     }
 
@@ -121,20 +127,25 @@ public:
         state_ ^= state_ << 13;
         state_ ^= state_ >> 17;
         state_ ^= state_ << 5;
+
         return state_;
     }
+
     int32_t range(int32_t from, int32_t to) // inclusive
     {
         return from + static_cast<int32_t>(next() % static_cast<uint32_t>(to - from + 1));
     }
+
     int16_t range16(int32_t from, int32_t to)
     {
         return static_cast<int16_t>(range(from, to));
     }
+
     bool chance(uint32_t percent)
     {
         return next() % 100 < percent;
     }
+
     // Mostly within the range a flight meets, now and then any 16 bits.
     int16_t value16(int32_t from, int32_t to)
     {
@@ -167,12 +178,14 @@ std::string describe(const Call& c)
     std::string s = c.kind == scene::OverlayKind::Line     ? "line"
                     : c.kind == scene::OverlayKind::Symbol ? "symbol"
                                                            : "text";
+
     for (const int32_t v :
          {c.x1, c.y1, c.x2, c.y2, int32_t{c.colour}, int32_t{c.bitmapMode}, int32_t{c.centreX}, int32_t{c.centreY},
           int32_t{c.clip.x1}, int32_t{c.clip.y1}, int32_t{c.clip.x2}, int32_t{c.clip.y2}, int32_t{c.font}})
     {
         s += " " + std::to_string(v);
     }
+
     return s + " \"" + c.what + "\"";
 }
 
@@ -187,6 +200,7 @@ std::string glyphName(const uint8_t* p, std::span<const uint8_t> hud, std::span<
 {
     const std::pair<const char*, std::span<const uint8_t>> files[] = {
         {"hud+", hud}, {"ring+", rings}, {"helmet+", helmet}};
+
     for (const auto& [name, bytes] : files)
     {
         if (p >= bytes.data() && p < bytes.data() + bytes.size())
@@ -194,6 +208,7 @@ std::string glyphName(const uint8_t* p, std::span<const uint8_t> hud, std::span<
             return name + std::to_string(p - bytes.data());
         }
     }
+
     return "?";
 }
 
@@ -220,17 +235,22 @@ struct Original
     {
         std::memcpy(image.bytesAt(place), &value, sizeof value);
     }
+
     template <typename T>
     T get(uint32_t place)
     {
         T value{};
+
         std::memcpy(&value, image.bytesAt(place), sizeof value);
+
         return value;
     }
+
     void lead(uint32_t place, const void* to)
     {
         uint8_t* code = image.bytesAt(place);
         const uint32_t distance = addressOf(to) - (addressOf(code) + 5);
+
         code[0] = 0xE9;
         std::memcpy(code + 1, &distance, 4);
     }
@@ -242,6 +262,7 @@ Call& record(scene::OverlayKind kind)
 {
     Original& o = original();
     Call c;
+
     c.kind = kind;
     c.colour = o.get<uint8_t>(kColour);
     c.bitmapMode = o.get<uint8_t>(kBitmapMode);
@@ -249,12 +270,14 @@ Call& record(scene::OverlayKind kind)
     c.centreY = o.get<int16_t>(kCentre + 2);
     c.clip = {o.get<int16_t>(kClip), o.get<int16_t>(kClip + 2), o.get<int16_t>(kClip + 4), o.get<int16_t>(kClip + 6)};
     o.calls.push_back(c);
+
     return o.calls.back();
 }
 
 void __cdecl hookLine(int32_t x1, int32_t y1, int32_t x2, int32_t y2)
 {
     Call& c = record(scene::OverlayKind::Line);
+
     c.x1 = x1;
     c.y1 = y1;
     c.x2 = x2;
@@ -264,6 +287,7 @@ void __cdecl hookLine(int32_t x1, int32_t y1, int32_t x2, int32_t y2)
 void __cdecl hookSymbol(const uint8_t* symbol, int32_t x, int32_t y)
 {
     Call& c = record(scene::OverlayKind::Symbol);
+
     c.x1 = x;
     c.y1 = y;
     c.what = glyphName(symbol, original().hud, original().rings, original().helmet);
@@ -278,6 +302,7 @@ void __cdecl hookText(int32_t x, int32_t y, const char* text, int32_t count)
 {
     Original& o = original();
     Call& c = record(scene::OverlayKind::Text);
+
     c.x1 = x;
     c.y1 = y;
     c.font = o.font == o.get<uint32_t>(kFont8x8) ? 1 : o.font == o.get<uint32_t>(kFont8x16) ? 2 : 0;
@@ -289,46 +314,59 @@ void __cdecl hookNothing() {}
 Original& original()
 {
     static Original* loaded = nullptr;
+
     if (loaded != nullptr)
     {
         return *loaded;
     }
+
     Original* o = loaded = new Original;
+
     if (reborn::test::gameFolder().empty())
     {
         o->error = "no game folder (REBORN_GAME_DIR)";
         return *o;
     }
+
     if (!o->image.load(reborn::test::gameFolder() + "/FSIM.LBB"))
     {
         o->error = o->image.error();
         return *o;
     }
+
     std::vector<uint8_t> scratch(2 * 0x10000);
     const sim::GameDataResult game = sim::loadGameData(o->folder, o->game, scratch);
+
     if (game.error != sim::GameDataError::None)
     {
         o->error = "the game's data: " + std::string(game.file);
         return *o;
     }
+
     const scene::OverlayDataError error = o->data.load(o->folder, o->game, o->host, o->pictures);
+
     if (error != scene::OverlayDataError::None)
     {
         o->error = std::string(scene::overlayDataErrorText(error)) + ": " + std::string(o->data.file());
         return *o;
     }
+
     const auto copy = [](std::span<const uint8_t> bytes) { return std::vector<uint8_t>(bytes.begin(), bytes.end()); };
+
     o->hud = copy(o->data.hudBytes);
     o->rings = copy(o->data.ringBytes);
     o->helmet = copy(o->data.helmetGlyph);
+
     // The layout as the original's cockpit leaves it: the heading tape's label's routine in it.
     const uint32_t label = addressOf(o->image.bytesAt(kHeadingLabel));
+
     std::memcpy(o->hud.data() + offsetof(data::HudLayoutRecord, headingTapeLayout) +
                     offsetof(data::HudTapeRecord, labelFormat),
                 &label, 4);
     o->put(kHudData, addressOf(o->hud.data()));
     o->put(kRingData, addressOf(o->rings.data()));
     o->put(kHelmetData, addressOf(o->helmet.data()));
+
     // The fonts: only told apart here.
     o->put(kFont8x8, uint32_t{0x1000});
     o->put(kFont8x16, uint32_t{0x2000});
@@ -336,16 +374,19 @@ Original& original()
     o->put(kHud + 0x14, uint32_t{0x2000});
     o->put(kHud + 4, scene::kHudCentreX);
     o->put(kHud + 6, scene::kHudCentreY);
+
     // The HUD's box, as the original's start makes it.
     o->put(kHud + 8, int16_t{scene::kHudBoxLeft});
     o->put(kHud + 10, int16_t{scene::kHudBoxTop});
     o->put(kHud + 12, int16_t{scene::kHudBoxRight});
     o->put(kHud + 14, int16_t{scene::kHudBoxBottom});
+
     // The driver: the calls caught, its own thick line and clip kept.
     for (uint32_t slot = 0; slot < 24; ++slot)
     {
         o->put(kDriver + 4 * slot, addressOf(reinterpret_cast<const void*>(&hookNothing)));
     }
+
     o->put(kDriver + 4 * 1, addressOf(reinterpret_cast<const void*>(&hookLine)));
     o->put(kSwLine, addressOf(reinterpret_cast<const void*>(&hookLine)));
     o->put(kDriver + 4 * 6, addressOf(o->image.bytesAt(kThickLine)));
@@ -353,10 +394,13 @@ Original& original()
     o->put(kDriver + 4 * 13, addressOf(o->image.bytesAt(kNarrowClip)));
     o->put(kDriver + 4 * 14, addressOf(reinterpret_cast<const void*>(&hookFont)));
     o->put(kDriver + 4 * 18, addressOf(reinterpret_cast<const void*>(&hookText)));
+
     using Sprintf = int(__cdecl*)(char*, const char*, ...);
     const Sprintf crt = &std::sprintf;
+
     o->put(kSprintfImport, addressOf(reinterpret_cast<const void*>(crt)));
     o->lead(kDrawScene, reinterpret_cast<const void*>(&hookNothing));
+
     return *o;
 }
 
@@ -367,6 +411,7 @@ bool available()
         MESSAGE("skipped: " << original().error);
         return false;
     }
+
     return true;
 }
 
@@ -378,6 +423,7 @@ scene::HudAngles angles(Random& random, int32_t most)
 scene::HudInputs randomInputs(Random& random)
 {
     scene::HudInputs in;
+
     in.speed = random.range(0, 900);
     in.onWheels = random.chance(20);
     in.airDensity = random.range(0x400, 0x5000);
@@ -408,6 +454,7 @@ scene::HudInputs randomInputs(Random& random)
     in.pathUpZ = random.range16(-0x4000, 0x4000);
 
     scene::HudFireControl& f = in.fire;
+
     f.radarOn = random.chance(30);
     f.eosOn = random.chance(25);
     f.radarSearching = random.chance(50);
@@ -418,10 +465,12 @@ scene::HudInputs randomInputs(Random& random)
     f.canFire = random.chance(50);
     f.contactCount = random.range16(0, scene::HudFireControl::kMaxContacts);
     f.currentContact = random.range16(-1, scene::HudFireControl::kMaxContacts);
+
     for (scene::HudContact& c : f.contacts)
     {
         c = {random.value16(-0x4000, 0x4000), random.value16(0, 0x5000)};
     }
+
     f.distance = random.chance(60) ? random.range(0, 0x18000) : random.range(0, 0x500000);
     f.minRange = random.value16(-10, 0x1000);
     f.maxRange = random.value16(-10, 0x5000);
@@ -440,12 +489,15 @@ scene::HudInputs randomInputs(Random& random)
     f.gun = random.chance(30);
     f.station = random.range16(0, 11);
     f.labelLength = static_cast<uint8_t>(random.range(0, 11));
+
     for (size_t i = 0; i < f.labelLength; ++i)
     {
         f.label[i] = static_cast<char>(random.range(0x20, 0x7E));
     }
+
     f.targetSpeed = random.range(0, 1000);
     f.targetHeight = random.range(-1000, 700000);
+
     return in;
 }
 
@@ -453,6 +505,7 @@ void putInputs(Original& o, Random& random, const scene::HudInputs& in)
 {
     const scene::HudFireControl& f = in.fire;
     const auto player = [&o](uint32_t at, auto value) { o.put(kPlayer + at, value); };
+
     player(0x91, in.speed);
     player(0x1D8, in.onWheels ? int32_t{0} : random.range(1, 6));
     player(0x304, in.airDensity);
@@ -483,26 +536,31 @@ void putInputs(Original& o, Random& random, const scene::HudInputs& in)
     player(0x23A + 6 + 4, in.pathUpZ);
 
     const auto fire = [&o](uint32_t at, auto value) { o.put(kFireControl + at, value); };
+
     fire(0x00, static_cast<uint16_t>((f.radarOn ? 0x4 : 0) | (f.gunMode ? 0x8 : 0) | (f.radarSearching ? 0x10 : 0) |
                                      (f.eosOn ? 0x20 : 0) | (f.eosSearching ? 0x40 : 0) | (f.ripple ? 0x80 : 0)));
     o.put(kKeys, static_cast<uint16_t>((random.next() & ~0x10u) | (f.lockKey ? 0x10u : 0u)));
     fire(0x02, f.contactCount);
     fire(0x04, f.currentContact);
+
     for (uint32_t i = 0; i < f.contacts.size(); ++i)
     {
         fire(0x0A + 8 * i, f.contacts[i].range);
         fire(0x0C + 8 * i, f.contacts[i].across);
     }
+
     fire(0x56, addressOf(o.target.data()));
     fire(0x68, f.distance);
     fire(0x6E, f.minRange);
     fire(0x70, f.maxRange);
     fire(0x72, f.aspect);
+
     const auto pair = [&fire](uint32_t at, const scene::HudAngles& a)
     {
         fire(at, a.azimuth);
         fire(at + 2, a.elevation);
     };
+
     pair(0x78, f.direction);
     pair(0x7C, f.zone);
     pair(0x80, f.mark);
@@ -515,8 +573,10 @@ void putInputs(Original& o, Random& random, const scene::HudInputs& in)
     fire(0xD0, f.readyStations);
     fire(0xD2, f.selectedStations);
     fire(0xD5, static_cast<uint8_t>(f.seekerAim ? 2 : random.range(3, 11)));
+
     // The weapon chosen and the target.
     const uint32_t kind = f.gun ? 0x100u : 0x200u;
+
     std::memcpy(o.weapon.data() + 1, &kind, 4);
     std::memset(o.weapon.data() + 5, 0, 12);
     std::memcpy(o.weapon.data() + 5, f.label.data(), f.labelLength);
@@ -530,10 +590,12 @@ void putInputs(Original& o, Random& random, const scene::HudInputs& in)
 std::vector<Call> ourCalls(const Original& o, const scene::OverlayList& list)
 {
     std::vector<Call> calls;
+
     for (size_t i = 0; i < list.count(); ++i)
     {
         const scene::OverlayItem& item = list.item(i);
         Call c;
+
         c.kind = item.kind;
         c.x1 = item.x1;
         c.y1 = item.y1;
@@ -542,6 +604,7 @@ std::vector<Call> ourCalls(const Original& o, const scene::OverlayList& list)
         c.centreX = item.state.centreX;
         c.centreY = item.state.centreY;
         c.clip = item.state.clip;
+
         if (item.kind == scene::OverlayKind::Line)
         {
             c.x2 = item.x2;
@@ -558,8 +621,10 @@ std::vector<Call> ourCalls(const Original& o, const scene::OverlayList& list)
                                                                        : 0;
             c.what.assign(item.text.data(), static_cast<size_t>(item.count));
         }
+
         calls.push_back(c);
     }
+
     return calls;
 }
 
@@ -570,11 +635,13 @@ std::string difference(const std::vector<Call>& theirs, const std::vector<Call>&
     {
         const std::string a = i < theirs.size() ? describe(theirs[i]) : "nothing";
         const std::string b = i < ours.size() ? describe(ours[i]) : "nothing";
+
         if (a != b)
         {
             return "call " + std::to_string(i) + ": original " + a + ", ours " + b;
         }
     }
+
     return {};
 }
 
@@ -583,12 +650,15 @@ void begin(Original& o, scene::OverlayList& list, int16_t centreX, int16_t centr
 {
     // The font stays as the picture before left it (the route's speed and altitude are written in it).
     scene::OverlayState start;
+
     start.font = o.font == o.get<uint32_t>(kFont8x8)    ? scene::OverlayFont::Font8x8
                  : o.font == o.get<uint32_t>(kFont8x16) ? scene::OverlayFont::Font8x16
                                                         : scene::OverlayFont::None;
     list.begin(start);
     list.setCentre(centreX, centreY);
+
     const scene::OverlayClip& clip = list.state().clip;
+
     o.put(kCentre, centreX);
     o.put(kCentre + 2, centreY);
     o.put(kClip, clip.x1);
@@ -606,6 +676,7 @@ TEST_CASE("hud original: the whole HUD's drawing calls in every master mode, ran
     {
         return;
     }
+
     Original& o = original();
     const auto list = std::make_unique<scene::OverlayList>();
     Random random;
@@ -614,28 +685,38 @@ TEST_CASE("hud original: the whole HUD's drawing calls in every master mode, ran
     size_t skipped = 0;
     size_t differences = 0;
     std::string first;
+
     for (int i = 0; i < 120000; ++i)
     {
         const scene::HudInputs in = randomInputs(random);
+
         putInputs(o, random, in);
+
         const int16_t centreX = random.chance(50) ? int16_t{0} : random.range16(-0x500, 0x500);
         const int16_t centreY = random.chance(50) ? int16_t{0} : random.range16(-0xF0, 0x30C);
+
         begin(o, *list, centreX, centreY);
+
         const reborn::test::OriginalResult result = o.image.callThis(kHudDraw, addressOf(o.image.bytesAt(kHud)));
+
         if (result.exception != 0)
         {
             ++skipped;
             continue;
         }
+
         scene::drawHud(*list, o.data, in, o.game.trigTables());
         ++modes[static_cast<size_t>(in.masterMode)];
         calls += o.calls.size();
+
         const std::string different = difference(o.calls, ourCalls(o, *list));
+
         if ((!different.empty() || list->dropped() != 0) && ++differences == 1)
         {
             first = "state " + std::to_string(i) + ", master mode " + std::to_string(in.masterMode) + ", " + different;
         }
     }
+
     MESSAGE(calls, " calls of the driver compared; states by the master mode: ", modes[0], " ", modes[1], " ", modes[2],
             " ", modes[3], " ", modes[4], " ", modes[5], "; ", differences, " differ, ", skipped,
             " skipped (a fault in the original)");
@@ -649,46 +730,60 @@ TEST_CASE("hud original: the helmet's sight as the cockpit view draws it, random
     {
         return;
     }
+
     Original& o = original();
     const auto list = std::make_unique<scene::OverlayList>();
     Random random;
+
     // The view: a subject, no item of the cockpit shown, no padlock.
     o.put(kViewSubject, addressOf(o.subject.data()));
     o.put(kShownItems, uint32_t{0});
     o.put(kPadlockTarget, uint32_t{0});
     o.put(kCockpitState, uint8_t{0});
     o.put(kCockpitShake, uint16_t{0});
+
     size_t drawn = 0;
     size_t differences = 0;
     std::string first;
+
     for (int i = 0; i < 60000; ++i)
     {
         scene::HudInputs in = randomInputs(random);
+
         if (random.chance(80))
         {
             in.masterMode = scene::kHudModeHelmet;
         }
+
         putInputs(o, random, in);
+
         const int16_t offsetX = random.range16(-0x500, 0x500);
         const int16_t offsetY = random.range16(-0xF0, 0x30C);
+
         o.put(kPictureOffset, offsetX);
         o.put(kPictureOffset + 2, offsetY);
         begin(o, *list, 0, 0);
+
         const reborn::test::OriginalResult result =
             o.image.callThis(kDrawCockpitView, addressOf(o.image.bytesAt(kCockpitView)));
+
         list->setCentre(offsetX, offsetY);
         scene::drawHelmetSight(*list, o.data, in);
         drawn += o.calls.empty() ? 0 : 1;
+
         std::string different = difference(o.calls, ourCalls(o, *list));
+
         if (result.exception != 0)
         {
             different = "a fault in the original " + std::to_string(result.exception);
         }
+
         if (!different.empty() && ++differences == 1)
         {
             first = "state " + std::to_string(i) + ": " + different;
         }
     }
+
     MESSAGE(drawn, " states with the sight drawn, ", differences, " differ");
     CHECK(drawn > 10000);
     CHECK_MESSAGE(differences == 0, first);

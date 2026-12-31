@@ -4,6 +4,7 @@
 #ifndef _CRT_SECURE_NO_WARNINGS
 #define _CRT_SECURE_NO_WARNINGS // std::fopen, as the other platforms have it
 #endif
+
 #include "data/TechTexts.h"
 
 #include "unit/Test.h"
@@ -45,6 +46,7 @@ constexpr std::string_view kFile = "A line before the first entry\r\n"
 TEST_CASE("tech texts: the entries by their kinds, their lines in two columns")
 {
     reborn::test::Owned<TechTexts> texts;
+
     REQUIRE(readFrom(*texts, kFile));
     CHECK(texts->count() == 2);
     CHECK(texts->leftOut() == 0);
@@ -60,6 +62,7 @@ TEST_CASE("tech texts: the entries by their kinds, their lines in two columns")
         std::string_view value;
         bool deeper;
     };
+
     constexpr Wanted kLines[] = {{"Maker:", "A carpenter", false},
                                  {"", "and a painter", true},
                                  {"Top speed", "", false},
@@ -68,6 +71,7 @@ TEST_CASE("tech texts: the entries by their kinds, their lines in two columns")
                                  {"Weight:", "2 kg", false}};
     std::string_view lines = texts->of(12).lines;
     TechLine line;
+
     for (const Wanted& wanted : kLines)
     {
         REQUIRE(nextTechLine(lines, line));
@@ -75,6 +79,7 @@ TEST_CASE("tech texts: the entries by their kinds, their lines in two columns")
         CHECK(line.value == wanted.value);
         CHECK(line.deeper == wanted.deeper);
     }
+
     CHECK_FALSE(nextTechLine(lines, line)); // the empty line before the next head is no line of it
     lines = texts->of(7).lines;
     REQUIRE(nextTechLine(lines, line));
@@ -85,9 +90,11 @@ TEST_CASE("tech texts: the entries by their kinds, their lines in two columns")
 TEST_CASE("tech texts: a damaged file, one cut anywhere, other lines' ends")
 {
     reborn::test::Owned<TechTexts> texts;
+
     CHECK_FALSE(texts->read({}));
     CHECK_FALSE(readFrom(*texts, "no entry\nat all\n"));
     CHECK_FALSE(readFrom(*texts, "#"));
+
     // No number, a number no kind has, one that runs into its name, no title, a second one of the same kind.
     REQUIRE(readFrom(*texts, "# Box\nx:\t1\n# 363 Box\n# 99999999999999999999 Box\n# 5x Box\n# 0 Box\n# 6\n"
                              "# 5 First\na:\tb\n# 5 Second\nc:\td\n"));
@@ -100,18 +107,25 @@ TEST_CASE("tech texts: a damaged file, one cut anywhere, other lines' ends")
     for (size_t size = 0; size <= kFile.size(); ++size)
     {
         CAPTURE(size);
+
         const bool any = readFrom(*texts, kFile.substr(0, size));
+
         CHECK(any == (texts->count() > 0));
+
         for (const size_t kind : {size_t{7}, size_t{12}})
         {
             std::string_view lines = texts->of(kind).lines;
+
             CHECK((lines.empty() || lines.data() + lines.size() <= kFile.data() + size));
+
             TechLine line;
             size_t count = 0;
+
             while (nextTechLine(lines, line))
             {
                 ++count;
             }
+
             CHECK(count <= 6);
         }
     }
@@ -128,11 +142,14 @@ std::vector<uint8_t> gameFile(const char* name)
 {
     std::vector<uint8_t> bytes(4 * 1024 * 1024);
     std::FILE* file = std::fopen((std::string(REBORN_GAME_DIR_STRING) + "/" + name).c_str(), "rb");
+
     bytes.resize(file == nullptr ? 0 : std::fread(bytes.data(), 1, bytes.size(), file));
+
     if (file != nullptr)
     {
         std::fclose(file);
     }
+
     return bytes;
 }
 } // namespace
@@ -142,34 +159,47 @@ TEST_CASE("tech texts (game): every entry of the player's TECH.DAT belongs to a 
     const std::vector<uint8_t> file = gameFile("TECH.DAT");
     const std::vector<uint8_t> exe = gameFile("SU27.EXE");
     reborn::test::Owned<TechTexts> texts;
+
     REQUIRE(texts->read(file));
     CHECK(texts->count() == 144);
     CHECK(texts->leftOut() == 0);
+
     reborn::test::Owned<EditorObjectTable> objects;
+
     REQUIRE(readEditorObjects(exe, *objects));
+
     size_t unnamed = 0;
     size_t shownWithout = 0;
     size_t onlyTitles = 0;
+
     for (size_t kind = 1; kind < kObjectKinds; ++kind)
     {
         CAPTURE(kind);
+
         const TechText& text = texts->of(kind);
         const EditorObject& object = (*objects)[kind];
+
         shownWithout += (object.part & kPartShown) != 0 && !text.isThere() ? 1u : 0u;
+
         if (!text.isThere())
         {
             continue;
         }
+
         unnamed += object.nameText().empty() ? 1u : 0u;
+
         std::string_view lines = text.lines;
         TechLine line;
         size_t count = 0;
+
         while (nextTechLine(lines, line))
         {
             ++count;
         }
+
         onlyTitles += count == 0 ? 1u : 0u;
     }
+
     CHECK(unnamed == 3);      // 82, 83 and 206: the pods the editor's table has no name for
     CHECK(shownWithout == 2); // 207 and 211: the jammers' pods
     CHECK(onlyTitles == 9);   // 152..160: the cars and the trucks

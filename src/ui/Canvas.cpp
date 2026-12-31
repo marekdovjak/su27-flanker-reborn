@@ -9,6 +9,7 @@ Box intersection(const Box& a, const Box& b)
     const float y = a.y > b.y ? a.y : b.y;
     const float right = a.right() < b.right() ? a.right() : b.right();
     const float bottom = a.bottom() < b.bottom() ? a.bottom() : b.bottom();
+
     return {x, y, right > x ? right - x : 0.0f, bottom > y ? bottom - y : 0.0f};
 }
 
@@ -28,15 +29,19 @@ Shape* Canvas::add(Shape::Kind kind)
     {
         return nullptr;
     }
+
     if (size_ >= room_.size())
     {
         ++leftOut_;
         return nullptr;
     }
+
     Shape& shape = room_[size_++];
+
     shape = Shape{};
     shape.kind = kind;
     shape.clip = clip_;
+
     return &shape;
 }
 
@@ -49,16 +54,20 @@ void Canvas::box(const Box& box, const Colour& fill, float radius, const Colour&
 {
     const Box place = pixels(box);
     const Box seen = intersection(place, clip_);
+
     if (seen.w <= 0.0f || seen.h <= 0.0f)
     {
         return;
     }
+
     if (Shape* shape = add(Shape::Kind::Box))
     {
         shape->box = place;
         shape->radius = radius * unit_;
+
         // A border of less than a pixel would fade away on a plain display.
         const float wide = border * unit_;
+
         shape->border = border > 0.0f && wide < 1.0f ? 1.0f : wide;
         shape->top = fill;
         shape->bottom = fill;
@@ -109,6 +118,7 @@ void Canvas::line(float x0, float y0, float x1, float y1, float wide, const Colo
     const float dy = (y1 - y0) * unit_;
     float from = 0.0f;
     float to = 1.0f;
+
     const auto cut = [&](float way, float room)
     {
         // Inside while way * share <= room.
@@ -125,14 +135,17 @@ void Canvas::line(float x0, float y0, float x1, float y1, float wide, const Colo
             from = share > from ? share : from;
         }
     };
+
     cut(-dx, x - clip_.x);
     cut(dx, clip_.x + clip_.w - x);
     cut(-dy, y - clip_.y);
     cut(dy, clip_.y + clip_.h - y);
+
     if (from > to)
     {
         return;
     }
+
     if (Shape* shape = add(Shape::Kind::Line))
     {
         shape->box = {x + dx * from, y + dy * from, 0.0f, 0.0f};
@@ -147,11 +160,13 @@ void Canvas::triangle(float x0, float y0, float x1, float y1, float x2, float y2
 {
     const auto least = [](float a, float b, float d) { return a < b ? (a < d ? a : d) : (b < d ? b : d); };
     const auto most = [](float a, float b, float d) { return a > b ? (a > d ? a : d) : (b > d ? b : d); };
+
     if (left_ + most(x0, x1, x2) * unit_ < clip_.x || left_ + least(x0, x1, x2) * unit_ > clip_.x + clip_.w ||
         top_ + most(y0, y1, y2) * unit_ < clip_.y || top_ + least(y0, y1, y2) * unit_ > clip_.y + clip_.h)
     {
         return;
     }
+
     if (Shape* shape = add(Shape::Kind::Triangle))
     {
         shape->box = {left_ + x0 * unit_, top_ + y0 * unit_, 0.0f, 0.0f};
@@ -169,18 +184,24 @@ float Canvas::text(float x, float y, std::string_view text, float size, const Co
     constexpr char32_t kMore = U'\u2026';
     float wide = textWidth(text, size, weight);
     bool cut = false;
+
     if (widest > 0.0f && wide > widest)
     {
         const float more = glyphAdvance(kMore, weight) * size;
+
         text = text.substr(0, textFitting(text, size, widest - more, weight));
+
         while (!text.empty() && text.back() == ' ')
         {
             text.remove_suffix(1);
         }
+
         wide = textWidth(text, size, weight) + more;
         cut = true;
     }
+
     float pen = align == Align::Left ? x : align == Align::Middle ? x - wide / 2.0f : x - wide;
+
     const auto put = [&](char32_t letter)
     {
         if (letter != U' ' && letter != U'\u00A0')
@@ -188,6 +209,7 @@ float Canvas::text(float x, float y, std::string_view text, float size, const Co
             const float px = left_ + pen * unit_;
             const float py = top_ + y * unit_;
             const float high = size * unit_;
+
             // Letters wholly outside the clip take no room: a long text scrolled away is most of a page.
             if (py - high < clip_.bottom() && py + high * 0.4f > clip_.y && px < clip_.right() &&
                 px + high * 1.2f > clip_.x)
@@ -202,23 +224,29 @@ float Canvas::text(float x, float y, std::string_view text, float size, const Co
                 }
             }
         }
+
         pen += glyphAdvance(letter, weight) * size;
     };
+
     while (!text.empty())
     {
         put(nextLetter(text));
     }
+
     if (cut)
     {
         put(kMore);
     }
+
     return wide;
 }
 
 Box Canvas::clip(const Box& box)
 {
     const Box before = clip_;
+
     clip_ = intersection(clip_, pixels(box));
+
     return before;
 }
 

@@ -37,12 +37,15 @@ bool readCorrections(std::string_view text, Corrections& corrections)
         corrections = text == "all" ? kAllCorrections : Corrections{};
         return true;
     }
+
     Corrections read;
+
     for (;;)
     {
         const size_t comma = text.find(',');
         const std::string_view name = text.substr(0, comma);
         bool known = false;
+
         for (const CorrectionName& one : kCorrectionNames)
         {
             if (one.name == name)
@@ -51,17 +54,22 @@ bool readCorrections(std::string_view text, Corrections& corrections)
                 known = true;
             }
         }
+
         if (!known)
         {
             return false;
         }
+
         if (comma == std::string_view::npos)
         {
             break;
         }
+
         text.remove_prefix(comma + 1);
     }
+
     corrections = read;
+
     return true;
 }
 

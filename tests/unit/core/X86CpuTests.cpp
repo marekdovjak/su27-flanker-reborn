@@ -75,6 +75,7 @@ enum class Kind
 unsigned long runDivision(Kind kind, uint64_t dividend, uint32_t divisor, int64_t* quotient, int64_t* remainder)
 {
     unsigned long caught = 0;
+
     __try
     {
         switch (kind)
@@ -82,51 +83,70 @@ unsigned long runDivision(Kind kind, uint64_t dividend, uint32_t divisor, int64_
         case Kind::Idiv32:
         {
             int32_t r = 0;
+
             *quotient = cpuIdiv32(static_cast<int64_t>(dividend), static_cast<int32_t>(divisor), &r);
             *remainder = r;
+
             break;
         }
+
         case Kind::Div32:
         {
             uint32_t r = 0;
+
             *quotient = cpuDiv32(dividend, divisor, &r);
             *remainder = r;
+
             break;
         }
+
         case Kind::Idiv16:
         {
             int32_t r = 0;
+
             *quotient = cpuIdiv16(static_cast<int32_t>(dividend), static_cast<int32_t>(divisor), &r);
             *remainder = r;
+
             break;
         }
+
         case Kind::Div16:
         {
             uint32_t r = 0;
+
             *quotient = cpuDiv16(static_cast<uint32_t>(dividend), divisor, &r);
             *remainder = r;
+
             break;
         }
+
         case Kind::Idiv8:
         {
             int32_t r = 0;
+
             *quotient = cpuIdiv8(static_cast<int32_t>(dividend), static_cast<int32_t>(divisor), &r);
             *remainder = r;
+
             break;
         }
+
         case Kind::Div8:
         {
             uint32_t r = 0;
+
             *quotient = cpuDiv8(static_cast<uint32_t>(dividend), divisor, &r);
             *remainder = r;
+
             break;
         }
         }
     }
+
     __except (divisionFilter(GetExceptionCode(), &caught))
     {
         return caught;
     }
+
     return 0;
 }
 
@@ -134,6 +154,7 @@ CpuDivision cpuDivision(Kind kind, uint64_t dividend, uint32_t divisor)
 {
     CpuDivision result;
     const unsigned long code = runDivision(kind, dividend, divisor, &result.quotient, &result.remainder);
+
     if (code == kIntegerDivideByZero)
     {
         result = {0, 0, DivisionFault::DivideByZero};
@@ -142,6 +163,7 @@ CpuDivision cpuDivision(Kind kind, uint64_t dividend, uint32_t divisor)
     {
         result = {0, 0, DivisionFault::QuotientTooLarge};
     }
+
     return result;
 }
 
@@ -155,6 +177,7 @@ struct Random
         state ^= state >> 12;
         state ^= state << 25;
         state ^= state >> 27;
+
         return state * 0x2545F4914F6CDD1Dull;
     }
 
@@ -164,6 +187,7 @@ struct Random
     {
         const uint64_t r = next();
         const uint32_t shift = static_cast<uint32_t>(r >> 58);
+
         switch (r % 8)
         {
         case 0:
@@ -186,18 +210,21 @@ template <typename Layer, typename Cpu>
 void checkShiftsExhaustively(const std::string& name, Layer layer, Cpu cpu, uint32_t values)
 {
     int differences = 0;
+
     for (uint32_t value = 0; value < values; ++value)
     {
         for (uint32_t count = 0; count < 64; ++count)
         {
             const uint32_t expected = cpu(value, count);
             const uint32_t actual = layer(value, static_cast<int32_t>(count));
+
             if (expected != actual && ++differences <= 5)
             {
                 FAIL_CHECK(name << "(" << value << ", " << count << "): CPU " << expected << ", layer " << actual);
             }
         }
     }
+
     CHECK_MESSAGE(differences == 0, name << ": " << differences << " differences");
 }
 } // namespace
@@ -233,6 +260,7 @@ TEST_CASE("x86 against the CPU: 32-bit shifts, rotates, shld and shrd")
 {
     Random random;
     int differences = 0;
+
     for (int i = 0; i < 200000; ++i)
     {
         const uint32_t value = static_cast<uint32_t>(random.interesting());
@@ -247,11 +275,13 @@ TEST_CASE("x86 against the CPU: 32-bit shifts, rotates, shld and shrd")
             cpuRor32(value, count) == ror(value, signedCount) &&
             cpuShld(value, other, count) == shld(value, other, signedCount) &&
             cpuShrd(value, other, count) == shrd(value, other, signedCount);
+
         if (!same && ++differences <= 5)
         {
             FAIL_CHECK("value " << value << ", other " << other << ", count " << count);
         }
     }
+
     CHECK(differences == 0);
 }
 
@@ -264,6 +294,7 @@ void checkDivisions(Kind kind, const std::string& name, int cases)
     Random random;
     int differences = 0;
     int faults = 0;
+
     for (int i = 0; i < cases; ++i)
     {
         const D dividend = static_cast<D>(random.interesting());
@@ -271,6 +302,7 @@ void checkDivisions(Kind kind, const std::string& name, int cases)
         const CpuDivision cpu = cpuDivision(kind, static_cast<uint64_t>(dividend),
                                             static_cast<uint32_t>(static_cast<std::make_unsigned_t<T>>(divisor)));
         Division<T> layer{};
+
         if constexpr (std::is_signed_v<T>)
         {
             layer = idiv(dividend, divisor);
@@ -279,9 +311,12 @@ void checkDivisions(Kind kind, const std::string& name, int cases)
         {
             layer = div(dividend, divisor);
         }
+
         faults += layer.faulted() ? 1 : 0;
+
         const bool same =
             cpu.fault == layer.fault && cpu.quotient == layer.quotient && cpu.remainder == layer.remainder;
+
         if (!same && ++differences <= 5)
         {
             FAIL_CHECK(name << "(" << static_cast<int64_t>(dividend) << ", " << static_cast<int64_t>(divisor)
@@ -291,7 +326,9 @@ void checkDivisions(Kind kind, const std::string& name, int cases)
                             << static_cast<int>(layer.fault));
         }
     }
+
     CHECK_MESSAGE(differences == 0, name << ": " << differences << " differences");
+
     // Both kinds of results were met: the cases reach the faults and the ordinary quotients.
     CHECK_MESSAGE(faults > cases / 100, name << ": " << faults << " faults");
     CHECK_MESSAGE(faults < cases - cases / 100, name << ": " << faults << " faults");

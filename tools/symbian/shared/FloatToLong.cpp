@@ -4,6 +4,7 @@
 extern "C" long long __aeabi_d2lz(double value);
 
 extern "C" long long __aeabi_f2lz(float value);
+
 extern "C" long long __aeabi_f2lz(float value)
 {
     return __aeabi_d2lz(static_cast<double>(value));

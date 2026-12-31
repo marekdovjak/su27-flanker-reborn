@@ -54,6 +54,7 @@ TEST_CASE("x86: mul keeps the low half of the product")
     CHECK(mul(kMin32, kMin32) == 0);
     CHECK(mul(int32_t{-3}, int32_t{7}) == -21);
     CHECK(mul(uint32_t{0xFFFFFFFFu}, uint32_t{0xFFFFFFFFu}) == 1u);
+
     // 16-bit operands are promoted to int by C++: 65535 * 65535 would overflow int without the layer.
     CHECK(mul(uint16_t{65535}, uint16_t{65535}) == 1);
     CHECK(mul(int16_t{-32768}, int16_t{-1}) == -32768);
@@ -74,6 +75,7 @@ TEST_CASE("x86: imul and mul give the whole 64-bit product")
     CHECK(mulWideUnsigned(0xFFFFFFFFu, 0xFFFFFFFFu) == 0xFFFFFFFE00000001ull);
 
     const int64_t product = mulWide(-2, 3);
+
     CHECK(low32(product) == 0xFFFFFFFAu);
     CHECK(high32(product) == 0xFFFFFFFFu);
     CHECK(join64(high32(product), low32(product)) == -6);
@@ -159,6 +161,7 @@ TEST_CASE("x86: shld and shrd")
 
     // A product in 16.16 fixed point: imul, then shrd eax, edx, 16. 1.5 * -1.0 = -1.5.
     const int64_t product = mulWide(0x00018000, static_cast<int32_t>(0xFFFF0000u));
+
     CHECK(shrd(low32(product), high32(product), 16) == 0xFFFE8000u);
 }
 
@@ -167,10 +170,12 @@ TEST_CASE("x86: idiv truncates toward zero, the remainder has the dividend's sig
     auto check = [](int64_t dividend, int32_t divisor, int32_t quotient, int32_t remainder)
     {
         const Division<int32_t> result = idiv(dividend, divisor);
+
         CHECK(result.fault == DivisionFault::None);
         CHECK(result.quotient == quotient);
         CHECK(result.remainder == remainder);
     };
+
     check(7, 2, 3, 1);
     check(-7, 2, -3, -1);
     check(7, -2, -3, 1);
@@ -186,6 +191,7 @@ TEST_CASE("x86: idiv truncates toward zero, the remainder has the dividend's sig
 TEST_CASE("x86: idiv's faults")
 {
     auto fault = [](int64_t dividend, int32_t divisor) { return idiv(dividend, divisor).fault; };
+
     CHECK(fault(1, 0) == DivisionFault::DivideByZero);
     CHECK(fault(0, 0) == DivisionFault::DivideByZero);
     CHECK(fault(kMin32, -1) == DivisionFault::QuotientTooLarge);
@@ -200,6 +206,7 @@ TEST_CASE("x86: idiv's faults")
     CHECK(fault(kMax64, kMax32) == DivisionFault::QuotientTooLarge);
 
     const Division<int32_t> faulted = idiv(int64_t{5}, int32_t{0});
+
     CHECK(faulted.faulted());
     CHECK(faulted.quotient == 0);
     CHECK(faulted.remainder == 0);
@@ -227,7 +234,9 @@ TEST_CASE("x86: div, unsigned")
     CHECK(div(uint64_t{0xFFFFFFFFu}, uint32_t{1}).quotient == 0xFFFFFFFFu);
     CHECK(div(uint64_t{0x100000000ull}, uint32_t{1}).fault == DivisionFault::QuotientTooLarge);
     CHECK(div(~uint64_t{0}, uint32_t{0xFFFFFFFFu}).fault == DivisionFault::QuotientTooLarge);
+
     const Division<uint32_t> largest = div(uint64_t{0xFFFFFFFEFFFFFFFFull}, uint32_t{0xFFFFFFFFu});
+
     CHECK(largest.fault == DivisionFault::None);
     CHECK(largest.quotient == 0xFFFFFFFFu);
     CHECK(largest.remainder == 0xFFFFFFFEu);

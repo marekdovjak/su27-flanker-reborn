@@ -24,10 +24,12 @@ struct Keyboard
     {
         return keys.down(scan, modifiers, given) == 0 ? GameKey{} : given[0];
     }
+
     GameKey character(int32_t scan, uint32_t code, uint32_t modifiers = 0, bool repeated = false)
     {
         return keys.character(scan, code, modifiers, repeated, given) == 0 ? GameKey{} : given[0];
     }
+
     GameKey up(int32_t scan)
     {
         return keys.up(scan, given) == 0 ? GameKey{} : given[0];
@@ -38,6 +40,7 @@ struct Keyboard
 TEST_CASE("player keys: the arrows are the arrows, with Shift the numpad's that turn the view")
 {
     Keyboard k;
+
     CHECK(k.down(kScanLeft) == GameKey{kExtended | 0x4B, true, false});
     CHECK(k.character(kScanLeft, 63495) == GameKey{});
     CHECK(k.character(kScanLeft, 63495, 0, true) == GameKey{});
@@ -54,6 +57,7 @@ TEST_CASE("player keys: the arrows are the arrows, with Shift the numpad's that 
 TEST_CASE("player keys: the keys by the thumbs fire, take the next weapon, lock")
 {
     Keyboard k;
+
     CHECK(k.down(kScanSpace) == GameKey{sim::kKeySpace, true, false});
     CHECK(k.down(kScanLeft) == GameKey{kExtended | 0x4B, true, false}); // two at once
     CHECK(k.character(kScanSpace, ' ') == GameKey{});
@@ -67,6 +71,7 @@ TEST_CASE("player keys: the keys by the thumbs fire, take the next weapon, lock"
 TEST_CASE("player keys: a letter by its character, a digit on a letter's key by its own")
 {
     Keyboard k;
+
     CHECK(k.down('G') == GameKey{});
     CHECK(k.character('G', 'g') == GameKey{sim::kKeyG, true, false});
     CHECK(k.character('G', 'g', 0, true) == GameKey{});
@@ -85,6 +90,7 @@ TEST_CASE("player keys: a letter by its character, a digit on a letter's key by 
 TEST_CASE("player keys: Ctrl with a letter")
 {
     Keyboard k;
+
     CHECK(k.character('E', 5, kCtrl) == GameKey{sim::kKeyE, true, true});
     CHECK(k.up('E') == GameKey{sim::kKeyE, false, true});
     CHECK(k.character('Q', 'q', kCtrl) == GameKey{sim::kKeyQ, true, true});
@@ -93,6 +99,7 @@ TEST_CASE("player keys: Ctrl with a letter")
 TEST_CASE("player keys: a whole keyboard's keys are the PC's by their places")
 {
     Keyboard k;
+
     CHECK(k.down(kScanF1) == GameKey{sim::kKeyF1, true, false});
     CHECK(k.character(kScanF1, 0xF83B) == GameKey{});
     CHECK(k.up(kScanF1) == GameKey{sim::kKeyF1, false, false});
@@ -122,6 +129,7 @@ TEST_CASE("player keys: a whole keyboard's keys are the PC's by their places")
 TEST_CASE("player keys: U and Y ask for a view, once")
 {
     Keyboard k;
+
     CHECK(k.character('U', 'u') == GameKey{});
     CHECK(k.keys.wish() == ViewWish::Outside);
     CHECK(k.keys.wish() == ViewWish::None);
@@ -135,10 +143,12 @@ TEST_CASE("player keys: more keys than it keeps are not taken, the forgotten one
 {
     Keyboard k;
     size_t taken = 0;
+
     for (int32_t scan = 200; scan < 220; ++scan)
     {
         taken += k.character(scan, 'g').place != 0 ? 1u : 0u;
     }
+
     CHECK(taken == 12);
     k.keys.clear();
     CHECK(k.up(200) == GameKey{});

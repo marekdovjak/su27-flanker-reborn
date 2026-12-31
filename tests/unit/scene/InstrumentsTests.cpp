@@ -23,12 +23,15 @@ namespace
 constexpr std::array<uint16_t, core::fixed::TrigTables::kSineEntries> sineTable()
 {
     std::array<uint16_t, core::fixed::TrigTables::kSineEntries> table{};
+
     for (size_t i = 0; i < table.size(); ++i)
     {
         table[i] = static_cast<uint16_t>(i < 256 ? i * 64 : 0x4000);
     }
+
     return table;
 }
+
 constexpr std::array<uint16_t, core::fixed::TrigTables::kSineEntries> kSine = sineTable();
 constexpr std::array<uint16_t, core::fixed::TrigTables::kArctangentEntries> kArctangent{};
 constexpr core::fixed::TrigTables kTrig{kSine, kArctangent};
@@ -40,6 +43,7 @@ void setText(data::OverlayText& text, std::string_view value)
     {
         text.bytes[i] = value[i];
     }
+
     text.length = static_cast<uint8_t>(value.size());
 }
 
@@ -67,6 +71,7 @@ struct Panel
 
     Panel(const Panel&) = delete;
     Panel& operator=(const Panel&) = delete;
+
     Panel()
     {
         const auto word = [this](size_t place, size_t value)
@@ -74,39 +79,48 @@ struct Panel
             hsi[place] = static_cast<uint8_t>(value & 0xFF);
             hsi[place + 1] = static_cast<uint8_t>(value >> 8);
         };
+
         const auto offset = [](size_t place) { return place + data::kHsiOffsetBase; };
         const auto glyphOffset = [&](size_t n) { return offset(sizeof(data::HsiRecord) + n * kGlyph); };
         const size_t head[] = {
             10, 12, 20, 6, 8, offset(kLengths), offset(kLengths + 16), offset(kShape), offset(kShape), offset(kShape)};
+
         for (size_t i = 0; i < std::size(head); ++i)
         {
             word(2 * i, head[i]);
         }
+
         for (size_t i = 0; i < 6; ++i)
         {
             word(2 * (10 + i), glyphOffset(i));
         }
+
         for (size_t i = 0; i < 48; ++i)
         {
             word(2 * (16 + i), glyphOffset(kNumber + i % 12));
         }
+
         for (size_t n = 0; n < kGlyphs; ++n)
         {
             glyphInto(&hsi[sizeof(data::HsiRecord) + n * kGlyph], n);
         }
+
         // Every shape a line from the middle to 25 to the right.
         word(kShape, 2);
         word(kShape + 2, 1);
         word(kShape + 8, 25);
+
         for (size_t i = 0; i < 16; ++i)
         {
             hsi[kLengths + i] = static_cast<uint8_t>(20 + i);
             hsi[kLengths + 16 + i] = static_cast<uint8_t>(40 + i);
         }
+
         for (size_t i = 0; i < glyphs.size(); ++i)
         {
             glyphInto(glyphs[i].data(), kCompassGlyph + i);
         }
+
         data->hsiBytes = hsi;
         data->loaded = data->hsi.open(hsi);
         data->compassGlyph = glyphs[0];
@@ -115,24 +129,30 @@ struct Panel
         data->attitudeSlipBall = glyphs[3];
         data->attitudeScale = glyphs[4];
         data->tables.hudColour = 60;
+
         data::InstrumentTables& t = data->instruments;
+
         for (size_t i = 0; i < t.colours.size(); ++i)
         {
             t.colours[i] = {static_cast<uint8_t>(20 + i), static_cast<uint8_t>(20 + i)};
         }
+
         t.colours[2].background = 5; // the decoys' counter cleared before it is written
         t.airspeed.fill({1000, kQuarter});
         t.airspeed[0] = {0, 0};
         t.warningLamps[0] = {7, 12, 1, 2, 30, 40};
         t.warningLamps[2] = {8, 13, 5, 6, 7, 8};
+
         for (size_t i = 0; i < t.slipRows.size(); ++i)
         {
             t.slipRows[i] = static_cast<uint8_t>(100 + i);
         }
+
         for (size_t i = 0; i < t.attitudeSlipRows.size(); ++i)
         {
             t.attitudeSlipRows[i] = static_cast<uint8_t>(100 + i);
         }
+
         t.bankDirector = {0, -20};
         t.attitudePoints[1] = {10, 0};
         t.attitudeLines[0] = {0, 1};
@@ -146,6 +166,7 @@ struct Panel
         setText(t.readoutRpm[0], "L%d");
         setText(t.readoutRpm[1], "E%d");
     }
+
     ~Panel()
     {
         delete list;
@@ -160,43 +181,54 @@ struct Panel
         list->begin(OverlayState{});
         drawInstruments(*list, *data, tape, in, lookAway, kTrig, balls, state);
     }
+
     bool line(size_t i, int32_t x1, int32_t y1, int32_t x2, int32_t y2) const
     {
         const OverlayItem& item = list->item(i);
+
         return i < list->count() && item.kind == OverlayKind::Line && item.x1 == x1 && item.y1 == y1 && item.x2 == x2 &&
                item.y2 == y2;
     }
+
     bool box(size_t i, int32_t x1, int32_t y1, int32_t x2, int32_t y2) const
     {
         const OverlayItem& item = list->item(i);
+
         return i < list->count() && item.kind == OverlayKind::Polygon && item.corners[0].x == x1 &&
                item.corners[0].y == y1 && item.corners[2].x == x2 && item.corners[2].y == y2;
     }
+
     bool glyph(size_t which, int32_t x, int32_t y) const
     {
         for (size_t i = 0; i < list->count(); ++i)
         {
             const OverlayItem& item = list->item(i);
+
             if (item.kind == OverlayKind::Symbol && item.symbol[0] == which + 1 && item.x1 == x && item.y1 == y)
             {
                 return true;
             }
         }
+
         return false;
     }
+
     bool text(int32_t x, int32_t y, std::string_view characters) const
     {
         for (size_t i = 0; i < list->count(); ++i)
         {
             const OverlayItem& item = list->item(i);
+
             if (item.kind == OverlayKind::Text && item.x1 == x && item.y1 == y &&
                 std::string_view(item.text.data(), static_cast<size_t>(item.count)) == characters)
             {
                 return true;
             }
         }
+
         return false;
     }
+
     bool colourOf(size_t i, uint8_t engineColour) const
     {
         return list->item(i).state.colour == engineColour + data::kGameColourBase;
@@ -214,13 +246,17 @@ private:
 InstrumentState chosen(int16_t centreX, int16_t centreY, bool padlock)
 {
     OverlayList* list = new OverlayList();
+
     list->begin(OverlayState{});
     list->setCentre(centreX, centreY);
+
     InstrumentState state;
+
     state.decoysLength = 2;
     state.machLength = 4;
     chooseInstruments(list->state(), padlock, state);
     delete list;
+
     return state;
 }
 
@@ -233,8 +269,10 @@ bool shows(const InstrumentState& state, Instrument which)
 TEST_CASE("instruments: which show by the pan and the padlock")
 {
     using enum Instrument;
+
     // The cockpit's picture at the frame's corner: the panel's upper part in the frame's 480 rows.
     const InstrumentState front = chosen(0, 0, false);
+
     CHECK(shows(front, Readouts));
     CHECK(shows(front, Compass));
     CHECK(shows(front, AlphaAndLoad)); // from row 0x1AB - 0x21
@@ -250,42 +288,54 @@ TEST_CASE("instruments: which show by the pan and the padlock")
     // A box shows from its last row on: the HSI's top at the clip's last row, 479.
     CHECK(shows(chosen(0, -10, false), Hsi));
     CHECK_FALSE(shows(chosen(0, -9, false), Hsi));
+
     // The compass's foot, 0x44 + 6, at the clip's first row.
     CHECK(shows(chosen(0, -0x4A, false), Compass));
     CHECK_FALSE(shows(chosen(0, -0x4B, false), Compass));
+
     // Down to the panel, and far to the right.
     const InstrumentState down = chosen(0, -0xF0, false);
+
     CHECK(shows(down, Hsi));
     CHECK(shows(down, FuelLow));
     CHECK(shows(down, LeadingEdge));
     CHECK(shows(down, Range));
+
     const InstrumentState right = chosen(-0x500, -0xF0, false);
+
     CHECK_FALSE(shows(right, Hsi));
     CHECK_FALSE(shows(right, FuelLow));
     CHECK(shows(right, RadarWarningLamps));
 
     // With a padlock the readouts and the compass only; the counters keep their texts.
     const InstrumentState padlock = chosen(0, 0, true);
+
     CHECK(shows(padlock, Readouts));
     CHECK(shows(padlock, Compass));
+
     for (size_t i = 2; i < kInstruments; ++i)
     {
         CHECK_FALSE(padlock.shown[i]);
     }
+
     CHECK(padlock.decoysLength == 2);
 }
 
 TEST_CASE("instruments: a dial's needle, the Mach number on the airspeed's")
 {
     Panel p;
+
     REQUIRE(p.data->loaded);
+
     InstrumentInputs in;
+
     in.mach = 3482; // 0.85
     p.draw(Instrument::Airspeed, in);
     REQUIRE(p.list->count() == 3);
     CHECK(p.text(-14, 7, "0.85"));
     CHECK(p.list->item(0).state.centreX == 0xA5);
     CHECK(p.list->item(0).state.centreY == 0x1AB);
+
     // Along the x axis: 2 lines, the second a pixel down.
     CHECK(p.line(1, 5, 0, 0x21, 0));
     CHECK(p.line(2, 5, 1, 0x21, 1));
@@ -295,6 +345,7 @@ TEST_CASE("instruments: a dial's needle, the Mach number on the airspeed's")
     CHECK(p.list->item(1).fx2 == 33.0f);
     CHECK(p.list->item(1).state.part == OverlayPart::Instrument);
     CHECK(p.list->state().centreX == 0); // set back
+
     // The curve's end, a quarter on: down, the second line to the right. Past it the needle stays.
     in.indicatedSpeed = 1000;
     p.draw(Instrument::Airspeed, in);
@@ -310,6 +361,7 @@ TEST_CASE("instruments: the altimeter's metres and kilometres")
 {
     Panel p;
     InstrumentInputs in;
+
     in.smoothedAltitude = 15500; // half of 1,000 m and just over half of 30 km
     p.draw(Instrument::Altimeter, in);
     CHECK(p.line(0, 0, 5, 0, 0x21));
@@ -326,6 +378,7 @@ TEST_CASE("instruments: the bars of the fuel and the leading edge")
 {
     Panel p;
     InstrumentInputs in;
+
     in.fuel = 2900 * 1024; // half of the low bar's 5,800 kg
     p.draw(Instrument::FuelLow, in);
     REQUIRE(p.list->count() == 1);
@@ -339,6 +392,7 @@ TEST_CASE("instruments: the bars of the fuel and the leading edge")
     in.fuel = 0;
     p.draw(Instrument::FuelLow, in);
     CHECK(p.list->count() == 0);
+
     // The high bar from 5,000 kg.
     in.fuel = 5000 * 1024;
     p.draw(Instrument::FuelHigh, in);
@@ -355,6 +409,7 @@ TEST_CASE("instruments: a lamp recolours its box's unlit colour")
 {
     Panel p;
     InstrumentInputs in;
+
     in.warningLamps = 0x7; // the second lamp of the table is none (its colours the same)
     p.draw(Instrument::WarningLamps, in);
     REQUIRE(p.list->count() == 2);
@@ -374,6 +429,7 @@ TEST_CASE("instruments: the counters, the old text cleared")
 {
     Panel p;
     InstrumentInputs in;
+
     in.decoys = 64;
     p.draw(Instrument::Decoys, in);
     REQUIRE(p.list->count() == 1); // nothing to clear yet
@@ -386,6 +442,7 @@ TEST_CASE("instruments: the counters, the old text cleared")
     CHECK(p.colourOf(0, 5));
     CHECK(p.text(0x22D, 0x1F1, " 5"));
     CHECK(p.colourOf(1, 22));
+
     // The range by the fuel: a kilometre for 2 kg, 999 at most.
     in.fuel = 1500 * 1024;
     p.draw(Instrument::Range, in);
@@ -410,6 +467,7 @@ TEST_CASE("instruments: the slip balls' way to the slip")
 
     Panel p;
     InstrumentInputs in;
+
     in.slip = 0x222;
     p.state.climbSlip = 0x222;
     p.draw(Instrument::Climb, in);
@@ -425,10 +483,12 @@ TEST_CASE("instruments: the attitude ball with the director")
 {
     Panel p;
     InstrumentInputs in;
+
     in.pitch = kQuarter;
     in.height = 0x1900;
     p.draw(Instrument::Attitude, in);
     REQUIRE(p.list->count() == 15);
+
     // The tape 180 rows on for a quarter, within the ball's window.
     CHECK(p.list->item(0).kind == OverlayKind::Picture);
     CHECK(p.list->item(0).y1 == 180);
@@ -436,6 +496,7 @@ TEST_CASE("instruments: the attitude ball with the director")
     CHECK(p.list->item(0).state.clip.x1 == 0x106 - 14);
     CHECK(p.list->item(0).state.clip.y2 == 0x1A4 + 28);
     CHECK(p.list->item(1).state.clip.x1 == 0);
+
     // No navigation: the pitch's bar at the foot, the bank's pointer up, the course in the middle; 200 m too high.
     CHECK(p.line(1, -14, 28, 14, 28));
     CHECK(p.glyph(kScaleGlyph, 0, 0));
@@ -450,8 +511,10 @@ TEST_CASE("instruments: the HSI's card, courses, bars and distance")
 {
     Panel p;
     InstrumentInputs in;
+
     in.distance = 123456 * 32;
     p.draw(Instrument::Hsi, in);
+
     // North: the ticks' first glyph, the four numbers at the card's quarters from the top on, clockwise.
     CHECK(p.glyph(0, 0, 0));
     CHECK(p.glyph(kNumber + 0, 0, -20));
@@ -459,6 +522,7 @@ TEST_CASE("instruments: the HSI's card, courses, bars and distance")
     CHECK(p.glyph(kNumber + 6, 0, 20));
     CHECK(p.glyph(kNumber + 9, -20, 0));
     CHECK(p.text(10, 12, "123 km"));
+
     // Off the approach the bars stand a pixel off the middle.
     REQUIRE(p.list->count() == 11);
     CHECK(p.line(5, 0, 0, 0, -25)); // the leg's course: up
@@ -466,6 +530,7 @@ TEST_CASE("instruments: the HSI's card, courses, bars and distance")
     CHECK(p.line(7, 0, 0, 25, 0)); // the drift: none
     CHECK(p.line(8, -1, -21, -1, 21));
     CHECK(p.line(9, -41, 1, 41, 1));
+
     // On the approach by the localizer and the glide path, both at most at their scales.
     in.landingPhase = 2;
     in.localizer = 5000;
@@ -475,6 +540,7 @@ TEST_CASE("instruments: the HSI's card, courses, bars and distance")
     CHECK(p.line(8, 6, -26, 6, 26));
     CHECK(p.line(9, -48, -8, 48, -8));
     CHECK(p.text(10, 12, "999 km"));
+
     // East: the number 3 the first drawn, 5 degrees' ticks the first again.
     in.heading = kQuarter;
     p.draw(Instrument::Hsi, in);
@@ -487,6 +553,7 @@ TEST_CASE("instruments: the compass's card and the readouts")
 {
     Panel p;
     InstrumentInputs in;
+
     in.heading = 0x4000 - 0x44; // a whole turn with the card's own offset: its 120 columns
     p.draw(Instrument::Compass, in);
     REQUIRE(p.list->count() == 2);

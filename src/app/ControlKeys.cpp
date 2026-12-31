@@ -14,6 +14,7 @@ constexpr uint16_t kNobodys = 0x54;
 bool usual(uint8_t function, const data::KeyChord& chord)
 {
     const data::FunctionKeys& keys = data::controlFunctions()[function].usual;
+
     return std::find(keys.begin(), keys.end(), chord) != keys.end();
 }
 
@@ -26,6 +27,7 @@ bool usualOfAny(const data::KeyChord& chord)
             return true;
         }
     }
+
     return false;
 }
 } // namespace
@@ -33,10 +35,12 @@ bool usualOfAny(const data::KeyChord& chord)
 uint8_t ControlKeys::with() const
 {
     uint8_t bits = 0;
+
     for (size_t i = 0; i < physical_.size(); ++i)
     {
         bits = static_cast<uint8_t>(bits | (physical_[i] ? 1u << (i / 2) : 0u));
     }
+
     return bits;
 }
 
@@ -46,7 +50,9 @@ ControlKeys::Held ControlKeys::whatDoes(uint16_t place, bool& shiftToo) const
     uint8_t function = controls_.keyFunction(chord);
     const bool shifted = (chord.with & data::kWithShift) != 0;
     bool wasUsual = usualOfAny(chord);
+
     shiftToo = false;
+
     if (function == data::kNoFunction && shifted && !wasUsual)
     {
         // Shift with a key that has nothing for it is that key alone, the Shift for the game.
@@ -55,16 +61,19 @@ ControlKeys::Held ControlKeys::whatDoes(uint16_t place, bool& shiftToo) const
         wasUsual = usualOfAny(chord);
         shiftToo = true;
     }
+
     if (function != data::kNoFunction)
     {
         return {place, usual(function, chord) ? Does::Pass : Does::Function, function};
     }
+
     return {place, wasUsual ? Does::Nothing : Does::Pass, data::kNoFunction};
 }
 
 uint8_t ControlKeys::functionOf(uint16_t place) const
 {
     bool shiftToo = false;
+
     return whatDoes(place, shiftToo).function;
 }
 
@@ -81,6 +90,7 @@ void ControlKeys::modifiers(uint8_t which, uint8_t on)
         const bool chosen = (which & bit) != 0;
         const size_t left = kind * 2;
         std::array<bool, 2> wanted{physical_[left], physical_[left + 1]};
+
         if (chosen && (on & bit) == 0)
         {
             wanted = {};
@@ -89,19 +99,24 @@ void ControlKeys::modifiers(uint8_t which, uint8_t on)
         {
             wanted[0] = true;
         }
+
         for (size_t i = 0; i < 2; ++i)
         {
             const size_t at = left + i;
+
             if (wanted[i] == given_[at])
             {
                 continue;
             }
+
             given_[at] = wanted[i];
             give(kModifiers[at], wanted[i]);
+
             if (kModifiers[at] == kRightShift && !wanted[i])
             {
                 give(kNobodys, false);
             }
+
             withCtrlGiven_ = withCtrlGiven_ && !(kind == 0 && !wanted[i]);
         }
     }
@@ -114,13 +129,16 @@ void ControlKeys::settle()
         modifiers(0, 0);
         return;
     }
+
     modifiers(data::kWithCtrl | data::kWithAlt, data::kWithCtrl);
+
     if (!withCtrlGiven_)
     {
         for (size_t i = 0; i < withCtrlCount_; ++i)
         {
             give(data::controlFunctions()[withCtrl_[i]].gives.place, true);
         }
+
         withCtrlGiven_ = true;
     }
 }
@@ -128,29 +146,37 @@ void ControlKeys::settle()
 void ControlKeys::key(uint16_t place, bool pressed, bool repeat)
 {
     const auto modifier = std::find(kModifiers.begin(), kModifiers.end(), place);
+
     if (modifier != kModifiers.end())
     {
         const size_t at = static_cast<size_t>(modifier - kModifiers.begin());
+
         physical_[at] = pressed;
         given_[at] = pressed;
         give(place, pressed, repeat);
         withCtrlGiven_ = withCtrlGiven_ && !(at < 2 && !pressed);
+
         if (withCtrlCount_ != 0)
         {
             settle();
         }
+
         return;
     }
+
     const auto held = std::find_if(held_.begin(), held_.begin() + static_cast<std::ptrdiff_t>(heldCount_),
                                    [place](const Held& h) { return h.place == place; });
     const bool known = held != held_.begin() + static_cast<std::ptrdiff_t>(heldCount_);
+
     if (!pressed)
     {
         const Held was = known ? *held : Held{place};
+
         if (known)
         {
             *held = held_[--heldCount_];
         }
+
         if (was.does == Does::Function)
         {
             stop(was.function);
@@ -162,8 +188,10 @@ void ControlKeys::key(uint16_t place, bool pressed, bool repeat)
             give(place, false);
             settle();
         }
+
         return;
     }
+
     if (known)
     {
         if (held->does == Does::Function)
@@ -176,14 +204,18 @@ void ControlKeys::key(uint16_t place, bool pressed, bool repeat)
             give(place, true, true);
             settle();
         }
+
         return;
     }
+
     bool shiftToo = false;
     const Held does = whatDoes(place, shiftToo);
+
     if (heldCount_ < held_.size())
     {
         held_[heldCount_++] = does;
     }
+
     if (does.does == Does::Function)
     {
         start(does.function, shiftToo);
@@ -202,25 +234,33 @@ void ControlKeys::start(uint8_t function, bool keepShift)
     {
         return;
     }
+
     const data::ControlFunction& what = data::controlFunctions()[function];
+
     if (what.gives.place == 0)
     {
         return;
     }
+
     if (what.held && withCtrlCount_ < withCtrl_.size())
     {
         withCtrl_[withCtrlCount_++] = function;
         withCtrlGiven_ = false;
         settle();
+
         return;
     }
+
     const uint8_t which = static_cast<uint8_t>(data::kWithCtrl | data::kWithAlt | (keepShift ? 0 : data::kWithShift));
+
     modifiers(which, what.gives.with);
     give(what.gives.place, true);
+
     if (what.gives.with != 0)
     {
         give(what.gives.place, false); // done at once: its Ctrl is not kept from the other keys
     }
+
     settle();
 }
 
@@ -230,23 +270,29 @@ void ControlKeys::stop(uint8_t function)
     {
         return;
     }
+
     const data::ControlFunction& what = data::controlFunctions()[function];
+
     if (what.gives.place == 0)
     {
         return;
     }
+
     if (what.held)
     {
         const auto end = withCtrl_.begin() + static_cast<std::ptrdiff_t>(withCtrlCount_);
         const auto at = std::find(withCtrl_.begin(), end, function);
+
         if (at != end)
         {
             give(what.gives.place, false);
             *at = withCtrl_[--withCtrlCount_];
             settle();
         }
+
         return;
     }
+
     if (what.gives.with == 0)
     {
         // Let go as it was pressed, without Ctrl and Alt: a letting go under Ctrl is a command's to the game, and
@@ -273,11 +319,14 @@ void ControlKeys::again(uint8_t function)
     {
         return;
     }
+
     const data::ControlFunction& what = data::controlFunctions()[function];
+
     if (what.gives.place == 0 || what.gives.with != 0)
     {
         return;
     }
+
     modifiers(data::kWithCtrl | data::kWithAlt, 0);
     give(what.gives.place, true, true);
     settle();

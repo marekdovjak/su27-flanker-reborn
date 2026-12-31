@@ -368,7 +368,9 @@ bool ObjectPainter::create(const Functions& functions, char* log, size_t logSize
 {
     destroy();
     gl_ = &functions;
+
     const Functions& f = functions;
+
     program_ = makeProgram(f, kModelVertex, kModelFragment, kModelAttributes, 5, log, logSize, defines);
     markProgram_ =
         program_ == 0 ? 0 : makeProgram(f, kMarkVertex, kMarkFragment, kMarkAttributes, 2, log, logSize, defines);
@@ -377,11 +379,13 @@ bool ObjectPainter::create(const Functions& functions, char* log, size_t logSize
                         : makeProgram(f, kTrailVertex, kTrailFragment, kTrailAttributes, 3, log, logSize, defines);
     lampProgram_ =
         trailProgram_ == 0 ? 0 : makeProgram(f, kLampVertex, kLampFragment, kLampAttributes, 2, log, logSize, defines);
+
     if (program_ == 0 || markProgram_ == 0 || trailProgram_ == 0 || lampProgram_ == 0)
     {
         destroy();
         return false;
     }
+
     model_ = f.getUniformLocation(program_, "model");
     projection_ = f.getUniformLocation(program_, "projection");
     eye_ = f.getUniformLocation(program_, "eye");
@@ -409,25 +413,31 @@ bool ObjectPainter::create(const Functions& functions, char* log, size_t logSize
     lampProjection_ = f.getUniformLocation(lampProgram_, "projection");
     f.useProgram(lampProgram_);
     f.uniform1i(f.getUniformLocation(lampProgram_, "palette"), 1);
+
     if (!smoke_.create(f, smokeLook_, log, logSize))
     {
         smokeLook_ = Smoke::Off;
     }
+
     if (groundShadows_ != GroundShadows::Off && !makeCutProgram(log, logSize))
     {
         groundShadows_ = GroundShadows::Off;
     }
+
     return true;
 }
 
 bool ObjectPainter::makeCutProgram(char* log, size_t logSize)
 {
     const Functions& f = *gl_;
+
     cutProgram_ = makeProgram(f, kCutVertex, kCutFragment, kCutAttributes, 1, log, logSize);
+
     if (cutProgram_ == 0)
     {
         return false;
     }
+
     cutModel_ = f.getUniformLocation(cutProgram_, "model");
     cutProjection_ = f.getUniformLocation(cutProgram_, "projection");
     cutCuts_ = f.getUniformLocation(cutProgram_, "cuts");
@@ -436,16 +446,19 @@ bool ObjectPainter::makeCutProgram(char* log, size_t logSize)
     cutShare_ = f.getUniformLocation(cutProgram_, "share");
     f.useProgram(cutProgram_);
     f.uniform1i(f.getUniformLocation(cutProgram_, "palette"), 1);
+
     return true;
 }
 
 bool ObjectPainter::setGroundShadows(GroundShadows shadows, char* log, size_t logSize)
 {
     groundShadows_ = shadows;
+
     if (gl_ == nullptr)
     {
         return true;
     }
+
     if (shadows == GroundShadows::Off)
     {
         if (cutProgram_ != 0)
@@ -453,13 +466,16 @@ bool ObjectPainter::setGroundShadows(GroundShadows shadows, char* log, size_t lo
             gl_->deleteProgram(cutProgram_);
             cutProgram_ = 0;
         }
+
         return true;
     }
+
     if (cutProgram_ == 0 && !makeCutProgram(log, logSize))
     {
         groundShadows_ = GroundShadows::Off;
         return false;
     }
+
     return true;
 }
 
@@ -475,12 +491,15 @@ bool ObjectPainter::setSmoke(Smoke look, char* log, size_t logSize)
     {
         return true;
     }
+
     smokeLook_ = look;
+
     if (gl_ != nullptr && !smoke_.create(*gl_, look, log, logSize))
     {
         smokeLook_ = Smoke::Off;
         return false;
     }
+
     return true;
 }
 
@@ -490,30 +509,38 @@ void ObjectPainter::destroy()
     {
         return;
     }
+
     const Functions& f = *gl_;
+
     freeBuffers();
     smoke_.destroy();
+
     if (cutProgram_ != 0)
     {
         f.deleteProgram(cutProgram_);
         cutProgram_ = 0;
     }
+
     if (program_ != 0)
     {
         f.deleteProgram(program_);
     }
+
     if (markProgram_ != 0)
     {
         f.deleteProgram(markProgram_);
     }
+
     if (trailProgram_ != 0)
     {
         f.deleteProgram(trailProgram_);
     }
+
     if (lampProgram_ != 0)
     {
         f.deleteProgram(lampProgram_);
     }
+
     markStream_.destroy(f);
     setGathering(false);
     program_ = markProgram_ = trailProgram_ = lampProgram_ = 0;
@@ -524,11 +551,13 @@ void ObjectPainter::destroy()
 void ObjectPainter::freeBuffers()
 {
     const Functions& f = *gl_;
+
     for (size_t i = 0; i < bufferCount_; ++i)
     {
         f.deleteBuffers(1, &buffers_[i].vertices);
         f.deleteBuffers(1, &buffers_[i].indices);
     }
+
     bufferCount_ = 0;
     gathered_.forget();
 }
@@ -536,15 +565,19 @@ void ObjectPainter::freeBuffers()
 bool ObjectPainter::setGathering(bool on, uint32_t moving)
 {
     gathered_.setMoving(moving);
+
     if (gl_ == nullptr)
     {
         return false;
     }
+
     const Functions& f = *gl_;
+
     if (on && gatheredProgram_ == 0 && gathered_.open())
     {
         gatheredProgram_ = makeProgram(f, kGatheredVertex, kModelFragment, kGatheredAttributes, 2, nullptr, 0,
                                        "#define REBORN_SMOOTH_ALONE\n");
+
         if (gatheredProgram_ != 0)
         {
             gatheredProjection_ = f.getUniformLocation(gatheredProgram_, "projection");
@@ -553,6 +586,7 @@ bool ObjectPainter::setGathering(bool on, uint32_t moving)
             f.uniform2f(f.getUniformLocation(gatheredProgram_, "part"), 0.0f, 1.0f);
         }
     }
+
     if (!on || gatheredProgram_ == 0)
     {
         if (gatheredProgram_ != 0)
@@ -561,21 +595,26 @@ bool ObjectPainter::setGathering(bool on, uint32_t moving)
             gatheredVertices_.destroy(f);
             gatheredIndices_.destroy(f);
         }
+
         gatheredProgram_ = 0;
         gathered_.close();
     }
+
     return gatheredProgram_ != 0;
 }
 
 void ObjectPainter::gather(const ModernObjects& objects, const Light& light, Look look)
 {
     gathering_ = gatheredProgram_ != 0 && look == Look::Smooth;
+
     if (!gathering_ ||
         !gathered_.gather(objects, meshes_, {light.ambient, light.sunLight}, patternShares_, shadowShare()))
     {
         return;
     }
+
     const Functions& f = *gl_;
+
     gatheredVertices_.write(f, kArrayBuffer, static_cast<GLsizeiptr>(gathered_.vertices().size_bytes()),
                             gathered_.vertices().data(), StreamBuffer::Data::Passes);
     gatheredIndices_.write(f, kElementArrayBuffer, static_cast<GLsizeiptr>(gathered_.indices().size_bytes()),
@@ -588,30 +627,38 @@ void ObjectPainter::gather(const ModernObjects& objects, const Light& light, Loo
 void ObjectPainter::drawGathered(GatheredObjects::Part part, const std::array<float, 16>& projection)
 {
     const GatheredObjects::Range range = gathered_.range(part);
+
     if (range.count == 0)
     {
         return;
     }
+
     const Functions& f = *gl_;
+
     for (size_t i = 2; i < 5; ++i)
     {
         f.disableVertexAttribArray(static_cast<GLuint>(i));
     }
+
     f.useProgram(gatheredProgram_);
     f.uniformMatrix4fv(gatheredProjection_, 1, kFalse, projection.data());
     gatheredVertices_.bind(f, kArrayBuffer);
     gatheredIndices_.bind(f, kElementArrayBuffer);
+
     constexpr GLsizei kStride = static_cast<GLsizei>(sizeof(GatheredVertex));
+
     f.vertexAttribPointer(0, 3, kFloat, kFalse, kStride, nullptr);
     f.vertexAttribPointer(1, 3, kFloat, kFalse, kStride, offsetPointer(offsetof(GatheredVertex, shade)));
     f.drawElements(part == GatheredObjects::kLines ? kLines : kTriangles, static_cast<GLsizei>(range.count),
                    kUnsignedShort, offsetPointer(size_t{range.first} * sizeof(uint16_t)));
     ++drawn_;
     f.useProgram(program_);
+
     for (size_t i = 2; i < 5; ++i)
     {
         f.enableVertexAttribArray(static_cast<GLuint>(i));
     }
+
     boundBuffers_ = 0xFFFFFFFFu;
 }
 
@@ -620,15 +667,19 @@ void ObjectPainter::setTables(const data::PictureTables& tables)
     for (size_t p = 0; p < data::kFillPatterns; ++p)
     {
         int drawn = 0;
+
         for (size_t r = 0; r < 4; ++r)
         {
             const uint8_t bits = tables.fillPatterns[p][r] & 0xF;
+
             patternValues_[4 * p + r] = static_cast<float>(bits);
+
             for (int b = 0; b < 4; ++b)
             {
                 drawn += (bits >> b) & 1;
             }
         }
+
         patternShares_[p] = static_cast<float>(drawn) / 16.0f;
     }
 }
@@ -637,26 +688,36 @@ uint32_t ObjectPainter::upload(void* context, const ModelMesh& mesh, std::span<c
                                const std::array<std::span<const uint16_t>, kMeshLists>& indices)
 {
     (void)mesh;
+
     ObjectPainter& self = *static_cast<ObjectPainter*>(context);
+
     if (self.bufferCount_ >= self.buffers_.size())
     {
         return 0xFFFFFFFFu;
     }
+
     const Functions& f = *self.gl_;
+
     self.gathered_.keep(static_cast<uint32_t>(self.bufferCount_), vertices, indices);
+
     Buffers& b = self.buffers_[self.bufferCount_];
+
     f.genBuffers(1, &b.vertices);
     f.genBuffers(1, &b.indices);
     f.bindBuffer(kArrayBuffer, b.vertices);
     f.bufferData(kArrayBuffer, static_cast<GLsizeiptr>(vertices.size_bytes()), vertices.data(), kStaticDraw);
+
     size_t total = 0;
+
     for (size_t l = 0; l < kMeshLists; ++l)
     {
         b.first[l] = static_cast<uint32_t>(total);
         total += indices[l].size();
     }
+
     f.bindBuffer(kElementArrayBuffer, b.indices);
     f.bufferData(kElementArrayBuffer, static_cast<GLsizeiptr>(total * sizeof(uint16_t)), nullptr, kStaticDraw);
+
     for (size_t l = 0; l < kMeshLists; ++l)
     {
         if (!indices[l].empty())
@@ -665,6 +726,7 @@ uint32_t ObjectPainter::upload(void* context, const ModelMesh& mesh, std::span<c
                             static_cast<GLsizeiptr>(indices[l].size_bytes()), indices[l].data());
         }
     }
+
     return static_cast<uint32_t>(self.bufferCount_++);
 }
 
@@ -674,8 +736,10 @@ void ObjectPainter::setModels(const scene::ObjectModels* models, bool asNeeded)
     {
         return;
     }
+
     freeBuffers();
     meshes_.clear();
+
     if (models != nullptr && asNeeded)
     {
         meshes_.buildAsNeeded(*models);
@@ -684,6 +748,7 @@ void ObjectPainter::setModels(const scene::ObjectModels* models, bool asNeeded)
     {
         meshes_.build(*models, &ObjectPainter::upload, this);
     }
+
     gl_->bindBuffer(kArrayBuffer, 0);
     gl_->bindBuffer(kElementArrayBuffer, 0);
 }
@@ -694,9 +759,12 @@ size_t ObjectPainter::makeWaiting(size_t most)
     {
         return 0;
     }
+
     const size_t made = meshes_.makeWaiting(most, &ObjectPainter::upload, this);
+
     gl_->bindBuffer(kArrayBuffer, 0);
     gl_->bindBuffer(kElementArrayBuffer, 0);
+
     return made;
 }
 
@@ -705,12 +773,14 @@ size_t ObjectPainter::makeWaiting(size_t most)
 void ObjectPainter::nextStencilMark()
 {
     gl_->stencilMask(0xFF);
+
     if (stencilMark_ >= 0xFF)
     {
         gl_->clearStencil(0);
         gl_->clear(kStencilBufferBit);
         stencilMark_ = 0;
     }
+
     ++stencilMark_;
     marked_ = true;
 }
@@ -719,23 +789,29 @@ void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camer
                          const Light& light, GLuint paletteTexture, bool stencil)
 {
     drawn_ = 0;
+
     if (gl_ == nullptr || objects.empty())
     {
         return;
     }
+
     const Functions& f = *gl_;
     std::array<float, 16> projection{};
+
     camera.matrix(pass.nearPlane, pass.farPlane, projection);
     f.activeTexture(kTexture0 + 1);
     f.bindTexture(kTexture2d, paletteTexture);
     f.activeTexture(kTexture0);
+
     if (!f.es)
     {
         f.enable(kProgramPointSize);
     }
+
     f.enable(kDepthTest);
     f.depthMask(kTrue);
     f.enable(kBlend);
+
     if (covering_)
     {
         f.blendFuncSeparate(kSrcAlpha, kOneMinusSrcAlpha, kOne, kOneMinusSrcAlpha);
@@ -744,27 +820,33 @@ void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camer
     {
         f.blendFunc(kSrcAlpha, kOneMinusSrcAlpha);
     }
+
     f.disable(kCullFace);
 
     f.useProgram(program_);
     f.uniformMatrix4fv(projection_, 1, kFalse, projection.data());
     f.uniform4f(light_, light.ambient, light.sunLight, look == Look::Smooth ? 1.0f : 0.0f, kLayerShare);
+
     if (patterns_ >= 0) // the flat look's: EKA2L1 takes no value for a place that is not there
     {
         f.uniform4f(lookUniform_, look == Look::Smooth ? 1.0f : 0.0f, static_cast<float>(camera.height), 0.0f, 0.0f);
         f.uniform4fv(patterns_, static_cast<GLsizei>(data::kFillPatterns), patternValues_.data());
     }
+
     f.uniform1fv(shares_, static_cast<GLsizei>(data::kFillPatterns), patternShares_.data());
+
     for (size_t i = 0; i < 5; ++i)
     {
         f.enableVertexAttribArray(static_cast<GLuint>(i));
     }
+
     boundBuffers_ = 0xFFFFFFFFu;
     shadowValue_ = biasValue_ = pointValue_ = -1.0f;
     sideValue_ = -2.0f;
     partValue_ = 0xFFFFFFFFu;
     entriesFirst_ = 0xFFFFFFFFu;
     entriesCount_ = 0;
+
     // The models, then the shadows over the ground they lie on, each pixel darkened once: with a stencil, a pixel's
     // first shadow fragment marks it and no other of any shadow passes there (the shadows' triangles overlap where
     // the model's faces do, and in one plane their depths differ by the rounding); without, a strict depth test
@@ -772,12 +854,16 @@ void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camer
     for (const bool shadows : {false, true})
     {
         f.depthFunc(shadows && !stencil ? kLess : kLequal);
+
         const bool darker = shadows && look == Look::Smooth && groundShadows_ == GroundShadows::Strong;
+
         if (darker)
         {
             setShadowShare(kStrongShadowShare);
         }
+
         bool marking = false;
+
         const auto mark = [&]()
         {
             if (shadows && stencil && !marking)
@@ -790,6 +876,7 @@ void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camer
                 f.depthMask(kFalse);
             }
         };
+
         if (gathering_ && shadows)
         {
             mark();
@@ -800,62 +887,77 @@ void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camer
             drawGathered(GatheredObjects::kFaces, projection);
             drawGathered(GatheredObjects::kLines, projection);
         }
+
         for (size_t i = 0; i < objects.draws().size(); ++i)
         {
             const ModelDraw& d = objects.draws()[i];
+
             if (d.cutCount > 0 || (d.shadow != ShadowMode::None) != shadows || d.depth + d.radius < pass.nearPlane ||
                 d.depth - d.radius > pass.farPlane || (gathering_ && gathered_.holds(i)))
             {
                 continue;
             }
+
             mark();
             drawModel(objects, d, Lists::Whole);
+
             if (stencil && !shadows && d.coverCount > 0)
             {
                 drawOverCovers(objects, d, Lists::Whole);
             }
         }
+
         if (shadows && cutProgram_ != 0 && !objects.cuts().empty())
         {
             mark();
             drawCutShadows(objects, projection, pass);
         }
+
         if (marking)
         {
             f.disable(kStencilTest);
             f.depthMask(kTrue);
         }
+
         if (darker)
         {
             setShadowShare(patternShares_[static_cast<size_t>(kShadowPattern)]);
         }
     }
+
     // What is seen through (the vapour over a wing, an engine's flame) after all it may stand before: it writes its
     // depth, so a wing drawn after it would be missing there.
     f.depthFunc(kLequal);
+
     if (gathering_)
     {
         drawGathered(GatheredObjects::kSheer, projection);
     }
+
     for (size_t i = 0; i < objects.draws().size(); ++i)
     {
         const ModelDraw& d = objects.draws()[i];
+
         if (d.shadow != ShadowMode::None || d.depth + d.radius < pass.nearPlane || d.depth - d.radius > pass.farPlane ||
             d.puffs || (gathering_ && gathered_.holds(i)) ||
             meshes_.level(meshes_.mesh(d.mesh), d.level).ends[kListSheer] == 0)
         {
             continue;
         }
+
         drawModel(objects, d, Lists::Sheer);
+
         if (stencil && d.coverCount > 0)
         {
             drawOverCovers(objects, d, Lists::Sheer);
         }
     }
+
     for (size_t i = 0; i < 5; ++i)
     {
         f.disableVertexAttribArray(static_cast<GLuint>(i));
     }
+
     f.bindBuffer(kElementArrayBuffer, 0);
 
     // The marks.
@@ -864,13 +966,16 @@ void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camer
     f.uniformMatrix4fv(markProjection_, 1, kFalse, projection.data());
     f.enableVertexAttribArray(0);
     f.enableVertexAttribArray(1);
+
     size_t count = 0;
+
     const auto flush = [&]()
     {
         if (count == 0)
         {
             return;
         }
+
         markStream_.write(f, kArrayBuffer, static_cast<GLsizeiptr>(count * kMarkFloats * sizeof(float)),
                           markVertices_.data(), StreamBuffer::Data::Stays);
         f.vertexAttribPointer(0, 3, kFloat, kFalse, kMarkFloats * sizeof(float), markStream_.at(0));
@@ -878,25 +983,31 @@ void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camer
         f.drawArrays(kPoints, 0, static_cast<GLsizei>(count));
         count = 0;
     };
+
     for (const MarkDraw& m : objects.marks())
     {
         const float depth = dot(camera.axes[2], m.at);
+
         if (depth < pass.nearPlane || depth > pass.farPlane)
         {
             continue;
         }
+
         float* v = &markVertices_[count * kMarkFloats];
+
         v[0] = m.at.x;
         v[1] = m.at.y;
         v[2] = m.at.z;
         v[3] = m.size;
         v[4] = static_cast<float>(m.colour);
         v[5] = static_cast<float>(m.share) / 255.0f;
+
         if (++count * kMarkFloats + kMarkFloats > markVertices_.size())
         {
             flush();
         }
     }
+
     flush();
     drawLamps(objects, camera, pass, projection);
 
@@ -905,20 +1016,26 @@ void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camer
     {
         f.useProgram(trailProgram_);
         f.uniformMatrix4fv(trailProjection_, 1, kFalse, projection.data());
+
         if (trailPatterns_ >= 0)
         {
             f.uniform4f(trailLook_, look == Look::Smooth ? 1.0f : 0.0f, static_cast<float>(camera.height), 0.0f, 0.0f);
             f.uniform4fv(trailPatterns_, static_cast<GLsizei>(data::kFillPatterns), patternValues_.data());
         }
+
         f.depthMask(kFalse);
+
         size_t vertices = 0;
+
         const auto flushTrails = [&]()
         {
             if (vertices == 0)
             {
                 return;
             }
+
             constexpr GLsizei kStride = static_cast<GLsizei>(kTrailFloats * sizeof(float));
+
             markStream_.write(f, kArrayBuffer, static_cast<GLsizeiptr>(vertices * kTrailFloats * sizeof(float)),
                               markVertices_.data(), StreamBuffer::Data::Stays);
             f.vertexAttribPointer(0, 3, kFloat, kFalse, kStride, markStream_.at(0));
@@ -927,10 +1044,13 @@ void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camer
             f.drawArrays(kTriangles, 0, static_cast<GLsizei>(vertices));
             vertices = 0;
         };
+
         f.enableVertexAttribArray(2);
+
         for (const TrailVertex& t : objects.trailVertices())
         {
             float* v = &markVertices_[vertices * kTrailFloats];
+
             v[0] = t.at.x;
             v[1] = t.at.y;
             v[2] = t.at.z;
@@ -939,23 +1059,28 @@ void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camer
             v[5] = t.pattern;
             v[6] = t.acrossX;
             v[7] = t.acrossY;
+
             // Whole triangles in a batch.
             if (++vertices % 3 == 0 && (vertices + 3) * kTrailFloats > markVertices_.size())
             {
                 flushTrails();
             }
         }
+
         flushTrails();
         f.disableVertexAttribArray(2);
         f.depthMask(kTrue);
     }
+
     f.disableVertexAttribArray(0);
     f.disableVertexAttribArray(1);
     f.bindBuffer(kArrayBuffer, 0);
+
     if (const SoftSmoke* smoke = objects.smoke())
     {
         smoke_.draw(*smoke, objects.smokeLightOf(camera), projection);
     }
+
     f.disable(kBlend);
 }
 
@@ -967,18 +1092,24 @@ void ObjectPainter::drawLamps(const ModernObjects& objects, const ModernCamera& 
     {
         return;
     }
+
     const Functions& f = *gl_;
+
     f.useProgram(lampProgram_);
     f.uniformMatrix4fv(lampProjection_, 1, kFalse, projection.data());
     f.depthMask(kFalse);
+
     size_t count = 0;
+
     const auto flush = [&]()
     {
         if (count == 0)
         {
             return;
         }
+
         constexpr GLsizei kStride = static_cast<GLsizei>(kLampFloats * sizeof(float));
+
         markStream_.write(f, kArrayBuffer, static_cast<GLsizeiptr>(count * kLampFloats * sizeof(float)),
                           markVertices_.data(), StreamBuffer::Data::Stays);
         f.vertexAttribPointer(0, 3, kFloat, kFalse, kStride, markStream_.at(0));
@@ -986,25 +1117,31 @@ void ObjectPainter::drawLamps(const ModernObjects& objects, const ModernCamera& 
         f.drawArrays(kPoints, 0, static_cast<GLsizei>(count));
         count = 0;
     };
+
     for (const LampDraw& lamp : objects.lamps())
     {
         const float depth = dot(camera.axes[2], lamp.at);
+
         if (depth < pass.nearPlane || depth > pass.farPlane)
         {
             continue;
         }
+
         float* v = &markVertices_[count * kLampFloats];
+
         v[0] = lamp.at.x;
         v[1] = lamp.at.y;
         v[2] = lamp.at.z;
         v[3] = lamp.size;
         v[4] = lamp.share;
         v[5] = static_cast<float>(lamp.colour);
+
         if ((++count + 1) * kLampFloats > markVertices_.size())
         {
             flush();
         }
     }
+
     flush();
     f.depthMask(kTrue);
 }
@@ -1025,11 +1162,14 @@ void ObjectPainter::drawOverCovers(const ModernObjects& objects, const ModelDraw
     // has hidden it there. Those faces again where they are what is seen (their own depth is the target's), marked in
     // the stencil, then the part over the marked pixels alone. Its depth is not written: the faces' stays.
     const ModelDraw& under = objects.draws()[d.under];
+
     if (meshes_.mesh(under.mesh).gpu >= bufferCount_ || meshes_.mesh(d.mesh).gpu >= bufferCount_)
     {
         return;
     }
+
     const Functions& f = *gl_;
+
     nextStencilMark();
     f.enable(kStencilTest);
     f.stencilFunc(kAlways, stencilMark_, 0xFF);
@@ -1037,12 +1177,15 @@ void ObjectPainter::drawOverCovers(const ModernObjects& objects, const ModelDraw
     f.colorMask(kFalse, kFalse, kFalse, kFalse);
     f.depthMask(kFalse);
     useModel(objects, under);
+
     const Buffers& b = buffers_[meshes_.mesh(under.mesh).gpu];
+
     for (const MeshFace& face : objects.covers().subspan(d.firstCover, d.coverCount))
     {
         f.drawElements(kTriangles, face.indexCount, kUnsignedShort,
                        offsetPointer((size_t{b.first[face.list]} + face.firstIndex) * sizeof(uint16_t)));
     }
+
     f.colorMask(kTrue, kTrue, kTrue, kTrue);
     f.stencilFunc(kEqual, stencilMark_, 0xFF);
     f.stencilOp(kKeep, kKeep, kKeep);
@@ -1058,6 +1201,7 @@ void ObjectPainter::drawOverCovers(const ModernObjects& objects, const ModelDraw
 void ObjectPainter::setShadowShare(float share)
 {
     std::array<float, data::kFillPatterns> shares = patternShares_;
+
     shares[static_cast<size_t>(kShadowPattern)] = share;
     gl_->uniform1fv(shares_, static_cast<GLsizei>(shares.size()), shares.data());
 }
@@ -1066,31 +1210,39 @@ void ObjectPainter::drawCutShadows(const ModernObjects& objects, const std::arra
                                    const DepthPass& pass)
 {
     const Functions& f = *gl_;
+
     f.useProgram(cutProgram_);
     f.uniformMatrix4fv(cutProjection_, 1, kFalse, projection.data());
     f.uniform1f(cutPull_, 1.0f - kShadowLayers * kLayerShare);
     f.uniform1f(cutShare_, shadowShare());
+
     for (const ModelDraw& d : objects.draws())
     {
         if (d.cutCount == 0 || d.depth + d.radius < pass.nearPlane || d.depth - d.radius > pass.farPlane)
         {
             continue;
         }
+
         std::array<ShadowCut, ShadowPiece::kMaxCuts> cuts{};
+
         for (size_t i = 0; i < cuts.size(); ++i)
         {
             // One it has not: everything is inside.
             cuts[i] = i < d.cutCount ? objects.cuts()[d.firstCut + i] : ShadowCut{Vec3{}, -1.0f};
         }
+
         f.uniform4fv(cutCuts_, static_cast<GLsizei>(cuts.size()), &cuts[0].inward.x);
         f.uniform2f(cutPart_, static_cast<float>(d.from) / 255.0f, static_cast<float>(d.to) / 255.0f);
+
         const std::array<float, 16> model = {
             d.axes[0].x, d.axes[0].y, d.axes[0].z, 0.0f, d.axes[1].x, d.axes[1].y, d.axes[1].z, 0.0f,
             d.axes[2].x, d.axes[2].y, d.axes[2].z, 0.0f, d.origin.x,  d.origin.y,  d.origin.z,  1.0f};
+
         f.uniformMatrix4fv(cutModel_, 1, kFalse, model.data());
         bindModel(meshes_.mesh(d.mesh));
         drawLists(d, Lists::Whole);
     }
+
     f.useProgram(program_);
 }
 
@@ -1100,13 +1252,17 @@ void ObjectPainter::bindModel(const ModelMesh& mesh)
     {
         return;
     }
+
     // The same model drawn again (a row of the cells' buildings, a model's parts) keeps its buffers.
     const Functions& f = *gl_;
     const Buffers& b = buffers_[mesh.gpu];
+
     boundBuffers_ = mesh.gpu;
     f.bindBuffer(kArrayBuffer, b.vertices);
     f.bindBuffer(kElementArrayBuffer, b.indices);
+
     const GLsizei stride = static_cast<GLsizei>(sizeof(MeshVertex));
+
     f.vertexAttribPointer(0, 3, kFloat, kFalse, stride, offsetPointer(offsetof(MeshVertex, x)));
     f.vertexAttribPointer(1, 3, kFloat, kFalse, stride, offsetPointer(offsetof(MeshVertex, nx)));
     f.vertexAttribPointer(2, 4, kFloat, kFalse, stride, offsetPointer(offsetof(MeshVertex, px)));
@@ -1121,45 +1277,57 @@ void ObjectPainter::useModel(const ModernObjects& objects, const ModelDraw& d)
     const std::array<float, 16> model = {d.axes[0].x, d.axes[0].y, d.axes[0].z, 0.0f,        d.axes[1].x, d.axes[1].y,
                                          d.axes[1].z, 0.0f,        d.axes[2].x, d.axes[2].y, d.axes[2].z, 0.0f,
                                          d.origin.x,  d.origin.y,  d.origin.z,  1.0f};
+
     f.uniformMatrix4fv(model_, 1, kFalse, model.data());
     f.uniform3f(eye_, d.eye.x, d.eye.y, d.eye.z);
     f.uniform3f(sun_, d.sun.x, d.sun.y, d.sun.z);
+
     const float shadowValue = d.shadow != ShadowMode::None ? 1.0f : 0.0f;
     const float biasValue = d.shadow != ShadowMode::None ? kShadowLayers : d.layers;
+
     if (shadowValue != shadowValue_)
     {
         f.uniform1f(shadowMode_, shadowValue);
         shadowValue_ = shadowValue;
     }
+
     if (biasValue != biasValue_)
     {
         f.uniform1f(bias_, biasValue);
         biasValue_ = biasValue;
     }
+
     const float sideValue = d.shadow != ShadowMode::None ? -1.0f : static_cast<float>(d.side);
+
     if (sideValue != sideValue_)
     {
         f.uniform1f(side_, sideValue);
         sideValue_ = sideValue;
     }
+
     const uint32_t partValue = static_cast<uint32_t>(d.from) << 8 | d.to;
+
     if (partValue != partValue_)
     {
         f.uniform2f(part_, static_cast<float>(d.from) / 255.0f, static_cast<float>(d.to) / 255.0f);
         partValue_ = partValue;
     }
+
     if (d.pointSize != pointValue_)
     {
         f.uniform1f(pointSize_, d.pointSize);
         pointValue_ = d.pointSize;
     }
+
     if (d.entryCount > 0 && (d.firstEntry != entriesFirst_ || d.entryCount > entriesCount_))
     {
         const std::span<const ShadeEntry> entries = objects.entries().subspan(d.firstEntry, d.entryCount);
+
         f.uniform4fv(entries_, static_cast<GLsizei>(entries.size()), &entries[0].kind);
         entriesFirst_ = d.firstEntry;
         entriesCount_ = d.entryCount;
     }
+
     bindModel(mesh);
 }
 
@@ -1168,6 +1336,7 @@ void ObjectPainter::drawLists(const ModelDraw& d, Lists lists)
     const Functions& f = *gl_;
     const ModelMesh& mesh = meshes_.mesh(d.mesh);
     const Buffers& b = buffers_[mesh.gpu];
+
     const auto list = [&](GLenum mode, MeshList l, uint32_t count)
     {
         if (count > 0)
@@ -1176,33 +1345,42 @@ void ObjectPainter::drawLists(const ModelDraw& d, Lists lists)
                            offsetPointer(size_t{b.first[l]} * sizeof(uint16_t)));
         }
     };
+
     const MeshLevel& level = meshes_.level(mesh, d.level);
+
     if (d.shadow == ShadowMode::List)
     {
         list(kTriangles, kListShadow, mesh.indexCount[kListShadow]);
         return;
     }
+
     if (lists == Lists::Sheer || d.shadow != ShadowMode::None)
     {
         list(kTriangles, kListSheer, level.ends[kListSheer]);
     }
+
     if (lists == Lists::Sheer)
     {
         return;
     }
+
     list(kTriangles, kListFaces, level.ends[kListFaces]);
+
     if ((d.levelFlags & data::kModelLevelDetail) != 0)
     {
         list(kTriangles, kListDetail, level.ends[kListDetail]);
     }
+
     if (d.shadow != ShadowMode::None)
     {
         return;
     }
+
     if ((d.levelFlags & data::kModelLevelLines) != 0)
     {
         list(kLines, kListLines, level.ends[kListLines]);
     }
+
     if (d.pointSize > 0.0f)
     {
         list(kPoints, kListLights, level.ends[kListLights]);

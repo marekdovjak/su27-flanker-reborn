@@ -131,6 +131,7 @@ constexpr uint32_t kAccel = 0x2F4;
 constexpr uint32_t kMassFine = 0x324;
 constexpr uint32_t kMass = 0x328;
 } // namespace at
+
 constexpr size_t kObjectSize = 0x200;
 
 class Random
@@ -141,16 +142,20 @@ public:
         state_ ^= state_ << 13;
         state_ ^= state_ >> 17;
         state_ ^= state_ << 5;
+
         return state_;
     }
+
     int32_t range(int32_t low, int32_t high) // low..high
     {
         return low + static_cast<int32_t>(next() % static_cast<uint32_t>(high - low + 1));
     }
+
     int16_t shortRange(int32_t low, int32_t high)
     {
         return static_cast<int16_t>(range(low, high));
     }
+
     bool chance(uint32_t percent)
     {
         return next() % 100 < percent;
@@ -169,6 +174,7 @@ public:
     {
         ++calls_;
     }
+
     void skip(uint32_t exception)
     {
         if (skipped_++ == 0)
@@ -176,39 +182,47 @@ public:
             exception_ = exception;
         }
     }
+
     // A call that reached the part the case is about (a lock, a shot): some must.
     void reached()
     {
         ++reached_;
     }
+
     void same(int64_t ours, int64_t theirs, const char* field, uint64_t call)
     {
         if (ours == theirs)
         {
             return;
         }
+
         if (call != lastDifferent_)
         {
             lastDifferent_ = call;
             ++differences_;
         }
+
         if (first_.empty())
         {
             char buffer[256];
+
             std::snprintf(buffer, sizeof buffer, "call %llu, %s: ours %lld, the original's %lld",
                           static_cast<unsigned long long>(call), field, static_cast<long long>(ours),
                           static_cast<long long>(theirs));
             first_ = buffer;
         }
     }
+
     void check() const
     {
         MESSAGE(std::string(name_) << ": " << calls_ << " calls, " << reached_ << " with an effect looked for, "
                                    << skipped_ << " skipped (a fault in the original, the first " << exception_ << ")");
+
         if (differences_ != 0)
         {
             MESSAGE(std::string(name_) << ": " << differences_ << " differ, the first: " << first_);
         }
+
         CHECK(calls_ > 0);
         CHECK(reached_ > 0);
         CHECK(skipped_ < calls_);
@@ -234,18 +248,23 @@ uint32_t address(const void* p)
 std::optional<std::vector<uint8_t>> readWhole(const std::string& path)
 {
     std::FILE* file = nullptr;
+
     if (fopen_s(&file, path.c_str(), "rb") != 0 || file == nullptr)
     {
         return std::nullopt;
     }
+
     std::vector<uint8_t> bytes;
     uint8_t buffer[65536];
     size_t got = 0;
+
     while ((got = std::fread(buffer, 1, sizeof buffer, file)) > 0)
     {
         bytes.insert(bytes.end(), buffer, buffer + got);
     }
+
     std::fclose(file);
+
     return bytes;
 }
 
@@ -261,6 +280,7 @@ struct Told
 Told& told()
 {
     static Told t;
+
     return t;
 }
 
@@ -268,8 +288,10 @@ int32_t __cdecl hookLineOfSight(const Vector3i* from, const Vector3i* to, Vector
 {
     Vector3i a;
     Vector3i b;
+
     std::memcpy(&a, from, sizeof a);
     std::memcpy(&b, to, sizeof b);
+
     return lineOfSight(*told().world, a, b) ? 1 : 0;
 }
 
@@ -306,6 +328,7 @@ void* __fastcall hookMakeBomb(void* self, void*, void*, void*, void*, void*)
 void* __cdecl hookNewObject(uint32_t)
 {
     static std::array<uint8_t, 0x100> made{};
+
     return made.data();
 }
 
@@ -337,25 +360,32 @@ struct Original
     {
         std::memcpy(image.bytesAt(place), &value, sizeof(T));
     }
+
     template <typename T>
     T get(uint32_t place)
     {
         T value{};
+
         std::memcpy(&value, image.bytesAt(place), sizeof(T));
+
         return value;
     }
+
     uint32_t mapped(uint32_t place)
     {
         return address(image.bytesAt(place));
     }
+
     // A jump to a routine of this test at the original's.
     void lead(uint32_t place, const void* to)
     {
         uint8_t* code = image.bytesAt(place);
         const uint32_t distance = address(to) - (address(code) + 5);
+
         code[0] = 0xE9;
         std::memcpy(code + 1, &distance, 4);
     }
+
     uint32_t weapon(int32_t index)
     {
         return index < 0 ? 0u : get<uint32_t>(data::kWeaponTypesAddress + 4 * static_cast<uint32_t>(index));
@@ -368,38 +398,47 @@ Original& original()
     {
         Original* o = new Original;
         const std::string folder = reborn::test::gameFolder();
+
         if (folder.empty())
         {
             o->error = "no game folder (REBORN_GAME_DIR)";
             return o;
         }
+
         const std::string path = folder + "/FSIM.LBB";
+
         if (!o->image.load(path))
         {
             o->error = o->image.error();
             return o;
         }
+
         const std::optional<std::vector<uint8_t>> bytes = readWhole(path);
         const std::optional<data::TrigTableData> trig = bytes ? data::readTrigTables(*bytes) : std::nullopt;
         const std::optional<data::SimTables> tables = bytes ? data::readSimTables(*bytes) : std::nullopt;
         const std::optional<data::WeaponTables> weapons = bytes ? data::readWeaponTables(*bytes) : std::nullopt;
+
         if (!trig || !tables || !weapons)
         {
             o->error = path + ": the tables cannot be read";
             return o;
         }
+
         o->game.trig = *trig;
         o->game.tables = *tables;
         o->game.weapons = *weapons;
+
         while (o->type < weapons->stationLayouts.size() && weapons->stationLayouts[o->type].count < 10)
         {
             ++o->type;
         }
+
         if (o->type == weapons->stationLayouts.size())
         {
             o->error = path + ": no aircraft type with ten stations";
             return o;
         }
+
         o->lead(kLineOfSight, reinterpret_cast<const void*>(&hookLineOfSight));
         o->lead(kFindNearest, reinterpret_cast<const void*>(&hookFindNearest));
         o->lead(kQueueMessage, reinterpret_cast<const void*>(&hookQueueMessage));
@@ -412,15 +451,19 @@ Original& original()
         o->lead(kMakeGuidedBody, reinterpret_cast<const void*>(&hookMakeGuidedBody));
         o->lead(kMakeTrail, reinterpret_cast<const void*>(&hookMakeTrail));
         o->lead(kNewDrawn, reinterpret_cast<const void*>(&hookNewObject));
+
         // The kinds' lengths (the radar's reach asks for them): no program's start filled them.
         for (uint32_t k = 0; k < data::kObjectKinds; ++k)
         {
             const int16_t half = static_cast<int16_t>((k * 97) % 1400);
+
             o->game.kinds[k].halfLength = half;
             o->put(kKindHalfLength + 2 * k, half);
         }
+
         return o;
     }();
+
     return *loaded;
 }
 
@@ -431,6 +474,7 @@ bool available()
         MESSAGE("skipped: " << original().error);
         return false;
     }
+
     return true;
 }
 
@@ -441,14 +485,19 @@ public:
     FpuAsTheGame()
     {
         _controlfp_s(&saved_, 0, 0);
+
         unsigned int unused = 0;
+
         _controlfp_s(&unused, _PC_53 | _RC_NEAR, _MCW_PC | _MCW_RC);
     }
+
     FpuAsTheGame(const FpuAsTheGame&) = delete;
     FpuAsTheGame& operator=(const FpuAsTheGame&) = delete;
+
     ~FpuAsTheGame()
     {
         unsigned int unused = 0;
+
         _controlfp_s(&unused, saved_, _MCW_PC | _MCW_RC);
     }
 
@@ -460,11 +509,14 @@ Vector3s randomUnit(Random& random)
 {
     Vector3s v{random.shortRange(-0x4000, 0x4000), random.shortRange(-0x4000, 0x4000),
                random.shortRange(-0x4000, 0x4000)};
+
     if (v.x == 0 && v.y == 0 && v.z == 0)
     {
         v.x = 0x4000;
     }
+
     normalize(v);
+
     return v;
 }
 
@@ -535,16 +587,19 @@ public:
     State() : o_(original()), world_(std::make_unique<World>(o_.game))
     {
         World& w = *world_;
+
         for (Target& t : objects_)
         {
             t.flags = kObjectSteps; // else it goes among the objects that never step
             w.objects.add(t);
         }
+
         // The player's aircraft in the list as in a flight.
         w.player.flags = kObjectSteps;
         w.objects.add(w.player);
         w.player.typeIndex = o_.type;
         told().world = world_.get();
+
         for (size_t i = 0; i < data::kWeaponTypes; ++i)
         {
             if (o_.game.weapons.types[i].present)
@@ -552,6 +607,7 @@ public:
                 present_.push_back(static_cast<int32_t>(i));
             }
         }
+
         // The list's order for the original: the last added first.
         for (SimObject* object = w.objects.first(); object != nullptr; object = object->next())
         {
@@ -563,28 +619,34 @@ public:
     {
         return *world_;
     }
+
     PlayerAircraft& player()
     {
         return world_->player;
     }
+
     FireControl& fire()
     {
         return world_->player.fireControl;
     }
+
     Target& object(size_t i)
     {
         return objects_[i];
     }
+
     uint32_t theirs(const SimObject* object)
     {
         if (object == nullptr)
         {
             return 0;
         }
+
         if (object == &world_->player)
         {
             return o_.mapped(kPlayer);
         }
+
         for (size_t i = 0; i < kObjects; ++i)
         {
             if (object == &objects_[i])
@@ -592,6 +654,7 @@ public:
                 return address(blocks_[i].data());
             }
         }
+
         return 0xDEADBEEF;
     }
 
@@ -599,12 +662,15 @@ public:
     {
         World& w = *world_;
         PlayerAircraft& p = w.player;
+
         w.version = static_cast<data::MissionVersion>(random.range(0, 3));
         w.clock = static_cast<uint32_t>(random.range(0x100, 0x100000));
+
         if (random.chance(60))
         {
             w.clock &= random.chance(50) ? ~0xFu : ~0x1Fu;
         }
+
         w.random.seed(random.next());
         w.keys.masterMode = random.shortRange(kMasterLongRange, kMasterHelmet);
         w.input.keys =
@@ -639,11 +705,14 @@ public:
         {
             makeObject(random, t);
         }
+
         p.radarWarning.radarCount = random.range(0, 4);
+
         for (size_t i = 0; i < RadarWarning::kRadars; ++i)
         {
             p.radarWarning.radar[i] = objects_[static_cast<size_t>(random.range(0, kObjects - 1))].id;
         }
+
         makeStations(random);
         makeFireControl(random);
     }
@@ -653,6 +722,7 @@ public:
     void choose(Random& random, Wanted wanted)
     {
         std::vector<int32_t> fit;
+
         for (const int32_t i : present_)
         {
             if (wanted(o_.game.weapons.types[static_cast<size_t>(i)]))
@@ -660,17 +730,22 @@ public:
                 fit.push_back(i);
             }
         }
+
         const int32_t weapon = fit[random.next() % fit.size()];
         Stations& stations = player().stations;
         FireControl& f = fire();
+
         stations.selectedWeapon = weapon;
+
         const int32_t first = random.range(0, 6);
         const int32_t last = first + random.range(0, 3);
+
         for (int32_t n = first; n <= last; ++n)
         {
             stations.station[static_cast<size_t>(n)] = {weapon, random.shortRange(1, 4)};
             f.selectedStations = static_cast<uint16_t>(f.selectedStations | 1u << n);
         }
+
         stations.selectedStation = static_cast<int16_t>(first);
         f.readyStations = random.chance(50) ? f.selectedStations : uint16_t{0};
         f.rounds = random.shortRange(1, 12);
@@ -680,14 +755,17 @@ public:
     {
         World& w = *world_;
         PlayerAircraft& p = w.player;
+
         told().messages.clear();
         told().sounds.clear();
         told().released = 0;
         sounds_ = w.sounds.written();
+
         while (!w.messages.empty())
         {
             w.messages.take();
         }
+
         o_.put(kClock, w.clock);
         o_.put(kFormatVersion, kVersions[static_cast<size_t>(w.version)]);
         o_.put(kRandomSeed, w.random.state());
@@ -705,9 +783,13 @@ public:
             blocks_[i].fill(0);
             putObject(blocks_[i].data(), objects_[i]);
         }
+
         uint8_t* own = o_.image.bytesAt(kPlayer);
+
         putObject(own, p);
+
         const auto field = [own](uint32_t place, const auto& value) { std::memcpy(own + place, &value, sizeof value); };
+
         field(at::kHeading, p.heading);
         field(at::kAlpha, p.alpha);
         field(at::kRates, p.rates);
@@ -719,15 +801,20 @@ public:
         field(at::kMassFine, p.massFine);
         field(at::kMass, p.mass);
         o_.put(kStoresDrag, p.aero.storesDrag);
+
         uint32_t next = 0;
+
         for (size_t i = list_.size(); i-- > 0;)
         {
             const uint32_t place = theirs(list_[i]);
+
             std::memcpy(reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(place)) + at::kNext, &next, 4);
             next = place;
         }
+
         o_.put(kObjectList, next);
         o_.put(kHeardCount, p.radarWarning.radarCount);
+
         for (uint32_t i = 0; i < RadarWarning::kRadars; ++i)
         {
             o_.put(kHeardRadars + 8 * i, theirs(w.objects.find(p.radarWarning.radar[i])));
@@ -735,6 +822,7 @@ public:
 
         // The stations: emptied, the weapon chosen, its station, the layout, then the count and the weapon of each.
         const Stations& s = p.stations;
+
         field(at::kStations, s.emptied);
         field(at::kStations + 2, o_.weapon(s.selectedWeapon));
         field(at::kStations + 6, s.selectedStation);
@@ -742,6 +830,7 @@ public:
               o_.get<uint32_t>(data::kAircraftTypesAddress +
                                static_cast<uint32_t>(o_.type * sizeof(data::AircraftTypeRecord) +
                                                      offsetof(data::AircraftTypeRecord, stationLayout))));
+
         for (uint32_t n = 0; n < Stations::kCount; ++n)
         {
             field(at::kStations + 0xC + 6 * n, s.station[n].count);
@@ -749,15 +838,20 @@ public:
         }
 
         std::memset(o_.image.bytesAt(kFireControl), 0, kFireControlSize);
+
         FireControl& f = fire();
+
         eachField(f, [this](uint32_t place, auto& value, const char*) { o_.put(kFireControl + place, value); });
+
         for (uint32_t i = 0; i < FireControl::kMaxContacts; ++i)
         {
             const FireControl::Contact& contact = f.contacts[i];
+
             o_.put(kFireControl + 6 + 8 * i, theirs(contact.object.get()));
             o_.put(kFireControl + 10 + 8 * i, contact.blipY);
             o_.put(kFireControl + 12 + 8 * i, contact.blipX);
         }
+
         o_.put(kFireControl + 0x56, theirs(f.target.get()));
         o_.put(kFireControl + 0x5A, theirs(f.groundTarget.get()));
         o_.put(kFireControl + 0x84, w.input.lookAzimuth);
@@ -774,19 +868,23 @@ public:
         World& w = *world_;
         PlayerAircraft& p = w.player;
         FireControl& f = fire();
+
         eachField(f,
                   [this, &c, call](uint32_t place, auto& value, const char* name)
                   {
                       using Value = std::remove_reference_t<decltype(value)>;
                       c.same(value, o_.get<Value>(kFireControl + place), name, call);
                   });
+
         for (uint32_t i = 0; i < FireControl::kMaxContacts; ++i)
         {
             const FireControl::Contact& contact = f.contacts[i];
+
             c.same(theirs(contact.object.get()), o_.get<uint32_t>(kFireControl + 6 + 8 * i), "a contact", call);
             c.same(contact.blipY, o_.get<int16_t>(kFireControl + 10 + 8 * i), "a contact's blipY", call);
             c.same(contact.blipX, o_.get<int16_t>(kFireControl + 12 + 8 * i), "a contact's blipX", call);
         }
+
         c.same(theirs(f.target.get()), o_.get<uint32_t>(kFireControl + 0x56), "target", call);
         c.same(theirs(f.groundTarget.get()), o_.get<uint32_t>(kFireControl + 0x5A), "groundTarget", call);
         c.same(w.input.keys, o_.get<uint16_t>(kKeys), "keys", call);
@@ -797,6 +895,7 @@ public:
         c.same(o_.weapon(p.stations.selectedWeapon), o_.get<uint32_t>(kPlayer + at::kStations + 2), "selectedWeapon",
                call);
         c.same(p.stations.selectedStation, o_.get<int16_t>(kPlayer + at::kStations + 6), "selectedStation", call);
+
         for (uint32_t n = 0; n < Stations::kCount; ++n)
         {
             c.same(p.stations.station[n].count, o_.get<int16_t>(kPlayer + at::kStations + 0xC + 6 * n), "a count",
@@ -804,25 +903,33 @@ public:
             c.same(o_.weapon(p.stations.station[n].weapon), o_.get<uint32_t>(kPlayer + at::kStations + 0xE + 6 * n),
                    "a station's weapon", call);
         }
+
         c.same(p.stations.emptied, o_.get<uint16_t>(kPlayer + at::kStations), "the emptied bits", call);
         c.same(p.massFine, o_.get<int32_t>(kPlayer + at::kMassFine), "the fine mass", call);
         c.same(p.mass, o_.get<int32_t>(kPlayer + at::kMass), "the mass", call);
         c.same(p.aero.storesDrag, o_.get<int32_t>(kStoresDrag), "the stores' drag", call);
+
         // The messages (ours taken off from the last) and the sounds.
         const std::vector<Message>& messages = told().messages;
         size_t left = messages.size();
+
         while (!w.messages.empty())
         {
             const Message ours = w.messages.take();
             const Message theirs = left > 0 ? messages[--left] : Message{};
+
             c.same(ours.to, theirs.to, "a message's receiver", call);
             c.same(ours.from, theirs.from, "a message's sender", call);
             c.same(ours.kind, theirs.kind, "a message's kind", call);
             c.same(ours.arg, theirs.arg, "a message's argument", call);
         }
+
         c.same(0, static_cast<int64_t>(left), "the messages not sent", call);
+
         const std::vector<uint8_t>& sounds = told().sounds;
+
         c.same(w.sounds.written() - sounds_, static_cast<int64_t>(sounds.size()), "the sounds", call);
+
         for (uint32_t i = 0; i < sounds.size() && sounds_ + i < w.sounds.written(); ++i)
         {
             c.same(w.sounds.at(sounds_ + i).sound, sounds[i], "a sound", call);
@@ -839,12 +946,14 @@ private:
     {
         axes.axis[0] = randomUnit(random);
         axes.axis[1] = randomUnit(random);
+
         if (nearlyLevel)
         {
             axes.axis[0].y = static_cast<int16_t>(axes.axis[0].y / 4);
             axes.axis[1] = {random.shortRange(-0x1800, 0x1800), 0x3C00, random.shortRange(-0x1800, 0x1800)};
             normalize(axes.axis[0]);
         }
+
         axes.axis[2] = cross14(axes.axis[0], axes.axis[1]);
         normalize(axes.axis[2]);
         axes.axis[1] = cross14(axes.axis[2], axes.axis[0]);
@@ -860,12 +969,15 @@ private:
         const Vector3s& nose = p.pose.axes.axis[0];
         const auto along = [reach](int16_t part) { return static_cast<int32_t>(int64_t{part} * reach / 0x4000); };
         const int32_t back = random.chance(10) ? -1 : 1;
+
         t.pose.position = {p.pose.position.x + back * along(nose.x) + random.range(-wide, wide),
                            p.pose.position.y + back * along(nose.y) + random.range(-wide, wide),
                            p.pose.position.z + back * along(nose.z) + random.range(-wide, wide)};
         makeAxes(random, t.pose.axes, random.chance(50));
         t.side = static_cast<uint8_t>(random.range(1, 2));
+
         const int32_t pick = random.range(0, 19);
+
         t.kind = pick == 0 ? 0x7Fu : pick == 1 ? 0x14u : static_cast<uint32_t>(random.range(0, data::kObjectKinds - 1));
         t.health = random.range(1, 100);
         t.flags = kObjectSteps;
@@ -884,8 +996,11 @@ private:
     {
         Stations& s = player().stations;
         const int32_t count = o_.game.weapons.stationLayouts[o_.type].count;
+
         s = {};
+
         int32_t weapon = -1;
+
         for (int32_t n = 0; n < count; ++n)
         {
             if (n == 0)
@@ -896,8 +1011,10 @@ private:
             {
                 weapon = random.chance(20) ? -1 : present_[random.next() % present_.size()];
             }
+
             s.station[static_cast<size_t>(n)] = {weapon, weapon < 0 ? int16_t{0} : random.shortRange(0, 4)};
         }
+
         s.selectedStation = random.shortRange(0, count - 1);
         s.selectedWeapon = s.station[static_cast<size_t>(s.selectedStation)].weapon;
     }
@@ -911,6 +1028,7 @@ private:
                 return i;
             }
         }
+
         return present_.front();
     }
 
@@ -919,6 +1037,7 @@ private:
         FireControl& f = fire();
         World& w = *world_;
         const auto any = [&]() -> SimObject* { return &objects_[static_cast<size_t>(random.range(0, kObjects - 1))]; };
+
         eachField(f, [&random](uint32_t, auto& value, const char*)
                   { value = static_cast<std::remove_reference_t<decltype(value)>>(random.next()); });
         f.flags = static_cast<uint16_t>(random.next() & 0xFC);
@@ -927,12 +1046,14 @@ private:
         f.groundTarget.set(any());
         f.contactCount = random.shortRange(0, 4);
         f.currentContact = random.shortRange(0, 4);
+
         for (size_t i = 0; i < FireControl::kMaxContacts; ++i)
         {
             f.contacts[i].object.set(static_cast<int32_t>(i) < f.contactCount ? any() : nullptr);
             f.contacts[i].blipX = random.shortRange(-0x4000, 0x4000);
             f.contacts[i].blipY = random.shortRange(-0x4000, 0x4000);
         }
+
         f.scanClock = x86::add(w.clock, static_cast<uint32_t>(random.range(-0x40, 0x10)));
         f.lastShotClock = x86::sub(w.clock, static_cast<uint32_t>(random.range(0, 0x60)));
         f.distance = random.chance(80) ? random.range(1000, 200000) : random.range(1, 2000000);
@@ -948,19 +1069,24 @@ private:
         f.lineOfSight = random.shortRange(0, 1);
         f.seekerLimit = random.chance(50) ? int16_t{0} : int16_t{0x1C7};
         f.groundStep = random.shortRange(0, 2);
+
         const Vector3i& from = player().pose.position;
+
         f.point = {from.x + random.range(-200000, 200000), 0, from.z + random.range(-200000, 200000)};
         f.aimPoint = {from.x + random.range(-100000, 100000), 0, from.z + random.range(-100000, 100000)};
         f.selectedStations = 0;
         f.readyStations = 0;
+
         for (size_t n = 0; n < Stations::kCount; ++n)
         {
             const Station& s = player().stations.station[n];
+
             if (s.weapon >= 0 && s.weapon == player().stations.selectedWeapon && s.count != 0)
             {
                 f.selectedStations = static_cast<uint16_t>(f.selectedStations | 1u << n);
             }
         }
+
         f.readyStations = random.chance(60) ? f.selectedStations : uint16_t{0};
         f.rounds = random.shortRange(1, 12);
         f.canFire = 0;
@@ -973,6 +1099,7 @@ private:
     {
         const auto field = [block](uint32_t place, const auto& value)
         { std::memcpy(block + place, &value, sizeof value); };
+
         field(at::kHolds, uint32_t{1000}); // never let go of
         field(at::kId, object.id);
         field(at::kSide, object.side);
@@ -1000,6 +1127,7 @@ private:
 State& state()
 {
     static State* s = new State;
+
     return *s;
 }
 
@@ -1012,25 +1140,32 @@ void compareRoutine(const char* name, uint32_t routine, uint64_t calls, Prepare 
     State& s = state();
     Random random;
     Comparison c(name);
+
     for (uint64_t call = 0; call < calls; ++call)
     {
         s.make(random);
         prepare(s, random);
         s.put();
+
         const OriginalResult r = s.run(routine);
+
         if (r.exception != 0)
         {
             c.skip(r.exception);
             continue;
         }
+
         c.call();
         ours(s);
+
         if (effect(s))
         {
             c.reached();
         }
+
         s.compare(c, call);
     }
+
     c.check();
 }
 
@@ -1045,20 +1180,25 @@ TEST_CASE("fire control (original): the bombs' fall")
     {
         return;
     }
+
     Original& o = original();
     FpuAsTheGame fpu;
     Random random;
     Comparison c("the bombs' fall");
     std::vector<int32_t> bombs;
+
     for (size_t i = 0; i < data::kWeaponTypes; ++i)
     {
         const data::WeaponType& type = o.game.weapons.types[i];
+
         if (type.present && type.category() == data::WeaponCategory::Bomb)
         {
             bombs.push_back(static_cast<int32_t>(i));
         }
     }
+
     REQUIRE(!bombs.empty());
+
     for (uint64_t call = 0; call < 1000000; ++call)
     {
         const int32_t bomb = bombs[random.next() % bombs.size()];
@@ -1071,18 +1211,23 @@ TEST_CASE("fire control (original): the bombs' fall")
         Vector3i nearest{};
         const uint32_t args[4] = {address(&position), address(&velocity), address(&impact), address(&nearest)};
         const OriginalResult r = o.image.callThis(kBombFall, o.weapon(bomb), args, 4);
+
         if (r.exception != 0)
         {
             c.skip(r.exception);
             continue;
         }
+
         c.call();
         c.reached();
+
         const BombFall ours = bombFall(kind, position, velocity);
+
         c.same(ours.time, static_cast<int32_t>(r.eax), "time", call);
         c.same(ours.impact.x, impact.x, "impact.x", call);
         c.same(ours.impact.y, impact.y, "impact.y", call);
         c.same(ours.impact.z, impact.z, "impact.z", call);
+
         if (kind == kBombGuided)
         {
             c.same(ours.nearest.x, nearest.x, "nearest.x", call);
@@ -1090,6 +1235,7 @@ TEST_CASE("fire control (original): the bombs' fall")
             c.same(ours.nearest.z, nearest.z, "nearest.z", call);
         }
     }
+
     c.check();
 }
 
@@ -1099,9 +1245,11 @@ TEST_CASE("fire control (original): the ray to the ground")
     {
         return;
     }
+
     Original& o = original();
     Random random;
     Comparison c("the ray to the ground");
+
     for (uint64_t call = 0; call < 1000000; ++call)
     {
         const Vector3i from{random.range(-3000000, 3000000), random.range(0, 0x60000), random.range(-3000000, 3000000)};
@@ -1110,22 +1258,28 @@ TEST_CASE("fire control (original): the ray to the ground")
         Vector3i ours{1, 2, 3};
         const uint32_t args[3] = {address(&theirs), address(&from), address(&direction)};
         const OriginalResult r = o.image.callStack(kRayToGround, args, 3);
+
         if (r.exception != 0)
         {
             c.skip(r.exception);
             continue;
         }
+
         c.call();
+
         const bool met = rayToGround(ours, from, direction);
+
         if (met)
         {
             c.reached();
         }
+
         c.same(met ? 1 : 0, static_cast<int16_t>(r.eax) != 0 ? 1 : 0, "met", call);
         c.same(ours.x, theirs.x, "x", call);
         c.same(ours.y, theirs.y, "y", call);
         c.same(ours.z, theirs.z, "z", call);
     }
+
     c.check();
 }
 
@@ -1135,6 +1289,7 @@ TEST_CASE("fire control (original): the seeker's pick, the heat's range and the 
     {
         return;
     }
+
     Original& o = original();
     FpuAsTheGame fpu;
     State& s = state();
@@ -1142,15 +1297,19 @@ TEST_CASE("fire control (original): the seeker's pick, the heat's range and the 
     Comparison pick("the seeker's pick");
     Comparison heat("the heat's range");
     Comparison lead("the gun's lead");
+
     for (uint64_t call = 0; call < kCalls; ++call)
     {
         s.make(random);
+
         SimObject& target = s.object(0);
         const Vector3s direction = random.chance(80) ? s.player().pose.axes.axis[0] : randomUnit(random);
         const int32_t distance = random.range(2000, 120000);
         const uint32_t seen = static_cast<uint32_t>(random.range(1, 3));
         const int16_t cone = random.shortRange(0x3000, 0x3FE9);
+
         s.put();
+
         const uint32_t args[6] = {seen,
                                   static_cast<uint32_t>(int32_t{cone}),
                                   static_cast<uint32_t>(distance),
@@ -1159,15 +1318,19 @@ TEST_CASE("fire control (original): the seeker's pick, the heat's range and the 
                                   address(&direction)};
         const OriginalResult r = o.image.callStack(kSeekerPick, args, 6);
         SimObject* const ours = seekerPick(s.world(), seen, cone, distance, s.player(), &target, direction);
+
         pick.call();
+
         if (ours != &target)
         {
             pick.reached();
         }
+
         pick.same(s.theirs(ours), r.eax, "the object", call);
 
         const uint32_t heatArgs[2] = {s.theirs(&target), address(&direction)};
         const OriginalResult h = o.image.callStack(kInfraredRange, heatArgs, 2);
+
         heat.call();
         heat.reached();
         heat.same(infraredRange(target, direction), static_cast<int32_t>(h.eax), "the range", call);
@@ -1178,14 +1341,17 @@ TEST_CASE("fire control (original): the seeker's pick, the heat's range and the 
         const uint32_t leadArgs[5] = {address(&theirs), address(&place), o.weapon(gun), s.theirs(&target),
                                       s.theirs(&s.player())};
         const OriginalResult l = o.image.callStack(kGunLead, leadArgs, 5);
+
         if (l.exception != 0)
         {
             lead.skip(l.exception);
             continue;
         }
+
         Vector3s out{};
         const int16_t time =
             gunLead(out, place, o.game.weapons.types[static_cast<size_t>(gun)].muzzleSpeed(), target, s.player());
+
         lead.call();
         lead.reached();
         lead.same(time, static_cast<int16_t>(l.eax), "the time", call);
@@ -1193,6 +1359,7 @@ TEST_CASE("fire control (original): the seeker's pick, the heat's range and the 
         lead.same(out.y, theirs.y, "y", call);
         lead.same(out.z, theirs.z, "z", call);
     }
+
     pick.check();
     heat.check();
     lead.check();
@@ -1204,8 +1371,10 @@ TEST_CASE("fire control (original): the sensors let go, the master modes and the
     {
         return;
     }
+
     const auto nothing = [](State&, Random&) {};
     const auto chosen = [](State& s) { return s.player().stations.selectedWeapon >= 0; };
+
     compareRoutine(
         "the radar off", kRadarOffRoutine, kCalls, nothing, [](State& s) { s.fire().radarOff(s.world()); }, anyEffect);
     compareRoutine(
@@ -1229,12 +1398,15 @@ TEST_CASE("fire control (original): the radar's modes")
     {
         return;
     }
+
     const auto mode = [](uint8_t radarMode)
     {
         return [radarMode](State& s, Random& random)
         {
             FireControl& f = s.fire();
+
             f.radarMode = radarMode;
+
             if (random.chance(80))
             {
                 f.flags = static_cast<uint16_t>(
@@ -1242,11 +1414,14 @@ TEST_CASE("fire control (original): the radar's modes")
             }
         };
     };
+
     const auto step = [](State& s) { s.fire().radarStep(s.world()); };
+
     compareRoutine("the search", kSearch, kCalls, mode(FireControl::kRadarSearch), step,
                    [](State& s) { return s.fire().contacts[0].object.get() != nullptr; });
     compareRoutine("the close combat", kCloseCombat, kCalls, mode(FireControl::kRadarCloseCombat), step,
                    [](State& s) { return s.fire().radarMode == FireControl::kRadarTrack; });
+
     compareRoutine(
         "the track", kTrack, kCalls,
         [&mode](State& s, Random& random)
@@ -1259,6 +1434,7 @@ TEST_CASE("fire control (original): the radar's modes")
             }
         },
         step, [](State& s) { return s.fire().target.get() != nullptr; });
+
     compareRoutine("the ground radar started", kGroundStart, kCalls, mode(FireControl::kRadarGroundStart), step,
                    anyEffect);
     compareRoutine("the ground radar's cursor", kGroundCursor, kCalls, mode(FireControl::kRadarGroundCursor), step,
@@ -1273,39 +1449,49 @@ TEST_CASE("fire control (original): the aim modes")
     {
         return;
     }
+
     using Weapon = data::WeaponType;
+
     const auto aim = [](uint8_t aimMode, auto wanted)
     {
         return [aimMode, wanted](State& s, Random& random)
         {
             FireControl& f = s.fire();
+
             f.selectedStations = 0;
             s.choose(random, wanted);
             f.aimMode = aimMode;
+
             if (random.chance(50))
             {
                 s.world().input.keys = 0;
             }
         };
     };
+
     const auto step = [](State& s) { s.fire().aimStep(s.world()); };
     const auto fires = [](State& s) { return s.fire().canFire != 0; };
     const auto category = [](data::WeaponCategory wanted)
     { return [wanted](const Weapon& w) { return w.category() == wanted; }; };
+
     const auto locked = [](auto prepare)
     {
         return [prepare](State& s, Random& random)
         {
             prepare(s, random);
+
             FireControl& f = s.fire();
+
             f.target.set(&s.object(0));
             f.flags = static_cast<uint16_t>(f.flags | FireControl::kRadarOn);
         };
     };
+
     const auto air = [](const Weapon& w) { return (w.kind & 0x7F0) == 0x410; };
     const auto tv = [](const Weapon& w) { return (w.kind & 0x7F0) == 0x420; };
     const auto bomb = [](const Weapon& w)
     { return w.category() == data::WeaponCategory::Bomb && w.kind != kBombGuided; };
+
     compareRoutine("aim: a missile at the lock", kAims[1], kCalls, locked(aim(FireControl::kAimMissile, air)), step,
                    fires);
     compareRoutine("aim: a missile's own seeker", kAims[2], kCalls, aim(FireControl::kAimSeeker, air), step, fires);
@@ -1335,29 +1521,39 @@ TEST_CASE("fire control (original): the whole step with the trigger")
     {
         return;
     }
+
     // A shot: the weapon's rounds went down. (No view is there to take the contact key.)
     static int16_t before = 0;
+
     const auto prepare = [](State& s, Random& random)
     {
         FireControl& f = s.fire();
         World& w = s.world();
+
         w.input.keys = static_cast<uint16_t>(w.input.keys & ~kButtonContact);
+
         if (random.chance(80))
         {
             w.input.keys = static_cast<uint16_t>(w.input.keys | kButtonFire);
         }
+
         f.setAimMode(w);
+
         if (random.chance(70))
         {
             f.readyStations = f.selectedStations;
         }
+
         f.lastShotClock = x86::sub(w.clock, static_cast<uint32_t>(random.range(0, 0x100)));
+
         if (f.readyStations != 0 && f.groundTarget.get() == nullptr)
         {
             f.groundTarget.set(&s.object(1));
         }
+
         before = f.rounds;
     };
+
     compareRoutine(
         "the step", kStep, 2000000, prepare, [](State& s) { s.fire().step(s.world()); },
         [](State& s) { return s.fire().rounds != before && told().released != 0; });

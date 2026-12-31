@@ -47,24 +47,31 @@ inline FrameFlightGate frameFlightGate(const std::string& frameFlight)
     FrameFlightGate gate;
     std::string flight = frameFlight;
     const std::string outside = "-outside";
+
     if (flight.size() > outside.size() && flight.compare(flight.size() - outside.size(), outside.size(), outside) == 0)
     {
         flight.resize(flight.size() - outside.size());
         gate.outside = true;
     }
+
     const std::filesystem::path path = tracksFolder() / (flight + ".txt");
     std::FILE* file = std::fopen(path.string().c_str(), "rb");
+
     if (file == nullptr)
     {
         return gate;
     }
+
     char buffer[4096];
     size_t got = 0;
+
     while ((got = std::fread(buffer, 1, sizeof buffer, file)) > 0)
     {
         gate.text.append(buffer, got);
     }
+
     std::fclose(file);
+
     return gate;
 }
 
@@ -74,10 +81,12 @@ inline uint32_t agreedSteps(const std::string& frameFlight)
     std::istringstream lines(frameFlightGate(frameFlight).text);
     std::string line;
     uint32_t limit = kWholeFlight;
+
     while (std::getline(lines, line))
     {
         // `until <step>`: the simulation's gate; `frames <step>`: the frames' own, where it is the earlier.
         size_t skip = 0;
+
         if (line.rfind("until ", 0) == 0)
         {
             skip = 6;
@@ -86,12 +95,15 @@ inline uint32_t agreedSteps(const std::string& frameFlight)
         {
             skip = 7;
         }
+
         if (skip != 0)
         {
             const auto step = static_cast<uint32_t>(std::strtoul(line.c_str() + skip, nullptr, 10));
+
             limit = step < limit ? step : limit;
         }
     }
+
     return limit;
 }
 
@@ -104,18 +116,21 @@ inline std::vector<uint32_t> framesWithout(const std::string& frameFlight)
     std::istringstream lines(gate.text);
     std::string line;
     const std::string word = "frames-without ";
+
     while (!gate.outside && std::getline(lines, line))
     {
         if (line.rfind(word, 0) == 0)
         {
             std::istringstream numbers(line.substr(word.size()));
             uint32_t step = 0;
+
             while (numbers >> step)
             {
                 steps.push_back(step);
             }
         }
     }
+
     return steps;
 }
 
@@ -127,19 +142,23 @@ inline std::string framesCompared(const std::string& manifest, const std::string
     std::istringstream lines(manifest);
     std::string line;
     std::string kept;
+
     while (std::getline(lines, line))
     {
         if (line.rfind("step ", 0) == 0)
         {
             const auto step = static_cast<uint32_t>(std::strtoul(line.c_str() + 5, nullptr, 10));
+
             if (step >= limit || std::find(without.begin(), without.end(), step) != without.end())
             {
                 continue;
             }
         }
+
         kept += line;
         kept += '\n';
     }
+
     return kept;
 }
 

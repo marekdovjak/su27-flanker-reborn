@@ -52,11 +52,13 @@ public:
 
     // This player the host, its computer's port open: the others may ask in from now on.
     void host(Datagrams& datagrams, uint32_t nowMs);
+
     // The host's game as one who looks for games is told of it (GameSearch.h), from the flight's first step on.
     void tell(const HostedGame& game)
     {
         transport_.tell(game);
     }
+
     // This player joins the host at `address`. `own`: its own file of the host's mission, for a host that does not send
     // the flight group (the original); null without one. Its bytes must live until the world is loaded.
     void join(Datagrams& datagrams, const Address& address, const data::Mission* own, uint32_t nowMs);
@@ -65,6 +67,7 @@ public:
     void play(int32_t player);
     // A joiner before its flight: takes what has come and asks again. Also while the world waits for its objects.
     void poll(uint32_t nowMs);
+
     // What the host sent (MissionReady).
     const sim::JoinedMission& mission() const
     {
@@ -80,6 +83,7 @@ public:
     {
         nowMs_ = nowMs;
     }
+
     // The others are told, the port is this player's no more.
     void leave();
 
@@ -87,10 +91,12 @@ public:
     {
         return stage_;
     }
+
     End end() const
     {
         return end_;
     }
+
     // The others in the game (a joiner counts the host).
     size_t others() const;
     // The host's: this player joined, has the whole world and was told to fly.
@@ -104,22 +110,27 @@ public:
     {
         return on_;
     }
+
     bool plays() const override
     {
         return plays_;
     }
+
     bool running() const override
     {
         return running_;
     }
+
     bool isHost() const override
     {
         return isHost_;
     }
+
     uint8_t ownPlayer() const override
     {
         return own_;
     }
+
     void stepBegins() override;
     void frameEnds() override;
     void objectAdded(sim::SimObject& object) override;
@@ -145,6 +156,7 @@ private:
         Outgoing(const Outgoing&) = delete;
         Outgoing& operator=(const Outgoing&) = delete;
     };
+
     // How far the host has fed a player that joins: each stage once the player has acknowledged the one before.
     enum class Feed : uint8_t
     {
@@ -155,6 +167,7 @@ private:
         Objects,
         Fed,
     };
+
     struct GroundHit
     {
         core::fixed::Vector3i at{};
@@ -163,12 +176,14 @@ private:
         int16_t kind = 0;
         uint16_t fromId = 0;
     };
+
     // An object whose state came before its time here: it stands until then.
     struct Early
     {
         uint16_t id = 0; // 0: free
         uint32_t until = 0;
     };
+
     struct Asked
     {
         uint16_t id = 0;

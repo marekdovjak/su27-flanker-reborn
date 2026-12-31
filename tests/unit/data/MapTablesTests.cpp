@@ -26,19 +26,26 @@ TEST_CASE("map tables: the fixed palette's bytes from the code that writes them 
         0xC6, 0x44, 0x24, 0x08, 0x01,                   // not read
     };
     std::array<uint8_t, 4> out{};
+
     REQUIRE(fixedPaletteFromCode(code, out));
     CHECK(out == std::array<uint8_t, 4>{0, 0xA8, 0x2A, 0x3F});
 
     // A byte past the end not written; a byte written twice; a register not known.
     std::array<uint8_t, 5> more{};
+
     CHECK_FALSE(fixedPaletteFromCode(code, more));
+
     std::vector<uint8_t> twice(code.begin(), code.begin() + 32);
+
     for (const uint8_t b : std::array<uint8_t, 5>{0xC6, 0x44, 0x24, 0x07, 0x01})
     {
         twice.push_back(b);
     }
+
     CHECK_FALSE(fixedPaletteFromCode(twice, out));
+
     const std::vector<uint8_t> unknown = {0x81, 0xEC, 0x00, 0x03, 0x00, 0x00, 0x88, 0x5C, 0x24, 0x00};
     std::array<uint8_t, 1> one{};
+
     CHECK_FALSE(fixedPaletteFromCode(unknown, one));
 }

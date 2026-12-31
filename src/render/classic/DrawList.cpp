@@ -32,6 +32,7 @@ int32_t drawItemBytes(DrawItemKind kind, int16_t count, uint8_t extraPerPoint)
     case DrawItemKind::Smoke:
         return 0xE;
     }
+
     return 0;
 }
 
@@ -40,11 +41,13 @@ SortResult sortDrawList(std::span<DrawEntry> list, int32_t first, int32_t last, 
     // The original's recursion as a loop: the left part next, the right one waiting until all of the left is done.
     size_t waiting = 0;
     const auto depth = [&list](int32_t i) { return list[static_cast<size_t>(i)].depth; };
+
     for (;;)
     {
         int32_t i = first;
         int32_t j = last;
         const int32_t pivot = static_cast<int16_t>(depth(x86::sar(x86::add(first, last) & ~int32_t{1}, 1)));
+
         do
         {
             while (depth(i) > pivot)
@@ -54,6 +57,7 @@ SortResult sortDrawList(std::span<DrawEntry> list, int32_t first, int32_t last, 
                     break;
                 }
             }
+
             while (depth(j) < pivot)
             {
                 if (--j < first)
@@ -61,6 +65,7 @@ SortResult sortDrawList(std::span<DrawEntry> list, int32_t first, int32_t last, 
                     break;
                 }
             }
+
             if (!(j < i))
             {
                 std::swap(list[static_cast<size_t>(i)], list[static_cast<size_t>(j)]);
@@ -71,28 +76,34 @@ SortResult sortDrawList(std::span<DrawEntry> list, int32_t first, int32_t last, 
 
         const bool left = first < j;
         const bool right = i < last;
+
         // A scan that ran past its part leaves the part whole on one side: the original divides it again, for ever.
         if ((left && j == last) || (right && i == first))
         {
             return SortResult::Endless;
         }
+
         if (right)
         {
             if (waiting >= pending.size())
             {
                 return SortResult::Endless;
             }
+
             pending[waiting++] = {i, last};
         }
+
         if (left)
         {
             last = j;
             continue;
         }
+
         if (waiting == 0)
         {
             return SortResult::Sorted;
         }
+
         --waiting;
         first = pending[waiting].first;
         last = pending[waiting].last;

@@ -22,11 +22,13 @@ TEST_CASE("the search for games follows the computer to another network")
 {
     // One who hears what is asked on the second network alone. A Mac has no such address of its own.
     platform::UdpSocket heard;
+
     if (!heard.open({{127, 0, 9, 7}, net::kPort}))
     {
         MESSAGE("Not tried: ", heard.error());
         return;
     }
+
     struct Clock
     {
         ~Clock()
@@ -34,7 +36,9 @@ TEST_CASE("the search for games follows the computer to another network")
             platform::holdClock(0);
         }
     } clock;
+
     uint64_t now = 100 * kSecond;
+
     platform::holdClock(now);
 
     std::vector<menu::MissionEntry> entries(1);
@@ -43,24 +47,30 @@ TEST_CASE("the search for games follows the computer to another network")
     const auto menu = std::make_unique<menu::Menu>(list, menu::MenuFacts{});
     app::Options options;
     app::GameFinder finder;
+
     options.netAddress = "127.0.8.1";
+
     // Whether anybody asked on the second network within some looks.
     const auto asked = [&]()
     {
         std::array<uint8_t, 512> room{};
         platform::NetAddress from;
+
         for (int i = 0; i < 100; ++i)
         {
             finder.look(true, true, options, "", *menu);
             std::this_thread::sleep_for(std::chrono::milliseconds(2));
+
             if (heard.receive(from, room) != 0)
             {
                 CHECK(from.ip == std::array<uint8_t, 4>{127, 0, 9, 1});
                 return true;
             }
         }
+
         return false;
     };
+
     CHECK(finder.look(true, true, options, "", *menu));
     CHECK(finder.takeNewAddresses()); // the page's own line is told with the search
     CHECK_FALSE(finder.takeNewAddresses());

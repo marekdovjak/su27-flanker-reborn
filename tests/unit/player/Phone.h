@@ -37,25 +37,32 @@ inline bool gameThere()
     {
         return true;
     }
+
     MESSAGE("no game folder (REBORN_GAME_DIR): the flight not run");
+
     return false;
 }
 
 inline std::optional<std::vector<uint8_t>> readFile(const std::filesystem::path& path)
 {
     std::FILE* file = std::fopen(path.string().c_str(), "rb");
+
     if (file == nullptr)
     {
         return std::nullopt;
     }
+
     std::vector<uint8_t> bytes;
     uint8_t buffer[65536];
     size_t got = 0;
+
     while ((got = std::fread(buffer, 1, sizeof buffer, file)) > 0)
     {
         bytes.insert(bytes.end(), buffer, buffer + got);
     }
+
     std::fclose(file);
+
     return bytes;
 }
 
@@ -114,6 +121,7 @@ struct Phone
     {
         const size_t due = static_cast<size_t>(now - soundSince) * soundRate / 1000;
         const size_t waiting = samples.size() - soundPlayed;
+
         soundGaps += due > waiting && waiting > 0 ? 1 : 0;
         soundPlayed += std::min(due, waiting);
         soundSince = now;
@@ -127,102 +135,133 @@ struct Phone
     bridge::Io io(const std::string& gameFolder)
     {
         bridge::Io io{};
+
         io.context = this;
         io.log = [](void* c, const char* text, unsigned length) { of(c).lines.emplace_back(text, length); };
+
         io.allocate = [](void* c, unsigned size) -> void*
         {
             of(c).blocks.push_back(std::make_unique<uint8_t[]>(size));
             return of(c).blocks.back().get();
         };
+
         io.readFile = [](void* c, const char* path, unsigned length, const unsigned char** bytes, unsigned* size)
         {
             std::string name(path, length);
+
             std::replace(name.begin(), name.end(), '\\', '/');
             of(c).read.push_back(name);
+
             const auto own = of(c).written.find(std::string(path, length));
             const std::optional<std::vector<uint8_t>> all =
                 own != of(c).written.end() ? std::optional<std::vector<uint8_t>>(own->second) : test::readFile(name);
+
             if (!all)
             {
                 return false;
             }
+
             of(c).blocks.push_back(std::make_unique<uint8_t[]>(all->size() + 1));
             std::copy(all->begin(), all->end(), of(c).blocks.back().get());
             *bytes = of(c).blocks.back().get();
             *size = static_cast<unsigned>(all->size());
+
             return true;
         };
+
         io.openTrace = [](void* c, const char* path, unsigned length)
         {
             of(c).traceName.assign(path, length);
             of(c).trace.clear();
+
             return true;
         };
+
         io.writeTrace = [](void* c, const unsigned char* bytes, unsigned size)
         {
             of(c).trace.insert(of(c).trace.end(), bytes, bytes + size);
             return true;
         };
+
         io.closeTrace = [](void* c)
         {
             of(c).written[of(c).traceName] = of(c).trace;
             return true;
         };
+
         io.writeFile = [](void* c, const char* path, unsigned length, const unsigned char* bytes, unsigned size)
         {
             of(c).written[std::string(path, length)] = std::vector<uint8_t>(bytes, bytes + size);
             return true;
         };
+
         io.ticks = [](void* c) { return static_cast<unsigned long long>(of(c).now); };
         io.ticksPerSecond = 1000;
         io.gameFolder = gameFolder.c_str();
         io.testFolder = "";
         io.release = [](void* c) { of(c).blocks.clear(); };
+
         io.listFolder = [](void* c, const char* path, unsigned length, void* user,
                            void (*found)(void*, const char*, unsigned, bool))
         {
             std::string name(path, length);
+
             if (name.compare(0, 5, "user\\") == 0)
             {
                 bool any = false;
+
                 for (const auto& [file, bytes] : of(c).written)
                 {
                     if (file.compare(0, name.size() + 1, name + "\\") == 0)
                     {
                         const std::string rest = file.substr(name.size() + 1);
+
                         found(user, rest.data(), static_cast<unsigned>(rest.size()), false);
                         any = true;
                     }
                 }
+
                 return any;
             }
+
             std::replace(name.begin(), name.end(), '\\', '/');
+
             std::error_code error;
+
             for (const auto& entry : std::filesystem::directory_iterator(
                      std::filesystem::path(std::u8string(name.begin(), name.end())), error))
             {
                 const auto text = entry.path().filename().u8string();
+
                 found(user, reinterpret_cast<const char*>(text.data()), static_cast<unsigned>(text.size()),
                       entry.is_directory());
             }
+
             return !error;
         };
+
         io.removeFile = [](void* c, const char* path, unsigned length)
         { return of(c).written.erase(std::string(path, length)) == 1; };
+
         io.lastLine = [](void* c, char* text, unsigned size)
         {
             const std::string line = of(c).lines.empty() ? std::string() : of(c).lines.back();
             const size_t length = line.size() < size ? line.size() : size;
+
             std::copy_n(line.data(), length, text);
+
             return static_cast<unsigned>(length);
         };
+
         return io;
     }
 
     player::Screen screen()
     {
         player::Screen screen{};
+
         screen.context = this;
+
         screen.show = [](void* c, const unsigned char*, const unsigned char*, unsigned, const unsigned char* used,
                          const unsigned short* drawn)
         {
@@ -230,6 +269,7 @@ struct Phone
             of(c).now += 20;
             of(c).tilesUsed =
                 used == nullptr ? 0 : static_cast<size_t>(std::count(used, used + player::kLayerTiles, uint8_t{1}));
+
             // The first picture of a flight with controls hands every tile over; without controls there are none.
             if (drawn != nullptr && of(c).pictures == 1)
             {
@@ -237,139 +277,178 @@ struct Phone
                     std::count(drawn, drawn + player::kLayerTileRows, 0xFFFF) == player::kLayerTileRows;
             }
         };
+
         screen.stopping = [](void* c) { return of(c).stopAt != 0 && of(c).now > of(c).stopAt; };
         screen.milliseconds = [](void* c) { return of(c).now; };
         screen.sleep = [](void* c, unsigned ms) { of(c).now += ms; };
         screen.hands = [](void* c, player::Hands whose) { of(c).byHand = whose == player::Hands::Flight; };
+
         screen.input = [](void* c, Input* input)
         {
             Phone& p = of(c);
+
             if (p.given >= p.script.size() || p.script[p.given].first + 1000 > p.now)
             {
                 return false;
             }
+
             *input = p.script[p.given++].second;
+
             return true;
         };
+
         screen.layer = reinterpret_cast<unsigned*>(layer.data());
         screen.lock = [](void* c) { ++of(c).locked; };
         screen.unlock = [](void* c) { --of(c).locked; };
+
         screen.page = [](void* c, const void*, unsigned count, const player::PagePicture* picture, void* scene)
         {
             if (scene != nullptr)
             {
                 player::LiveScene& live = *static_cast<player::LiveScene*>(scene);
+
                 if (of(c).sceneTimes.size() < of(c).scenesBegun)
                 {
                     of(c).sceneTimes.push_back(live.timeMs());
                 }
+
                 of(c).sceneError = live.error();
                 ++of(c).scenePages;
             }
+
             ++of(c).pages;
             of(c).pagePictures += picture != nullptr && picture->fresh ? 1 : 0;
             of(c).now += 5;
+
             return count > 0;
         };
+
         screen.keep = [](void* c, unsigned size) -> void*
         {
             of(c).stays.push_back(std::make_unique<uint8_t[]>(size));
             return of(c).stays.back().get();
         };
+
         screen.flightOver = [](void* c, player::Ending)
         {
             of(c).blocks.clear();
             of(c).staysAfter.push_back(of(c).stays.size());
         };
+
         screen.userFolder = "user\\";
         screen.letters = true;
+
         screen.dayMs = [](void* c)
         {
             const Phone& phone = of(c);
             const bool set = phone.clockSetAt != 0 && phone.now >= phone.clockSetAt;
+
             return phone.dayMs + phone.now + (set ? 60u * 60u * 1000u : 0u);
         };
+
         screen.sceneBegin = [](void* c, void (*work)(void*, bridge::Io&), void* user)
         {
             if (!of(c).scenes)
             {
                 return false;
             }
+
             of(c).scene = std::make_unique<Phone>();
             of(c).sceneFolder = std::string(kGameDir) + "\\";
             of(c).sceneIo = of(c).scene->io(of(c).sceneFolder);
             ++of(c).scenesBegun;
             work(user, of(c).sceneIo);
+
             return true;
         };
+
         screen.sceneReady = [](void* c) { return of(c).scene != nullptr; };
         screen.sceneEnd = [](void* c, void*) { of(c).scene.reset(); };
+
         if (sounds)
         {
             screen.soundOpen = [](void* c, unsigned rate)
             {
                 Phone& p = of(c);
+
                 p.soundOpen = true;
                 p.soundRate = rate;
                 p.soundSince = p.now;
                 ++p.soundsOpened;
+
                 return true;
             };
+
             screen.soundClose = [](void* c) { of(c).soundOpen = false; };
+
             screen.soundPut = [](void* c, const short* samples, unsigned count)
             {
                 of(c).playSound();
                 of(c).samples.insert(of(c).samples.end(), samples, samples + count);
             };
+
             screen.soundQueued = [](void* c)
             {
                 of(c).playSound();
                 return static_cast<unsigned>(of(c).samples.size() - of(c).soundPlayed);
             };
+
             screen.soundClear = [](void* c) { of(c).soundPlayed = of(c).samples.size(); };
             screen.soundGaps = [](void* c) { return of(c).soundGaps; };
+
             screen.soundSteps = [](void* c)
             {
                 Phone& p = of(c);
                 int steps = 0;
+
                 for (; p.volumeGiven < p.volumeKeys.size() && p.volumeKeys[p.volumeGiven].first + 1000 <= p.now;
                      ++p.volumeGiven)
                 {
                     steps += p.volumeKeys[p.volumeGiven].second;
                 }
+
                 return steps;
             };
         }
+
         if (modern)
         {
             screen.flight = [](void* c, void* flight)
             {
                 ++of(c).chipPictures;
                 of(c).now += 20;
+
                 return flight != nullptr;
             };
+
             screen.flightDrawn = [](void* c, void*) { ++of(c).chipFlights; };
         }
+
         return screen;
     }
 
     player::Ending fly(const std::string& line)
     {
         std::stable_sort(script.begin(), script.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+
         const std::string folder = std::string(kGameDir) + "\\";
         bridge::Io bridge = io(folder);
         player::Screen window = screen();
+
         return player::playFlight(bridge, window, line.data(), static_cast<unsigned>(line.size()));
     }
 
     player::MenuEnding menu(const std::string& words)
     {
         std::stable_sort(script.begin(), script.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+
         const std::string folder = std::string(kGameDir) + "\\";
         bridge::Io bridge = io(folder);
         player::Screen window = screen();
+
         // A script that does not find the way out ends all the same.
         stopAt = script.empty() ? 1 : script.back().first + 120000;
+
         return player::runMenu(bridge, window, words.data(), static_cast<unsigned>(words.size()));
     }
 
@@ -377,34 +456,42 @@ struct Phone
     void finger(uint32_t at, Input::Kind kind, int finger, double x, double y)
     {
         Input input{};
+
         input.kind = kind;
         input.finger = finger;
         input.x = static_cast<int>(x);
         input.y = static_cast<int>(y);
         script.emplace_back(at, input);
     }
+
     void drag(uint32_t from, uint32_t to, int number, double x, double y, double toX, double toY)
     {
         for (uint32_t at = from; at <= to; at += 40)
         {
             const double part = static_cast<double>(at - from) / static_cast<double>(to - from);
+
             finger(at, Input::Kind::FingerMove, number, x + (toX - x) * part, y + (toY - y) * part);
         }
+
         finger(to, Input::Kind::FingerMove, number, toX, toY);
     }
+
     void tap(uint32_t at, double x, double y)
     {
         finger(at, Input::Kind::FingerDown, 0, x, y);
         finger(at + 80, Input::Kind::FingerUp, 0, x, y);
     }
+
     void tap(uint32_t at, int number, const scene::TouchBox& box, uint32_t held = 120)
     {
         finger(at, Input::Kind::FingerDown, number, box.x, box.y);
         finger(at + held, Input::Kind::FingerUp, number, box.x, box.y);
     }
+
     void key(uint32_t from, uint32_t to, int scan, unsigned code = 0, unsigned modifiers = 0)
     {
         Input input{};
+
         input.kind = Input::Kind::KeyDown;
         input.scan = scan;
         input.modifiers = modifiers;
@@ -419,10 +506,12 @@ struct Phone
     std::string log() const
     {
         std::string all;
+
         for (const std::string& line : lines)
         {
             all += line + "\n";
         }
+
         return all;
     }
 };

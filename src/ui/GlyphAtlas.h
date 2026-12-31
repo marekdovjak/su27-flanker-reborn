@@ -37,10 +37,12 @@ public:
 
     // The rows drawn since the last call: the first and the one after the last; none: both the same.
     void takeChanged(int32_t& first, int32_t& last);
+
     int32_t side() const
     {
         return side_;
     }
+
     std::span<const uint8_t> pixels() const
     {
         return pixels_;
@@ -48,11 +50,13 @@ public:
 
 private:
     static constexpr size_t kRoom = 4096;
+
     struct Entry
     {
         uint64_t key = 0; // 0: none
         Glyph glyph;
     };
+
     void draw(std::span<const GlyphLine> lines, float size, float half, float phase, const Glyph& glyph);
 
     std::span<uint8_t> pixels_;

@@ -29,6 +29,7 @@ bool same(const Vector3i& a, const Vector3i& b)
 TEST_CASE("camera: made for a 640 x 480 target of 4:3")
 {
     const Camera camera(640, 480, 4, 3);
+
     CHECK(camera.view.left == 0);
     CHECK(camera.view.right == 639);
     CHECK(camera.view.bottom == 479);
@@ -48,6 +49,7 @@ TEST_CASE("camera: made for a 640 x 480 target of 4:3")
 TEST_CASE("camera: the corners give the scale")
 {
     Camera camera(640, 480, 4, 3);
+
     CHECK(camera.setCorners(-10000, -7500, 10000, 7500, 17320) == DivisionFault::None);
     CHECK(camera.scale.y == kOne);
     CHECK(camera.scale.x == 12288); // (7500 << 14) / 10000
@@ -56,6 +58,7 @@ TEST_CASE("camera: the corners give the scale")
 
     CHECK(camera.setCorners(-10000, -7500, 10000, 7500, 0) == DivisionFault::None);
     CHECK(camera.corners.distance == -1);
+
     // Four corners of 0 divide by 0 (the original's slip).
     CHECK(camera.setCorners(0, 0, 0, 0, 100) == DivisionFault::DivideByZero);
     CHECK(camera.setViewRect(10, 20, 300, 200) == DivisionFault::DivideByZero);
@@ -66,6 +69,7 @@ TEST_CASE("camera: the corners give the scale")
 TEST_CASE("camera: placed, looking along, its distances")
 {
     Camera camera(640, 480, 4, 3);
+
     camera.lookAlong({100, 200, 300}, {0, 0, 0x2000}, {0, 0x1000, 0x1000}, 3);
     CHECK(same(camera.pose.axes.axis[2], {0, 0, kOne}));
     CHECK(same(camera.pose.axes.axis[1], {0, kOne, 0}));
@@ -81,6 +85,7 @@ TEST_CASE("transform: prepared, its vertices, projected")
 {
     Camera camera(640, 480, 4, 3);
     Transform t;
+
     t.begin(camera, Pose{identityAxes(), {100, 200, 300}}, 0);
     CHECK(camera.current == &t);
     CHECK(t.extraShift == 0);
@@ -97,8 +102,10 @@ TEST_CASE("transform: prepared, its vertices, projected")
 
     t.pose.position = {0, 0, 1000};
     t.prepare(0);
+
     const std::array<Vertex2, 2> square = {{{100, 50}, {2000, 0}}};
     std::array<ClipCorner, 2> corners{};
+
     CHECK(t.corners(corners, square) == 0x0002); // the OR 2 (x past z), the AND 0
     CHECK(corners[0].x == 100);
     CHECK(corners[0].z == 1000);
@@ -106,7 +113,9 @@ TEST_CASE("transform: prepared, its vertices, projected")
 
     t.projectToPixels();
     CHECK(t.projected);
+
     std::array<ScreenPoint, 1> points{};
+
     CHECK(t.points(points, std::span<const Vertex2>(square.data(), 1)) == DivisionFault::None);
     CHECK(points[0].x == 32); // 321 * 100 / 1000
     CHECK(points[0].y == 12); // 241 * 50 / 1000
@@ -122,6 +131,7 @@ TEST_CASE("transform: the sphere tests")
     CHECK(sphereInView(0, 0, -50, 10, kOne) == -1);
 
     const Camera camera(640, 480, 4, 3);
+
     CHECK(camera.sphereVisible({0, 0, 1000}, 10).value == 0);
     CHECK(camera.sphereVisible({0, 2000, 1000}, 10).value == -1);
     CHECK(camera.sphereVisible({0, 0, 4}, 10).value == 0x1F);

@@ -42,6 +42,7 @@ GameData& seatGame()
             g.tables.aircraftTypes[1].flags = 0x10; // its pilot ejects
             return g;
         }());
+
     return game;
 }
 
@@ -56,6 +57,7 @@ World& freshWorld()
 {
     static World* world = nullptr;
     static Stores* stores = new Stores();
+
     if (world != nullptr)
     {
         world->~World();
@@ -65,23 +67,28 @@ World& freshWorld()
     {
         world = new World(seatGame());
     }
+
     stores->hits.reset();
     stores->ai.reset();
     world->hitStore = &stores->hits;
     world->aiStore = &stores->ai;
     world->clock = 1000;
+
     PlayerAircraft& player = world->player;
+
     player.side = 2;
     player.pose.axes = core::fixed::identityAxes();
     player.pose.position = {100000, 20000, -50000};
     player.speed = 500;
     player.velocity = {400, 10, 0};
+
     return *world;
 }
 
 EjectionSeat* newest(const World& world)
 {
     SimObject* object = world.objects.first();
+
     return object != nullptr && object->ejectionSeat() != nullptr ? static_cast<EjectionSeat*>(object) : nullptr;
 }
 } // namespace
@@ -89,9 +96,12 @@ EjectionSeat* newest(const World& world)
 TEST_CASE("ejection seat: the player's, made once at its eye, its rocket, over the top")
 {
     World& world = freshWorld();
+
     world.player.eject(world);
     CHECK(world.player.ejections == 1);
+
     EjectionSeat* seat = newest(world);
+
     REQUIRE(seat != nullptr);
     CHECK(seat->id != 0);
     CHECK(seat->kind == EjectionSeat::kKindSeat);
@@ -129,6 +139,7 @@ TEST_CASE("ejection seat: the player's, made once at its eye, its rocket, over t
     {
         seat->step(world);
     }
+
     CHECK(seat->velocityFine.y == 320268 - 16 * 0x4E7A);
     CHECK(seat->velocity.y == -1);
     CHECK(seat->phase == EjectionSeat::kOverTop);
@@ -140,14 +151,18 @@ TEST_CASE("ejection seat: the player's, made once at its eye, its rocket, over t
 TEST_CASE("ejection seat: the drag, the parachute under 96,000 units, both steady")
 {
     World& world = freshWorld();
+
     ejectSeat(world, world.player);
+
     EjectionSeat* seat = newest(world);
+
     REQUIRE(seat != nullptr);
     seat->phase = EjectionSeat::kDrag;
     seat->pose.axes = core::fixed::identityAxes();
     seat->pose.position.y = 96000;
     seat->velocityFine = {0, -100 << 14, 0};
     seat->step(world);
+
     // -1,638,400 less its 1/64, less the gravity.
     CHECK(seat->velocityFine.y == -1638400 + 25600 - 0x4E7A);
     CHECK(seat->velocity.y == -100);
@@ -156,7 +171,9 @@ TEST_CASE("ejection seat: the drag, the parachute under 96,000 units, both stead
 
     seat->pose.position.y = 95999;
     seat->step(world);
+
     EjectionSeat* parachute = newest(world);
+
     REQUIRE(parachute != nullptr);
     REQUIRE(parachute != seat);
     CHECK_FALSE(seat->parachuteToCome);
@@ -167,8 +184,10 @@ TEST_CASE("ejection seat: the drag, the parachute under 96,000 units, both stead
     CHECK(parachute->health == 2);
     CHECK_FALSE(parachute->parachuteToCome);
     CHECK(parachute->pose.position.y == 95999);
+
     // Made before the seat's velocity of this step: with the one of the step before.
     CHECK(parachute->velocity.y == -100);
+
     // Pitched 45 degrees down from the seat's axes.
     CHECK(parachute->pose.axes.axis[0].x == 0x2D41);
     CHECK(parachute->pose.axes.axis[0].y == -0x2D41);
@@ -176,7 +195,9 @@ TEST_CASE("ejection seat: the drag, the parachute under 96,000 units, both stead
     // Straight down without a parachute to come: steady, its velocity stays.
     seat->step(world);
     CHECK(seat->phase == EjectionSeat::kSteady);
+
     const Vector3i before = seat->velocityFine;
+
     seat->step(world);
     CHECK(seat->velocityFine.y == before.y);
 
@@ -194,8 +215,11 @@ TEST_CASE("ejection seat: the drag, the parachute under 96,000 units, both stead
 TEST_CASE("ejection seat: its ends, its two moves")
 {
     World& world = freshWorld();
+
     ejectSeat(world, world.player);
+
     EjectionSeat* seat = newest(world);
+
     REQUIRE(seat != nullptr);
     seat->phase = EjectionSeat::kSteady;
     seat->velocity = {8, -16, 24};
@@ -215,6 +239,7 @@ TEST_CASE("ejection seat: its ends, its two moves")
     seat->age = 0x3BF;
     CHECK(seat->step(world) == StepResult::Going);
     CHECK(seat->step(world) == StepResult::Finished);
+
     // On the ground.
     seat->age = 0;
     seat->pose.position.y = 0xC0;
@@ -229,10 +254,12 @@ TEST_CASE("ejection seat: an AI aircraft's by its type, a world without the stor
     std::array<Waypoint, 1> route{};
     AiAircraft* stays = world.newAiAircraft();
     AiAircraft* leaves = world.newAiAircraft();
+
     REQUIRE(stays != nullptr);
     REQUIRE(leaves != nullptr);
     leaves->typeIndex = 1;
     leaves->side = 3;
+
     for (AiAircraft* a : {stays, leaves})
     {
         a->route = route.data();
@@ -240,10 +267,13 @@ TEST_CASE("ejection seat: an AI aircraft's by its type, a world without the stor
         a->pose.position = {0, 9000, 0};
         world.objects.add(*a);
     }
+
     stays->receive(world, {0, stays->id, kMessageDestroyed, 0});
     CHECK(newest(world) == nullptr);
     leaves->receive(world, {0, leaves->id, kMessageDestroyed, 0});
+
     EjectionSeat* seat = newest(world);
+
     REQUIRE(seat != nullptr);
     CHECK(seat->side == 3);
     CHECK(seat->pose.position.x == 561);

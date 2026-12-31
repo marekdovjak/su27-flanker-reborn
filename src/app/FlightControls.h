@@ -26,6 +26,7 @@ struct DeviceEntry
     int64_t picture = 0;
     int64_t held = 2;
 };
+
 // The script's entries; false with the wrong one in `wrong`.
 bool readDeviceScript(const std::string& script, std::vector<DeviceEntry>& entries, std::string& wrong);
 data::DeviceState scriptedDevice(std::span<const DeviceEntry> entries, int64_t picture);
@@ -48,11 +49,13 @@ public:
     // The window was left: what the devices hold is let go in the game now (the system tells of no button's letting go
     // there), and does nothing until it is pressed anew.
     void letGo(ControlKeys& keys);
+
     // The assignments are others: what is held is let go at the next refresh, and the devices are met anew.
     void changed()
     {
         fresh_ = true;
     }
+
     // The axes are somebody else's (the page that assigns them): the stick and the rudder in their middle, the
     // throttle as it was.
     void setAside(bool aside)
@@ -65,40 +68,48 @@ public:
     {
         return device_;
     }
+
     const sim::JoystickReading& reading() const
     {
         return reading_;
     }
+
     bool anyAxis() const
     {
         return device_.present || device_.throttle || device_.rudder;
     }
+
     // A joystick gives the stick: the flight has a real joystick. A gamepad's assigned stick alone is none: it lies
     // over the pad's own virtual joystick, as pedals or a lever alone do (gamepad.md).
     bool stick() const
     {
         return stick_;
     }
+
     // Of `device()`, the axes a gamepad gives now: they stay the flight's while the pad's own layout flies in a
     // joystick's place.
     const sim::JoystickDevice& padDevice() const
     {
         return padDevice_;
     }
+
     // A button, a hat or an axis of a joystick was moved by a hand at the last refresh.
     bool moved() const
     {
         return moved_;
     }
+
     // Of the first gamepad: what is assigned, so no more its layout's (gamepad.md): bits of the buttons, of the axes.
     uint32_t padButtons() const
     {
         return padButtons_;
     }
+
     uint32_t padAxes() const
     {
         return padAxes_;
     }
+
     // One line a device, for the log, when the devices changed at the last refresh.
     std::vector<std::string> takeNews();
 
@@ -110,6 +121,7 @@ private:
         std::array<uint64_t, data::DeviceProfile::kMostBindings> next{};
         std::array<int16_t, data::DeviceProfile::kMostBindings> last{};
     };
+
     void meet(std::span<const data::DeviceState> devices, ControlKeys& keys);
     void readAxes(std::span<const data::DeviceState> devices, bool joysticks);
 
@@ -117,12 +129,14 @@ private:
     data::UsualAxes axes_;
     std::vector<data::DeviceProfile> profiles_;
     std::vector<Known> known_;
+
     struct Source
     {
         size_t device = 0;
         size_t binding = 0;
         bool any = false;
     };
+
     std::array<Source, data::kAxisFunctions> sources_{}; // the one moved last of each axis
     sim::JoystickDevice device_;
     sim::JoystickDevice padDevice_;

@@ -119,6 +119,7 @@ public:
     {
         live_ = shown;
     }
+
     // The first page's room right of its buttons, in points: the scene's aircraft stands there.
     ui::Box room(const ui::Ui& ui) const;
 
@@ -129,6 +130,7 @@ public:
     {
         return page_;
     }
+
     void open(MenuPage page);
     // Back from the editor to the page it was opened from: on the first one its button is the one in hand.
     void leaveEditor(MenuPage page);
@@ -136,11 +138,13 @@ public:
     // The list was made anew: what was chosen is found again by its name. Before findMissions: keepChosen().
     void keepChosen();
     void findChosen();
+
     // A file's line was read: what is shown is sorted again before the next build.
     void listChanged()
     {
         stale_ = true;
     }
+
     // The entry chosen on both the start page's list and its own.
     void choose(size_t entry);
     size_t chosen() const;
@@ -164,6 +168,7 @@ public:
         open(MenuPage::After);
         fromEditor_ = true;
     }
+
     // The page after the recording chosen was played.
     void openAfterPlayed()
     {
@@ -182,13 +187,16 @@ public:
         bookProblem_.clear();
         bookProblem_.add(problem);
     }
+
     // The encyclopedia at this object from the editor, where its button leads back.
     void openEncyclopedia(size_t kind);
+
     // The model on the page built last, which the application draws; its kind is 0 when there is none.
     ModelShown model() const
     {
         return page_ == MenuPage::Encyclopedia ? encyclopedia_.model() : ModelShown{};
     }
+
     // The model turned as by dragging so many points and brought so many times nearer: two fingers, a gamepad.
     void turnModel(float across, float down, float times)
     {
@@ -198,19 +206,23 @@ public:
     // The page SHARE with the entry's file, back from it where it was opened; what the application tells it.
     // `fromEditor`: its button back asks for the editor (What::Editor).
     void openShare(const ShareFile& file, bool fromEditor = false);
+
     SharePage& sharePage()
     {
         return share_;
     }
+
     const SharePage& sharePage() const
     {
         return share_;
     }
+
     // A message is shown and not read yet.
     bool telling() const
     {
         return telling_;
     }
+
     // The question about a file that comes, over any page; under a message until that is read.
     ShareQuestion& shareQuestion()
     {
@@ -222,6 +234,7 @@ public:
     {
         return settings_;
     }
+
     // The game's folder in use, for the settings' page.
     void setGameFolder(std::string_view folder)
     {
@@ -235,10 +248,12 @@ public:
     // The network game's page: this computer's address for the others (empty: no network), the host joined last, the
     // name the others see (empty: the game's own).
     void setNetwork(std::string_view own, std::string_view host, std::string_view callsign);
+
     std::string_view hostAddress() const
     {
         return {host_.data(), hostLength_};
     }
+
     // The games found on the network, the first kMaxGames of them; `looks`: they are looked for.
     static constexpr size_t kMaxGames = 8;
     void setGames(std::span<const NetworkGame> games, bool looks);
@@ -258,6 +273,7 @@ private:
         Game,
         Player,
     };
+
     // One of the two lists' pages.
     struct ListPage
     {
@@ -306,6 +322,7 @@ private:
     void askToDelete(size_t entry);
     // Another line than the entry's, which is going.
     void chooseBeside(ListPage& page, size_t entry) const;
+
     ListPage& listOf(MenuPage page)
     {
         return page == MenuPage::Recordings ? recordings_ : page == MenuPage::Host ? hosted_ : missions_;

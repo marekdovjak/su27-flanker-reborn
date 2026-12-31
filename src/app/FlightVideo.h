@@ -20,19 +20,23 @@ class FlightVideo
 public:
     // The files made (--video, --video-sound); false with the reason logged. Not open without the options.
     bool open(const Options& options);
+
     bool isOpen() const
     {
         return open_;
     }
+
     // Whether the refresh's picture is written; the last one is past.
     bool wanted(uint64_t refresh) const
     {
         return open_ && refresh >= first_ && refresh < end_ && (refresh - first_) % every_ == 0;
     }
+
     bool past(uint64_t refresh) const
     {
         return open_ && refresh >= end_;
     }
+
     // The sound played until the refresh (before its own frame is heard); false when it cannot be written (logged).
     bool sound(uint64_t refresh, FlightAudio& audio);
     // A picture: R, G, B, A, the bottom row first, as GL gives it.

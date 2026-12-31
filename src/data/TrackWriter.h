@@ -49,6 +49,7 @@ public:
     // The steps from the flight's first into the sink: the first record's steps from 0, the controls and the look
     // angles last written 0 (the original's start).
     void begin(TraceSink& sink);
+
     bool recording() const
     {
         return sink_ != nullptr;
@@ -73,10 +74,12 @@ public:
     {
         return failed_;
     }
+
     uint32_t recordsWritten() const
     {
         return records_;
     }
+
     uint32_t stepsEnded() const
     {
         return steps_;

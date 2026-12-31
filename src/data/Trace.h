@@ -204,15 +204,18 @@ public:
     {
         return count_;
     }
+
     const TraceField& field(size_t index) const
     {
         return fields_[index];
     }
+
     // The size of the table's record.
     uint16_t recordSize() const
     {
         return recordSize_;
     }
+
     std::optional<size_t> find(std::string_view name) const;
 
 private:
@@ -243,11 +246,13 @@ public:
     {
         return open_;
     }
+
     // The version in the file's head (also after UnknownVersion).
     uint16_t version() const
     {
         return version_;
     }
+
     size_t errorOffset() const
     {
         return errorOffset_;
@@ -257,6 +262,7 @@ public:
     {
         return propertyCount_;
     }
+
     TraceProperty property(uint16_t index) const;
     std::optional<std::string_view> property(std::string_view key) const;
 
@@ -264,12 +270,14 @@ public:
     {
         return controlCount_;
     }
+
     TraceControl control(uint32_t index) const;
 
     const TraceFieldTable& stepFields() const
     {
         return stepFields_;
     }
+
     const TraceFieldTable& objectFields() const
     {
         return objectFields_;
@@ -281,14 +289,17 @@ public:
     {
         return stepCount_;
     }
+
     uint32_t firstStep() const
     {
         return firstStep_;
     }
+
     TraceEnd end() const
     {
         return end_;
     }
+
     std::string_view endReason() const
     {
         return endReason_;
@@ -341,6 +352,7 @@ class TraceBufferSink final : public TraceSink
 public:
     explicit TraceBufferSink(std::span<uint8_t> buffer) : buffer_(buffer) {}
     bool write(std::span<const uint8_t> bytes) override;
+
     std::span<const uint8_t> written() const
     {
         return std::span<const uint8_t>(buffer_.data(), size_);
@@ -432,6 +444,7 @@ public:
     {
         return stepValues_;
     }
+
     TraceRecordValues& objectValues()
     {
         return objectValues_;
@@ -449,6 +462,7 @@ public:
     {
         return error_;
     }
+
     uint32_t stepCount() const
     {
         return stepCount_;

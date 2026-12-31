@@ -38,20 +38,26 @@ void put32(File& file, size_t offset, uint32_t value)
 File peFile()
 {
     File file{};
+
     put16(file, 0, 0x5A4D);
     put32(file, 0x3C, kPe);
     put32(file, kPe, 0x4550);
     put16(file, kPe + 4, 0x14C); // i386
     put16(file, kPe + 6, 1);     // one section
     put16(file, kPe + 20, 0xE0); // the optional header's size
+
     const size_t optional = kPe + 24;
+
     put16(file, optional, 0x10B); // PE32
     put32(file, optional + 28, kBase);
+
     const size_t section = optional + 0xE0;
+
     put32(file, section + 8, 0x10000); // virtual size: more than the file holds
     put32(file, section + 12, kSectionAddress);
     put32(file, section + 16, kSectionSize);
     put32(file, section + 20, kSectionOffset);
+
     return file;
 }
 
@@ -64,14 +70,17 @@ size_t offsetOf(uint32_t address)
 File fileWithTables()
 {
     File file = peFile();
+
     for (uint32_t i = 0; i < fixed::TrigTables::kSineEntries; ++i)
     {
         put16(file, offsetOf(kSineTableAddress) + 2 * i, 0x1000 + i);
     }
+
     for (uint32_t i = 0; i < fixed::TrigTables::kArctangentEntries; ++i)
     {
         put16(file, offsetOf(kArctangentTableAddress) + 2 * i, 0x2000 + i);
     }
+
     return file;
 }
 } // namespace
@@ -80,9 +89,12 @@ TEST_CASE("pe: addresses of the image to bytes of the file")
 {
     const File file = peFile();
     const std::optional<PeImage> image = PeImage::parse(file);
+
     REQUIRE(image.has_value());
     CHECK(image->imageBase() == kBase);
+
     const auto first = image->bytesAt(kBase + kSectionAddress, 4);
+
     REQUIRE(first.has_value());
     CHECK(first->data() == file.data() + kSectionOffset);
     CHECK(image->bytesAt(kBase + kSectionAddress + kSectionSize - 4, 4).has_value());
@@ -94,6 +106,7 @@ TEST_CASE("pe: addresses of the image to bytes of the file")
 TEST_CASE("pe: a file that is not a 32-bit PE file, or is cut short")
 {
     File file = peFile();
+
     put16(file, 0, 0x5A4E);
     CHECK_FALSE(PeImage::parse(file).has_value());
 
@@ -110,6 +123,7 @@ TEST_CASE("pe: a file that is not a 32-bit PE file, or is cut short")
     CHECK_FALSE(PeImage::parse(file).has_value());
 
     const File whole = peFile();
+
     CHECK_FALSE(PeImage::parse(std::span<const uint8_t>(whole).first(kPe + 10)).has_value());
 }
 
@@ -117,12 +131,15 @@ TEST_CASE("fsim: the sine and arctangent tables")
 {
     const File file = fileWithTables();
     const std::optional<TrigTableData> data = readTrigTables(file);
+
     REQUIRE(data.has_value());
     CHECK(data->sine[0] == 0x1000);
     CHECK(data->sine[257] == 0x1000 + 257);
     CHECK(data->arctangent[0] == 0x2000);
     CHECK(data->arctangent[256] == 0x2000 + 256);
+
     const fixed::TrigTables tables = data->tables();
+
     CHECK(tables.sine[1] == 0x1001);
     CHECK(tables.arctangent[2] == 0x2002);
 

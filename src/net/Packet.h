@@ -60,14 +60,17 @@ struct Packet
     {
         return std::span(bytes).subspan(sizeof(PacketHead));
     }
+
     std::span<const uint8_t> data() const
     {
         return std::span(bytes).first(size).subspan(sizeof(PacketHead));
     }
+
     std::span<const uint8_t> whole() const
     {
         return std::span(bytes).first(size);
     }
+
     // The head written for the packet's size and data as they are.
     void close(PacketKind kind, bool reliable, uint16_t number);
 };

@@ -33,13 +33,17 @@ constexpr uint32_t kPodKind = 0x42;
 data::WeaponType& addWeapon(GameData& g, int32_t slot, uint32_t kind)
 {
     data::WeaponType& type = g.weapons.types[static_cast<size_t>(slot)];
+
     type.present = true;
     type.kind = kind;
+
     data::WeaponTypeData& store = g.tables.weaponTypes[static_cast<size_t>(slot)];
+
     store.present = true;
     store.kind = kind;
     store.mass = 100;
     store.drag = 5;
+
     return type;
 }
 
@@ -105,18 +109,21 @@ GameData& weaponsGame()
             layout.places[2] = {0, -40, -200};
             return g;
         }());
+
     return game;
 }
 
 WeaponStore& weapons()
 {
     static WeaponStore* store = new WeaponStore();
+
     return *store;
 }
 
 TrailStore& trails()
 {
     static TrailStore* store = new TrailStore();
+
     return *store;
 }
 
@@ -124,6 +131,7 @@ TrailStore& trails()
 World& freshWorld(data::MissionVersion version = data::MissionVersion::FM15)
 {
     static World* world = nullptr;
+
     if (world != nullptr)
     {
         world->~World();
@@ -133,13 +141,16 @@ World& freshWorld(data::MissionVersion version = data::MissionVersion::FM15)
     {
         world = new World(weaponsGame());
     }
+
     weapons().reset();
     trails().reset();
     world->weaponStore = &weapons();
     world->trailStore = &trails();
     world->version = version;
     world->clock = 1000;
+
     PlayerAircraft& player = world->player;
+
     world->playerPlaced = true;
     player.id = 77;
     player.flags = kObjectAlive | kObjectSteps | kObjectAircraft;
@@ -152,6 +163,7 @@ World& freshWorld(data::MissionVersion version = data::MissionVersion::FM15)
     player.massFine = 20000 << 10;
     player.mass = player.massFine >> 12;
     player.aero.storesDrag = 50;
+
     return *world;
 }
 
@@ -162,6 +174,7 @@ class OtherObject final : public SimObject
 const Shell* newestShell(World& world)
 {
     SimObject* first = world.objects.first();
+
     return first != nullptr && first->weapon() != nullptr ? first->weapon()->shell() : nullptr;
 }
 } // namespace
@@ -170,16 +183,20 @@ TEST_CASE("weapons: the gun's shell leaves its station ahead of the aircraft, on
 {
     World& world = freshWorld();
     PlayerAircraft& player = world.player;
+
     player.stations.station[0] = {kGun, 75};
     player.stations.release(world, player, 0, nullptr);
     CHECK(player.stations.station[0].count == 74);
+
     // The original's: a gun's station empties at every release (its pylon shows nothing); the trigger takes its rounds.
     CHECK(player.stations.station[0].weapon == -1);
     CHECK(player.stations.emptied == 1);
     CHECK(player.massFine == (20000 - 100) << 10);
     CHECK(player.mass == player.massFine >> 12);
     CHECK(player.aero.storesDrag == 45);
+
     const Shell* shell = newestShell(world);
+
     REQUIRE(shell != nullptr);
     CHECK(shell->id == 1);
     CHECK(shell->kind == kShellKind);
@@ -203,6 +220,7 @@ TEST_CASE("weapons: a pod keeps its place when empty, a large rocket's station e
 {
     World& world = freshWorld();
     PlayerAircraft& player = world.player;
+
     player.stations.station[1] = {kPod, 2};
     player.stations.station[2] = {kRocket, 1};
     player.stations.release(world, player, 1, nullptr);
@@ -228,23 +246,30 @@ TEST_CASE("weapons: a shell falls by gravity, meets the sea and goes off there")
 {
     World& world = freshWorld();
     PlayerAircraft& player = world.player;
+
     player.pose.position.y = 400;
     player.velocity = {400, -80, 0};
     player.stations.station[1] = {kPod, 8};
     player.stations.release(world, player, 1, nullptr);
     REQUIRE(newestShell(world) != nullptr);
+
     Shell& shell = weapons().shells.slots[0];
+
     shell.collision.flags =
         static_cast<uint8_t>(shell.collision.flags & ~kCollideTerrain); // no map here: the sea alone
+
     int32_t steps = 0;
+
     while (shell.step(world) == StepResult::Going)
     {
         for (int32_t i = 0; i < 8; ++i) // the moves of a step at 128 Hz
         {
             shell.flightModelStep(world);
         }
+
         REQUIRE(++steps < 0x90);
     }
+
     // 360 units down at 80 a step and a little more each: in the fifth step.
     CHECK(steps == 4);
     CHECK(world.wentOff.count == 1);
@@ -259,21 +284,26 @@ TEST_CASE("weapons: a shell that meets nothing goes off at its time's end; an ai
 {
     World& world = freshWorld();
     PlayerAircraft& player = world.player;
+
     player.velocity = {400, 0, 0};
     player.stations.station[1] = {kPod, 8};
     player.stations.release(world, player, 1, nullptr);
+
     Shell& shell = weapons().shells.slots[0];
     int32_t steps = 1;
+
     while (shell.step(world) == StepResult::Going)
     {
         ++steps;
     }
+
     CHECK(steps == 0x90);
     CHECK(world.wentOff.count == 1);
 
     // A unit's: the nose along the aim, no terrain before FM11, nobody's.
     World& old = freshWorld(data::MissionVersion::FM10);
     Shell& aimed = *old.newShell();
+
     aimed.makeAimed(old, {0, 0x4000, 0}, {10, 20000, 30}, static_cast<uint8_t>(kGun), nullptr, 3);
     CHECK(aimed.shooterId == 0);
     CHECK(aimed.collision.flags == kCollideObjects);
@@ -286,8 +316,10 @@ TEST_CASE("weapons: a shell that meets nothing goes off at its time's end; an ai
     CHECK(aimed.step(old) == StepResult::Going);
     CHECK(aimed.step(old) == StepResult::Going);
     CHECK(aimed.step(old) == StepResult::Finished);
+
     World& later = freshWorld(data::MissionVersion::FM11);
     Shell& other = *later.newShell();
+
     other.makeAimed(later, {0x4000, 0, 0}, {0, 20000, 0}, static_cast<uint8_t>(kGun), &later.player, 3);
     CHECK(other.shooterId == 77);
     CHECK(other.collision.flags == (kCollideObjects | kCollideTerrain));
@@ -297,6 +329,7 @@ TEST_CASE("weapons: a slot is used again once its shell has left the world; with
 {
     World& world = freshWorld();
     PlayerAircraft& player = world.player;
+
     player.stations.station[1] = {kPod, 20};
     player.stations.release(world, player, 1, nullptr);
     player.stations.release(world, player, 1, nullptr);
@@ -304,7 +337,9 @@ TEST_CASE("weapons: a slot is used again once its shell has left the world; with
     world.objects.remove(weapons().shells.slots[0]);
     CHECK(world.newShell() == &weapons().shells.slots[0]);
     world.weaponStore = nullptr;
+
     const int32_t before = player.massFine;
+
     player.stations.release(world, player, 1, nullptr);
     CHECK(world.weaponsNotMade == 1);
     CHECK(player.massFine == before - (100 << 10)); // the store is gone all the same
@@ -314,6 +349,7 @@ TEST_CASE("weapons: a falling body slows level, falls no faster than its kind an
 {
     World& world = freshWorld();
     PlayerAircraft& player = world.player;
+
     player.pose.position.y = 20000;
     player.stations.station[1] = {kPlainBody, 1};
     player.stations.station[2] = {kParachuteBody, 2};
@@ -323,8 +359,10 @@ TEST_CASE("weapons: a falling body slows level, falls no faster than its kind an
     CHECK(player.massFine == (20000 - 100) << 10);
     player.stations.release(world, player, 2, nullptr);
     CHECK(player.stations.station[2].count == 1);
+
     DropBody& plain = weapons().dropBodies.slots[0];
     DropBody& parachute = weapons().dropBodies.slots[1];
+
     CHECK(plain.shooterId == 77);
     CHECK(plain.state == DropBody::kFalling);
     CHECK(parachute.state == DropBody::kParachute);
@@ -335,26 +373,35 @@ TEST_CASE("weapons: a falling body slows level, falls no faster than its kind an
     CHECK(parachute.levelSteps == (400 << 14) / 0x139E8);
     plain.collision.flags = 0; // no map here
     parachute.collision.flags = 0;
+
     const auto fly = [&world](DropBody& body)
     {
         int32_t steps = 0;
+
         while (body.step(world) == StepResult::Going && steps < 2000)
         {
             CHECK(body.velocity.y >= body.fastestFall - 2);
+
             for (int32_t i = 0; i < 8; ++i) // the moves of a step at 128 Hz
             {
                 body.flightModelStep(world);
             }
+
             ++steps;
         }
+
         return steps;
     };
+
     const int32_t plainSteps = fly(plain);
+
     CHECK(world.wentOff.count == 1);
     CHECK(world.wentOff.source == &plain);
     CHECK(world.wentOff.hit == nullptr);
     CHECK(plain.pose.position.y <= 0);
+
     const int32_t parachuteSteps = fly(parachute);
+
     CHECK(world.wentOff.count == 2);
     CHECK(parachuteSteps > plainSteps);
     CHECK(parachute.pose.position.x < plain.pose.position.x); // braked harder
@@ -365,8 +412,11 @@ TEST_CASE("weapons: a guided body is launched with its trail and reaches its tar
 {
     World& world = freshWorld();
     PlayerAircraft& player = world.player;
+
     player.flags |= kObjectMoving;
+
     OtherObject target;
+
     target.pose.axes = core::fixed::identityAxes();
     target.pose.position = {player.pose.position.x + 60000, player.pose.position.y + 2000,
                             player.pose.position.z + 3000};
@@ -379,8 +429,10 @@ TEST_CASE("weapons: a guided body is launched with its trail and reaches its tar
     CHECK(player.stations.station[1].weapon == -1);
     CHECK(player.stations.emptied == 2);
     CHECK(player.massFine == (20000 - 200) << 10);
+
     GuidedBody& first = weapons().guidedBodies.slots[0];
     GuidedBody& second = weapons().guidedBodies.slots[1];
+
     CHECK(first.target.get() == &target);
     CHECK(first.owner.get() == &player);
     CHECK(world.objects.first() == &trails().trails[1]);
@@ -389,47 +441,61 @@ TEST_CASE("weapons: a guided body is launched with its trail and reaches its tar
     second.collision.flags = 0;
 
     int32_t steps = 0;
+
     while ((first.state & GuidedBody::kWentOff) == 0 && steps < 390)
     {
         REQUIRE(first.step(world) == StepResult::Going);
+
         for (int32_t i = 0; i < 8; ++i)
         {
             first.flightModelStep(world);
         }
+
         ++steps;
     }
+
     const Vector3i away = core::fixed::sub(target.pose.position, first.pose.position);
+
     CHECK(core::fixed::approxLength3(away.x, away.y, away.z) < 8000);
     CHECK((first.state & GuidedBody::kWentOff) != 0);
     CHECK((first.state & GuidedBody::kLost) == 0);
     CHECK(world.wentOff.hit == &target);
+
     // Its target told once.
     int32_t launches = 0;
+
     while (!world.messages.empty())
     {
         const Message message = world.messages.take();
+
         launches += message.kind == kMessageLaunched && message.to == target.id ? 1 : 0;
     }
+
     CHECK(launches == 1);
 
     second.receive(world, {77, second.id, kMessageGuidanceLost, 0});
     CHECK(second.target.get() == nullptr);
     CHECK((second.state & GuidedBody::kLost) != 0);
     CHECK(second.age == 400 - 0x30);
+
     const uint32_t before = world.wentOff.count;
     int32_t left = 0;
+
     while ((second.state & GuidedBody::kWentOff) == 0 && left < 100)
     {
         second.step(world);
         ++left;
     }
+
     CHECK(left == 0x31);
     CHECK(world.wentOff.count == before + 1);
     left = 0;
+
     while (second.step(world) == StepResult::Going && left < 100)
     {
         ++left;
     }
+
     CHECK(left == 0x10); // its smoke
     player.fireControl.target.set(nullptr);
     first.target.set(nullptr);
@@ -442,19 +508,27 @@ TEST_CASE("weapons: a guided body before it guides: turned at once with its targ
     for (const bool corrected : {false, true})
     {
         CAPTURE(corrected);
+
         World& world = freshWorld();
+
         world.corrections = {corrected ? static_cast<uint32_t>(data::Correction::FirstTurn) : 0u};
+
         PlayerAircraft& player = world.player;
+
         player.flags |= kObjectMoving;
+
         OtherObject target;
+
         target.pose.axes = core::fixed::identityAxes();
         target.pose.position = {player.pose.position.x + 60000, player.pose.position.y, player.pose.position.z};
         world.objects.add(target);
         player.stations.station[1] = {kGuided, 1};
         player.stations.launch(world, player, 1, &target);
+
         GuidedBody& body = weapons().guidedBodies.slots[0];
         uint8_t& guideAfter = weaponsGame().weapons.types[static_cast<size_t>(kGuided)].guideAfter;
         const uint8_t kept = guideAfter;
+
         guideAfter = 100;
         body.velocity = {300, 0, 300}; // 45 degrees off its nose
         body.pose.axes = core::fixed::identityAxes();

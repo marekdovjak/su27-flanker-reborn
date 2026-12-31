@@ -41,18 +41,23 @@ std::filesystem::path gameDir()
 std::optional<std::vector<uint8_t>> readFile(const std::filesystem::path& path)
 {
     std::FILE* file = std::fopen(path.string().c_str(), "rb");
+
     if (file == nullptr)
     {
         return std::nullopt;
     }
+
     std::vector<uint8_t> bytes;
     uint8_t buffer[65536];
     size_t got = 0;
+
     while ((got = std::fread(buffer, 1, sizeof buffer, file)) > 0)
     {
         bytes.insert(bytes.end(), buffer, buffer + got);
     }
+
     std::fclose(file);
+
     return bytes;
 }
 
@@ -62,11 +67,14 @@ public:
     std::span<const uint8_t> file(std::string_view name) override
     {
         auto found = files_.find(std::string(name));
+
         if (found == files_.end())
         {
             std::optional<std::vector<uint8_t>> bytes = readFile(gameDir() / std::string(name));
+
             found = files_.emplace(std::string(name), bytes ? std::move(*bytes) : std::vector<uint8_t>()).first;
         }
+
         return found->second;
     }
 
@@ -81,11 +89,13 @@ public:
     {
         lines += std::string(line) + "\n";
     }
+
     std::span<uint8_t> memory(size_t size) override
     {
         blocks_.push_back(std::make_unique<uint8_t[]>(size));
         return {blocks_.back().get(), size};
     }
+
     std::string lines;
 
 private:
@@ -100,6 +110,7 @@ public:
         bytes_.insert(bytes_.end(), bytes.begin(), bytes.end());
         return true;
     }
+
     std::vector<uint8_t> bytes_;
 };
 
@@ -112,19 +123,24 @@ public:
     {
         const std::string key(name);
         auto kept = files_.find(key);
+
         if (kept == files_.end())
         {
             std::vector<uint8_t> bytes;
+
             if (const std::optional<data::LibraryEntry> entry = library_.find(name))
             {
                 bytes.resize(entry->size);
+
                 if (library_.read(*entry, bytes) != data::LibraryRead::Ok)
                 {
                     bytes.clear();
                 }
             }
+
             kept = files_.emplace(key, std::move(bytes)).first;
         }
+
         return kept->second;
     }
 
@@ -160,9 +176,11 @@ public:
         scene_.views.lookGround = ground_.get();
         scene_.firstPicture(world);
     }
+
     void picture(sim::World& world) override
     {
         scene::OutsideLook given;
+
         if (withLook_)
         {
             // Round and round, far below its object, nearer and farther.
@@ -171,32 +189,43 @@ public:
             given.zoom = 0.2 + static_cast<double>(pictures_ % 40) * 0.1;
             scene_.views.outsideLook = given;
         }
+
         ++pictures_;
         scene_.picture(world);
+
         const scene::FrameSnapshot& s = *snapshot_;
+
         if (!withLook_ || !s.viewDrawn || s.view != scene::ViewKind::Outside)
         {
             return;
         }
+
         ++result_.outside;
+
         const scene::OutsideLook& limited = scene_.views.outsideLook;
         const int32_t basePitch = s.camera.outside.pitch - 10 - s.camera.outside.lookPitch;
+
         if (limited.pitch > -4096.0 - basePitch + 0.5)
         {
             ++result_.raisedLook;
         }
+
         const core::fixed::Vector3i& eye = s.camera.pose.position;
         const sim::GroundHeight ground = checkGround_->height(eye.z, eye.x);
         const int32_t terrain = ground.height + scene::kLookAboveGround;
         const int32_t floor = terrain > scene::kOutsideLowest ? terrain : scene::kOutsideLowest;
+
         if (terrain > scene::kOutsideLowest)
         {
             ++result_.aboveTerrain;
         }
+
         const int32_t pitch = s.camera.outside.pitch - 10;
+
         if (eye.y < floor && pitch < scene::kOutsidePitchMost)
         {
             ++result_.belowFloor;
+
             if (result_.first.empty())
             {
                 result_.first = "picture " + std::to_string(pictures_) + ": eye " + std::to_string(eye.y) + " floor " +
@@ -204,6 +233,7 @@ public:
             }
         }
     }
+
     void pictureEnd(sim::World& world, bool coloursChanged) override
     {
         scene_.pictureEnd(world, coloursChanged);
@@ -225,20 +255,24 @@ bool fly(const std::string& mission, const std::string& keys, bool withLook, Loo
          std::vector<uint8_t>& trace, std::string& log)
 {
     std::optional<std::vector<uint8_t>> file = readFile(gameDir() / "MISSION" / mission);
+
     if (!file)
     {
         file = readFile(gameDir() / mission);
     }
+
     if (!file)
     {
         log = "no " + mission;
         return false;
     }
+
     Folder files;
     Host host;
     MemorySink sink;
     LookedPictures pictures(withLook, result);
     sim::FlightSetup setup;
+
     setup.path = mission;
     setup.file = *file;
     setup.keys = keys;
@@ -247,9 +281,12 @@ bool fly(const std::string& mission, const std::string& keys, bool withLook, Loo
     setup.writer = "reborn-tests 1";
     setup.trace = &sink;
     setup.pictures = &pictures;
+
     const sim::FlightOutcome outcome = sim::runFlight(files, setup, host);
+
     log = host.lines;
     trace = std::move(sink.bytes_);
+
     return outcome.exitCode == 0;
 }
 } // namespace
@@ -261,6 +298,7 @@ TEST_CASE("outside look: the game's flights turned and zoomed, the eye above the
         MESSAGE("skipped: no game folder (REBORN_GAME_DIR)");
         return;
     }
+
     struct Flight
     {
         const char* mission;
@@ -268,9 +306,11 @@ TEST_CASE("outside look: the game's flights turned and zoomed, the eye above the
         uint32_t outside; // at least so many pictures outside, so many with the look raised
         uint32_t raised;
     };
+
     // On the runway (a ground unit: its least distance and its camera's shift; the look raised at every picture), and
     // in the air without a pilot down to the ground (its last pictures raised).
     const Flight flights[] = {{"T_FTOFF.MIS", "F2@0", 500, 500}, {"T_FREEF.MIS", "F2@0", 300, 10}};
+
     for (const Flight& flight : flights)
     {
         LookResult looked;
@@ -278,6 +318,7 @@ TEST_CASE("outside look: the game's flights turned and zoomed, the eye above the
         std::vector<uint8_t> lookedTrace;
         std::vector<uint8_t> plainTrace;
         std::string log;
+
         REQUIRE_MESSAGE(fly(flight.mission, flight.keys, true, looked, lookedTrace, log), log);
         REQUIRE_MESSAGE(fly(flight.mission, flight.keys, false, plain, plainTrace, log), log);
         MESSAGE(std::string(flight.mission), ": ", looked.outside, " outside pictures, ", looked.raisedLook,

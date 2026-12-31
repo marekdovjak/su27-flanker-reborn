@@ -40,14 +40,17 @@ struct Fixture
     {
         pad.connected = true;
     }
+
     void refresh(int32_t times = 1)
     {
         for (int32_t i = 0; i < times; ++i)
         {
             controls.refresh(pad, flight, kRefresh, stick);
         }
+
         count = controls.take(actions);
     }
+
     // A button pressed and let go: what it gave, both times.
     void push(GamepadButton button)
     {
@@ -57,11 +60,13 @@ struct Fixture
         controls.refresh(pad, flight, kRefresh, stick);
         count = controls.take(actions);
     }
+
     bool taps(GamepadButton button, uint16_t place)
     {
         push(button);
         return count == 1 && actions[0] == TouchAction{Kind::Tap, place};
     }
+
     bool holds(GamepadButton button, uint16_t place)
     {
         push(button);
@@ -74,6 +79,7 @@ struct Fixture
 int32_t deflection(int16_t reading)
 {
     const data::JoystickCalibration calibration = data::defaultJoystickCalibration();
+
     return sim::joystickDeflection(sim::joystickAxis(calibration.x), reading);
 }
 
@@ -82,6 +88,7 @@ int32_t deflection(int16_t reading)
 TEST_CASE("gamepad stick: a quiet middle, a gentle curve, the whole at the end and in the corners")
 {
     Fixture f;
+
     f.refresh();
     CHECK(f.stick.reading().x == 8192);
     CHECK(f.stick.reading().y == 8192);
@@ -90,6 +97,7 @@ TEST_CASE("gamepad stick: a quiet middle, a gentle curve, the whole at the end a
     f.refresh();
     CHECK(f.stick.reading().x == 8192);
     CHECK(f.stick.reading().y == 8192);
+
     // A little, the half, the whole: 0, about a fifth, all of it.
     f.pad.leftY = 0.0;
     f.pad.leftX = 0.2;
@@ -104,6 +112,7 @@ TEST_CASE("gamepad stick: a quiet middle, a gentle curve, the whole at the end a
     f.refresh();
     CHECK(f.stick.x() == 1.0);
     CHECK(f.stick.y() == 0.0);
+
     // Down is the stick pulled: the reading high, the nose up.
     f.pad.leftX = -0.7072;
     f.pad.leftY = 0.7072;
@@ -111,6 +120,7 @@ TEST_CASE("gamepad stick: a quiet middle, a gentle curve, the whole at the end a
     CHECK(f.stick.reading().x == 0);
     CHECK(f.stick.reading().y == 16383);
     CHECK(f.count == 0);
+
     // Taken away: the middle.
     f.pad.connected = false;
     f.refresh();
@@ -121,12 +131,15 @@ TEST_CASE("gamepad stick: a quiet middle, a gentle curve, the whole at the end a
 TEST_CASE("gamepad throttle: by how deep, where it is left, the stop held through")
 {
     Fixture f;
+
     f.pad.rightTrigger = 0.05;
     f.refresh(60);
     CHECK(f.stick.throttle() == 0);
     f.pad.rightTrigger = 1.0;
     f.refresh(30);
+
     const int32_t whole = f.stick.throttle();
+
     CHECK(whole > 0x350);
     CHECK(whole < 0x480);
     f.pad.rightTrigger = 0.0;
@@ -137,6 +150,7 @@ TEST_CASE("gamepad throttle: by how deep, where it is left, the stop held throug
     CHECK(f.stick.throttle() > whole / 3);
     CHECK(f.stick.throttle() < whole * 2 / 3);
     f.pad.leftTrigger = 0.0;
+
     // Not deep: the stop holds for good. Deep: it gives way after a while.
     f.pad.rightTrigger = 0.45;
     f.refresh(600);
@@ -144,6 +158,7 @@ TEST_CASE("gamepad throttle: by how deep, where it is left, the stop held throug
     f.pad.rightTrigger = 1.0;
     f.refresh(20);
     CHECK(f.stick.throttle() == VirtualStick::kThrottleMilitary);
+
     // Let go before: anew.
     f.pad.rightTrigger = 0.0;
     f.refresh();
@@ -154,6 +169,7 @@ TEST_CASE("gamepad throttle: by how deep, where it is left, the stop held throug
     CHECK(f.stick.throttle() >= VirtualStick::kThrottleAfterburner);
     f.refresh(60);
     CHECK(f.stick.throttle() == VirtualStick::kThrottleFull);
+
     // Taken away it stays; back down nothing stops it.
     f.pad.connected = false;
     f.refresh(10);
@@ -168,6 +184,7 @@ TEST_CASE("gamepad throttle: by how deep, where it is left, the stop held throug
 TEST_CASE("gamepad shoulders: the rudder to a side and back")
 {
     Fixture f;
+
     f.pad.buttons = scene::gamepadBit(GamepadButton::RightShoulder);
     f.refresh(6);
     CHECK(f.stick.rudder() > 0.1);
@@ -185,6 +202,7 @@ TEST_CASE("gamepad shoulders: the rudder to a side and back")
 TEST_CASE("gamepad buttons: the game's keys")
 {
     Fixture f;
+
     CHECK(f.holds(GamepadButton::A, sim::kKeySpace));
     CHECK(f.taps(GamepadButton::B, sim::kKeyQ));
     CHECK(f.holds(GamepadButton::X, sim::kKeyTab));
@@ -193,9 +211,11 @@ TEST_CASE("gamepad buttons: the game's keys")
     CHECK(f.taps(GamepadButton::RightStick, sim::kKeyNum5));
     CHECK(f.holds(GamepadButton::Left, sim::kKeyGrave));
     CHECK(f.taps(GamepadButton::Down, sim::kKey1));
+
     // Up: the fighting modes round; Right: the sensor of the mode.
     constexpr std::array<uint16_t, 6> kNext{sim::kKey1 + 1, sim::kKey1 + 2, sim::kKey1 + 3,
                                             sim::kKey1 + 4, sim::kKey6,     sim::kKey1 + 1};
+
     for (int32_t mode = 0; mode < 6; ++mode)
     {
         CAPTURE(mode);
@@ -203,10 +223,12 @@ TEST_CASE("gamepad buttons: the game's keys")
         CHECK(f.taps(GamepadButton::Up, kNext[static_cast<size_t>(mode)]));
         CHECK(f.taps(GamepadButton::Right, mode == 2 || mode == 5 ? sim::kKeyO : sim::kKeyI));
     }
+
     // The views, the pause.
     CHECK(f.taps(GamepadButton::Back, sim::kKeyF2));
     f.flight.view = scene::ViewKind::Outside;
     CHECK(f.taps(GamepadButton::Back, sim::kKeyF1));
+
     // The pause's menu is the window's: no key of the game, once a press.
     f.pad.buttons = scene::gamepadBit(GamepadButton::Start);
     f.refresh();
@@ -214,6 +236,7 @@ TEST_CASE("gamepad buttons: the game's keys")
     CHECK(f.controls.pauseAsked());
     f.refresh();
     CHECK_FALSE(f.controls.pauseAsked());
+
     // Held when the pad is taken away: let go.
     f.pad.buttons = scene::gamepadBit(GamepadButton::A);
     f.refresh();
@@ -222,6 +245,7 @@ TEST_CASE("gamepad buttons: the game's keys")
     f.refresh();
     REQUIRE(f.count == 1);
     CHECK(f.actions[0] == TouchAction{Kind::Release, sim::kKeySpace});
+
     // A track played: only its picture.
     f.pad.connected = true;
     f.flight.flies = false;
@@ -240,9 +264,11 @@ TEST_CASE("gamepad buttons: the game's keys")
 TEST_CASE("gamepad look: the head by steps, the outside camera turned")
 {
     Fixture f;
+
     f.pad.rightX = 0.3;
     f.refresh(60);
     CHECK(f.count == 0);
+
     // A step at once, the next ones by how far the stick is.
     f.pad.rightX = 1.0;
     f.refresh();
@@ -260,6 +286,7 @@ TEST_CASE("gamepad look: the head by steps, the outside camera turned")
     f.refresh();
     REQUIRE(f.count == 1);
     CHECK(f.actions[0] == TouchAction{Kind::Tap, sim::kKeyNum8});
+
     // Round an object the view turns the same way: the camera the other.
     f.flight.view = scene::ViewKind::Chase;
     f.pad.rightY = 0.0;
@@ -268,16 +295,20 @@ TEST_CASE("gamepad look: the head by steps, the outside camera turned")
     f.refresh();
     REQUIRE(f.count == 1);
     CHECK(f.actions[0] == TouchAction{Kind::Tap, sim::kKeyNum4});
+
     // By the look: no key, a drag in the window's heights.
     f.flight.view = scene::ViewKind::Outside;
     f.flight.turnsLook = true;
+
     double turned = 0.0;
+
     for (int32_t i = 0; i < 60; ++i)
     {
         f.refresh();
         turned += f.controls.turnX();
         CHECK(f.count == 0);
     }
+
     CHECK(turned > GamepadControls::kLookPace * 0.99);
     CHECK(turned < GamepadControls::kLookPace * 1.01);
     CHECK(f.controls.turnY() == 0.0);
@@ -295,6 +326,7 @@ TEST_CASE("gamepad look: the head by steps, the outside camera turned")
 TEST_CASE("gamepad moved: by a hand, not by a stick's tremble or by letting go")
 {
     Fixture f;
+
     f.refresh();
     CHECK_FALSE(f.controls.moved());
     f.pad.leftX = 0.1;
@@ -324,18 +356,24 @@ TEST_CASE("gamepad by keys: the pitch and the throttle follow, the sides are hel
     Fixture f;
     scene::GamepadByKeys byKeys;
     sim::PlayerInput input;
+
     input.clear();
     input.throttle = 0x600;
+
     std::array<TouchAction, static_cast<size_t>(scene::TouchKey::Count)> keys{};
     size_t given = 0;
+
     // A frame: the keys, then two steps of the simulation's own keyboard.
     const auto frame = [&](int32_t times)
     {
         for (int32_t i = 0; i < times; ++i)
         {
             f.refresh(4);
+
             const size_t count = byKeys.frame(input, f.controls.throttleBy(), f.stick, keys);
+
             given += count;
+
             for (size_t k = 0; k < count; ++k)
             {
                 const uint8_t held = keys[k].place == 0x148              ? sim::kHeldUp
@@ -346,13 +384,16 @@ TEST_CASE("gamepad by keys: the pitch and the throttle follow, the sides are hel
                                      : keys[k].place == sim::kKeyX       ? sim::kHeldRudderRight
                                      : keys[k].place == sim::kKeyNumPlus ? sim::kHeldThrottleUp
                                                                          : sim::kHeldThrottleDown;
+
                 input.heldControls = static_cast<uint8_t>(keys[k].kind == Kind::Press ? input.heldControls | held
                                                                                       : input.heldControls & ~held);
             }
+
             input.updateTrims();
             input.updateTrims();
         }
     };
+
     // The keyboard's own pitch is left alone.
     input.pitch = -700;
     frame(10);
@@ -362,8 +403,10 @@ TEST_CASE("gamepad by keys: the pitch and the throttle follow, the sides are hel
 
     f.pad.leftY = 0.7;
     frame(30);
+
     const double y = f.stick.y();
     const int32_t target = static_cast<int32_t>(-y * y * 0x1000);
+
     CHECK(input.pitch > target - 60);
     CHECK(input.pitch < target + 60);
     f.pad.leftY = 0.0;

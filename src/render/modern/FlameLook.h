@@ -52,6 +52,7 @@ struct FlamePlace
     float moment = 0.0f;
     uint32_t seed = 0;
 };
+
 void addFlame(SoftSmoke& smoke, const ModernCamera& camera, const FlameShape& flame, const FlamePlace& place,
               Smoke look);
 

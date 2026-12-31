@@ -49,10 +49,12 @@ public:
     void released() override;
     // The 1/16 s step of a unit (a plain ground object takes none): sim.md "Ground objects and units".
     StepResult step(World& world) override;
+
     GroundObject* groundObject() override
     {
         return this;
     }
+
     const GroundObject* groundObject() const override
     {
         return this;
@@ -62,15 +64,19 @@ public:
     {
         return unitClass != GroundClass::Object;
     }
+
     // The class has a sensor, fire channels, weapon mounts, a launch delay (what the trace's unit fields hold).
     bool hasSensor() const;
+
     // A unit with a fire channel guides by itself: it answers with itself.
     SimObject* radarTarget(World&) override
     {
         const bool guides = unitClass == GroundClass::Combat || unitClass == GroundClass::LauncherRadar ||
                             unitClass == GroundClass::TrackRadar || unitClass == GroundClass::SearchTrackRadar;
+
         return guides ? this : nullptr;
     }
+
     bool hasLaunchDelay() const
     {
         return unitClass == GroundClass::Combat || unitClass == GroundClass::SamSite;
@@ -149,6 +155,7 @@ public:
     static constexpr uint32_t kPeriod = 0x40;
 
     uint32_t run(World& world) override;
+
     EventType type() const override
     {
         return EventType::TargetClaim;
@@ -255,6 +262,7 @@ public:
     static constexpr int32_t kRadius = 96000;
 
     uint32_t run(World& world) override;
+
     EventType type() const override
     {
         return EventType::TargetMark;

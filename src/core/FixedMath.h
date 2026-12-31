@@ -46,6 +46,7 @@ struct Quotient
 constexpr int32_t sine(const TrigTables& tables, int32_t angle)
 {
     const int32_t a = static_cast<int16_t>(angle); // the original takes the angle's low 16 bits, sign-extended
+
     // The second and fourth quarters mirror the first: 0x2000 - a.
     const int32_t inQuarter = (a & kQuarterTurn) != 0 ? x86::sub(int32_t{kHalfTurn}, a) : a;
     const int32_t index = (inQuarter & 0x1FF0) >> 4;
@@ -53,6 +54,7 @@ constexpr int32_t sine(const TrigTables& tables, int32_t angle)
     const uint32_t next = tables.sine[static_cast<size_t>(index) + 1];
     const uint32_t step = x86::shr(x86::mul(x86::sub(next, first), static_cast<uint32_t>(inQuarter & 0xF)), 4);
     const int32_t value = static_cast<int32_t>(x86::add(first, step));
+
     // The second half of the turn: the value negated.
     return (angle & kHalfTurn) != 0 ? x86::neg(value) : value;
 }
@@ -61,6 +63,7 @@ constexpr int32_t sine(const TrigTables& tables, int32_t angle)
 constexpr int32_t cosine(const TrigTables& tables, int32_t angle)
 {
     const uint32_t low = x86::add(static_cast<uint16_t>(angle), uint16_t{kQuarterTurn});
+
     return sine(tables, static_cast<int32_t>((static_cast<uint32_t>(angle) & 0xFFFF0000u) | low));
 }
 
@@ -71,23 +74,28 @@ constexpr int32_t arctangent(const TrigTables& tables, int32_t y, int32_t x)
     int16_t along = static_cast<int16_t>(y);
     int16_t across = static_cast<int16_t>(x);
     uint32_t octant = 0;
+
     if (along < 0)
     {
         along = static_cast<int16_t>(-(along == -32768 ? -32767 : along));
         octant |= 0x10;
     }
+
     if (across < 0)
     {
         across = static_cast<int16_t>(-(across == -32768 ? -32767 : across));
         octant |= 0x08;
     }
+
     int16_t angle = 0;
+
     if (along == across)
     {
         if (along == 0)
         {
             return 0;
         }
+
         angle = 0x800; // 45 degrees, no table
     }
     else
@@ -95,10 +103,12 @@ constexpr int32_t arctangent(const TrigTables& tables, int32_t y, int32_t x)
         if (along > across)
         {
             const int16_t smaller = across;
+
             across = along;
             along = smaller;
             octant |= 0x04;
         }
+
         // The ratio as a 16-bit fraction (never 1: along < across); its high byte picks the entry, its low byte
         // interpolates with only the low byte of the entries' difference.
         const x86::Division<uint16_t> ratio =
@@ -108,8 +118,10 @@ constexpr int32_t arctangent(const TrigTables& tables, int32_t y, int32_t x)
         const uint16_t first = tables.arctangent[entry];
         const uint16_t next = tables.arctangent[entry + 1];
         const uint32_t difference = x86::sub(next, first) & 0xFFu;
+
         angle = static_cast<int16_t>(x86::add(static_cast<uint16_t>((difference * fraction) >> 8), first));
     }
+
     switch (octant)
     {
     case 0x04:
@@ -136,6 +148,7 @@ constexpr int32_t arctangent(const TrigTables& tables, int32_t y, int32_t x)
     default:
         break;
     }
+
     return angle;
 }
 
@@ -154,6 +167,7 @@ constexpr int32_t mulShift12(int32_t a, int32_t b)
 constexpr int32_t mulShift14Wide(int32_t a, int32_t b)
 {
     const int64_t product = x86::mulWide(a, b);
+
     return static_cast<int32_t>(x86::shrd(x86::low32(product), x86::high32(product), 14));
 }
 
@@ -162,12 +176,14 @@ constexpr int32_t mulShift14Wide(int32_t a, int32_t b)
 constexpr Quotient divShift14Short(int32_t a, int32_t b)
 {
     const x86::Division<int16_t> q = x86::idiv(x86::shl(a, 14), static_cast<int16_t>(b));
+
     return {q.quotient, q.fault};
 }
 
 constexpr Quotient divShift12Short(int32_t a, int32_t b)
 {
     const x86::Division<int16_t> q = x86::idiv(x86::shl(a, 12), static_cast<int16_t>(b));
+
     return {q.quotient, q.fault};
 }
 
@@ -175,6 +191,7 @@ constexpr Quotient divShift12Short(int32_t a, int32_t b)
 constexpr Quotient divShift14Wide(int32_t a, int32_t b)
 {
     const x86::Division<int32_t> q = x86::idiv(static_cast<int64_t>(a) * kOne14, b);
+
     return {q.quotient, q.fault};
 }
 
@@ -188,6 +205,7 @@ constexpr Quotient mulDivShort(int32_t a, int32_t b, int32_t c)
 {
     const int32_t product = static_cast<int32_t>(static_cast<int16_t>(a)) * static_cast<int16_t>(b);
     const x86::Division<int16_t> q = x86::idiv(product, static_cast<int16_t>(c));
+
     return {q.quotient, q.fault};
 }
 
@@ -195,6 +213,7 @@ constexpr Quotient mulDivShort(int32_t a, int32_t b, int32_t c)
 constexpr Quotient mulDiv(int32_t a, int32_t b, int32_t c)
 {
     const x86::Division<int32_t> q = x86::idiv(x86::mulWide(a, b), c);
+
     return {q.quotient, q.fault};
 }
 
@@ -218,12 +237,15 @@ constexpr int32_t approxLength2(int32_t a, int32_t b)
 {
     int32_t shorter = detail::magnitude(a);
     int32_t longer = detail::magnitude(b);
+
     if (longer < shorter)
     {
         const int32_t t = longer;
+
         longer = shorter;
         shorter = t;
     }
+
     return x86::add(detail::third(shorter), longer);
 }
 
@@ -233,25 +255,33 @@ constexpr int32_t approxLength3(int32_t a, int32_t b, int32_t c)
     int32_t middle = detail::magnitude(a);
     int32_t longest = detail::magnitude(b);
     int32_t shortest = detail::magnitude(c);
+
     if (longest < middle)
     {
         const int32_t t = longest;
+
         longest = middle;
         middle = t;
     }
+
     if (middle < shortest)
     {
         const int32_t t = shortest;
+
         shortest = middle;
         middle = t;
+
         if (longest < middle)
         {
             const int32_t u = longest;
+
             longest = middle;
             middle = u;
         }
     }
+
     const int32_t rest = x86::add(static_cast<int32_t>(x86::shr(shortest, 2)), longest);
+
     return x86::add(detail::third(middle), rest);
 }
 
@@ -263,22 +293,30 @@ constexpr uint32_t squareRoot(uint32_t value)
     {
         return 0;
     }
+
     int32_t top = 31;
+
     while ((value >> top) == 0)
     {
         --top;
     }
+
     uint32_t guess = 1u << (top >> 1);
+
     for (;;)
     {
         const uint32_t quotient = value / guess;
+
         guess = x86::add(guess, quotient) >> 1;
+
         const uint32_t change = x86::sub(quotient, guess);
+
         if (change == 0 || (change & 0xFFFFu) == 1)
         {
             break;
         }
     }
+
     return guess & 0xFFFFu;
 }
 
@@ -301,6 +339,7 @@ constexpr uint32_t length(const Vector3s& v)
 {
     const int32_t sum = x86::add(x86::add(x86::mul(int32_t{v.x}, int32_t{v.x}), x86::mul(int32_t{v.y}, int32_t{v.y})),
                                  x86::mul(int32_t{v.z}, int32_t{v.z}));
+
     return squareRoot(static_cast<uint32_t>(sum));
 }
 
@@ -309,6 +348,7 @@ constexpr int32_t dot14(const Vector3s& a, const Vector3s& b)
 {
     const int32_t sum = x86::add(x86::add(x86::mul(int32_t{a.x}, int32_t{b.x}), x86::mul(int32_t{a.y}, int32_t{b.y})),
                                  x86::mul(int32_t{a.z}, int32_t{b.z}));
+
     return x86::sar(sum, 14);
 }
 
@@ -321,21 +361,27 @@ constexpr uint32_t normalize(Vector3s& v)
 {
     int16_t largest = v.x < 0 ? x86::neg(v.x) : v.x;
     const int16_t my = v.y < 0 ? x86::neg(v.y) : v.y;
+
     if (largest < my)
     {
         largest = my;
     }
+
     const int16_t mz = v.z < 0 ? x86::neg(v.z) : v.z;
+
     if (largest < mz)
     {
         largest = mz;
     }
+
     if (largest <= 0)
     {
         v.x = static_cast<int16_t>(kOne14);
         return static_cast<uint16_t>(largest);
     }
+
     int32_t shift = 0;
+
     if (largest >= 0x4000)
     {
         v.x = x86::sar(v.x, 1);
@@ -350,19 +396,24 @@ constexpr uint32_t normalize(Vector3s& v)
             ++shift;
             largest = x86::shl(largest, 1);
         } while (largest < 0x2000);
+
         v.x = x86::shl(v.x, shift);
         v.y = x86::shl(v.y, shift);
         v.z = x86::shl(v.z, shift);
     }
+
     const uint32_t scaled = length(v);
     const int16_t divisor = static_cast<int16_t>(scaled);
+
     v.x = x86::idiv(x86::mul(int32_t{v.x}, int32_t{kOne14}), divisor).quotient;
     v.y = x86::idiv(x86::mul(int32_t{v.y}, int32_t{kOne14}), divisor).quotient;
     v.z = x86::idiv(x86::mul(int32_t{v.z}, int32_t{kOne14}), divisor).quotient;
+
     if (shift < 0)
     {
         return scaled << 1;
     }
+
     return scaled >> shift;
 }
 
@@ -373,12 +424,15 @@ constexpr int32_t lowestSetBit(uint32_t value)
     {
         return -1;
     }
+
     int32_t index = 0;
+
     while ((value & 1u) == 0)
     {
         value >>= 1;
         ++index;
     }
+
     return index;
 }
 
@@ -388,11 +442,14 @@ constexpr int32_t highestSetBit(uint32_t value)
     {
         return -1;
     }
+
     int32_t index = 31;
+
     while ((value >> index) == 0)
     {
         --index;
     }
+
     return index;
 }
 
@@ -406,18 +463,23 @@ constexpr int16_t tableValue(const int16_t* pairs, int32_t count, int16_t x)
     {
         return pairs[1];
     }
+
     if (pairs[2 * count - 2] <= x)
     {
         return pairs[2 * count - 1];
     }
+
     int32_t below = 0;
+
     if (count > 2)
     {
         int32_t low = 0;
         int32_t high = count - 1;
+
         while (low < high)
         {
             const int32_t middle = (low + high) >> 1;
+
             if (pairs[2 * middle] < x)
             {
                 low = middle + 1;
@@ -427,15 +489,19 @@ constexpr int16_t tableValue(const int16_t* pairs, int32_t count, int16_t x)
                 high = middle;
             }
         }
+
         below = low - 1;
     }
+
     const int16_t* pair = pairs + 2 * below;
     const int32_t rise = x86::mul(int32_t{pair[3]} - pair[1], int32_t{static_cast<int16_t>(x - pair[0])});
     const x86::Division<int32_t> step = x86::idiv<int32_t>(rise, int32_t{pair[2]} - pair[0]);
+
     if (step.faulted())
     {
         return pair[1];
     }
+
     return static_cast<int16_t>(step.quotient + pair[1]);
 }
 

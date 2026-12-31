@@ -62,8 +62,10 @@ const char kPage[] = "precision highp float;\n"
 GLuint Shader(GLenum kind, const char* text)
 {
     const GLuint shader = glCreateShader(kind);
+
     glShaderSource(shader, 1, &text, nullptr);
     glCompileShader(shader);
+
     return shader;
 }
 
@@ -73,13 +75,17 @@ unsigned long long Microseconds()
     static TInt perSecond = 0;
     static TUint32 last = 0;
     static TUint64 wraps = 0;
+
     if (perSecond == 0 && (HAL::Get(HAL::EFastCounterFrequency, perSecond) != KErrNone || perSecond <= 0))
     {
         perSecond = 1000000;
     }
+
     const TUint32 now = User::FastCounter();
+
     wraps += now < last ? 1 : 0;
     last = now;
+
     return ((wraps << 32) + now) * 1000000u / static_cast<TUint32>(perSecond);
 }
 
@@ -92,21 +98,25 @@ void Texture(GLuint name, GLenum unit)
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 }
+
 // The texture bound as what the framebuffer bound draws into, as large as a page.
 TBool MakeTarget(GLuint texture)
 {
     // Eight bits a colour, else (OpenGL ES 2.0 promises only this) five and six.
     const GLenum formats[2][2] = {{GL_RGBA, GL_UNSIGNED_BYTE}, {GL_RGB, GL_UNSIGNED_SHORT_5_6_5}};
+
     for (TInt i = 0; i < 2; ++i)
     {
         glTexImage2D(GL_TEXTURE_2D, 0, formats[i][0], kScreenWidth, screenHeight(), 0, formats[i][0], formats[i][1],
                      nullptr);
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+
         if (glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE)
         {
             return ETrue;
         }
     }
+
     return EFalse;
 }
 
@@ -117,6 +127,7 @@ GLuint ScreenGl::Program(const char* fragment)
     const GLuint vertexShader = Shader(GL_VERTEX_SHADER, kVertex);
     const GLuint fragmentShader = Shader(GL_FRAGMENT_SHADER, fragment);
     GLuint program = glCreateProgram();
+
     glAttachShader(program, vertexShader);
     glAttachShader(program, fragmentShader);
     glBindAttribLocation(program, 0, "a_position");
@@ -124,13 +135,17 @@ GLuint ScreenGl::Program(const char* fragment)
     glLinkProgram(program);
     glDeleteShader(vertexShader);
     glDeleteShader(fragmentShader);
+
     GLint linked = 0;
+
     glGetProgramiv(program, GL_LINK_STATUS, &linked);
+
     if (!linked)
     {
         glDeleteProgram(program);
         program = 0;
     }
+
     return program;
 }
 
@@ -147,11 +162,13 @@ TBool ScreenGl::Open(RWindow& window, const char*& failed)
     Close();
     failed = "no EGL";
     display_ = eglGetDisplay(EGL_DEFAULT_DISPLAY);
+
     if (display_ == EGL_NO_DISPLAY || !eglInitialize(display_, nullptr, nullptr))
     {
         display_ = EGL_NO_DISPLAY;
         return EFalse;
     }
+
     // Eight bits a colour, no smoothing of edges, preferably without alpha and with a depth of 24 bits (and a stencil),
     // so that a flight can be drawn straight into the window.
     const EGLint wanted[] = {EGL_SURFACE_TYPE,
@@ -168,8 +185,10 @@ TBool ScreenGl::Open(RWindow& window, const char*& failed)
     EGLConfig configs[16];
     EGLint count = 0;
     EGLint least = KMaxTInt;
+
     windowDepth_ = 0;
     windowStencil_ = 0;
+
     if (eglChooseConfig(display_, wanted, configs, 16, &count))
     {
         for (EGLint i = 0; i < count; ++i)
@@ -178,11 +197,14 @@ TBool ScreenGl::Open(RWindow& window, const char*& failed)
             EGLint depth = 0;
             EGLint stencil = 0;
             EGLint samples = 0;
+
             eglGetConfigAttrib(display_, configs[i], EGL_ALPHA_SIZE, &alpha);
             eglGetConfigAttrib(display_, configs[i], EGL_DEPTH_SIZE, &depth);
             eglGetConfigAttrib(display_, configs[i], EGL_STENCIL_SIZE, &stencil);
             eglGetConfigAttrib(display_, configs[i], EGL_SAMPLES, &samples);
+
             const EGLint cost = samples * 10000 + alpha * 100 + (depth >= 24 ? 0 : 64 - depth) + (stencil > 0 ? 0 : 1);
+
             if (cost < least)
             {
                 least = cost;
@@ -192,16 +214,21 @@ TBool ScreenGl::Open(RWindow& window, const char*& failed)
             }
         }
     }
+
     const EGLint attributes[] = {EGL_CONTEXT_CLIENT_VERSION, 2, EGL_NONE};
+
     eglBindAPI(EGL_OPENGL_ES_API);
     failed = "no EGL configuration";
+
     TBool made = least != KMaxTInt;
+
     if (made)
     {
         failed = "no OpenGL ES 2.0";
         context_ = eglCreateContext(display_, config_, EGL_NO_CONTEXT, attributes);
         made = context_ != EGL_NO_CONTEXT && MakeSurface(window);
     }
+
     if (made)
     {
         platform::BindTarget(0); // a new context's
@@ -210,6 +237,7 @@ TBool ScreenGl::Open(RWindow& window, const char*& failed)
         layerProgram_ = Program(kLayer);
         made = pictureProgram_ != 0 && layerProgram_ != 0;
     }
+
     if (made)
     {
         failed = "OpenGL ES 2.0 failed";
@@ -221,12 +249,15 @@ TBool ScreenGl::Open(RWindow& window, const char*& failed)
         OwnState();
         made = glGetError() == GL_NO_ERROR;
     }
+
     if (!made)
     {
         Close();
         return EFalse;
     }
+
     ready_ = ETrue;
+
     return ETrue;
 }
 
@@ -239,11 +270,14 @@ TBool ScreenGl::OpenPicture()
     {
         return ETrue;
     }
+
     TUint32* const tiles = static_cast<TUint32*>(User::Alloc(kLayerWide * kTile * sizeof(TUint32)));
+
     if (tiles == nullptr)
     {
         return EFalse;
     }
+
     glGenTextures(3, textures_);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     Texture(textures_[0], GL_TEXTURE0);
@@ -254,14 +288,18 @@ TBool ScreenGl::OpenPicture()
     Texture(textures_[2], GL_TEXTURE2);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, kLayerWide, kLayerHigh, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
     paletteKnown_ = EFalse;
+
     if (glGetError() != GL_NO_ERROR)
     {
         glDeleteTextures(3, textures_);
         textures_[0] = textures_[1] = textures_[2] = 0;
         User::Free(tiles);
+
         return EFalse;
     }
+
     tiles_ = tiles;
+
     return ETrue;
 }
 
@@ -288,6 +326,7 @@ void ScreenGl::OwnState()
     glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+
     // The picture, its palette, the controls: whoever drew before (the page, the live scene) had these units.
     for (TInt i = 2; i >= 0; --i)
     {
@@ -303,14 +342,18 @@ TBool ScreenGl::OpenShown(const char*& failed)
     {
         return ETrue;
     }
+
     failed = "the page's shader failed";
     pageProgram_ = Program(kPage);
+
     if (pageProgram_ == 0)
     {
         return EFalse;
     }
+
     glUseProgram(pageProgram_);
     glUniform1i(glGetUniformLocation(pageProgram_, "u_picture"), 3);
+
     return ETrue;
 }
 
@@ -321,17 +364,22 @@ TBool ScreenGl::OpenTarget(const char*& failed)
     {
         return ETrue;
     }
+
     if (!OpenShown(failed))
     {
         return EFalse;
     }
+
     failed = "no picture for the page";
     glGenTextures(1, &page_);
     glGenFramebuffers(1, &pageTarget_);
     platform::BindTarget(pageTarget_);
     Texture(page_, GL_TEXTURE3);
+
     const TBool whole = MakeTarget(page_);
+
     platform::BindTarget(0);
+
     return whole;
 }
 
@@ -352,14 +400,19 @@ TBool ScreenGl::OpenPage(TAny* memory, const char*& failed)
     {
         return EFalse;
     }
+
     const TBool made = memory != nullptr && makePagePainter(memory, pageFailed_, sizeof(pageFailed_));
+
     OwnState();
+
     if (!made)
     {
         failed = memory == nullptr ? "no memory for the page's painter" : pageFailed_;
         return EFalse;
     }
+
     painter_ = memory;
+
     return ETrue;
 }
 
@@ -374,32 +427,39 @@ void ScreenGl::MakeDepth()
         TUint depth;
         TUint stencil;
     };
+
     _LIT8(KPacked, "GL_OES_packed_depth_stencil");
     _LIT8(KDepth24, "GL_OES_depth24");
+
     const Kind kinds[] = {{KPacked, 0x88F0, 24, 8},  // GL_DEPTH24_STENCIL8_OES
                           {KDepth24, 0x81A6, 24, 0}, // GL_DEPTH_COMPONENT24_OES
                           {KNullDesC8, GL_DEPTH_COMPONENT16, 16, 0}};
     const char* const text = reinterpret_cast<const char*>(glGetString(GL_EXTENSIONS));
     const TPtrC8 extensions(reinterpret_cast<const TUint8*>(text != nullptr ? text : ""));
+
     glGenRenderbuffers(1, &depth_);
     glBindRenderbuffer(GL_RENDERBUFFER, depth_);
+
     for (const Kind& kind : kinds)
     {
         if (kind.extension.Length() > 0 && extensions.Find(kind.extension) == KErrNotFound)
         {
             continue;
         }
+
         glRenderbufferStorage(GL_RENDERBUFFER, kind.format, kScreenWidth, screenHeight());
         glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depth_);
         glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER,
                                   kind.stencil > 0 ? depth_ : 0);
         depthBits_ = kind.depth;
         stencilBits_ = kind.stencil;
+
         if (glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE)
         {
             break;
         }
     }
+
     while (glGetError() != GL_NO_ERROR)
     {
     }
@@ -409,29 +469,37 @@ void ScreenGl::MakeDepth()
 void ScreenGl::Between(const PagePicture& picture)
 {
     OwnState();
+
     const TBool first = between_ == 0;
+
     if (first)
     {
         glGenTextures(1, &between_);
         Texture(between_, GL_TEXTURE4);
     }
+
     glActiveTexture(GL_TEXTURE4);
     glBindTexture(GL_TEXTURE_2D, between_);
+
     if (picture.fresh || first)
     {
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, picture.width, picture.height, 0, GL_RGBA, GL_UNSIGNED_BYTE,
                      picture.pixels);
     }
+
     GLfloat corners[4][4];
+
     for (TInt i = 0; i < 4; ++i)
     {
         const TInt across = i & 1;
         const TInt down = i >> 1;
+
         corners[i][0] = static_cast<GLfloat>(picture.x + across * picture.width) * 2.0f / kScreenWidth - 1.0f;
         corners[i][1] = 1.0f - static_cast<GLfloat>(picture.y + down * picture.height) * 2.0f / screenHeight();
         corners[i][2] = static_cast<GLfloat>(across);
         corners[i][3] = static_cast<GLfloat>(down);
     }
+
     glViewport(0, 0, kScreenWidth, screenHeight());
     glUseProgram(layerProgram_); // whose pixels are the same words
     glUniform1i(glGetUniformLocation(layerProgram_, "u_picture"), 4);
@@ -448,10 +516,13 @@ TBool ScreenGl::MakeScene()
     glGenFramebuffers(1, &sceneTarget_);
     platform::BindTarget(sceneTarget_);
     Texture(scene_, GL_TEXTURE3);
+
     const TBool made = MakeTarget(scene_);
+
     MakeDepth();
     glBindTexture(GL_TEXTURE_2D, page_);
     glActiveTexture(GL_TEXTURE0);
+
     return made;
 }
 
@@ -462,17 +533,23 @@ TBool ScreenGl::DrawScene(TAny* scene)
     {
         return ETrue;
     }
+
     sceneDrawn_ = nullptr;
+
     if (sceneTarget_ == 0 && !MakeScene())
     {
         return EFalse;
     }
+
     platform::BindTarget(sceneTarget_);
+
     if (!drawScene(painter_, scene, &Microseconds, depthBits_, stencilBits_))
     {
         return EFalse;
     }
+
     sceneDrawn_ = scene;
+
     return ETrue;
 }
 
@@ -483,10 +560,13 @@ TBool ScreenGl::DrawPage(TAny* memory, const void* shapes, unsigned count, const
     {
         return EFalse;
     }
+
     // A scene that cannot be drawn says so itself; the page is drawn all the same.
     const TBool sceneUnder = scene != nullptr && DrawScene(scene);
+
     platform::BindTarget(pageTarget_);
     onScreen_ = page_;
+
     if (sceneUnder)
     {
         OwnState();
@@ -502,22 +582,29 @@ TBool ScreenGl::DrawPage(TAny* memory, const void* shapes, unsigned count, const
     {
         glClear(GL_COLOR_BUFFER_BIT);
     }
+
     const unsigned under = picture != nullptr && picture->under < count ? picture->under : count;
+
     drawPage(painter_, shapes, 0, under);
+
     if (picture != nullptr)
     {
         Between(*picture);
         drawPage(painter_, shapes, under, count - under);
     }
+
     platform::BindTarget(0);
     OwnState();
+
     const GLenum error = glGetError();
+
     failed = error == GL_OUT_OF_MEMORY                   ? "OpenGL ES 2.0 has no memory"
              : error == GL_INVALID_ENUM                  ? "OpenGL ES 2.0 failed: an invalid enum"
              : error == GL_INVALID_VALUE                 ? "OpenGL ES 2.0 failed: an invalid value"
              : error == GL_INVALID_OPERATION             ? "OpenGL ES 2.0 failed: an invalid operation"
              : error == GL_INVALID_FRAMEBUFFER_OPERATION ? "OpenGL ES 2.0 failed: the page's texture"
                                                          : "OpenGL ES 2.0 failed";
+
     return error == GL_NO_ERROR;
 }
 
@@ -527,46 +614,62 @@ TBool ScreenGl::DrawFlight(TAny* flight, Turn turn, const char*& failed)
     {
         return EFalse;
     }
+
     CloseTarget(); // the menu's, made again when it comes back
     sceneDrawn_ = nullptr;
     failed = "no picture for the flight";
+
     // Straight into the window where it lies as the picture does and has a depth; else through a texture shown turned.
     straight_ = turn == Turn::None && width_ == kScreenWidth && height_ == screenHeight() && windowDepth_ >= 24;
+
     if (!straight_ && sceneTarget_ == 0 && !MakeScene())
     {
         return EFalse;
     }
+
     platform::BindTarget(straight_ ? 0 : sceneTarget_);
     failed = "";
+
     const TBool drawn = drawFlight(flight, &Microseconds, straight_ ? windowDepth_ : depthBits_,
                                    straight_ ? windowStencil_ : stencilBits_, flightShown_);
+
     onScreen_ = scene_;
     platform::BindTarget(0);
     OwnState();
+
     // Asked for at the first pictures and at those the chip is waited for at: each time is a wait of its own.
     const TBool asked = flightPictures_ < 8 || flightPictures_ % kChipEvery == kChipFirst - 1;
     const GLenum error = asked ? glGetError() : GL_NO_ERROR;
+
     if (error != GL_NO_ERROR)
     {
         failed = error == GL_OUT_OF_MEMORY ? "OpenGL ES 2.0 has no memory" : "OpenGL ES 2.0 failed";
     }
+
     return drawn && error == GL_NO_ERROR;
 }
 
 TBool ScreenGl::ShowFlight(Turn turn)
 {
     flightShown_ = FlightShown();
+
     unsigned long long from = Microseconds();
+
     if (++flightPictures_ % kChipEvery == kChipFirst)
     {
         glFinish();
+
         const unsigned long long drawn = Microseconds();
+
         flightShown_.chipUs = static_cast<unsigned>(drawn - from);
         platform::ChipMemory(display_, flightShown_.memoryUsed, flightShown_.memoryAll);
         from = drawn;
     }
+
     const TBool shown = straight_ ? Swap() : ShowPage(turn);
+
     flightShown_.shownUs = static_cast<unsigned>(Microseconds() - from);
+
     return shown;
 }
 
@@ -574,15 +677,18 @@ TBool ScreenGl::ShowPage(Turn turn)
 {
     const GLfloat wide = static_cast<GLfloat>(turn == Turn::None ? width_ : height_);
     const GLfloat high = static_cast<GLfloat>(turn == Turn::None ? height_ : width_);
+
     glViewport(0, 0, width_, height_);
     glClear(GL_COLOR_BUFFER_BIT);
     glActiveTexture(GL_TEXTURE3);
     glBindTexture(GL_TEXTURE_2D, onScreen_);
     glUseProgram(pageProgram_);
+
     // What was drawn has its first row at the top, which is the texture's last.
     Rectangle(turn, static_cast<GLfloat>(kScreenWidth) / wide, static_cast<GLfloat>(screenHeight()) / high, ETrue);
     glBindTexture(GL_TEXTURE_2D, page_);
     glActiveTexture(GL_TEXTURE0);
+
     return Swap();
 }
 
@@ -597,33 +703,41 @@ TBool ScreenGl::Follow(RWindow& window)
     {
         return EFalse;
     }
+
     eglMakeCurrent(display_, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
     eglDestroySurface(display_, surface_);
+
     if (!MakeSurface(window))
     {
         Close();
         return EFalse;
     }
+
     return ETrue;
 }
 
 void ScreenGl::Close()
 {
     ready_ = EFalse;
+
     if (display_ != EGL_NO_DISPLAY)
     {
         // The context takes its textures and shaders with it.
         eglMakeCurrent(display_, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+
         if (context_ != EGL_NO_CONTEXT)
         {
             eglDestroyContext(display_, context_);
         }
+
         if (surface_ != EGL_NO_SURFACE)
         {
             eglDestroySurface(display_, surface_);
         }
+
         eglTerminate(display_);
     }
+
     display_ = EGL_NO_DISPLAY;
     context_ = EGL_NO_CONTEXT;
     surface_ = EGL_NO_SURFACE;
@@ -650,13 +764,17 @@ void ScreenGl::Take(const unsigned char* picture, const unsigned char* palette, 
     {
         return; // Show tells
     }
+
     glActiveTexture(GL_TEXTURE0);
     glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, kPictureWidth, kPictureHeight, GL_LUMINANCE, GL_UNSIGNED_BYTE, picture);
+
     TBool same = paletteKnown_;
+
     for (TUint i = 0; i < sizeof(palette_) && same; ++i)
     {
         same = palette_[i] == palette[i];
     }
+
     if (!same)
     {
         Mem::Copy(palette_, palette, sizeof(palette_));
@@ -664,29 +782,38 @@ void ScreenGl::Take(const unsigned char* picture, const unsigned char* palette, 
         glActiveTexture(GL_TEXTURE1);
         glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 256, 1, GL_RGB, GL_UNSIGNED_BYTE, palette_);
     }
+
     glActiveTexture(GL_TEXTURE2);
+
     for (TInt row = 0; row < static_cast<TInt>(kLayerTileRows); ++row)
     {
         const TUint tiles = changed[row];
+
         changed[row] = 0;
+
         // Each run of changed tiles side by side, packed (OpenGL ES 2.0 reads no part of a wider picture).
         for (TInt from = 0; from < kAcross; ++from)
         {
             TInt to = from;
+
             while (to < kAcross && (tiles >> to & 1) != 0)
             {
                 ++to;
             }
+
             if (to == from)
             {
                 continue;
             }
+
             const TInt wide = (to - from) * kTile;
             const unsigned* line = layer + row * kTile * kLayerWide + from * kTile;
+
             for (TInt y = 0; y < kTile; ++y, line += kLayerWide)
             {
                 Mem::Copy(tiles_ + y * wide, line, wide * sizeof(TUint32));
             }
+
             glTexSubImage2D(GL_TEXTURE_2D, 0, from * kTile, row * kTile, wide, kTile, GL_RGBA, GL_UNSIGNED_BYTE,
                             tiles_);
             from = to;
@@ -700,17 +827,20 @@ void ScreenGl::Rectangle(Turn turn, GLfloat halfWide, GLfloat halfHigh, TBool up
 {
     // A corner: its place in the window, its place in the texture (side by side: EKA2L1 hangs on two arrays far apart).
     GLfloat corners[4][4];
+
     for (TInt i = 0; i < 4; ++i)
     {
         const GLfloat across = static_cast<GLfloat>(i & 1);
         const GLfloat down = static_cast<GLfloat>(i >> 1);
         const GLfloat x = (across * 2.0f - 1.0f) * halfWide;
         const GLfloat y = (1.0f - down * 2.0f) * halfHigh;
+
         corners[i][0] = turn == Turn::None ? x : turn == Turn::Clockwise ? y : -y;
         corners[i][1] = turn == Turn::None ? y : turn == Turn::Clockwise ? -x : x;
         corners[i][2] = across;
         corners[i][3] = upsideDown ? 1.0f - down : down;
     }
+
     Strip(corners);
 }
 
@@ -720,12 +850,15 @@ TBool ScreenGl::Show(Turn turn, TBool controls)
     {
         return EFalse;
     }
+
     const GLfloat wide = static_cast<GLfloat>(turn == Turn::None ? width_ : height_);
     const GLfloat high = static_cast<GLfloat>(turn == Turn::None ? height_ : width_);
+
     glViewport(0, 0, width_, height_);
     glClear(GL_COLOR_BUFFER_BIT);
     glUseProgram(pictureProgram_);
     Rectangle(turn, static_cast<GLfloat>(kPictureWidth) / wide, static_cast<GLfloat>(kPictureHeight) / high);
+
     if (controls)
     {
         glEnable(GL_BLEND);
@@ -733,6 +866,7 @@ TBool ScreenGl::Show(Turn turn, TBool controls)
         Rectangle(turn, static_cast<GLfloat>(kLayerWide) / wide, static_cast<GLfloat>(kLayerHigh) / high);
         glDisable(GL_BLEND);
     }
+
     return eglSwapBuffers(display_, surface_) == EGL_TRUE;
 }
 

@@ -58,6 +58,7 @@ struct GroundVertex
     float size = 0.0f;
     float spare = 0.0f;
 };
+
 static_assert(sizeof(GroundVertex) == 20 * sizeof(float));
 
 // The original's numbers of the ground's drawing by the altitude (render-classic.md "The tiles' tree"): the rings of
@@ -67,6 +68,7 @@ struct GroundReach
     int32_t rings = 0;
     std::array<float, data::kTileLevels> metres{};
 };
+
 GroundReach groundReach(int32_t altitude, bool mapView = false);
 
 // The drawing order of the ground's styles at sea level: the original paints them by their depth in the draw list, the
@@ -75,13 +77,16 @@ GroundReach groundReach(int32_t altitude, bool mapView = false);
 struct GroundLayers
 {
     std::array<uint8_t, data::kGroundStyles> rank{};
+
     uint8_t layer(int16_t style) const
     {
         return static_cast<uint8_t>(2 * rank[static_cast<size_t>(style)]);
     }
+
     static constexpr uint8_t kPoints = 2 * data::kGroundStyles;
     static constexpr uint8_t kCount = kPoints + 1;
 };
+
 GroundLayers groundLayers(const data::PictureTables& tables);
 
 // What a chunk's making found (counted; the tests and the log).
@@ -114,6 +119,7 @@ struct MeshShading
     int32_t highY = 0;
     int32_t colour(int32_t faceColour, int32_t y) const;
 };
+
 MeshShading meshShading(const data::TerrainMesh& mesh, const data::PictureTables& tables);
 
 // A mesh's face that lies in almost one plane with others of its sub-block over a part of it (its rivals; scene.md
@@ -131,6 +137,7 @@ struct ContestedFace
     uint32_t indexCount = 0;
     bool near = false;
 };
+
 // Two contested faces (their numbers, the lower first).
 struct FaceRivals
 {
@@ -148,6 +155,7 @@ struct GroundEye
     int32_t y = 0;
     int32_t z = 0;
 };
+
 uint32_t contestedLayers(std::span<const ContestedFace> faces, std::span<const FaceRivals> rivals, const GroundEye* eye,
                          std::span<int32_t> keys, std::span<uint8_t> layers);
 
@@ -157,11 +165,13 @@ struct OutlineCutter
 {
     // The most corners of an outline (the original's buffer).
     static constexpr size_t kMaxCorners = 0x400;
+
     struct Point
     {
         int32_t z = 0;
         int32_t x = 0;
     };
+
     std::array<Point, kMaxCorners> points{};
     std::array<uint16_t, kMaxCorners> ring{};
     std::array<std::array<uint16_t, 3>, kMaxCorners> triangles{};
@@ -193,10 +203,12 @@ public:
     // The rivals among the faces of the sub-block added last: a step of its own for who builds a little at a time (up
     // to about 1.4 ms for the largest), else done by the next one's adding or by finish. How many faces wait for it:
     void findRivals();
+
     size_t facesWaiting() const
     {
         return faceCount_;
     }
+
     // Sorts the sea level's triangles by layer (a counting sort through `scratch`, as many entries as the indices).
     void finish(std::span<uint32_t> scratch);
 
@@ -204,36 +216,44 @@ public:
     {
         return vertexCount_;
     }
+
     size_t indexCount() const
     {
         return flatIndices_ + meshIndices_;
     }
+
     // The sea level's triangles' indices first, then the meshes'.
     size_t flatIndexCount() const
     {
         return flatIndices_;
     }
+
     size_t meshIndexCount() const
     {
         return meshIndices_;
     }
+
     // The last of the meshes' indices: the contested faces' (after finish), the faces and which of them are rivals.
     size_t contestedIndexCount() const
     {
         return contestedIndices_;
     }
+
     std::span<const ContestedFace> contested() const
     {
         return {contested_.data(), contestedCount_};
     }
+
     std::span<const FaceRivals> rivals() const
     {
         return {rivals_.data(), rivalCount_};
     }
+
     const GroundCounts& counts() const
     {
         return counts_;
     }
+
     float highest() const // the highest point (metres)
     {
         return highest_;
@@ -273,6 +293,7 @@ private:
     std::array<uint8_t, 0x10000> triangleLayer_{}; // the sea level's triangles' layers, while the chunk is made
     OutlineCutter cutter_{};
     std::array<float, 3 * 2048> normals_{};
+
     struct MeshEdge
     {
         uint16_t a = 0; // the mesh's vertices, the lower number first
@@ -280,10 +301,12 @@ private:
         int32_t face = 0; // the first face that has it
         uint32_t uses = 0;
     };
+
     static constexpr size_t kMaxMeshEdges = 8192;
     std::array<MeshEdge, kMaxMeshEdges> edges_;
     void addSkirts(const data::TerrainMesh& mesh, const MeshShading& shading, float offsetZ, float offsetX,
                    float centreX, float centreY, float centreZ);
+
     // The faces of the sub-block being added, for its rivals.
     struct Face
     {
@@ -295,6 +318,7 @@ private:
         uint16_t number = 0; // among the contested faces, when it is one
         bool contested = false;
     };
+
     struct FaceSet // a mesh's near faces, or its far ones
     {
         std::array<float, 2> low{};
@@ -303,6 +327,7 @@ private:
         uint32_t end = 0;
         bool near = false;
     };
+
     static constexpr size_t kMaxSubBlockFaces = 4096;
     static constexpr size_t kMaxSubBlockSets = 512;
     void beginFaces(bool near);
@@ -337,25 +362,30 @@ struct GroundSquares
     {
         return static_cast<size_t>((2 * rings + 1) * (2 * rings + 1));
     }
+
     size_t index(int32_t i, int32_t k) const
     {
         return static_cast<size_t>((i + rings) * (2 * rings + 1) + (k + rings));
     }
+
     // A square's region (block coordinates, wrapping in 16 bits as the map's names do).
     uint16_t regionZ(int32_t i) const
     {
         return static_cast<uint16_t>(centreZ + 16 * i);
     }
+
     uint16_t regionX(int32_t k) const
     {
         return static_cast<uint16_t>(centreX + 16 * k);
     }
+
     // A square's centre (world units, not wrapped).
     int64_t centreUnitsZ(int32_t i) const;
     int64_t centreUnitsX(int32_t k) const;
     // Across the ground from the camera to the square's nearest point (metres; 0 inside).
     float nearestMetres(int32_t i, int32_t k) const;
 };
+
 GroundSquares groundSquares(const core::fixed::Vector3i& eye, int32_t rings);
 
 // What the renderer knows of a square's region: not yet read, some block of the map there, or none.

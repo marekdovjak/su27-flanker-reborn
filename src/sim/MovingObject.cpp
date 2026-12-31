@@ -12,6 +12,7 @@ namespace fixed = core::fixed;
 void MovingObject::constructMoving(const World& world, uint32_t objectKind)
 {
     const data::ObjectKind& table = world.game.kinds[objectKind & 0x1FF];
+
     id = 0;
     side = 0;
     kind = objectKind;

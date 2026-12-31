@@ -23,6 +23,7 @@ struct Colour
     {
         return {r, g, b, alpha};
     }
+
     bool operator==(const Colour&) const = default;
 };
 
@@ -45,20 +46,25 @@ struct Box
     {
         return x + w;
     }
+
     constexpr float bottom() const
     {
         return y + h;
     }
+
     constexpr bool contains(float px, float py) const
     {
         return px >= x && px < right() && py >= y && py < bottom();
     }
+
     constexpr Box inner(float by) const
     {
         return {x + by, y + by, w - 2.0f * by, h - 2.0f * by};
     }
+
     bool operator==(const Box&) const = default;
 };
+
 Box intersection(const Box& a, const Box& b);
 
 struct Shape
@@ -106,15 +112,18 @@ public:
 
     // The pixels of a point, and where the points' (0, 0) lies; everything drawn before is gone.
     void begin(float unit, float left, float top, float widthPixels, float heightPixels);
+
     std::span<const Shape> shapes() const
     {
         return room_.first(size_);
     }
+
     // Shapes that found no room.
     uint32_t leftOut() const
     {
         return leftOut_;
     }
+
     float unit() const
     {
         return unit_;
@@ -133,6 +142,7 @@ public:
 
     // Nothing outside the box (within the clip there is) until the clip before is put back.
     Box clip(const Box& box);
+
     void unclip(const Box& before)
     {
         clip_ = before;

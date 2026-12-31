@@ -37,6 +37,7 @@ struct MissionEntry
     {
         return {pathBytes.data(), pathLength};
     }
+
     // The file's name without its folders and its extension.
     std::string_view name() const;
     // The title; the file's name when it has none or is not read yet.
@@ -81,6 +82,7 @@ public:
     // A file found: its place and its path in it ("\\" taken as "/"). False for a name that is neither *.MIS nor *.TRK
     // (any case); a path too long or a list that is full counts among leftOut().
     bool add(MissionPlace place, std::string_view path);
+
     uint32_t leftOut() const
     {
         return leftOut_;
@@ -90,10 +92,12 @@ public:
     {
         return size_;
     }
+
     const MissionEntry& entry(size_t index) const
     {
         return entries_[index];
     }
+
     // The next file without its line, none when every file has one.
     std::optional<size_t> nextUnread() const;
     void setSummary(size_t index, const data::MissionSummary& summary);
@@ -107,6 +111,7 @@ public:
     // Whether an entry that is not shown may still be: its file is not read yet, and by its place and kind it belongs
     // there.
     bool mayCome(size_t index, const MissionFilter& filter) const;
+
     std::span<const uint16_t> shown() const
     {
         return shown_.first(shownSize_);

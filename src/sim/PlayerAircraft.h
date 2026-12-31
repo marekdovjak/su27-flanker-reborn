@@ -244,11 +244,13 @@ public:
     // The drawn pose and the drawn flight path: the pose and the path, both positions `aheadMs` on by the aircraft's
     // velocity (units per 1/16 s) while the flight runs.
     void predictDrawn(int32_t aheadMs, bool running) override;
+
     // What a wingman keeps its place by: the flight path.
     const core::fixed::Pose& flightPose() const override
     {
         return fmPose;
     }
+
     const core::fixed::PoseFine& flightPoseFine() const override
     {
         return fmPoseFine;
@@ -367,11 +369,13 @@ public:
     // sight forwarded to it said on the radio. A hit: its systems' damage (hitSystems). Destroyed: it falls, the radio
     // closed, its pilot ejects, its wingman is told to lead.
     void receive(World& world, const Message& message) override;
+
     // The fire control's lock.
     SimObject* radarTarget(World&) override
     {
         return fireControl.target.get();
     }
+
     // The radar warning's lamps put out and its radars forgotten when their time is up (looked at every 0x30 steps or
     // sooner; the player's step calls it).
     void radarWarningStep(const World& world);

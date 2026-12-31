@@ -15,6 +15,7 @@ TEST_CASE("original: the AI aircraft's target found, its own and an attacker's")
     int32_t why = 0;
     SimObject* attacker = nullptr;
     std::array<uint32_t, 2> found{};
+
     compareSkies(
         "findTarget", kFindTarget,
         [&](Random& r, Sky& sky)
@@ -34,6 +35,7 @@ TEST_CASE("original: the AI aircraft's target found, its own and an attacker's")
             return result;
         },
         nothingAfter);
+
     if (available())
     {
         MESSAGE("found " << found[1] << ", none " << found[0]);
@@ -67,6 +69,7 @@ TEST_CASE("original: the AI aircraft's radar: the lock and the launch")
 TEST_CASE("original: the AI aircraft's gun")
 {
     size_t shots = 0;
+
     compareSkies(
         "fireGun", kFireGun,
         [](Random& r, Sky& sky)
@@ -113,6 +116,7 @@ TEST_CASE("original: the AI aircraft's gun")
             }
         },
         false);
+
     if (available())
     {
         original().world->weaponStore = nullptr;
@@ -127,6 +131,7 @@ TEST_CASE("original: the weapon chosen among an aircraft's stations")
     int32_t weapon = -1;
     const auto count = [](Sky& sky)
     { return static_cast<size_t>(sky.w.game.tables.aircraftTypes[sky.ai[0]->typeIndex].stationCount); };
+
     compareSkies(
         "chooseBest", kChooseBest,
         [&](Random& r, Sky&) { family = r.chance(70) ? Stations::kFamilyAtAircraft : Stations::kFamilyAtRadars; },
@@ -142,6 +147,7 @@ TEST_CASE("original: the weapon chosen among an aircraft's stations")
             return s.chooseBest(family, count(sky), sky.w.game.tables) ? 1u << (s.selectedStation & 0x1F) : 0u;
         },
         nothingAfter);
+
     compareSkies(
         "choose", kChoose,
         [&](Random& r, Sky& sky)
@@ -166,14 +172,17 @@ TEST_CASE("original: the weapon chosen among an aircraft's stations")
 TEST_CASE("original: the flight's member with a target, and a member free again")
 {
     uint16_t id = 0;
+
     const auto idArgument = [&](Sky&, Arguments& a)
     {
         a.stack[0] = id;
         a.count = 1;
     };
+
     compareSkies(
         "memberTargeting", kTargeting, [&](Random& r, Sky& sky) { id = sky.aircraft(sky.pick(r)).id; }, idArgument,
         [&](Sky& sky) { return sky.theirsOf(sky.ai[0]->memberTargeting(sky.w, id)); }, nothingAfter);
+
     compareSkies(
         "freeWingman", kFreeWingman,
         [&](Random& r, Sky& sky)
@@ -199,6 +208,7 @@ TEST_CASE("original: the messages an AI aircraft answers in the air")
     static constexpr std::array<int16_t, 9> kKinds{0x1, 0x6, 0x7, 0x8, 0xE, 0xF, 0x11, 0x12, 0x13};
     Message message;
     std::array<uint16_t, 6> theirMessage{}; // the next in its queue, then the four
+
     compareSkies(
         "receive", kReceive,
         [&](Random& r, Sky& sky)
@@ -301,6 +311,7 @@ TEST_CASE("original: the AI aircraft's air combat")
 TEST_CASE("original: the AI aircraft evades a missile")
 {
     std::array<uint32_t, 2> kept{};
+
     compareSkies(
         "evade", kEvade,
         [](Random& r, Sky& sky)
@@ -339,6 +350,7 @@ TEST_CASE("original: the AI aircraft evades a missile")
             return 0u;
         },
         nothingAfter, false, 3 * kCalls);
+
     if (available())
     {
         MESSAGE("the missile kept in mind: " << kept[1]);

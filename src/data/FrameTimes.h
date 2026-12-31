@@ -118,17 +118,21 @@ class FrameTimesReader
 {
 public:
     FrameTimesError open(std::string_view text, FrameTimesHead& head);
+
     // The file's version (a record of version 1 has the newer columns' defaults).
     uint32_t version() const
     {
         return version_;
     }
+
     // The next record: false at the end or on an error (error() says which).
     bool next(FrameTimeRecord& record);
+
     FrameTimesError error() const
     {
         return error_;
     }
+
     // The line of the error, from 1.
     uint32_t line() const
     {

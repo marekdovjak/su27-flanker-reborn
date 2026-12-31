@@ -19,10 +19,12 @@ public:
     // be made: nothing is kept then.
     bool create(const gl::Functions& functions, Smoke look, char* log, size_t logSize);
     void destroy();
+
     bool made() const
     {
         return program_ != 0;
     }
+
     // Blending on, the depth test on; the blending is left as this sets it.
     void draw(const SoftSmoke& smoke, const SmokeLight& light, const std::array<float, 16>& projection);
 

@@ -42,8 +42,10 @@ public:
         state_ ^= state_ << 13;
         state_ ^= state_ >> 17;
         state_ ^= state_ << 5;
+
         return state_;
     }
+
     int32_t range(int32_t from, int32_t to) // inclusive
     {
         return from + static_cast<int32_t>(next() % static_cast<uint32_t>(to - from + 1));
@@ -63,12 +65,16 @@ OriginalImage* original()
     static OriginalImage image;
     static bool tried = false;
     static bool loaded = false;
+
     if (!tried)
     {
         tried = true;
+
         const std::string folder = reborn::test::gameFolder();
+
         loaded = !folder.empty() && image.load(folder + "/FSIM.LBB");
     }
+
     return loaded ? &image : nullptr;
 }
 
@@ -82,12 +88,15 @@ template <typename T>
 T get(OriginalImage& image, uint32_t place)
 {
     T value{};
+
     std::memcpy(&value, image.bytesAt(place), sizeof(T));
+
     return value;
 }
 
 // The joystick the original reads: this test's readings, given as joyGetPosEx gives its raw data.
 sim::JoystickReading given;
+
 uint32_t __stdcall givenPosition(uint32_t /*id*/, uint8_t* info)
 {
     const uint32_t x = static_cast<uint16_t>(given.x);
@@ -95,17 +104,20 @@ uint32_t __stdcall givenPosition(uint32_t /*id*/, uint8_t* info)
     const uint32_t z = static_cast<uint16_t>(given.throttle);
     const uint32_t r = static_cast<uint16_t>(given.rudder);
     const uint32_t buttons = given.buttons;
+
     std::memcpy(info + 0x8, &x, 4);
     std::memcpy(info + 0xC, &y, 4);
     std::memcpy(info + 0x10, &z, 4);
     std::memcpy(info + 0x14, &r, 4);
     std::memcpy(info + 0x20, &buttons, 4);
+
     return 0;
 }
 
 int16_t randomReading(Random& random)
 {
     const uint32_t kind = random.next() % 4;
+
     return kind == 0   ? static_cast<int16_t>(random.next())
            : kind == 1 ? static_cast<int16_t>(random.range(0, 255))
                        : static_cast<int16_t>(random.range(0, 0x3FFF));
@@ -118,8 +130,10 @@ data::JoystickAxisCalibration randomAxis(Random& random)
         return {static_cast<int16_t>(random.next()), static_cast<int16_t>(random.range(-50, 300)),
                 static_cast<int16_t>(random.next()), static_cast<int16_t>(random.next())};
     }
+
     const int16_t most = random.next() % 2 == 0 ? int16_t{255} : int16_t{0x3FFF};
     const int16_t centre = static_cast<int16_t>(random.range(most / 4, most - most / 4));
+
     return {centre, static_cast<int16_t>(random.next() % 3 == 0 ? random.range(0, 40) : 0),
             static_cast<int16_t>(random.range(0, centre)), static_cast<int16_t>(random.range(centre, most))};
 }
@@ -127,22 +141,28 @@ data::JoystickAxisCalibration randomAxis(Random& random)
 data::JoystickCalibration randomCalibration(Random& random)
 {
     data::JoystickCalibration c = data::defaultJoystickCalibration();
+
     c.axes = static_cast<uint8_t>(random.next() & 0xF);
+
     for (uint16_t& buttons : c.buttons)
     {
         buttons = static_cast<uint16_t>(random.next() % 2 == 0 ? random.next() : random.next() & 0xF303);
     }
+
     c.x = randomAxis(random);
     c.y = randomAxis(random);
     c.rudder = randomAxis(random);
     c.throttlePairs = static_cast<int16_t>(random.range(1, 6));
+
     int16_t at = static_cast<int16_t>(random.range(-100, 100));
+
     for (int16_t i = 0; i < c.throttlePairs; ++i)
     {
         c.throttle[static_cast<size_t>(2 * i)] = at;
         c.throttle[static_cast<size_t>(2 * i + 1)] = static_cast<int16_t>(random.range(0, 0x1000));
         at = static_cast<int16_t>(at + random.range(1, 6000));
     }
+
     return c;
 }
 
@@ -150,6 +170,7 @@ data::JoystickCalibration randomCalibration(Random& random)
 void putCalibration(OriginalImage& image, const data::JoystickCalibration& c, const sim::PlayerInput& input)
 {
     std::array<uint8_t, data::kJoystickCalibrationSize> bytes = data::joystickCalibrationBytes(c);
+
     const auto axis = [&](size_t at, const sim::JoystickAxis& a)
     {
         std::memcpy(bytes.data() + at, &a.centre, 2);
@@ -157,6 +178,7 @@ void putCalibration(OriginalImage& image, const data::JoystickCalibration& c, co
         std::memcpy(bytes.data() + at + 4, &a.below, 2);
         std::memcpy(bytes.data() + at + 6, &a.above, 2);
     };
+
     axis(0x22, input.joystickX);
     axis(0x2A, input.joystickY);
     axis(0x32, input.joystickRudder);
@@ -206,13 +228,16 @@ uint32_t deviceFlags(const sim::JoystickDevice& device)
 TEST_CASE("joystick original: an axis's deflection as JoyAxis_deflection, random axes and readings")
 {
     OriginalImage* image = original();
+
     if (image == nullptr)
     {
         MESSAGE("no game folder (REBORN_GAME_DIR): the original's routines not run");
         return;
     }
+
     Random random;
     int differences = 0;
+
     for (int i = 0; i < 400000; ++i)
     {
         const sim::JoystickAxis axis = sim::joystickAxis(randomAxis(random));
@@ -221,12 +246,15 @@ TEST_CASE("joystick original: an axis's deflection as JoyAxis_deflection, random
         const uint32_t args[] = {addressOf(kept.data()), static_cast<uint32_t>(static_cast<int32_t>(reading))};
         const test::OriginalResult theirs = image->callStack(kDeflection, args, 2);
         const int16_t ours = sim::joystickDeflection(axis, reading);
+
         if (theirs.exception != 0)
         {
             // A distance the 16 bits made negative over an end of 0 or less: the original faults, this program 0.
             CHECK(ours == 0);
+
             continue;
         }
+
         if (ours != static_cast<int16_t>(theirs.eax) && ++differences <= 3)
         {
             CAPTURE(axis.centre);
@@ -237,26 +265,34 @@ TEST_CASE("joystick original: an axis's deflection as JoyAxis_deflection, random
             CHECK(ours == static_cast<int16_t>(theirs.eax));
         }
     }
+
     CHECK(differences == 0);
 }
 
 TEST_CASE("joystick original: each step's controls by the joystick as UpdateTrims reads them, random flights")
 {
     OriginalImage* image = original();
+
     if (image == nullptr)
     {
         MESSAGE("no game folder (REBORN_GAME_DIR): the original's routines not run");
         return;
     }
+
     Random random;
+
     put<uint32_t>(*image, kJoyGetPosEx, addressOf(reinterpret_cast<const void*>(&givenPosition)));
     put<uint32_t>(*image, kReader, addressOf(image->at(kJoystickReader)));
+
     for (int flight = 0; flight < 2000; ++flight)
     {
         const data::JoystickCalibration c = randomCalibration(random);
         const sim::JoystickDevice device{true, random.next() % 4 != 0, random.next() % 4 != 0};
+
         put<uint32_t>(*image, kJoyFlags, deviceFlags(device));
+
         sim::PlayerInput input;
+
         input.keys = static_cast<uint16_t>(random.next());
         input.buttons = static_cast<uint16_t>(random.next());
         input.joystickButtons = static_cast<uint16_t>(random.next());
@@ -267,6 +303,7 @@ TEST_CASE("joystick original: each step's controls by the joystick as UpdateTrim
                  static_cast<uint8_t>(random.next() & 0xF)};
         input.joystick = given;
         input.selectReader({true, device, c});
+
         // The centring the original does at the choice, from the same readings.
         putCalibration(*image, c, input);
         putControls(*image, input);
@@ -277,6 +314,7 @@ TEST_CASE("joystick original: each step's controls by the joystick as UpdateTrim
         CHECK(get<int16_t>(*image, kCalibration + 0x22) == input.joystickX.centre);
         CHECK(get<int16_t>(*image, kCalibration + 0x2A) == input.joystickY.centre);
         CHECK(get<int16_t>(*image, kCalibration + 0x32) == input.joystickRudder.centre);
+
         for (int step = 0; step < 40; ++step)
         {
             if (random.next() % 3 == 0)
@@ -284,25 +322,32 @@ TEST_CASE("joystick original: each step's controls by the joystick as UpdateTrim
                 given = {randomReading(random), randomReading(random), randomReading(random), randomReading(random),
                          static_cast<uint8_t>(random.next() & 0xF)};
             }
+
             input.joystick = given;
             input.heldControls = static_cast<uint8_t>(random.next() % 3 == 0 ? random.next() : 0);
             input.heldTrims = static_cast<uint8_t>(random.next() % 4 == 0 ? random.next() & 0x3F : 0);
+
             if (random.next() % 5 == 0)
             {
                 input.buttons = static_cast<uint16_t>(input.buttons ^ (1u << (random.next() % 16)));
             }
+
             putControls(*image, input);
+
             const test::OriginalResult theirs = image->callStack(kUpdateTrims, nullptr, 0);
+
             if (theirs.exception != 0)
             {
                 break; // a fault in a calibration no editor writes (the deflection's): this program's 0, above
             }
+
             input.updateTrims();
             CAPTURE(flight);
             CAPTURE(step);
             checkControls(*image, input);
         }
     }
+
     put<uint32_t>(*image, kJoyFlags, 0);
     put<uint32_t>(*image, kJoyGetPosEx, 0);
 }

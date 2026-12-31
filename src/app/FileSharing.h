@@ -20,10 +20,12 @@ class FileSharing
 {
 public:
     FileSharing() = default;
+
     ~FileSharing()
     {
         close();
     }
+
     FileSharing(const FileSharing&) = delete;
     FileSharing& operator=(const FileSharing&) = delete;
 
@@ -36,6 +38,7 @@ public:
         std::string_view callsign;
         const std::string& playerFolder;
     };
+
     // True when something of the page or the question is another.
     bool look(const Turn& turn, const Options& options, menu::Menu& menu);
     // Before a flight: the others are told, the question is away.

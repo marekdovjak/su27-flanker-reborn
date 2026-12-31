@@ -92,6 +92,7 @@ struct RgbPictureComparison
     FrameColourComparison colours; // leftOut 0
     uint8_t largest = 0;
 };
+
 RgbPictureComparison compareRgbPictures(const BmpRgb& a, const BmpRgb& b, uint8_t within);
 
 enum class FrameDifferenceKind : uint8_t

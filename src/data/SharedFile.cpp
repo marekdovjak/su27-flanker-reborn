@@ -24,6 +24,7 @@ bool same(std::string_view a, std::string_view b)
     {
         return false;
     }
+
     for (size_t i = 0; i < a.size(); ++i)
     {
         if (upper(a[i]) != upper(b[i]))
@@ -31,6 +32,7 @@ bool same(std::string_view a, std::string_view b)
             return false;
         }
     }
+
     return true;
 }
 
@@ -45,6 +47,7 @@ bool isDevice(std::string_view stem)
             return true;
         }
     }
+
     return stem.size() == 4 && stem[3] >= '0' && stem[3] <= '9' &&
            (same(stem.substr(0, 3), "COM") || same(stem.substr(0, 3), "LPT"));
 }
@@ -55,40 +58,51 @@ SafeFileName safeFileName(std::string_view sent, MissionFileKind kind)
     const size_t slash = sent.find_last_of("/\\:");
     std::string_view last = slash == std::string_view::npos ? sent : sent.substr(slash + 1);
     const size_t dot = last.rfind('.');
+
     last = dot == std::string_view::npos ? last : last.substr(0, dot);
+
     SafeFileName safe;
     bool any = false; // a letter or a digit in it
+
     for (const char c : last)
     {
         // A letter of several bytes is one sign.
         const bool goesOn = (static_cast<uint8_t>(c) & 0xC0) == 0x80;
+
         if (safe.size == SafeFileName::kMostStem || goesOn || (c == ' ' && safe.size == 0))
         {
             continue;
         }
+
         any = any || (isPlain(c) && c != ' ' && c != '-' && c != '_' && c != '(' && c != ')' && c != '\'');
         safe.bytes[safe.size++] = isPlain(c) ? c : '_';
     }
+
     while (safe.size != 0 && safe.bytes[safe.size - 1] == ' ')
     {
         --safe.size;
     }
+
     if (!any)
     {
         safe.size = 0;
+
         for (const char c : kNoName)
         {
             safe.bytes[safe.size++] = c;
         }
     }
+
     if (isDevice({safe.bytes.data(), safe.size}))
     {
         safe.bytes[safe.size++] = '_';
     }
+
     for (const char c : kind == MissionFileKind::Track ? std::string_view(".TRK") : std::string_view(".MIS"))
     {
         safe.bytes[safe.size++] = c;
     }
+
     return safe;
 }
 

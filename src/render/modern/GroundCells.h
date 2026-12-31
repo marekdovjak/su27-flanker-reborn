@@ -25,6 +25,7 @@ struct GroundView
         Vec3 normal;
         float from = 0.0f;
     };
+
     std::array<Side, 6> sides{};
     Vec3 eye;
     std::array<float, 3> reach{}; // how far a tile's centre may be, by the levels 0, 2 and 4
@@ -37,6 +38,7 @@ struct GroundView
     // Whether a box may show (never false for one that does).
     bool box(const Vec3& low, const Vec3& high) const;
 };
+
 // The view's six sides and its eye; `offset`: the region's centre from the camera (world units), `slack`: so many
 // pixels past the picture's edges are seen too (a dot is drawn around its place). The reaches and what is drawn are
 // the caller's to set.
@@ -49,10 +51,12 @@ public:
     static constexpr float kRegionMetres = 65536.0f;
 
     GroundCells() = default;
+
     ~GroundCells()
     {
         clear();
     }
+
     GroundCells(const GroundCells&) = delete;
     GroundCells& operator=(const GroundCells&) = delete;
 
@@ -67,10 +71,12 @@ public:
     // The same of the meshes', whose order is the depth's: those that are neither coming nor going first; `whole`: how
     // many of the indices are theirs.
     size_t chooseMeshes(const GroundView& view, std::span<uint16_t> out, size_t& whole) const;
+
     size_t indexCount() const
     {
         return indexCount_;
     }
+
     size_t rangeCount() const
     {
         return rangeCount_;
@@ -87,6 +93,7 @@ private:
     };
     // The box and the tiles' (or the meshes') centres in steps of kStep metres.
     static constexpr float kStep = 4.0f;
+
     struct Range
     {
         uint32_t first = 0; // among the indices
@@ -98,6 +105,7 @@ private:
         What what = What::Polygon;
         uint8_t level = 0; // 0, 1, 2: the tile's level 0, 2, 4
     };
+
     static bool seen(const GroundView& view, const Range& range);
     static bool whole(const GroundView& view, const Range& range);
     size_t take(const Range& range, std::span<uint16_t> out, size_t count) const;

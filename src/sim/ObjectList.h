@@ -44,11 +44,13 @@ public:
     {
         return head_;
     }
+
     // The first of the objects that never step (the last added).
     SimObject* firstStill() const
     {
         return stillHead_;
     }
+
     size_t count() const;
 
     // Every object ever added (never counted down).
@@ -56,6 +58,7 @@ public:
     {
         return added_;
     }
+
     uint16_t lastId() const
     {
         return lastId_;
@@ -72,14 +75,17 @@ public:
     {
         network_ = network;
     }
+
     void setOwnIds(uint16_t base)
     {
         ownIdBase_ = base;
     }
+
     uint16_t ownIds() const
     {
         return ownIdBase_;
     }
+
     // The id is this computer's.
     bool isOwn(uint16_t id) const
     {
@@ -121,13 +127,17 @@ public:
     {
         network_ = network;
     }
+
     void queue(const Message& message);
+
     bool empty() const
     {
         return count_ == 0;
     }
+
     // The last one sent, taken off.
     Message take();
+
     uint32_t lost() const
     {
         return lost_;

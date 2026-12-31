@@ -27,6 +27,7 @@ using sim::AiAircraft;
 
 // The original's AI aircraft: its size and the fields' places.
 constexpr size_t kObjectSize = 0x256;
+
 namespace at
 {
 constexpr uint32_t kVtable = 0x0;
@@ -125,12 +126,15 @@ public:
         state_ ^= state_ << 13;
         state_ ^= state_ >> 17;
         state_ ^= state_ << 5;
+
         return state_;
     }
+
     int32_t range(int32_t low, int32_t high) // low..high
     {
         return low + static_cast<int32_t>(next() % static_cast<uint32_t>(high - low + 1));
     }
+
     bool chance(uint32_t percent)
     {
         return next() % 100 < percent;
@@ -144,9 +148,11 @@ inline std::string text(const char* format, ...)
 {
     char buffer[512];
     va_list arguments;
+
     va_start(arguments, format);
     std::vsnprintf(buffer, sizeof buffer, format, arguments);
     va_end(arguments);
+
     return buffer;
 }
 
@@ -160,21 +166,25 @@ public:
     {
         ++calls_;
     }
+
     void skip()
     {
         ++skipped_;
     }
+
     void same(int64_t ours, int64_t theirs, const char* field, uint64_t call)
     {
         if (ours == theirs)
         {
             return;
         }
+
         if (call != lastDifferent_)
         {
             lastDifferent_ = call;
             ++differences_;
         }
+
         if (first_.empty())
         {
             first_ = text("call %llu, %s: ours %lld, the original's %lld", static_cast<unsigned long long>(call), field,
@@ -185,10 +195,12 @@ public:
     void check() const
     {
         MESSAGE(std::string(name_) << ": " << calls_ << " calls, " << skipped_ << " skipped (a division fault)");
+
         if (differences_ != 0)
         {
             MESSAGE(std::string(name_) << ": " << differences_ << " differ, the first: " << first_);
         }
+
         CHECK(calls_ > skipped_);
         CHECK(differences_ == 0);
     }
@@ -210,18 +222,23 @@ inline uint32_t address(const void* p)
 inline std::optional<std::vector<uint8_t>> readWhole(const std::string& path)
 {
     std::FILE* file = nullptr;
+
     if (fopen_s(&file, path.c_str(), "rb") != 0 || file == nullptr)
     {
         return std::nullopt;
     }
+
     std::vector<uint8_t> bytes;
     uint8_t buffer[65536];
     size_t got = 0;
+
     while ((got = std::fread(buffer, 1, sizeof buffer, file)) > 0)
     {
         bytes.insert(bytes.end(), buffer, buffer + got);
     }
+
     std::fclose(file);
+
     return bytes;
 }
 
@@ -232,14 +249,19 @@ public:
     FpuAsTheGame()
     {
         _controlfp_s(&saved_, 0, 0);
+
         unsigned int unused = 0;
+
         _controlfp_s(&unused, _PC_53 | _RC_NEAR, _MCW_PC | _MCW_RC);
     }
+
     FpuAsTheGame(const FpuAsTheGame&) = delete;
     FpuAsTheGame& operator=(const FpuAsTheGame&) = delete;
+
     ~FpuAsTheGame()
     {
         unsigned int unused = 0;
+
         _controlfp_s(&unused, saved_, _MCW_PC | _MCW_RC);
     }
 
@@ -275,14 +297,18 @@ inline void addVector(std::vector<Field>& out, const char* name, uint32_t place,
 inline std::vector<Field> fieldsOf(const AiAircraft& a)
 {
     std::vector<Field> f;
+
     f.reserve(128);
+
     static constexpr std::array<const char*, 3> kAxes{"pose.axis0", "pose.axis1", "pose.axis2"};
     static constexpr std::array<const char*, 3> kFineAxes{"fine.axis0", "fine.axis1", "fine.axis2"};
+
     for (uint32_t i = 0; i < 3; ++i)
     {
         addVector(f, kAxes[i], at::kPose + 6 * i, a.pose.axes.axis[i]);
         addVector(f, kFineAxes[i], at::kPoseFine + 12 * i, a.poseFine.axes.axis[i]);
     }
+
     addVector(f, "pose.position", at::kPose + 0x12, a.pose.position);
     addVector(f, "fine.position", at::kPoseFine + 0x24, a.poseFine.position);
     f.push_back({"flags", "", at::kFlags, 4, static_cast<int32_t>(a.flags)});
@@ -347,6 +373,7 @@ inline std::vector<Field> fieldsOf(const AiAircraft& a)
     f.push_back({"shots", "", at::kShots, 4, a.shots});
     f.push_back({"targetFlags", "", at::kTargetFlags, 4, static_cast<int32_t>(a.targetFlags)});
     f.push_back({"taskMask", "", at::kTaskMask, 4, static_cast<int32_t>(a.taskMask)});
+
     return f;
 }
 
@@ -356,16 +383,22 @@ inline int64_t readField(const uint8_t* object, const Field& field)
     {
     case 1:
         return static_cast<int8_t>(object[field.place]);
+
     case 2:
     {
         int16_t v = 0;
+
         std::memcpy(&v, object + field.place, 2);
+
         return v;
     }
+
     default:
     {
         int32_t v = 0;
+
         std::memcpy(&v, object + field.place, 4);
+
         return v;
     }
     }
@@ -376,6 +409,7 @@ inline void compareField(const Field& field, const uint8_t* object, const std::s
                          uint64_t call)
 {
     const int64_t theirs = readField(object, field);
+
     if (field.value != theirs)
     {
         c.same(field.value, theirs, (whose + field.name + field.part).c_str(), call);
@@ -385,6 +419,7 @@ inline void compareField(const Field& field, const uint8_t* object, const std::s
 inline void writeField(uint8_t* object, const Field& field)
 {
     const int32_t v = static_cast<int32_t>(field.value);
+
     std::memcpy(object + field.place, &v, field.size);
 }
 

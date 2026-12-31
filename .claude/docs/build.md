@@ -111,7 +111,7 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
   longer registered named and not compared (`verification.md` "Determinism across builds").
 - `tools/symbian/check-gcc14-lists.sh` — compiler A's hand-written source lists (`build-gcc14.cmd`) checked against
   CMake's ("Building for Symbian").
-- `.clang-format` — the style.
+- `.clang-format`, `tools/style/blank_lines.py` — the style and its blank lines ("The style").
 
 ## Building on Windows
 
@@ -901,6 +901,21 @@ touches; all of them once before a merge.
 `.clang-format` (clang-format comes with Visual Studio, `VC\Tools\Llvm\x64\bin`): braces on their own lines, four
 spaces, 120 columns. Names: types `PascalCase`, functions and variables `camelCase`, constants `kName`, files
 `PascalCase.cpp`/`.h`; namespaces `reborn::<library>`.
+
+**Blank lines between the logical blocks**, which clang-format keeps but does not add: `python tools/style/blank_lines.py`
+puts them in, over every C++ file of the repository (`third_party/` left out) or the files given; it only ever adds blank
+lines. `--check` writes nothing and ends with 1 when one is missing. Run it after clang-format on what was changed. A blank
+line stands:
+
+- between declarations and other statements, both ways;
+- before and after an `if`, a loop, a `switch` and everything with a block of its own (a lambda, a type, a function);
+- before a comment on its own line, and around `#if` ... `#endif`;
+- before `return`, `break`, `continue` and `throw`, but not in a block of one short statement and its jump
+  (`close(); return false;`), nor before the `break` that ends a `case`;
+- between the sections of a `switch` when one of them is long or has a block; `case X: return Y;` lists stay together.
+
+The members of a type without a body stay as they were written. clang-format does not take the `.mm` files (the
+configuration has no part for Objective-C); the script does.
 
 ## Traps
 

@@ -183,6 +183,7 @@ public:
 
     bool push(uint8_t key); // false: the queue was full, the key dropped
     uint8_t pop();          // 0: empty
+
     bool empty() const
     {
         return read_ == write_;
@@ -293,11 +294,13 @@ public:
     bool hasAtmosphere = false;
     data::WeatherRecord atmosphere{};
     data::WeatherRecord missionAtmosphere{};
+
     struct Cloud
     {
         uint32_t kind = 0;
         core::fixed::Vector3i position{};
     };
+
     bool cloudLayer = false;
     std::array<Cloud, kClouds> cloudObjects{};
 
@@ -320,6 +323,7 @@ public:
     WentOff wentOff; // the last weapon that went off (the tests': never read by the steps)
     // The debriefing's events: the load's LoadOptions::debriefing (none: not kept); written only.
     DebriefingLog* debriefing = nullptr;
+
     void debrief(int what, SimObject& object, uint16_t value = 0)
     {
         if (debriefing != nullptr)
@@ -327,6 +331,7 @@ public:
             debriefing->add(static_cast<uint16_t>(what), object, value);
         }
     }
+
     // What the hits keep: the load's LoadOptions::hitStore (none: nothing).
     HitStore* hitStore = nullptr;
     // The player's two smoke trails while the T key has them on (the first, the second); null when off or let go.
@@ -337,19 +342,23 @@ public:
     // The network game: the load's LoadOptions::network and remoteStore (none: alone).
     NetworkGame* network = nullptr;
     RemoteStore* remoteStore = nullptr;
+
     bool networkOn() const
     {
         return network != nullptr && network->on();
     }
+
     bool networkRunning() const
     {
         return network != nullptr && network->running();
     }
+
     // The time is the players' together: no pause and no acceleration (whoever plays a recorded game may).
     bool timeShared() const
     {
         return networkRunning() && !network->plays();
     }
+
     bool sendStatesNow = false;    // the steps changed what the others must know at once; the network game clears it
     bool otherPlayerFound = false; // the mission's group of the other player has been read
     MessageQueue messages;
@@ -448,34 +457,42 @@ public:
     GroundObject* newGroundObject();
     bool newUnitChannels(size_t count, uint16_t& first);
     bool newUnitMounts(size_t count, uint16_t& first);
+
     UnitChannel& unitChannel(size_t index)
     {
         return groundStore->channels[index];
     }
+
     const UnitChannel& unitChannel(size_t index) const
     {
         return groundStore->channels[index];
     }
+
     UnitMount& unitMount(size_t index)
     {
         return groundStore->mounts[index];
     }
+
     const UnitMount& unitMount(size_t index) const
     {
         return groundStore->mounts[index];
     }
+
     // The mount's place in that list; a free slot for a reload (null when all wait: counted in the store).
     size_t unitMountIndex(const UnitMount& mount) const
     {
         return static_cast<size_t>(&mount - groundStore->mounts.data());
     }
+
     MountReload* newMountReload();
     // A free slot for a claim's event (null when every one waits: counted in the store).
     TargetClaim* newTargetClaim();
+
     size_t groundObjectCount() const
     {
         return groundStore != nullptr ? groundStore->objectCount : 0;
     }
+
     GroundObject& groundObject(size_t index)
     {
         return groundStore->objects[index];

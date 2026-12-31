@@ -63,6 +63,7 @@ struct EditorWeapon
 
     std::string_view nameText() const;
 };
+
 inline constexpr uint16_t kEditorWeaponGun = 0x10; // of `kind`
 
 struct EditorAircraft
@@ -125,6 +126,7 @@ struct EditorObject
 
     std::string_view nameText() const;
 };
+
 using EditorObjectTable = std::array<EditorObject, kObjectKinds>; // by the kind
 // True when `table` was filled.
 bool readEditorObjects(std::span<const uint8_t> exe, EditorObjectTable& table);

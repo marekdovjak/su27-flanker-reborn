@@ -283,6 +283,7 @@ struct ClockDigits
 {
     std::array<uint8_t, 8> digits{};
 };
+
 ClockDigits clockDigits(uint32_t steps);
 
 // The views of a flight: the keys they take (sim::ViewKeys) and the camera of each picture.
@@ -473,6 +474,7 @@ struct OutsideGeometry
     core::fixed::Vector3i offset{};    // the object's position less the eye's
     OutsidePlacement placement{};      // what it was placed from (placed and floor not set)
 };
+
 // (The state is the outside view's or Outside+'s.)
 OutsideGeometry placeOutside(const core::fixed::TrigTables& trig, OutsideViewState& outside, OutsideLook& look,
                              int16_t radius, int16_t least);

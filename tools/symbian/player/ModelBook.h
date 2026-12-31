@@ -34,6 +34,7 @@ public:
     {
         return *encyclopedia_;
     }
+
     // Why there are no models; empty: there are.
     std::string_view problem() const
     {
@@ -50,6 +51,7 @@ public:
         std::array<int32_t, 3> middle{}; // along its nose, up, to its right
         int32_t radius = 0;              // of the sphere around the middle that holds them; 0: nothing is seen
     };
+
     const Bounds& bounds(uint16_t kind);
     // The kind in the middle of width x height bytes (the frame's colours; kNothing where the model is not): looked at
     // from `heading` and `pitch` (degrees, ModelShown's), its sphere's radius so many pixels.

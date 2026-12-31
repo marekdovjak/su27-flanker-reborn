@@ -163,6 +163,7 @@ struct Told
 inline Told& told()
 {
     static Told t;
+
     return t;
 }
 
@@ -175,6 +176,7 @@ inline uint32_t __cdecl hookFindObject(uint32_t id)
             return object;
         }
     }
+
     return 0;
 }
 
@@ -182,8 +184,10 @@ inline int32_t __cdecl hookLineOfSight(const Vector3i* from, const Vector3i* to,
 {
     Vector3i a;
     Vector3i b;
+
     std::memcpy(&a, from, sizeof a);
     std::memcpy(&b, to, sizeof b);
+
     return lineOfSight(*told().world, a, b) ? 1 : 0;
 }
 
@@ -204,27 +208,36 @@ inline int32_t __cdecl hookGroundRegion(const void*, int32_t)
 inline void __fastcall hookLaunch(uint8_t* stations, void*, uint32_t aircraft, uint32_t target, int32_t n)
 {
     told().launches.push_back({aircraft, target, n});
+
     uint8_t* station = stations + (at::kStation - at::kStations) + 6 * n;
     uint16_t count = 0;
     uint32_t weapon = 0;
+
     std::memcpy(&count, station, 2);
     std::memcpy(&weapon, station + 2, 4);
+
     // Nothing without a guided body there (its kind's category 4: the record's kind at +1).
     uint32_t kind = 0;
+
     if (weapon != 0)
     {
         std::memcpy(&kind, reinterpret_cast<const uint8_t*>(static_cast<uintptr_t>(weapon)) + 1, 4);
     }
+
     if (weapon == 0 || count == 0 || (kind & 0xFFFFFF00u) != 0x400)
     {
         return;
     }
+
     count = static_cast<uint16_t>(count - 1);
     std::memcpy(station, &count, 2);
+
     if (count == 0)
     {
         std::memset(station + 2, 0, 4);
+
         uint16_t emptied = 0;
+
         std::memcpy(&emptied, stations, 2);
         emptied = static_cast<uint16_t>(emptied | (1u << n));
         std::memcpy(stations, &emptied, 2);
@@ -240,8 +253,10 @@ inline void* __fastcall hookMakeAimed(void* self, void*, const int16_t* along, c
                                       uint32_t shooter, int32_t steps)
 {
     AimedShell shell{{along[0], along[1], along[2]}, {}, weapon, shooter, steps};
+
     std::memcpy(&shell.muzzle, muzzle, sizeof shell.muzzle);
     told().shells.push_back(shell);
+
     return self;
 }
 
@@ -254,28 +269,34 @@ inline void __cdecl hookFindNearest(uint32_t* out, int32_t z, int32_t x, int32_t
 {
     Told& t = told();
     std::array<int16_t, kGroundMost> own{};
+
     for (size_t i = 0; i < t.grounds.size(); ++i)
     {
         own[i] = t.grounds[i].first->claimEnd;
         std::memcpy(&t.grounds[i].first->claimEnd, t.grounds[i].second + kGroundClaim, 2);
     }
+
     const NearestGround found = findNearestGround(t.store->cells, t.world->game.kinds, z, x, radius,
                                                   static_cast<uint16_t>(flags), static_cast<uint16_t>(notFlags));
     uint32_t theirs = 0;
+
     for (size_t i = 0; i < t.grounds.size(); ++i)
     {
         t.grounds[i].first->claimEnd = own[i];
+
         if (found.object == t.grounds[i].first)
         {
             theirs = address(t.grounds[i].second);
         }
     }
+
     *out = theirs;
 }
 
 inline void* __cdecl hookOperatorNew(uint32_t)
 {
     Told& t = told();
+
     return t.newsTaken < t.news.size() ? t.news[t.newsTaken++].data() : nullptr;
 }
 
@@ -312,8 +333,10 @@ inline uint32_t __fastcall playerClass(void*, void*)
 inline void __fastcall playerReceive(void* self, void*, const void* message)
 {
     ++told().playerTold;
+
     using Receive = void(__fastcall*)(void*, void*, const void*);
     const Receive receive = reinterpret_cast<Receive>(static_cast<uintptr_t>(told().playerReceiveAt));
+
     receive(self, nullptr, message);
 }
 
@@ -328,11 +351,14 @@ inline const std::array<const void*, 32>& playerTable()
     static const std::array<const void*, 32> table = []
     {
         std::array<const void*, 32> t{};
+
         t[0x4 / 4] = reinterpret_cast<const void*>(&playerClass);
         t[0x30 / 4] = reinterpret_cast<const void*>(&playerReceive);
         t[0x48 / 4] = reinterpret_cast<const void*>(&playerAxes);
+
         return t;
     }();
+
     return table;
 }
 
@@ -352,24 +378,31 @@ struct Original
     {
         std::memcpy(image.bytesAt(place), &value, sizeof(T));
     }
+
     template <typename T>
     T get(uint32_t place)
     {
         T value{};
+
         std::memcpy(&value, image.bytesAt(place), sizeof(T));
+
         return value;
     }
+
     uint32_t mapped(uint32_t place)
     {
         return address(image.bytesAt(place));
     }
+
     void lead(uint32_t place, const void* to)
     {
         uint8_t* code = image.bytesAt(place);
         const uint32_t distance = address(to) - (address(code) + 5);
+
         code[0] = 0xE9;
         std::memcpy(code + 1, &distance, 4);
     }
+
     // A weapon type's address, 0 for none.
     uint32_t weapon(int32_t slot)
     {
@@ -383,40 +416,49 @@ inline Original& original()
     {
         Original* o = new Original;
         const std::string folder = reborn::test::gameFolder();
+
         if (folder.empty())
         {
             o->error = "no game folder (REBORN_GAME_DIR)";
             return o;
         }
+
         const std::string path = folder + "/FSIM.LBB";
+
         if (!o->image.load(path))
         {
             o->error = o->image.error();
             return o;
         }
+
         const std::optional<std::vector<uint8_t>> bytes = readWhole(path);
         const std::optional<data::TrigTableData> trig = bytes ? data::readTrigTables(*bytes) : std::nullopt;
         const std::optional<data::SimTables> tables = bytes ? data::readSimTables(*bytes) : std::nullopt;
         const std::optional<data::WeaponTables> weapons = bytes ? data::readWeaponTables(*bytes) : std::nullopt;
         const HMODULE msvcrt = LoadLibraryA("msvcrt.dll");
         void* ftol = msvcrt != nullptr ? reinterpret_cast<void*>(GetProcAddress(msvcrt, "_ftol")) : nullptr;
+
         if (!trig || !tables || !weapons || ftol == nullptr)
         {
             o->error = path + ": the tables cannot be read, or no _ftol in msvcrt.dll";
             return o;
         }
+
         o->game.trig = *trig;
         o->game.tables = *tables;
         o->game.weapons = *weapons;
         o->put<uint32_t>(kFtolImport, address(ftol));
+
         for (size_t i = 0; i < weapons->types.size(); ++i)
         {
             if (weapons->types[i].present)
             {
                 const bool body = weapons->types[i].category() == data::WeaponCategory::Missile;
+
                 (body ? o->guided : o->others).push_back(static_cast<int32_t>(i));
             }
         }
+
         o->lead(kFindObject, reinterpret_cast<const void*>(&hookFindObject));
         o->lead(kLineOfSight, reinterpret_cast<const void*>(&hookLineOfSight));
         o->lead(kQueueMessage, reinterpret_cast<const void*>(&hookQueueMessage));
@@ -437,8 +479,10 @@ inline Original& original()
         told().world = o->world.get();
         told().store = o->ground.get();
         told().playerReceiveAt = o->mapped(kPlayerReceive);
+
         return o;
     }();
+
     return *loaded;
 }
 
@@ -449,6 +493,7 @@ inline bool available()
         MESSAGE("skipped: " << original().error);
         return false;
     }
+
     return true;
 }
 
@@ -474,11 +519,13 @@ public:
             ai[i] = std::make_unique<AiAircraft>();
         }
     }
+
     ~Sky()
     {
         letGo();
         w.objects.clear();
     }
+
     Sky(const Sky&) = delete;
     Sky& operator=(const Sky&) = delete;
 
@@ -494,39 +541,49 @@ public:
         w.version = static_cast<data::MissionVersion>(r.range(0, 3));
         w.clock = r.chance(50) ? r.next() & 0xFFFFFF80u : r.next();
         w.random.seed(r.next());
+
         while (!w.messages.empty())
         {
             w.messages.take();
         }
+
         // Near one another, or far apart.
         const int32_t reach = r.chance(30) ? 20000 : (r.chance(60) ? 300000 : 2500000);
         std::array<size_t, kAiCount + 1> order{};
+
         for (size_t i = 0; i < order.size(); ++i)
         {
             order[i] = i;
             place(r, aircraft(i), reach);
         }
+
         for (size_t i = 0; i < kAiCount; ++i)
         {
             randomAi(r, *ai[i]);
         }
+
         randomRadio(r);
         w.player.typeIndex = 0;
         w.player.fmPose.axes = ai[0]->pose.axes; // (its flight path, not its nose)
+
         if (r.chance(60) && w.version == data::MissionVersion::FM15)
         {
             w.player.flags |= kObjectPlayer;
         }
+
         for (size_t i = order.size() - 1; i > 0; --i)
         {
             std::swap(order[i], order[static_cast<size_t>(r.range(0, static_cast<int32_t>(i)))]);
         }
+
         for (const size_t i : order)
         {
             const uint32_t flags = aircraft(i).flags;
+
             w.objects.add(aircraft(i));
             aircraft(i).flags = flags;
         }
+
         for (GuidedBody& body : bodies)
         {
             body.pose.position = {r.range(-reach, reach), r.range(0, 0x40000), r.range(-reach, reach)};
@@ -538,15 +595,20 @@ public:
             body.flags = 0;
             w.objects.add(body);
             body.flags = kObjectMovingParts | kObjectWeapon | (r.chance(90) ? uint32_t{kObjectAlive} : 0u);
+
             const size_t at = pick(r);
+
             body.target.set(r.chance(85) ? static_cast<SimObject*>(&aircraft(at))
                                          : (r.chance(50) ? &bodies[0] : nullptr));
         }
+
         flights(r);
+
         for (size_t i = 0; i <= kAiCount; ++i)
         {
             aircraft(i).targetId = r.chance(60) ? uint16_t{0} : aircraft(pick(r)).id;
         }
+
         for (size_t side = 0; side < sides.size(); ++side)
         {
             contacts[side] = r.range(0, 2);
@@ -560,13 +622,16 @@ public:
         for (uint32_t k = 0; k < 8; ++k)
         {
             uint16_t flags = r.chance(90) ? uint16_t{0x8} : uint16_t{0};
+
             flags = static_cast<uint16_t>(flags | (r.chance(50) ? 0x4 : 0) | (r.chance(25) ? 0x100 : 0) |
                                           (r.chance(25) ? 0x200 : 0));
             o.game.kinds[kGroundKinds + k].flags = flags;
         }
+
         for (size_t i = 0; i < count && grounds.size() < kGroundMost; ++i)
         {
             GroundObject* const g = w.newGroundObject();
+
             g->kind = kGroundKinds + static_cast<uint32_t>(r.range(0, 7));
             g->side = static_cast<uint8_t>(r.range(1, 2));
             g->health = r.chance(90) ? r.range(1, 200) : r.range(-5, 0);
@@ -580,7 +645,9 @@ public:
                                                           : Vector3s{};
             g->claimEnd = r.chance(70) ? int16_t{0}
                                        : (r.chance(50) ? int16_t{-1} : static_cast<int16_t>(r.range(-0x8000, 0x7FFF)));
+
             const uint32_t flags = g->flags;
+
             addGroundObject(w, *g);
             g->flags = flags | (r.chance(95) ? uint32_t{kObjectAlive} : 0u);
             grounds.push_back(g);
@@ -591,6 +658,7 @@ public:
     void copy()
     {
         Told& t = told();
+
         t.messages.clear();
         t.launches.clear();
         t.shells.clear();
@@ -599,30 +667,38 @@ public:
         t.newsTaken = 0;
         t.grounds.clear();
         t.playerTold = 0;
+
         for (size_t i = 0; i < o.ground->claims.size(); ++i)
         {
             goingBefore[i] = o.ground->claims[i].going;
         }
+
         targetBefore = theirsOf(ai[0]->target.get());
         o.put(kFormatVersion, kVersions[static_cast<size_t>(w.version)]);
         o.put(kClock, w.clock);
         o.put(kRandomSeed, w.random.state());
+
         for (size_t i = 0; i < 3; ++i)
         {
             theirRoute[i] = {route[i].position.x, route[i].position.y, route[i].position.z,
                              route[i].speed,      route[i].kind,       0};
         }
+
         for (size_t i = 0; i <= kAiCount; ++i)
         {
             uint8_t* const bytes = theirs(i);
+
             std::memset(bytes, 0, i < kAiCount ? kAiSize : 0x180);
+
             const Aircraft& a = aircraft(i);
+
             if (i < kAiCount)
             {
                 for (const Field& field : fieldsOf(*ai[i]))
                 {
                     writeField(bytes, field);
                 }
+
                 write(bytes, at::kVtable, o.mapped(kAiAircraftVtable));
                 write(bytes, at::kRoute, address(theirRoute.data()));
                 write(bytes, at::kRadarMode,
@@ -643,6 +719,7 @@ public:
                 write(bytes, at::kFlightFlags, a.flightFlags);
                 write(bytes, at::kTargetId, a.targetId);
             }
+
             write(bytes, at::kRefCount, kManyHolds);
             write(bytes, at::kNext, theirsOf(a.next()));
             write(bytes, at::kId, a.id);
@@ -651,23 +728,29 @@ public:
             write(bytes, at::kHealth, a.health);
             write(bytes, at::kReportedTo, a.reportedTo);
             write(bytes, at::kLeader, theirsOf(a.leader));
+
             const uint32_t type = kAircraftTypes + kAircraftTypeSize * static_cast<uint32_t>(a.typeIndex);
+
             write(bytes, at::kType, o.mapped(type));
             write(bytes, at::kStations, a.stations.emptied);
             write(bytes, at::kSelectedWeapon, o.weapon(a.stations.selectedWeapon));
             write(bytes, at::kSelectedStation, a.stations.selectedStation);
             write(bytes, at::kStationsLayout, o.get<uint32_t>(type + kTypeStationLayout));
+
             for (uint32_t n = 0; n < Stations::kCount; ++n)
             {
                 write(bytes, at::kStation + 6 * n, a.stations.station[n].count);
                 write(bytes, at::kStation + 6 * n + 2, o.weapon(a.stations.station[n].weapon));
             }
+
             t.known[i] = {a.id, address(bytes)};
         }
+
         for (size_t i = 0; i < kMissileCount; ++i)
         {
             uint8_t* const bytes = bodyBytes_[i].data();
             const GuidedBody& m = bodies[i];
+
             std::memset(bytes, 0, bodyBytes_[i].size());
             write(bytes, at::kVtable, o.mapped(kMissileVtable));
             write(bytes, at::kRefCount, kManyHolds);
@@ -683,14 +766,17 @@ public:
             write(bytes, kMissileTarget, theirsOf(m.target.get()));
             t.known[kAiCount + 1 + i] = {m.id, address(bytes)};
         }
+
         for (size_t i = 0; i < kGroundMost; ++i)
         {
             t.known[kAiCount + 1 + kMissileCount + i] = {0, 0};
         }
+
         for (size_t i = 0; i < grounds.size(); ++i)
         {
             uint8_t* const bytes = groundBytes_[i].data();
             const GroundObject& g = *grounds[i];
+
             std::memset(bytes, 0, kGroundSize);
             write(bytes, at::kVtable, o.mapped(kGroundObjectVtable));
             write(bytes, at::kRefCount, kManyHolds);
@@ -708,17 +794,21 @@ public:
             t.known[kAiCount + 1 + kMissileCount + i] = {g.id, address(bytes)};
             t.grounds.emplace_back(grounds[i], bytes);
         }
+
         o.put(kObjectListHead, theirsOf(w.objects.first()));
         putRadio(w.radio);
+
         for (size_t side = 0; side < sides.size(); ++side)
         {
             uint32_t table = 0;
+
             if (contacts[side] >= 0)
             {
                 w.contacts.forSide(w, static_cast<uint8_t>(side)).count = static_cast<uint8_t>(contacts[side]);
                 sides[side][1] = static_cast<uint8_t>(contacts[side]);
                 table = address(sides[side].data());
             }
+
             o.put(kSideTables + 4 * static_cast<uint32_t>(side), table);
         }
     }
@@ -729,11 +819,14 @@ public:
         static const std::array<std::string, kAiCount> kWhose{"the first's ", "the second's ", "the third's ",
                                                               "the fourth's ", "the fifth's "};
         const Told& t = told();
+
         c.same(w.random.state(), o.get<uint32_t>(kRandomSeed), "the random generator", call);
+
         for (size_t i = 0; i <= kAiCount; ++i)
         {
             const uint8_t* const bytes = theirs(i);
             const Aircraft& a = aircraft(i);
+
             const auto same = [&](int64_t ours, int64_t theirValue, const char* what)
             {
                 if (ours != theirValue)
@@ -741,12 +834,14 @@ public:
                     c.same(ours, theirValue, text("aircraft %u's %s", static_cast<unsigned>(i), what).c_str(), call);
                 }
             };
+
             if (i < kAiCount)
             {
                 for (const Field& field : fieldsOf(*ai[i]))
                 {
                     compareField(field, bytes, kWhose[i], c, call);
                 }
+
                 same(o.mapped(data::kAiRadarModesAddress + kRadarModeSize * static_cast<uint32_t>(ai[i]->radarMode)),
                      read<uint32_t>(bytes, at::kRadarMode), "radar's mode");
                 same(theirsOf(ai[i]->target.get()), read<uint32_t>(bytes, at::kTarget), "target");
@@ -758,10 +853,12 @@ public:
                 same(a.tailId, read<uint16_t>(bytes, at::kTailId), "tail");
                 same(a.flightFlags, read<uint16_t>(bytes, at::kFlightFlags), "flight flags");
             }
+
             same(theirsOf(a.leader), read<uint32_t>(bytes, at::kLeader), "leader");
             same(a.stations.emptied, read<uint16_t>(bytes, at::kStations), "stations emptied");
             same(o.weapon(a.stations.selectedWeapon), read<uint32_t>(bytes, at::kSelectedWeapon), "weapon chosen");
             same(a.stations.selectedStation, read<int16_t>(bytes, at::kSelectedStation), "station chosen");
+
             for (uint32_t n = 0; n < Stations::kCount; ++n)
             {
                 same(a.stations.station[n].count, read<int16_t>(bytes, at::kStation + 6 * n), "station's count");
@@ -769,12 +866,16 @@ public:
                      "station's weapon");
             }
         }
+
         std::vector<Message> ours;
+
         while (!w.messages.empty())
         {
             ours.insert(ours.begin(), w.messages.take());
         }
+
         c.same(static_cast<int64_t>(ours.size()), static_cast<int64_t>(t.messages.size()), "the messages", call);
+
         for (size_t i = 0; i < ours.size() && i < t.messages.size(); ++i)
         {
             c.same(ours[i].from, t.messages[i].from, "a message's sender", call);
@@ -783,12 +884,14 @@ public:
             c.same(ours[i].arg, t.messages[i].arg, "a message's argument", call);
             ++sent[static_cast<size_t>(ours[i].kind) & 0x1F];
         }
+
         for (const Launch& launch : t.launches)
         {
             c.same(launch.target, targetBefore, "a launch's target", call);
             c.same(launch.aircraft, address(theirs(0)), "a launch's aircraft", call);
             ++launched;
         }
+
         compareGround(c, call);
         compareRadio(c, call);
     }
@@ -797,32 +900,41 @@ public:
     void putRadio(const WingmenRadio& radio)
     {
         o.put(kRadioState, radio.timer);
+
         for (size_t i = 0; i < WingmenRadio::kPlaces; ++i)
         {
             const uint32_t place = kRadioState + 4 + 6 * static_cast<uint32_t>(i);
+
             o.put(place, radio.places[i].member);
             o.put(place + 1, radio.places[i].call);
             o.put(place + 2, radio.places[i].timer);
         }
     }
+
     void compareRadio(Comparison& c, uint64_t call)
     {
         const WingmenRadio& radio = w.radio;
+
         c.same(radio.timer, o.get<int32_t>(kRadioState), "the radio's time", call);
+
         for (size_t i = 0; i < WingmenRadio::kPlaces; ++i)
         {
             const uint32_t place = kRadioState + 4 + 6 * static_cast<uint32_t>(i);
+
             c.same(radio.places[i].member, o.get<uint8_t>(place), "a radio place's member", call);
             c.same(radio.places[i].call, o.get<uint8_t>(place + 1), "a radio place's call", call);
             c.same(radio.places[i].timer, o.get<int32_t>(place + 2), "a radio place's time", call);
             calls += radio.places[i].timer == WingmenRadio::kShown ? 1u : 0u;
         }
     }
+
     // Some places taken by the sky's members (their numbers + 1), some calls still shown (none just said).
     void randomRadio(Random& r)
     {
         WingmenRadio& radio = w.radio;
+
         radio.timer = r.chance(40) ? 0 : r.range(1, WingmenRadio::kShown - 1);
+
         for (WingmenRadio::Place& place : radio.places)
         {
             place.member = r.chance(30) ? uint8_t{0} : static_cast<uint8_t>(r.range(1, 5));
@@ -835,10 +947,12 @@ public:
     {
         return i < kAiCount ? static_cast<Aircraft&>(*ai[i]) : w.player;
     }
+
     uint8_t* theirs(size_t i)
     {
         return i < kAiCount ? bytes_[i].data() : o.image.bytesAt(kPlayer);
     }
+
     // The original's object of one of this code's; 0 for none.
     uint32_t theirsOf(const SimObject* object)
     {
@@ -849,6 +963,7 @@ public:
                 return address(theirs(i));
             }
         }
+
         for (size_t i = 0; i < kMissileCount; ++i)
         {
             if (object == &bodies[i])
@@ -856,6 +971,7 @@ public:
                 return address(bodyBytes_[i].data());
             }
         }
+
         for (size_t i = 0; i < grounds.size(); ++i)
         {
             if (object == grounds[i])
@@ -863,8 +979,10 @@ public:
                 return address(groundBytes_[i].data());
             }
         }
+
         return 0;
     }
+
     // This code's object of one of the original's; null for none.
     SimObject* oursOf(uint32_t theirs)
     {
@@ -875,6 +993,7 @@ public:
                 return &aircraft(i);
             }
         }
+
         for (size_t i = 0; i < grounds.size(); ++i)
         {
             if (theirs == address(groundBytes_[i].data()))
@@ -882,29 +1001,37 @@ public:
                 return grounds[i];
             }
         }
+
         return nullptr;
     }
+
     // The claims and the claims' events made, the weapons released, against the original's.
     void compareGround(Comparison& c, uint64_t call)
     {
         const Told& t = told();
+
         for (size_t i = 0; i < grounds.size(); ++i)
         {
             c.same(grounds[i]->claimEnd, read<int16_t>(groundBytes_[i].data(), kGroundClaim), "a ground object's claim",
                    call);
         }
+
         // The claims' events made in the call (this code's take the first free slots, in turn).
         size_t made = 0;
+
         for (size_t i = 0; i < o.ground->claims.size(); ++i)
         {
             const TargetClaim& claim = o.ground->claims[i];
+
             if (!claim.going || goingBefore[i])
             {
                 continue;
             }
+
             if (made < t.scheduled.size())
             {
                 const auto* event = reinterpret_cast<const uint8_t*>(static_cast<uintptr_t>(t.scheduled[made].event));
+
                 c.same(theirsOf(claim.attacker.get()), read<uint32_t>(event, kClaimAttacker), "a claim's attacker",
                        call);
                 c.same(theirsOf(claim.target.get()), read<uint32_t>(event, kClaimTarget), "a claim's target", call);
@@ -912,35 +1039,47 @@ public:
                 c.same(claim.due(), w.clock + TargetClaim::kPeriod, "a claim's time", call);
                 ++claimsMade;
             }
+
             ++made;
         }
+
         c.same(static_cast<int64_t>(made), static_cast<int64_t>(t.scheduled.size()), "the claims made", call);
+
         // The weapons released: this code's shells and drop bodies in its world (taken out again), the original's made
         // by its release.
         std::vector<SimObject*> ours;
+
         for (SimObject* object = w.objects.first(); object != nullptr; object = object->next())
         {
             const Weapon* const weapon = object->weapon();
+
             if (weapon != nullptr && (weapon->shell() != nullptr || weapon->dropBody() != nullptr))
             {
                 ours.push_back(object);
             }
         }
+
         c.same(static_cast<int64_t>(ours.size()), static_cast<int64_t>(t.released.size()), "the weapons released",
                call);
+
         for (size_t i = 0; i < ours.size() && i < t.released.size(); ++i)
         {
             const Released& theirs = t.released[i];
             const Weapon& weapon = *ours[i]->weapon();
+
             c.same(o.weapon(weapon.weaponType), theirs.weapon, "a released weapon's type", call);
             c.same(theirs.shooter, theirsOf(&aircraft(0)), "a released weapon's shooter", call);
+
             const DropBody* const body = weapon.dropBody();
+
             c.same(body != nullptr, theirs.dropped, "a drop body released", call);
+
             if (body != nullptr && theirs.dropped)
             {
                 // As this code makes it of the original's arguments (the making is compared by itself): its station
                 // and its target.
                 DropBody expected;
+
                 expected.make(w, aircraft(0), theirs.offset, weapon.weaponType, oursOf(theirs.target));
                 c.same(body->deceleration, expected.deceleration, "a drop body's braking", call);
                 c.same(body->pose.position.x, expected.pose.position.x, "a drop body's place", call);
@@ -948,21 +1087,26 @@ public:
                 c.same(body->pose.position.z, expected.pose.position.z, "a drop body's place", call);
                 ++drops;
             }
+
             ++releases;
         }
+
         for (SimObject* object : ours)
         {
             w.objects.remove(*object);
         }
     }
+
     // One of the six; not `but`.
     size_t pick(Random& r, size_t but = kAiCount + 1)
     {
         size_t i = but;
+
         while (i == but)
         {
             i = static_cast<size_t>(r.range(0, static_cast<int32_t>(kAiCount)));
         }
+
         return i;
     }
 
@@ -988,11 +1132,14 @@ private:
     {
         std::memcpy(bytes + place, &value, sizeof(T));
     }
+
     template <typename T>
     static T read(const uint8_t* bytes, uint32_t place)
     {
         T value{};
+
         std::memcpy(&value, bytes + place, sizeof(T));
+
         return value;
     }
 
@@ -1003,12 +1150,14 @@ private:
             claim.attacker.set(nullptr);
             claim.target.set(nullptr);
         }
+
         for (const std::unique_ptr<AiAircraft>& a : ai)
         {
             a->target.set(nullptr);
             a->target2.set(nullptr);
             a->threat.set(nullptr);
         }
+
         for (GuidedBody& body : bodies)
         {
             body.target.set(nullptr);
@@ -1019,11 +1168,14 @@ private:
     {
         Vector3s v{static_cast<int16_t>(r.range(-0x4000, 0x4000)), static_cast<int16_t>(r.range(-0x1000, 0x1000)),
                    static_cast<int16_t>(r.range(-0x4000, 0x4000))};
+
         if (v.x == 0 && v.y == 0 && v.z == 0)
         {
             v.x = 0x4000;
         }
+
         normalize(v);
+
         return v;
     }
 
@@ -1037,15 +1189,19 @@ private:
         a.flags = kObjectMovingParts | kObjectAlive | kObjectAircraft;
         a.flags |= r.chance(92) ? uint32_t{kObjectTarget} : 0u;
         a.flags |= r.chance(92) ? uint32_t{kObjectSeenByRadar} : 0u;
+
         const TrigTables& trig = w.game.trigTables();
+
         a.pose.axes = identityAxes();
         turnHeading(trig, a.pose.axes, static_cast<int16_t>(r.range(-0x8000, 0x7FFF)));
         turnPitch(trig, a.pose.axes, static_cast<int16_t>(r.range(-0x800, 0x800)));
         turnRoll(trig, a.pose.axes, static_cast<int16_t>(r.range(-0x2000, 0x2000)));
+
         for (size_t i = 0; i < 3; ++i)
         {
             a.poseFine.axes.axis[i] = toFine(a.pose.axes.axis[i]);
         }
+
         a.pose.position = {r.range(-reach, reach), r.chance(90) ? r.range(0, 0x40000) : r.range(0, 0x200),
                            r.range(-reach, reach)};
         a.poseFine.position = positionToFine(a.pose.position);
@@ -1056,18 +1212,24 @@ private:
         a.number = static_cast<uint8_t>(r.range(0, 3));
         a.flightFlags = static_cast<uint16_t>(r.range(0, 0x7F));
         a.stations = Stations{};
+
         const int32_t stationCount = w.game.tables.aircraftTypes[a.typeIndex].stationCount;
+
         const auto weapon = [&r, this]
         {
             const std::vector<int32_t>& from = r.chance(75) ? o.guided : o.others;
+
             return from[static_cast<size_t>(r.range(0, static_cast<int32_t>(from.size()) - 1))];
         };
+
         for (int32_t n = 0; n < stationCount && n < static_cast<int32_t>(Stations::kCount); ++n)
         {
             Station& s = a.stations.station[static_cast<size_t>(n)];
+
             s.weapon = r.chance(75) ? weapon() : -1;
             s.count = static_cast<int16_t>(s.weapon >= 0 ? r.range(0, 3) : 0);
         }
+
         a.stations.selectedWeapon = r.chance(75) ? weapon() : -1;
         a.stations.selectedStation = static_cast<int16_t>(r.range(0, 3));
     }
@@ -1115,19 +1277,24 @@ private:
     void flights(Random& r)
     {
         std::array<size_t, kAiCount + 1> order{kAiCount, 0, 1, 2, 3, 4};
+
         for (size_t i = kAiCount; i > 0; --i)
         {
             const size_t low = r.chance(50) ? 1u : 0u;
+
             if (i > low)
             {
                 std::swap(order[i],
                           order[static_cast<size_t>(r.range(static_cast<int32_t>(low), static_cast<int32_t>(i)))]);
             }
         }
+
         Aircraft* before = nullptr;
+
         for (const size_t i : order)
         {
             Aircraft& a = aircraft(i);
+
             if (before != nullptr && i != kAiCount && r.chance(75))
             {
                 a.leader = before;
@@ -1138,8 +1305,10 @@ private:
             {
                 a.flightFlags = static_cast<uint16_t>(a.flightFlags & ~kFlightJoined);
             }
+
             before = &a;
         }
+
         for (Waypoint& point : route)
         {
             point.position = {r.range(-2000000, 2000000), r.range(0x4000, 0x20000), r.range(-2000000, 2000000)};
@@ -1163,9 +1332,11 @@ inline void gunAtFirstStation(Random& r, AiAircraft& a)
     const auto isGun = [](int32_t slot)
     { return original().game.weapons.types[static_cast<size_t>(slot)].category() == data::WeaponCategory::Gun; };
     Station& gun = a.stations.station[0];
+
     if (gun.weapon < 0 || !isGun(gun.weapon))
     {
         const std::vector<int32_t>& from = original().others;
+
         gun = {*std::find_if(from.begin(), from.end(), isGun), static_cast<int16_t>(r.range(0, 5))};
     }
 }
@@ -1175,9 +1346,11 @@ inline void besideTheFlight(Random& r, Sky& sky)
 {
     AiAircraft& a = *sky.ai[0];
     const Aircraft* const other = r.chance(50) ? a.leader : a.wingman(sky.w);
+
     if (other != nullptr && r.chance(60))
     {
         const Vector3i& beside = other->pose.position;
+
         a.pose.position = {beside.x + r.range(-9000, 9000), beside.y + r.range(-9000, 9000),
                            beside.z + r.range(-9000, 9000)};
         a.poseFine.position = positionToFine(a.pose.position);
@@ -1201,40 +1374,53 @@ void compareSkies(const char* name, uint32_t routine, Prepare prepare, Args args
     {
         return;
     }
+
     FpuAsTheGame fpu;
     Original& o = original();
     Random random;
     Comparison comparison(name);
     auto sky = std::make_unique<Sky>();
+
     for (uint64_t call = 0; call < calls; ++call)
     {
         sky->scatter(random);
         prepare(random, *sky);
         sky->copy();
+
         Arguments a;
+
         a.self = address(sky->theirs(0));
         args(*sky, a);
         comparison.call();
+
         const OriginalResult theirs = o.image.callThis(routine, a.self, a.stack.data(), a.count);
         const uint32_t ourResult = ours(*sky);
+
         if (theirs.exception != 0)
         {
             comparison.skip();
+
             while (!sky->w.messages.empty())
             {
                 sky->w.messages.take();
             }
+
             continue;
         }
+
         if (result)
         {
             comparison.same(ourResult, theirs.eax, "the result", call);
         }
+
         after(*sky, comparison, call);
         sky->compare(comparison, call);
     }
+
     comparison.check();
+
     std::string kinds;
+
     for (size_t kind = 0; kind < sky->sent.size(); ++kind)
     {
         if (sky->sent[kind] != 0)
@@ -1242,6 +1428,7 @@ void compareSkies(const char* name, uint32_t routine, Prepare prepare, Args args
             kinds += text(" %02X: %u", static_cast<unsigned>(kind), sky->sent[kind]);
         }
     }
+
     MESSAGE(std::string(name) << ": the messages compared by kind:" << kinds << "; launches: " << sky->launched
                               << "; claims made: " << sky->claimsMade << "; weapons released: " << sky->releases << " ("
                               << sky->drops << " drop bodies); radio calls: " << sky->calls);

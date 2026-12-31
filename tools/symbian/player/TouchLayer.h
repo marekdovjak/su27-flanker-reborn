@@ -31,6 +31,7 @@ public:
     void start(std::span<uint32_t> pixels);
     // The controls' shapes as they are now, back to front: the tiles that changed drawn again; their count.
     size_t update(std::span<const scene::TouchShape> shapes);
+
     // For each tile, row after row, whether anything is drawn in it.
     const std::array<uint8_t, kTiles>& used() const
     {
@@ -42,7 +43,9 @@ public:
     std::array<uint16_t, kDown> takeDrawn()
     {
         const std::array<uint16_t, kDown> drawn = drawn_;
+
         drawn_ = {};
+
         return drawn;
     }
 

@@ -31,6 +31,7 @@ TEST_CASE("the Touch Bar: F1 to F12 with their names, each touched")
     const DrawingBack back; // before the window, so after its end
     platform::Window window;
     platform::WindowSettings settings;
+
     settings.title = "reborn_gl_tests: the Touch Bar";
     settings.width = 64;
     settings.height = 64;
@@ -38,28 +39,38 @@ TEST_CASE("the Touch Bar: F1 to F12 with their names, each touched")
     settings.functionKeys = {"Cockpit", "Outside", "Tower",  "Ground", "Weapon", "Chase",
                              "Chase W", "Ships",   "Target", "Map",    "Clock",  "Picture"};
     REQUIRE(window.open(settings));
+
     NSTouchBar* bar = nil;
+
     for (NSWindow* each in NSApp.windows)
     {
         bar = [each.title isEqualToString:@"reborn_gl_tests: the Touch Bar"] ? each.touchBar : bar;
     }
+
     REQUIRE((bar != nil));
     REQUIRE(bar.defaultItemIdentifiers.count == 1);
+
     NSStackView* row = static_cast<NSStackView*>([bar itemForIdentifier:bar.defaultItemIdentifiers[0]].view);
+
     REQUIRE(row.views.count == 12);
+
     // The room a program has beside the system's own buttons, in points.
     CHECK(row.fittingSize.width <= 685.0);
 
     platform::Event event;
+
     while (platform::pollEvent(event))
     {
     }
+
     std::vector<uint16_t> pressed;
     std::vector<uint16_t> letGo;
+
     for (NSView* key in row.views)
     {
         [static_cast<NSButton*>(key) performClick:nil];
     }
+
     while (platform::pollEvent(event))
     {
         if (event.type == platform::EventType::KeyDown)
@@ -71,7 +82,9 @@ TEST_CASE("the Touch Bar: F1 to F12 with their names, each touched")
             letGo.push_back(event.scanCode);
         }
     }
+
     const std::vector<uint16_t> expected = {0x3B, 0x3C, 0x3D, 0x3E, 0x3F, 0x40, 0x41, 0x42, 0x43, 0x44, 0x57, 0x58};
+
     CHECK(pressed == expected);
     CHECK(letGo == expected);
 
@@ -81,7 +94,9 @@ TEST_CASE("the Touch Bar: F1 to F12 with their names, each touched")
         row.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
         row.frame = NSMakeRect(0, 0, row.fittingSize.width, 30);
         [row layoutSubtreeIfNeeded];
+
         NSBitmapImageRep* picture = [row bitmapImageRepForCachingDisplayInRect:row.bounds];
+
         [row cacheDisplayInRect:row.bounds toBitmapImageRep:picture];
         [[picture representationUsingType:NSBitmapImageFileTypePNG properties:@{}] writeToFile:@(file) atomically:YES];
     }

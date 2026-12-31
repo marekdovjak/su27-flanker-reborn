@@ -13,23 +13,30 @@ std::optional<int64_t> secondsToMs(std::string_view text)
     bool digits = false;
     bool point = false;
     bool rounded = false;
+
     for (const char c : text)
     {
         if (c == '.' && !point)
         {
             point = true;
             unit = 100;
+
             continue;
         }
+
         if (c < '0' || c > '9')
         {
             return std::nullopt;
         }
+
         digits = true;
+
         const int64_t digit = c - '0';
+
         if (!point)
         {
             ms = ms * 10 + digit * 1000;
+
             if (ms > kDay)
             {
                 return std::nullopt;
@@ -46,10 +53,12 @@ std::optional<int64_t> secondsToMs(std::string_view text)
             rounded = true;
         }
     }
+
     if (!digits || ms > kDay)
     {
         return std::nullopt;
     }
+
     return ms;
 }
 

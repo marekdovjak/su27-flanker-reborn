@@ -38,6 +38,7 @@ public:
     // asked for, by makeWaiting (ModelMeshes::buildAsNeeded).
     void setModels(const scene::ObjectModels* models, bool asNeeded = false);
     size_t makeWaiting(size_t most);
+
     const ModelMeshes& meshes() const
     {
         return meshes_;
@@ -46,6 +47,7 @@ public:
     // The soft smoke's program and tile (ModernObjects::setSmoke makes its pieces); before create it is made with the
     // rest. False (`log` filled) when it cannot be had: it is off then.
     bool setSmoke(Smoke look, char* log = nullptr, size_t logSize = 0);
+
     Smoke smoke() const
     {
         return smokeLook_;
@@ -54,6 +56,7 @@ public:
     // The program of the shadows cut at the ground's edges (ModernObjects::setGroundShadows makes them); before create
     // it is made with the rest. False (`log` filled) when it cannot be had.
     bool setGroundShadows(GroundShadows shadows, char* log = nullptr, size_t logSize = 0);
+
     GroundShadows groundShadows() const
     {
         return groundShadows_;
@@ -65,11 +68,13 @@ public:
         float ambient = 0.0f;
         float sunLight = 0.0f;
     };
+
     // The objects that stand still drawn together (GatheredObjects.h), before setModels; off (the default): each by
     // itself. False when it cannot be had.
     bool setGathering(bool on, uint32_t moving = 0);
     // Once a picture, before its passes are drawn.
     void gather(const ModernObjects& objects, const Light& light, Look look);
+
     // The same for another view of the picture (a mirror's, the radar screen's), where the draws that change are
     // gathered too; else each is drawn by itself.
     void gatherView(const ModernObjects& objects, const Light& light, Look look)
@@ -79,34 +84,42 @@ public:
             gather(objects, light, look);
         }
     }
+
     // On (the default): the target's alpha becomes how much of a pixel is covered, for a picture shown over another;
     // off: whatever the last thing drawn leaves. The colours are the same.
     void setCovering(bool on)
     {
         covering_ = on;
     }
+
     // Once its passes are drawn: another view's objects are none of them.
     void gatheredDrawn()
     {
         gathering_ = false;
     }
+
     // The draws and marks within the pass, the palette's texture bound to unit 1. With `stencil` (the target has a
     // stencil buffer) the shadows darken each pixel once, wherever their triangles overlap, and a flat part is drawn
     // over the faces of its model that stand above it, by marks in the stencil (targetCleared).
     void draw(const ModernObjects& objects, const ModernCamera& camera, const DepthPass& pass, Look look,
               const Light& light, gl::GLuint paletteTexture, bool stencil);
+
     // The target drawn into next was cleared, its stencil at 0 too or as it was: then the first mark clears it.
     void targetCleared(bool stencil)
     {
         stencilMark_ = stencil ? 0 : 0xFF;
     }
+
     // Whether the stencil got a mark since this was asked last: a picture like the last one needs it clean or not.
     bool marked()
     {
         const bool was = marked_;
+
         marked_ = false;
+
         return was;
     }
+
     // The draws made in the last pass's drawing (the tests).
     size_t drawn() const
     {
@@ -120,6 +133,7 @@ private:
         gl::GLuint indices = 0;
         std::array<uint32_t, kMeshLists> first{}; // each list's first index in `indices`
     };
+
     static uint32_t upload(void* context, const ModelMesh& mesh, std::span<const MeshVertex> vertices,
                            const std::array<std::span<const uint16_t>, kMeshLists>& indices);
     void freeBuffers();

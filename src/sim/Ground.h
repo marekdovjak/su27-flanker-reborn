@@ -110,6 +110,7 @@ public:
     {
         return error_;
     }
+
     std::string_view badFile() const
     {
         return badFile_.view();

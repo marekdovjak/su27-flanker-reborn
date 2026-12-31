@@ -17,6 +17,7 @@ bool TerrainBlocks::holdsSubBlock(uint16_t z, uint16_t x) const
 {
     const uint16_t cornerZ = data::mapBlockCorner(z, data::MapLevel::SubBlock);
     const uint16_t cornerX = data::mapBlockCorner(x, data::MapLevel::SubBlock);
+
     for (const Kept<data::MapSubBlock>& entry : subBlocks_)
     {
         if (entry.used && entry.z == cornerZ && entry.x == cornerX)
@@ -24,6 +25,7 @@ bool TerrainBlocks::holdsSubBlock(uint16_t z, uint16_t x) const
             return true;
         }
     }
+
     return false;
 }
 
@@ -32,8 +34,11 @@ const Block* TerrainBlocks::find(std::array<Kept<Block>, N>& kept, uint16_t z, u
 {
     const uint16_t cornerZ = data::mapBlockCorner(z, level);
     const uint16_t cornerX = data::mapBlockCorner(x, level);
+
     ++clock_;
+
     Kept<Block>* oldest = &kept[0];
+
     for (Kept<Block>& entry : kept)
     {
         if (entry.used && entry.z == cornerZ && entry.x == cornerX)
@@ -41,22 +46,28 @@ const Block* TerrainBlocks::find(std::array<Kept<Block>, N>& kept, uint16_t z, u
             entry.lastUse = clock_;
             return entry.present ? &entry.block : nullptr;
         }
+
         if (!entry.used || (oldest->used && entry.lastUse < oldest->lastUse))
         {
             oldest = &entry;
         }
     }
+
     Kept<Block>& entry = *oldest;
+
     entry.used = true;
     entry.z = cornerZ;
     entry.x = cornerX;
     entry.lastUse = clock_;
     entry.present = false;
+
     const data::MapFileName name = data::mapFileName(cornerZ, cornerX, level);
     const std::span<const uint8_t> bytes = files_.mapFile(name.view());
+
     if (!bytes.empty())
     {
         const data::MapError error = entry.block.open(bytes);
+
         if (error == data::MapError::None)
         {
             entry.present = true;
@@ -66,6 +77,7 @@ const Block* TerrainBlocks::find(std::array<Kept<Block>, N>& kept, uint16_t z, u
             error_ = error;
         }
     }
+
     return entry.present ? &entry.block : nullptr;
 }
 

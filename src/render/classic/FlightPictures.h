@@ -124,12 +124,14 @@ public:
     // The frames written at the steps of the manifest's text (data's FrameManifest; copied) into `files`; false with
     // the reason in error().
     bool setSteps(std::string_view manifestText, PictureFiles& files);
+
     // Every picture drawn (a window's flight while classic flat is shown), not only those the manifest names; with
     // false again only those. The scene and the overlay's list are made at every picture either way.
     void drawEveryPicture(bool every = true)
     {
         everyPicture_ = every;
     }
+
     // Whether every picture drawn also keeps what a frame's file needs (its 3D world apart, its primitives with the
     // hashes of their bytes), as it does unless told otherwise. A flight that is only shown (the Symbian player) keeps
     // them for the manifest's pictures alone; the pictures are the same.
@@ -137,6 +139,7 @@ public:
     {
         keepEvery_ = keep;
     }
+
     // Classic smooth (render-classic.md "Classic smooth: the picture drawn"): with true every picture made also as
     // the original's OpenGL driver makes it (a window's flight while classic smooth is shown: classic flat's 8-bit
     // picture then only where that driver shows it, the map and the clock); with false again not. The smooth
@@ -156,23 +159,28 @@ public:
         Frame,
         Kept,
     };
+
     SmoothShown smoothShown() const
     {
         return smoothShown_;
     }
+
     const SmoothPicture* smoothPicture() const
     {
         return smoothPicture_;
     }
+
     std::span<const uint8_t> smoothFrame() const
     {
         return smoothFrame_;
     }
+
     // Counts the smooth pictures made (a new one: its value changes).
     uint32_t smoothVersion() const
     {
         return smoothVersion_;
     }
+
     // The latest picture made by the smooth driver now if it was not when it was made (classic smooth shown again by
     // F12 between two frames): the world from the latest snapshot, the overlay's list as that picture made it, the
     // palette after its end. false before the first picture or without the renderer's data.
@@ -188,46 +196,55 @@ public:
     // never the simulation's), made when a look is first given.
     void setOutsideLook(const scene::OutsideLook& look);
     scene::OutsideLook outsideLook() const;
+
     // Whether the last picture's 8-bit picture is drawn (frame() holds it).
     bool latestDrawn() const
     {
         return lastDrawn_;
     }
+
     // The latest frame snapshot (after the first picture).
     const scene::FrameSnapshot& snapshot() const
     {
         return *snapshot_;
     }
+
     // The picture's tables (FSIM.LBB's), read at the first picture; null before or when they do not read.
     const data::PictureTables* tables() const;
     // The flight's map blocks (its map library, each file read once and kept), made at the first picture; null before.
     sim::MapFiles* mapFiles() const;
+
     // The 2D overlay's list as the latest picture made it and the data it draws with (loaded at the first picture),
     // for the modern renderer; they live as long as this.
     const scene::OverlayList* overlay() const
     {
         return overlay_;
     }
+
     const scene::OverlayData* overlayData() const
     {
         return overlayData_;
     }
+
     // The sun's picture (sun.img of FS.LBB, mapped to the game's colours), read at the first picture; empty before
     // or without it.
     std::span<const uint8_t> sunPicture() const
     {
         return sun_;
     }
+
     // The objects' kinds and models (SHPLIB.LBB's) and the cells' objects' detail (su27.ini's, else FSIM.LBB's), read
     // at the first picture (null, 3 before): the modern renderer reads them too.
     const scene::ObjectModels* objectModels() const
     {
         return models_;
     }
+
     int32_t objectDetail() const
     {
         return objectDetail_;
     }
+
     // The world's and the overlay's drawing of the written pictures timed by the host's counter (none without one).
     void timePictures()
     {
@@ -239,6 +256,7 @@ public:
     {
         randomSearch_ = search;
     }
+
     // The heading of a crater of the flight (its place in the hits' store) in the picture being made. The original's is
     // what its memory held (weapons.md "The explosion"), the simulation's 0.
     void turnCrater(const sim::World& world, size_t crater, int16_t heading);
@@ -255,6 +273,7 @@ public:
     {
         return width_;
     }
+
     uint16_t height() const
     {
         return height_;
@@ -267,10 +286,12 @@ public:
     {
         return backgroundView_ == scene::ViewKind::None ? std::span<const uint8_t>() : background_;
     }
+
     uint32_t backgroundVersion() const
     {
         return backgroundVersion_;
     }
+
     // The map's cursor at a place of the original's 640 x 480 screen; with `click` the left button pressed there
     // (scene::Views::mapClick). Nothing before the first picture.
     void setMapPointer(int32_t x, int32_t y, bool click);
@@ -280,6 +301,7 @@ public:
     {
         return target_;
     }
+
     const data::FramePalette& palette() const;
     // The step whose state the last picture drew (the trace's number of the last step run before it).
     uint32_t step() const;
@@ -290,6 +312,7 @@ public:
     // (the scene's inputs with the camera, the 3D world's picture, the primitives: frame-replay draws it again) into
     // the sink; false when it cannot be made, the reason in `why` (not an error of the pictures: the flight goes on).
     bool writeLatestFrame(const sim::World& world, data::TraceSink& sink, std::string_view& why);
+
     // What failed so far (no memory, the overlay's data, the renderer's tables, a frame not written); empty: nothing.
     std::string_view error() const
     {
@@ -304,11 +327,13 @@ public:
     {
         return written_;
     }
+
     // The manifest's view of the latest picture it named (its frame's name is made with it).
     std::string_view frameView() const
     {
         return view_;
     }
+
     const PictureTimes& times() const
     {
         return times_;
@@ -429,6 +454,7 @@ private:
     bool pictured_ = false;  // a picture made
     bool timing_ = false;
     int32_t worldItems_ = 0;
+
     // The 3D world's camera as its picture left it (the frame's inputs: the radar screen's camera draws after it).
     struct WorldCamera
     {
@@ -438,6 +464,7 @@ private:
         int16_t halfWidth = 0;
         int16_t halfHeight = 0;
     } worldCamera_{};
+
     int32_t objectDetail_ = 3;  // the flight's (sim::World::objectDetail)
     uint64_t worldTicks_ = 0;   // the last picture's
     uint64_t overlayTicks_ = 0; //

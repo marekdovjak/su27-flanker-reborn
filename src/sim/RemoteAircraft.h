@@ -51,6 +51,7 @@ public:
         std::array<core::fixed::Vector3s, 2> axis{}; // the nose and the up axis
         std::array<core::fixed::Vector3i, 2> axisFine{};
     };
+
     State state;
     int32_t lagSteps = 0;   // the steps from its sending to its reading
     int32_t stepsSince = 0; // the steps since

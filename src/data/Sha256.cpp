@@ -43,19 +43,23 @@ void Sha256::reset()
 void Sha256::compress(const uint8_t* block)
 {
     std::array<uint32_t, 64> w;
+
     for (size_t i = 0; i < 16; ++i)
     {
         w[i] = readBigEndian(block + 4 * i);
     }
+
     for (size_t i = 16; i < 64; ++i)
     {
         const uint32_t s0 = std::rotr(w[i - 15], 7) ^ std::rotr(w[i - 15], 18) ^ (w[i - 15] >> 3);
         const uint32_t s1 = std::rotr(w[i - 2], 17) ^ std::rotr(w[i - 2], 19) ^ (w[i - 2] >> 10);
+
         w[i] = w[i - 16] + s0 + w[i - 7] + s1;
     }
 
     uint32_t a = state_[0], b = state_[1], c = state_[2], d = state_[3];
     uint32_t e = state_[4], f = state_[5], g = state_[6], h = state_[7];
+
     for (size_t i = 0; i < 64; ++i)
     {
         const uint32_t s1 = std::rotr(e, 6) ^ std::rotr(e, 11) ^ std::rotr(e, 25);
@@ -64,6 +68,7 @@ void Sha256::compress(const uint8_t* block)
         const uint32_t s0 = std::rotr(a, 2) ^ std::rotr(a, 13) ^ std::rotr(a, 22);
         const uint32_t majority = (a & b) ^ (a & c) ^ (b & c);
         const uint32_t t2 = s0 + majority;
+
         h = g;
         g = f;
         f = e;
@@ -73,6 +78,7 @@ void Sha256::compress(const uint8_t* block)
         b = a;
         a = t1 + t2;
     }
+
     state_[0] += a;
     state_[1] += b;
     state_[2] += c;
@@ -86,24 +92,30 @@ void Sha256::compress(const uint8_t* block)
 void Sha256::update(std::span<const uint8_t> bytes)
 {
     length_ += bytes.size();
+
     size_t next = 0;
+
     if (blockUsed_ > 0)
     {
         while (blockUsed_ < block_.size() && next < bytes.size())
         {
             block_[blockUsed_++] = bytes[next++];
         }
+
         if (blockUsed_ < block_.size())
         {
             return;
         }
+
         compress(block_.data());
         blockUsed_ = 0;
     }
+
     for (; bytes.size() - next >= block_.size(); next += block_.size())
     {
         compress(bytes.data() + next);
     }
+
     while (next < bytes.size())
     {
         block_[blockUsed_++] = bytes[next++];
@@ -113,28 +125,35 @@ void Sha256::update(std::span<const uint8_t> bytes)
 Sha256Digest Sha256::finish()
 {
     const uint64_t bitLength = length_ * 8;
+
     // A one bit, zeros up to 56 bytes of the last block, the length in bits as 64-bit big-endian.
     block_[blockUsed_++] = 0x80;
+
     if (blockUsed_ > 56)
     {
         while (blockUsed_ < block_.size())
         {
             block_[blockUsed_++] = 0;
         }
+
         compress(block_.data());
         blockUsed_ = 0;
     }
+
     while (blockUsed_ < 56)
     {
         block_[blockUsed_++] = 0;
     }
+
     for (int i = 7; i >= 0; --i)
     {
         block_[blockUsed_++] = static_cast<uint8_t>(bitLength >> (8 * i));
     }
+
     compress(block_.data());
 
     Sha256Digest digest;
+
     for (size_t i = 0; i < state_.size(); ++i)
     {
         digest[4 * i] = static_cast<uint8_t>(state_[i] >> 24);
@@ -142,25 +161,31 @@ Sha256Digest Sha256::finish()
         digest[4 * i + 2] = static_cast<uint8_t>(state_[i] >> 8);
         digest[4 * i + 3] = static_cast<uint8_t>(state_[i]);
     }
+
     reset();
+
     return digest;
 }
 
 Sha256Digest Sha256::of(std::span<const uint8_t> bytes)
 {
     Sha256 hash;
+
     hash.update(bytes);
+
     return hash.finish();
 }
 
 void sha256ToHex(const Sha256Digest& digest, std::span<char, 65> text)
 {
     constexpr char kDigits[] = "0123456789abcdef";
+
     for (size_t i = 0; i < digest.size(); ++i)
     {
         text[2 * i] = kDigits[digest[i] >> 4];
         text[2 * i + 1] = kDigits[digest[i] & 0x0F];
     }
+
     text[64] = '\0';
 }
 

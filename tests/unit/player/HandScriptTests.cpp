@@ -18,13 +18,16 @@ namespace
 std::vector<Input> at(HandScript& hand, Hands hands, uint32_t ms, std::string* picture = nullptr)
 {
     std::vector<Input> all;
+
     for (Input input{};;)
     {
         const HandScript::Given given = hand.next(hands, ms, input);
+
         if (given == HandScript::Given::Nothing)
         {
             return all;
         }
+
         if (given == HandScript::Given::Picture)
         {
             REQUIRE(picture != nullptr);
@@ -34,6 +37,7 @@ std::vector<Input> at(HandScript& hand, Hands hands, uint32_t ms, std::string* p
         {
             all.push_back(input);
         }
+
         REQUIRE(all.size() < 16);
     }
 }
@@ -42,6 +46,7 @@ std::vector<Input> at(HandScript& hand, Hands hands, uint32_t ms, std::string* p
 TEST_CASE("hand script: a tap in the menu, then two fingers in a flight")
 {
     HandScript hand;
+
     REQUIRE(hand.open("# a comment\n"
                       "menu\r\n"
                       "100 tap 320 180   # the button\n"
@@ -55,7 +60,9 @@ TEST_CASE("hand script: a tap in the menu, then two fingers in a flight")
     CHECK(hand.count() == 8);
     CHECK(at(hand, Hands::Flight, 5000).empty()); // the menu first
     CHECK(at(hand, Hands::Menu, 7000).empty());
+
     std::vector<Input> given = at(hand, Hands::Menu, 7100);
+
     REQUIRE(given.size() == 1);
     CHECK(given[0].kind == Input::Kind::FingerDown);
     CHECK(given[0].x == 320);
@@ -63,9 +70,12 @@ TEST_CASE("hand script: a tap in the menu, then two fingers in a flight")
     given = at(hand, Hands::Menu, 7190);
     REQUIRE(given.size() == 1);
     CHECK(given[0].kind == Input::Kind::FingerUp);
+
     std::string picture;
+
     CHECK(at(hand, Hands::Menu, 7200, &picture).empty());
     CHECK(picture == "first");
+
     // The flight's times count from its being there.
     CHECK(at(hand, Hands::Menu, 9000).empty());
     CHECK(at(hand, Hands::Watch, 20000).empty());
@@ -100,6 +110,7 @@ TEST_CASE("hand script: a tap in the menu, then two fingers in a flight")
 TEST_CASE("hand script: a line that cannot be read is named")
 {
     HandScript hand;
+
     CHECK(hand.open("menu\n100 tap 320\n") == 2);
     CHECK(hand.count() == 0);
     CHECK(hand.open("100 tap 1 1\n") == 1); // nothing says what the time counts from

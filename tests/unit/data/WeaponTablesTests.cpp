@@ -20,6 +20,7 @@ struct Section
     uint32_t size;
     uint32_t offset; // in the file
 };
+
 constexpr std::array<Section, 2> kSections{{
     {0x462000, 0x2000, 0x400},
     {0x465000, 0x3000, 0x2400},
@@ -57,6 +58,7 @@ uint32_t at(uint32_t address)
             return section.offset + (address - section.address);
         }
     }
+
     return 0;
 }
 
@@ -75,6 +77,7 @@ constexpr uint32_t kMissileRecord = 0x466BA8;
 void putMissile(uint32_t record, uint32_t n, uint32_t motor)
 {
     const uint32_t w = at(record);
+
     put32(w + 1, 0x413);
     put8(w + 0x11, 'R');
     put8(w + 0x1D, 0x20);
@@ -109,12 +112,16 @@ void makeFile()
     put16(kPe + 4, 0x14C);
     put16(kPe + 6, static_cast<uint32_t>(kSections.size()));
     put16(kPe + 20, 0xE0);
+
     const uint32_t optional = kPe + 24;
+
     put16(optional, 0x10B);
     put32(optional + 28, kBase);
+
     for (size_t i = 0; i < kSections.size(); ++i)
     {
         const uint32_t header = optional + 0xE0 + static_cast<uint32_t>(i * 40);
+
         put32(header + 8, kSections[i].size);
         put32(header + 12, kSections[i].address - kBase);
         put32(header + 16, kSections[i].size);
@@ -124,8 +131,10 @@ void makeFile()
     for (uint32_t n = 0; n < kAircraftTypes; ++n)
     {
         const uint32_t layout = kLayouts + 0x50 * n;
+
         put32(at(kAircraftTypesAddress + n * 0x63 + 0x5B), n == 1 ? 0 : layout);
         put16(at(layout), n + 1);
+
         for (uint32_t s = 0; s < kStations; ++s)
         {
             put16(at(layout + 2 + 6 * s), n);
@@ -133,8 +142,10 @@ void makeFile()
             put16(at(layout + 6 + 6 * s), u16(-static_cast<int32_t>(s)));
         }
     }
+
     // The motor tables: (0, 22), (64, -2), (764, 0) from the first byte, (0, -1), (16, 7) from 0x160.
     const uint32_t motors = at(kMotorTablesAddress);
+
     put32(motors, 0);
     put16(motors + 4, 22);
     put32(motors + 6, 64);
@@ -146,14 +157,18 @@ void makeFile()
     put16(motors + 0x16A, 7);
 
     put32(at(kWeaponTypesAddress + 4), kGunRecord);
+
     const uint32_t gun = at(kGunRecord);
+
     put32(gun + 1, 0x100);
     put8(gun + 5, 0x83); // a letter of the game's font
     put8(gun + 6, '3');
+
     for (uint32_t i = 0; i < 12; ++i)
     {
         put8(gun + 0x11 + i, 'G'); // a name of all 12 bytes, without its 0
     }
+
     put8(gun + 0x1D, 1);
     put32(gun + 0x1E, 1);
     put16(gun + 0x27, 1);
@@ -175,7 +190,9 @@ void makeFile()
     putMissile(kLaterMotorTypeAddresses[1], 49, kMotorTablesAddress + 0x160);
 
     put32(at(kWeaponTypesAddress + 3 * 4), kBombRecord);
+
     const uint32_t bomb = at(kBombRecord);
+
     put32(bomb + 1, 0x224);
     put32(bomb + 0x23, 237);
     put16(bomb + 0x2D, 237);
@@ -187,18 +204,23 @@ void makeFile()
     put32(at(kTankRecord) + 0x1E, 624);
 
     const uint32_t crash = at(kCrashWarheadAddress);
+
     put16(crash, 10);
     put16(crash + 2, 100);
     put16(crash + 4, 25);
+
     const uint32_t radar = at(kPlayerRadarAddress);
+
     for (uint32_t offset = 0; offset < 0x2C; offset += 2)
     {
         put16(radar + offset, 0x100 + offset);
     }
+
     put32(radar + 0x02, 4800000);
     put32(radar + 0x06, 4320000);
     put16(radar + 0x1C, u16(-0x1C7));
     put32(radar + 0x1E, 0x20);
+
     for (uint32_t i = 0; i < kApproachTables * kApproachBands; ++i)
     {
         put16(at(kApproachSpeedsAddress + 2 * i), 300 - 10 * i);
@@ -209,11 +231,15 @@ void makeFile()
 TEST_CASE("weapon tables: every table read at its place")
 {
     makeFile();
+
     const std::optional<WeaponTables> tables = readWeaponTables(gFile);
+
     REQUIRE(tables.has_value());
 
     CHECK_FALSE(tables->types[0].present);
+
     const WeaponType& gun = tables->types[1];
+
     CHECK(gun.present);
     CHECK(gun.category() == WeaponCategory::Gun);
     CHECK(gun.labelText() == "\x83"
@@ -233,6 +259,7 @@ TEST_CASE("weapon tables: every table read at its place")
     CHECK(gun.motor == kNoMotor);
 
     const WeaponType& missile = tables->types[2];
+
     CHECK(missile.category() == WeaponCategory::Missile);
     CHECK(missile.kind == 0x413u);
     CHECK(missile.nameText() == "R");
@@ -256,6 +283,7 @@ TEST_CASE("weapon tables: every table read at its place")
     CHECK(tables->types[49].range() == 2750 + 49);
 
     const WeaponType& bomb = tables->types[3];
+
     CHECK(bomb.category() == WeaponCategory::Bomb);
     CHECK(bomb.pylonKind == 237);
     CHECK(bomb.burstHeight() == 0x12080);
@@ -275,7 +303,9 @@ TEST_CASE("weapon tables: every table read at its place")
     CHECK(tables->stationLayouts[0].count == 1);
     CHECK_FALSE(tables->stationLayouts[1].present);
     CHECK(tables->stationLayouts[1].count == 0);
+
     const StationLayout& layout = tables->stationLayouts[13];
+
     CHECK(layout.count == 14);
     CHECK(layout.places[0].x == 13);
     CHECK(layout.places[11].x == 13);
@@ -283,6 +313,7 @@ TEST_CASE("weapon tables: every table read at its place")
     CHECK(layout.places[11].z == -11);
 
     const PlayerRadar& radar = tables->radar;
+
     CHECK(radar.kind == 0x100);
     CHECK(radar.searchRange == 4800000);
     CHECK(radar.trackRange == 4320000);
@@ -310,9 +341,13 @@ TEST_CASE("weapon tables: every table read at its place")
 TEST_CASE("weapon tables: the motor tables' entries by their offsets")
 {
     makeFile();
+
     const std::optional<WeaponTables> tables = readWeaponTables(gFile);
+
     REQUIRE(tables.has_value());
+
     const MotorTables& motors = tables->motors;
+
     CHECK(motors.at(0).fromAge == 0);
     CHECK(motors.at(0).acceleration == 22);
     CHECK(motors.at(6).fromAge == 64);
@@ -320,6 +355,7 @@ TEST_CASE("weapon tables: the motor tables' entries by their offsets")
     CHECK(motors.at(12).fromAge == 764);
     CHECK(motors.at(0x166).fromAge == 16);
     CHECK(motors.at(0x166).acceleration == 7);
+
     // Off the entries' grid it reads what lies there; outside the tables nothing.
     CHECK(motors.at(4).fromAge == (64 << 16 | 22));
     CHECK(motors.at(-1).fromAge == 0);
@@ -342,7 +378,9 @@ TEST_CASE("weapon tables: a missile's motor table outside the motor tables")
 
     makeFile();
     put32(at(kMissileRecord + 0x40), kMotorTablesAddress + kMotorTablesSize - 12);
+
     const std::optional<WeaponTables> last = readWeaponTables(gFile);
+
     REQUIRE(last.has_value());
     CHECK(last->types[2].motor == kMotorTablesSize - 12);
 
@@ -350,7 +388,9 @@ TEST_CASE("weapon tables: a missile's motor table outside the motor tables")
     makeFile();
     put32(at(kMissileRecord + 1), 0x320);
     put32(at(kMissileRecord + 0x40), 0);
+
     const std::optional<WeaponTables> rockets = readWeaponTables(gFile);
+
     REQUIRE(rockets.has_value());
     CHECK(rockets->types[2].category() == WeaponCategory::Rocket);
     CHECK(rockets->types[2].motor == kNoMotor);
@@ -361,7 +401,9 @@ TEST_CASE("weapon tables: the later motor table's types not found")
     makeFile();
     put32(at(kWeaponTypesAddress + 49 * 4), 0);
     put32(at(kWeaponTypesAddress + 26 * 4), kMissileRecord); // a second slot of the first missile's record
+
     const std::optional<WeaponTables> tables = readWeaponTables(gFile);
+
     REQUIRE(tables.has_value());
     CHECK(tables->laterMotorTypes[0] == kNoWeaponSlot);
     CHECK(tables->laterMotorTypes[1] == kNoWeaponSlot);

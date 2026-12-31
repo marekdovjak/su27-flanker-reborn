@@ -51,13 +51,16 @@ inline void setSampleObject(data::TraceRecordValues& values, const SampleFlight&
     const int32_t s = static_cast<int32_t>(step);
     const int32_t o = static_cast<int32_t>(object);
     size_t field = 0;
+
     values.setInt(field++, 10 + o);  // id
     values.setInt(field++, 100 + o); // kind
     values.setInt(field++, o % 2);   // side
+
     if (flight.newer)
     {
         values.setInt(field++, 150 - s); // ammo
     }
+
     values.setInt(field++, static_cast<int64_t>(0x80000000u | object)); // flags
     values.setInt(field++, 1000 * o + 10 * s);                          // position.x
     values.setInt(field++, -500 * o - s);                               // position.y
@@ -71,9 +74,11 @@ inline void setSampleObject(data::TraceRecordValues& values, const SampleFlight&
     values.setInt(field++, -o);                                         // damage
     values.setFloat(field++, 1000.5f - static_cast<float>(s) * 0.25f);  // fuel
     values.setDouble(field++, 18000.125 + o);                           // mass
+
     if (flight.newer)
     {
         const std::array<uint8_t, 3> blob = {1, 2, static_cast<uint8_t>(step)};
+
         values.setBytes(field++, blob);
     }
 }
@@ -91,6 +96,7 @@ inline data::TraceWriteError writeSampleFlight(data::TraceSink& sink, const Samp
         {"note.newer", "a later writer"},
     }};
     std::array<data::TraceControl, 3> controls = kSampleControls;
+
     if (flight.otherControls)
     {
         controls[1].value = -201;
@@ -127,23 +133,29 @@ inline data::TraceWriteError writeSampleFlight(data::TraceSink& sink, const Samp
         {"fuel", TraceType::F32, 0},
         {"mass", TraceType::F64, 0},
     }};
+
     if (flight.otherDamageType)
     {
         objectFields[13].type = TraceType::I16;
     }
+
     std::array<data::TraceFieldSpec, 18> newerObjectFields{};
     size_t newerCount = 0;
+
     for (size_t i = 0; i < objectFields.size(); ++i)
     {
         newerObjectFields[newerCount++] = objectFields[i];
+
         if (objectFields[i].name == "side")
         {
             newerObjectFields[newerCount++] = {"ammo", TraceType::U16, 0};
         }
     }
+
     newerObjectFields[newerCount++] = {"extra.blob", static_cast<TraceType>(200), 3};
 
     data::TraceHeadSpec head;
+
     head.properties = std::span<const data::TraceProperty>(properties.data(), flight.newer ? 7 : 6);
     head.controls = controls;
     head.stepFields = flight.newer ? std::span<const data::TraceFieldSpec>(kNewerStepFields)
@@ -153,63 +165,81 @@ inline data::TraceWriteError writeSampleFlight(data::TraceSink& sink, const Samp
 
     data::TraceWriter writer(sink);
     data::TraceWriteError error = writer.begin(head);
+
     if (error != data::TraceWriteError::None)
     {
         return error;
     }
+
     if (flight.newer)
     {
         // A block of a tag a later version might add: "XTRA", 3 bytes.
         const std::array<uint8_t, 11> block = {'X', 'T', 'R', 'A', 3, 0, 0, 0, 7, 8, 9};
+
         if (!sink.write(block))
         {
             return data::TraceWriteError::SinkFailed;
         }
     }
+
     for (uint32_t step = 0; step < flight.steps && error == data::TraceWriteError::None; ++step)
     {
         data::TraceRecordValues& values = writer.stepValues();
         size_t field = 0;
+
         if (flight.newer)
         {
             values.setFloat(field++, 3.5f + static_cast<float>(step));
         }
+
         values.setInt(field++, 0);
         values.setInt(field++, static_cast<int64_t>(12345u * (step + 1)));
         values.setInt(field++, static_cast<int64_t>(step) * 625 - 1);
         values.setInt(field++, static_cast<int64_t>(0xF000000000000000ull + step));
+
         const bool extra = flight.extraFrom >= 0 && step >= flight.extraFrom;
         const uint32_t count = flight.objects + (extra ? 1 : 0);
+
         error = writer.beginStep(step, count);
+
         for (uint32_t place = 0; place < count && error == data::TraceWriteError::None; ++place)
         {
             uint32_t object = place;
+
             if (flight.swapFrom >= 0 && step >= flight.swapFrom && (place == 1 || place == 2))
             {
                 object = 3 - place;
             }
+
             if (place == flight.objects)
             {
                 object = 89; // id 99
             }
+
             setSampleObject(writer.objectValues(), flight, step, object);
+
             if (static_cast<int64_t>(step) == flight.changeStep && place == flight.changeObject)
             {
                 const size_t positionX = flight.newer ? 5 : 4;
+
                 writer.objectValues().setInt(positionX,
                                              1000 * static_cast<int64_t>(object) + 10 * step + flight.changeBy);
             }
+
             error = writer.writeObject();
         }
+
         if (error == data::TraceWriteError::None)
         {
             error = writer.endStep();
         }
     }
+
     if (error == data::TraceWriteError::None && flight.end != data::TraceEnd::Unfinished)
     {
         error = writer.finish(flight.end, flight.reason);
     }
+
     return error;
 }
 

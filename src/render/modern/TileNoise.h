@@ -14,8 +14,10 @@ inline float noiseAt(int32_t x, int32_t y, int32_t cells, uint32_t seed)
     const uint32_t cx = static_cast<uint32_t>(((x % cells) + cells) % cells);
     const uint32_t cy = static_cast<uint32_t>(((y % cells) + cells) % cells);
     uint32_t h = (cx * 374761393u + cy * 668265263u) ^ (seed * 2246822519u);
+
     h = (h ^ (h >> 13)) * 1274126177u;
     h ^= h >> 16;
+
     return static_cast<float>(h & 0xFFFF) / 65535.0f;
 }
 
@@ -29,6 +31,7 @@ inline float smoothNoise(float x, float y, int32_t cells, uint32_t seed)
     const float fy = ease(y - static_cast<float>(iy));
     const float a = noiseAt(ix, iy, cells, seed) * (1.0f - fx) + noiseAt(ix + 1, iy, cells, seed) * fx;
     const float b = noiseAt(ix, iy + 1, cells, seed) * (1.0f - fx) + noiseAt(ix + 1, iy + 1, cells, seed) * fx;
+
     return a * (1.0f - fy) + b * fy;
 }
 

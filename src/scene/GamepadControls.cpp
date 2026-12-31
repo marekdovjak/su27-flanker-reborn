@@ -22,6 +22,7 @@ double absolute(double v)
 double past(double v, double quiet, double whole)
 {
     const double left = clampTo((absolute(v) - quiet) / (whole - quiet), 0.0, 1.0);
+
     return v < 0.0 ? -left : left;
 }
 
@@ -31,22 +32,27 @@ void stickAxes(double& x, double& y)
 {
     x = past(x, GamepadControls::kStickQuiet, GamepadControls::kStickWhole);
     y = past(y, GamepadControls::kStickQuiet, GamepadControls::kStickWhole);
+
     const double ax = absolute(x);
     const double ay = absolute(y);
     const double most = ax > ay ? ax : ay;
     const double least = ax > ay ? ay : ax;
+
     if (most <= 0.0)
     {
         return;
     }
+
     // The length over the larger part, sqrt(1 + (least / most)^2), by Newton's steps (no <cmath> here).
     const double ratio = least / most;
     const double square = 1.0 + ratio * ratio;
     double root = 1.0 + 0.5 * ratio * ratio;
+
     for (int32_t i = 0; i < 3; ++i)
     {
         root = 0.5 * (root + square / root);
     }
+
     x = clampTo(x * root, -1.0, 1.0);
     y = clampTo(y * root, -1.0, 1.0);
 }
@@ -79,15 +85,19 @@ void GamepadControls::act(TouchAction::Kind kind, uint16_t place)
 size_t GamepadControls::take(std::span<TouchAction> actions)
 {
     const size_t count = actionCount_ < actions.size() ? actionCount_ : actions.size();
+
     for (size_t i = 0; i < count; ++i)
     {
         actions[i] = actions_[i];
     }
+
     for (size_t i = count; i < actionCount_; ++i)
     {
         actions_[i - count] = actions_[i];
     }
+
     actionCount_ -= count;
+
     return count;
 }
 
@@ -97,6 +107,7 @@ void GamepadControls::hold(uint32_t pressed, uint32_t released, GamepadButton bu
     {
         act(TouchAction::Kind::Press, place);
     }
+
     if ((released & gamepadBit(button)) != 0)
     {
         act(TouchAction::Kind::Release, place);
@@ -107,12 +118,15 @@ void GamepadControls::throttle(double seconds, VirtualStick& stick)
 {
     const double before = stick.lever();
     const double lever = before + throttleBy_ * seconds / VirtualStick::kThrottleWay;
+
     if (throttleBy_ <= 0.0 || before > VirtualStick::kStopAt || lever <= VirtualStick::kStopAt)
     {
         stopHeld_ = 0.0;
         stick.setLever(lever);
+
         return;
     }
+
     // Against the stop: a trigger pulled deep and held there passes it.
     stopHeld_ = throttleBy_ >= kStopDepth ? stopHeld_ + seconds : 0.0;
     stick.setLever(stopHeld_ >= kStopHeld ? lever : VirtualStick::kStopAt);
@@ -122,16 +136,20 @@ void GamepadControls::step(Head& head, double by, double seconds, uint16_t less,
 {
     const double size = absolute(by);
     const int32_t side = size < kHeadFrom ? 0 : by < 0.0 ? -1 : 1;
+
     if (side != head.side)
     {
         head.side = side;
         head.wait = 0.0;
     }
+
     if (side == 0)
     {
         return;
     }
+
     head.wait -= seconds;
+
     if (head.wait <= 0.0)
     {
         act(TouchAction::Kind::Tap, side < 0 ? less : more);
@@ -143,15 +161,19 @@ void GamepadControls::look(double x, double y, const GamepadFlight& flight, doub
 {
     turnX_ = 0.0;
     turnY_ = 0.0;
+
     if (flight.turnsLook)
     {
         across_ = {};
         up_ = {};
         turnX_ = x * absolute(x) * kLookPace * seconds;
         turnY_ = y * absolute(y) * kLookPace * seconds;
+
         return;
     }
+
     const bool round = roundObject(flight.view);
+
     step(across_, x, seconds, round ? sim::kKeyNum6 : sim::kKeyNum4, round ? sim::kKeyNum4 : sim::kKeyNum6);
     step(up_, y, seconds, round ? sim::kKeyNum2 : sim::kKeyNum8, round ? sim::kKeyNum8 : sim::kKeyNum2);
 }
@@ -162,19 +184,24 @@ void GamepadControls::refresh(const GamepadState& given, const GamepadFlight& fl
     const double seconds = clampTo(us, 0.0, 1000000.0) / 1000000.0;
     const uint32_t pressed = pad.buttons & ~buttons_;
     const uint32_t released = buttons_ & ~pad.buttons;
+
     buttons_ = pad.buttons;
+
     const auto down = [&pad](GamepadButton button) { return (pad.buttons & gamepadBit(button)) != 0; };
     const auto now = [pressed](GamepadButton button) { return (pressed & gamepadBit(button)) != 0; };
 
     // Whether a hand moved it; one let go or taken away is not used.
     const std::array<double, 6> axes{pad.leftX, pad.leftY, pad.leftTrigger, pad.rightTrigger, pad.rightX, pad.rightY};
+
     moved_ = pressed != 0;
     movedFlight_ = now(GamepadButton::LeftShoulder) || now(GamepadButton::RightShoulder);
+
     for (size_t i = 0; i < axes.size(); ++i)
     {
         if (absolute(axes[i] - seen_[i]) > kMoved)
         {
             const bool away = absolute(axes[i]) > kMoved;
+
             moved_ = moved_ || away;
             movedFlight_ = movedFlight_ || (away && i < 4);
             seen_[i] = axes[i];
@@ -182,12 +209,15 @@ void GamepadControls::refresh(const GamepadState& given, const GamepadFlight& fl
     }
 
     turnReset_ = now(GamepadButton::RightStick);
+
     if (turnReset_)
     {
         act(TouchAction::Kind::Tap, sim::kKeyNum5);
     }
+
     double x = pad.rightX;
     double y = pad.rightY;
+
     stickAxes(x, y);
     look(x, y, flight, seconds);
 
@@ -195,11 +225,14 @@ void GamepadControls::refresh(const GamepadState& given, const GamepadFlight& fl
     {
         act(TouchAction::Kind::Tap, flight.view == ViewKind::Cockpit ? sim::kKeyF2 : sim::kKeyF1);
     }
+
     pauseAsked_ = now(GamepadButton::Start);
+
     if (!flight.flies)
     {
         throttleBy_ = 0.0;
         stick.setGamepad(0.0, 0.0, 0.0);
+
         return;
     }
 
@@ -216,28 +249,35 @@ void GamepadControls::refresh(const GamepadState& given, const GamepadFlight& fl
     hold(pressed, released, GamepadButton::X, sim::kKeyTab);
     hold(pressed, released, GamepadButton::Y, sim::kKeyBackspace);
     hold(pressed, released, GamepadButton::Left, sim::kKeyGrave);
+
     if (now(GamepadButton::B))
     {
         act(TouchAction::Kind::Tap, sim::kKeyQ);
     }
+
     if (now(GamepadButton::LeftStick))
     {
         act(TouchAction::Kind::Tap, sim::kKeyC);
     }
+
     if (now(GamepadButton::Up))
     {
         // The fighting modes round (Down is the navigation's).
         const int32_t next = flight.masterMode < 1 || flight.masterMode >= 5 ? 1 : flight.masterMode + 1;
+
         act(TouchAction::Kind::Tap, static_cast<uint16_t>(sim::kKey1 + next));
     }
+
     if (now(GamepadButton::Down))
     {
         act(TouchAction::Kind::Tap, sim::kKey1);
     }
+
     if (now(GamepadButton::Right))
     {
         // The close combat and the helmet's sight search by the EOS, the others by the radar.
         const bool eos = flight.masterMode == 2 || flight.masterMode == 5;
+
         act(TouchAction::Kind::Tap, eos ? sim::kKeyO : sim::kKeyI);
     }
 }
@@ -247,8 +287,10 @@ size_t GamepadByKeys::frame(const sim::PlayerInput& input, double throttleBy, Vi
 {
     std::array<bool, static_cast<size_t>(TouchKey::Count)> wanted{};
     const auto want = [&wanted](TouchKey key, bool on) { wanted[static_cast<size_t>(key)] = on; };
+
     // From here on a key's axis is held to its side.
     constexpr double kHeld = 0.4;
+
     want(TouchKey::StickLeft, stick.x() < -kHeld);
     want(TouchKey::StickRight, stick.x() > kHeld);
     want(TouchKey::RudderLeft, stick.rudder() < -kHeld);
@@ -257,12 +299,15 @@ size_t GamepadByKeys::frame(const sim::PlayerInput& input, double throttleBy, Vi
     // The pitch where a joystick at the same deflection puts it (the square of it, the stick back the pitch below 0);
     // each key's hold moves it by a growing step, so it is let go while the next one would pass.
     const double y = stick.y();
+
     pitching_ = pitching_ || y != 0.0;
+
     if (pitching_)
     {
         const double target = -y * absolute(y) * sim::PlayerInput::kFullDeflection;
         const double left = target - input.pitch;
         const double near = input.pitchStep > 24 ? 1.5 * input.pitchStep : 24.0;
+
         want(TouchKey::StickUp, left > near);
         want(TouchKey::StickDown, left < -near);
         pitching_ = y != 0.0 || absolute(left) > 24.0;
@@ -278,8 +323,10 @@ size_t GamepadByKeys::frame(const sim::PlayerInput& input, double throttleBy, Vi
         constexpr int32_t kAhead = 0x100; // more than from the military power to the afterburner
         constexpr int32_t kStep = 0x20;   // the key's
         const int32_t ahead = stick.throttle() - input.throttle;
+
         want(TouchKey::ThrottleUp, throttleBy > 0.0 && ahead > kStep);
         want(TouchKey::ThrottleDown, throttleBy < 0.0 && ahead < -kStep);
+
         if (ahead > kAhead || ahead < -kAhead)
         {
             stick.setThrottle(input.throttle + (ahead > 0 ? kAhead : -kAhead));
@@ -287,6 +334,7 @@ size_t GamepadByKeys::frame(const sim::PlayerInput& input, double throttleBy, Vi
     }
 
     size_t count = 0;
+
     for (size_t i = 0; i < wanted.size(); ++i)
     {
         if (wanted[i] != held_[i])
@@ -295,6 +343,7 @@ size_t GamepadByKeys::frame(const sim::PlayerInput& input, double throttleBy, Vi
             actions[count++] = {wanted[i] ? TouchAction::Kind::Press : TouchAction::Kind::Release, kFlyingKeys[i]};
         }
     }
+
     return count;
 }
 

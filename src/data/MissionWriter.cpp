@@ -14,10 +14,12 @@ constexpr size_t kLongestBody = 0xFFFF - 2; // a record's length counts its type
 std::string_view kept(std::string_view text, size_t most)
 {
     size_t length = 0;
+
     while (length < text.size() && length < most && text[length] != 0)
     {
         ++length;
     }
+
     return text.substr(0, length);
 }
 } // namespace
@@ -36,23 +38,27 @@ void MissionWriter::bytes(std::span<const uint8_t> bytes)
     {
         return;
     }
+
     if (!sink_->write(bytes))
     {
         failed_ = true;
         return;
     }
+
     size_ += bytes.size();
 }
 
 void MissionWriter::number(uint16_t value)
 {
     const std::array<uint8_t, 2> two{static_cast<uint8_t>(value), static_cast<uint8_t>(value >> 8)};
+
     bytes(two);
 }
 
 void MissionWriter::text(std::string_view text, size_t most)
 {
     const std::string_view written = kept(text, most);
+
     number(static_cast<uint16_t>(written.size()));
     bytes({reinterpret_cast<const uint8_t*>(written.data()), written.size()});
 }
@@ -61,7 +67,9 @@ void MissionWriter::begin(MissionVersion version, const MissionHeadRecord& head,
                           std::string_view briefing)
 {
     version_ = version;
+
     const std::string_view name = missionVersionText(version);
+
     bytes({reinterpret_cast<const uint8_t*>(name.data()), name.size()});
     number(sizeof(MissionHeadRecord));
     bytes(std::bit_cast<std::array<uint8_t, sizeof(MissionHeadRecord)>>(head));
@@ -74,6 +82,7 @@ bool MissionWriter::head(MissionRecordType type, size_t body)
 {
     number(static_cast<uint16_t>(body + 2));
     number(static_cast<uint16_t>(type));
+
     return ok();
 }
 
@@ -89,44 +98,56 @@ void MissionWriter::plain(MissionRecordType type, const Record& record)
 void MissionWriter::flightGroup(const MissionFlightGroup& group)
 {
     const FlightGroupRecord& record = group.group;
+
     if (record.side > Mission::kMaxSide)
     {
         refuse(MissionError::GroupSide);
     }
+
     if (record.type > Mission::kMaxGroupType)
     {
         refuse(MissionError::GroupType);
     }
+
     if (record.waypoints > Mission::kMaxWaypoints)
     {
         refuse(MissionError::GroupWaypoints);
     }
+
     if (record.extraCount > Mission::kMaxExtras)
     {
         refuse(MissionError::GroupExtras);
     }
+
     if (record.countMinus1 >= Mission::kMaxAircraft)
     {
         refuse(MissionError::GroupAircraft);
     }
+
     if (group.route.size() != sizeof(WaypointRecord) * record.waypoints)
     {
         refuse(MissionError::RecordSize);
     }
+
     const bool starts = version_ == MissionVersion::FM15;
+
     if (!ok() ||
         !head(MissionRecordType::FlightGroup, sizeof(FlightGroupRecord) + 4 * static_cast<size_t>(record.extraCount) +
                                                   group.route.size() + (starts ? 2 : 0)))
     {
         return;
     }
+
     bytes(std::bit_cast<std::array<uint8_t, sizeof(FlightGroupRecord)>>(record));
+
     for (size_t i = 0; i < record.extraCount; ++i)
     {
         number(static_cast<uint16_t>(group.extra[i]));
         number(static_cast<uint16_t>(group.extra[i] >> 16));
     }
+
     bytes(group.route);
+
     if (starts)
     {
         number(group.startWaypoint);
@@ -140,6 +161,7 @@ void MissionWriter::unit(const UnitRecord& record)
         refuse(MissionError::UnitSide);
         return;
     }
+
     plain(MissionRecordType::Unit, record);
 }
 
@@ -188,11 +210,13 @@ void MissionWriter::other(int16_t type, std::span<const uint8_t> body)
         refuse(MissionError::RecordSize); // the reader reads it: by its structure only
         return;
     }
+
     if (body.size() > kLongestBody)
     {
         refuse(MissionError::RecordSize);
         return;
     }
+
     number(static_cast<uint16_t>(body.size() + 2));
     number(static_cast<uint16_t>(type));
     bytes(body);
@@ -227,6 +251,7 @@ void MissionWriter::record(const MissionRecord& record)
         callsign(record.as<CallsignRecord>());
         return;
     }
+
     other(record.type, record.body);
 }
 
@@ -238,12 +263,15 @@ void MissionWriter::end()
 void writeMission(MissionWriter& writer, const Mission& mission, MissionVersion version)
 {
     writer.begin(version, mission.head(), mission.title(), mission.briefing());
+
     MissionRecordCursor cursor = mission.records();
     MissionRecord record;
+
     while (writer.ok() && cursor.next(record))
     {
         writer.record(record);
     }
+
     writer.end();
 }
 

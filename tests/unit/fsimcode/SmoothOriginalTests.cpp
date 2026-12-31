@@ -54,7 +54,9 @@ public:
     {
         d.view_ = &view;
         d.glare_ = 0;
+
         Camera& c = d.camera_;
+
         c.flags = static_cast<int16_t>(view.cameraFlags);
         c.sunDir = view.sunDirection;
         c.sunLight = view.sunLight;
@@ -64,7 +66,9 @@ public:
         c.view.right = view.right;
         c.view.bottom = view.bottom;
         c.setPose(view.pose.position, view.pose.axes.axis[2], view.pose.axes.axis[1], view.pose.axes.axis[0]);
+
         Rasteriser& raster = painter.rasteriser();
+
         raster.setViewCentre(c.view.originX, c.view.originY);
         raster.setClipRect({static_cast<int16_t>(c.view.left - c.view.originX),
                             static_cast<int16_t>(c.view.top - c.view.originY),
@@ -78,34 +82,42 @@ public:
         d.slots_.set(d.tables_, view.cameraFlags, view.clock);
         c.beginScene(d.root_);
     }
+
     static void sky(WorldDraw& d)
     {
         d.drawSky();
     }
+
     static Camera& camera(WorldDraw& d)
     {
         return d.camera_;
     }
+
     static Transform& terrain(WorldDraw& d)
     {
         return d.terrain_;
     }
+
     static const std::array<int16_t, data::kSceneSlots>& slots(const WorldDraw& d)
     {
         return d.slots_.slots();
     }
+
     static uint32_t& seed(WorldDraw& d)
     {
         return d.drawSeed_;
     }
+
     static bool mesh(WorldDraw& d, const data::TerrainMesh& mesh)
     {
         return d.drawMesh(mesh);
     }
+
     static void model(WorldDraw& d, uint32_t kind, int16_t clip, int16_t lodDistance, const Pose& pose,
                       int16_t stateCount, const std::array<uint8_t, 256>& states, Painter& painter)
     {
         auto item = std::make_unique<WorldDraw::ModelItem>();
+
         item->kind = kind;
         item->clip = clip;
         item->lodDistance = lodDistance;
@@ -114,10 +126,12 @@ public:
         item->states = states;
         d.drawModelItem(*item, painter);
     }
+
     static void puff(WorldDraw& d, int16_t x, int16_t y, int16_t size, int16_t pattern, uint8_t colour, uint8_t colour2,
                      Painter& painter)
     {
         WorldDraw::Item item;
+
         item.kind = DrawItemKind::Smoke;
         item.x = x;
         item.y = y;
@@ -127,26 +141,32 @@ public:
         item.colour2 = colour2;
         d.drawPuff(item, painter);
     }
+
     static void finish(WorldDraw& d, Painter& painter)
     {
         (void)d.list_.sort();
+
         for (const DrawEntry& entry : d.list_.entries())
         {
             painter.setDepth(entry.depth);
             d.drawItem(d.items_[entry.item], painter);
         }
+
         d.list_.end();
         d.painter_ = nullptr;
         d.camera_.endScene(d.root_);
         d.view_ = nullptr;
     }
+
     static uint32_t anomalies(const WorldDraw& d)
     {
         uint32_t n = 0;
+
         for (const uint32_t count : d.anomalyCounts_)
         {
             n += count;
         }
+
         return n;
     }
 };
@@ -204,12 +224,15 @@ public:
         state_ ^= state_ << 13;
         state_ ^= state_ >> 17;
         state_ ^= state_ << 5;
+
         return state_;
     }
+
     int32_t range(int32_t low, int32_t high) // low..high
     {
         return low + static_cast<int32_t>(next() % static_cast<uint32_t>(high - low + 1));
     }
+
     bool chance(uint32_t percent)
     {
         return next() % 100 < percent;
@@ -223,9 +246,11 @@ std::string text(const char* format, ...)
 {
     char buffer[1024];
     va_list arguments;
+
     va_start(arguments, format);
     std::vsnprintf(buffer, sizeof buffer, format, arguments);
     va_end(arguments);
+
     return buffer;
 }
 
@@ -244,7 +269,9 @@ template <typename T>
 T get(const uint8_t* bytes, size_t at)
 {
     T value{};
+
     std::memcpy(&value, bytes + at, sizeof(T));
+
     return value;
 }
 
@@ -280,12 +307,14 @@ struct Call
 const char* kindName(PrimitiveKind kind)
 {
     const std::span<const data::FrameKindSpec> kinds = framePrimitiveKinds(true);
+
     return static_cast<size_t>(kind) < kinds.size() ? kinds[static_cast<size_t>(kind)].name.data() : "?";
 }
 
 std::string describe(const Call& c)
 {
     std::string s = text("%s colour %u", kindName(c.kind), c.colour);
+
     switch (c.kind)
     {
     case PrimitiveKind::Polygon:
@@ -293,21 +322,27 @@ std::string describe(const Call& c)
     case PrimitiveKind::SmokePolygon:
         s += text(" colour2 %u fill %u pattern %016llx", c.colour2, c.fill, static_cast<unsigned long long>(c.pattern));
         [[fallthrough]];
+
     case PrimitiveKind::Polyline:
         s += text(" closed %d, %zu points:", c.closed, c.points.size());
+
         for (size_t i = 0; i < c.points.size() && i < 12; ++i)
         {
             s += text(" (%d %d", c.points[i].x, c.points[i].y);
             s += i < c.colours.size() ? text(" c%u)", c.colours[i]) : std::string(")");
         }
+
         break;
+
     case PrimitiveKind::Line:
         s += text(" (%d %d) (%d %d)", c.x, c.y, c.x2, c.y2);
         break;
+
     default:
         s += text(" (%d %d) symbol %d x %d / %d %08x", c.x, c.y, c.width, c.height, c.rowBytes, c.hash);
         break;
     }
+
     return s;
 }
 
@@ -315,10 +350,14 @@ std::string describe(const Call& c)
 void symbolOf(Call& c, const uint8_t* bytes)
 {
     c.width = get<int16_t>(bytes, 0);
+
     const uint16_t height = get<uint16_t>(bytes, 2);
+
     c.height = static_cast<int16_t>(height & 0x7FFF);
     c.rowBytes = get<int16_t>(bytes, 8);
+
     const size_t rows = c.height > 0 && c.rowBytes > 0 ? static_cast<size_t>(c.height) * c.rowBytes : 0;
+
     c.hash = primitiveHash(std::span<const uint8_t>(bytes + 10, rows), (height & 0x8000) == 0);
 }
 
@@ -329,6 +368,7 @@ public:
     void add(const Primitive& p) override
     {
         Call c;
+
         c.kind = p.kind;
         c.colour = p.colour;
         c.colour2 = p.colour2;
@@ -348,6 +388,7 @@ public:
         c.hash = p.hash;
         calls.push_back(std::move(c));
     }
+
     std::vector<Call> calls;
 };
 
@@ -361,38 +402,47 @@ public:
     {
         ++scenes_;
         calls_ += theirs.size();
+
         for (const Call& c : theirs)
         {
             ++kinds_[static_cast<size_t>(c.kind)];
         }
+
         std::string why;
         const size_t n = ours.size() < theirs.size() ? ours.size() : theirs.size();
+
         for (size_t i = 0; i < n && why.empty(); ++i)
         {
             why = differs(ours[i], theirs[i]);
+
             if (!why.empty())
             {
                 why = text("call %zu of %zu: %s\n  ours:  %s\n  their: %s", i, theirs.size(), why.c_str(),
                            describe(ours[i]).c_str(), describe(theirs[i]).c_str());
             }
         }
+
         if (why.empty() && ours.size() != theirs.size())
         {
             why = text("%zu calls, the original's %zu", ours.size(), theirs.size());
+
             if (n < ours.size())
             {
                 why += "\n  ours next:  " + describe(ours[n]);
             }
+
             if (n < theirs.size())
             {
                 why += "\n  their next: " + describe(theirs[n]);
             }
         }
+
         if (!why.empty() && differences_++ == 0)
         {
             first_ = what + ": " + why;
         }
     }
+
     // A scene where this program's drawing met a division fault or read past what it holds: the original is not run
     // there (a fault inside the original's own frame of exceptions ends the process: the system does not unwind a
     // handler in a mapped image, SafeSEH), and its reading past is not followed.
@@ -400,19 +450,23 @@ public:
     {
         ++skipped_;
     }
+
     // A case compared elsewhere: its difference's description, "" when none.
     void sceneOf(const std::string& why, const std::string& what)
     {
         ++scenes_;
         ++calls_;
+
         if (!why.empty() && differences_++ == 0)
         {
             first_ = what + ": " + why;
         }
     }
+
     void check() const
     {
         std::string kinds;
+
         for (size_t k = 0; k < kinds_.size(); ++k)
         {
             if (kinds_[k] != 0)
@@ -420,14 +474,17 @@ public:
                 kinds += text(" %s %llu", kindName(static_cast<PrimitiveKind>(k)), kinds_[k]);
             }
         }
+
         MESSAGE(std::string(name_) << ": " << scenes_ << " scenes (" << skipped_ << " more left out: a fault or a read "
                                    << "past), " << calls_ << " calls:" << kinds
                                    << (past_ != 0 ? text("; %llu smooth faces' colours read past theirs", past_)
                                                   : std::string()));
+
         if (differences_ != 0)
         {
             MESSAGE(std::string(name_) << ": " << differences_ << " differ, the first: " << first_);
         }
+
         CHECK(scenes_ > 0);
         CHECK(differences_ == 0);
     }
@@ -439,10 +496,12 @@ private:
         {
             return "the kind";
         }
+
         if (a.colour != b.colour)
         {
             return "the colour";
         }
+
         switch (a.kind)
         {
         case PrimitiveKind::Polygon:
@@ -454,14 +513,17 @@ private:
             {
                 return "the second colour, the fill or the pattern";
             }
+
             if (a.closed != b.closed)
             {
                 return "the closing argument";
             }
+
             if (a.points.size() != b.points.size())
             {
                 return "the count";
             }
+
             for (size_t i = 0; i < a.points.size(); ++i)
             {
                 if (a.points[i].x != b.points[i].x || a.points[i].y != b.points[i].y)
@@ -469,6 +531,7 @@ private:
                     return text("corner %zu", i);
                 }
             }
+
             if (a.kind == PrimitiveKind::SmoothPolygon)
             {
                 for (size_t i = 0; i < a.known && i < b.colours.size(); ++i)
@@ -478,23 +541,29 @@ private:
                         return text("corner %zu's colour", i);
                     }
                 }
+
                 if (a.known < b.colours.size())
                 {
                     ++past_;
                 }
             }
+
             return {};
+
         case PrimitiveKind::Line:
             return a.x != b.x || a.y != b.y || a.x2 != b.x2 || a.y2 != b.y2 ? "the line's ends" : "";
+
         case PrimitiveKind::Pixel:
         case PrimitiveKind::Marker:
             return a.x != b.x || a.y != b.y ? "the place" : "";
+
         case PrimitiveKind::Symbol:
         case PrimitiveKind::Point:
             return a.x != b.x || a.y != b.y || a.width != b.width || a.height != b.height || a.rowBytes != b.rowBytes ||
                            a.hash != b.hash
                        ? "the place or the symbol"
                        : "";
+
         default:
             return "a kind not compared";
         }
@@ -515,18 +584,23 @@ private:
 std::optional<std::vector<uint8_t>> readWhole(const std::string& path)
 {
     std::FILE* file = nullptr;
+
     if (fopen_s(&file, path.c_str(), "rb") != 0 || file == nullptr)
     {
         return std::nullopt;
     }
+
     std::vector<uint8_t> bytes;
     uint8_t buffer[65536];
     size_t got = 0;
+
     while ((got = std::fread(buffer, 1, sizeof buffer, file)) > 0)
     {
         bytes.insert(bytes.end(), buffer, buffer + got);
     }
+
     std::fclose(file);
+
     return bytes;
 }
 
@@ -536,11 +610,14 @@ public:
     std::span<const uint8_t> file(std::string_view name) override
     {
         auto found = files_.find(std::string(name));
+
         if (found == files_.end())
         {
             std::optional<std::vector<uint8_t>> bytes = readWhole(reborn::test::gameFolder() + "/" + std::string(name));
+
             found = files_.emplace(std::string(name), bytes ? std::move(*bytes) : std::vector<uint8_t>()).first;
         }
+
         return found->second;
     }
 
@@ -584,13 +661,17 @@ struct Original
     {
         std::memcpy(image.bytesAt(place), &value, sizeof value);
     }
+
     template <typename T>
     T read(uint32_t place)
     {
         T value{};
+
         std::memcpy(&value, image.bytesAt(place), sizeof value);
+
         return value;
     }
+
     // A runtime address of the image as the file names it.
     uint32_t fileAddress(uint32_t runtime) const
     {
@@ -605,16 +686,21 @@ Call& record(PrimitiveKind kind)
 {
     Original& o = original();
     Call c;
+
     c.kind = kind;
     c.colour = o.read<uint8_t>(kColour);
     c.colour2 = o.read<uint8_t>(kColour2);
     c.fill = o.read<uint8_t>(kFillMode);
+
     const uint32_t pattern = o.read<uint32_t>(kPattern);
+
     if (pattern != 0)
     {
         std::memcpy(&c.pattern, reinterpret_cast<const void*>(static_cast<uintptr_t>(pattern)), 8);
     }
+
     o.calls.push_back(std::move(c));
+
     return o.calls.back();
 }
 
@@ -629,13 +715,16 @@ void corners(Call& c, int32_t count, const int16_t* xy)
 void __cdecl hookPolygon(int32_t count, const int16_t* xy)
 {
     Original& o = original();
+
     // The smooth driver draws a polygon after the smoke's flag as its fan and clears the flag.
     const uint16_t flags = o.read<uint16_t>(kDriverFlags);
     const bool smoke = o.smooth && (flags & kSmokeFlag) != 0;
+
     if (smoke)
     {
         o.set<uint16_t>(kDriverFlags, static_cast<uint16_t>(flags & ~kSmokeFlag));
     }
+
     corners(record(smoke ? PrimitiveKind::SmokePolygon : PrimitiveKind::Polygon), count, xy);
 }
 
@@ -647,6 +736,7 @@ void __cdecl hookSoftwarePolygon(int32_t count, const int16_t* xy)
 void __cdecl hookSmoothPolygon(int32_t count, const int16_t* xy, const uint8_t* colours)
 {
     Call& c = record(PrimitiveKind::SmoothPolygon);
+
     corners(c, count, xy);
     c.colours.assign(colours, colours + (count > 0 ? count : 0));
 }
@@ -654,6 +744,7 @@ void __cdecl hookSmoothPolygon(int32_t count, const int16_t* xy, const uint8_t* 
 void __cdecl hookLine(int32_t x1, int32_t y1, int32_t x2, int32_t y2)
 {
     Call& c = record(PrimitiveKind::Line);
+
     c.x = x1;
     c.y = y1;
     c.x2 = x2;
@@ -663,19 +754,25 @@ void __cdecl hookLine(int32_t x1, int32_t y1, int32_t x2, int32_t y2)
 void __cdecl hookPolyline(int32_t count, const int16_t* xy, int32_t closed)
 {
     Original& o = original();
+
     if (o.smooth)
     {
         Call& c = record(PrimitiveKind::Polyline);
+
         corners(c, count, xy);
         c.closed = closed;
+
         return;
     }
+
     // The software's: count - 1 lines, and the last point back to the first when closed.
     int32_t i = 0;
+
     for (; i + 1 < count; ++i)
     {
         hookLine(xy[2 * i], xy[2 * i + 1], xy[2 * i + 2], xy[2 * i + 3]);
     }
+
     if (closed != 0 && count > 0)
     {
         hookLine(xy[2 * i], xy[2 * i + 1], xy[0], xy[1]);
@@ -687,6 +784,7 @@ void __cdecl hookPoints(int32_t count, const int16_t* xy, const uint8_t* symbol)
     for (int32_t i = 0; i < count; ++i)
     {
         Call& c = record(original().smooth ? PrimitiveKind::Point : PrimitiveKind::Symbol);
+
         c.x = xy[2 * i];
         c.y = xy[2 * i + 1];
         symbolOf(c, symbol);
@@ -698,6 +796,7 @@ void __cdecl hookMarkers(int32_t count, const int16_t* xy, uint32_t colour)
     for (int32_t i = 0; i < count; ++i)
     {
         Call& c = record(original().smooth ? PrimitiveKind::Marker : PrimitiveKind::Pixel);
+
         c.colour = static_cast<uint8_t>(colour);
         c.x = xy[2 * i];
         c.y = xy[2 * i + 1];
@@ -707,6 +806,7 @@ void __cdecl hookMarkers(int32_t count, const int16_t* xy, uint32_t colour)
 void __cdecl hookSpan(int32_t x, int32_t y, uint32_t colour)
 {
     Call& c = record(PrimitiveKind::Pixel);
+
     c.colour = static_cast<uint8_t>(colour);
     c.x = x;
     c.y = y;
@@ -715,6 +815,7 @@ void __cdecl hookSpan(int32_t x, int32_t y, uint32_t colour)
 void __cdecl hookGlyph(const uint8_t* symbol, int32_t x, int32_t y)
 {
     Call& c = record(PrimitiveKind::Symbol);
+
     c.x = x;
     c.y = y;
     symbolOf(c, symbol);
@@ -725,53 +826,68 @@ void __cdecl hookNothing() {}
 Original& original()
 {
     static Original* loaded = nullptr;
+
     if (loaded != nullptr)
     {
         return *loaded;
     }
+
     Original* o = loaded = new Original;
     const std::string folder = reborn::test::gameFolder();
+
     if (folder.empty())
     {
         o->error = "no game folder (REBORN_GAME_DIR)";
         return *o;
     }
+
     const std::string path = folder + "/FSIM.LBB";
+
     if (!o->image.load(path))
     {
         o->error = o->image.error();
         return *o;
     }
+
     const std::optional<std::vector<uint8_t>> fsim = readWhole(path);
     const std::optional<data::PictureTables> tables = fsim ? data::readPictureTables(*fsim) : std::nullopt;
     const std::optional<data::TrigTableData> trig = fsim ? data::readTrigTables(*fsim) : std::nullopt;
+
     if (!tables || !trig)
     {
         o->error = path + ": the tables cannot be read";
         return *o;
     }
+
     o->tables = *tables;
     o->trig = *trig;
+
     std::vector<uint8_t> scratch(2 * 0x10000);
+
     if (sim::loadGameData(o->folder, o->game, scratch).error != sim::GameDataError::None)
     {
         o->error = "the game's data cannot be read";
         return *o;
     }
+
     o->arena.resize(4 * 1024 * 1024);
+
     if (scene::loadObjectModels(o->folder, o->game, o->arena, o->models).error != scene::ObjectModelsError::None)
     {
         o->error = "the objects' models cannot be read";
         return *o;
     }
+
     // MSVCRT's own _ftol (the meshes' colours).
     const HMODULE msvcrt = LoadLibraryA("msvcrt.dll");
     void* ftol = msvcrt != nullptr ? reinterpret_cast<void*>(GetProcAddress(msvcrt, "_ftol")) : nullptr;
+
     if (ftol == nullptr)
     {
         o->error = "msvcrt.dll's _ftol not found";
         return *o;
     }
+
     o->set<uint32_t>(kFtolImport, address(ftol));
     o->set<uint8_t>(kColourBaseAddress, render::classic::kColourBase);
 
@@ -779,20 +895,27 @@ Original& original()
     for (uint32_t kind = 0; kind < data::kObjectKinds; ++kind)
     {
         uint8_t* record = o->image.bytesAt(kObjectKinds + kind * kObjectKindSize);
+
         put<uint32_t>(record, 0, 0);
     }
+
     o->copies.resize(data::kObjectKinds);
+
     for (uint32_t kind = 0; kind < data::kObjectKinds; ++kind)
     {
         const data::ModelShape* shape = o->models.shape(kind);
+
         if (shape == nullptr)
         {
             continue;
         }
+
         const std::span<const uint8_t> file = shape->bytesFrom(static_cast<uint16_t>(data::kModelOffsetBase));
+
         o->copies[kind].assign(file.begin(), file.end());
         o->copies[kind].resize(file.size() + 256, 0);
         put<uint32_t>(o->image.bytesAt(kObjectKinds + kind * kObjectKindSize), 0, address(o->copies[kind].data()));
+
         if (kind != 0)
         {
             o->modelKinds.push_back(kind);
@@ -804,6 +927,7 @@ Original& original()
     {
         o->set<uint32_t>(kDriver + 4 * slot, address(reinterpret_cast<const void*>(&hookNothing)));
     }
+
     o->set<uint32_t>(kDriver + 4 * 1, address(reinterpret_cast<const void*>(&hookLine)));
     o->set<uint32_t>(kDriver + 4 * 2, address(reinterpret_cast<const void*>(&hookPolyline)));
     o->set<uint32_t>(kDriver + 4 * 3, address(reinterpret_cast<const void*>(&hookPoints)));
@@ -818,6 +942,7 @@ Original& original()
     o->list.resize(kDrawListLength + 1);
     o->blocks = std::make_unique<scene::TerrainBlocks>(o->noMap);
     o->draw = std::make_unique<WorldDraw>(o->tables, *o->blocks, std::span<const uint8_t>(), &o->models);
+
     return *o;
 }
 
@@ -828,6 +953,7 @@ bool available()
         MESSAGE("skipped: " << original().error);
         return false;
     }
+
     return true;
 }
 
@@ -856,6 +982,7 @@ struct RawTransform
 void writeTransform(RawTransform& raw, const Transform& t, uint32_t camera, uint32_t saved)
 {
     Original& o = original();
+
     putPose(raw.bytes, 0x00, t.pose);
     put(raw.bytes, 0x1E, uint32_t{t.projected ? 1u : 0u});
     put(raw.bytes, 0x22, t.clip);
@@ -875,6 +1002,7 @@ void writeTransform(RawTransform& raw, const Transform& t, uint32_t camera, uint
 void writeCamera(RawCamera& raw, const Camera& c)
 {
     Original& o = original();
+
     std::memset(raw.bytes, 0, sizeof raw.bytes);
     put(raw.bytes, 0x04, c.view);
     put(raw.bytes, 0x14, c.flags);
@@ -884,7 +1012,9 @@ void writeCamera(RawCamera& raw, const Camera& c)
     put(raw.bytes, 0x20, c.halfWidth);
     put(raw.bytes, 0x22, c.halfHeight);
     put(raw.bytes, 0x24, raw.self() + 0x28);
+
     RawTransform own;
+
     writeTransform(own, c.own, 0, 0);
     std::memcpy(raw.bytes + 0x28, own.bytes, 0x79);
     putPose(raw.bytes, 0xA1, c.pose);
@@ -903,6 +1033,7 @@ void writeCamera(RawCamera& raw, const Camera& c)
 void beginTheirs(RawCamera& camera, bool smooth)
 {
     Original& o = original();
+
     o.calls.clear();
     o.smooth = smooth;
     o.set<uint16_t>(kDriverMode, smooth ? kModeSmooth : kModeSoftware);
@@ -912,7 +1043,9 @@ void beginTheirs(RawCamera& camera, bool smooth)
     o.set<uint8_t>(kFillMode, 0);
     o.set<uint32_t>(kPattern, 0);
     o.set<uint32_t>(kDrawPool, address(o.pool.data()));
+
     const uint32_t args[] = {address(o.pool.data()), uint32_t{kDrawPoolBytes}};
+
     o.image.callStack(kPoolBegin, args, 2);
     o.set<uint32_t>(kCurrentCamera, camera.self());
 }
@@ -922,19 +1055,24 @@ void finishTheirs(RawCamera& camera)
 {
     Original& o = original();
     const int16_t count = get<int16_t>(camera.bytes, 0x103);
+
     if (count > 1)
     {
         const uint32_t args[] = {address(o.list.data()), 0, static_cast<uint32_t>(count - 1)};
+
         o.image.callStack(kSortDrawList, args, 3);
     }
+
     for (int16_t i = 0; i < count; ++i)
     {
         // The entry's item: its offset in the pool.
         const uint32_t item = address(o.pool.data()) + static_cast<uint32_t>(o.list[static_cast<size_t>(i)].item);
         const uint32_t table = get<uint32_t>(reinterpret_cast<const uint8_t*>(static_cast<uintptr_t>(item)), 0);
         const uint32_t routine = get<uint32_t>(reinterpret_cast<const uint8_t*>(static_cast<uintptr_t>(table)), 4);
+
         o.image.callThis(o.fileAddress(routine), item);
     }
+
     o.image.callStack(kPoolEnd, nullptr, 0);
 }
 
@@ -949,29 +1087,37 @@ WorldView randomView(Random& random)
 {
     WorldView v;
     static const int16_t heights[] = {480, 462, 368};
+
     v.left = 0;
     v.top = 0;
     v.width = 640;
     v.height = heights[random.next() % 3];
     v.right = 639;
     v.bottom = static_cast<int16_t>(v.height - 1);
+
     const int16_t aspect = static_cast<int16_t>(random.chance(80) ? 7500 : random.range(3000, 9000));
+
     v.cornerLeft = -10000;
     v.cornerTop = static_cast<int16_t>(-aspect);
     v.cornerRight = 10000;
     v.cornerBottom = aspect;
     v.cornerDistance = static_cast<int16_t>(random.chance(70) ? 10000 : random.range(4000, 30000));
+
     const int32_t altitudes[] = {random.range(0, 3000), random.range(0, 100000), random.range(0, 0x400000)};
+
     v.pose.position = {random.range(0, 0x7FFFFF), altitudes[random.next() % 3], random.range(0, 0x7FFFFF)};
     v.pose.axes = randomAxes(random);
+
     Vector3s sun = {static_cast<int16_t>(random.range(-0x4000, 0x4000)),
                     static_cast<int16_t>(random.range(-0x4000, 0x4000)),
                     static_cast<int16_t>(random.range(-0x4000, 0x4000))};
+
     core::fixed::normalize(sun);
     v.sunDirection = sun;
     v.sunLight = static_cast<int16_t>(random.range(0, 0x4000));
     v.ambient = static_cast<int16_t>(random.range(0, 0x4000));
     v.clock = random.next();
+
     return v;
 }
 
@@ -989,6 +1135,7 @@ struct Painting
         raster.setFillMode(0);
         raster.setPattern(nullptr);
         kept.calls.clear();
+
         return std::make_unique<Painter>(raster, &kept, smooth ? PaintDriver::Smooth : PaintDriver::Software);
     }
 };
@@ -1010,37 +1157,51 @@ TEST_CASE("original: the sky's bands under the smooth and the software driver (S
     {
         return;
     }
+
     Original& o = original();
     Comparison sky("Sky_draw");
     Random random(0x5C1E5u);
     auto painting = std::make_unique<Painting>();
+
     for (int i = 0; i < 100000; ++i)
     {
         const bool smooth = random.chance(80);
         WorldView view = randomView(random);
+
         view.cameraFlags = static_cast<uint16_t>(random.next() & ~uint32_t{0x4002}); // no sun, no radar's map
+
         // Ours: drawSky between the scene's start and its list drawn.
         const std::unique_ptr<Painter> painter = painting->painter(smooth);
         WorldDraw& d = *o.draw;
+
         WorldDrawProbe::begin(d, view, *painter);
+
         RawCamera camera;
+
         writeCamera(camera, WorldDrawProbe::camera(d));
+
         const uint32_t anomalies = WorldDrawProbe::anomalies(d);
+
         WorldDrawProbe::sky(d);
         WorldDrawProbe::finish(d, *painter);
+
         if (WorldDrawProbe::anomalies(d) != anomalies)
         {
             sky.skip(); // a fault or a read past a table: the original's not run (see kinds of skips above)
             continue;
         }
+
         // Theirs: the same camera, Sky_draw, the list sorted and drawn.
         beginTheirs(camera, smooth);
+
         uint8_t skyObject[0x40] = {};
         const OriginalResult r = o.image.callThis(kSkyDraw, address(skyObject));
+
         finishTheirs(camera);
         CHECK(r.exception == 0);
         sky.scene(painting->kept.calls, o.calls, viewText(view, smooth));
     }
+
     sky.check();
 }
 
@@ -1061,47 +1222,63 @@ std::vector<uint8_t> randomMesh(Random& random)
     const bool level = random.chance(15);
 
     std::vector<uint8_t> b(sizeof(data::TerrainMeshRecord) + 2 * static_cast<size_t>(faceEnd));
+
     const auto u16 = [&b](int32_t v)
     {
         b.push_back(static_cast<uint8_t>(v));
         b.push_back(static_cast<uint8_t>(v >> 8));
     };
+
     const uint16_t verticesOffset = static_cast<uint16_t>(b.size());
+
     for (int16_t i = 0; i < vertices; ++i)
     {
         u16(random.range(-reach, reach)); // z
         u16(random.range(-reach, reach)); // x
+
         int32_t height = flat ? 0 : random.range(level ? 0 : -reach / 8, reach / 3);
+
         if (random.chance(10))
         {
             height = 0;
         }
+
         if (level)
         {
             height = 40;
         }
+
         u16(height);
     }
+
     std::vector<uint16_t> offsets;
+
     for (int16_t f = 0; f < faceEnd; ++f)
     {
         offsets.push_back(static_cast<uint16_t>(b.size()));
+
         const int16_t most = f < faceEndLow ? lowVertices : f < faceEndFar ? farVertices : vertices;
         Vector3s normal = {static_cast<int16_t>(random.range(-0x4000, 0x4000)),
                            static_cast<int16_t>(random.range(-0x4000, 0x4000)),
                            static_cast<int16_t>(random.range(-0x4000, 0x4000))};
+
         core::fixed::normalize(normal);
         u16(normal.x);
         u16(normal.y);
         u16(normal.z);
+
         const int16_t count = static_cast<int16_t>(random.range(3, 7));
+
         u16(count);
+
         for (int16_t k = 0; k < count; ++k)
         {
             u16(random.range(0, most - 1));
         }
     }
+
     data::TerrainMeshRecord head{};
+
     head.classId = 0x2006;
     head.bytes = static_cast<uint16_t>(b.size() - 2);
     head.radius = static_cast<int16_t>(reach * 3 / 2);
@@ -1118,10 +1295,12 @@ std::vector<uint8_t> randomMesh(Random& random)
     head.faceEnd = faceEnd;
     head.verticesOffset = verticesOffset;
     std::memcpy(b.data(), &head, sizeof head);
+
     for (size_t f = 0; f < offsets.size(); ++f)
     {
         std::memcpy(b.data() + sizeof head + 2 * f, &offsets[f], 2);
     }
+
     return b;
 }
 } // namespace
@@ -1132,50 +1311,70 @@ TEST_CASE("original: the terrain's meshes under the smooth and the software driv
     {
         return;
     }
+
     Original& o = original();
     Comparison meshes("TerrainMesh_draw");
     Random random(0x3E5Au);
     auto painting = std::make_unique<Painting>();
     uint64_t refused = 0;
+
     for (int i = 0; i < 60000; ++i)
     {
         const bool smooth = random.chance(80);
         const std::vector<uint8_t> bytes = randomMesh(random);
         data::TerrainMesh mesh;
+
         if (mesh.open(bytes) != data::MapError::None)
         {
             ++refused;
             continue;
         }
+
         WorldView view = randomView(random);
+
         view.cameraFlags = static_cast<uint16_t>(0x1000 | (random.chance(50) ? 0x2000 : 0));
+
         // The tile's frame in camera space: turned any way, ahead of the camera, its vertices in 2^shift units.
         static const uint8_t shifts[] = {1, 3, 5, 7};
         const uint8_t shift = shifts[random.next() % 4];
         Pose tile{};
+
         tile.axes = randomAxes(random);
+
         const int32_t ahead = random.chance(60) ? random.range(1000, 60000) : random.range(-20000, 400000);
+
         tile.position = {random.range(-ahead, ahead), random.range(-ahead, ahead), ahead};
 
         const std::unique_ptr<Painter> painter = painting->painter(smooth);
         WorldDraw& d = *o.draw;
+
         WorldDrawProbe::begin(d, view, *painter);
+
         Camera& c = WorldDrawProbe::camera(d);
         Transform& t = WorldDrawProbe::terrain(d);
+
         t.begin(c, tile, shift);
+
         if (random.chance(25))
         {
             t.projectToPixels();
         }
+
         RawCamera camera;
+
         writeCamera(camera, c);
+
         RawTransform transform;
+
         writeTransform(transform, t, camera.self(), camera.self() + 0x28);
         put(camera.bytes, 0x24, transform.self());
+
         const uint32_t anomalies = WorldDrawProbe::anomalies(d);
         const bool whole = WorldDrawProbe::mesh(d, mesh); // false: a division fault (the tile's anomaly)
+
         t.unlink();
         WorldDrawProbe::finish(d, *painter);
+
         if (!whole || WorldDrawProbe::anomalies(d) != anomalies)
         {
             meshes.skip();
@@ -1183,9 +1382,12 @@ TEST_CASE("original: the terrain's meshes under the smooth and the software driv
         }
 
         std::vector<uint8_t> theirMesh(bytes.size() + 2 + 64, 0);
+
         std::memcpy(theirMesh.data() + 2, bytes.data(), bytes.size()); // its vtable before it, unread
         beginTheirs(camera, smooth);
+
         const OriginalResult r = o.image.callThis(kTerrainMeshDraw, address(theirMesh.data()));
+
         finishTheirs(camera);
         CHECK(r.exception == 0);
         meshes.scene(painting->kept.calls, o.calls,
@@ -1193,6 +1395,7 @@ TEST_CASE("original: the terrain's meshes under the smooth and the software driv
                           ahead, t.projected ? 1 : 0, mesh.head().faceEndLow, mesh.head().faceEndFar,
                           mesh.head().faceEnd));
     }
+
     MESSAGE("meshes refused by the map's checks: " << refused);
     meshes.check();
 }
@@ -1203,56 +1406,78 @@ TEST_CASE("original: the models under the smooth and the software driver (DrawMo
     {
         return;
     }
+
     Original& o = original();
+
     REQUIRE(!o.modelKinds.empty());
+
     Comparison models("DrawModel");
     Random random(0x30DE15u);
     auto painting = std::make_unique<Painting>();
     uint64_t seeds = 0;
+
     for (int i = 0; i < 60000; ++i)
     {
         const bool smooth = random.chance(80);
         const uint32_t kind = o.modelKinds[random.next() % o.modelKinds.size()];
         WorldView view = randomView(random);
+
         view.cameraFlags = static_cast<uint16_t>(random.next() & ~uint32_t{0x4002}) | (random.chance(60) ? 1 : 0);
+
         // The object in camera space, turned any way, ahead within its kind's sizes.
         const int32_t size = o.models.shape(kind)->head().size;
         const int32_t ahead = random.range(size / 2 + 50, 40 * size + 4000);
         Pose pose{};
+
         pose.axes = randomAxes(random);
         pose.position = {random.range(-ahead, ahead), random.range(-ahead, ahead), ahead};
+
         const int16_t clip = random.chance(50) ? int16_t{0} : int16_t{0x1F};
         const int16_t lod =
             static_cast<int16_t>(random.chance(70) ? random.range(0, ahead >> 5) : random.range(0, 0x7FFF));
         std::array<uint8_t, 256> states{};
         int16_t stateCount = 0;
+
         if (random.chance(20))
         {
             stateCount = static_cast<int16_t>(random.range(1, 40));
+
             for (int16_t s = 0; s < stateCount; ++s)
             {
                 const uint16_t word =
                     static_cast<uint16_t>(random.chance(50) ? random.range(0, 0x7FFF) : random.next());
+
                 std::memcpy(states.data() + 2 * s, &word, 2);
             }
         }
+
         const uint32_t seed = random.next();
 
         const std::unique_ptr<Painter> painter = painting->painter(smooth);
         WorldDraw& d = *o.draw;
+
         WorldDrawProbe::begin(d, view, *painter);
+
         Camera& c = WorldDrawProbe::camera(d);
         RawCamera camera;
+
         writeCamera(camera, c);
+
         RawTransform root;
+
         writeTransform(root, *c.current, camera.self(), camera.self() + 0x28);
         put(camera.bytes, 0x24, root.self());
         WorldDrawProbe::seed(d) = seed;
+
         const uint32_t anomalies = WorldDrawProbe::anomalies(d);
+
         WorldDrawProbe::model(d, kind, clip, lod, pose, stateCount, states, *painter);
+
         const uint32_t ourSeed = WorldDrawProbe::seed(d);
         const std::array<int16_t, data::kSceneSlots> slots = WorldDrawProbe::slots(d);
+
         WorldDrawProbe::finish(d, *painter);
+
         if (WorldDrawProbe::anomalies(d) != anomalies)
         {
             models.skip();
@@ -1261,37 +1486,50 @@ TEST_CASE("original: the models under the smooth and the software driver (DrawMo
 
         // Theirs as ModelItem_draw calls DrawModel: a transform of the item's pose linked and prepared at shift 0.
         beginTheirs(camera, smooth);
+
         for (size_t s = 0; s < 62; ++s)
         {
             o.set<int16_t>(kSceneSlots + static_cast<uint32_t>(2 * s), slots[s]);
         }
+
         o.set<uint32_t>(kDrawSeed, seed);
+
         RawTransform item;
         Transform plain;
+
         plain.pose = pose;
         writeTransform(item, plain, camera.self(), root.self());
         put(camera.bytes, 0x24, item.self());
+
         const uint32_t shiftArgs[] = {0};
+
         o.image.callThis(kPrepareTransform, item.self(), shiftArgs, 1);
         put(item.bytes, 0x22, clip);
         o.set<uint32_t>(kModelDrawFlags, 1);
         o.set<uint32_t>(kModelDistance, static_cast<uint16_t>(lod));
+
         uint8_t* model = o.copies[kind].data();
+
         o.set<uint32_t>(kModelBase, address(model) - 4);
+
         std::array<uint8_t, 256> theirStates = states;
         const uint32_t args[] = {stateCount == 0 ? 0u : address(theirStates.data()), 1};
         const OriginalResult r = o.image.callThis(kDrawModel, address(model), args, 2);
+
         put(camera.bytes, 0x24, root.self());
         o.image.callStack(kPoolEnd, nullptr, 0);
         CHECK(r.exception == 0);
+
         if (o.read<uint32_t>(kDrawSeed) != ourSeed)
         {
             ++seeds;
         }
+
         models.scene(painting->kept.calls, o.calls,
                      text("kind %u, %s, ahead %d, clip %d, lod %d, states %d, flags %04x, fault %08x", kind,
                           smooth ? "smooth" : "software", ahead, clip, lod, stateCount, view.cameraFlags, r.exception));
     }
+
     CHECK(seeds == 0);
     models.check();
 }
@@ -1302,10 +1540,12 @@ TEST_CASE("original: the smoke's puffs under the smooth and the software driver 
     {
         return;
     }
+
     Original& o = original();
     Comparison puffs("SmokeItem_draw");
     Random random(0x5340CEu);
     auto painting = std::make_unique<Painting>();
+
     for (int i = 0; i < 200000; ++i)
     {
         const bool smooth = random.chance(70);
@@ -1316,10 +1556,13 @@ TEST_CASE("original: the smoke's puffs under the smooth and the software driver 
         const uint8_t colour = static_cast<uint8_t>(random.range(0, 15));
         const uint8_t colour2 = static_cast<uint8_t>(random.chance(50) ? 0 : random.range(1, 15));
         const std::unique_ptr<Painter> painter = painting->painter(smooth);
+
         painter->rasteriser().setViewCentre(320, 240);
         painter->rasteriser().setClipRect({-320, -240, 319, 239});
         WorldDrawProbe::puff(*o.draw, x, y, size, pattern, colour, colour2, *painter);
+
         const bool markLeft = painter->smokeMarked() && smooth;
+
         CHECK_FALSE(markLeft);
 
         o.calls.clear();
@@ -1342,9 +1585,12 @@ TEST_CASE("original: the smoke's puffs under the smooth and the software driver 
         puffs.scene(painting->kept.calls, o.calls,
                     text("%s (%d %d) size %d pattern %d colours %u %u", smooth ? "smooth" : "software", x, y, size,
                          pattern, colour, colour2));
+
         const bool flagLeft = (o.read<uint16_t>(kDriverFlags) & kSmokeFlag) != 0;
+
         CHECK(flagLeft == !smooth);
     }
+
     puffs.check();
 }
 
@@ -1419,6 +1665,7 @@ void glVertex(float x, float y)
 void __stdcall hookBegin(uint32_t mode)
 {
     GlBatch b;
+
     b.mode = mode;
     b.blend = g_gl.blend;
     b.stipple = g_gl.stipple;
@@ -1428,44 +1675,54 @@ void __stdcall hookBegin(uint32_t mode)
     g_gl.batches.push_back(std::move(b));
     g_gl.inside = true;
 }
+
 void __stdcall hookEnd()
 {
     g_gl.inside = false;
 }
+
 void __stdcall hookVertex2s(int16_t x, int16_t y)
 {
     glVertex(x, y);
 }
+
 void __stdcall hookVertex2sv(const int16_t* v)
 {
     glVertex(v[0], v[1]);
 }
+
 void __stdcall hookColor3ubv(const uint8_t* c)
 {
     g_gl.rgba = {c[0], c[1], c[2], 0xFF};
 }
+
 void __stdcall hookColor4ub(uint8_t r, uint8_t g, uint8_t b, uint8_t a)
 {
     g_gl.rgba = {r, g, b, a};
 }
+
 void __stdcall hookEnable(uint32_t cap)
 {
     g_gl.blend = cap == kGlBlend ? true : g_gl.blend;
     g_gl.stipple = cap == kGlStipple ? true : g_gl.stipple;
 }
+
 void __stdcall hookDisable(uint32_t cap)
 {
     g_gl.blend = cap == kGlBlend ? false : g_gl.blend;
     g_gl.stipple = cap == kGlStipple ? false : g_gl.stipple;
 }
+
 void __stdcall hookShadeModel(uint32_t mode)
 {
     g_gl.smooth = mode == kGlSmooth;
 }
+
 void __stdcall hookPushMatrix()
 {
     g_gl.stack.push_back(g_gl.stack.back());
 }
+
 void __stdcall hookPopMatrix()
 {
     if (g_gl.stack.size() > 1)
@@ -1473,19 +1730,23 @@ void __stdcall hookPopMatrix()
         g_gl.stack.pop_back();
     }
 }
+
 void __stdcall hookTranslatef(float x, float y, float)
 {
     g_gl.stack.back()[0] += x;
     g_gl.stack.back()[1] += y;
 }
+
 void __stdcall hookPointSize(float size)
 {
     g_gl.pointSize = size;
 }
+
 void __stdcall hookPolygonStipple(const uint8_t* mask)
 {
     std::memcpy(g_gl.mask.data(), mask, g_gl.mask.size());
 }
+
 void __stdcall hookPixelStorei(uint32_t, int32_t) {}
 void __stdcall hookUnknown()
 {
@@ -1497,6 +1758,7 @@ void hookGl(Original& o)
 {
     const auto at = [&o](uint32_t place, auto* hook)
     { o.set<uint32_t>(place, address(reinterpret_cast<const void*>(hook))); };
+
     at(0x51C544, &hookBegin);
     at(0x51C554, &hookEnd);
     at(0x51C550, &hookVertex2s);
@@ -1540,11 +1802,14 @@ std::string batchText(const GlBatch& b)
 {
     std::string s = text("mode %u blend %d stipple %d smooth %d point %.0f:", b.mode, b.blend, b.stipple, b.smooth,
                          static_cast<double>(b.pointSize));
+
     for (size_t i = 0; i < b.vertices.size() && i < 14; ++i)
     {
         const GlVertex& v = b.vertices[i];
+
         s += text(" (%.0f %.0f #%u a%u)", static_cast<double>(v.x), static_cast<double>(v.y), v.rgba[0], v.rgba[3]);
     }
+
     return s;
 }
 
@@ -1552,43 +1817,57 @@ std::string batchText(const GlBatch& b)
 std::vector<GlBatch> expected(const Primitive& p, const SmoothLook& look, const std::array<uint8_t, 128>& mask)
 {
     std::vector<GlBatch> out;
+
     if (look.shape == SmoothShape::None)
     {
         return out;
     }
+
     GlBatch b;
     const auto vertex = [&](int32_t x, int32_t y, std::array<uint8_t, 4> rgba)
     { b.vertices.push_back({static_cast<float>(x + look.offsetX), static_cast<float>(y + look.offsetY), rgba}); };
     std::array<uint8_t, 4> rgba = rgbOfEntry(look.entry);
+
     rgba[3] = look.alpha;
+
     const std::span<const Corner> drawn =
         look.shape == SmoothShape::Lines ? std::span<const Corner>() : p.points.subspan(look.first, look.count);
+
     b.blend = look.blend;
     b.stipple = look.stipple;
     b.pointSize = look.pointSize == 0 ? 1.0f : static_cast<float>(look.pointSize);
+
     switch (look.shape)
     {
     case SmoothShape::Polygon:
         b.mode = 9;
+
         for (const Corner& c : drawn)
         {
             vertex(c.x, c.y, rgba);
         }
+
         if (look.stipple)
         {
             b.mask = mask;
         }
+
         break;
+
     case SmoothShape::Shaded:
         b.mode = 9;
         b.smooth = true;
+
         for (size_t i = 0; i < drawn.size(); ++i)
         {
             std::array<uint8_t, 4> corner = rgbOf(p.colours[i]);
+
             corner[3] = 0xFF;
             vertex(drawn[i].x, drawn[i].y, corner);
         }
+
         break;
+
     case SmoothShape::Fan:
     {
         b.mode = 6;
@@ -1596,33 +1875,44 @@ std::vector<GlBatch> expected(const Primitive& p, const SmoothLook& look, const 
         rgba[3] = 0xFF;
         vertex(look.centre.x, look.centre.y, rgba);
         rgba[3] = 0;
+
         for (const Corner& c : drawn)
         {
             vertex(c.x, c.y, rgba);
         }
+
         vertex(drawn[0].x, drawn[0].y, rgba);
+
         break;
     }
+
     case SmoothShape::Lines:
         b.mode = 1;
         vertex(p.x, p.y, rgba);
         vertex(p.x2, p.y2, rgba);
         break;
+
     case SmoothShape::LineStrip:
         b.mode = 3;
+
         for (const Corner& c : drawn)
         {
             vertex(c.x, c.y, rgba);
         }
+
         break;
+
     case SmoothShape::Points:
         b.mode = 0;
         vertex(p.x, p.y, rgba);
         break;
+
     default:
         break;
     }
+
     out.push_back(std::move(b));
+
     return out;
 }
 
@@ -1635,11 +1925,13 @@ std::string batchesDiffer(const std::vector<GlBatch>& ours, const std::vector<Gl
                (theirs.empty() ? std::string() : "\n  their: " + batchText(theirs[0])) +
                (ours.empty() ? std::string() : "\n  ours:  " + batchText(ours[0]));
     }
+
     for (size_t i = 0; i < ours.size(); ++i)
     {
         const GlBatch& a = ours[i];
         const GlBatch& b = theirs[i];
         bool same = a.mode == b.mode && a.vertices.size() == b.vertices.size();
+
         // The state each mode's look depends on: polygons their blending, stipple and shading; points their size.
         if (a.mode == 9 || a.mode == 6)
         {
@@ -1650,21 +1942,26 @@ std::string batchesDiffer(const std::vector<GlBatch>& ours, const std::vector<Gl
         {
             same = same && !b.blend && (a.mode != 0 || a.pointSize == b.pointSize);
         }
+
         for (size_t k = 0; same && k < a.vertices.size(); ++k)
         {
             const GlVertex& u = a.vertices[k];
             const GlVertex& v = b.vertices[k];
+
             // A polygon's alpha only when blended (opaque ones set no alpha).
             const bool alpha = a.blend || a.mode == 6;
+
             same = u.x == v.x && u.y == v.y && u.rgba[0] == v.rgba[0] && u.rgba[1] == v.rgba[1] &&
                    u.rgba[2] == v.rgba[2] && (!alpha || u.rgba[3] == v.rgba[3]);
         }
+
         if (!same)
         {
             return "\n  ours:  " + batchText(a) + (a.stipple && a.mask != b.mask ? " (another stipple)" : "") +
                    "\n  their: " + batchText(b);
         }
     }
+
     return {};
 }
 
@@ -1674,6 +1971,7 @@ uint64_t randomPattern(Random& random, const std::array<uint64_t, 24>& pool)
     {
         return pool[random.next() % pool.size()];
     }
+
     return (static_cast<uint64_t>(random.next()) << 32) | random.next();
 }
 
@@ -1683,10 +1981,12 @@ std::vector<Corner> randomCorners(Random& random, int32_t count)
 {
     std::vector<Corner> c(static_cast<size_t>(count));
     const int32_t spread = random.chance(70) ? 330 : 900;
+
     for (Corner& k : c)
     {
         k = {static_cast<int16_t>(random.range(-spread, spread)), static_cast<int16_t>(random.range(-spread, spread))};
     }
+
     if (count >= 3 && random.chance(30))
     {
         c[1].x = c[0].x;
@@ -1697,9 +1997,11 @@ std::vector<Corner> randomCorners(Random& random, int32_t count)
         c[1].y = c[0].y;
         c[c.size() - 1].y = random.chance(80) ? c[1].y : c[0].y - 1;
     }
+
     if (random.chance(10))
     {
         const int16_t side = static_cast<int16_t>(random.chance(50) ? 321 : -321);
+
         for (Corner& k : c)
         {
             if (random.chance(50))
@@ -1712,6 +2014,7 @@ std::vector<Corner> randomCorners(Random& random, int32_t count)
             }
         }
     }
+
     return c;
 }
 } // namespace
@@ -1723,57 +2026,80 @@ TEST_CASE("original: how the OpenGL driver draws each call against smoothLook (G
     {
         return;
     }
+
     Original& o = original();
+
     // The RGB table as it names itself (the image's own bytes put back after).
     std::array<uint8_t, 1024> savedTable{};
+
     std::memcpy(savedTable.data(), o.image.bytesAt(kRgbTable), savedTable.size());
+
     for (uint32_t i = 0; i < 256; ++i)
     {
         const std::array<uint8_t, 4> rgb = rgbOf(i);
+
         std::memcpy(o.image.bytesAt(kRgbTable + 4 * i), rgb.data(), 4);
     }
+
     hookGl(o);
+
     Random random(0x6C5Du);
     std::array<uint64_t, 24> pool{};
+
     for (uint64_t& p : pool)
     {
         p = (static_cast<uint64_t>(random.next()) << 32) | random.next();
     }
+
     SmoothStipples stipples;
     Comparison looks("the OpenGL driver");
     std::array<uint64_t, 8> shapes{};
     uint64_t staleStipples = 0;
+
     alignas(8) std::array<uint8_t, 8> pattern{};
+
     static uint8_t symbol[16] = {2, 0, 2, 0, 0, 0, 0, 0, 1, 0, 0xC0, 0xC0};
+
     for (int i = 0; i < 400000; ++i)
     {
         Primitive p;
         const uint32_t which = random.next() % 100;
+
         p.colour = static_cast<uint8_t>(random.next());
+
         const bool centred = random.chance(50);
+
         p.centreX = static_cast<int16_t>(centred ? 320 : random.range(0, 639));
         p.centreY = static_cast<int16_t>(centred ? 240 : random.range(0, 479));
+
         // The scene's polygons have 3 corners or more (the driver reads the second and the last corner of any).
         const int32_t count = random.range(which < 60 ? 3 : 1, 12);
         std::vector<Corner> corners = randomCorners(random, count);
         std::vector<uint8_t> colours(corners.size());
+
         for (uint8_t& c : colours)
         {
             c = static_cast<uint8_t>(random.next());
         }
+
         p.points = corners;
         o.set<uint8_t>(kColour, p.colour);
         o.set<int16_t>(kCentre, p.centreX);
         o.set<int16_t>(kCentre + 2, p.centreY);
         g_gl.batches.clear();
+
         uint64_t inEffect = 0;
         std::vector<uint32_t> args;
         uint32_t routine = 0;
+
         if (which < 45)
         {
             const bool smoke = which < 10;
+
             p.kind = smoke ? PrimitiveKind::SmokePolygon : PrimitiveKind::Polygon;
+
             static const uint8_t fills[] = {0, 0, 6, 6, 6, 1, 2, 3, 4, 5, 7};
+
             p.fill = fills[random.next() % std::size(fills)];
             p.pattern = randomPattern(random, pool);
             std::memcpy(pattern.data(), &p.pattern, 8);
@@ -1812,39 +2138,53 @@ TEST_CASE("original: how the OpenGL driver draws each call against smoothLook (G
         else
         {
             static const PrimitiveKind kinds[] = {PrimitiveKind::Point, PrimitiveKind::Marker, PrimitiveKind::Pixel};
+
             p.kind = kinds[(which - 80) % 3];
             p.points = {};
             p.x = corners[0].x;
             p.y = corners[0].y;
+
             const uint32_t argument = random.next() & 0xFF;
+
             if (p.kind != PrimitiveKind::Point)
             {
                 p.colour = static_cast<uint8_t>(argument);
             }
+
             routine = p.kind == PrimitiveKind::Point ? kGlPoint : p.kind == PrimitiveKind::Marker ? kGlMarker : kGlSpan;
             args = p.kind == PrimitiveKind::Pixel
                        ? std::vector<uint32_t>{static_cast<uint32_t>(p.x), static_cast<uint32_t>(p.y), argument}
                        : std::vector<uint32_t>{1, address(corners.data()),
                                                p.kind == PrimitiveKind::Point ? address(symbol) : argument};
         }
+
         const SmoothLook look = smoothLook(p);
+
         ++shapes[static_cast<size_t>(look.shape)];
+
         if (look.shape == SmoothShape::Polygon && look.stipple)
         {
             inEffect = stipples.use(p.pattern);
             staleStipples += inEffect != p.pattern ? 1 : 0;
         }
+
         const OriginalResult r = o.image.callStack(routine, args.data(), static_cast<uint32_t>(args.size()));
+
         CHECK(r.exception == 0);
+
         const std::string why = batchesDiffer(expected(p, look, SmoothStipples::mask(inEffect)), g_gl.batches);
+
         looks.sceneOf(why, text("call %d (%s colour %u fill %u centre %d %d, %d corners)", i, kindName(p.kind),
                                 p.colour, p.fill, p.centreX, p.centreY, count));
+
         if (p.kind == PrimitiveKind::SmokePolygon)
         {
             const bool flagLeft = (o.read<uint16_t>(kDriverFlags) & kSmokeFlag) != 0;
+
             CHECK(flagLeft == (look.shape == SmoothShape::None));
         }
     }
+
     std::memcpy(o.image.bytesAt(kRgbTable), savedTable.data(), savedTable.size());
     MESSAGE("the OpenGL driver's shapes: none " << shapes[0] << ", polygon " << shapes[1] << ", shaded " << shapes[2]
                                                 << ", fan " << shapes[3] << ", lines " << shapes[4] << ", line strip "

@@ -85,7 +85,9 @@ bool Engines::fail(size_t engine)
     {
         return false;
     }
+
     state[engine] = EngineState::Burning;
+
     return true;
 }
 
@@ -94,6 +96,7 @@ void Engines::run(size_t engine, const Inputs& inputs, uint32_t& lamps)
     const int32_t throttle = inputs.throttle;
     int32_t wantedRpm = kIdleRpm;
     int32_t wantedThrust = 0;
+
     if (throttle < kThrottleIdle)
     {
         wantedRpm = kIdleRpm;
@@ -118,6 +121,7 @@ void Engines::run(size_t engine, const Inputs& inputs, uint32_t& lamps)
     const int32_t shift = (rpm[engine] <= kMilitaryRpm ? 1 : 0) + 4;
     int32_t now = thrust[engine];
     int32_t difference = sub(wantedThrust, now);
+
     thrust[engine] = magnitude(difference) < kAtOnce ? wantedThrust : add(sar(difference, shift), now);
     now = rpm[engine];
     difference = sub(wantedRpm, now);
@@ -131,7 +135,9 @@ void Engines::run(size_t engine, const Inputs& inputs, uint32_t& lamps)
     {
         lamps &= ~afterburnerLamp(engine);
     }
+
     const int32_t limited = rpm[engine] >= kMilitaryRpm ? kMilitaryRpm : rpm[engine];
+
     temperature[engine] = add(sar(sub(limited, kIdleRpm), 2), int32_t{0x140});
 
     if (fuel <= 0)
@@ -148,12 +154,14 @@ void Engines::run(size_t engine, const Inputs& inputs, uint32_t& lamps)
         {
             fuelLampLit = true;
         }
+
         lamps |= kLampFuelLow;
     }
     else
     {
         lamps &= ~uint32_t{kLampFuelLow};
     }
+
     drag[engine] = thrust[engine] == 0 ? deadEngineDrag : 0;
 }
 
@@ -163,14 +171,17 @@ void Engines::burning(size_t engine, uint32_t& lamps)
     {
         temperature[engine] = add(temperature[engine], 2);
     }
+
     if (rpm[engine] > kIdleRpm)
     {
         rpm[engine] = sub(rpm[engine], 0x19);
     }
+
     if (temperature[engine] < kBurnOut)
     {
         return;
     }
+
     state[engine] = EngineState::Stopped;
     burnt[engine] = 1;
     thrust[engine] = 0;
@@ -186,21 +197,27 @@ void Engines::stopped(size_t engine, const Inputs& inputs, uint32_t& lamps)
         {
             state[engine] = EngineState::Running;
         }
+
         return;
     }
+
     if (rpm[engine] > 10)
     {
         rpm[engine] = sub(rpm[engine], 10);
     }
+
     if ((inputs.clock & 0xF) == 0 && temperature[engine] > 25)
     {
         temperature[engine] = sub(temperature[engine], 5);
     }
+
     if (rpm[engine] <= 10 && temperature[engine] <= 25)
     {
         spinning[engine] = 0;
     }
+
     const uint32_t lamp = engine == 0 ? kLampOverheatLeft : kLampOverheatRight;
+
     if (temperature[engine] > kOverheat)
     {
         lamps |= lamp;
@@ -215,49 +232,65 @@ int32_t Engines::thrustAndFuel(const data::FlightModelTables& tables, const data
                                int16_t mach, int32_t altitude)
 {
     const int32_t fuelLeft = fuel;
+
     if (fuelLeft <= 0)
     {
         afterburnerThrust = 0;
         maxThrust = 0;
+
         return 0;
     }
+
     // The row at or below the Mach number (this code stops at the table's ends; no flight reaches them).
     while (thrustRow > 0 && mach < tables.thrustRows[thrustRow].mach)
     {
         --thrustRow;
     }
+
     while (thrustRow + 1 < data::kThrustRows && tables.thrustRows[thrustRow + 1].mach < mach)
     {
         ++thrustRow;
     }
+
     const data::ThrustRow& row = tables.thrustRows[thrustRow];
     const int32_t above = sub(int32_t{mach}, row.mach);
     const int32_t military = add(sar(mul(above, row.maxThrustSlope), 12), row.maxThrust);
+
     maxThrust = military;
+
     const int32_t afterburner = add(sar(mul(above, row.afterburnerThrustSlope), 12), row.afterburnerThrust);
+
     afterburnerThrust = afterburner;
 
     int32_t height = divide(shl(altitude, 12), kLapseHeight);
+
     if (height > 0x1000)
     {
         height = 0x1000;
     }
+
     const int32_t lapse = sub(int32_t{0x1000}, sar(mul(height, height), 12));
     const int32_t militaryThere = sar(mul(lapse, military), 12);
     const int32_t afterburnerThere = sar(mul(lapse, afterburner), 12);
     const int32_t scaled = sar(mul(int32_t{atmosphere.thrustScale}, militaryThere), 14);
+
     maxThrust = scaled;
     afterburnerThrust = add(sub(afterburnerThere, militaryThere), scaled);
 
     std::array<int32_t, 2> flow{};
+
     for (size_t engine = 0; engine < 2; ++engine)
     {
         const int32_t rate =
             rpm[engine] > kMilitaryRpm ? afterburnerFuel : sar(mul(fuelFlow, int32_t{atmosphere.fuelScale}), 14);
+
         flow[engine] = sar(mul(thrust[engine], rate), 10);
     }
+
     const int32_t used = sar(add(flow[1], flow[0]), 1);
+
     fuel = sub(fuelLeft, used);
+
     return used;
 }
 

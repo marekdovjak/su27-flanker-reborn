@@ -11,11 +11,13 @@ FileLookup::Found FileLookup::find(std::string_view name) const
         {
             continue;
         }
+
         if (const std::optional<LibraryEntry> entry = library->find(name))
         {
             return {library, *entry};
         }
     }
+
     return {};
 }
 

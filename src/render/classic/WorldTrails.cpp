@@ -42,16 +42,20 @@ int16_t fadedEnd(const scene::DrawnTrail& trail, uint32_t age)
     int16_t along = low16(int32_t{low16(trail.width)} + low16(static_cast<int32_t>(age)));
     int16_t step = static_cast<int16_t>((trail.steps & 3) + 1);
     int16_t at = trail.head;
+
     for (int32_t count = 1; count < static_cast<int32_t>(scene::DrawnTrail::kPoints) && at != trail.tail; ++count)
     {
         along = low16(int32_t{along} + step);
+
         if (along >= kFaded)
         {
             return at;
         }
+
         step = kAlongStep;
         at = at == kLastPlace ? int16_t{0} : static_cast<int16_t>(at + 1);
     }
+
     return trail.tail;
 }
 } // namespace
@@ -71,16 +75,20 @@ void WorldDraw::drawTrail(const scene::DrawnTrail& trail)
     {
         return;
     }
+
     if (trail.head < 0 || trail.head > kLastPlace || trail.tail < 0 || trail.tail > kLastPlace)
     {
         return;
     }
+
     Camera& c = camera_;
     Transform transform{};
+
     transform.beginFromCurrent(c);
     transform.pose.position = fixed::toOuter(transform.pose, trail.position);
     transform.clip = 0x1F;
     transform.prepare(kTrailShift);
+
     if (transform.unit >= kNearUnits)
     {
         transform.unlink();
@@ -102,8 +110,11 @@ void WorldDraw::drawTrail(const scene::DrawnTrail& trail)
                               x86::add(x86::sar(x86::sub(trail.position.y, c.pose.position.y), 3), int32_t{half.y}),
                               x86::add(x86::sar(x86::sub(trail.position.z, c.pose.position.z), 3), int32_t{half.z})};
     Vector3s eye{};
+
     fixed::scaleTo14(fromEye, eye);
+
     Vector3s across = fixed::cross14(eye, half);
+
     fixed::normalize(across);
 
     // The vertices, two a place, from the newest place to the end.
@@ -112,6 +123,7 @@ void WorldDraw::drawTrail(const scene::DrawnTrail& trail)
     int16_t tail = endBefore;
     int16_t along = low16(int32_t{low16(trail.width)} + low16(static_cast<int32_t>(trail.age)));
     const int16_t first = static_cast<int16_t>((trail.steps & 3) + 1);
+
     for (int16_t i = trail.head;;)
     {
         const int32_t width = x86::sar(int32_t{along}, trail.widthShift & 0x1F);
@@ -119,21 +131,26 @@ void WorldDraw::drawTrail(const scene::DrawnTrail& trail)
                                low16(x86::sar(x86::mul(int32_t{across.y}, width), 14)),
                                low16(x86::sar(x86::mul(int32_t{across.z}, width), 14))};
         const Vector3s& p = points[static_cast<size_t>(i)];
+
         vertices[static_cast<size_t>(2 * count)] = {low16(int32_t{p.x} + side.x), low16(int32_t{p.y} + side.y),
                                                     low16(int32_t{p.z} + side.z)};
         vertices[static_cast<size_t>(2 * count + 1)] = {low16(int32_t{p.x} - side.x), low16(int32_t{p.y} - side.y),
                                                         low16(int32_t{p.z} - side.z)};
         ++count;
         along = low16(int32_t{along} + (i == trail.head ? first : kAlongStep));
+
         if (along >= kFaded)
         {
             tail = i;
         }
+
         if (tail == i || count == scene::DrawnTrail::kPoints)
         {
             break;
         }
+
         i = static_cast<int16_t>(i + 1);
+
         if (i > kLastPlace)
         {
             i = 0;
@@ -144,25 +161,30 @@ void WorldDraw::drawTrail(const scene::DrawnTrail& trail)
     const size_t made = static_cast<size_t>(2 * count);
     const uint16_t codes = transform.corners(std::span<ClipCorner>(corners.data(), made),
                                              std::span<const Vector3s>(vertices.data(), made));
+
     if ((codes & 0xFF00) == 0)
     {
         int16_t measure = low16(static_cast<int32_t>(trail.age));
         const uint8_t depthShift = static_cast<uint8_t>((kNearUnits - transform.unit) & 0x1F);
+
         for (int16_t piece = 0; piece < count - 1; ++piece)
         {
             if (!list_.allocate(kAskPolygon))
             {
                 break; // the pool is full: the trail ends (the original's null item)
             }
+
             const size_t at = static_cast<size_t>(2 * piece);
             const ClipResult result = transform.polygonFromVertices(
                 clip_, std::span<const ClipCorner>(corners.data() + at, made - at), std::span<const ScreenPoint>{},
                 std::span<const uint16_t>(kRibbon.data(), kRibbon.size()), true);
+
             if (result.status == ClipStatus::DivisionFault)
             {
                 report(WorldAnomaly::ObjectFault, "a trail's polygon: a division fault (the rest of the trail)");
                 break;
             }
+
             if (result.status != ClipStatus::Done)
             {
                 report(WorldAnomaly::ClipDropped, "a trail's polygon dropped where the original's clipper fails");
@@ -170,14 +192,17 @@ void WorldDraw::drawTrail(const scene::DrawnTrail& trail)
             else if (result.count > 0)
             {
                 Item item;
+
                 item.kind = DrawItemKind::Polygon;
                 item.fill = kTrailFill;
                 item.colour = fill;
                 item.colour2 = kNoColour;
                 item.outline = kNoColour;
+
                 if ((trail.kind & sim::kTrailShort) == 0)
                 {
                     item.pattern = low16(0xE - x86::sar(int32_t{measure}, 4));
+
                     if (item.pattern < 1)
                     {
                         item.pattern = 1;
@@ -186,18 +211,24 @@ void WorldDraw::drawTrail(const scene::DrawnTrail& trail)
                 else
                 {
                     const int16_t pattern = low16(0xC - x86::sar(int32_t{measure}, 3));
+
                     if (pattern < 1)
                     {
                         break;
                     }
+
                     item.pattern = pattern;
                 }
+
                 const int32_t depth = x86::sar(int32_t{corners[at].z}, depthShift);
+
                 addPolygon(item, std::span<const ScreenPoint>(clip_.data(), static_cast<size_t>(result.count)), depth);
             }
+
             measure = low16(int32_t{measure} + (piece == 0 ? first : kAlongStep));
         }
     }
+
     transform.unlink();
 }
 

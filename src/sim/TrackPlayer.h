@@ -38,10 +38,12 @@ public:
     {
         return controls_;
     }
+
     int16_t lookAzimuth() const
     {
         return lookAzimuth_;
     }
+
     int16_t lookElevation() const
     {
         return lookElevation_;

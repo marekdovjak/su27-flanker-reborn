@@ -184,6 +184,7 @@ struct WeaponType
     {
         return static_cast<WeaponCategory>((kind >> 8) & 0xFF);
     }
+
     std::string_view labelText() const;
     std::string_view nameText() const;
 
@@ -193,56 +194,68 @@ struct WeaponType
         return static_cast<int32_t>(static_cast<uint32_t>(static_cast<uint16_t>(shotKind)) |
                                     static_cast<uint32_t>(static_cast<uint16_t>(tail[0])) << 16);
     }
+
     // Guns and rockets: the muzzle speed added along the nose; the near and far ranges (distance >> 8) of the aim in
     // the air (a gun's) or of the rockets'; a gun's at the ground.
     int16_t muzzleSpeed() const
     {
         return tail[0];
     }
+
     int16_t farRange() const
     {
         return tail[1];
     }
+
     int16_t nearRange() const
     {
         return tail[2];
     }
+
     int16_t groundFarRange() const
     {
         return tail[3];
     }
+
     int16_t groundNearRange() const
     {
         return tail[4];
     }
+
     // Bombs: the height it goes off at (or the BetAB's rocket fires at); 0 on the ground or a hit.
     int32_t burstHeight() const
     {
         return static_cast<int32_t>(static_cast<uint32_t>(static_cast<uint16_t>(tail[1])) |
                                     static_cast<uint32_t>(static_cast<uint16_t>(tail[2])) << 16);
     }
+
     // Missiles: the range is the shot kind; the shortest range (distance >> 8), the launch's and the seeker's cones
     // (cosines 2.14), the mean speed (the time of flight's) and the largest.
     int16_t range() const
     {
         return shotKind;
     }
+
     int16_t minRange() const
     {
         return tail[0];
     }
+
     int16_t launchCosine() const
     {
         return tail[1];
     }
+
     int16_t seekerCosine() const
     {
         return tail[2];
     }
+
     int16_t meanSpeed() const
     {
         return tail[3];
     }
+
     int16_t maxSpeed() const
     {
         return tail[4];

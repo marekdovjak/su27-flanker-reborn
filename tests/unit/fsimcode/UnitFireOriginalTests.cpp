@@ -215,16 +215,20 @@ public:
         state_ ^= state_ << 13;
         state_ ^= state_ >> 17;
         state_ ^= state_ << 5;
+
         return state_;
     }
+
     int32_t range(int32_t low, int32_t high) // low..high
     {
         return low + static_cast<int32_t>(next() % static_cast<uint32_t>(high - low + 1));
     }
+
     int16_t shortRange(int32_t low, int32_t high)
     {
         return static_cast<int16_t>(range(low, high));
     }
+
     bool chance(uint32_t percent)
     {
         return next() % 100 < percent;
@@ -243,43 +247,52 @@ public:
     {
         ++calls_;
     }
+
     void skip()
     {
         ++skipped_;
     }
+
     // A call that reached the part the case is about: some must.
     void reached()
     {
         ++reached_;
     }
+
     void same(int64_t ours, int64_t theirs, const char* field)
     {
         if (ours == theirs)
         {
             return;
         }
+
         if (calls_ != lastDifferent_)
         {
             lastDifferent_ = calls_;
             ++differences_;
         }
+
         if (first_.empty())
         {
             char buffer[256];
+
             std::snprintf(buffer, sizeof buffer, "call %llu, %s: ours %lld, the original's %lld",
                           static_cast<unsigned long long>(calls_), field, static_cast<long long>(ours),
                           static_cast<long long>(theirs));
             first_ = buffer;
         }
     }
+
     void check() const
     {
         MESSAGE(std::string(name_) << ": " << calls_ << " calls, " << reached_ << " that reached the case's part, "
                                    << skipped_ << " skipped (a fault in the original)");
+
         if (differences_ != 0)
         {
             MESSAGE(std::string(name_) << ": " << differences_ << " differ, the first: " << first_);
         }
+
         CHECK(calls_ > 0);
         CHECK(reached_ > 0);
         CHECK(skipped_ * 20 < calls_);
@@ -311,25 +324,32 @@ template <typename T>
 T get(uint32_t place)
 {
     T value{};
+
     std::memcpy(&value, reinterpret_cast<const void*>(static_cast<uintptr_t>(place)), sizeof(T));
+
     return value;
 }
 
 std::optional<std::vector<uint8_t>> readWhole(const std::string& path)
 {
     std::FILE* file = nullptr;
+
     if (fopen_s(&file, path.c_str(), "rb") != 0 || file == nullptr)
     {
         return std::nullopt;
     }
+
     std::vector<uint8_t> bytes;
     uint8_t buffer[65536];
     size_t got = 0;
+
     while ((got = std::fread(buffer, 1, sizeof buffer, file)) > 0)
     {
         bytes.insert(bytes.end(), buffer, buffer + got);
     }
+
     std::fclose(file);
+
     return bytes;
 }
 
@@ -357,19 +377,23 @@ struct Told
 Told& told()
 {
     static Told* t = new Told;
+
     return *t;
 }
 
 void* madeBlock(uint32_t size)
 {
     Told& t = told();
+
     if (t.madeCount == Told::kMade)
     {
         t.outOfMemory = true;
         return nullptr;
     }
+
     t.made[t.madeCount].fill(0);
     t.madeSize[t.madeCount] = size;
+
     return t.made[t.madeCount++].data();
 }
 
@@ -392,6 +416,7 @@ uint32_t __cdecl hookFindObject(uint32_t id)
 {
     Told& t = told();
     const SimObject* found = t.world->objects.find(static_cast<uint16_t>(id));
+
     for (const auto& [ours, theirs] : *t.known)
     {
         if (found != nullptr && ours == found)
@@ -399,6 +424,7 @@ uint32_t __cdecl hookFindObject(uint32_t id)
             return theirs;
         }
     }
+
     return 0;
 }
 
@@ -449,6 +475,7 @@ struct Vtables
             (*table)[0] = reinterpret_cast<const void*>(&hookDeleting);
             (*table)[0x3C / 4] = reinterpret_cast<const void*>(&radarTargetSelf);
         }
+
         plain[1] = reinterpret_cast<const void*>(&plainClass);
         launcherRadar[1] = reinterpret_cast<const void*>(&launcherRadarClass);
         searchTrackRadar[1] = reinterpret_cast<const void*>(&searchTrackRadarClass);
@@ -458,6 +485,7 @@ struct Vtables
 const Vtables& vtables()
 {
     static const Vtables* v = new Vtables;
+
     return *v;
 }
 
@@ -476,13 +504,16 @@ struct Original
     {
         return address(image.bytesAt(place));
     }
+
     void lead(uint32_t place, const void* to)
     {
         uint8_t* code = image.bytesAt(place);
         const uint32_t distance = address(to) - (address(code) + 5);
+
         code[0] = 0xE9;
         std::memcpy(code + 1, &distance, 4);
     }
+
     uint32_t weapon(uint8_t slot)
     {
         return get<uint32_t>(mapped(data::kWeaponTypesAddress + 4u * slot));
@@ -495,59 +526,73 @@ Original& original()
     {
         Original* o = new Original;
         const std::string folder = reborn::test::gameFolder();
+
         if (folder.empty())
         {
             o->error = "no game folder (REBORN_GAME_DIR)";
             return o;
         }
+
         const std::string path = folder + "/FSIM.LBB";
+
         if (!o->image.load(path))
         {
             o->error = o->image.error();
             return o;
         }
+
         const std::optional<std::vector<uint8_t>> bytes = readWhole(path);
         const std::optional<data::TrigTableData> trig = bytes ? data::readTrigTables(*bytes) : std::nullopt;
         const std::optional<data::SimTables> tables = bytes ? data::readSimTables(*bytes) : std::nullopt;
         const std::optional<data::WeaponTables> weapons = bytes ? data::readWeaponTables(*bytes) : std::nullopt;
         const std::optional<data::GroundUnitTables> units = bytes ? data::readGroundUnitTables(*bytes) : std::nullopt;
+
         if (!trig || !tables || !weapons || !units)
         {
             o->error = path + ": the tables cannot be read";
             return o;
         }
+
         o->game.trig = *trig;
         o->game.tables = *tables;
         o->game.weapons = *weapons;
         o->fileUnits = *units;
+
         for (size_t i = 0; i < weapons->types.size(); ++i)
         {
             const data::WeaponType& type = weapons->types[i];
+
             if (!type.present)
             {
                 continue;
             }
+
             if (type.category() == data::WeaponCategory::Gun)
             {
                 o->guns.push_back(static_cast<uint8_t>(i));
             }
+
             if (type.category() == data::WeaponCategory::Missile)
             {
                 o->missiles.push_back(static_cast<uint8_t>(i));
             }
         }
+
         if (o->guns.empty() || o->missiles.empty())
         {
             o->error = path + ": no gun or no missile among the weapon types";
             return o;
         }
+
         // Kinds of all sorts of flags, healths and sizes, the same on both sides: no program's start filled them.
         Random random(0x4B1D5u);
+
         for (uint32_t k = 0; k < data::kObjectKinds; ++k)
         {
             const uint16_t flags = static_cast<uint16_t>(random.next());
             const int16_t health = static_cast<int16_t>(random.next());
             const int16_t half = static_cast<int16_t>(random.next() % 1400);
+
             o->game.kinds[k].flags = flags;
             o->game.kinds[k].health = health;
             o->game.kinds[k].halfLength = half;
@@ -555,6 +600,7 @@ Original& original()
             put(o->mapped(kObjectKinds + k * kObjectKindSize + 0xC), health);
             put(o->mapped(kKindHalfLength + 2 * k), half);
         }
+
         std::memcpy(o->savedPlayer.data(), o->image.bytesAt(kPlayer), o->savedPlayer.size());
         o->lead(kLineOfSight, reinterpret_cast<const void*>(&hookLineOfSight));
         o->lead(kFindObject, reinterpret_cast<const void*>(&hookFindObject));
@@ -563,8 +609,10 @@ Original& original()
         o->lead(kObjectNew, reinterpret_cast<const void*>(&hookNew));
         o->lead(kOperatorNew, reinterpret_cast<const void*>(&hookNew));
         o->lead(kQueueMessage, reinterpret_cast<const void*>(&hookQueueMessage));
+
         return o;
     }();
+
     return *loaded;
 }
 
@@ -575,17 +623,21 @@ bool available()
         MESSAGE("skipped: " << original().error);
         return false;
     }
+
     return true;
 }
 
 Vector3s randomUnit(Random& r)
 {
     Vector3s v{r.shortRange(-0x4000, 0x4000), r.shortRange(-0x4000, 0x4000), r.shortRange(-0x4000, 0x4000)};
+
     if (v.x == 0 && v.y == 0 && v.z == 0)
     {
         v.x = 0x4000;
     }
+
     normalize(v);
+
     return v;
 }
 
@@ -593,48 +645,60 @@ Vector3s randomUnit(Random& r)
 Axes unitAxes(Random& r)
 {
     Axes a{};
+
     a.axis[0] = {r.shortRange(-0x4000, 0x4000), 0, r.shortRange(-0x4000, 0x4000)};
+
     if (a.axis[0].x == 0 && a.axis[0].z == 0)
     {
         a.axis[0].x = 0x4000;
     }
+
     a.axis[1] = {0, 0x4000, 0};
+
     if (r.chance(15))
     {
         a.axis[0].y = r.shortRange(-0x800, 0x800);
         a.axis[1] = {r.shortRange(-0x800, 0x800), 0x3F00, r.shortRange(-0x800, 0x800)};
     }
+
     normalize(a.axis[0]);
     a.axis[2] = cross14(a.axis[0], a.axis[1]);
     normalize(a.axis[2]);
     a.axis[1] = cross14(a.axis[2], a.axis[0]);
     normalize(a.axis[1]);
+
     return a;
 }
 
 Axes anyAxes(Random& r)
 {
     Axes a{};
+
     a.axis[0] = randomUnit(r);
     a.axis[1] = randomUnit(r);
     a.axis[2] = cross14(a.axis[0], a.axis[1]);
+
     if (a.axis[2].x == 0 && a.axis[2].y == 0 && a.axis[2].z == 0)
     {
         return unitAxes(r);
     }
+
     normalize(a.axis[2]);
     a.axis[1] = cross14(a.axis[2], a.axis[0]);
     normalize(a.axis[1]);
+
     return a;
 }
 
 Antenna randomAntenna(Random& r)
 {
     Antenna a;
+
     a.bits = static_cast<uint16_t>(r.next());
     a.heading = static_cast<int16_t>(r.next());
     a.pitch = static_cast<int16_t>(r.next());
     a.clock = static_cast<int16_t>(r.next());
+
     return a;
 }
 
@@ -665,17 +729,20 @@ public:
         arena_.reset(new uint8_t[kArena]);
         told().world = world_.get();
         told().known = &known_;
+
         for (uint8_t side = 0; side < 5; ++side)
         {
             world_->contacts.forSide(*world_, side);
         }
     }
+
     ~Scene()
     {
         world_->objects.clear();
         std::memcpy(o_.image.bytesAt(kPlayer), o_.savedPlayer.data(), o_.savedPlayer.size());
         told().known = nullptr;
     }
+
     Scene(const Scene&) = delete;
     Scene& operator=(const Scene&) = delete;
 
@@ -688,9 +755,11 @@ public:
     void begin(Random& r)
     {
         World& w = *world_;
+
         w.objects.clear();
         w.messages.clear();
         w.events.clear();
+
         if (madeAny_ || weapons_ == nullptr)
         {
             weapons_.reset(new WeaponStore());
@@ -699,18 +768,22 @@ public:
             w.trailStore = trails_.get();
             madeAny_ = false;
         }
+
         for (MountReload& reload : ground_->reloads)
         {
             reload.going = false;
         }
+
         for (size_t i = 0; i < channelsUsed_; ++i)
         {
             ground_->channels[i] = UnitChannel{};
         }
+
         for (size_t i = 0; i < mountsUsed_; ++i)
         {
             ground_->mounts[i] = UnitMount{};
         }
+
         channelsUsed_ = 0;
         mountsUsed_ = 0;
         units_.clear();
@@ -727,14 +800,18 @@ public:
         w.random.seed(r.next());
         w.playerSide = static_cast<uint8_t>(r.range(0, 3));
         randomTables(r);
+
         // The original writes the later motor into its types at a flight's first making after FM12: here every scene
         // is a flight of its own.
         for (const uint8_t slot : o_.missiles)
         {
             const uint32_t motor = o_.mapped(data::kMotorTablesAddress) + o_.game.weapons.types[slot].motor;
+
             put(o_.weapon(slot) + static_cast<uint32_t>(offsetof(data::WeaponRecord, motor)), motor);
         }
+
         Told& t = told();
+
         t.madeCount = 0;
         t.messages.clear();
         t.added.clear();
@@ -746,6 +823,7 @@ public:
     SimObject& mover(Random& r, const Vector3i& about, bool player = false, bool listed = true)
     {
         SimObject* object = nullptr;
+
         if (player)
         {
             object = &world_->player;
@@ -755,20 +833,26 @@ public:
             movers_.push_back(std::make_unique<Mover>());
             object = movers_.back().get();
         }
+
         SimObject& m = *object;
+
         m.side = static_cast<uint8_t>(r.range(0, 3));
         m.kind = static_cast<uint32_t>(r.range(1, static_cast<int32_t>(data::kObjectKinds) - 1));
         m.health = r.chance(90) ? r.range(1, 1000) : r.range(-5, 0);
         m.flags = kObjectMoving | kObjectSteps | 0x8u | 0x2u;
+
         for (uint32_t bit : {0x8u, 0x2u, static_cast<uint32_t>(kObjectMoving)})
         {
             m.flags = r.chance(8) ? m.flags & ~bit : m.flags;
         }
+
         m.flags |= r.chance(50) ? static_cast<uint32_t>(kObjectAircraft) : 0u;
         m.flags |= static_cast<uint32_t>(r.range(0, 0x7FF)) & ~0xAu & ~0x1u;
         m.ecm = r.chance(25) ? static_cast<uint8_t>(r.next()) : uint8_t{0};
         m.pose.axes = anyAxes(r);
+
         const int32_t reach = leaning_.near || r.chance(50) ? 200000 : 1300000;
+
         m.pose.position = {about.x + r.range(-reach, reach), r.chance(70) ? r.range(0, 0x40000) : r.range(-200, 34000),
                            about.z + r.range(-reach, reach)};
         m.poseFine = {toFine(m.pose.axes), positionToFine(m.pose.position)};
@@ -777,6 +861,7 @@ public:
         m.speed = r.chance(10) ? r.range(-20, 20) : r.range(0, 3000);
         static_cast<Aircraft&>(m).rates = {r.shortRange(-0x400, 0x400), r.shortRange(-0x400, 0x400),
                                            r.shortRange(-0x400, 0x400)};
+
         if (listed)
         {
             world_->objects.add(m);
@@ -786,9 +871,11 @@ public:
             m.id = static_cast<uint16_t>(r.range(1, 0xFFF)); // (the player now and then out of the object list)
             m.flags |= kObjectAlive;
         }
+
         m.flags = r.chance(95) ? m.flags : m.flags & ~kObjectAlive;
         m.holds = 1;
         known_.push_back({&m, player ? o_.mapped(kPlayer) : alloc(0x100)});
+
         return m;
     }
 
@@ -796,7 +883,9 @@ public:
     GroundObject& unit(Random& r, GroundClass c, const Vector3i& at, uint8_t side)
     {
         units_.push_back(std::make_unique<GroundObject>());
+
         GroundObject& u = *units_.back();
+
         u.unitClass = c;
         u.side = side;
         u.kind = static_cast<uint32_t>(r.range(1, static_cast<int32_t>(data::kObjectKinds) - 1));
@@ -810,60 +899,78 @@ public:
         u.skillDelay = r.chance(80) ? u.skill << 5 : r.range(-10, 200);
         u.launchDelay = r.range(-2, 18);
         u.type = static_cast<uint8_t>(kSiteType);
+
         const bool sensor =
             c == GroundClass::Combat || c == GroundClass::SearchRadar || c == GroundClass::SearchTrackRadar;
+
         if (sensor)
         {
             u.sensor.type = scanType(r);
             u.sensor.countdown = r.chance(55) ? r.range(-2, 0) : r.range(1, 40);
             u.sensor.antenna = randomAntenna(r);
         }
+
         size_t channels = 0;
         size_t mounts = 0;
+
         switch (c)
         {
         case GroundClass::Combat:
             channels = static_cast<size_t>(r.range(1, leaning_.channelsMost));
             mounts = static_cast<size_t>(r.range(r.chance(10) ? 0 : 1, leaning_.mountsMost));
             break;
+
         case GroundClass::TrackRadar:
         case GroundClass::SearchTrackRadar:
             channels = 1;
             break;
+
         case GroundClass::LauncherRadar:
             channels = 1;
             mounts = 1;
             break;
+
         case GroundClass::Launcher:
             mounts = 1;
             break;
+
         default:
             break;
         }
+
         u.firstChannel = static_cast<uint16_t>(channelsUsed_);
         u.channelCount = static_cast<uint16_t>(channels);
+
         for (size_t i = 0; i < channels; ++i)
         {
             UnitChannel& channel = ground_->channels[channelsUsed_++];
+
             channel.type = static_cast<uint8_t>(r.range(0, static_cast<int32_t>(typesInUse_) - 1));
             channel.slots = o_.game.groundUnits.radarTypes[channel.type].targetSlots;
             channel.countdown = r.chance(50) ? r.range(-2, 1) : r.range(2, 0x21);
             channel.antenna = randomAntenna(r);
         }
+
         u.firstMount = static_cast<uint16_t>(mountsUsed_);
         u.mountCount = static_cast<uint16_t>(mounts);
+
         for (size_t i = 0; i < mounts; ++i)
         {
             UnitMount& mount = ground_->mounts[mountsUsed_++];
+
             // A launcher of a SAM site's: a missile's; a combat unit's: any.
             const bool samLauncher = c != GroundClass::Combat;
             size_t entry = 0;
+
             do
             {
                 entry = static_cast<size_t>(r.range(0, static_cast<int32_t>(kEntries) - 1));
             } while (samLauncher && isGunEntry(entry));
+
             mount.mount = static_cast<uint16_t>(entry);
+
             const data::MountTypeData& type = mountTypeOf(entry);
+
             mount.rounds =
                 r.chance(70) ? r.range(1, type.rounds > 1 ? type.rounds : 1) : (r.chance(50) ? 0 : r.range(-20, 40));
             mount.countdown = r.chance(50) ? r.range(-3, -1) : r.range(0, 0x18);
@@ -872,10 +979,12 @@ public:
             mount.distance = r.range(0, 3200000);
             mount.antenna = randomAntenna(r);
         }
+
         world_->objects.add(u);
         u.flags = r.chance(92) ? u.flags : u.flags & ~kObjectAlive;
         u.holds = 1;
         known_.push_back({&u, alloc(c == GroundClass::SamSite ? 0x130 : 0x1D0)});
+
         return u;
     }
 
@@ -886,13 +995,16 @@ public:
         {
             return;
         }
+
         slot.target.set(anyTarget(r));
         slot.tracked = r.chance(85);
         slot.seen = r.range(-0x40, 0x100);
+
         if (r.chance(30))
         {
             slot.shot.set(anyTarget(r));
         }
+
         slot.phase = static_cast<Phase>(r.range(0, 3));
         slot.timer = r.chance(15) ? r.range(-3, -1) : r.range(0, 0xA4);
         slot.mount = mounts > 0 && (slot.phase != Phase::Choose || r.chance(30)) ? r.range(0, mounts - 1) : -1;
@@ -903,6 +1015,7 @@ public:
     SimObject* anyTarget(Random& r)
     {
         std::vector<SimObject*> all;
+
         for (const auto& [object, theirs] : known_)
         {
             if (object->groundObject() == nullptr)
@@ -910,10 +1023,12 @@ public:
                 all.push_back(const_cast<SimObject*>(object));
             }
         }
+
         if (all.empty())
         {
             return nullptr;
         }
+
         return all[static_cast<size_t>(r.range(0, static_cast<int32_t>(all.size()) - 1))];
     }
 
@@ -921,14 +1036,18 @@ public:
     GroundObject& combatScene(Random& r, const Leaning& leaning)
     {
         leaning_ = leaning;
+
         const Vector3i at{r.range(-3000000, 3000000), r.range(-50, 3000), r.range(-3000000, 3000000)};
         GroundObject& u = unit(r, GroundClass::Combat, at, static_cast<uint8_t>(r.range(0, 3)));
         const int32_t targets = r.range(0, 7);
+
         for (int32_t i = 0; i < targets; ++i)
         {
             mover(r, at);
         }
+
         mover(r, at, true, r.chance(50));
+
         for (size_t i = 0; i < u.channelCount; ++i)
         {
             for (ChannelTarget& slot : world_->unitChannel(u.firstChannel + i).targets)
@@ -940,7 +1059,9 @@ public:
                 }
             }
         }
+
         consistentMounts(r, u);
+
         return u;
     }
 
@@ -951,12 +1072,15 @@ public:
         for (size_t m = 0; m < u.mountCount; ++m)
         {
             UnitMount& mount = world_->unitMount(u.firstMount + m);
+
             if (r.chance(30))
             {
                 mount.target.set(anyTarget(r));
             }
         }
+
         std::array<bool, 16> taken{};
+
         for (size_t i = 0; i < u.channelCount; ++i)
         {
             for (ChannelTarget& slot : world_->unitChannel(u.firstChannel + i).targets)
@@ -965,16 +1089,20 @@ public:
                 {
                     continue;
                 }
+
                 if (slot.mount >= 0)
                 {
                     const size_t m = static_cast<size_t>(slot.mount);
+
                     slot.mount = taken[m] ? -1 : slot.mount;
                     taken[m] = true;
                 }
+
                 if (slot.phase == Phase::Fire && slot.mount < 0)
                 {
                     slot.phase = Phase::Wait;
                 }
+
                 if (slot.mount >= 0 && slot.phase != Phase::Choose && (slot.phase == Phase::Fire || r.chance(95)))
                 {
                     world_->unitMount(u.firstMount + static_cast<size_t>(slot.mount)).target.set(slot.target.get());
@@ -989,76 +1117,100 @@ public:
     {
         leaning_ = leaning;
         leaning_.sam = true;
+
         const Vector3i at{r.range(-3000000, 3000000), r.range(-50, 3000), r.range(-3000000, 3000000)};
         const uint8_t side = static_cast<uint8_t>(r.range(0, 3));
         const auto near = [&]
         { return Vector3i{at.x + r.range(-40000, 40000), at.y + r.range(-300, 300), at.z + r.range(-40000, 40000)}; };
         GroundObject& site = unit(r, GroundClass::SamSite, at, side);
+
         site.linked = true;
+
         const int32_t targets = r.range(0, 7);
+
         for (int32_t i = 0; i < targets; ++i)
         {
             mover(r, at);
         }
+
         mover(r, at, true, r.chance(50));
         site.radarCount = r.range(1, 5);
+
         for (int32_t i = 0; i < site.radarCount; ++i)
         {
             if (r.chance(8))
             {
                 continue;
             }
+
             const int32_t pick = r.range(0, 9);
             const GroundClass c = pick < 6 ? GroundClass::TrackRadar
                                            : (pick < 9 ? GroundClass::LauncherRadar : GroundClass::SearchTrackRadar);
+
             site.radars[static_cast<size_t>(i)] = &unit(r, c, near(), side);
         }
+
         site.launcherCount = r.chance(4) ? 0 : r.range(1, 11);
+
         for (int32_t i = 0; i < site.launcherCount; ++i)
         {
             if (r.chance(8))
             {
                 continue;
             }
+
             GroundObject* launcher = nullptr;
+
             for (int32_t n = 0; n < site.radarCount && launcher == nullptr; ++n)
             {
                 GroundObject* radar = site.radars[static_cast<size_t>(n)];
+
                 // (Each unit once, as the link finds it.)
                 const bool listed =
                     std::find(site.launchers.begin(), site.launchers.end(), radar) != site.launchers.end();
+
                 if (radar != nullptr && radar->unitClass == GroundClass::LauncherRadar && !listed && r.chance(30))
                 {
                     launcher = radar;
                 }
             }
+
             site.launchers[static_cast<size_t>(i)] =
                 launcher != nullptr ? launcher : &unit(r, GroundClass::Launcher, near(), side);
         }
+
         if (r.chance(60))
         {
             GroundObject* search = nullptr;
+
             for (int32_t n = 0; n < site.radarCount && search == nullptr; ++n)
             {
                 GroundObject* radar = site.radars[static_cast<size_t>(n)];
+
                 search = radar != nullptr && radar->unitClass == GroundClass::SearchTrackRadar ? radar : nullptr;
             }
+
             site.searchRadar =
                 search != nullptr && r.chance(70) ? search : &unit(r, GroundClass::SearchRadar, near(), side);
         }
+
         // The side's contacts.
         SideContacts& table = world_->contacts.forSide(*world_, side);
+
         world_->events.clear();
         table.made = true; // (the original reads a side's table without asking whether it has one)
         table.entries = {};
         table.count = 0;
+
         for (SideContact& entry : table.entries)
         {
             if (!r.chance(25))
             {
                 continue;
             }
+
             const SimObject* object = r.chance(85) ? anyTarget(r) : nullptr;
+
             entry.id = object != nullptr ? object->id : static_cast<uint16_t>(r.range(1, 0xFFF));
             entry.position = object != nullptr && r.chance(70)
                                  ? object->pose.position
@@ -1067,30 +1219,40 @@ public:
             entry.seen = r.next();
             ++table.count;
         }
+
         // The slots of the radars' channels (a launcher serves one at most), the launchers' targets.
         std::array<bool, 12> launcherTaken{};
+
         for (int32_t i = 0; i < site.radarCount; ++i)
         {
             const GroundObject* radar = site.radars[static_cast<size_t>(i)];
+
             if (radar == nullptr)
             {
                 continue;
             }
+
             UnitChannel& channel = world_->unitChannel(radar->firstChannel);
+
             for (int32_t n = 0; n < channel.slots; ++n)
             {
                 ChannelTarget& slot = channel.targets[static_cast<size_t>(n)];
+
                 randomSlot(r, slot, site, site.launcherCount);
+
                 if (slot.used() && slot.mount >= 0)
                 {
                     const size_t m = static_cast<size_t>(slot.mount);
+
                     slot.mount = launcherTaken[m] ? -1 : slot.mount;
                     launcherTaken[m] = true;
                 }
+
                 if (slot.used() && slot.mount < 0 && (slot.phase == Phase::Fire || slot.phase == Phase::Flying))
                 {
                     slot.phase = Phase::Wait;
                 }
+
                 // (The scan frees a slot whose time ran out through its launcher without asking whether the site still
                 // has it: the original's fault. Such a slot has its launcher here.)
                 if (slot.used() && slot.mount >= 0 && slot.timer < 0 &&
@@ -1098,29 +1260,35 @@ public:
                 {
                     slot.mount = -1;
                 }
+
                 // A slot that fires or waits on its launch has its launcher (the original reads through none).
                 if (slot.used() && slot.mount >= 0 && (slot.phase == Phase::Fire || slot.phase == Phase::Flying) &&
                     site.launchers[static_cast<size_t>(slot.mount)] == nullptr)
                 {
                     slot.phase = r.chance(50) ? Phase::Choose : Phase::Wait;
                 }
+
                 if (slot.used() && slot.mount >= 0 && slot.phase != Phase::Choose &&
                     (slot.phase == Phase::Fire || r.chance(95)) &&
                     site.launchers[static_cast<size_t>(slot.mount)] != nullptr)
                 {
                     UnitMount& mount = world_->unitMount(site.launchers[static_cast<size_t>(slot.mount)]->firstMount);
+
                     mount.target.set(slot.target.get());
                 }
             }
         }
+
         // A launcher a slot fires with or waits on is mostly still there: once let go by another slot's choice the
         // original reads through none.
         for (int32_t i = 0; i < site.radarCount; ++i)
         {
             const GroundObject* radar = site.radars[static_cast<size_t>(i)];
+
             for (int32_t n = 0; radar != nullptr && n < world_->unitChannel(radar->firstChannel).slots; ++n)
             {
                 const ChannelTarget& slot = world_->unitChannel(radar->firstChannel).targets[static_cast<size_t>(n)];
+
                 if (slot.used() && slot.mount >= 0 && (slot.phase == Phase::Fire || slot.phase == Phase::Flying) &&
                     r.chance(97))
                 {
@@ -1128,14 +1296,17 @@ public:
                 }
             }
         }
+
         for (int32_t i = 0; i < site.launcherCount; ++i)
         {
             const GroundObject* launcher = site.launchers[static_cast<size_t>(i)];
+
             if (launcher != nullptr && r.chance(15))
             {
                 world_->unitMount(launcher->firstMount).target.set(anyTarget(r));
             }
         }
+
         return site;
     }
 
@@ -1144,11 +1315,13 @@ public:
     void publish()
     {
         World& w = *world_;
+
         avoidDivisionFault();
         put(o_.mapped(kClock), w.clock);
         put(o_.mapped(kFormatVersion), kVersions[version_]);
         put(o_.mapped(kRandomSeed), w.random.state());
         put(o_.mapped(kEvents), uint32_t{0});
+
         // The parts' places first: the objects point at each other.
         for (const auto& [object, theirs] : known_)
         {
@@ -1156,50 +1329,64 @@ public:
             {
                 const uint32_t channels = u->unitClass == GroundClass::Combat ? alloc(at::kChannelSize * 3u) : 0;
                 const uint32_t mounts = u->unitClass == GroundClass::Combat ? alloc(at::kMountSize * 4u) : 0;
+
                 for (size_t i = 0; i < u->channelCount; ++i)
                 {
                     channelAt_.push_back(
                         {u->firstChannel + i, channels != 0 ? channels + at::kChannelSize * i : theirs + at::kOwnPart});
                 }
+
                 for (size_t i = 0; i < u->mountCount; ++i)
                 {
                     const uint32_t own = u->unitClass == GroundClass::LauncherRadar ? at::kSecondPart : at::kOwnPart;
+
                     mountAt_.push_back({u->firstMount + i, mounts != 0 ? mounts + at::kMountSize * i : theirs + own});
                 }
+
                 unitAt_.push_back({u, channels, mounts});
             }
         }
+
         for (const auto& [object, theirs] : known_)
         {
             putObject(*object, theirs);
         }
+
         for (const UnitPlaces& places : unitAt_)
         {
             putUnit(*places.unit, theirsOf(places.unit), places);
         }
+
         // The object list as this code's: its first object, each one's next.
         uint32_t last = o_.mapped(kObjectList);
+
         put(last, uint32_t{0});
+
         for (const SimObject* object = w.objects.first(); object != nullptr; object = object->next())
         {
             const uint32_t theirs = theirsOf(object);
+
             put(last == o_.mapped(kObjectList) ? last : last + at::kNext, theirs);
             put(theirs + at::kNext, uint32_t{0});
             last = theirs;
         }
+
         // The sides' contacts.
         for (uint8_t side = 0; side < 8; ++side)
         {
             const SideContacts* table = w.contacts.peek(side);
             uint32_t theirs = 0;
+
             if (table != nullptr)
             {
                 theirs = alloc(5 + SideContacts::kEntries * 0x16);
                 put(theirs + 1, table->count);
+
                 for (size_t i = 0; i < SideContacts::kEntries; ++i)
                 {
                     const SideContact& entry = table->entries[i];
                     const uint32_t place = theirs + 5 + static_cast<uint32_t>(i) * 0x16;
+
                     put(place, entry.id);
                     put(place + 2, entry.seen);
                     put(place + 6, entry.position);
@@ -1207,8 +1394,10 @@ public:
                     put(place + 0x14, entry.heading);
                 }
             }
+
             put(o_.mapped(kSideContacts) + 4u * side, theirs);
         }
+
         // The references the original counts and this code does not: a site's to its radars and launchers.
         for (const UnitPlaces& places : unitAt_)
         {
@@ -1220,6 +1409,7 @@ public:
                 }
             }
         }
+
         w.messages.clear();
     }
 
@@ -1231,21 +1421,28 @@ public:
         for (bool again = true; again;)
         {
             again = false;
+
             for (const auto& [object, theirs] : known_)
             {
                 const GroundObject* u = object->groundObject();
+
                 for (size_t i = 0; u != nullptr && i < u->mountCount; ++i)
                 {
                     const UnitMount& mount = world_->unitMount(u->firstMount + i);
                     SimObject* target = mount.target.get();
+
                     if (target == nullptr || isGunEntry(mount.mount))
                     {
                         continue;
                     }
+
                     Vector3s line{};
+
                     directionTo(line, target->pose.position, u->pose.position);
+
                     const int32_t closing = dot14(target->velocity, line);
                     const data::WeaponType& weapon = o_.game.weapons.types[mountTypeOf(mount.mount).weaponType];
+
                     if (int32_t{weapon.meanSpeed()} - closing == 0)
                     {
                         target->velocity.x = static_cast<int16_t>(target->velocity.x + 1);
@@ -1262,6 +1459,7 @@ public:
         {
             return 0;
         }
+
         for (const auto& [ours, theirs] : known_)
         {
             if (ours == object)
@@ -1269,6 +1467,7 @@ public:
                 return theirs;
             }
         }
+
         for (const auto& [ours, theirs] : made_)
         {
             if (ours == object)
@@ -1276,8 +1475,10 @@ public:
                 return theirs;
             }
         }
+
         return 0xFFFFFFFFu; // (none of the scene's: a difference)
     }
+
     uint32_t channelAt(size_t index) const
     {
         for (const auto& [i, theirs] : channelAt_)
@@ -1287,8 +1488,10 @@ public:
                 return theirs;
             }
         }
+
         return 0;
     }
+
     uint32_t mountAt(size_t index) const
     {
         for (const auto& [i, theirs] : mountAt_)
@@ -1298,8 +1501,10 @@ public:
                 return theirs;
             }
         }
+
         return 0;
     }
+
     uint32_t combatLaunchDelay(const GroundObject& u) const
     {
         return theirsOf(&u) + at::kCombatLaunchDelay;
@@ -1309,19 +1514,24 @@ public:
     void compareAll(Comparison& c)
     {
         World& w = *world_;
+
         pairMade(c);
+
         for (const UnitPlaces& places : unitAt_)
         {
             compareUnit(*places.unit, theirsOf(places.unit), c);
         }
+
         for (const auto& [index, theirs] : channelAt_)
         {
             compareChannel(w.unitChannel(index), theirs, c);
         }
+
         for (const auto& [index, theirs] : mountAt_)
         {
             compareMount(w.unitMount(index), theirs, c);
         }
+
         compareHolds(c);
         compareMessages(c);
         compareEvents(c);
@@ -1336,6 +1546,7 @@ public:
         compareAntenna(ours.antenna, theirs + at::kChannelAntenna, "a channel's antenna", c);
         c.same(ours.slots, get<int32_t>(theirs + at::kChannelSlots), "a channel's places");
         c.same(radarAt_[ours.type], get<uint32_t>(theirs + at::kChannelType), "a channel's type");
+
         for (int32_t i = 0; i < ours.slots && i < 6; ++i)
         {
             compareSlot(ours.targets[static_cast<size_t>(i)], theirs + at::kChannelSlot + at::kSlotSize * i, c);
@@ -1380,7 +1591,9 @@ public:
         c.same(u.flags, get<uint32_t>(theirs + at::kFlags), "a unit's flags");
         c.same(u.skill, get<int32_t>(theirs + at::kSkill), "a unit's skill");
         c.same(u.skillDelay, get<int32_t>(theirs + at::kSkillDelay), "a unit's skill's delay");
+
         uint32_t sensor = 0;
+
         switch (u.unitClass)
         {
         case GroundClass::Combat:
@@ -1389,32 +1602,40 @@ public:
             c.same(u.mountCount, get<int32_t>(theirs + at::kMountCount), "a unit's mounts");
             c.same(u.channelCount, get<int32_t>(theirs + at::kChannelCount), "a unit's channels");
             break;
+
         case GroundClass::SearchRadar:
             sensor = theirs + at::kOwnPart;
             break;
+
         case GroundClass::SearchTrackRadar:
             sensor = theirs + at::kSecondPart;
             break;
+
         case GroundClass::SamSite:
             c.same(u.linked ? 1 : 0, get<int32_t>(theirs + at::kLinked), "a site linked");
             c.same(u.launcherCount, get<int32_t>(theirs + at::kLauncherCount), "a site's launchers");
             c.same(u.radarCount, get<int32_t>(theirs + at::kRadarCount), "a site's radars");
             c.same(u.launchDelay, get<int32_t>(theirs + at::kSiteLaunchDelay), "a site's launch delay");
             c.same(theirsOf(u.searchRadar), get<uint32_t>(theirs + at::kSearchRadar), "a site's search radar");
+
             for (size_t i = 0; i < 5; ++i)
             {
                 c.same(theirsOf(u.radars[i]), get<uint32_t>(theirs + at::kRadars + 4 * static_cast<uint32_t>(i)),
                        "a site's radar");
             }
+
             for (size_t i = 0; i < 11; ++i)
             {
                 c.same(theirsOf(u.launchers[i]), get<uint32_t>(theirs + at::kLaunchers + 4 * static_cast<uint32_t>(i)),
                        "a site's launcher");
             }
+
             break;
+
         default:
             break;
         }
+
         if (sensor != 0)
         {
             c.same(u.sensor.countdown, get<int32_t>(sensor + at::kSensorCountdown), "a sensor's countdown");
@@ -1429,6 +1650,7 @@ public:
         for (const auto& [object, theirs] : known_)
         {
             int32_t site = 0;
+
             for (const UnitPlaces& places : unitAt_)
             {
                 if (places.unit->unitClass == GroundClass::SamSite)
@@ -1436,15 +1658,19 @@ public:
                     site += siteHoldsTheirs(theirsOf(places.unit), theirs);
                 }
             }
+
             c.same(object->holds, get<int32_t>(theirs + at::kHolds) - site, "an object's counted references");
         }
+
         for (const auto& [object, theirs] : made_)
         {
             int32_t trails = 0;
+
             for (const auto& [other, place] : made_)
             {
                 trails += other->trail() != nullptr && get<uint32_t>(place + at::kTrailObject) == theirs ? 1 : 0;
             }
+
             // (The original's object made counts the object list's reference from the start; the adding, led here,
             // is this code's, which does not count it.)
             c.same(object->holds, get<int32_t>(theirs + at::kHolds) - 1 - trails, "a made object's counted references");
@@ -1454,13 +1680,18 @@ public:
     void compareMessages(Comparison& c) const
     {
         std::vector<Message> ours;
+
         while (!world_->messages.empty())
         {
             ours.push_back(world_->messages.take());
         }
+
         std::reverse(ours.begin(), ours.end());
+
         const std::vector<Message>& theirs = told().messages;
+
         c.same(static_cast<int64_t>(ours.size()), static_cast<int64_t>(theirs.size()), "the messages sent");
+
         for (size_t i = 0; i < ours.size() && i < theirs.size(); ++i)
         {
             c.same(ours[i].from, theirs[i].from, "a message's sender");
@@ -1474,21 +1705,27 @@ public:
     {
         const Event* ours = world_->events.first();
         uint32_t theirs = get<uint32_t>(o_.mapped(kEvents));
+
         while (ours != nullptr || theirs != 0)
         {
             c.same(ours != nullptr ? 1 : 0, theirs != 0 ? 1 : 0, "an event scheduled");
+
             if (ours == nullptr || theirs == 0)
             {
                 return;
             }
+
             c.same(ours->due(), get<uint32_t>(theirs + at::kEventDue), "an event's time");
             c.same(o_.mapped(kMountReloadClass), get<uint32_t>(theirs), "an event's class");
+
             if (ours->type() == EventType::MountReload)
             {
                 const auto* reload = static_cast<const MountReload*>(ours);
+
                 c.same(static_cast<int16_t>(reload->unit), get<int16_t>(theirs + at::kReloadUnit), "a reload's unit");
                 c.same(mountAt(reload->mount), get<uint32_t>(theirs + at::kReloadMount), "a reload's mount");
             }
+
             ours = EventList::next(*ours);
             theirs = get<uint32_t>(theirs + at::kEventNext);
         }
@@ -1498,30 +1735,39 @@ public:
     void pairMade(Comparison& c)
     {
         made_.clear();
+
         std::vector<SimObject*> ours;
+
         for (SimObject* head : {world_->objects.first(), world_->objects.firstStill()})
         {
             for (SimObject* object = head; object != nullptr; object = object->next())
             {
                 bool known = false;
+
                 for (const auto& [k, theirs] : known_)
                 {
                     known = known || k == object;
                 }
+
                 if (!known)
                 {
                     ours.push_back(object);
                 }
             }
         }
+
         std::sort(ours.begin(), ours.end(), [](const SimObject* a, const SimObject* b) { return a->id < b->id; });
+
         const std::vector<uint32_t>& theirs = told().added;
+
         c.same(static_cast<int64_t>(ours.size()), static_cast<int64_t>(theirs.size()), "the objects made");
         madeAny_ = madeAny_ || !ours.empty();
+
         for (size_t i = 0; i < ours.size() && i < theirs.size(); ++i)
         {
             made_.push_back({ours[i], theirs[i]});
         }
+
         for (const auto& [object, place] : made_)
         {
             compareMade(*object, place, c);
@@ -1531,30 +1777,37 @@ public:
     void compareMade(const SimObject& ours, uint32_t theirs, Comparison& c) const
     {
         uint32_t size = 0;
+
         for (size_t i = 0; i < told().madeCount; ++i)
         {
             size = address(told().made[i].data()) == theirs ? told().madeSize[i] : size;
         }
+
         const Weapon* weapon = ours.weapon();
         const GuidedBody* guided = weapon != nullptr ? weapon->guidedBody() : nullptr;
         const Shell* shell = weapon != nullptr ? weapon->shell() : nullptr;
         const Trail* trail = ours.trail();
+
         c.same(guided != nullptr ? kGuidedSize : (shell != nullptr ? kShellSize : (trail != nullptr ? kTrailSize : 0)),
                size, "a made object's class");
+
         // The object's own fields (its id and its alive flag are the adding's).
         c.same(ours.side, get<uint8_t>(theirs + at::kSide), "a made object's side");
         compareVector(ours.pose.position, theirs + at::kPose + 0x12, "a made object's position", c);
+
         for (uint32_t a = 0; a < 3; ++a)
         {
             compareVector(ours.pose.axes.axis[a], theirs + at::kPose + 6 * a, "a made object's axis", c);
             compareVector(ours.poseFine.axes.axis[a], theirs + at::kPoseFine + 12 * a, "a made object's fine axis", c);
         }
+
         compareVector(ours.poseFine.position, theirs + at::kPoseFine + 0x24, "a made object's fine position", c);
         c.same(ours.kind, get<uint32_t>(theirs + at::kKind), "a made object's kind");
         c.same(ours.health, get<int32_t>(theirs + at::kHealth), "a made object's health");
         c.same(ours.flags & ~kObjectAlive, get<uint32_t>(theirs + at::kFlags) & ~kObjectAlive, "a made object's flags");
         c.same(ours.speed, get<int32_t>(theirs + at::kSpeed), "a made object's speed");
         compareVector(ours.velocity, theirs + at::kVelocity, "a made object's velocity", c);
+
         if (guided != nullptr)
         {
             c.same(guided->age, get<int32_t>(theirs + at::kGuidedAge), "a guided body's age");
@@ -1568,6 +1821,7 @@ public:
             c.same(guided->shooterId, get<uint16_t>(theirs + at::kGuidedShooter), "a guided body's shooter");
             compareCollision(guided->collision, theirs + at::kGuidedCollision, c);
         }
+
         if (shell != nullptr)
         {
             c.same(shell->lifetime, get<int32_t>(theirs + at::kShellLifetime), "a shell's life");
@@ -1576,6 +1830,7 @@ public:
             c.same(shell->shooterId, get<uint16_t>(theirs + at::kShellShooter), "a shell's shooter");
             compareCollision(shell->collision, theirs + at::kShellCollision, c);
         }
+
         if (trail != nullptr)
         {
             c.same(trail->kindFlags, get<uint8_t>(theirs + at::kTrailFlags), "a trail's flags");
@@ -1601,6 +1856,7 @@ public:
         c.same(v.y, get<int16_t>(place + 2), what);
         c.same(v.z, get<int16_t>(place + 4), what);
     }
+
     static void compareVector(const Vector3i& v, uint32_t place, const char* what, Comparison& c)
     {
         c.same(v.x, get<int32_t>(place), what);
@@ -1612,9 +1868,12 @@ public:
     {
         arenaUsed_ = (arenaUsed_ + 15) & ~size_t{15};
         REQUIRE(arenaUsed_ + size <= kArena);
+
         const uint32_t place = address(arena_.get() + arenaUsed_);
+
         std::memset(arena_.get() + arenaUsed_, 0, size);
         arenaUsed_ += size;
+
         return place;
     }
 
@@ -1635,6 +1894,7 @@ private:
     {
         return o_.game.groundUnits.mountTypes[o_.game.groundUnits.mounts[entry].mountType];
     }
+
     bool isGunEntry(size_t entry) const
     {
         return (mountTypeOf(entry).reach & data::kMountGun) != 0;
@@ -1651,7 +1911,9 @@ private:
     {
         data::GroundUnitTables& t = o_.game.groundUnits;
         const data::GroundUnitTables& file = o_.fileUnits;
+
         typesInUse_ = static_cast<size_t>(r.range(1, static_cast<int32_t>(kTypes)));
+
         for (size_t i = 0; i < kTypes; ++i)
         {
             data::RadarTypeData& radar = t.radarTypes[i];
@@ -1659,6 +1921,7 @@ private:
                 file.radarTypes[static_cast<size_t>(r.range(0, static_cast<int32_t>(data::kRadarTypes) - 1))];
             const bool fileOwn = r.chance(40) && (real.flags & (data::kRadarEmits | 0x20)) != 0 &&
                                  (real.flags & data::kRadarEarlyWarning) == 0 && real.targetSlots > 0;
+
             if (fileOwn)
             {
                 radar = real;
@@ -1682,7 +1945,9 @@ private:
                 radar.elevationSine = r.range(0, 0x4000);
                 radar.handOffRange = r.range(0, 100);
             }
+
             const uint32_t b = alloc(0x40);
+
             radarAt_[i] = b;
             put(b, radar.flags);
             put(b + 0x2, radar.targetSlots);
@@ -1700,14 +1965,18 @@ private:
             put(b + 0x32, radar.elevationSine);
             put(b + 0x36, radar.handOffRange);
         }
+
         for (size_t i = 0; i < kMountTypes; ++i)
         {
             data::MountTypeData& type = t.mountTypes[i];
             const bool gun = i < 2 || (i < 4 && r.chance(50));
             const std::vector<uint8_t>& weapons = gun ? o_.guns : o_.missiles;
+
             type.weaponType = weapons[static_cast<size_t>(r.range(0, static_cast<int32_t>(weapons.size()) - 1))];
+
             const data::MountTypeData& real =
                 file.mountTypes[static_cast<size_t>(r.range(0, static_cast<int32_t>(data::kMountTypes) - 1))];
+
             if (r.chance(40) && ((real.reach & data::kMountGun) != 0) == gun && real.reach > 1)
             {
                 type = real;
@@ -1723,7 +1992,9 @@ private:
                 type.reloadTime = r.range(0, 600);
                 type.muzzle = r.shortRange(0, 400);
             }
+
             const uint32_t b = alloc(0x28);
+
             mountTypeAt_[i] = b;
             put(b, type.reach);
             put(b + 0x4, o_.weapon(type.weaponType));
@@ -1734,10 +2005,12 @@ private:
             put(b + 0x18, type.reloadTime);
             put(b + 0x1C, type.muzzle);
         }
+
         // The entries: several of one reach in a row now and then, as the original's lists hold them.
         for (size_t i = 0; i < kEntries; ++i)
         {
             data::UnitMountData& entry = t.mounts[i];
+
             // (The last one a launcher's: a SAM site's launcher finds one.)
             entry.mountType = static_cast<uint8_t>(i + 1 == kEntries ? int32_t{kMountTypes - 1}
                                                                      : (i > 0 && r.chance(30)
@@ -1748,7 +2021,9 @@ private:
             entry.side = r.chance(50) ? int16_t{0} : r.shortRange(-3, 3);
             entry.radarType = r.chance(95) ? static_cast<uint8_t>(r.range(0, static_cast<int32_t>(typesInUse_) - 1))
                                            : data::kNoRadarType;
+
             const uint32_t b = alloc(0x12);
+
             entryAt_[i] = b;
             put(b, mountTypeAt_[entry.mountType]);
             put(b + 0x4, entry.place);
@@ -1756,6 +2031,7 @@ private:
             put(b + 0xC, entry.side);
             put(b + 0xE, entry.radarType < kTypes ? radarAt_[entry.radarType] : 0u);
         }
+
         // A SAM site's type: its sensor's radar type.
         t.types[kSiteType].sensor = static_cast<uint8_t>(r.range(0, static_cast<int32_t>(typesInUse_) - 1));
         siteTypeAt_ = alloc(0x24);
@@ -1767,14 +2043,17 @@ private:
         const GroundObject* u = object.groundObject();
         const Vtables& v = vtables();
         const void* table = v.plain.data();
+
         if (u != nullptr && u->unitClass == GroundClass::LauncherRadar)
         {
             table = v.launcherRadar.data();
         }
+
         if (u != nullptr && u->unitClass == GroundClass::SearchTrackRadar)
         {
             table = v.searchTrackRadar.data();
         }
+
         put(theirs, address(table));
         put(theirs + at::kHolds, int32_t{object.holds});
         put(theirs + at::kNext, uint32_t{0});
@@ -1794,6 +2073,7 @@ private:
         put(theirs + at::kHeading, u != nullptr ? u->heading : 0);
         put(theirs + at::kSpeed, object.speed);
         put(theirs + at::kVelocity, object.velocity);
+
         if (u == nullptr)
         {
             put(theirs + at::kRates, static_cast<const Aircraft&>(object).rates);
@@ -1823,10 +2103,12 @@ private:
         putAntenna(channel.antenna, place + at::kChannelAntenna);
         put(place + at::kChannelSlots, channel.slots);
         put(place + at::kChannelType, radarAt_[channel.type]);
+
         for (size_t i = 0; i < UnitChannel::kMostTargets; ++i)
         {
             const ChannelTarget& slot = channel.targets[i];
             const uint32_t s = place + at::kChannelSlot + at::kSlotSize * static_cast<uint32_t>(i);
+
             put(s + at::kSlotSeen, slot.seen);
             put(s + at::kSlotTracked, int32_t{slot.tracked ? 1 : 0});
             put(s + at::kSlotTarget, theirsOf(slot.target.get()));
@@ -1841,6 +2123,7 @@ private:
     void putMount(const UnitMount& mount, uint32_t place, uint32_t owner)
     {
         const bool gun = isGunEntry(mount.mount);
+
         put(place, owner);
         put(place + at::kMountTarget, theirsOf(mount.target.get()));
         putAntenna(mount.antenna, place + at::kMountAntenna);
@@ -1861,14 +2144,17 @@ private:
         put(theirs + at::kUnitType, u.unitClass == GroundClass::SamSite ? siteTypeAt_ : 0u);
         put(theirs + at::kSkill, u.skill);
         put(theirs + at::kSkillDelay, u.skillDelay);
+
         for (size_t i = 0; i < u.channelCount; ++i)
         {
             putChannel(world_->unitChannel(u.firstChannel + i), channelAt(u.firstChannel + i), theirs);
         }
+
         for (size_t i = 0; i < u.mountCount; ++i)
         {
             putMount(world_->unitMount(u.firstMount + i), mountAt(u.firstMount + i), theirs);
         }
+
         switch (u.unitClass)
         {
         case GroundClass::Combat:
@@ -1881,27 +2167,34 @@ private:
             put(theirs + 0xF3, int32_t{0x7EAD});
             put(theirs + 0xF7, int32_t{0x7EAD});
             break;
+
         case GroundClass::SearchRadar:
             putSensor(u.sensor, theirs + at::kOwnPart, theirs);
             break;
+
         case GroundClass::SearchTrackRadar:
             putSensor(u.sensor, theirs + at::kSecondPart, theirs);
             break;
+
         case GroundClass::SamSite:
             put(theirs + at::kLinked, int32_t{u.linked ? 1 : 0});
             put(theirs + at::kLauncherCount, u.launcherCount);
             put(theirs + at::kRadarCount, u.radarCount);
             put(theirs + at::kSiteLaunchDelay, u.launchDelay);
             put(theirs + at::kSearchRadar, theirsOf(u.searchRadar));
+
             for (size_t i = 0; i < 6; ++i)
             {
                 put(theirs + at::kRadars + 4 * static_cast<uint32_t>(i), theirsOf(u.radars[i]));
             }
+
             for (size_t i = 0; i < 12; ++i)
             {
                 put(theirs + at::kLaunchers + 4 * static_cast<uint32_t>(i), theirsOf(u.launchers[i]));
             }
+
             break;
+
         default:
             break;
         }
@@ -1910,28 +2203,34 @@ private:
     static int32_t siteHolds(const GroundObject& site, const SimObject* object)
     {
         int32_t n = site.searchRadar == object ? 1 : 0;
+
         for (const GroundObject* radar : site.radars)
         {
             n += radar == object && object != nullptr ? 1 : 0;
         }
+
         for (const GroundObject* launcher : site.launchers)
         {
             n += launcher == object && object != nullptr ? 1 : 0;
         }
+
         return n;
     }
 
     static int32_t siteHoldsTheirs(uint32_t site, uint32_t object)
     {
         int32_t n = get<uint32_t>(site + at::kSearchRadar) == object ? 1 : 0;
+
         for (uint32_t i = 0; i < 6; ++i)
         {
             n += get<uint32_t>(site + at::kRadars + 4 * i) == object ? 1 : 0;
         }
+
         for (uint32_t i = 0; i < 12; ++i)
         {
             n += get<uint32_t>(site + at::kLaunchers + 4 * i) == object ? 1 : 0;
         }
+
         return n;
     }
 
@@ -1973,11 +2272,14 @@ uint32_t call(Scene& scene, uint32_t routine, uint32_t self, std::initializer_li
     const std::vector<uint32_t> list(args);
     const OriginalResult result =
         scene.original().image.callThis(routine, self, list.data(), static_cast<uint32_t>(list.size()));
+
     fault = result.exception != 0;
+
     if (fault)
     {
         c.skip();
     }
+
     return result.eax;
 }
 
@@ -1992,33 +2294,44 @@ TEST_CASE("unit fire, the original's: a channel's slot set to a target and freed
     {
         return;
     }
+
     auto scene = makeScene();
     Random r(0x51071u);
     Comparison c("a slot set and freed");
+
     for (int n = 0; n < kScenes; ++n)
     {
         scene->begin(r);
+
         GroundObject& u = scene->combatScene(r, Leaning{});
         World& w = scene->world();
         const size_t index = u.firstChannel + static_cast<size_t>(r.range(0, u.channelCount - 1));
         UnitChannel& channel = w.unitChannel(index);
         ChannelTarget& slot = channel.targets[static_cast<size_t>(r.range(0, channel.slots - 1))];
         SimObject* target = r.chance(60) ? scene->anyTarget(r) : nullptr;
+
         scene->publish();
+
         const uint32_t theirSlot = scene->channelAt(index) + at::kChannelSlot +
                                    at::kSlotSize * static_cast<uint32_t>(&slot - channel.targets.data());
+
         c.call();
+
         bool fault = false;
+
         call(*scene, kSlotSet, theirSlot, {scene->theirsOf(target), target != nullptr ? 1u : 0u, 0xFFFFFFFFu, 0u, 0u},
              c, fault);
+
         if (fault)
         {
             continue;
         }
+
         if (slot.shot.get() != nullptr)
         {
             c.reached();
         }
+
         if (target != nullptr)
         {
             slot.take(w, *target);
@@ -2027,8 +2340,10 @@ TEST_CASE("unit fire, the original's: a channel's slot set to a target and freed
         {
             slot.clear(w);
         }
+
         scene->compareAll(c);
     }
+
     c.check();
 }
 
@@ -2038,36 +2353,51 @@ TEST_CASE("unit fire, the original's: a channel's free place and aim")
     {
         return;
     }
+
     auto scene = makeScene();
     Random r(0xA1A1u);
     Comparison c("a channel's free place and aim");
+
     for (int n = 0; n < kScenes; ++n)
     {
         scene->begin(r);
+
         GroundObject& u = scene->combatScene(r, Leaning{});
         World& w = scene->world();
         const size_t index = u.firstChannel + static_cast<size_t>(r.range(0, u.channelCount - 1));
         UnitChannel& channel = w.unitChannel(index);
+
         scene->publish();
+
         const uint32_t theirs = scene->channelAt(index);
+
         c.call();
+
         bool fault = false;
         const uint32_t free = call(*scene, kFreeSlot, theirs, {}, c, fault);
+
         if (fault)
         {
             continue;
         }
+
         const ChannelTarget* place = channel.freePlace();
+
         c.same(place != nullptr ? place - channel.targets.data() + 1 : 0, free, "the free place");
+
         std::array<int16_t, 3> direction{0x1111, 0x2222, 0x3333};
         const uint32_t aimed = call(*scene, kChannelAim, theirs, {address(direction.data())}, c, fault);
+
         if (fault)
         {
             continue;
         }
+
         Vector3s ours{0x1111, 0x2222, 0x3333};
         const bool has = channel.aim(u, ours);
+
         c.same(has ? 1 : 0, aimed, "an aim");
+
         if (has)
         {
             c.reached();
@@ -2075,8 +2405,10 @@ TEST_CASE("unit fire, the original's: a channel's free place and aim")
             c.same(ours.y, direction[1], "the aim");
             c.same(ours.z, direction[2], "the aim");
         }
+
         scene->compareAll(c);
     }
+
     c.check();
 }
 
@@ -2086,44 +2418,59 @@ TEST_CASE("unit fire, the original's: a channel's track")
     {
         return;
     }
+
     auto scene = makeScene();
     Random r(0x7EAC4u);
     Comparison c("a channel's track");
+
     for (int n = 0; n < kScenes * 2; ++n)
     {
         scene->begin(r);
+
         GroundObject& u = scene->combatScene(r, Leaning{});
         World& w = scene->world();
         const size_t index = u.firstChannel + static_cast<size_t>(r.range(0, u.channelCount - 1));
         UnitChannel& channel = w.unitChannel(index);
+
         // The player near and in the beam now and then.
         if (r.chance(40))
         {
             Vector3s beam{};
+
             if (channel.aim(u, beam))
             {
                 const int64_t away = r.range(1000, 300000);
+
                 w.player.pose.position = {u.pose.position.x + static_cast<int32_t>(beam.x * away >> 14),
                                           u.pose.position.y + static_cast<int32_t>(beam.y * away >> 14),
                                           u.pose.position.z + static_cast<int32_t>(beam.z * away >> 14)};
             }
         }
+
         scene->publish();
         c.call();
+
         bool fault = false;
+
         call(*scene, kChannelTrack, scene->channelAt(index), {}, c, fault);
+
         if (fault)
         {
             continue;
         }
+
         const int32_t before = channel.countdown;
+
         channel.track(w, u);
+
         if (before <= 1 && !w.messages.empty())
         {
             c.reached();
         }
+
         scene->compareAll(c);
     }
+
     c.check();
 }
 
@@ -2133,38 +2480,50 @@ TEST_CASE("unit fire, the original's: a contact engaged by a channel")
     {
         return;
     }
+
     auto scene = makeScene();
     Random r(0xE9A6Eu);
     Comparison c("a contact engaged");
+
     for (int n = 0; n < kScenes * 2; ++n)
     {
         scene->begin(r);
+
         GroundObject& u = scene->combatScene(r, Leaning{});
         World& w = scene->world();
         const size_t index = u.firstChannel + static_cast<size_t>(r.range(0, u.channelCount - 1));
         UnitChannel& channel = w.unitChannel(index);
         SimObject* target = scene->anyTarget(r);
+
         if (target == nullptr)
         {
             continue;
         }
+
         scene->publish();
         c.call();
+
         bool fault = false;
         const uint32_t taken =
             call(*scene, kChannelEngage, scene->channelAt(index), {scene->theirsOf(target)}, c, fault);
+
         if (fault)
         {
             continue;
         }
+
         const bool ours = channel.engage(w, u, *target);
+
         c.same(ours ? 1 : 0, taken, "taken");
+
         if (ours)
         {
             c.reached();
         }
+
         scene->compareAll(c);
     }
+
     c.check();
 }
 
@@ -2188,13 +2547,16 @@ MountPick pickMount(Random& r, Scene& scene, bool sam)
 {
     World& w = scene.world();
     MountPick pick;
+
     if (!sam)
     {
         GroundObject& u = scene.combatScene(r, Leaning{});
+
         if (u.mountCount == 0)
         {
             return pick;
         }
+
         pick.owner = &u;
         pick.index = u.firstMount + static_cast<size_t>(r.range(0, u.mountCount - 1));
         pick.launchDelay = &u.launchDelay;
@@ -2204,6 +2566,7 @@ MountPick pickMount(Random& r, Scene& scene, bool sam)
     {
         GroundObject& site = scene.samScene(r);
         std::vector<GroundObject*> launchers;
+
         for (int32_t i = 0; i < site.launcherCount; ++i)
         {
             if (site.launchers[static_cast<size_t>(i)] != nullptr)
@@ -2211,20 +2574,25 @@ MountPick pickMount(Random& r, Scene& scene, bool sam)
                 launchers.push_back(site.launchers[static_cast<size_t>(i)]);
             }
         }
+
         if (launchers.empty())
         {
             return pick;
         }
+
         pick.owner = launchers[static_cast<size_t>(r.range(0, static_cast<int32_t>(launchers.size()) - 1))];
         pick.index = pick.owner->firstMount;
         pick.launchDelay = &site.launchDelay;
         pick.theirLaunchDelay = scene.theirsOf(&site) + at::kSiteLaunchDelay;
+
         for (int32_t i = 0; i < site.radarCount && pick.guide == nullptr; ++i)
         {
             pick.guide = r.chance(70) ? site.radars[static_cast<size_t>(i)] : nullptr;
         }
     }
+
     pick.mount = &w.unitMount(pick.index);
+
     return pick;
 }
 } // namespace
@@ -2235,30 +2603,41 @@ TEST_CASE("unit fire, the original's: a mount given a target and none")
     {
         return;
     }
+
     auto scene = makeScene();
     Random r(0x6173u);
     Comparison c("a mount's target given");
+
     for (int n = 0; n < kScenes; ++n)
     {
         scene->begin(r);
+
         const MountPick pick = pickMount(r, *scene, r.chance(30));
+
         if (pick.mount == nullptr)
         {
             continue;
         }
+
         SimObject* target = r.chance(70) ? scene->anyTarget(r) : nullptr;
+
         scene->publish();
         c.call();
+
         bool fault = false;
+
         call(*scene, kMountSetTarget, scene->mountAt(pick.index), {scene->theirsOf(target)}, c, fault);
+
         if (fault)
         {
             continue;
         }
+
         c.reached();
         pick.mount->giveTarget(target);
         scene->compareAll(c);
     }
+
     c.check();
 }
 
@@ -2268,47 +2647,62 @@ TEST_CASE("unit fire, the original's: a gun's and a launcher's aim")
     {
         return;
     }
+
     auto scene = makeScene();
     Random r(0xA1F00u);
     Comparison gun("a gun's aim");
     Comparison launcher("a launcher's aim");
+
     for (int n = 0; n < kScenes * 3; ++n)
     {
         scene->begin(r);
+
         const MountPick pick = pickMount(r, *scene, r.chance(25));
+
         if (pick.mount == nullptr)
         {
             continue;
         }
+
         World& w = scene->world();
         SimObject* target = scene->anyTarget(r);
+
         if (target == nullptr)
         {
             continue;
         }
+
         pick.mount->target.set(target);
         scene->publish();
+
         const uint32_t theirs = scene->mountAt(pick.index);
         bool fault = false;
+
         if (pick.mount->isGun(w))
         {
             gun.call();
+
             std::array<int16_t, 4> direction{0x1111, 0x2222, 0x3333, 0};
             std::array<int32_t, 3> muzzle{0x11111, 0x22222, 0x33333};
             const uint32_t life =
                 call(*scene, kMountAimGun, theirs, {address(direction.data()), address(muzzle.data())}, gun, fault);
+
             if (fault)
             {
                 continue;
             }
+
             Vector3s ours{0x1111, 0x2222, 0x3333};
             Vector3i place{0x11111, 0x22222, 0x33333};
             const int32_t lead = pick.mount->aimGun(w, *pick.owner, ours, place);
+
             gun.same(lead, static_cast<int32_t>(life), "the shell's life");
+
             if (lead != 0)
             {
                 gun.reached();
             }
+
             gun.same(ours.x, direction[0], "the gun's aim");
             gun.same(ours.y, direction[1], "the gun's aim");
             gun.same(ours.z, direction[2], "the gun's aim");
@@ -2320,25 +2714,32 @@ TEST_CASE("unit fire, the original's: a gun's and a launcher's aim")
         else
         {
             launcher.call();
+
             std::array<int16_t, 4> direction{0x1111, 0x2222, 0x3333, 0};
             const uint32_t lead = call(*scene, kMountAimMissile, theirs, {address(direction.data())}, launcher, fault);
+
             if (fault)
             {
                 continue;
             }
+
             Vector3s ours{0x1111, 0x2222, 0x3333};
             const int32_t steps = pick.mount->aimLauncher(w, *pick.owner, ours);
+
             launcher.same(steps, static_cast<int32_t>(lead), "the lead");
+
             if (steps != 0)
             {
                 launcher.reached();
             }
+
             launcher.same(ours.x, direction[0], "the launcher's aim");
             launcher.same(ours.y, direction[1], "the launcher's aim");
             launcher.same(ours.z, direction[2], "the launcher's aim");
             scene->compareAll(launcher);
         }
     }
+
     gun.check();
     launcher.check();
 }
@@ -2349,6 +2750,7 @@ TEST_CASE("unit fire, the original's: a gun's and a launcher's fire")
     {
         return;
     }
+
     auto scene = makeScene();
     Random r(0xF14Eu);
     Comparison gun("a gun's fire");
@@ -2356,36 +2758,48 @@ TEST_CASE("unit fire, the original's: a gun's and a launcher's fire")
     uint64_t launches = 0;
     uint64_t shells = 0;
     uint64_t reloads = 0;
+
     for (int n = 0; n < kScenes * 6; ++n)
     {
         scene->begin(r);
+
         World& w = scene->world();
+
         // A launch only at a clock whose low 4 bits are 0: mostly such a clock.
         if (r.chance(80))
         {
             w.clock &= ~0xFu;
         }
+
         const MountPick pick = pickMount(r, *scene, r.chance(35));
+
         if (pick.mount == nullptr)
         {
             continue;
         }
+
         SimObject* target = scene->anyTarget(r);
+
         if (target == nullptr)
         {
             continue;
         }
+
         UnitMount& mount = *pick.mount;
+
         mount.target.set(target);
+
         if (r.chance(70))
         {
             mount.countdown = r.range(-3, 0);
             *pick.launchDelay = r.range(-2, 0);
         }
+
         if (r.chance(30))
         {
             mount.rounds = 1; // the last round: the reload
         }
+
         if (r.chance(60))
         {
             // Within a few km.
@@ -2394,21 +2808,30 @@ TEST_CASE("unit fire, the original's: a gun's and a launcher's fire")
                                      pick.owner->pose.position.z + r.range(-160000, 160000)};
             target->poseFine.position = positionToFine(target->pose.position);
         }
+
         scene->publish();
+
         Comparison& c = mount.isGun(w) ? gun : launcher;
+
         c.call();
+
         uint32_t theirShot = 0xFEEDu;
         bool fault = false;
         const uint32_t wait = call(*scene, kMountFire, scene->mountAt(pick.index),
                                    {address(&theirShot), pick.theirLaunchDelay, scene->theirsOf(pick.guide)}, c, fault);
+
         if (fault)
         {
             continue;
         }
+
         SimObject* shot = reinterpret_cast<SimObject*>(uintptr_t{0xFEED});
         const int32_t ours = mount.fire(w, *pick.owner, *pick.launchDelay, pick.guide, shot);
+
         c.same(ours, static_cast<int32_t>(wait), "the wait");
+
         const bool made = !told().added.empty();
+
         if (made || ours != 0)
         {
             c.reached();
@@ -2416,10 +2839,12 @@ TEST_CASE("unit fire, the original's: a gun's and a launcher's fire")
             shells += mount.isGun(w) ? 1 : 0;
             reloads += w.events.first() != nullptr ? 1 : 0;
         }
+
         scene->compareAll(c);
         c.same(shot == reinterpret_cast<SimObject*>(uintptr_t{0xFEED}) ? 0xFEEDu : scene->theirsOf(shot), theirShot,
                "the shot");
     }
+
     MESSAGE("fire: " << launches << " launches, " << shells << " shells or bursts, " << reloads << " reloads asked");
     gun.check();
     launcher.check();
@@ -2433,43 +2858,58 @@ TEST_CASE("unit fire, the original's: a mount's reload")
     {
         return;
     }
+
     auto scene = makeScene();
     Random r(0x4E10Au);
     Comparison c("a mount's reload");
+
     for (int n = 0; n < kScenes; ++n)
     {
         scene->begin(r);
+
         const MountPick pick = pickMount(r, *scene, r.chance(30));
+
         if (pick.mount == nullptr)
         {
             continue;
         }
+
         World& w = scene->world();
         MountReload reload;
+
         reload.unit = r.chance(80) ? pick.owner->id : static_cast<uint16_t>(r.range(0x900, 0xFFF));
         reload.mount = pick.index;
         reload.going = true;
         scene->publish();
+
         const uint32_t theirs = scene->alloc(0x12);
+
         put(theirs, scene->original().mapped(kMountReloadClass));
         put(theirs + at::kReloadUnit, reload.unit);
         put(theirs + at::kReloadMount, scene->mountAt(pick.index));
         c.call();
+
         bool fault = false;
         const uint32_t again = call(*scene, kMountReloadRun, theirs, {}, c, fault);
+
         if (fault)
         {
             continue;
         }
+
         const uint32_t ours = reload.run(w);
+
         c.same(ours, again, "run again");
         c.same(0, reload.going ? 1 : 0, "the reload's slot free");
+
         if (w.objects.find(reload.unit) != nullptr)
         {
             c.reached();
         }
+
         scene->compareAll(c);
     }
+
     c.check();
 }
 
@@ -2493,15 +2933,18 @@ struct StepParts
         for (size_t i = 0; i < slots.size(); ++i)
         {
             const ChannelTarget& slot = *slots[i];
+
             taken += before[i].first == nullptr && slot.used() ? 1 : 0;
             freed += before[i].first != nullptr && !slot.used() ? 1 : 0;
             chosen +=
                 before[i].first != nullptr && before[i].second == Phase::Choose && slot.phase == Phase::Fire ? 1 : 0;
             given += before[i].second == Phase::Fire && slot.phase == Phase::Wait ? 1 : 0;
         }
+
         fired += told().added.empty() ? 0 : 1;
         reloads += w.events.first() != nullptr ? 1 : 0;
     }
+
     void check(const char* name) const
     {
         MESSAGE(std::string(name) << ": " << taken << " contacts taken, " << chosen << " mounts chosen, " << fired
@@ -2518,6 +2961,7 @@ struct StepParts
 std::vector<ChannelTarget*> slotsOf(World& w, const std::vector<GroundObject*>& units)
 {
     std::vector<ChannelTarget*> all;
+
     for (const GroundObject* u : units)
     {
         for (size_t i = 0; u != nullptr && i < u->channelCount; ++i)
@@ -2528,16 +2972,19 @@ std::vector<ChannelTarget*> slotsOf(World& w, const std::vector<GroundObject*>& 
             }
         }
     }
+
     return all;
 }
 
 std::vector<std::pair<const SimObject*, Phase>> stateOf(const std::vector<ChannelTarget*>& slots)
 {
     std::vector<std::pair<const SimObject*, Phase>> state;
+
     for (const ChannelTarget* slot : slots)
     {
         state.push_back({slot->target.get(), slot->phase});
     }
+
     return state;
 }
 } // namespace
@@ -2548,47 +2995,64 @@ TEST_CASE("unit fire, the original's: a combat unit's step")
     {
         return;
     }
+
     auto scene = makeScene();
     Random r(0xC0B47u);
     Comparison c("a combat unit's step");
     StepParts parts;
+
     for (int n = 0; n < kScenes * 5; ++n)
     {
         scene->begin(r);
+
         World& w = scene->world();
+
         if (r.chance(50))
         {
             w.clock &= ~0xFu;
         }
+
         Leaning leaning;
+
         leaning.channelsMost = r.chance(50) ? 1 : 3;
         leaning.mountsMost = r.chance(30) ? 1 : 4;
         leaning.slotsUsed = r.chance(50) ? 20 : 65;
         leaning.near = r.chance(50);
+
         GroundObject& u = scene->combatScene(r, leaning);
+
         if (r.chance(50))
         {
             u.launchDelay = r.range(-1, 0);
         }
+
         const std::vector<ChannelTarget*> slots = slotsOf(w, {&u});
         const auto before = stateOf(slots);
+
         scene->publish();
         c.call();
+
         bool fault = false;
         const uint32_t result = call(*scene, kCombatStep, scene->theirsOf(&u), {}, c, fault);
+
         if (fault)
         {
             continue;
         }
+
         const StepResult ours = u.step(w);
+
         c.same(static_cast<int32_t>(ours), static_cast<int32_t>(result), "the step's result");
         parts.count(before, slots, w);
+
         if (!w.messages.empty() || !told().added.empty())
         {
             c.reached();
         }
+
         scene->compareAll(c);
     }
+
     c.check();
     parts.check("a combat unit's step");
 }
@@ -2599,46 +3063,63 @@ TEST_CASE("unit fire, the original's: a SAM site's step")
     {
         return;
     }
+
     auto scene = makeScene();
     Random r(0x5A3517u);
     Comparison c("a SAM site's step");
     StepParts parts;
+
     for (int n = 0; n < kScenes * 5; ++n)
     {
         scene->begin(r);
+
         World& w = scene->world();
+
         if (r.chance(50))
         {
             w.clock &= r.chance(30) ? ~0x7Fu : ~0xFu;
         }
+
         Leaning leaning;
+
         leaning.slotsUsed = r.chance(50) ? 20 : 65;
         leaning.near = r.chance(50);
+
         GroundObject& site = scene->samScene(r, leaning);
+
         if (r.chance(50))
         {
             site.launchDelay = r.range(-1, 0);
         }
+
         std::vector<GroundObject*> radars(site.radars.begin(), site.radars.end());
         const std::vector<ChannelTarget*> slots = slotsOf(w, radars);
         const auto before = stateOf(slots);
+
         scene->publish();
         c.call();
+
         bool fault = false;
         const uint32_t result = call(*scene, kSamSiteStep, scene->theirsOf(&site), {}, c, fault);
+
         if (fault)
         {
             continue;
         }
+
         const StepResult ours = site.step(w);
+
         c.same(static_cast<int32_t>(ours), static_cast<int32_t>(result), "the step's result");
         parts.count(before, slots, w);
+
         if (!w.messages.empty() || !told().added.empty())
         {
             c.reached();
         }
+
         scene->compareAll(c);
     }
+
     c.check();
     parts.check("a SAM site's step");
 }
@@ -2688,14 +3169,18 @@ TEST_CASE("unit fire, the original's: a unit's state words drawn")
     {
         return;
     }
+
     auto scene = makeScene();
     Random r(0xD8A3Au);
     Comparison c("a unit's state words");
+
     for (int n = 0; n < kScenes * 2; ++n)
     {
         scene->begin(r);
+
         World& w = scene->world();
         GroundObject* u = nullptr;
+
         if (r.chance(50))
         {
             u = &scene->combatScene(r, Leaning{});
@@ -2704,62 +3189,86 @@ TEST_CASE("unit fire, the original's: a unit's state words drawn")
         {
             GroundObject& site = scene->samScene(r);
             std::vector<GroundObject*> units;
+
             for (GroundObject* radar : site.radars)
             {
                 units.push_back(radar);
             }
+
             for (GroundObject* launcher : site.launchers)
             {
                 units.push_back(launcher);
             }
+
             units.push_back(site.searchRadar);
             units.erase(std::remove(units.begin(), units.end(), nullptr), units.end());
+
             if (units.empty())
             {
                 continue;
             }
+
             u = units[static_cast<size_t>(r.range(0, static_cast<int32_t>(units.size()) - 1))];
         }
+
         bool aimed = false;
+
         turnedLately(r, w, u->sensor.antenna);
+
         for (size_t i = 0; i < u->channelCount; ++i)
         {
             UnitChannel& channel = w.unitChannel(u->firstChannel + i);
+
             turnedLately(r, w, channel.antenna);
+
             Vector3s direction{};
+
             aimed = aimed || channel.aim(*u, direction);
         }
+
         for (size_t i = 0; i < u->mountCount; ++i)
         {
             UnitMount& mount = w.unitMount(u->firstMount + i);
+
             turnedLately(r, w, mount.antenna);
             aimed = aimed || mount.target.get() != nullptr;
         }
+
         scene->publish();
         alignas(8) std::array<uint8_t, kItemSize> item{};
         c.call();
+
         bool fault = false;
+
         call(*scene, drawStateOf(u->unitClass), scene->theirsOf(u), {address(item.data())}, c, fault);
+
         if (fault)
         {
             continue;
         }
+
         std::array<int16_t, 64> ours{};
         const size_t count = scene::unitStateWords(w, *u, ours);
         int16_t theirCount = 0;
+
         std::memcpy(&theirCount, item.data() + kItemStateCount, 2);
         c.same(static_cast<int64_t>(count), theirCount, "the words' count");
+
         for (size_t i = 0; i < count && i < ours.size(); ++i)
         {
             int16_t word = 0;
+
             std::memcpy(&word, item.data() + kItemStates + 2 * i, 2);
             c.same(ours[i], word, "a state word");
         }
+
         if (aimed)
         {
             c.reached();
         }
+
         scene->compareAll(c);
     }
+
     c.check();
 }

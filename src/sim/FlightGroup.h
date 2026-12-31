@@ -47,6 +47,7 @@ public:
 
     // The event: the group's aircraft made at the first waypoint (the fighters together, else one a run).
     uint32_t run(World& world) override;
+
     EventType type() const override
     {
         return EventType::FlightGroup;
@@ -72,6 +73,7 @@ class FailureEvent final : public Event
 public:
     void read(World& world, const data::FailureRecord& failure);
     uint32_t run(World& world) override;
+
     EventType type() const override
     {
         return EventType::Failure;

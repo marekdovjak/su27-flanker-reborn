@@ -164,56 +164,77 @@ void mapCommand(MapViewState& map, uint8_t key, uint16_t modifiers)
     const int32_t shift = (modifiers & kModNotShift) == 0 ? 5 : 3;
     Vector3i& p = map.position;
     const int32_t by = x86::sar(p.y, shift);
+
     switch (key)
     {
     case sim::kKeyNumStar:
         p.y = x86::sub(p.y, by);
+
         if (p.y < kMapLeastHeight + 1)
         {
             p.y = kMapLeastHeight;
         }
+
         break;
+
     case sim::kKeyNumSlash:
         p.y = x86::add(p.y, by);
+
         if (p.y > kMapMostHeight - 1)
         {
             p.y = kMapMostHeight;
         }
+
         break;
+
     case sim::kKeyNum8:
         p.x = x86::add(p.x, by);
+
         if (p.x > kMapMostX - 1)
         {
             p.x = kMapMostX;
         }
+
         break;
+
     case sim::kKeyNum2:
         p.x = x86::sub(p.x, by);
+
         if (p.x < kMapLeastX + 1)
         {
             p.x = kMapLeastX;
         }
+
         break;
+
     case sim::kKeyNum4:
         p.z = x86::sub(p.z, by);
+
         if (p.z < kMapLeastZ + 1)
         {
             p.z = kMapLeastZ;
         }
+
         break;
+
     case sim::kKeyNum6:
         p.z = x86::add(p.z, by);
+
         if (p.z > kMapMostZ - 1)
         {
             p.z = kMapMostZ;
         }
+
         break;
+
     case sim::kKeyNum5:
         p = MapViewState::kStart;
         break;
+
     default:
         break;
     }
+
     map.flags = static_cast<uint8_t>(map.flags | kMapRedraw);
 }
 
@@ -227,6 +248,7 @@ ClockDigits clockDigits(uint32_t steps)
     const uint32_t hourOfDay = hours % 24;
     const uint32_t day = hours / 24 + 1;
     ClockDigits d;
+
     // The day's tens not limited (from the 100th day the original reads past its digits: none drawn here).
     d.digits = {static_cast<uint8_t>(day / 10 > 0xFF ? 0xFF : day / 10),
                 static_cast<uint8_t>(day % 10),
@@ -236,6 +258,7 @@ ClockDigits clockDigits(uint32_t steps)
                 static_cast<uint8_t>(minutes % 10),
                 static_cast<uint8_t>(tensOfSeconds % 6),
                 static_cast<uint8_t>(seconds % 10)};
+
     return d;
 }
 
@@ -245,6 +268,7 @@ void Views::mapClick(int32_t x, int32_t y)
     {
         return;
     }
+
     map.clickX = x;
     map.clickY = y;
     map.flags = static_cast<uint8_t>((map.flags | kMapClickPending) & ~kMapPicked);
@@ -257,9 +281,11 @@ void Views::mapEnter(sim::World& world)
                       kMapCornerUp, kMapCornerDistance};
     world.timeOfDay.state.cameraFlags = static_cast<uint16_t>(world.timeOfDay.state.cameraFlags | sim::kCameraMapView);
     map.flags = static_cast<uint8_t>(map.flags | kMapShown | kMapRedraw);
+
     // The cursor in the middle (the original sets the system's).
     cursorX = kMapCentreX;
     cursorY = kMapCentreY;
+
     if ((world.head.options & data::kOptionMapShowsAll) != 0)
     {
         map.flags = static_cast<uint8_t>(map.flags | kMapShowAll);
@@ -274,8 +300,10 @@ void Views::mapLeave(sim::World& world)
 {
     world.timeOfDay.state.cameraFlags = static_cast<uint16_t>(world.timeOfDay.state.cameraFlags & ~sim::kCameraMapView);
     map.flags = static_cast<uint8_t>(map.flags & ~kMapShown);
+
     // The sun brought up to date at once: a picture's end (the time of day's countdown, the palette).
     const bool changed = world.endPicture();
+
     if (pictureEnds != nullptr)
     {
         pictureEnds->pictureEnd(world, changed);
@@ -289,6 +317,7 @@ void Views::mapNext(sim::World& world)
     {
         return;
     }
+
     world.frameClock.fastTime = !world.frameClock.fastTime;
 }
 
@@ -308,10 +337,13 @@ void Views::clockLeave(sim::World& world)
 void Views::mapDraw(sim::World& world)
 {
     drawn = true;
+
     MapPicture& picture = mapPicture;
+
     picture.redrawn = false;
     picture.markCount = 0;
     picture.marksLeftOut = 0;
+
     if ((map.flags & kMapRedraw) != 0)
     {
         // The world from above, looking along the map's axis 0 (down) with -x up; kept while high.
@@ -323,12 +355,15 @@ void Views::mapDraw(sim::World& world)
         eyeHeight = map.position.y;
         worldDrawn = true;
         picture.redrawn = true;
+
         if (map.position.y > kMapKeptAbove)
         {
             map.flags = static_cast<uint8_t>(map.flags & ~kMapRedraw);
         }
     }
+
     map.flags = static_cast<uint8_t>(map.flags & ~kMapPickedOnScreen);
+
     const fixed::Pose own = fixed::invertRigid(camera.pose);
 
     if ((map.flags & kMapShowAll) != 0)
@@ -343,18 +378,22 @@ void Views::mapDraw(sim::World& world)
         // The enemies the player's side knows, then every object of its own side.
         const sim::PlayerAircraft& player = world.player;
         int32_t ownSide = world.playerSide;
+
         if (alive(&player))
         {
             ownSide = player.side;
+
             const sim::FireControl& fc = player.fireControl;
             const bool searching =
                 (fc.flags & (sim::FireControl::kRadarSearching | sim::FireControl::kEosSearching)) != 0;
             const int32_t contacts = searching ? fc.contactCount : 0;
+
             if (contacts > 0)
             {
                 for (int32_t i = 0; i < contacts && i < static_cast<int32_t>(fc.contacts.size()); ++i)
                 {
                     const sim::SimObject* contact = fc.contacts[static_cast<size_t>(i)].object.get();
+
                     if (contact != nullptr && contact->side != ownSide)
                     {
                         mapObject(world, *contact, own);
@@ -368,34 +407,44 @@ void Views::mapDraw(sim::World& world)
                     mapObject(world, *target, own);
                 }
             }
+
             const sim::RadarWarning& rwr = player.radarWarning;
+
             for (int32_t i = 0; i < rwr.radarCount && i < static_cast<int32_t>(rwr.radar.size()); ++i)
             {
                 const sim::SimObject* contact = world.objects.find(rwr.radar[static_cast<size_t>(i)]);
+
                 if (contact != nullptr && contact->side != ownSide)
                 {
                     mapObject(world, *contact, own);
                 }
             }
         }
+
         if (const sim::SideContacts* reported = world.contacts.peek(static_cast<uint8_t>(ownSide)))
         {
             int32_t left = reported->count;
+
             for (size_t e = 0; left > 0 && e < reported->entries.size(); ++e)
             {
                 const sim::SideContact& entry = reported->entries[e];
+
                 if (entry.id == 0)
                 {
                     continue;
                 }
+
                 --left;
+
                 const sim::SimObject* object = world.objects.find(entry.id);
+
                 if (object != nullptr && object->side != ownSide)
                 {
                     mapObject(world, *object, own);
                 }
             }
         }
+
         for (const sim::SimObject* object = world.objects.first(); object != nullptr; object = object->next())
         {
             if (object->side == ownSide)
@@ -404,6 +453,7 @@ void Views::mapDraw(sim::World& world)
             }
         }
     }
+
     map.flags = static_cast<uint8_t>(map.flags & ~kMapClickPending);
 }
 
@@ -413,35 +463,45 @@ void Views::mapObject(const sim::World& world, const sim::SimObject& object, con
     {
         return;
     }
+
     Vector3i at = fixed::toOuter(own, object.pose.position);
+
     if (at.z < kMapNearest)
     {
         return;
     }
+
     at.x = fixed::mulShift14Wide(at.x, kMapScaleX);
     at.y = fixed::mulShift14Wide(at.y, kMapScaleY);
     at.z = fixed::mulShift14Wide(at.z, kMapScaleZ);
+
     // The kind's radius by the whole kind (the original reads its table so; a kind beyond it has none here).
     const int32_t radius =
         object.kind < world.game.kinds.size() ? int32_t{world.game.kinds[object.kind].radius} : int32_t{0};
+
     if (sphereInView(at.x, at.y, at.z, x86::shl(radius, 5), kMapScaleZ) < 0)
     {
         return;
     }
+
     const int32_t depth = x86::sar(at.z, 5);
     const int32_t x = x86::add(mulDivInt(x86::sar(at.x, 5), kMapHalfWidth, depth), kMapCentreX);
     const int32_t y = x86::add(mulDivInt(x86::sar(at.y, 5), kMapHalfHeight, depth), kMapCentreY);
+
     if (x > kClockCornerX && y > kClockCornerY)
     {
         return;
     }
+
     const uint8_t colour = object.side < map.sideColours.size() ? map.sideColours[object.side] : uint8_t{0};
     const bool aircraft = (object.flags & sim::kObjectAircraft) != 0;
     const bool onGround = (object.flags & sim::kObjectOnGround) != 0;
+
     if ((map.flags & kMapClickPending) != 0 && (object.isMissile() || aircraft || onGround))
     {
         const int16_t dx = abs16(x86::sub(map.clickX, x));
         const int16_t dy = abs16(x86::sub(map.clickY, y));
+
         // The nearest is the original's local of each mark: every object within reach takes the pick over.
         if (dx < kClickReach && dy < kClickReach && static_cast<int16_t>(dy + dx) < kClickNearest)
         {
@@ -449,17 +509,21 @@ void Views::mapObject(const sim::World& world, const sim::SimObject& object, con
             map.flags = static_cast<uint8_t>(map.flags | kMapPicked);
         }
     }
+
     if ((map.flags & kMapPicked) != 0 && object.id == static_cast<uint16_t>(map.pickedId))
     {
         map.pickedX = x;
         map.pickedY = y;
         map.flags = static_cast<uint8_t>(map.flags | kMapPickedOnScreen);
     }
+
     MapMark mark;
+
     mark.x = x;
     mark.y = y;
     mark.colour = colour;
     mark.id = object.id;
+
     if (object.isMissile())
     {
         mark.glyph = MapGlyph::Symbol;
@@ -477,6 +541,7 @@ void Views::mapObject(const sim::World& world, const sim::SimObject& object, con
         const auto& types = world.game.tables.aircraftTypes;
         const uint32_t typeClass =
             aircraftObject.typeIndex < types.size() ? types[aircraftObject.typeIndex].flags & 0xFu : 0u;
+
         // The table has the classes 1 to 6 (beyond them the original reads past it: none here).
         if (typeClass >= 1 && typeClass <= data::kMapAircraftClasses)
         {
@@ -487,6 +552,7 @@ void Views::mapObject(const sim::World& world, const sim::SimObject& object, con
     else if ((object.flags & kFlagShip) != 0)
     {
         const int32_t symbol = shipSymbol(object.kind);
+
         if (symbol >= 0)
         {
             mark.glyph = MapGlyph::Symbol;
@@ -496,22 +562,27 @@ void Views::mapObject(const sim::World& world, const sim::SimObject& object, con
     else if (onGround)
     {
         const int32_t symbol = groundSymbol(object.kind);
+
         if (symbol >= 0)
         {
             mark.glyph = MapGlyph::Symbol;
             mark.index = static_cast<uint8_t>(symbol);
         }
     }
+
     MapPicture& picture = mapPicture;
+
     if (mark.glyph == MapGlyph::None)
     {
         return;
     }
+
     if (picture.markCount == picture.marks.size())
     {
         ++picture.marksLeftOut;
         return;
     }
+
     picture.marks[picture.markCount++] = mark;
 }
 

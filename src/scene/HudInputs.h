@@ -87,6 +87,7 @@ struct HudFireControl
     {
         return radarOn || eosOn;
     }
+
     std::string_view labelText() const
     {
         return {label.data(), labelLength};

@@ -111,6 +111,7 @@ struct FramePixels
     uint8_t at(uint32_t x, uint32_t y) const
     {
         const uint32_t row = bottomUp ? height - 1 - y : y;
+
         return bytes[static_cast<size_t>(row) * stride + x];
     }
 };
@@ -163,6 +164,7 @@ struct BmpRgb
     {
         const uint32_t row = bottomUp ? height - 1 - y : y;
         const size_t at = static_cast<size_t>(row) * stride + static_cast<size_t>(x) * pixelBytes;
+
         return Rgb{bytes[at + 2], bytes[at + 1], bytes[at]};
     }
 };
@@ -268,11 +270,13 @@ public:
     {
         return open_;
     }
+
     // The version in the frame part's head (also after UnknownVersion).
     uint16_t version() const
     {
         return version_;
     }
+
     size_t errorOffset() const
     {
         return errorOffset_;
@@ -282,21 +286,25 @@ public:
     {
         return frame_.width;
     }
+
     uint32_t height() const
     {
         return frame_.height;
     }
+
     // The final frame (the BMP's rows) and its 256 colours.
     const FramePixels& frame() const
     {
         return frame_;
     }
+
     Rgb colour(uint8_t index) const;
 
     uint16_t propertyCount() const
     {
         return propertyCount_;
     }
+
     TraceProperty property(uint16_t index) const;
     std::optional<std::string_view> property(std::string_view key) const;
 
@@ -304,6 +312,7 @@ public:
     {
         return inputCount_;
     }
+
     FrameInput input(uint16_t index) const;
     std::optional<FrameInput> input(std::string_view name) const;
 
@@ -312,6 +321,7 @@ public:
     {
         return hasWorld_;
     }
+
     const FramePixels& world() const
     {
         return world_;
@@ -322,18 +332,22 @@ public:
     {
         return hasKinds_;
     }
+
     uint16_t kindCount() const
     {
         return kindCount_;
     }
+
     const FrameKind& kind(uint16_t index) const
     {
         return kinds_[index];
     }
+
     uint32_t itemCount() const
     {
         return itemCount_;
     }
+
     FrameItemCursor items() const;
 
 private:
@@ -428,11 +442,13 @@ public:
     {
         return count_;
     }
+
     // The first add that failed stays: false until clear.
     bool ok() const
     {
         return ok_;
     }
+
     void clear();
     // The INPT block's bytes: the count and the entries.
     std::span<const uint8_t> bytes() const;
@@ -488,6 +504,7 @@ public:
     {
         return error_;
     }
+
     uint32_t itemCount() const
     {
         return itemCount_;

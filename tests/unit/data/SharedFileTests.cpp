@@ -60,6 +60,7 @@ TEST_CASE("shared file: no name a system keeps for itself, no sign it does not t
     CHECK(gives("  dawn  .MIS", "dawn.MIS"));
     CHECK(gives("   .MIS", "SHARED.MIS"));
     CHECK(gives("---.MIS", "SHARED.MIS"));
+
     // "Môj let": a letter of two bytes is one sign.
     CHECK(gives("M\xC3\xB4j let.MIS", "M_j let.MIS"));
     CHECK(gives("\xC4\x8D\xC5\xA1.MIS", "SHARED.MIS"));
@@ -69,24 +70,30 @@ TEST_CASE("shared file: no name a system keeps for itself, no sign it does not t
 TEST_CASE("shared file: a long name is cut, every byte gives a name of plain signs")
 {
     std::array<char, 200> bytes{};
+
     for (char& byte : bytes)
     {
         byte = 'A';
     }
+
     const std::string_view whole{bytes.data(), bytes.size()};
+
     CHECK(safeFileName(whole, MissionFileKind::Track).name().size() == data::SafeFileName::kMostStem + 4);
     bytes[47] = ' '; // the last one kept
     CHECK(safeFileName(whole, MissionFileKind::Track).name().size() == data::SafeFileName::kMostStem + 3);
+
     for (int first = 0; first < 256; ++first)
     {
         const std::array<char, 3> name{static_cast<char>(first), 'b', static_cast<char>(255 - first)};
         const data::SafeFileName safe = safeFileName({name.data(), name.size()}, MissionFileKind::Mission);
         bool plain = safe.stem().size() >= 1;
+
         for (const char c : safe.stem())
         {
             plain = plain && ((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == ' ' ||
                               c == '-' || c == '_' || c == '(' || c == ')' || c == '\'');
         }
+
         CHECK(plain);
         CHECK(safe.stem().back() != ' ');
     }

@@ -50,61 +50,78 @@ std::optional<JoystickCalibration> readJoystickCalibration(std::span<const uint8
     {
         return std::nullopt;
     }
+
     JoystickCalibration calibration;
+
     calibration.first = file[0];
     calibration.axes = file[kAxesAt];
+
     for (size_t i = 0; i < calibration.buttons.size(); ++i)
     {
         calibration.buttons[i] = read16(file, kButtonsAt + 2 * i);
     }
+
     calibration.x = readAxis(file, kXAt);
     calibration.y = readAxis(file, kYAt);
     calibration.rudder = readAxis(file, kRudderAt);
     calibration.unknown = read16(file, kUnknownAt);
     calibration.throttlePairs = static_cast<int16_t>(read16(file, kThrottlePairsAt));
+
     for (size_t i = 0; i < calibration.throttle.size(); ++i)
     {
         calibration.throttle[i] = static_cast<int16_t>(read16(file, kThrottleAt + 2 * i));
     }
+
     return calibration;
 }
 
 std::array<uint8_t, kJoystickCalibrationSize> joystickCalibrationBytes(const JoystickCalibration& calibration)
 {
     std::array<uint8_t, kJoystickCalibrationSize> bytes{};
+
     bytes[0] = calibration.first;
     bytes[kAxesAt] = calibration.axes;
+
     for (size_t i = 0; i < calibration.buttons.size(); ++i)
     {
         write16(bytes, kButtonsAt + 2 * i, calibration.buttons[i]);
     }
+
     writeAxis(bytes, kXAt, calibration.x);
     writeAxis(bytes, kYAt, calibration.y);
     writeAxis(bytes, kRudderAt, calibration.rudder);
     write16(bytes, kUnknownAt, calibration.unknown);
     write16(bytes, kThrottlePairsAt, static_cast<uint16_t>(calibration.throttlePairs));
+
     for (size_t i = 0; i < calibration.throttle.size(); ++i)
     {
         write16(bytes, kThrottleAt + 2 * i, static_cast<uint16_t>(calibration.throttle[i]));
     }
+
     return bytes;
 }
 
 JoystickCalibration defaultJoystickCalibration()
 {
     JoystickCalibration calibration;
+
     calibration.axes = kJoystickAxisX | kJoystickAxisY | kJoystickAxisRudder | kJoystickAxisThrottle;
+
     for (size_t combination = 0; combination < calibration.buttons.size(); ++combination)
     {
         uint16_t controls = 0;
+
         for (size_t button = 0; button < kButtonControls.size(); ++button)
         {
             controls =
                 static_cast<uint16_t>(controls | ((combination >> button & 1) != 0 ? kButtonControls[button] : 0));
         }
+
         calibration.buttons[combination] = controls;
     }
+
     const JoystickAxisCalibration whole{kJoystickReadingCentre, 0, 0, kJoystickReadingMost};
+
     calibration.x = whole;
     calibration.y = whole;
     calibration.rudder = whole;
@@ -113,6 +130,7 @@ JoystickCalibration defaultJoystickCalibration()
     calibration.throttle[1] = 0x1000;
     calibration.throttle[2] = kJoystickReadingMost;
     calibration.throttle[3] = 0;
+
     return calibration;
 }
 

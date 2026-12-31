@@ -27,18 +27,22 @@ inline Vec3d operator+(const Vec3d& a, const Vec3d& b)
 {
     return {a.x + b.x, a.y + b.y, a.z + b.z};
 }
+
 inline Vec3d operator-(const Vec3d& a, const Vec3d& b)
 {
     return {a.x - b.x, a.y - b.y, a.z - b.z};
 }
+
 inline Vec3d operator*(double s, const Vec3d& v)
 {
     return {s * v.x, s * v.y, s * v.z};
 }
+
 inline double dot(const Vec3d& a, const Vec3d& b)
 {
     return a.x * b.x + a.y * b.y + a.z * b.z;
 }
+
 inline Vec3d cross(const Vec3d& a, const Vec3d& b)
 {
     return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
@@ -149,6 +153,7 @@ class PictureClock
 {
 public:
     double moment(double estimateUs, double jumpUs);
+
     void reset()
     {
         started_ = false;

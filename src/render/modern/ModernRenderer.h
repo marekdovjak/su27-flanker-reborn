@@ -83,6 +83,7 @@ public:
 
     // A clock of µs (the platform's) the report's times are taken by; null: none taken.
     using Clock = uint64_t (*)();
+
     void setClock(Clock clock)
     {
         clock_ = clock;
@@ -93,32 +94,38 @@ public:
     void setTables(const data::PictureTables& tables);
     // The sun's picture (copied into a texture; an empty one: no sun).
     void setSunPicture(const SunPicture& picture);
+
     // The sun's checkerboard mixed into one colour in the smooth look (render-modern.md "The sun"); off (the default):
     // the original's pixels in every look.
     void setSunMixed(bool on)
     {
         sunMixed_ = on;
     }
+
     void setLook(Look look)
     {
         look_ = look;
         ground_.setLook(look);
     }
+
     // The map's blocks the ground is made of (the flight's map library; null: no ground) and the ground's distance
     // (the original's reach times 1 to 64).
     void setMapFiles(sim::MapFiles* files)
     {
         ground_.setMapFiles(files);
     }
+
     void setGroundDistance(uint32_t multiplier)
     {
         ground_.setDistance(multiplier);
     }
+
     // The vertical field of view in degrees (kFieldOfViewMin..Max), or kFieldOfViewOriginal.
     void setFieldOfView(uint32_t degrees)
     {
         fieldOfView_ = degrees;
     }
+
     // The world drawn at a share of the target's width and height (percent, 25 to 100) and brought to its size
     // smoothed, the overlay over it at the target's own pixels (render-modern.md "The render scale"); 100 (the
     // default): straight into the target.
@@ -126,7 +133,9 @@ public:
     {
         renderScale_ = percent < kRenderScaleLeast ? kRenderScaleLeast : (percent > 100 ? 100 : percent);
     }
+
     static constexpr uint32_t kRenderScaleLeast = 25;
+
     // The world drawn with so many samples whatever the window has (0: none), for a change in a flight: the window's
     // are settled when it opens. Through a picture of its own where the two differ and the driver has multisampled
     // framebuffers; the overlay over it with the window's.
@@ -134,33 +143,40 @@ public:
     {
         worldSamples_ = samples;
     }
+
     static constexpr int32_t kWindowSamples = -1; // as many as the window (the default)
+
     // How far right of its own place the view's axis lies, in the target's pixels (the menu's background: the aircraft
     // beside the buttons); 0 in a flight.
     void setAxis(float pixels)
     {
         axis_ = pixels;
     }
+
     // The ground wanted made whole before a picture is drawn, not a part a picture (a picture that is kept).
     void setGroundWhole(bool whole)
     {
         completeGround_ = whole;
     }
+
     // The objects' kinds and models (built into meshes here, in the current context) and the map's files of the
     // cells' objects and the ground under the shadows; null: none. They must live while it draws.
     void setObjectModels(const scene::ObjectModels* models, sim::MapFiles* map);
+
     // Before setObjectModels: the models built when a picture first wants them, one a picture, not all of them at once
     // (seconds on a slow device); until then an object is not drawn (the report's modelsWaiting).
     void setModelsAsNeeded(bool on)
     {
         modelsAsNeeded_ = on;
     }
+
     // The µs of a picture given to the ground's building and the most of its heavy steps
     // (ModernGround::setBuildBudget).
     void setGroundBudget(uint64_t us, uint32_t heavySteps = ModernGround::kHeavySteps)
     {
         ground_.setBuildBudget(us, heavySteps);
     }
+
     // Before the picture itself, whatever is drawn into a picture of its own: the mirrors, the radar screen's camera
     // picture (kept for the step, setScreenSteps, in a picture without samples; with them drawn at every picture), the
     // cockpit's pictures, the glyphs; and nothing of the world where the cockpit hides it. Every driver is quicker
@@ -170,37 +186,44 @@ public:
     void setApartFirst(bool on)
     {
         apartFirst_ = on;
+
         // In every picture, not only in the screen's, whose alpha is read: a chip whose shaders hold the blending has
         // one shader for all of them then (a Nokia 808's driver keeps four of a program and makes a fifth anew each
         // time, 45 ms).
         painter_.setCovering(on);
     }
+
     // The mirrors drawn anew in turn, one a picture, the others seen as they were a picture or two ago, for a slow
     // chip; off (the default): every one at every picture.
     void setMirrorsInTurn(bool on)
     {
         mirrorsInTurn_ = on;
     }
+
     // With setApartFirst: the radar screen's camera picture stays for so many steps of the simulation, for a slow chip;
     // 1 (the default): it is drawn at every step in which it is another one.
     void setScreenSteps(int32_t steps)
     {
         screenSteps_ = steps;
     }
+
     // Before setMapFiles: of the ground's regions a picture sends the chip only the cells its view may show, for a chip
     // slow over corners (GroundCells.h); off (the default): the whole regions. A few pixels are a shade apart.
     void setGroundCells(bool on)
     {
         ground_.setCells(on);
     }
+
     // Before setMapFiles: false: the ground's corners not packed (ModernGround::setPacked), for a comparison.
     void setGroundPacked(bool on)
     {
         ground_.setPacked(on);
     }
+
     // What setGathering takes for `moving` where a driver takes its time over every draw (Symbian's phones, Android):
     // the corners the processor counts sooner than the driver takes a draw of them.
     static constexpr uint32_t kSmallDraw = 300;
+
     // Before setObjectModels: the map's objects drawn together while the camera stands still (GatheredObjects.h); off
     // (the default): each by itself. `moving`: also while it moves, every object of at most so many corners a draw,
     // put together anew for each picture.
@@ -208,6 +231,7 @@ public:
     {
         painter_.setGathering(on, moving);
     }
+
     // The nearest and the farthest the 3D world is drawn from the camera, where a picture's own are known (the menu's
     // scene): the fewer passes of the depth. kNear and kFar by default.
     void setRange(float nearest, float farthest)
@@ -215,10 +239,12 @@ public:
         near_ = nearest;
         far_ = farthest;
     }
+
     void setObjectSettings(const ObjectSettings& settings)
     {
         objects_.setSettings(settings);
     }
+
     // The night's lights (render-modern.md "The night's lights"), in the smooth look: the light points as glowing ones
     // and the stars; off (the default): the original's square dots and no stars.
     void setNightLights(bool on)
@@ -227,6 +253,7 @@ public:
         objects_.setLamps(on);
         ground_.setLamps(on);
     }
+
     // The change of detail over a quarter of a second in the smooth look (render-modern.md "The fade"); off (the
     // default): at once. Only pictures given the window's time fade (setPictureTime, before each).
     void setFade(bool on)
@@ -234,47 +261,59 @@ public:
         fades_ = on;
         eyes_.clear();
     }
+
     // The relief of the hills in the smooth look (render-modern.md "The hills' relief"); off (the default): each piece
     // of the map lit by itself. False (`log` filled) when it cannot be drawn: it is off then.
     bool setRelief(Relief relief, char* log = nullptr, size_t logSize = 0)
     {
         return ground_.setRelief(relief, log, logSize);
     }
+
     // The sea's look in the smooth look (render-modern.md "The sea"); off (the default): one colour, as the original's.
     // False (`log` filled) when it cannot be drawn: it is off then.
     bool setSea(Sea sea, char* log = nullptr, size_t logSize = 0)
     {
         return ground_.setSea(sea, log, logSize);
     }
+
     // The smoke, the trails and the explosions in the smooth look (render-modern.md "The soft smoke"); off (the
     // default): discs, ribbons and faces. False (`log` filled) when it cannot be drawn: it is off then.
     bool setSmoke(Smoke smoke, char* log = nullptr, size_t logSize = 0)
     {
         const bool made = painter_.setSmoke(smoke, log, logSize);
+
         objects_.setSmoke(painter_.smoke());
+
         return made;
     }
+
     // The shadows laid on the ground's shape in the smooth look (render-modern.md "The shadows on the ground's shape");
     // off (the default): flat. False (`log` filled) when they cannot be drawn: they are off then.
     bool setGroundShadows(GroundShadows shadows, char* log = nullptr, size_t logSize = 0)
     {
         const bool made = painter_.setGroundShadows(shadows, log, logSize);
+
         objects_.setGroundShadows(painter_.groundShadows() != GroundShadows::Off);
+
         return made;
     }
+
     void setPictureTime(uint64_t us)
     {
         pictureUs_ = us;
         pictureTimed_ = true;
     }
+
     const ModernObjects& objects() const
     {
         return objects_;
     }
+
     const ModelMeshes& meshes() const
     {
         return painter_.meshes();
     }
+
     // The 2D overlay drawn over the world (render-modern.md "The overlay"): the scene's list as each picture makes it
     // and its data (both the caller's, kept while drawn); null: none.
     void setOverlay(const scene::OverlayList* list, const scene::OverlayData* data)
@@ -282,24 +321,29 @@ public:
         overlayList_ = list;
         overlayData_ = data;
     }
+
     // Before create: what the overlay is drawn with (a small graphics chip's kSmallOverlay).
     void setOverlaySettings(const OverlaySettings& settings)
     {
         overlaySettings_ = settings;
     }
+
     void setPictureScaling(PictureScaling scaling)
     {
         overlay_.setPictureScaling(scaling);
     }
+
     const OverlayReport& overlayReport() const
     {
         return overlay_.report();
     }
+
     // The bits of the window's depth buffer (the depth's passes by them); a picture captured off the window has 16.
     void setDepthBits(int32_t bits)
     {
         depthBits_ = bits;
     }
+
     // The bits of the window's stencil buffer (with some the shadows darken each pixel once, render-modern.md "The
     // objects"); a picture captured off the window has its target's.
     void setStencilBits(int32_t bits)
@@ -312,12 +356,14 @@ public:
     {
         motion_.setWay(way);
     }
+
     // The window's hand-over: each simulation frame's snapshot as it ran, whatever is shown (the smooth motion keeps
     // the two latest steps').
     void takeFrame(const scene::FrameSnapshot& snapshot)
     {
         motion_.takeFrame(snapshot);
     }
+
     // The map's or the clock's kept picture (render/classic's FlightPictures::background, 640 x 480 frame indices) and
     // its version: only those views show it, under their overlay (render-modern.md "The map and the clock").
     void setBackground(std::span<const uint8_t> indices, uint32_t version)
@@ -332,6 +378,7 @@ public:
     {
         motion_.setOutsideLook(look, lag);
     }
+
     // The last picture's poses, camera and moment.
     const SmoothMotion& motion() const
     {
@@ -370,11 +417,14 @@ private:
     void showScaled(gl::GLuint framebuffer, int32_t width, int32_t height);
     // The samples the world is drawn with into a framebuffer bound with `bound` of them.
     gl::GLint samplesFor(gl::GLint bound) const;
+
     int32_t scaledSide(int32_t pixels) const
     {
         const int32_t side = (pixels * static_cast<int32_t>(renderScale_) + 50) / 100;
+
         return side < 1 ? 1 : side;
     }
+
     // The picture's fade from its eye and its time, given to the ground and the objects.
     void takeFade(const scene::FrameSnapshot& snapshot, const ModernCamera& camera);
     void drawBackdrop(const ModernCamera& camera, const scene::ViewCamera& view, const scene::FrameSnapshot& snapshot);
@@ -394,6 +444,7 @@ private:
     // sides too).
     void showMirror(const scene::FrameSnapshot& snapshot, const scene::OverlayItem& item, int32_t width,
                     int32_t height);
+
     // The radar screen's camera picture, drawn where the overlay's marker stands (render-modern.md "The radar
     // screen"): the ground through the screen's own camera into its box, at this renderer's own detail; and the
     // mirrors' pictures where their items stand.
@@ -404,19 +455,24 @@ private:
             : owner_(owner), snapshot_(snapshot), width_(width), height_(height)
         {
         }
+
         void drawScene(const scene::OverlayItem& item, const scene::RadarScreenCamera& camera) override;
+
         void prepareScene(const scene::OverlayItem& item, const scene::RadarScreenCamera& camera) override
         {
             owner_.keepScreen(snapshot_, camera, screenPlace(overlayMapping(width_, height_), item), width_, height_);
         }
+
         void prepareMirror(const scene::OverlayItem& item) override
         {
             const size_t index = static_cast<size_t>(item.count);
+
             if (index < owner_.mirrorsDrawn_.size() && !owner_.mirrorsDrawn_[index])
             {
                 owner_.drawMirror(snapshot_, index, width_, height_);
             }
         }
+
         void drawMirror(const scene::OverlayItem& item) override
         {
             owner_.showMirror(snapshot_, item, width_, height_);
@@ -428,6 +484,7 @@ private:
         int32_t width_;
         int32_t height_;
     };
+
     friend class ScreenScene;
     void clearTarget(int32_t stencilBits);
     bool marks_ = true; // the picture before had marks in a stencil
@@ -484,6 +541,7 @@ private:
     std::array<bool, scene::kCockpitMirrors> mirrorsDrawn_{};
     bool mirrorsInTurn_ = false;
     bool apartFirst_ = true;
+
     // The radar screen's camera picture kept, and what it was drawn for.
     struct KeptScreen
     {
@@ -494,6 +552,7 @@ private:
         core::fixed::Vector3i at{};
         data::FramePalette palette{};
     };
+
     KeptScreen screen_{};
     int32_t screenSteps_ = 1;
     uint32_t mirrorPicture_ = 0;                              // the pictures so far

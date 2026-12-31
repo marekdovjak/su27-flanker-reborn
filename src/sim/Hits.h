@@ -73,6 +73,7 @@ public:
     };
 
     uint32_t run(World& world) override;
+
     EventType type() const override
     {
         return EventType::Destruction;
@@ -101,6 +102,7 @@ public:
     };
 
     uint32_t run(World& world) override;
+
     EventType type() const override
     {
         return EventType::AircraftDestruction;

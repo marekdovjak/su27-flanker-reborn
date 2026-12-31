@@ -41,18 +41,23 @@ constexpr uint16_t kCockpitEjected = 0x8000;
 std::optional<std::vector<uint8_t>> readFile(const std::string& path)
 {
     std::FILE* file = nullptr;
+
     if (fopen_s(&file, path.c_str(), "rb") != 0 || file == nullptr)
     {
         return std::nullopt;
     }
+
     std::vector<uint8_t> bytes;
     uint8_t buffer[65536];
     size_t got = 0;
+
     while ((got = std::fread(buffer, 1, sizeof buffer, file)) > 0)
     {
         bytes.insert(bytes.end(), buffer, buffer + got);
     }
+
     std::fclose(file);
+
     return bytes;
 }
 
@@ -64,8 +69,10 @@ public:
         state_ ^= state_ << 13;
         state_ ^= state_ >> 17;
         state_ ^= state_ << 5;
+
         return state_;
     }
+
     int32_t range(int32_t from, int32_t to) // inclusive
     {
         return from + static_cast<int32_t>(next() % static_cast<uint32_t>(to - from + 1));
@@ -85,7 +92,9 @@ template <typename T>
 T get(OriginalImage& image, uint32_t address)
 {
     T value{};
+
     std::memcpy(&value, image.bytesAt(address), sizeof value);
+
     return value;
 }
 } // namespace
@@ -93,16 +102,23 @@ T get(OriginalImage& image, uint32_t address)
 TEST_CASE("cockpit view original: the command's pan, its angles, the view's bottom and the fire control's look")
 {
     const std::string folder = reborn::test::gameFolder();
+
     if (folder.empty())
     {
         MESSAGE("skipped: no game folder (REBORN_GAME_DIR)");
         return;
     }
+
     static OriginalImage image;
+
     REQUIRE(image.load(folder + "/FSIM.LBB"));
+
     const std::optional<std::vector<uint8_t>> fsim = readFile(folder + "/FSIM.LBB");
+
     REQUIRE(fsim.has_value());
+
     const std::optional<data::ViewTables> tables = data::readViewTables(*fsim);
+
     REQUIRE(tables.has_value());
 
     // The keys the command takes (but the padlock's *, which looks for a target: PadlockOriginalTests.cpp), ones it
@@ -131,6 +147,7 @@ TEST_CASE("cockpit view original: the command's pan, its angles, the view's bott
     size_t calls = 0;
     size_t differences = 0;
     std::string first;
+
     const auto differ = [&](const char* what, int64_t original, int64_t ours)
     {
         if (original != ours && differences++ < 8)
@@ -139,12 +156,16 @@ TEST_CASE("cockpit view original: the command's pan, its angles, the view's bott
                      std::to_string(ours) + " (call " + std::to_string(calls) + ")";
         }
     };
+
     constexpr int kCalls = 2000000;
+
     for (int call = 0; call < kCalls; ++call)
     {
         ++calls;
+
         const uint8_t key = keys[random.next() % (sizeof keys)];
         scene::CockpitViewState cockpit;
+
         cockpit.lookX = static_cast<int16_t>(random.next() % 8 == 0 ? random.next() : random.range(-0x700, 0x700));
         cockpit.lookY = static_cast<int16_t>(random.next() % 8 == 0   ? random.next()
                                              : random.next() % 8 == 0 ? -0x50
@@ -154,10 +175,13 @@ TEST_CASE("cockpit view original: the command's pan, its angles, the view's bott
         cockpit.pictureX = static_cast<int16_t>(random.next());
         cockpit.pictureY = static_cast<int16_t>(random.next());
         cockpit.state = static_cast<uint8_t>(random.next());
+
         const bool ejected = random.next() % 8 == 0;
         const int16_t hudY = static_cast<int16_t>(random.next() % 2 == 0 ? scene::kHudCentreY : random.range(0, 0x1E0));
         scene::ViewRect rect;
+
         rect.bottom = static_cast<int16_t>(random.next());
+
         const int16_t fireAzimuth = static_cast<int16_t>(random.next());
         const int16_t fireElevation = static_cast<int16_t>(random.next());
 
@@ -177,19 +201,23 @@ TEST_CASE("cockpit view original: the command's pan, its angles, the view's bott
 
         const uint32_t args[1] = {key};
         const reborn::test::OriginalResult result = image.callThis(kCockpitViewCommand, kCockpitView, args, 1);
+
         differ("exception", result.exception, 0);
 
         int16_t azimuth = fireAzimuth;
         int16_t elevation = fireElevation;
+
         if (scene::cockpitLookKey(cockpit, key))
         {
             const scene::CockpitLookOut out = scene::applyCockpitPan(cockpit, rect, *tables, ejected, hudY);
+
             if (out.fireControl)
             {
                 azimuth = out.lookAzimuth;
                 elevation = out.lookElevation;
             }
         }
+
         differ("look x", get<int16_t>(image, kLookX), cockpit.lookX);
         differ("look y", get<int16_t>(image, kLookY), cockpit.lookY);
         differ("look heading", get<int16_t>(image, kLookHeading), cockpit.lookHeading);
@@ -201,6 +229,7 @@ TEST_CASE("cockpit view original: the command's pan, its angles, the view's bott
         differ("fire control azimuth", get<int16_t>(image, kFireControlLook), azimuth);
         differ("fire control elevation", get<int16_t>(image, kFireControlLook + 2), elevation);
     }
+
     CHECK_MESSAGE(differences == 0, first);
     MESSAGE(calls, " calls of the original's CockpitView_command, ", differences, " differences");
 }

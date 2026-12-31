@@ -192,6 +192,7 @@ inline constexpr GLenum kQueryResultAvailable = 0x8867;
 // The functions every context has: OpenGL ES 2.0's, which desktop GL 3.3 core has too. One line each:
 // X(return type, member, the function's name, (parameters)), the signatures as the specification gives them.
 // glClearDepthf and glDepthRangef are not here: desktop GL 3.3 has only their double forms (clearDepth, depthRange).
+
 #define REBORN_GL_REQUIRED_FUNCTIONS(X)                                                                                \
     /* The context, state and frame. */                                                                                \
     X(const GLubyte*, getString, "glGetString", (GLenum name))                                                         \
@@ -416,11 +417,13 @@ public:
     void write(const Functions& functions, GLenum target, GLsizeiptr size, const void* data, Data what);
     // Bound again with what was written last.
     void bind(const Functions& functions, GLenum target) const;
+
     // What a draw or an attribute gives as the place of the byte `offset` of it while it is bound.
     const void* at(size_t offset) const
     {
         return own_ != nullptr ? own_ + offset : reinterpret_cast<const void*>(offset);
     }
+
     void destroy(const Functions& functions);
 
 private:

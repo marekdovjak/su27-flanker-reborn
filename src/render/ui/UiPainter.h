@@ -24,6 +24,7 @@ public:
     // `log`. The functions must live while the painter does.
     bool create(const gl::Functions& functions, char* log, size_t logSize);
     void destroy();
+
     bool made() const
     {
         return gl_ != nullptr;

@@ -22,6 +22,7 @@ int16_t readingOf(double axis)
 {
     const double at = data::kJoystickReadingCentre * (1.0 + clampTo(axis, -1.0, 1.0));
     const int32_t reading = static_cast<int32_t>(at + 0.5);
+
     return static_cast<int16_t>(reading > data::kJoystickReadingMost ? data::kJoystickReadingMost : reading);
 }
 } // namespace
@@ -43,8 +44,10 @@ void VirtualStick::setThrottle(int32_t throttle)
         setLever(throttle >= kThrottleMilitary ? kStopAt : kStopAt * throttle / kThrottleMilitary);
         return;
     }
+
     // Never back on the stop itself: the afterburner stays lit.
     const double burning = static_cast<double>(throttle - kLeastBurning) / (kThrottleFull - kLeastBurning);
+
     setLever(kStopAt + (1.0 - kStopAt) * clampTo(burning, 0.0001, 1.0));
 }
 
@@ -80,6 +83,7 @@ void VirtualStick::throttleDetent(bool up)
     constexpr double kIdle = kStopAt * 0x333 / kThrottleMilitary;
     constexpr double kDetents[] = {0.0, kIdle, kStopAt, kStopAt + 0.005, 1.0};
     constexpr double kSame = 0.001;
+
     if (up)
     {
         for (const double detent : kDetents)
@@ -90,8 +94,10 @@ void VirtualStick::throttleDetent(bool up)
                 return;
             }
         }
+
         return;
     }
+
     for (size_t i = sizeof(kDetents) / sizeof(kDetents[0]); i-- > 0;)
     {
         if (kDetents[i] < lever_ - kSame)
@@ -118,6 +124,7 @@ double VirtualStick::follow(double axis, bool less, bool more, double seconds)
 {
     const double target = (more ? 1.0 : 0.0) - (less ? 1.0 : 0.0);
     const double step = seconds / (target == 0.0 ? kKeyBack : kKeyOut);
+
     return axis < target ? clampTo(axis + step, -1.0, target) : clampTo(axis - step, target, 1.0);
 }
 
@@ -125,10 +132,13 @@ void VirtualStick::advance(double us)
 {
     const double seconds = us / 1000000.0;
     const auto held = [this](TouchKey key) { return keys_[static_cast<size_t>(key)]; };
+
     keyX_ = follow(keyX_, held(TouchKey::StickLeft), held(TouchKey::StickRight), seconds);
     keyY_ = follow(keyY_, held(TouchKey::StickUp), held(TouchKey::StickDown), seconds);
     keyRudder_ = follow(keyRudder_, held(TouchKey::RudderLeft), held(TouchKey::RudderRight), seconds);
+
     const double throttle = (held(TouchKey::ThrottleUp) ? 1.0 : 0.0) - (held(TouchKey::ThrottleDown) ? 1.0 : 0.0);
+
     lever_ = clampTo(lever_ + throttle * seconds / kThrottleWay, 0.0, 1.0);
     axes();
 }
@@ -146,19 +156,24 @@ int32_t VirtualStick::throttle() const
     {
         return static_cast<int32_t>(lever_ / kStopAt * kThrottleMilitary + 0.5);
     }
+
     const double burning = (lever_ - kStopAt) / (1.0 - kStopAt);
+
     return kLeastBurning + static_cast<int32_t>(burning * (kThrottleFull - kLeastBurning) + 0.5);
 }
 
 TouchReading VirtualStick::reading() const
 {
     TouchReading r;
+
     r.x = readingOf(x_);
     r.y = readingOf(y_);
     r.rudder = readingOf(rudder_);
+
     // The slider forward reads low: 0 the whole throttle, the most none (the default calibration's).
     r.throttle = static_cast<int16_t>(((kThrottleFull - throttle()) * data::kJoystickReadingMost + kThrottleFull / 2) /
                                       kThrottleFull);
+
     return r;
 }
 

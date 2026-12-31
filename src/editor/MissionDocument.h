@@ -31,17 +31,21 @@ struct Item
     {
         return type == static_cast<int16_t>(recordType);
     }
+
     // The body as the type's own record (not a flight group's).
     template <typename Record>
     Record as() const
     {
         std::array<uint8_t, sizeof(Record)> plain{};
+
         for (size_t i = 0; i < plain.size() && i < body.size(); ++i)
         {
             plain[i] = body[i];
         }
+
         return std::bit_cast<Record>(plain);
     }
+
     // Something with a place on the map: a group, a unit, a mark, a hit, a crater.
     bool hasPlace() const;
 };
@@ -50,6 +54,7 @@ template <typename Record>
 std::vector<uint8_t> bytesOf(const Record& record)
 {
     const auto plain = std::bit_cast<std::array<uint8_t, sizeof(Record)>>(record);
+
     return {plain.begin(), plain.end()};
 }
 
@@ -61,6 +66,7 @@ struct Group
     std::vector<data::WaypointRecord> route;
     uint16_t start = 1; // the starting waypoint
 };
+
 Group groupOf(const Item& item);
 std::vector<uint8_t> bytesOf(const Group& group);
 
@@ -72,6 +78,7 @@ struct Picked
 
     bool operator==(const Picked&) const = default;
 };
+
 using Selection = std::vector<Picked>;
 
 enum class CommandKind : uint8_t
@@ -99,6 +106,7 @@ public:
     // A mission's file. A damaged one is refused with its reason (the document is then empty); one whose records run
     // past its end is opened to be looked at only.
     data::MissionError open(std::span<const uint8_t> file);
+
     bool readOnly() const
     {
         return readOnly_;
@@ -109,21 +117,25 @@ public:
     std::vector<uint8_t> save() const;
     // The file was written with these bytes: the document is unchanged from here.
     void saved(std::vector<uint8_t> bytes);
+
     // Work left by a start that ended without asking: changed until it is saved.
     void neverSaved()
     {
         fileAt_ = kNowhere;
     }
+
     bool changed() const
     {
         return at_ != fileAt_;
     }
+
     // Behind the mission in its file lies something else (a longer track it was once saved over): kept while nothing
     // is changed, gone once a changed mission is saved.
     bool hasTail() const
     {
         return hasTail_;
     }
+
     bool losesTail() const
     {
         return hasTail_ && changed();
@@ -133,25 +145,30 @@ public:
     {
         return state_.head;
     }
+
     // In the game's letters (data::gameTextToUtf8).
     const std::string& title() const
     {
         return state_.title;
     }
+
     const std::string& briefing() const
     {
         return state_.briefing;
     }
+
     const std::vector<Item>& items() const
     {
         return state_.items;
     }
+
     const Item* find(ItemId id) const;
 
     const Selection& selection() const
     {
         return selection_;
     }
+
     bool isSelected(ItemId id, int32_t point = -1) const;
     // What is not in the mission is left out, and the same twice.
     void select(const Selection& picked);
@@ -166,10 +183,12 @@ public:
     {
         return at_ != 0;
     }
+
     bool canRedo() const
     {
         return at_ != history_.size();
     }
+
     // What undo() would take back, redo() do again.
     std::optional<CommandKind> undoKind() const;
     std::optional<CommandKind> redoKind() const;
@@ -189,6 +208,7 @@ private:
         std::string briefing;
         std::vector<Item> items;
     };
+
     enum class ChangeKind : uint8_t
     {
         Head,
@@ -198,6 +218,7 @@ private:
         Remove,
         Replace,
     };
+
     // One change and what takes it back: the bytes before and after.
     struct Change
     {
@@ -208,6 +229,7 @@ private:
         std::vector<uint8_t> before;
         std::vector<uint8_t> after;
     };
+
     struct Entry
     {
         CommandKind kind = CommandKind::Move;

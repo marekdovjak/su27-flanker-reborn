@@ -72,45 +72,56 @@ private:
     {
         return mulDivInt(angle, data_.tables.hudAngleScaleX, kAngleUnit);
     }
+
     int32_t toPixelsY(int32_t angle) const
     {
         return mulDivInt(angle, data_.tables.hudAngleScaleY, kAngleUnit);
     }
+
     // The HUD's pixels of the scan zone's edge (0x4000).
     int16_t zoneScaleX() const
     {
         return static_cast<int16_t>(divide(int32_t{data_.tables.hudAngleScaleX} << 3, 0x19));
     }
+
     int16_t zoneScaleY() const
     {
         return static_cast<int16_t>(divide(int32_t{data_.tables.hudAngleScaleY} << 3, 0x19));
     }
+
     void glyph(uint16_t offset, int32_t x, int32_t y)
     {
         const std::span<uint8_t> bytes = data_.glyph(offset);
+
         if (!bytes.empty())
         {
             list_.symbol(bytes, x, y);
         }
     }
+
     void glyph(data::HudGlyph which, int32_t x, int32_t y)
     {
         glyph(head_.glyphs[which], x, y);
     }
+
     void text(const data::HudPlace& place, std::span<const char> chars, size_t count)
     {
         list_.text(place.x, place.y, chars, static_cast<int32_t>(count));
     }
+
     void letter(data::HudFormat which, int32_t x, int32_t y, int32_t count)
     {
         const data::OverlayText& t = data_.tables.hudFormats[which];
+
         list_.text(x, y, std::span<const char>(t.bytes.data(), t.bytes.size()), count);
     }
+
     size_t format(std::span<char> out, data::HudFormat which, std::initializer_list<FormatArg> args)
     {
         return formatText(out, data_.tables.hudFormats[which].view(),
                           std::span<const FormatArg>(args.begin(), args.size()));
     }
+
     // A mark on a scale at the value, kept within its range.
     void scaleMark(const data::HudScaleRecord& scale, uint16_t mark, int32_t x, int32_t y, int32_t value);
 

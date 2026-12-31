@@ -33,19 +33,25 @@ struct Window
         sim::WindowKeys& to = given.pastAlt ? pastAlt : keys;
         std::array<uint8_t, 2> codes{};
         const size_t count = down ? to.pressed(given.place, codes) : to.released(given.place, codes);
+
         for (size_t i = 0; i < count; ++i)
         {
             queue.push_back(codes[i]);
         }
     }
+
     std::vector<int> take()
     {
         std::vector<int> taken;
+
         taken.swap(queue);
+
         return taken;
     }
 };
+
 using Codes = std::vector<int>;
+
 constexpr int up(int code)
 {
     return code | sim::kKeyReleased;
@@ -59,6 +65,7 @@ TEST_CASE("numpad by Alt: the keys and what they stand for")
         uint16_t place;
         int code;
     };
+
     const Pair pairs[] = {
         {0x02, sim::kKeyNum1},     {0x03, sim::kKeyNum2},     {0x04, sim::kKeyNum3},      {0x05, sim::kKeyNum4},
         {0x06, sim::kKeyNum5},     {0x07, sim::kKeyNum6},     {0x08, sim::kKeyNum7},      {0x09, sim::kKeyNum8},
@@ -66,10 +73,13 @@ TEST_CASE("numpad by Alt: the keys and what they stand for")
         {e | 0x4B, sim::kKeyNum4}, {e | 0x4D, sim::kKeyNum6}, {0x0D, sim::kKeyNumPlus},   {0x0C, sim::kKeyNumMinus},
         {0x35, sim::kKeyNumSlash}, {0x19, sim::kKeyNumStar},  {0x34, sim::kKeyNumPeriod},
     };
+
     for (const uint16_t alt : {kLeftAlt, kRightAlt})
     {
         Window window;
+
         window.event(alt, true);
+
         for (const Pair& pair : pairs)
         {
             CAPTURE(pair.place);
@@ -78,6 +88,7 @@ TEST_CASE("numpad by Alt: the keys and what they stand for")
             window.event(pair.place, false);
             CHECK(window.take() == Codes{pair.code, pair.code, up(pair.code)});
         }
+
         window.event(alt, false);
         CHECK(window.take().empty());
         window.event(0x02, true); // without the Alt the key itself
@@ -89,6 +100,7 @@ TEST_CASE("numpad by Alt: the keys and what they stand for")
 TEST_CASE("numpad by Alt: R and D are the throttle without an Alt")
 {
     Window window;
+
     window.event(0x13, true);
     window.event(0x13, true); // the keyboard's repeat
     window.event(0x13, false);
@@ -104,12 +116,15 @@ TEST_CASE("numpad by Alt: R and D are the throttle without an Alt")
 TEST_CASE("numpad by Alt: any other key with an Alt is the system's")
 {
     Window window;
+
     window.event(kLeftAlt, true);
+
     for (const uint16_t place : {uint16_t{0x3E}, uint16_t{0x0F}, uint16_t{0x30}, uint16_t{0x39}, uint16_t{0x2A}})
     {
         window.event(place, true); // F4, Tab, B, Space, the left Shift
         window.event(place, false);
     }
+
     CHECK(window.take().empty());
     CHECK(NumpadByAlt::numpadPlace(0x4B) == 0); // the numpad's own keys are no stand-ins
 }
@@ -117,6 +132,7 @@ TEST_CASE("numpad by Alt: any other key with an Alt is the system's")
 TEST_CASE("numpad by Alt: a key held stays what it was when pressed")
 {
     Window window;
+
     // The stick held to the left, then the throttle by Alt: the stick let go meanwhile reaches the game.
     window.event(e | 0x4B, true);
     window.event(kLeftAlt, true);
@@ -124,6 +140,7 @@ TEST_CASE("numpad by Alt: a key held stays what it was when pressed")
     window.event(0x0D, true);
     window.event(e | 0x4B, false);
     CHECK(window.take() == Codes{sim::kKeyLeft, sim::kKeyLeft, sim::kKeyNumPlus, up(sim::kKeyLeft)});
+
     // The Alt let go first: the numpad's key goes on and is let go as itself.
     window.event(kLeftAlt, false);
     window.event(0x0D, true);
@@ -132,6 +149,7 @@ TEST_CASE("numpad by Alt: a key held stays what it was when pressed")
     window.event(0x0D, true);
     window.event(0x0D, false);
     CHECK(window.take() == Codes{sim::kKeyEquals, up(sim::kKeyEquals)});
+
     // Ctrl let go while an Alt is held.
     window.event(0x1D, true);
     window.event(kRightAlt, true);
@@ -143,6 +161,7 @@ TEST_CASE("numpad by Alt: a key held stays what it was when pressed")
 TEST_CASE("numpad by Alt: the window left with keys held, and more keys than it follows")
 {
     Window window;
+
     window.event(kLeftAlt, true);
     window.event(0x02, true);
     window.take();
@@ -152,10 +171,12 @@ TEST_CASE("numpad by Alt: the window left with keys held, and more keys than it 
     CHECK(window.take() == Codes{sim::kKey1});
 
     NumpadByAlt many;
+
     for (uint16_t place = 0x3B; place < 0x3B + NumpadByAlt::kKeys; ++place) // F1 and on
     {
         CHECK(many.pressed(place).place == place);
     }
+
     many.pressed(kLeftAlt);
     CHECK(many.pressed(0x02).place == 0x02); // no room: the system's, as without this
     CHECK_FALSE(many.pressed(0x02).pastAlt);

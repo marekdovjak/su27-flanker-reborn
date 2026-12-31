@@ -20,23 +20,27 @@ bool FlightPictures::setSteps(const std::string& manifestText, std::string& erro
         error = std::string(pictures_.error());
         return false;
     }
+
     return true;
 }
 
 bool FlightPictures::write(std::string_view name, std::span<const uint8_t> bytes)
 {
     std::string error;
+
     return writeWholeFile(pathIn(folder_, name), bytes, error);
 }
 
 bool FlightPictures::writeShownFrame(const sim::World& world, const std::string& path, std::string& error)
 {
     MemorySink sink;
+
     if (!pictures_.writeShownFrame(world, sink))
     {
         error = path + ": " + std::string(pictures_.error());
         return false;
     }
+
     return writeWholeFile(path, sink.bytes(), error);
 }
 
@@ -44,12 +48,15 @@ bool FlightPictures::latestFrame(const sim::World& world, std::vector<uint8_t>& 
 {
     MemorySink sink;
     std::string_view why;
+
     if (!pictures_.writeLatestFrame(world, sink, why))
     {
         error = std::string(why);
         return false;
     }
+
     bytes = sink.bytes();
+
     return true;
 }
 
@@ -60,6 +67,7 @@ bool FlightPictures::finish(std::string& error)
         error = std::string(pictures_.error());
         return false;
     }
+
     return true;
 }
 

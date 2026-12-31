@@ -124,12 +124,15 @@ public:
         state_ ^= state_ << 13;
         state_ ^= state_ >> 17;
         state_ ^= state_ << 5;
+
         return state_;
     }
+
     int32_t range(int32_t low, int32_t high) // low..high
     {
         return low + static_cast<int32_t>(next() % static_cast<uint32_t>(high - low + 1));
     }
+
     bool chance(uint32_t percent)
     {
         return next() % 100 < percent;
@@ -143,9 +146,11 @@ std::string text(const char* format, ...)
 {
     char buffer[512];
     va_list arguments;
+
     va_start(arguments, format);
     std::vsnprintf(buffer, sizeof buffer, format, arguments);
     va_end(arguments);
+
     return buffer;
 }
 
@@ -159,10 +164,12 @@ public:
     {
         ++calls_;
     }
+
     void skip()
     {
         ++skipped_;
     }
+
     // A field compared: the first difference of a call is named, the call counted once.
     void same(int64_t ours, int64_t theirs, const char* field, uint64_t call)
     {
@@ -170,17 +177,20 @@ public:
         {
             return;
         }
+
         if (call != lastDifferent_)
         {
             lastDifferent_ = call;
             ++differences_;
         }
+
         if (first_.empty())
         {
             first_ = text("call %llu, %s: ours %lld, the original's %lld", static_cast<unsigned long long>(call), field,
                           static_cast<long long>(ours), static_cast<long long>(theirs));
         }
     }
+
     uint64_t calls() const
     {
         return calls_;
@@ -189,10 +199,12 @@ public:
     void check() const
     {
         MESSAGE(std::string(name_) << ": " << calls_ << " calls, " << skipped_ << " skipped (a division fault)");
+
         if (differences_ != 0)
         {
             MESSAGE(std::string(name_) << ": " << differences_ << " differ, the first: " << first_);
         }
+
         CHECK(differences_ == 0);
     }
 
@@ -213,18 +225,23 @@ uint32_t address(const void* p)
 std::optional<std::vector<uint8_t>> readWhole(const std::string& path)
 {
     std::FILE* file = nullptr;
+
     if (fopen_s(&file, path.c_str(), "rb") != 0 || file == nullptr)
     {
         return std::nullopt;
     }
+
     std::vector<uint8_t> bytes;
     uint8_t buffer[65536];
     size_t got = 0;
+
     while ((got = std::fread(buffer, 1, sizeof buffer, file)) > 0)
     {
         bytes.insert(bytes.end(), buffer, buffer + got);
     }
+
     std::fclose(file);
+
     return bytes;
 }
 
@@ -241,13 +258,17 @@ struct Original
     {
         std::memcpy(image.bytesAt(place), &value, sizeof(T));
     }
+
     template <typename T>
     T get(uint32_t place)
     {
         T value{};
+
         std::memcpy(&value, image.bytesAt(place), sizeof(T));
+
         return value;
     }
+
     // The address the image's routines see for a place of the image.
     uint32_t mapped(uint32_t place)
     {
@@ -261,41 +282,53 @@ Original& original()
     {
         Original* o = new Original;
         const std::string folder = reborn::test::gameFolder();
+
         if (folder.empty())
         {
             o->error = "no game folder (REBORN_GAME_DIR)";
             return o;
         }
+
         const std::string path = folder + "/FSIM.LBB";
+
         if (!o->image.load(path))
         {
             o->error = o->image.error();
             return o;
         }
+
         const std::optional<std::vector<uint8_t>> bytes = readWhole(path);
         const std::optional<data::TrigTableData> trig = bytes ? data::readTrigTables(*bytes) : std::nullopt;
         const std::optional<data::SimTables> tables = bytes ? data::readSimTables(*bytes) : std::nullopt;
+
         if (!trig || !tables)
         {
             o->error = path + ": the tables cannot be read";
             return o;
         }
+
         o->game.trig = *trig;
         o->game.tables = *tables;
         o->world = std::make_unique<World>(o->game);
+
         // What the original's start-up sets: the fire's temperature; the _ftol import, pointed at MSVCRT's own (the
         // fine normalisation of the falling regime calls it).
         o->put<int32_t>(kEngineFireTemperature, 0x337);
+
         const HMODULE msvcrt = LoadLibraryA("msvcrt.dll");
         void* ftol = msvcrt != nullptr ? reinterpret_cast<void*>(GetProcAddress(msvcrt, "_ftol")) : nullptr;
+
         if (ftol == nullptr)
         {
             o->error = "msvcrt.dll's _ftol not found";
             return o;
         }
+
         o->put<uint32_t>(kFtolImport, address(ftol));
+
         return o;
     }();
+
     return *loaded;
 }
 
@@ -306,6 +339,7 @@ bool available()
         MESSAGE("skipped: " << original().error);
         return false;
     }
+
     return true;
 }
 
@@ -317,14 +351,19 @@ public:
     FpuAsTheGame()
     {
         _controlfp_s(&saved_, 0, 0);
+
         unsigned int unused = 0;
+
         _controlfp_s(&unused, _PC_53 | _RC_NEAR, _MCW_PC | _MCW_RC);
     }
+
     FpuAsTheGame(const FpuAsTheGame&) = delete;
     FpuAsTheGame& operator=(const FpuAsTheGame&) = delete;
+
     ~FpuAsTheGame()
     {
         unsigned int unused = 0;
+
         _controlfp_s(&unused, saved_, _MCW_PC | _MCW_RC);
     }
 
@@ -336,22 +375,26 @@ private:
 Axes randomAxes(Random& random, const TrigTables& trig)
 {
     Axes axes{};
+
     axes.axis[0] = {kOne14, 0, 0};
     axes.axis[1] = {0, kOne14, 0};
     axes.axis[2] = {0, 0, kOne14};
     turnHeading(trig, axes, static_cast<int16_t>(random.range(-0x8000, 0x7FFF)));
     turnPitch(trig, axes, static_cast<int16_t>(random.range(-0x4000, 0x4000)));
     turnRoll(trig, axes, static_cast<int16_t>(random.range(-0x8000, 0x7FFF)));
+
     return axes;
 }
 
 AxesFine fineAxes(const Axes& axes)
 {
     AxesFine fine{};
+
     for (size_t i = 0; i < 3; ++i)
     {
         fine.axis[i] = toFine(axes.axis[i]);
     }
+
     return fine;
 }
 
@@ -415,6 +458,7 @@ struct RegimeState
 RegimeState randomRegimeState(Random& random, const TrigTables& trig, const World& world, int32_t regime)
 {
     RegimeState s;
+
     s.regime = regime;
     s.fmPose.axes = randomAxes(random, trig);
     s.path = transpose(s.fmPose.axes);
@@ -423,6 +467,7 @@ RegimeState randomRegimeState(Random& random, const TrigTables& trig, const Worl
     s.pose.axes = randomAxes(random, trig);
     s.poseFine.axes = fineAxes(s.pose.axes);
     s.bodyAxes = randomAxes(random, trig);
+
     // High above the ground: no touchdown, no crash.
     s.fmPose.position = {random.range(-2000000, 2000000), random.range(20000, 400000), random.range(-2000000, 2000000)};
     s.pose.position = s.fmPose.position;
@@ -452,7 +497,9 @@ RegimeState randomRegimeState(Random& random, const TrigTables& trig, const Worl
     s.perMass = random.range(1, 0x400);
     s.perMass4 = random.range(4, 0x1000);
     s.emptyMassRatio = random.range(0x2000, 0x4000);
+
     const data::FlightModelTables& tables = world.game.tables.flight;
+
     s.aero.betaSideForce = tables.betaSideForce;
     s.aero.rudderYaw = tables.rudderYaw;
     s.aero.pitchStabilityBase = tables.pitchStabilityBase;
@@ -483,6 +530,7 @@ RegimeState randomRegimeState(Random& random, const TrigTables& trig, const Worl
     s.cobraRate = random.range(0, 0x100);
     s.fm10 = random.chance(50);
     s.lenientLanding = static_cast<uint16_t>(random.range(0, 1));
+
     return s;
 }
 
@@ -496,14 +544,17 @@ void putPose(Original& o, uint32_t place, const Pose& pose)
 Pose getPose(Original& o, uint32_t place)
 {
     Pose pose{};
+
     pose.axes = o.get<Axes>(place);
     pose.position = o.get<Vector3i>(place + 0x12);
+
     return pose;
 }
 
 void writeOurs(World& world, const RegimeState& s)
 {
     PlayerAircraft& p = world.player;
+
     p.regime = s.regime;
     p.pose = s.pose;
     p.poseFine = s.poseFine;
@@ -571,6 +622,7 @@ void writeTheirs(Original& o, const RegimeState& s)
     o.put(kPlayer + at::kRegime, s.regime);
     o.put(kPlayer + at::kAlphaTarget, s.alphaTarget);
     o.put(kPlayer + at::kBetaTarget, s.betaTarget);
+
     // The airfield as the original holds it: its record's address, from the slots' table.
     o.put(kPlayer + at::kAirfield,
           o.get<uint32_t>(data::kAirfieldSlotsAddress + 4 * static_cast<uint32_t>(s.airfield)));
@@ -589,14 +641,18 @@ void writeTheirs(Original& o, const RegimeState& s)
     o.put(kPlayer + at::kPerMass, s.perMass);
     o.put(kPlayer + at::kPerMass4, s.perMass4);
     o.put(kPlayer + at::kEmptyMassRatio, s.emptyMassRatio);
+
     const std::array<int32_t, 10> aero{
         s.aero.zeroLiftDrag,   s.aero.inducedDrag,   s.aero.liftSlopeBase, s.aero.pitchMoment, s.aero.liftSlope,
         s.aero.pitchStability, s.aero.zeroLiftAlpha, s.aero.storesDrag,    s.aero.rollGain,    s.aero.alphaLimit};
+
     o.put(kFlightData + 0x74, aero);
     o.put(kFlightData + 0x20, s.engineDragMean);
     o.put(kFlightData + 0x2C, s.meanThrust);
+
     const std::array<int32_t, 4> switches{s.switchEffects.drag, s.switchEffects.lift, s.switchEffects.pitchMoment,
                                           s.wheelBrake};
+
     o.put(kSwitchDrag, switches);
     o.put(kControls + 0x18, s.controls.pitch);
     o.put(kControls + 0x1A, s.controls.roll);
@@ -638,12 +694,15 @@ void compareRegime(Comparison& c, Original& o, const World& world, int32_t resul
 {
     const PlayerAircraft& p = world.player;
     const uint32_t P = kPlayer;
+
     c.same(result, theirResult, "result", call);
     c.same(world.flightEnd, o.get<int32_t>(kFlightEnd), "flightEnd", call);
+
     if (result != 0)
     {
         return; // the flight ended: the rest is the step's (the outside view)
     }
+
     c.same(p.regime, o.get<int32_t>(P + at::kRegime), "regime", call);
     c.same(p.alpha, o.get<int16_t>(P + at::kAlpha), "alpha", call);
     c.same(p.beta, o.get<int16_t>(P + at::kBeta), "beta", call);
@@ -661,15 +720,23 @@ void compareRegime(Comparison& c, Original& o, const World& world, int32_t resul
     compareVector(c, p.fmPosition, o.get<Vector3i>(P + at::kFmPosition), "fmPosition", call);
     compareAxes(c, p.path, o.get<Axes>(P + at::kPath), "path", call);
     compareAxes(c, p.pathFine, o.get<AxesFine>(P + at::kPathFine), "pathFine", call);
+
     const Pose fmPose = getPose(o, P + at::kFmPose);
+
     compareAxes(c, p.fmPose.axes, fmPose.axes, "fmPose.axes", call);
     compareVector(c, p.fmPose.position, fmPose.position, "fmPose.position", call);
+
     const PoseFine fmPoseFine = o.get<PoseFine>(P + at::kFmPoseFine);
+
     compareAxes(c, p.fmPoseFine.axes, fmPoseFine.axes, "fmPoseFine.axes", call);
+
     const Pose pose = getPose(o, P + at::kPose);
+
     compareAxes(c, p.pose.axes, pose.axes, "pose.axes", call);
     compareVector(c, p.pose.position, pose.position, "pose.position", call);
+
     const PoseFine poseFine = o.get<PoseFine>(P + at::kPoseFine);
+
     compareAxes(c, p.poseFine.axes, poseFine.axes, "poseFine.axes", call);
     compareVector(c, p.poseFine.position, poseFine.position, "poseFine.position", call);
     c.same(p.cobraPhase, o.get<int32_t>(kCobraPhase), "cobraPhase", call);
@@ -685,22 +752,30 @@ void compareRegimes(const char* name, uint32_t routine, int32_t regime, uint64_t
     Random random;
     Comparison c(name);
     const FpuAsTheGame fpu;
+
     for (uint64_t call = 0; call < count; ++call)
     {
         RegimeState s = randomRegimeState(random, trig, world, regime);
+
         adjust(random, s);
         writeOurs(world, s);
         writeTheirs(o, s);
+
         const OriginalResult theirs = o.image.callThis(routine, o.mapped(kPlayer));
+
         if (theirs.exception != 0)
         {
             c.skip();
             continue;
         }
+
         c.call();
+
         const int32_t result = world.player.regimeStep(world);
+
         compareRegime(c, o, world, result, static_cast<int32_t>(theirs.eax), call);
     }
+
     c.check();
 }
 } // namespace
@@ -711,19 +786,24 @@ TEST_CASE("flight model (original): the atmosphere's Mach number and density, th
     {
         return;
     }
+
     Original& o = original();
     Random random;
     Comparison air("Atmosphere_at");
     Comparison wind("Atmosphere_windAt");
+
     for (uint64_t call = 0; call < 2000000; ++call)
     {
         data::WeatherRecord record{};
         uint8_t* bytes = reinterpret_cast<uint8_t*>(&record);
+
         for (size_t i = 0; i < sizeof record; ++i)
         {
             bytes[i] = static_cast<uint8_t>(random.next());
         }
+
         record.soundSpeed = static_cast<int16_t>(random.range(0x2000, 0x6000));
+
         const int32_t altitude = random.chance(5) ? random.range(-30000, 60000) : random.range(1, 23000);
         const int32_t speed = random.range(0, 0x7FFF);
         int16_t mach = 0;
@@ -731,6 +811,7 @@ TEST_CASE("flight model (original): the atmosphere's Mach number and density, th
         const uint32_t args[4] = {address(&mach), address(&density), static_cast<uint32_t>(altitude),
                                   static_cast<uint32_t>(speed)};
         const OriginalResult r = o.image.callThis(kAtmosphereAt, address(&record), args, 4);
+
         if (r.exception != 0)
         {
             air.skip();
@@ -738,7 +819,9 @@ TEST_CASE("flight model (original): the atmosphere's Mach number and density, th
         else
         {
             air.call();
+
             const AirData ours = airAt(record, altitude, speed);
+
             air.same(ours.mach, mach, "mach", call);
             air.same(ours.density, density, "density", call);
         }
@@ -751,16 +834,21 @@ TEST_CASE("flight model (original): the atmosphere's Mach number and density, th
         Vector3s theirWind{0x5A5, 0x5A5, 0x5A5};
         const uint32_t windArgs[3] = {address(&position), address(&turbulence), address(&theirWind)};
         const OriginalResult w = o.image.callThis(kWindAt, address(&record), windArgs, 3);
+
         if (w.exception != 0)
         {
             wind.skip();
             continue;
         }
+
         wind.call();
+
         const Wind ours = windAt(record, position.y);
+
         wind.same(ours.turbulence, turbulence, "turbulence", call);
         compareVector(wind, ours.wind, theirWind, "wind", call);
     }
+
     air.check();
     wind.check();
 }
@@ -771,21 +859,26 @@ TEST_CASE("flight model (original): the engines' steps and their thrust and fuel
     {
         return;
     }
+
     Original& o = original();
     const data::FlightModelTables& tables = o.game.tables.flight;
     Random random;
     Comparison steps("Engine_run, Engine_burning, Engine_stopped");
     Comparison thrust("FlightData_thrustAndFuel");
     const std::array<uint32_t, 3> routines{kEngineRun, kEngineBurning, kEngineStopped};
+
     alignas(4) uint8_t approach[0x28]{};
     o.put(kNavigationApproach, address(approach));
+
     for (uint64_t call = 0; call < 2000000; ++call)
     {
         Engines e;
+
         e.start(tables);
         e.thrustRow = static_cast<size_t>(random.range(0, static_cast<int32_t>(data::kThrustRows) - 1));
         e.maxThrust = random.range(0, 0x8000);
         e.afterburnerThrust = random.range(0, 0x8000);
+
         for (size_t i = 0; i < 2; ++i)
         {
             e.drag[i] = random.range(0, 200);
@@ -796,18 +889,23 @@ TEST_CASE("flight model (original): the engines' steps and their thrust and fuel
             e.spinning[i] = static_cast<int16_t>(random.range(0, 1));
             e.burnt[i] = static_cast<int16_t>(random.range(0, 1));
         }
+
         e.dragMean = random.range(0, 200);
         e.meanThrust = random.range(0, 0x8000);
         e.fuel = random.chance(10) ? random.range(-0x1000, 0x1000) : random.range(0, 0x900000);
+
         const size_t engine = static_cast<size_t>(random.range(0, 1));
         uint32_t lamps = static_cast<uint32_t>(random.range(0, 0x1FFF));
         Engines::Inputs inputs;
+
         inputs.throttle = static_cast<int16_t>(random.range(0, 0x1000));
         inputs.clock = random.next();
+
         const Vector3i entry{random.range(-0x4000000, 0x4000000), random.range(-0x100000, 0x100000),
                              random.range(-0x4000000, 0x4000000)};
         const Vector3i position{random.range(-0x4000000, 0x4000000), random.range(0, 0x100000),
                                 random.range(-0x4000000, 0x4000000)};
+
         inputs.approachDistance = roughDistance(position, entry);
 
         // The original's flight data and globals.
@@ -827,14 +925,17 @@ TEST_CASE("flight model (original): the engines' steps and their thrust and fuel
             o.put(kFlightData + 0x30, from.fuel);
             o.put(kFlightData + 0x34, from.rpm);
             o.put(kFlightData + 0x3C, from.temperature);
+
             for (size_t i = 0; i < 2; ++i)
             {
                 o.put(kFlightData + 0x44 + 4 * static_cast<uint32_t>(i),
                       address(o.image.at(routines[static_cast<size_t>(from.state[i])])));
             }
+
             o.put(kEngineSpinning, from.spinning);
             o.put(kEngineBurnt, from.burnt);
         };
+
         writeEngines(e);
         o.put(kControls + 0x1E, inputs.throttle);
         o.put(kStatusLamps, lamps);
@@ -845,6 +946,7 @@ TEST_CASE("flight model (original): the engines' steps and their thrust and fuel
         const uint32_t engineArgument = static_cast<uint32_t>(engine);
         const OriginalResult r =
             o.image.callThis(routines[static_cast<size_t>(e.state[engine])], o.mapped(kFlightData), &engineArgument, 1);
+
         if (r.exception != 0)
         {
             steps.skip();
@@ -852,18 +954,24 @@ TEST_CASE("flight model (original): the engines' steps and their thrust and fuel
         else
         {
             steps.call();
+
             Engines ours = e;
+
             ours.step(engine, inputs, lamps);
             steps.same(lamps, o.get<uint32_t>(kStatusLamps), "lamps", call);
             steps.same(ours.fuel, o.get<int32_t>(kFlightData + 0x30), "fuel", call);
+
             for (size_t i = 0; i < 2; ++i)
             {
                 const uint32_t four = 4 * static_cast<uint32_t>(i);
+
                 steps.same(ours.thrust[i], o.get<int32_t>(kFlightData + 0x24 + four), "thrust", call);
                 steps.same(ours.rpm[i], o.get<int32_t>(kFlightData + 0x34 + four), "rpm", call);
                 steps.same(ours.temperature[i], o.get<int32_t>(kFlightData + 0x3C + four), "temperature", call);
                 steps.same(ours.drag[i], o.get<int32_t>(kFlightData + 0x18 + four), "drag", call);
+
                 const uint32_t step = o.get<uint32_t>(kFlightData + 0x44 + four);
+
                 steps.same(address(o.image.at(routines[static_cast<size_t>(ours.state[i])])), step, "state", call);
                 steps.same(ours.spinning[i], o.get<int16_t>(kEngineSpinning + 2 * static_cast<uint32_t>(i)), "spinning",
                            call);
@@ -873,31 +981,42 @@ TEST_CASE("flight model (original): the engines' steps and their thrust and fuel
 
         // The thrust and the fuel at a Mach number inside the table, at any height.
         data::WeatherRecord atmosphere = o.game.tables.atmosphere;
+
         atmosphere.fuelScale = static_cast<int16_t>(random.range(0x2000, 0x6000));
         atmosphere.thrustScale = static_cast<int16_t>(random.range(0x2000, 0x6000));
+
         const int16_t mach = static_cast<int16_t>(random.range(0, tables.thrustRows[data::kThrustRows - 1].mach - 1));
         const int32_t altitude = random.range(1, 23000);
+
         writeEngines(e);
         o.put(kAtmosphere, atmosphere);
         o.put(kPlayer + at::kMach, mach);
         o.put(kPlayer + at::kAltitude, altitude);
+
         const OriginalResult t = o.image.callThis(kThrustAndFuel, o.mapped(kFlightData));
+
         if (t.exception != 0)
         {
             thrust.skip();
             continue;
         }
+
         thrust.call();
+
         Engines ours = e;
         const int32_t burnt = ours.thrustAndFuel(tables, atmosphere, mach, altitude);
+
         thrust.same(burnt, static_cast<int32_t>(t.eax), "burnt", call);
         thrust.same(ours.fuel, o.get<int32_t>(kFlightData + 0x30), "fuel", call);
         thrust.same(ours.maxThrust, o.get<int32_t>(kFlightData + 0x10), "maxThrust", call);
         thrust.same(ours.afterburnerThrust, o.get<int32_t>(kFlightData + 0x14), "afterburnerThrust", call);
+
         const uint32_t row = o.get<uint32_t>(kFlightData);
+
         thrust.same(o.mapped(data::kThrustTableAddress + static_cast<uint32_t>(ours.thrustRow) * 0x14), row, "row",
                     call);
     }
+
     steps.check();
     thrust.check();
 }
@@ -908,15 +1027,18 @@ TEST_CASE("flight model (original): the controls and the autopilot")
     {
         return;
     }
+
     Original& o = original();
     World& world = *o.world;
     const TrigTables trig = o.game.trigTables();
     Random random;
     Comparison c("Controls_update");
+
     for (uint64_t call = 0; call < 2000000; ++call)
     {
         PlayerAircraft& p = world.player;
         Autopilot& a = p.autopilot;
+
         a.modes = static_cast<uint16_t>(random.chance(70) ? 0x23 : random.range(0, 0x3F));
         a.active = static_cast<uint16_t>(random.chance(30) ? 0 : random.range(0, 0x3F));
         a.bankGain = static_cast<int16_t>(random.range(-8, 8));
@@ -929,7 +1051,9 @@ TEST_CASE("flight model (original): the controls and the autopilot")
         a.trimRudder = static_cast<int16_t>(random.range(-0x900, 0x900));
         a.trimThrottle = static_cast<int16_t>(random.range(-0x800, 0x800));
         a.targetAltitude = random.range(0, 0x80000);
+
         PlayerInput input;
+
         input.pitch = static_cast<int16_t>(random.range(-0x1400, 0x1400));
         input.roll = static_cast<int16_t>(random.range(-0x1400, 0x1400));
         input.rudder = static_cast<int16_t>(random.range(-0x1400, 0x1400));
@@ -974,11 +1098,13 @@ TEST_CASE("flight model (original): the controls and the autopilot")
         o.put(kPlayer + at::kPose + 0x12, p.pose.position);
 
         const OriginalResult r = o.image.callThis(kControlsUpdate, o.mapped(kControls));
+
         if (r.exception != 0)
         {
             c.skip();
             continue;
         }
+
         c.call();
         p.controls.update(p, input, trig);
         c.same(a.active, o.get<uint16_t>(kControls + 0x2), "active", call);
@@ -994,6 +1120,7 @@ TEST_CASE("flight model (original): the controls and the autopilot")
         c.same(p.controls.throttle, o.get<int16_t>(kControls + 0x1E), "throttle", call);
         c.same(input.pitch, o.get<int16_t>(kPilotInput), "input.pitch", call);
     }
+
     c.check();
 }
 
@@ -1003,12 +1130,15 @@ TEST_CASE("flight model (original): the regimes' steps")
     {
         return;
     }
+
     constexpr uint64_t kCalls = 300000;
+
     // Flight, slow and falling (none touching down: the path stays high above the ground).
     compareRegimes("PlayerAircraft_fmFlight, regime 1", kRegimeFlight, PlayerAircraft::kRegimeFlight, kCalls,
                    [](Random&, RegimeState&) {});
     compareRegimes("PlayerAircraft_fmFlight, regime 2", kRegimeFlight, PlayerAircraft::kRegimeSlow, kCalls,
                    [](Random&, RegimeState&) {});
+
     compareRegimes("PlayerAircraft_fmFlight, regime 3", kRegimeFlight, PlayerAircraft::kRegimeFalling, kCalls,
                    [](Random& random, RegimeState& s)
                    {
@@ -1017,16 +1147,20 @@ TEST_CASE("flight model (original): the regimes' steps")
                            s.speedFine = random.range(-0x10000, -1); // its first step
                        }
                    });
+
     compareRegimes("PlayerAircraft_fmDeparture", kRegimeDeparture, PlayerAircraft::kRegimeDeparture, kCalls,
                    [](Random&, RegimeState&) {});
+
     compareRegimes("PlayerAircraft_fmCobra", kRegimeCobra, PlayerAircraft::kRegimeCobra, kCalls,
                    [](Random& random, RegimeState& s)
                    {
                        s.alpha = static_cast<int16_t>(random.range(-0x400, 0x1400));
                        s.alphaRate = random.range(-0x200, 0x200);
                    });
+
     compareRegimes("PlayerAircraft_fmDestroyed", kRegimeDestroyed, PlayerAircraft::kRegimeDestroyed, kCalls,
                    [](Random&, RegimeState&) {});
+
     // Near the ground: the departure, the Cobra and destroyed end the flight below the gear's height.
     compareRegimes("PlayerAircraft_fmDestroyed at the ground", kRegimeDestroyed, PlayerAircraft::kRegimeDestroyed,
                    kCalls / 4,
@@ -1044,8 +1178,10 @@ TEST_CASE("flight model (original): the wheels' step")
     {
         return;
     }
+
     Original& o = original();
     const World& world = *o.world;
+
     // On the runway of one of the six airfields, rolling or lifting off; now and then 48 km and more away from it.
     compareRegimes("PlayerAircraft_fmGround", kRegimeGround, PlayerAircraft::kRegimeGround, 300000,
                    [&world](Random& random, RegimeState& s)

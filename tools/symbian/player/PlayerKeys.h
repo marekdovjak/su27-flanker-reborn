@@ -85,6 +85,7 @@ private:
         GameKey key;
         bool used = false;
     };
+
     size_t press(int32_t scan, uint16_t place, bool ctrl, std::span<GameKey, kMost> keys);
     const Held* held(int32_t scan) const;
 

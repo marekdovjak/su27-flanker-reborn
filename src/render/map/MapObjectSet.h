@@ -115,6 +115,7 @@ struct MapObjectVertex
     uint8_t rgba[4] = {0, 0, 0, 255};
     float size = 0.0f;
 };
+
 static_assert(sizeof(MapObjectVertex) == 20);
 
 // The pieces of a list from the largest to the smallest: those at least so large end at this index.

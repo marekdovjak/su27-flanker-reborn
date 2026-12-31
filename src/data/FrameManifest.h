@@ -70,15 +70,19 @@ public:
     {
         return count_;
     }
+
     const FrameManifestEntry& entry(size_t index) const
     {
         return entries_[index];
     }
+
     std::optional<size_t> find(uint32_t step, std::string_view view) const;
+
     std::span<const int16_t> craterHeadings() const
     {
         return {craters_.data(), craterCount_};
     }
+
     // The line of the error (from 1).
     uint32_t errorLine() const
     {

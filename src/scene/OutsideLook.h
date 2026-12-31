@@ -38,6 +38,7 @@ struct OutsideLook
     {
         return heading == 0.0 && pitch == 0.0 && zoom == 1.0;
     }
+
     bool operator==(const OutsideLook&) const = default;
 };
 
@@ -69,6 +70,7 @@ class OutsideLookControl
 {
 public:
     void setSettings(const OutsideLookSettings& settings);
+
     const OutsideLookSettings& settings() const
     {
         return settings_;
@@ -90,6 +92,7 @@ public:
     // The look shown on by so many µs towards the target (by the time constant; at once without one). The heading
     // the shortest way round.
     void ease(double elapsedUs);
+
     // The look shown set to the target (classic flat follows the frames).
     void jump()
     {
@@ -100,6 +103,7 @@ public:
     {
         return target_;
     }
+
     const OutsideLook& shown() const
     {
         return shown_;
@@ -131,11 +135,13 @@ public:
     Gesture down(uint64_t finger, double x, double y);
     Gesture move(uint64_t finger, double x, double y);
     Gesture up(uint64_t finger);
+
     // All fingers let go (the window lost).
     void clear()
     {
         count_ = 0;
     }
+
     size_t count() const
     {
         return count_;
@@ -148,6 +154,7 @@ private:
         double x = 0.0;
         double y = 0.0;
     };
+
     size_t find(uint64_t finger) const;
 
     std::array<Finger, kFingers> fingers_{};
@@ -205,15 +212,18 @@ public:
     {
         easeMs_ = ms;
     }
+
     uint32_t easeMs() const
     {
         return easeMs_;
     }
+
     // The next picture is taken at once (another picture than the modern one is shown).
     void forget()
     {
         following_ = false;
     }
+
     // A refresh of the picture of `object` in the view `view`, so many µs after the last: how far the camera shown is
     // from the placed one. `ahead` (CameraKeysHeld::ahead): the followed camera is the placed one moved by it.
     OutsideLag follow(uint32_t view, uint32_t object, const OutsidePlacement& placed, double elapsedUs,
@@ -277,13 +287,16 @@ public:
         uint16_t place = 0; // the camera's key
         uint32_t times = 0;
     };
+
     // At a frame: how many times each held key's camera key is given again, into `again`, their count. Not `even`
     // (another picture or view: the keyboard's own repeat stands): none, the time held passed over.
     size_t frame(uint64_t nowUs, bool even, std::array<Again, kKeys>& again);
+
     static bool zooms(uint16_t key)
     {
         return key == 0x37 || key == 0x135;
     }
+
     static double everyUs(uint16_t key)
     {
         return zooms(key) ? kZoomEveryUs : kEveryUs;

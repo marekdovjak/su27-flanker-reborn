@@ -41,6 +41,7 @@ public:
         uint16_t first = 0; // of the kinds in the entries' order
         uint16_t count = 0; // its versions: kinds of the same title or the same name
     };
+
     struct Place
     {
         size_t entry = 0;
@@ -58,18 +59,22 @@ public:
     {
         return std::span(entries_).first(count_);
     }
+
     uint16_t kind(const Entry& entry, size_t version) const
     {
         return kinds_[entry.first + (version < entry.count ? version : 0)];
     }
+
     std::optional<Place> find(size_t kind) const;
     // The kind's own text, else its entry's; empty: the game has none.
     std::string_view lines(const Entry& entry, size_t version) const;
+
     // The kind's name in SU27.EXE.
     std::string_view name(size_t kind) const
     {
         return kind < names_.size() ? names_[kind].nameText() : std::string_view();
     }
+
     const data::TechTexts& texts() const
     {
         return texts_;

@@ -6,6 +6,7 @@ namespace reborn::net
 void NearAddresses::set(std::span<const Ip> own)
 {
     count_ = 0;
+
     for (const bool loopback : {false, true})
     {
         for (const Ip& ip : own)
@@ -27,6 +28,7 @@ bool NearAddresses::has(const Ip& ip) const
             return true;
         }
     }
+
     return false;
 }
 

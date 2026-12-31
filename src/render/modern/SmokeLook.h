@@ -32,6 +32,7 @@ struct SmokeColour
     float b = 0.0f;
     float glow = 0.0f;
 };
+
 SmokeColour mixed(const SmokeColour& a, const SmokeColour& b, float share);
 
 // No ground is known under a piece: it does not thin out towards it.
@@ -89,6 +90,7 @@ inline constexpr float kHaloAbove = -100.0f;
 inline constexpr float kFlameAbove = -200.0f;
 inline constexpr float kCloudAbove = -300.0f;
 inline constexpr float kDeepCloudAbove = -400.0f;
+
 struct SmokeVertex
 {
     Vec3 at{};
@@ -100,6 +102,7 @@ struct SmokeVertex
     float above = 1.0f;
     std::array<uint8_t, 4> colour{};
 };
+
 static_assert(sizeof(SmokeVertex) == 40);
 
 // The pieces of a picture. A block of about 1.7 MB: on the heap, only where the look is on.
@@ -129,10 +132,12 @@ public:
     {
         return count_;
     }
+
     uint32_t leftOut() const
     {
         return leftOut_;
     }
+
     // The k-th piece to draw: four corners in turn.
     std::span<const SmokeVertex, 4> piece(size_t k) const
     {
@@ -148,6 +153,7 @@ public:
         size_t nowCount = 0;
         size_t nextCount = 0;
     };
+
     Ages ages;
     // Its puffs between the two (`part` 0 to 1), each given to puff().
     void addBetween(float part);
@@ -177,6 +183,7 @@ struct SmokeLight
     float lit = 0.0f;
     float least = 0.0f;
 };
+
 SmokeLight smokeLight(const ModernCamera& camera, const Vec3& sun, bool day, Smoke look);
 
 // The billows: a tile repeating in both ways. Red and green: the slope across and down (a half: none); blue: a finer

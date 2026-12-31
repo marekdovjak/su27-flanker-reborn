@@ -62,6 +62,7 @@ inline uint8_t sampleFramePixel(const SampleFrame& frame, uint32_t x, uint32_t y
     {
         return static_cast<uint8_t>(frame.otherOverlay ? 250 : 246 + (x % 4)); // the overlay
     }
+
     return sampleWorldPixel(frame, x, y);
 }
 
@@ -80,12 +81,14 @@ inline uint16_t sampleItemKind(uint32_t item)
 {
     constexpr std::array<uint16_t, 6> kKinds = {kSamplePolygon, kSamplePolygon, kSampleLine,
                                                 kSamplePixel,   kSamplePolygon, kSampleLine};
+
     return kKinds[item % kKinds.size()];
 }
 
 inline uint16_t sampleItemPoints(uint32_t item)
 {
     const uint16_t kind = sampleItemKind(item);
+
     return kind == kSamplePolygon ? static_cast<uint16_t>(3 + item % 3) : kind == kSampleLine ? 2 : 0;
 }
 
@@ -97,26 +100,32 @@ inline data::FrameWriteError writeSampleFrame(data::TraceSink& sink, const Sampl
     // The pixels at most 64 x 64.
     std::array<uint8_t, 64 * 64> pixels{};
     std::array<uint8_t, 64 * 64> world{};
+
     if (frame.width > 64 || frame.height > 64)
     {
         return FrameWriteError::BadSize;
     }
+
     for (uint32_t y = 0; y < frame.height; ++y)
     {
         for (uint32_t x = 0; x < frame.width; ++x)
         {
             const bool changed = x == frame.changeX && y == frame.changeY;
             const size_t at = static_cast<size_t>(y) * frame.width + x;
+
             pixels[at] = static_cast<uint8_t>(sampleFramePixel(frame, x, y) + (changed ? frame.changeBy : 0));
             world[at] = static_cast<uint8_t>(sampleWorldPixel(frame, x, y) +
                                              (changed && frame.changeWorld ? frame.changeBy : 0));
         }
     }
+
     data::FramePalette palette{};
+
     for (uint32_t i = 0; i < palette.size(); ++i)
     {
         palette[i] = sampleColour(i);
     }
+
     if (frame.changeColour >= 0)
     {
         palette[static_cast<size_t>(frame.changeColour)].g ^= 0x40;
@@ -132,6 +141,7 @@ inline data::FrameWriteError writeSampleFrame(data::TraceSink& sink, const Sampl
     }};
 
     data::FrameInputs inputs;
+
     inputs.add("step", TraceType::U32, frame.step);
     inputs.add("time.ms", TraceType::U64, frame.step * 62 + 7);
     inputs.add("picture", TraceType::U32, frame.step / 2 + 3);
@@ -146,13 +156,16 @@ inline data::FrameWriteError writeSampleFrame(data::TraceSink& sink, const Sampl
     inputs.add("sun.light", TraceType::I32, 0x2A00);
     inputs.addFloat("prediction.ms", 0.0f);
     inputs.addDouble("note.scale", 1.25);
+
     if (frame.newer)
     {
         const std::array<uint8_t, 3> blob = {7, 8, 9};
+
         inputs.addBytes("extra.blob", 200, blob);
     }
 
     data::FrameHeadSpec head;
+
     head.width = frame.width;
     head.height = frame.height;
     head.pixels = std::span<const uint8_t>(pixels.data(), static_cast<size_t>(frame.width) * frame.height);
@@ -162,24 +175,29 @@ inline data::FrameWriteError writeSampleFrame(data::TraceSink& sink, const Sampl
 
     data::FrameWriter writer(sink);
     FrameWriteError error = writer.begin(head);
+
     if (error != FrameWriteError::None)
     {
         return error;
     }
+
     if (frame.newer)
     {
         // A block of a tag a later version might add: "XTRA", 3 bytes.
         const std::array<uint8_t, 11> block = {'X', 'T', 'R', 'A', 3, 0, 0, 0, 7, 8, 9};
+
         if (!sink.write(block))
         {
             return FrameWriteError::SinkFailed;
         }
     }
+
     if (frame.world)
     {
         error =
             writer.writeWorld(std::span<const uint8_t>(world.data(), static_cast<size_t>(frame.width) * frame.height));
     }
+
     if (frame.items && error == FrameWriteError::None)
     {
         constexpr std::array<data::TraceFieldSpec, 7> kPolygon = {{
@@ -225,20 +243,28 @@ inline data::FrameWriteError writeSampleFrame(data::TraceSink& sink, const Sampl
             {"line", kLine, point},
             {"pixel", kPixel, {}},
         }};
+
         error = writer.writeKinds(kinds);
+
         data::FrameValues record;
         data::FrameValues pointValues;
+
         pointValues.layOut(point);
+
         std::array<uint8_t, 16 * 8> points{};
+
         for (uint32_t item = 0; item < frame.itemCount && error == FrameWriteError::None; ++item)
         {
             if (item == frame.dropItem)
             {
                 continue;
             }
+
             const uint16_t kind = sampleItemKind(item);
+
             record.layOut(kinds[kind].fields);
             record.setInt(0, static_cast<int64_t>(20 + item)); // colour
+
             if (kind == kSamplePolygon)
             {
                 record.setInt(1, item % 3);                             // fill
@@ -254,26 +280,33 @@ inline data::FrameWriteError writeSampleFrame(data::TraceSink& sink, const Sampl
                 record.setInt(1, item);
                 record.setInt(2, item * 2);
             }
+
             const uint16_t count = sampleItemPoints(item);
             size_t size = 0;
+
             for (uint16_t p = 0; p < count; ++p)
             {
                 const bool moved = item == frame.cornerItem && p == frame.cornerPoint;
+
                 pointValues.setInt(0, static_cast<int64_t>(item * 3 + p) + (moved ? frame.cornerBy : 0));
                 pointValues.setInt(1, static_cast<int64_t>(p * 5) - static_cast<int64_t>(item));
                 pointValues.setInt(2, -1); // z (newer)
+
                 for (const uint8_t byte : pointValues.bytes())
                 {
                     points[size++] = byte;
                 }
             }
+
             error = writer.writeItem(kind, record.bytes(), std::span<const uint8_t>(points.data(), size));
         }
     }
+
     if (error != FrameWriteError::None)
     {
         return error;
     }
+
     return writer.finish();
 }
 

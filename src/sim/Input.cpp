@@ -25,6 +25,7 @@ int16_t clampControl(int16_t control)
     {
         return -PlayerInput::kFullDeflection;
     }
+
     return control >= PlayerInput::kFullDeflection ? PlayerInput::kFullDeflection : control;
 }
 
@@ -32,14 +33,17 @@ int16_t clampControl(int16_t control)
 int16_t moveByKeys(int16_t control, int16_t trim, bool up, bool down)
 {
     control = wrap16(control - trim);
+
     if (up)
     {
         control = wrap16(control + kKeyRollStep);
     }
+
     if (down)
     {
         control = wrap16(control - kKeyRollStep);
     }
+
     return clampControl(wrap16(control + trim));
 }
 
@@ -47,6 +51,7 @@ int16_t moveByKeys(int16_t control, int16_t trim, bool up, bool down)
 int16_t releaseTowardsTrim(int16_t control, int16_t trim)
 {
     control = wrap16(control - trim);
+
     if (control > PlayerInput::kFullDeflection)
     {
         control = wrap16(control - PlayerInput::kFullDeflection);
@@ -59,6 +64,7 @@ int16_t releaseTowardsTrim(int16_t control, int16_t trim)
     {
         control = 0;
     }
+
     return clampControl(wrap16(control + trim));
 }
 
@@ -68,6 +74,7 @@ int16_t clampTrim(int16_t trim)
     {
         return -PlayerInput::kTrimLimit;
     }
+
     return trim >= PlayerInput::kTrimLimit ? PlayerInput::kTrimLimit : trim;
 }
 } // namespace
@@ -97,11 +104,14 @@ void PlayerInput::resetTrims()
 void PlayerInput::selectReader(const JoystickSetup& setup)
 {
     joystickReads = setup.selected;
+
     if (!joystickReads)
     {
         return;
     }
+
     const data::JoystickCalibration& calibration = setup.calibration;
+
     joystickDevice = setup.device;
     joystickAxes = calibration.axes;
     joystickButtonTable = calibration.buttons;
@@ -119,10 +129,12 @@ void PlayerInput::centreJoystick()
     {
         // The centres moved, the distances to the ends kept as the calibration gave them.
         const JoystickReading now = joystickRead(joystickDevice, joystick);
+
         joystickX.centre = now.x;
         joystickY.centre = now.y;
         joystickRudder.centre = now.rudder;
     }
+
     resetTrims();
 }
 
@@ -131,15 +143,19 @@ void PlayerInput::readJoystick()
     // (The original first adds the pitch trim to the pitch, which the stick then overwrites.)
     const JoystickReading now = joystickRead(joystickDevice, joystick);
     const uint16_t pressed = joystickButtonTable[now.buttons];
+
     if (joystickButtons != pressed)
     {
         buttons = static_cast<uint16_t>(buttons & (~joystickButtons | pressed));
         buttons = static_cast<uint16_t>(buttons | pressed);
         joystickButtons = pressed;
     }
+
     const auto linear = [&now](data::JoystickAxisBit axis) { return (now.linear & axis) != 0; };
+
     roll = wrap16(trimRoll - joystickDeflection(joystickX, now.x, linear(data::kJoystickAxisX)));
     pitch = wrap16(trimPitch - joystickDeflection(joystickY, now.y, linear(data::kJoystickAxisY)));
+
     if ((joystickAxes & data::kJoystickAxisRudder) != 0)
     {
         rudder = wrap16(trimRudder - joystickDeflection(joystickRudder, now.rudder, linear(data::kJoystickAxisRudder)));
@@ -148,6 +164,7 @@ void PlayerInput::readJoystick()
     {
         rudderKeys();
     }
+
     if ((joystickAxes & data::kJoystickAxisThrottle) != 0)
     {
         // A file's count of pairs past the table's six (or below one) read beyond it in the original; held here.
@@ -155,6 +172,7 @@ void PlayerInput::readJoystick()
                               : throttlePairs > static_cast<int16_t>(data::JoystickCalibration::kMaxThrottlePairs)
                                   ? static_cast<int32_t>(data::JoystickCalibration::kMaxThrottlePairs)
                                   : throttlePairs;
+
         throttle = core::fixed::tableValue(throttleTable.data(), pairs, now.throttle);
     }
     else
@@ -181,30 +199,37 @@ void PlayerInput::updateTrims()
         {
             trimPitch = wrap16(trimPitch + kTrimStep);
         }
+
         if ((heldTrims & kTrimPitchMinus) != 0)
         {
             trimPitch = wrap16(trimPitch - kTrimStep);
         }
+
         if ((heldTrims & kTrimRollPlus) != 0)
         {
             trimRoll = wrap16(trimRoll + kTrimStep);
         }
+
         if ((heldTrims & kTrimRollMinus) != 0)
         {
             trimRoll = wrap16(trimRoll - kTrimStep);
         }
+
         if ((heldTrims & kTrimRudderPlus) != 0)
         {
             trimRudder = wrap16(trimRudder + kTrimStep);
         }
+
         if ((heldTrims & kTrimRudderMinus) != 0)
         {
             trimRudder = wrap16(trimRudder - kTrimStep);
         }
+
         trimPitch = clampTrim(trimPitch);
         trimRoll = clampTrim(trimRoll);
         trimRudder = clampTrim(trimRudder);
     }
+
     if (joystickReads)
     {
         readJoystick();
@@ -213,7 +238,9 @@ void PlayerInput::updateTrims()
     {
         readKeyboard();
     }
+
     const uint16_t changed = static_cast<uint16_t>(buttons ^ buttonsCopied);
+
     if (changed != 0)
     {
         buttonsCopied = buttons;
@@ -227,17 +254,23 @@ void PlayerInput::readKeyboard()
     if ((heldControls & (kHeldUp | kHeldDown)) != 0)
     {
         trimPitch = 0;
+
         int16_t step = pitchStep;
+
         if ((heldControls & kHeldUp) != 0)
         {
             const int32_t moved = int32_t{step} + pitch;
+
             pitch = moved >= kFullDeflection ? kFullDeflection : static_cast<int16_t>(moved);
         }
+
         if ((heldControls & kHeldDown) != 0)
         {
             const int32_t moved = int32_t{pitch} - step;
+
             pitch = moved <= -kFullDeflection ? static_cast<int16_t>(-kFullDeflection) : static_cast<int16_t>(moved);
         }
+
         pitchGrowth = wrap16(pitchGrowth + 1);
         step = wrap16(step + pitchGrowth);
         pitchStep = step >= kMaxPitchStep ? kMaxPitchStep : step;
@@ -247,6 +280,7 @@ void PlayerInput::readKeyboard()
         pitchStep = kReleasedPitchStep;
         pitchGrowth = 0;
     }
+
     if ((heldControls & (kHeldLeft | kHeldRight)) != 0)
     {
         roll = moveByKeys(roll, trimRoll, (heldControls & kHeldLeft) != 0, (heldControls & kHeldRight) != 0);
@@ -255,6 +289,7 @@ void PlayerInput::readKeyboard()
     {
         roll = releaseTowardsTrim(roll, trimRoll);
     }
+
     rudderKeys();
     throttleKeys();
 }
@@ -277,11 +312,14 @@ void PlayerInput::throttleKeys()
     if ((heldControls & kHeldThrottleUp) != 0)
     {
         const int32_t moved = int32_t{throttle} + kThrottleKeyStep;
+
         throttle = moved >= kFullDeflection ? kFullDeflection : static_cast<int16_t>(moved);
     }
+
     if ((heldControls & kHeldThrottleDown) != 0)
     {
         const int32_t moved = int32_t{throttle} - kThrottleKeyStep;
+
         throttle = moved <= 0 ? int16_t{0} : static_cast<int16_t>(moved);
     }
 }

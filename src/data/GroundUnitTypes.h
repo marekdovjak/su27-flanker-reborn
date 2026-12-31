@@ -221,6 +221,7 @@ struct GroundUnitTypeData
     {
         return static_cast<GroundUnitClass>(classFlags & 0xF);
     }
+
     std::string_view nameText() const;
 };
 

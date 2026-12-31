@@ -34,6 +34,7 @@ struct Page
         ui->setArea(area, kLeast, kUsual);
         send({});
     }
+
     void send(const Input& input)
     {
         ui->begin(input, now);
@@ -41,37 +42,46 @@ struct Page
         ui->end();
         CHECK(canvas.leftOut() == 0);
     }
+
     void send(Kind kind)
     {
         Input input;
+
         input.kind = kind;
         send(input);
     }
+
     void go(Direction direction, bool shift = false)
     {
         Input input;
+
         input.kind = Kind::Go;
         input.direction = direction;
         input.shift = shift;
         send(input);
     }
+
     void point(Kind kind, float x, float y)
     {
         Input input;
+
         input.kind = kind;
         input.finger = finger;
         ui->toPixels(x, y, input.x, input.y);
         send(input);
     }
+
     void wheel(float x, float y, float notches)
     {
         Input input;
+
         input.kind = Kind::Wheel;
         input.amount = notches;
         input.scroll = notches;
         ui->toPixels(x, y, input.x, input.y);
         send(input);
     }
+
     void press(float x, float y)
     {
         point(Kind::Move, x, y);
@@ -79,9 +89,11 @@ struct Page
         now += 60;
         point(Kind::Up, x, y);
     }
+
     void type(std::string_view text)
     {
         Input input;
+
         input.kind = Kind::Text;
         input.text = text;
         send(input);
@@ -95,13 +107,16 @@ TEST_CASE("ui: a button by the mouse, let go beside it, by a finger, by the keys
     int pressed = 0;
     int dim = 0;
     ButtonLook look;
+
     look.kind = ButtonKind::Dim;
+
     Page page(
         [&](Ui& ui)
         {
             pressed += ui.button("missions", {100, 100, 200, 54}, "MISSIONS") ? 1 : 0;
             dim += ui.button("network", {100, 164, 200, 54}, "NETWORK GAME", look) ? 1 : 0;
         });
+
     page.press(150, 120);
     CHECK(pressed == 1);
     page.point(Kind::Down, 150, 120);
@@ -121,7 +136,9 @@ TEST_CASE("ui: a button by the mouse, let go beside it, by a finger, by the keys
     page.send(Kind::Next); // the dim one is passed over
     CHECK(page.ui->focused("missions"));
     CHECK(page.ui->spoken() == "MISSIONS\nNETWORK GAME\n");
+
     Box place;
+
     CHECK(page.ui->find("missions", place));
     CHECK(place == Box{100, 100, 200, 54});
     CHECK_FALSE(page.ui->find("network", place));
@@ -132,6 +149,7 @@ TEST_CASE("ui: nothing under a question is pressed")
 {
     int pressed = 0;
     int yes = 0;
+
     Page page(
         [&](Ui& ui)
         {
@@ -140,6 +158,7 @@ TEST_CASE("ui: nothing under a question is pressed")
             ui.enable(true);
             yes += ui.button("yes", {150, 150, 100, 50}, "YES") ? 1 : 0;
         });
+
     page.press(180, 180);
     CHECK(yes == 1);
     page.press(400, 300);
@@ -159,6 +178,7 @@ TEST_CASE("ui: the keys go to the nearest that way, Tab in the page's order")
             ui.button("c", {400, 160, 200, 50}, "C");
             ui.button("d", {400, 300, 200, 50}, "D");
         });
+
     page.go(Direction::Down); // the first press only shows where the keys are
     CHECK(page.ui->focused("a"));
     page.go(Direction::Down);
@@ -188,6 +208,7 @@ TEST_CASE("ui: one of several, a switch, a slider, a number")
     int number = 5;
     int changes = 0;
     static constexpr std::array<std::string_view, 3> kTexts{"LOW", "MEDIUM", "HIGH"};
+
     Page page(
         [&](Ui& ui)
         {
@@ -198,6 +219,7 @@ TEST_CASE("ui: one of several, a switch, a slider, a number")
             number += by;
             changes += by != 0 ? 1 : 0;
         });
+
     page.press(350, 120);
     CHECK(chosen == 2);
     page.press(350, 120);
@@ -236,13 +258,17 @@ TEST_CASE("ui: one of several, a switch, a slider, a number")
     CHECK(number == 6);
     page.point(Kind::Down, 280, 300);
     CHECK(page.ui->moving());
+
     for (int i = 0; i < 40; ++i) // held for 640 ms
     {
         page.now += 16;
         page.send({});
     }
+
     CHECK(number >= 9);
+
     const int held = number;
+
     page.point(Kind::Up, 280, 300);
     CHECK(number == held);
     CHECK_FALSE(page.ui->moving());
@@ -253,16 +279,20 @@ TEST_CASE("ui: larger letters in the same boxes: the small ones grow the most, a
     size_t chosen = 1;
     constexpr std::array<std::string_view, 3> kTexts{"OFF", "AS IN THE GAME", "ON"};
     float wide = 0.0f;
+
     Page page(
         [&](Ui& ui)
         {
             wide = ui.label(100, 60, "Volume", 13.0f);
             ui.choice("mirrors", {100, 100, 300, 48}, kTexts, chosen, 13.0f);
         });
+
     page.send({});
     CHECK(page.ui->letters(17.0f) == 17.0f);
     CHECK(page.ui->lines(17.0f, 26.0f) == 26.0f);
+
     const float usual = wide;
+
     page.press(210, 120); // a third each
     CHECK(chosen == 1);
     page.press(190, 120);
@@ -288,17 +318,22 @@ TEST_CASE("ui: a number held down goes on faster and faster")
     int number = 0;
     Page page([&](Ui& ui) { number += ui.stepper("wind", {100, 280, 200, 48}, "5"); });
     std::array<int, 3> after{};
+
     page.point(Kind::Down, 280, 300);
+
     for (int second = 0; second < 6; ++second)
     {
         const int before = number;
+
         for (int i = 0; i < 60; ++i)
         {
             page.now += 17;
             page.send({});
         }
+
         after[static_cast<size_t>(second) / 2] = number - before;
     }
+
     page.point(Kind::Up, 280, 300);
     CHECK(after[0] >= 12);
     CHECK(after[1] >= 25);
@@ -311,6 +346,7 @@ TEST_CASE("ui: a time of day: its parts pressed, turned, written, by Enter")
     int changes = 0;
     bool seconds = true;
     int back = 0;
+
     Page page(
         [&](Ui& ui)
         {
@@ -322,6 +358,7 @@ TEST_CASE("ui: a time of day: its parts pressed, turned, written, by Enter")
             ui.button("fly", {100, 200, 300, 48}, "FLY");
             back += ui.back() ? 1 : 0;
         });
+
     const auto at = [](int32_t hour, int32_t minute, int32_t second) { return hour * 3600 + minute * 60 + second; };
     const auto tap = [&page](float x) { page.press(x, 120); };
     constexpr float kMinus = 120;
@@ -329,13 +366,16 @@ TEST_CASE("ui: a time of day: its parts pressed, turned, written, by Enter")
     constexpr float kMinutes = 222;
     constexpr float kSeconds = 272;
     constexpr float kPlus = 330;
+
     CHECK(page.ui->spoken() == "12:00:00\nFLY\n");
 
     // None in hand: the usual step. Then each by its own.
     tap(kPlus);
     CHECK(time == at(12, 1, 0));
+
     Box place;
     float caret = 0.0f;
+
     CHECK_FALSE(page.ui->typing(place, caret)); // the page's own keys stay
     tap(kHours);
     CHECK(changes == 1);
@@ -382,7 +422,9 @@ TEST_CASE("ui: a time of day: its parts pressed, turned, written, by Enter")
     // One digit and away: it counts, once.
     tap(kHours);
     page.type("1");
+
     const int before = changes;
+
     page.press(200, 220);
     CHECK(time == at(1, 2, 3));
     CHECK(changes == before + 1);
@@ -429,13 +471,17 @@ TEST_CASE("ui: a time of day: its parts pressed, turned, written, by Enter")
     // Eight hours by the minutes, held: well under a quarter of a minute.
     page.press(200, 220);
     time = at(12, 0, 0);
+
     const uint64_t from = page.now;
+
     page.point(Kind::Down, kPlus, 120);
+
     while (time < at(20, 0, 0) && page.now < from + 60000)
     {
         page.now += 17;
         page.send({});
     }
+
     CHECK(page.now - from < 12000);
     page.point(Kind::Up, kPlus, 120);
 }
@@ -445,19 +491,23 @@ TEST_CASE("ui: a field let go when the system's keyboard was closed")
     std::array<char, 16> text{};
     size_t length = 0;
     int back = 0;
+
     Page page(
         [&](Ui& ui)
         {
             ui.field("search", {100, 100, 300, 48}, text, length, "Search");
             back += ui.back() ? 1 : 0;
         });
+
     Box place;
     float caret = 0.0f;
+
     page.press(200, 120);
     page.type("tu");
     REQUIRE(page.ui->typing(place, caret));
     page.ui->leaveField();
     CHECK_FALSE(page.ui->typing(place, caret));
+
     // It stays let go, with its words; "back" is the page's again.
     page.type("x");
     CHECK_FALSE(page.ui->typing(place, caret));
@@ -465,6 +515,7 @@ TEST_CASE("ui: a field let go when the system's keyboard was closed")
     CHECK(back == 0);
     page.send(Kind::Back);
     CHECK(back == 1);
+
     // Nothing typed into: nothing happens.
     page.ui->focus("search");
     page.ui->leaveField();
@@ -477,12 +528,14 @@ TEST_CASE("ui: a short field beside a longer text: the cursor is the one's in ha
     std::array<char, 64> text{};
     size_t titleLength = 0;
     size_t length = 0;
+
     Page page(
         [&](Ui& ui)
         {
             ui.field("title", {100, 100, 300, 48}, title, titleLength, "Title");
             ui.textArea("text", {100, 200, 600, 300}, text, length, "Text");
         });
+
     page.press(200, 120);
     page.type("one");
     page.press(200, 400);
@@ -497,6 +550,7 @@ TEST_CASE("ui: a field of text: typed, moved in, selected, copied, full")
     std::array<char, 16> text{};
     size_t length = 0;
     int back = 0;
+
     Page page(
         [&](Ui& ui)
         {
@@ -504,12 +558,16 @@ TEST_CASE("ui: a field of text: typed, moved in, selected, copied, full")
             ui.button("fly", {100, 200, 300, 48}, "FLY");
             back += ui.back() ? 1 : 0;
         });
+
     const auto now = [&] { return test::String(text.data(), length); };
+
     CHECK(page.ui->spoken() == "Search\nFLY\n");
     page.type("x");
     CHECK(now().empty()); // not typed into yet
+
     Box place;
     float caret = 0.0f;
+
     CHECK_FALSE(page.ui->typing(place, caret));
     page.press(200, 120);
     CHECK(page.ui->typing(place, caret));
@@ -544,6 +602,7 @@ TEST_CASE("ui: a field of text: typed, moved in, selected, copied, full")
     CHECK_FALSE(page.ui->typing(place, caret));
     page.send(Kind::Back);
     CHECK(back == 1);
+
     // Come to by a key it is all selected: what is typed replaces it.
     page.ui->focus("search");
     page.send({});
@@ -560,6 +619,7 @@ TEST_CASE("ui: a list by the wheel, the keys, two presses, its bar")
     size_t last = 0;
     int activated = 0;
     int changes = 0;
+
     Page page(
         [&](Ui& ui)
         {
@@ -572,6 +632,7 @@ TEST_CASE("ui: a list by the wheel, the keys, two presses, its bar")
             activated += result.activated ? 1 : 0;
             changes += result.chosen ? 1 : 0;
         });
+
     CHECK(first == 0);
     CHECK(last <= 11); // only what is seen is drawn
     page.press(200, 100 + 60 * 3 + 5);
@@ -605,6 +666,7 @@ TEST_CASE("ui: a list by the wheel, the keys, two presses, its bar")
     page.ui->toStart("missions");
     page.send({});
     CHECK(first == 0);
+
     // The bar at the right side, taken by the mouse.
     changes = 0;
     page.point(Kind::Move, 497, 105);
@@ -622,6 +684,7 @@ TEST_CASE("ui: a list moved for a row begins with a whole row")
     size_t last = 0;
     float top = 0.0f; // of the first row drawn, from the list's top
     float bottom = 0.0f;
+
     Page page(
         [&](Ui& ui)
         {
@@ -630,11 +693,13 @@ TEST_CASE("ui: a list moved for a row begins with a whole row")
             bottom = ui.row(chosen).bottom() - 660.0f;
             ui.endList();
         });
+
     const auto whole = [&]
     {
         CHECK(top == test::Approx(0.0f).epsilon(0.001));
         CHECK(bottom <= 0.01f);
     };
+
     for (const size_t row : {size_t{100}, size_t{3}, size_t{57}, size_t{212}, size_t{220}})
     {
         chosen = row;
@@ -642,12 +707,15 @@ TEST_CASE("ui: a list moved for a row begins with a whole row")
         page.send({});
         whole();
     }
+
     page.send(Kind::Home);
+
     for (int i = 0; i < 40; ++i)
     {
         page.go(Direction::Down);
         whole();
     }
+
     page.wheel(200, 300, -1.3f);
     page.go(Direction::Up);
     whole();
@@ -661,37 +729,46 @@ TEST_CASE("ui: a list by a finger: a drag scrolls and chooses nothing, it runs o
     size_t chosen = 0;
     size_t first = 0;
     size_t last = 0;
+
     Page page(
         [&](Ui& ui)
         {
             ui.beginList("missions", {100, 100, 400, 600}, 60.0f, 221, chosen, first, last);
             ui.endList();
         });
+
     page.finger = true;
     page.point(Kind::Down, 200, 600);
+
     float y = 600.0f;
+
     for (int i = 0; i < 20; ++i)
     {
         page.now += 16;
         y -= 20.0f;
         page.point(Kind::Move, 200, y);
     }
+
     CHECK(chosen == 0);
     CHECK(first == 6); // 400 less the first step, which only made it a drag
     page.point(Kind::Up, 200, y);
     CHECK(chosen == 0);
     CHECK(page.ui->moving());
+
     const size_t let = first;
     int pictures = 0;
+
     while (page.ui->moving() && pictures < 1000)
     {
         page.now += 16;
         page.send({});
         ++pictures;
     }
+
     CHECK(first > let + 3);
     CHECK(pictures > 30);
     CHECK(pictures < 400);
+
     // A short touch chooses the row under it.
     page.press(200, 105);
     CHECK(chosen == first);
@@ -702,17 +779,23 @@ TEST_CASE("ui: a long text scrolls only when it is longer than its box")
     test::String text = "Short.";
     Page page([&](Ui& ui) { ui.longText("briefing", {100, 100, 300, 200}, text, 17.0f, 26.0f); });
     Box place;
+
     CHECK_FALSE(page.ui->find("briefing", place));
+
     const size_t few = page.canvas.shapes().size();
+
     for (int i = 0; i < 100; ++i)
     {
         text += " Take off, turn left and look for the target.";
     }
+
     page.send({});
     CHECK(page.ui->find("briefing", place));
     CHECK(page.canvas.shapes().size() > few);
     CHECK(page.canvas.shapes().size() < 700); // only what is seen
+
     const float before = page.canvas.shapes()[1].box.y;
+
     page.wheel(200, 200, -1.0f);
     CHECK(page.canvas.shapes()[1].box.y != before);
 }
@@ -721,6 +804,7 @@ TEST_CASE("ui: what the page draws in a scrolled box: by the wheel, the keys, no
 {
     float content = 300.0f;
     float at = 0.0f;
+
     Page page(
         [&](Ui& ui)
         {
@@ -729,6 +813,7 @@ TEST_CASE("ui: what the page draws in a scrolled box: by the wheel, the keys, no
             ui.label(110.0f, at + 14.0f, "A line", 14.0f);
             ui.endScroll();
         });
+
     CHECK(at == 100.0f);
     page.wheel(150, 150, -1.0f);
     CHECK(at == 100.0f - 72.0f);
@@ -748,7 +833,9 @@ TEST_CASE("ui: what the page draws in a scrolled box: by the wheel, the keys, no
     content = 80.0f; // another text: nothing to scroll, no element of the keys
     page.send({});
     CHECK(at == 100.0f);
+
     Box place;
+
     CHECK_FALSE(page.ui->find("text", place));
 }
 
@@ -758,6 +845,7 @@ TEST_CASE("ui: elements in a scrolled box: seen ones are pressed, the keys bring
     float value = 0.5f;
     bool slid = false;
     float at = 0.0f;
+
     Page page(
         [&](Ui& ui)
         {
@@ -771,9 +859,11 @@ TEST_CASE("ui: elements in a scrolled box: seen ones are pressed, the keys bring
             ui.endScroll();
             pressed[5] = ui.button("under", {110, 230, 100, 40}, "UNDER");
         });
+
     CHECK(at == 100.0f);
     page.press(150, 120);
     CHECK(pressed[0]);
+
     // The third is cut at the box's end: a press past it is the button's under it.
     page.press(150, 240);
     CHECK_FALSE(pressed[2]);
@@ -781,16 +871,20 @@ TEST_CASE("ui: elements in a scrolled box: seen ones are pressed, the keys bring
 
     // The keys, down through each: the box follows.
     page.ui->focus("b0");
+
     for (const std::string_view name : {"b1", "b2", "b3", "b4", "slider"})
     {
         page.go(Direction::Down);
         CHECK(page.ui->focused(name));
         page.send({});
+
         Box place;
+
         REQUIRE(page.ui->find(name, place));
         CHECK(place.y >= 100.0f);
         CHECK(place.bottom() <= 220.0f);
     }
+
     CHECK(at == 100.0f - 180.0f);
     page.go(Direction::Right);
     CHECK(value == test::Approx(0.6f));
@@ -798,9 +892,13 @@ TEST_CASE("ui: elements in a scrolled box: seen ones are pressed, the keys bring
 
     // A finger over the slider: up and down the page moves, the slider does not; along it the slider alone.
     page.finger = true;
+
     Box place;
+
     REQUIRE(page.ui->find("slider", place));
+
     const float y = place.y + 20.0f;
+
     page.point(Kind::Down, 150, y);
     CHECK(value == test::Approx(0.5f));
     page.point(Kind::Move, 151, y + 40.0f);
@@ -815,7 +913,9 @@ TEST_CASE("ui: elements in a scrolled box: seen ones are pressed, the keys bring
     page.send({});
     page.send({});
     REQUIRE(page.ui->find("slider", place));
+
     const float rows = at;
+
     page.point(Kind::Down, 150, place.y + 20.0f);
     page.point(Kind::Move, 250, place.y + 21.0f);
     CHECK(value > 0.6f);
@@ -830,6 +930,7 @@ TEST_CASE("ui: a turntable by the mouse, a finger, the wheel; the keys only when
 {
     Ui::TurnResult all;
     int over = 0;
+
     Page page(
         [&](Ui& ui)
         {
@@ -841,6 +942,7 @@ TEST_CASE("ui: a turntable by the mouse, a finger, the wheel; the keys only when
             all.inHand = now.inHand;
             ui.button("beside", {420, 100, 100, 40}, "BESIDE");
         });
+
     for (const bool finger : {false, true})
     {
         CAPTURE(finger);
@@ -857,6 +959,7 @@ TEST_CASE("ui: a turntable by the mouse, a finger, the wheel; the keys only when
         page.press(140, 140);
         CHECK(all.across == test::Approx(710.0f));
     }
+
     CHECK(over == 2);
     page.wheel(200, 200, 2.0f);
     page.wheel(450, 200, 5.0f);
@@ -905,6 +1008,7 @@ TEST_CASE("ui: the page's scale in the windows it is made for")
         const char* name;
         Area area;
     };
+
     const std::array<Window, 6> windows{{
         {"PC 1280 x 720", {1280, 720, 1.0f, 0, 0, 0, 0}},
         {"PC 1920 x 1080", {1920, 1080, 1.0f, 0, 0, 0, 0}},
@@ -913,24 +1017,33 @@ TEST_CASE("ui: the page's scale in the windows it is made for")
         {"an iPad", {2360, 1640, 2.0f, 0, 48, 0, 40}},
         {"wide 3440 x 1440", {3440, 1440, 1.0f, 0, 0, 0, 0}},
     }};
+
     for (const Window& window : windows)
     {
         CAPTURE(window.name);
+
         Page page([](Ui& ui) { ui.button("one", {0, 0, 100, Ui::kFinger}, "ONE"); }, window.area);
         const Ui& ui = *page.ui;
+
         CHECK(ui.width() >= kLeast.w - 0.01f);
         CHECK(ui.height() >= kLeast.h - 0.01f);
+
         // The layout fills what the system leaves.
         float x = 0.0f;
         float y = 0.0f;
+
         ui.toPixels(ui.width(), ui.height(), x, y);
         CHECK(x == test::Approx(window.area.width - window.area.right));
         CHECK(y == test::Approx(window.area.height - window.area.bottom));
+
         const Box whole = ui.window();
+
         CHECK(whole.h * ui.unit() == test::Approx(window.area.height));
     }
+
     // A finger's size holds on an iPad: a point of the layout is never less than a point of the screen.
     Page pad([](Ui&) {}, {2360, 1640, 2.0f, 0, 48, 0, 40});
+
     CHECK(pad.ui->unit() >= 2.0f);
 }
 
@@ -940,18 +1053,25 @@ TEST_CASE("ui: the lines of a long text")
     {
         test::Vector<test::String> out;
         TextLine line = firstLine(text, 17.0f, width);
+
         out.emplace_back(text.substr(line.start, line.end - line.start));
+
         while (!line.last)
         {
             const size_t next = line.next;
+
             line = lineAfter(line, text, 17.0f, width);
             CHECK(line.start == next);
             out.emplace_back(text.substr(line.start, line.end - line.start));
         }
+
         CHECK(line.index + 1 == out.size());
+
         return out;
     };
+
     using Lines = test::Vector<test::String>;
+
     CHECK(lines("", 500.0f) == Lines{""});
     CHECK(lines("one", 500.0f) == Lines{"one"});
     CHECK(lines("one\n", 500.0f) == Lines{"one", ""});
@@ -983,25 +1103,31 @@ struct Writing
         length = first.copy(text.data(), text.size());
         page.send({});
     }
+
     test::String now() const
     {
         return {text.data(), length};
     }
+
     test::String copied()
     {
         page.send(Kind::Copy);
         return test::String(page.ui->takeCopied());
     }
+
     void end(Kind kind, bool shift = false)
     {
         Input input;
+
         input.kind = kind;
         input.shift = shift;
         page.send(input);
     }
 };
+
 // The place of a line's letter in the field above, not scrolled.
 constexpr float kFirstX = 116.0f;
+
 float lineY(int line)
 {
     return 110.0f + 26.0f * static_cast<float>(line) + 13.0f;
@@ -1011,18 +1137,22 @@ float lineY(int line)
 TEST_CASE("ui: a text of many lines by the keys")
 {
     Writing w("one two\nthree\n\nfour");
+
     w.page.type("x");
     CHECK(w.now() == "one two\nthree\n\nfour"); // not typed into yet
     w.page.ui->focus("notes");
     w.page.send({});
+
     Box place;
     float caret = 0.0f;
+
     CHECK(w.page.ui->typing(place, caret));
     CHECK(w.page.ui->typingLines());
     CHECK(place.h < 40.0f); // the cursor's line
     w.page.type("X");       // at the start, nothing was selected
     CHECK(w.now() == "Xone two\nthree\n\nfour");
     w.page.send(Kind::Erase);
+
     // Down and up keep the column over a shorter line.
     w.page.send(Kind::End);
     w.page.go(Direction::Down);
@@ -1038,6 +1168,7 @@ TEST_CASE("ui: a text of many lines by the keys")
     w.page.send(Kind::Erase);
     w.page.type(" and\r\na half\r");
     CHECK(w.now() == "one two\nthree and\na half\n\nfour!");
+
     // Selected over lines, copied, cut, put back.
     w.page.send(Kind::SelectAll);
     CHECK(w.copied() == w.now());
@@ -1048,6 +1179,7 @@ TEST_CASE("ui: a text of many lines by the keys")
     CHECK(w.page.ui->takeCopied() == "one two\n");
     CHECK(w.now() == "three and\na half\n\nfour!");
     CHECK(w.copied().empty()); // nothing selected: the clipboard is left alone
+
     // Up in the first line and down in the last stay in the text; Tab and Escape leave it.
     w.page.go(Direction::Up);
     w.page.go(Direction::Up);
@@ -1064,6 +1196,7 @@ TEST_CASE("ui: a text of many lines by the keys")
 TEST_CASE("ui: a text of many lines by the mouse and a finger")
 {
     Writing w("one two\nthree\n\nfour");
+
     w.page.press(kFirstX + textWidth("on", 17.0f), lineY(0));
     w.page.type("-");
     CHECK(w.now() == "on-e two\nthree\n\nfour");
@@ -1073,11 +1206,13 @@ TEST_CASE("ui: a text of many lines by the mouse and a finger")
     w.page.point(Kind::Up, kFirstX + textWidth("thr", 17.0f), lineY(1));
     CHECK(w.copied() == "two\nthr");
     w.page.now += 1000;
+
     for (int i = 0; i < 2; ++i) // twice: the word
     {
         w.page.press(kFirstX + textWidth("th", 17.0f), lineY(1));
         w.page.now += 100;
     }
+
     CHECK(w.copied() == "three");
     w.page.press(600, 370); // under the last line
     w.page.type("!");
@@ -1086,12 +1221,15 @@ TEST_CASE("ui: a text of many lines by the mouse and a finger")
     w.page.finger = true;
     w.page.send(Kind::None);
     w.page.point(Kind::Move, 0, 0); // now the row of buttons is above the text
+
     constexpr float kRow = 46.0f;
+
     w.page.now += 1000;
     w.page.press(kFirstX + textWidth("one ", 17.0f), lineY(0) + kRow);
     w.page.type("+");
     CHECK(w.now() == "one +two\nthree\n\nfour!");
     w.page.send(Kind::Erase);
+
     // Held still: the word; moved on: the selection goes with it.
     w.page.now += 1000;
     w.page.point(Kind::Down, kFirstX + textWidth("t", 17.0f), lineY(1) + kRow);
@@ -1102,8 +1240,10 @@ TEST_CASE("ui: a text of many lines by the mouse and a finger")
     w.page.point(Kind::Move, kFirstX + textWidth("fo", 17.0f), lineY(3) + kRow);
     w.page.point(Kind::Up, kFirstX + textWidth("fo", 17.0f), lineY(3) + kRow);
     CHECK(w.copied() == "three\n\nfo");
+
     // The buttons: ALL, COPY, CUT, PASTE, DONE in a row above the text.
     const auto tool = [&](int i) { w.page.press(116.0f + 115.2f * static_cast<float>(i) + 40.0f, 130.0f); };
+
     tool(2);
     CHECK(w.page.ui->takeCopied() == "three\n\nfo");
     CHECK(w.now() == "one two\nur!");
@@ -1116,8 +1256,10 @@ TEST_CASE("ui: a text of many lines by the mouse and a finger")
     tool(0);
     tool(1);
     CHECK(w.page.ui->takeCopied() == w.now());
+
     Box place;
     float caret = 0.0f;
+
     CHECK(w.page.ui->typing(place, caret));
     tool(4);
     CHECK_FALSE(w.page.ui->typing(place, caret));
@@ -1126,19 +1268,25 @@ TEST_CASE("ui: a text of many lines by the mouse and a finger")
 TEST_CASE("ui: a text of 8,000 letters")
 {
     test::String text;
+
     for (int i = 0; text.size() < 8000; ++i)
     {
         text += "Line " + test::to_string(i) +
                 " of the briefing, long enough to be broken at its words into two or more." + (i % 3 == 0 ? "\n" : " ");
     }
+
     text.resize(8000);
+
     Writing w(text);
     Box place;
     float caret = 0.0f;
+
     w.page.ui->focus("notes");
     w.page.send({});
+
     // Down through every line and back: the cursor always in the field, no letter changed.
     size_t steps = 0;
+
     for (const Direction way : {Direction::Down, Direction::Up})
     {
         for (int i = 0; i < 200; ++i, ++steps)
@@ -1149,10 +1297,12 @@ TEST_CASE("ui: a text of 8,000 letters")
             CHECK(place.y + place.h <= 380.0f * w.page.ui->unit());
         }
     }
+
     CHECK(w.now() == text);
     CHECK(w.changes == 0);
     w.page.send(Kind::SelectAll);
     CHECK(w.copied() == text);
+
     // A finger's drag scrolls and moves no cursor.
     w.page.go(Direction::Left);
     w.page.finger = true;
@@ -1164,6 +1314,7 @@ TEST_CASE("ui: a text of 8,000 letters")
     w.page.send({});
     w.page.type("#");
     CHECK(w.now() == "#" + text);
+
     // Typed into by a finger, the cursor stays in the window's upper half, above the system's keyboard, to the last
     // line.
     for (int i = 0; i < 200; ++i)
@@ -1172,8 +1323,10 @@ TEST_CASE("ui: a text of 8,000 letters")
         REQUIRE(w.page.ui->typing(place, caret));
         CHECK(place.y + place.h <= 361.0f * w.page.ui->unit());
     }
+
     // Full: what does not fit is refused whole.
     const test::String before = w.now();
+
     w.page.type(test::String(500, 'x'));
     CHECK(w.now() == before);
     w.page.type(test::String(8400 - before.size(), 'x'));

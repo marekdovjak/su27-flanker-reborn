@@ -51,10 +51,12 @@ double sqrt(double value)
 {
     return ::sqrt(value);
 }
+
 float sqrt(float value)
 {
     return ::sqrtf(value);
 }
+
 using ::atan2;
 using ::cos;
 using ::exp;
@@ -304,11 +306,13 @@ void runCompilerFacts(Report& report)
 #else
     report.text("compiler", "unknown");
 #endif
+
 #if defined(_MSVC_LANG)
     report.i64("cplusplus", _MSVC_LANG);
 #else
     report.i64("cplusplus", __cplusplus);
 #endif
+
     report.u64("sizeof.int", sizeof(int));
     report.u64("sizeof.long", sizeof(long));
     report.u64("sizeof.long_long", sizeof(long long));

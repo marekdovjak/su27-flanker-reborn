@@ -25,35 +25,43 @@ class Film
 public:
     // "<width> <height> <scale> <hz>/<every> <file>": the clock is held from here on. False with the reason.
     bool open(const std::string& words, std::string& why);
+
     bool isOpen() const
     {
         return open_;
     }
+
     int32_t width() const
     {
         return width_;
     }
+
     int32_t height() const
     {
         return height_;
     }
+
     float scale() const
     {
         return scale_;
     }
+
     const std::string& path() const
     {
         return path_;
     }
+
     uint64_t us() const
     {
         return us_;
     }
+
     // Whether this tick of the clock has its picture written.
     bool wanted() const
     {
         return ticks_ % every_ == 0;
     }
+
     bool picture(const std::vector<uint8_t>& rgba);
     void tick();
     // The file's end, the clock the system's again.

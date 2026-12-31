@@ -24,36 +24,45 @@ public:
                 bytes_[size_++] = c;
             }
         }
+
         return *this;
     }
+
     // A number of at least `digits` digits (zeros before it).
     Words& number(uint32_t value, int digits = 1)
     {
         std::array<char, 10> reversed{};
         int count = 0;
+
         do
         {
             reversed[static_cast<size_t>(count++)] = static_cast<char>('0' + value % 10);
             value /= 10;
         } while (value != 0);
+
         for (; digits > count; --digits)
         {
             add("0");
         }
+
         while (count > 0)
         {
             add({&reversed[static_cast<size_t>(--count)], 1});
         }
+
         return *this;
     }
+
     std::string_view text() const
     {
         return {bytes_.data(), size_};
     }
+
     bool empty() const
     {
         return size_ == 0;
     }
+
     void clear()
     {
         size_ = 0;

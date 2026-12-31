@@ -87,6 +87,7 @@ public:
     {
         return width_;
     }
+
     uint16_t height() const
     {
         return height_;

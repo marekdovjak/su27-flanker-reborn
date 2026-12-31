@@ -21,6 +21,7 @@ public:
     void put(std::type_identity_t<T> value)
     {
         static_assert(std::is_integral_v<T>);
+
         bytes(std::bit_cast<std::array<uint8_t, sizeof(T)>>(value));
     }
 
@@ -31,6 +32,7 @@ public:
             failed_ = true;
             return;
         }
+
         for (const uint8_t value : values)
         {
             room_[size_++] = value;
@@ -41,14 +43,17 @@ public:
     {
         return size_;
     }
+
     size_t left() const
     {
         return room_.size() - size_;
     }
+
     bool failed() const
     {
         return failed_;
     }
+
     // Back to an earlier size (an item that did not fit whole).
     void backTo(size_t size)
     {
@@ -74,10 +79,12 @@ public:
         static_assert(std::is_integral_v<T>);
         std::array<uint8_t, sizeof(T)> value{};
         const std::span<const uint8_t> from = take(sizeof(T));
+
         for (size_t i = 0; i < from.size(); ++i)
         {
             value[i] = from[i];
         }
+
         return std::bit_cast<T>(value);
     }
 
@@ -89,8 +96,11 @@ public:
             failed_ = true;
             return {};
         }
+
         const std::span<const uint8_t> from = bytes_.subspan(at_, count);
+
         at_ += count;
+
         return from;
     }
 
@@ -98,14 +108,17 @@ public:
     {
         return at_;
     }
+
     size_t left() const
     {
         return bytes_.size() - at_;
     }
+
     bool failed() const
     {
         return failed_;
     }
+
     void skip(size_t count)
     {
         take(count);

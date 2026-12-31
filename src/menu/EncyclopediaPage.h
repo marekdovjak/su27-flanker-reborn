@@ -48,17 +48,21 @@ public:
     {
         wanted_ = kind;
     }
+
     // True when the person goes away from it. `book` null: it is being read.
     bool build(ui::Ui& ui, const Encyclopedia* book, const Frame& frame);
+
     const ModelShown& model() const
     {
         return model_;
     }
+
     // The page built last was opened at a kind it knows nothing of.
     bool missed() const
     {
         return missed_;
     }
+
     // Turned as by dragging so many points, brought so many times nearer.
     void turn(float across, float down, float times);
 

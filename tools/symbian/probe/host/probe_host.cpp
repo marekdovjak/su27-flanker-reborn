@@ -19,6 +19,7 @@ void RunFault(probe::Report& report, const char* name, int64_t (*operation)())
     {
         value = operation();
     }
+
     __except (code = GetExceptionCode(), EXCEPTION_EXECUTE_HANDLER)
     {
     }

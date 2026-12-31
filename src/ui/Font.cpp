@@ -357,12 +357,15 @@ const Drawing* drawingOf(char32_t letter)
     {
         letter = U' ';
     }
+
     // The table is in the letters' order.
     size_t low = 0;
     size_t high = std::size(kDrawings);
+
     while (low < high)
     {
         const size_t middle = (low + high) / 2;
+
         if (kDrawings[middle].letter < letter)
         {
             low = middle + 1;
@@ -372,6 +375,7 @@ const Drawing* drawingOf(char32_t letter)
             high = middle;
         }
     }
+
     return low < std::size(kDrawings) && kDrawings[low].letter == letter ? &kDrawings[low] : nullptr;
 }
 
@@ -394,7 +398,9 @@ Letter letterOf(char32_t letter)
             }
         }
     }
+
     const Drawing* drawing = drawingOf(letter);
+
     return {drawing != nullptr ? drawing : drawingOf(U'\uFFFD'), letter, Accent::None};
 }
 
@@ -405,11 +411,14 @@ float squareRoot(float v)
     {
         return 0.0f;
     }
+
     float r = v > 1.0f ? v : 1.0f;
+
     for (int i = 0; i < 16; ++i)
     {
         r = 0.5f * (r + v / r);
     }
+
     return r;
 }
 
@@ -430,39 +439,50 @@ public:
     {
         std::array<Point, 16> points{};
         size_t size = 0;
+
         for (const char* p = path;;)
         {
             while (*p == ' ')
             {
                 ++p;
             }
+
             if (*p == '\0' || *p == '/' || *p == 'z')
             {
                 const bool closed = *p == 'z';
+
                 line({points.data(), size}, closed, dx, dy);
+
                 if (*p == '\0')
                 {
                     return;
                 }
+
                 size = 0;
                 ++p;
+
                 continue;
             }
+
             Point point;
+
             point.x = number(p);
             ++p; // the comma
             point.y = number(p);
+
             if (*p == 'r')
             {
                 ++p;
                 point.round = number(p);
             }
+
             if (size < points.size())
             {
                 points[size++] = point;
             }
         }
     }
+
     void piece(float x0, float y0, float x1, float y1)
     {
         if (count_ < out_.size())
@@ -470,6 +490,7 @@ public:
             out_[count_++] = {(x0 + kSide) * kUnit, y0 * kUnit, (x1 + kSide) * kUnit, y1 * kUnit};
         }
     }
+
     size_t count() const
     {
         return count_;
@@ -479,20 +500,26 @@ private:
     static float number(const char*& p)
     {
         const bool minus = *p == '-';
+
         p += minus ? 1 : 0;
+
         float value = 0.0f;
+
         for (; *p >= '0' && *p <= '9'; ++p)
         {
             value = value * 10.0f + static_cast<float>(*p - '0');
         }
+
         if (*p == '.')
         {
             ++p;
+
             for (float part = 0.1f; *p >= '0' && *p <= '9'; ++p, part *= 0.1f)
             {
                 value += part * static_cast<float>(*p - '0');
             }
         }
+
         return minus ? -value : value;
     }
 
@@ -500,13 +527,16 @@ private:
     void line(std::span<const Point> points, bool closed, float dx, float dy)
     {
         const size_t n = points.size();
+
         if (n < 2)
         {
             return;
         }
+
         bool down = false;
         Point first;
         Point last;
+
         const auto to = [&](float x, float y)
         {
             if (down)
@@ -517,17 +547,21 @@ private:
             {
                 first = {x, y, 0.0f};
             }
+
             last = {x, y, 0.0f};
             down = true;
         };
+
         for (size_t i = 0; i < n; ++i)
         {
             const Point& at = points[i];
+
             if (at.round <= 0.0f || (!closed && (i == 0 || i + 1 == n)))
             {
                 to(at.x, at.y);
                 continue;
             }
+
             const Point& before = points[(i + n - 1) % n];
             const Point& after = points[(i + 1) % n];
             const float inX = before.x - at.x;
@@ -536,6 +570,7 @@ private:
             const float outY = after.y - at.y;
             const float inLong = squareRoot(inX * inX + inY * inY);
             const float outLong = squareRoot(outX * outX + outY * outY);
+
             // Two bends on one line share it.
             const float inRoom = before.round > 0.0f ? inLong / 2.0f : inLong;
             const float outRoom = after.round > 0.0f ? outLong / 2.0f : outLong;
@@ -543,10 +578,13 @@ private:
             const float outTake = (at.round < outRoom ? at.round : outRoom) / outLong;
             const Point a{at.x + inX * inTake, at.y + inY * inTake, 0.0f};
             const Point b{at.x + outX * outTake, at.y + outY * outTake, 0.0f};
+
             // A curve of the third degree that is a circle's quarter within 0.03 % when the lines are square.
             constexpr float kRound = 0.5523f;
             constexpr int kPieces = 6;
+
             to(a.x, a.y);
+
             for (int k = 1; k <= kPieces; ++k)
             {
                 const float t = static_cast<float>(k) / kPieces;
@@ -559,9 +597,11 @@ private:
                 const float ay = a.y + (at.y - a.y) * kRound;
                 const float bx = b.x + (at.x - b.x) * kRound;
                 const float by = b.y + (at.y - b.y) * kRound;
+
                 to(a.x * w0 + ax * w1 + bx * w2 + b.x * w3, a.y * w0 + ay * w1 + by * w2 + b.y * w3);
             }
         }
+
         if (closed)
         {
             to(first.x, first.y);
@@ -584,6 +624,7 @@ char32_t nextLetter(std::string_view& text)
     {
         return 0;
     }
+
     const auto byte = [&text](size_t i) { return static_cast<uint8_t>(text[i]); };
     const uint8_t lead = byte(0);
     size_t size = lead < 0x80             ? 1
@@ -593,32 +634,40 @@ char32_t nextLetter(std::string_view& text)
                                           : 0;
     char32_t letter = size == 1 ? lead : lead & (0x7FU >> size);
     bool good = size != 0 && size <= text.size();
+
     for (size_t i = 1; good && i < size; ++i)
     {
         good = (byte(i) & 0xC0) == 0x80;
         letter = letter << 6 | (byte(i) & 0x3FU);
     }
+
     if (!good)
     {
         text.remove_prefix(1);
         return U'\uFFFD';
     }
+
     text.remove_prefix(size);
+
     return letter;
 }
 
 size_t letterBefore(std::string_view text, size_t at)
 {
     at = at < text.size() ? at : text.size();
+
     if (at == 0)
     {
         return 0;
     }
+
     --at;
+
     while (at > 0 && (static_cast<uint8_t>(text[at]) & 0xC0) == 0x80)
     {
         --at;
     }
+
     return at;
 }
 
@@ -628,17 +677,21 @@ size_t letterAfter(std::string_view text, size_t at)
     {
         return text.size();
     }
+
     ++at;
+
     while (at < text.size() && (static_cast<uint8_t>(text[at]) & 0xC0) == 0x80)
     {
         ++at;
     }
+
     return at;
 }
 
 float glyphAdvance(char32_t letter, Weight weight)
 {
     const Letter found = letterOf(letter);
+
     // A thicker stroke takes the room between the letters: it is given back.
     return 2.0f * (strokeHalf(weight) - strokeHalf(Weight::Regular)) * 1.2f +
            (found.drawing->width + 2.0f * kSide + (found.accent == Accent::Apostrophe ? 1.2f : 0.0f)) * kUnit;
@@ -653,17 +706,22 @@ size_t glyphLines(char32_t letter, std::span<GlyphLine> out)
 {
     const Letter found = letterOf(letter);
     Pen pen(out, 0);
+
     pen.draw(found.drawing->path, 0.0f, 0.0f);
+
     const float middle = found.drawing->width / 2.0f;
     const bool tall = capital(found.base);
+
     switch (found.accent)
     {
     case Accent::None:
         break;
+
     case Accent::Stroke:
         if (found.base == U'O' || found.base == U'o')
         {
             const float high = tall ? 14.0f : 9.5f;
+
             pen.piece(-0.6f, -0.8f, found.drawing->width + 0.6f, high + 0.8f);
         }
         else if (found.base == U'L' || found.base == U'l')
@@ -678,29 +736,36 @@ size_t glyphLines(char32_t letter, std::span<GlyphLine> out)
         {
             pen.piece(-1.4f, 7.2f, 3.6f, 7.2f);
         }
+
         break;
+
     case Accent::Apostrophe:
         pen.piece(found.drawing->width + (found.base == U'L' ? -2.6f : 1.6f), 14.4f,
                   found.drawing->width + (found.base == U'L' ? -3.3f : 0.9f), 11.6f);
         break;
+
     case Accent::Cedilla:
     case Accent::Ogonek:
         pen.draw(accentPath(found.accent), middle, 0.0f);
         break;
+
     default:
         pen.draw(accentPath(found.accent), middle, tall || found.base == U'l' ? 4.4f : 0.0f);
         break;
     }
+
     return pen.count();
 }
 
 float textWidth(std::string_view text, float size, Weight weight)
 {
     float wide = 0.0f;
+
     while (!text.empty())
     {
         wide += glyphAdvance(nextLetter(text), weight);
     }
+
     return wide * size;
 }
 
@@ -708,15 +773,19 @@ size_t textFitting(std::string_view text, float size, float width, Weight weight
 {
     std::string_view rest = text;
     float wide = 0.0f;
+
     while (!rest.empty())
     {
         const size_t at = text.size() - rest.size();
+
         wide += glyphAdvance(nextLetter(rest), weight) * size;
+
         if (wide > width)
         {
             return at;
         }
     }
+
     return text.size();
 }
 
@@ -725,21 +794,26 @@ size_t lineOfText(std::string_view text, float size, float width, size_t& next, 
     std::string_view rest = text;
     float wide = 0.0f;
     size_t space = text.size(); // the last space so far; the size: none
+
     while (!rest.empty())
     {
         const size_t at = text.size() - rest.size();
         const char32_t letter = nextLetter(rest);
         const size_t after = text.size() - rest.size();
+
         if (letter == U'\n')
         {
             next = after;
             return at;
         }
+
         if (letter == U' ')
         {
             space = at;
         }
+
         wide += glyphAdvance(letter, weight) * size;
+
         if (wide > width && letter != U' ')
         {
             if (space < at)
@@ -747,11 +821,15 @@ size_t lineOfText(std::string_view text, float size, float width, size_t& next, 
                 next = space + 1;
                 return space;
             }
+
             next = at > 0 ? at : after;
+
             return next;
         }
     }
+
     next = text.size();
+
     return text.size();
 }
 

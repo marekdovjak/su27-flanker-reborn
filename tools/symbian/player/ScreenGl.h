@@ -21,10 +21,12 @@ class ScreenGl
 {
 public:
     ScreenGl() = default;
+
     ~ScreenGl()
     {
         Close();
     }
+
     ScreenGl(const ScreenGl&) = delete;
     ScreenGl& operator=(const ScreenGl&) = delete;
 
@@ -34,6 +36,7 @@ public:
     // The window has another size (the screen turned): a new surface on it.
     TBool Follow(RWindow& window);
     void Close();
+
     TBool Ready() const
     {
         return ready_;
@@ -55,6 +58,7 @@ public:
     // shows it, now and then waiting for the chip to measure its work.
     TBool DrawFlight(TAny* flight, Turn turn, const char*& failed);
     TBool ShowFlight(Turn turn);
+
     // The flight's picture drawn last went straight into the window: ShowPage has none to show again.
     TBool Straight() const
     {

@@ -56,13 +56,16 @@ int32_t within(int32_t v, int32_t low, int32_t high)
 void Views::padlockKey(sim::World& world)
 {
     const sim::SimObject* const from = subject.get();
+
     if (from == nullptr)
     {
         return;
     }
+
     const sim::PlayerAircraft& player = world.player;
     const int32_t navigation = player.navigation.mode;
     const uint8_t aim = player.fireControl.aimMode;
+
     if (world.keys.masterMode == sim::kMasterNavigation &&
         (navigation == sim::Navigation::kReturn || navigation == sim::Navigation::kLanding))
     {
@@ -83,11 +86,14 @@ void Views::padlockKey(sim::World& world)
 void Views::padlockAirfield(const sim::World& world, const sim::SimObject& from)
 {
     const int32_t slot = world.airfields.nearest(from.drawn.position);
+
     if (slot < 0)
     {
         return;
     }
+
     const Vector3i& at = world.airfields.slot(static_cast<size_t>(slot)).position;
+
     if (sim::roughDistance(at, from.drawn.position) < kAirfieldReach)
     {
         padlock.airfield = slot;
@@ -101,8 +107,10 @@ void Views::padlockGround(const sim::World& world)
     const sim::PlayerAircraft& player = world.player;
     const fixed::TrigTables trig = world.game.trigTables();
     fixed::Axes aim = player.drawn.axes;
+
     fixed::turnHeading(trig, aim, x86::neg(player.fireControl.markAzimuth));
     fixed::turnPitch(trig, aim, player.fireControl.markElevation);
+
     // The point moves even when it turns out too far: a padlock on the ground's point already on goes with it.
     if (sim::rayToGround(padlock.ground, player.drawn.position, aim.axis[0]) &&
         approxLength(fixed::sub(player.drawn.position, padlock.ground)) < kReach)
@@ -116,33 +124,42 @@ void Views::padlockNextAircraft(sim::World& world, const sim::SimObject& from)
 {
     // From the one after the padlocked round the list once, so the padlocked one itself comes last.
     sim::SimObject* candidate = padlock.target.get() != nullptr ? padlock.target.get()->next() : world.objects.first();
+
     for (int32_t round = 0; round < 2; ++round)
     {
         for (; candidate != nullptr; candidate = candidate->next())
         {
             constexpr uint32_t kWanted = sim::kObjectAircraft | sim::kObjectTarget;
+
             if ((candidate->flags & kWanted) != kWanted)
             {
                 continue;
             }
+
             const Vector3i away = fixed::sub(candidate->drawn.position, from.drawn.position);
             const int32_t distance = approxLength(away);
             const uint32_t kind = candidate->kind;
             const bool longKind = kind < world.game.kinds.size() && world.game.kinds[kind].halfLength > kLongKind;
+
             if (distance >= kReachMost || distance > (longKind ? kReach + kReachLong : kReach))
             {
                 continue;
             }
+
             Vector3s direction;
+
             fixed::scaleTo14(away, direction);
             fixed::normalize(direction);
+
             if (fixed::dot14(camera.pose.axes.axis[2], direction) > kNearAhead)
             {
                 padlock.target.set(candidate);
                 cockpit.state = static_cast<uint8_t>(cockpit.state | kCockpitPadlockAircraft);
+
                 return;
             }
         }
+
         candidate = world.objects.first();
     }
 }
@@ -150,6 +167,7 @@ void Views::padlockNextAircraft(sim::World& world, const sim::SimObject& from)
 void Views::padlockLetGo(sim::World& world)
 {
     padlock.target.set(nullptr);
+
     if ((cockpit.state & kCockpitPadlockAny) != 0)
     {
         cockpitCommand(world, sim::kKeyNum5);
@@ -161,6 +179,7 @@ void Views::padlockPicture(sim::World& world, const sim::SimObject& from)
     const auto on = [this](uint8_t flag) { return (cockpit.state & flag) != 0; };
     const sim::SimObject* target = padlock.target.get();
     Vector3i at;
+
     if (target != nullptr && (target->flags & sim::kObjectAlive) != 0)
     {
         at = target->drawn.position;
@@ -180,7 +199,9 @@ void Views::padlockPicture(sim::World& world, const sim::SimObject& from)
     const fixed::TrigTables trig = world.game.trigTables();
     const Vector3i away = fixed::sub(at, from.drawn.position);
     Vector3s direction;
+
     fixed::scaleTo14(away, direction);
+
     const Vector3s local = fixed::toInner(world.player.drawn.axes, direction);
     const int32_t azimuth = fixed::arctangent(trig, local.z, local.x);
     const int32_t elevation =
@@ -189,30 +210,37 @@ void Views::padlockPicture(sim::World& world, const sim::SimObject& from)
     const bool padlocked = on(kCockpitPadlockAny);
     const bool fromFm12 = world.version >= data::MissionVersion::FM12;
     bool follow = false;
+
     if (azimuth <= kSideMost && azimuth >= -kSideMost && elevation >= kLowest && approxLength(away) <= kReach)
     {
         padlock.hold = on(kCockpitPadlockGround) ? kHoldGround : kHoldAircraft;
+
         if (!padlocked)
         {
             return;
         }
+
         follow = true;
     }
     else if (padlocked)
     {
         // Out of sight it lasts a while, counted in pictures.
         follow = fromFm12 && azimuth <= kSideHeld && azimuth >= -kSideHeld;
+
         if (!follow)
         {
             padlock.hold = x86::sub(padlock.hold, 1);
+
             if (padlock.hold <= 0)
             {
                 padlockLetGo(world);
                 return;
             }
+
             follow = fromFm12;
         }
     }
+
     if (!follow)
     {
         // Below FM12 the look stays while the padlock lasts; the ground's point's goes straight ahead.
@@ -222,16 +250,19 @@ void Views::padlockPicture(sim::World& world, const sim::SimObject& from)
             cockpit.lookY = 0;
             cockpitCommand(world, kCommandEnter);
         }
+
         return;
     }
 
     int16_t lookAzimuth = static_cast<int16_t>(azimuth);
     int16_t lookElevation = static_cast<int16_t>(elevation);
+
     if (fromFm12)
     {
         lookAzimuth = static_cast<int16_t>(within(lookAzimuth, -kSideMost, kSideMost));
         lookElevation = static_cast<int16_t>(lookElevation < kLowest ? kLowest : int32_t{lookElevation});
     }
+
     world.input.lookAzimuth = lookAzimuth;
     world.input.lookElevation = lookElevation;
 
@@ -239,10 +270,12 @@ void Views::padlockPicture(sim::World& world, const sim::SimObject& from)
     // every picture (the original's slip; the same pan comes out).
     const int32_t x = within(mulDivInt(azimuth, kPanAcross, kSideMost), -kPanAcross, kPanAcross) & 0xFFFC;
     const int32_t y = within(mulDivInt(elevation, kPanUp, kPanUpAngle), kPanDown, kPanUp) & 0xFFFE;
+
     if (x == cockpit.lookX && y == cockpit.lookY)
     {
         return;
     }
+
     cockpit.lookX = static_cast<int16_t>(x);
     cockpit.lookY = static_cast<int16_t>(y);
     cockpitCommand(world, kCommandEnter);

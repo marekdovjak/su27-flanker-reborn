@@ -27,11 +27,13 @@ struct FlightNotes
         Landed,
         Ejected,
     };
+
     struct Moment
     {
         uint32_t clock = 0;
         Happened what = Happened::TookOff;
     };
+
     // A guided weapon at its launch.
     struct Aim
     {
@@ -40,6 +42,7 @@ struct FlightNotes
         uint16_t kind = 0;   // the target's kind; 0: none
         uint8_t side = 0;
     };
+
     // The object an event kDebriefHitAround is of: such events have an id only for some.
     struct GroundHit
     {
@@ -47,11 +50,13 @@ struct FlightNotes
         int32_t x = 0;
         int32_t z = 0;
     };
+
     struct Mark
     {
         uint16_t id = 0;
         uint8_t side = 0; // whose it is
     };
+
     struct Name
     {
         uint16_t id = 0; // the aircraft's
@@ -96,6 +101,7 @@ struct FlightNotes
         markCount = 0;
         nameCount = 0;
     }
+
     // Added at a list's end while there is room.
     template <typename T, size_t kCount>
     static void keep(std::array<T, kCount>& list, size_t& count, const T& one)
@@ -105,6 +111,7 @@ struct FlightNotes
             list[count++] = one;
         }
     }
+
     std::string_view nameOf(uint16_t id) const
     {
         for (size_t i = 0; i < nameCount; ++i)
@@ -114,6 +121,7 @@ struct FlightNotes
                 return names[i].text();
             }
         }
+
         return {};
     }
 };

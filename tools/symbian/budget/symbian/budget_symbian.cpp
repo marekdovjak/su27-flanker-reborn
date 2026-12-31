@@ -47,14 +47,17 @@ public:
     {
         return iText.Create(kReportSize) == KErrNone;
     }
+
     void Close()
     {
         iText.Close();
     }
+
     const TDesC8& Text() const
     {
         return iText;
     }
+
     TInt Dropped() const
     {
         return iDropped;
@@ -66,6 +69,7 @@ public:
     {
         TBuf8<256> line;
         const TPtrC8 pattern(reinterpret_cast<const TUint8*>(format));
+
         line.Format(pattern, arguments...);
         line.Append('\n');
 
@@ -93,6 +97,7 @@ TBool IsQuiet()
     }
 
     User::CommandLine(line);
+
     return line.Find(_L("-quiet")) != KErrNotFound;
 }
 
@@ -124,6 +129,7 @@ TInt64 Microseconds()
     }
 
     last = now;
+
     return ((high + now) * 1000000) / frequency;
 }
 
@@ -132,7 +138,9 @@ TInt64 Microseconds()
 void RunCpu(Report& report)
 {
     const TInt frequency = FastCounterFrequency();
+
     report.Line("cpu.fast_counter_hz=%d", frequency);
+
     const TInt sizes[] = {64, 256, 1024};
 
     for (TInt bodies : sizes)
@@ -158,6 +166,7 @@ void RunCpu(Report& report)
         {
             report.Line("cpu.%d.error=no fast counter frequency", bodies);
             world.destroy();
+
             continue;
         }
 
@@ -172,6 +181,7 @@ void RunCpu(Report& report)
         } while (Microseconds() - start < 2000000);
 
         const TInt64 us = (Microseconds() - start) / steps;
+
         report.Line("cpu.%d.us_per_step=%Ld", bodies, us);
         report.Line("cpu.%d.ns_per_body=%Ld", bodies, us * 1000 / bodies);
         world.destroy();
@@ -190,6 +200,7 @@ struct HeapProbe
 void ProbeHeap(HeapProbe& probe)
 {
     probe.heapMax = User::Heap().MaxLength();
+
     TAny* blocks[kMaxBlocks];
     TInt count = 0;
 
@@ -257,6 +268,7 @@ BUDGET_NOINLINE uint32_t OneStep(budget::World& world)
 BUDGET_NOINLINE void MeasureStack(StackProbe& probe)
 {
     TThreadStackInfo info;
+
     probe.size = -1;
     probe.used = -1;
 
@@ -286,6 +298,7 @@ BUDGET_NOINLINE void MeasureStack(StackProbe& probe)
     }
 
     probe.checksum = OneStep(world);
+
     volatile TUint32* word = low;
 
     while (word < high && *word == kPattern)
@@ -312,7 +325,9 @@ TInt RunThread(Report& report, const char* name, TThreadFunction function, TAny*
 {
     static TInt serial = 0;
     TBuf<32> threadName;
+
     threadName.Format(_L("budget-%d"), ++serial);
+
     RThread thread;
     const TInt created = thread.Create(threadName, function, stack, KMinHeapSize, heapMax, argument, EOwnerThread);
 
@@ -323,6 +338,7 @@ TInt RunThread(Report& report, const char* name, TThreadFunction function, TAny*
     }
 
     TRequestStatus status;
+
     thread.Logon(status);
 
     if (status != KRequestPending)
@@ -331,22 +347,27 @@ TInt RunThread(Report& report, const char* name, TThreadFunction function, TAny*
         thread.Kill(KErrNone);
         thread.Close();
         report.Line("%s.logon=%d", name, status.Int());
+
         return status.Int();
     }
 
     thread.Resume();
     User::WaitForRequest(status);
+
     const TExitType type = thread.ExitType();
     const TExitCategoryName category = thread.ExitCategory();
     const TInt reason = thread.ExitReason();
+
     thread.Close();
 
     if (type != EExitKill || reason != KErrNone)
     {
         TBuf8<KMaxExitCategoryName + 1> category8; // room for the terminating zero
+
         category8.Copy(category);
         category8.ZeroTerminate();
         report.Line("%s.exit=type %d, category '%s', reason %d", name, type, category8.Ptr(), reason);
+
         return KErrGeneral;
     }
 
@@ -356,12 +377,14 @@ TInt RunThread(Report& report, const char* name, TThreadFunction function, TAny*
 void RunMemory(Report& report)
 {
     TInt value = 0;
+
     HAL::Get(HAL::EMemoryRAM, value);
     report.Line("memory.ram=%d", value);
     HAL::Get(HAL::EMemoryRAMFree, value);
     report.Line("memory.ram_free=%d", value);
 
     HeapProbe main = {};
+
     ProbeHeap(main);
     report.Line("heap.main.max=%d", main.heapMax);
     report.Line("heap.main.user_alloc=%d", main.userAlloc);
@@ -383,14 +406,17 @@ void RunMemory(Report& report)
 void RunStack(Report& report)
 {
     report.Line("stack.main=%d", StackSize());
+
     const TInt sizes[] = {0x10000, 0x40000, 0x100000, 0x400000, 0x1000000};
 
     for (TInt size : sizes)
     {
         StackProbe probe = {};
         TBuf8<32> name;
+
         name.Format(_L8("stack.thread_%dk"), size / 1024);
         name.ZeroTerminate();
+
         const char* cname = reinterpret_cast<const char*>(name.Ptr());
 
         if (RunThread(report, cname, StackThread, &probe, size, 0x400000) == KErrNone)
@@ -416,6 +442,7 @@ TInt WriteFile(const TDesC8& text, const TDesC& path)
     if (error == KErrNone || error == KErrAlreadyExists)
     {
         RFile file;
+
         error = file.Replace(fs, path, EFileWrite);
 
         if (error == KErrNone)
@@ -432,6 +459,7 @@ TInt WriteFile(const TDesC8& text, const TDesC& path)
     }
 
     fs.Close();
+
     return error;
 }
 
@@ -445,9 +473,12 @@ void ShowNote(TInt error)
     }
 
     TBuf<64> line;
+
     line.Format(_L("report written: %d"), error);
+
     TInt button = 0;
     TRequestStatus status;
+
     notifier.Notify(_L("Reborn budget " BUDGET_TAG), line, _L("OK"), KNullDesC, button, status);
     User::WaitForRequest(status);
     notifier.Close();
@@ -468,8 +499,10 @@ TInt Run()
     RunStack(report);
     report.Line("budget.lines_dropped=%d", report.Dropped());
     report.Line("budget.end=ok");
+
     const TInt written = WriteFile(report.Text(), KResultFile);
     const TInt massMemory = WriteFile(report.Text(), KMassMemoryFile);
+
     RDebug::Printf("reborn_budget %s: write C: %d, E: %d", BUDGET_TAG, written, massMemory);
 
     if (!IsQuiet())
@@ -478,6 +511,7 @@ TInt Run()
     }
 
     report.Close();
+
     return written;
 }
 } // namespace

@@ -21,6 +21,7 @@ public:
     // Off without timer queries.
     void create(const render::gl::Functions& functions);
     void destroy();
+
     bool on() const
     {
         return gl_ != nullptr;
@@ -46,10 +47,12 @@ class FrameTimesFile
 public:
     // The file made and its head written; false with the reason logged.
     bool open(const std::string& path, const data::FrameTimesHead& head);
+
     bool isOpen() const
     {
         return open_;
     }
+
     // A refresh's record; `gpuPending`: its GPU time comes from the timer.
     void add(const data::FrameTimeRecord& record, bool gpuPending);
     // The records whose GPU time the timer has now written (all with `wait`).
@@ -63,6 +66,7 @@ private:
         data::FrameTimeRecord record;
         bool gpuPending = false;
     };
+
     bool write(const data::FrameTimeRecord& record);
 
     platform::OutputFile file_;

@@ -15,15 +15,19 @@ namespace reborn::data
 constexpr std::array<uint16_t, 256> makeCrc16Table()
 {
     std::array<uint16_t, 256> table{};
+
     for (uint32_t n = 0; n < 256; ++n)
     {
         uint32_t crc = n << 8;
+
         for (int bit = 0; bit < 8; ++bit)
         {
             crc = (crc & 0x8000) != 0 ? (crc << 1) ^ 0x1021 : crc << 1;
         }
+
         table[n] = static_cast<uint16_t>(crc);
     }
+
     return table;
 }
 
@@ -42,6 +46,7 @@ constexpr uint16_t crc16(std::span<const uint8_t> bytes, uint16_t crc = 0)
     {
         crc = crc16Byte(crc, byte);
     }
+
     return crc;
 }
 
@@ -49,6 +54,7 @@ constexpr uint16_t crc16(std::span<const uint8_t> bytes, uint16_t crc = 0)
 constexpr uint8_t crc16TableByte(size_t index)
 {
     const uint16_t entry = kCrc16Table[(index >> 1) & 0xFF];
+
     return static_cast<uint8_t>((index & 1) == 0 ? entry : entry >> 8);
 }
 

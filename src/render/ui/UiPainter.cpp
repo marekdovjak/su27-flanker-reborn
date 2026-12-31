@@ -89,6 +89,7 @@ constexpr GLuint kAttributeCount = 6;
 int32_t wholeOf(float v)
 {
     const int32_t whole = static_cast<int32_t>(v);
+
     return static_cast<float>(whole) > v ? whole - 1 : whole;
 }
 
@@ -99,16 +100,21 @@ float squareRoot(float value)
     {
         return 0.0f;
     }
+
     float root = value > 1.0f ? value : 1.0f;
+
     for (int i = 0; i < 40; ++i)
     {
         const float next = (root + value / root) / 2.0f;
+
         if (!(next < root))
         {
             break;
         }
+
         root = next;
     }
+
     return root;
 }
 } // namespace
@@ -116,26 +122,34 @@ float squareRoot(float value)
 bool UiPainter::create(const Functions& functions, char* log, size_t logSize)
 {
     program_ = makeProgram(functions, kVertexShader, kFragmentShader, kAttributes, kAttributeCount, log, logSize);
+
     if (program_ == 0)
     {
         return false;
     }
+
     gl_ = &functions;
+
     const Functions& f = *gl_;
+
     f.useProgram(program_);
     f.uniform1i(f.getUniformLocation(program_, "letters"), 0);
     f.genBuffers(1, &vertices_);
     f.genBuffers(1, &indices_);
+
     static_assert(kBatch * 4 <= 0x10000);
     std::array<uint16_t, kBatch * 6> indices{};
+
     for (size_t i = 0; i < kBatch; ++i)
     {
         constexpr std::array<uint16_t, 6> kQuad{0, 1, 2, 2, 1, 3};
+
         for (size_t k = 0; k < kQuad.size(); ++k)
         {
             indices[i * 6 + k] = static_cast<uint16_t>(i * 4 + kQuad[k]);
         }
     }
+
     f.bindBuffer(kElementArrayBuffer, indices_);
     f.bufferData(kElementArrayBuffer, sizeof indices, indices.data(), kStaticDraw);
     f.bindBuffer(kElementArrayBuffer, 0);
@@ -149,9 +163,12 @@ bool UiPainter::create(const Functions& functions, char* log, size_t logSize)
     f.texImage2D(kTexture2d, 0, static_cast<GLint>(f.singleChannelFormat), kAtlasSide, kAtlasSide, 0,
                  f.singleChannelFormat, kUnsignedByte, pixels_.data());
     f.bindTexture(kTexture2d, 0);
+
     int32_t first = 0;
     int32_t last = 0;
+
     atlas_.takeChanged(first, last);
+
     return true;
 }
 
@@ -161,6 +178,7 @@ void UiPainter::destroy()
     {
         return;
     }
+
     gl_->deleteBuffers(1, &vertices_);
     gl_->deleteBuffers(1, &indices_);
     gl_->deleteTextures(1, &texture_);
@@ -181,11 +199,13 @@ void UiPainter::putLine(const Shape& shape, float* out) const
     const float length = squareRoot(dx * dx + dy * dy);
     const float alongX = length > 0.0f ? dx / length : 1.0f;
     const float alongY = length > 0.0f ? dy / length : 0.0f;
+
     // A thinner line than a pixel is a pixel wide, and fainter.
     const float wide = shape.size < 1.0f ? 1.0f : shape.size;
     const float alpha = shape.top.a * (shape.size < 1.0f ? shape.size : 1.0f);
     const float halfAlong = length / 2.0f + wide / 2.0f;
     const float halfAcross = wide / 2.0f;
+
     for (int corner = 0; corner < 4; ++corner)
     {
         const float along = ((corner & 1) != 0 ? 1.0f : -1.0f) * (halfAlong + 1.0f);
@@ -195,6 +215,7 @@ void UiPainter::putLine(const Shape& shape, float* out) const
         const float corners[kFloats] = {x * perX_ - 1.0f, 1.0f - y * perY_, along,       across,
                                         halfAlong,        halfAcross,       halfAcross,  0.0f,
                                         shape.top.r,      shape.top.g,      shape.top.b, alpha};
+
         for (const float value : corners)
         {
             *out++ = value;
@@ -206,6 +227,7 @@ void UiPainter::putTriangle(const Shape& shape, float* out) const
 {
     const float places[4][2] = {
         {shape.box.x, shape.box.y}, {shape.x1, shape.y1}, {shape.x2, shape.y2}, {shape.x2, shape.y2}};
+
     for (const auto& place : places)
     {
         // As a slope whose line is far above.
@@ -221,6 +243,7 @@ void UiPainter::putTriangle(const Shape& shape, float* out) const
                                         shape.top.g,
                                         shape.top.b,
                                         shape.top.a};
+
         for (const float value : corners)
         {
             *out++ = value;
@@ -235,26 +258,31 @@ bool UiPainter::put(const Shape& shape, float* out)
         putLine(shape, out);
         return true;
     }
+
     if (shape.kind == Shape::Kind::Triangle)
     {
         putTriangle(shape, out);
         return true;
     }
+
     // The corners' places before the clip, and what goes from corner to corner.
     Box box = shape.box;
     float radius = shape.radius;
     GlyphAtlas::Glyph glyph;
+
     if (shape.kind == Shape::Kind::Letter)
     {
         const float quarters = shape.box.x * static_cast<float>(GlyphAtlas::kPhases);
         const int32_t pen = wholeOf(quarters + 0.5f);
         const int32_t whole = wholeOf(static_cast<float>(pen) / static_cast<float>(GlyphAtlas::kPhases));
         const uint32_t phase = static_cast<uint32_t>(pen - whole * static_cast<int32_t>(GlyphAtlas::kPhases));
+
         if (!atlas_.find(shape.letter, shape.size, shape.weight, phase, glyph))
         {
             full_ = true;
             return false;
         }
+
         box = {static_cast<float>(whole + glyph.left), static_cast<float>(wholeOf(shape.box.y + 0.5f) + glyph.top),
                static_cast<float>(glyph.width), static_cast<float>(glyph.height)};
         radius = -1.0f;
@@ -262,6 +290,7 @@ bool UiPainter::put(const Shape& shape, float* out)
     else if (shape.kind == Shape::Kind::Slope)
     {
         const float high = shape.box.y < shape.rightY ? shape.box.y : shape.rightY;
+
         box = {shape.box.x, high - 1.0f, shape.box.w, shape.box.bottom() - high + 1.0f};
         radius = -2.0f;
     }
@@ -272,24 +301,33 @@ bool UiPainter::put(const Shape& shape, float* out)
     else
     {
         const float half = (box.w < box.h ? box.w : box.h) / 2.0f;
+
         radius = radius < half ? radius : half;
+
         // A box whose edges lie on whole pixels stays sharp; a rounded one takes a pixel more for the edge's share.
         box = {box.x - 1.0f, box.y - 1.0f, box.w + 2.0f, box.h + 2.0f};
     }
+
     const Box seen = reborn::ui::intersection(box, shape.clip);
+
     if (seen.w <= 0.0f || seen.h <= 0.0f)
     {
         return false;
     }
+
     const float middleX = shape.box.x + shape.box.w / 2.0f;
     const float middleY = shape.box.y + shape.box.h / 2.0f;
+
     for (int corner = 0; corner < 4; ++corner)
     {
         const float x = (corner & 1) != 0 ? seen.right() : seen.x;
         const float y = (corner & 2) != 0 ? seen.bottom() : seen.y;
+
         *out++ = x * perX_ - 1.0f;
         *out++ = 1.0f - y * perY_;
+
         const float across = shape.box.w > 0.0f ? (x - shape.box.x) / shape.box.w : 0.0f;
+
         if (shape.kind == Shape::Kind::Slope)
         {
             *out++ = 0.0f;
@@ -300,14 +338,19 @@ bool UiPainter::put(const Shape& shape, float* out)
             *out++ = x - middleX;
             *out++ = y - middleY;
         }
+
         *out++ = shape.box.w / 2.0f;
         *out++ = shape.box.h / 2.0f;
         *out++ = radius;
         *out++ = shape.border;
+
         float down = shape.across ? across : shape.box.h > 0.0f ? (y - shape.box.y) / shape.box.h : 0.0f;
+
         down = down < 0.0f ? 0.0f : down > 1.0f ? 1.0f : down;
+
         const auto between = [down](float a, float b) { return a + (b - a) * down; };
         const bool letter = shape.kind == Shape::Kind::Letter;
+
         *out++ = letter ? shape.top.r : between(shape.top.r, shape.bottom.r);
         *out++ = letter ? shape.top.g : between(shape.top.g, shape.bottom.g);
         *out++ = letter ? shape.top.b : between(shape.top.b, shape.bottom.b);
@@ -316,10 +359,13 @@ bool UiPainter::put(const Shape& shape, float* out)
         *out++ = shape.line.g;
         *out++ = shape.line.b;
         *out++ = shape.line.a;
+
         constexpr float kTexel = 1.0f / static_cast<float>(kAtlasSide);
+
         *out++ = (static_cast<float>(glyph.x) + x - box.x) * kTexel;
         *out++ = (static_cast<float>(glyph.y) + y - box.y) * kTexel;
     }
+
     return true;
 }
 
@@ -327,7 +373,9 @@ void UiPainter::upload()
 {
     int32_t first = 0;
     int32_t last = 0;
+
     atlas_.takeChanged(first, last);
+
     if (first != last)
     {
         gl_->pixelStorei(kUnpackAlignment, 1);
@@ -342,10 +390,14 @@ void UiPainter::flush(size_t count)
     {
         return;
     }
+
     const Functions& f = *gl_;
+
     upload();
     streamData(f, kArrayBuffer, static_cast<GLsizeiptr>(count * 4 * kFloats * sizeof(float)), batch_.data());
+
     size_t offset = 0;
+
     for (GLuint i = 0; i < kAttributeCount; ++i)
     {
         f.vertexAttribPointer(i, kSizes[i], kFloat, kFalse, kFloats * sizeof(float),
@@ -353,6 +405,7 @@ void UiPainter::flush(size_t count)
         f.enableVertexAttribArray(i);
         offset += static_cast<size_t>(kSizes[i]);
     }
+
     f.drawElements(kTriangles, static_cast<GLsizei>(count * 6), kUnsignedShort, nullptr);
 }
 
@@ -362,7 +415,9 @@ void UiPainter::draw(std::span<const Shape> shapes, int32_t width, int32_t heigh
     {
         return;
     }
+
     const Functions& f = *gl_;
+
     f.viewport(0, 0, width, height);
     f.disable(kDepthTest);
     f.disable(kStencilTest);
@@ -379,12 +434,16 @@ void UiPainter::draw(std::span<const Shape> shapes, int32_t width, int32_t heigh
     f.bindBuffer(kElementArrayBuffer, indices_);
     perX_ = 2.0f / static_cast<float>(width);
     perY_ = 2.0f / static_cast<float>(height);
+
     size_t count = 0;
+
     for (const Shape& shape : shapes)
     {
         full_ = false;
+
         float* const out = batch_.data() + count * 4 * kFloats;
         bool seen = put(shape, out);
+
         if (full_)
         {
             // What is in the batch is drawn with the letters as they are; then they begin anew.
@@ -393,18 +452,23 @@ void UiPainter::draw(std::span<const Shape> shapes, int32_t width, int32_t heigh
             atlas_.clear();
             seen = put(shape, batch_.data());
         }
+
         count += seen ? 1 : 0;
+
         if (count == kBatch)
         {
             flush(count);
             count = 0;
         }
     }
+
     flush(count);
+
     for (GLuint i = 0; i < kAttributeCount; ++i)
     {
         f.disableVertexAttribArray(i);
     }
+
     f.disable(kBlend);
     f.bindTexture(kTexture2d, 0);
     f.bindBuffer(kElementArrayBuffer, 0);

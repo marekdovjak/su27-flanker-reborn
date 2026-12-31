@@ -45,6 +45,7 @@ struct MirrorCamera
     int32_t stride = 0; // a row of its own picture: the width rounded up to 4
     const data::MirrorFile* file = nullptr;
 };
+
 using MirrorCameras = std::array<MirrorCamera, kCockpitMirrors>;
 
 // The eye in the aircraft's axes (Mirror_load): looking back (axis 0 -x, axis 1 -y, axis 2 +z), turned by the file's

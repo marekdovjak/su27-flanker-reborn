@@ -33,14 +33,17 @@ public:
             all_[size_++] = byte;
         }
     }
+
     size_t size() const
     {
         return size_;
     }
+
     uint8_t& operator[](size_t at)
     {
         return all_[at];
     }
+
     operator std::span<const uint8_t>() const
     {
         return std::span<const uint8_t>(all_).first(size_);
@@ -60,8 +63,10 @@ public:
         {
             bytes.push_back(byte);
         }
+
         return bytes.size() <= limit;
     }
+
     Bytes bytes;
     size_t limit = SIZE_MAX;
 };
@@ -84,6 +89,7 @@ GameData& debriefingGame()
             g.kinds[kTargetHouse].flags = 0x8;
             return g;
         }());
+
     return game;
 }
 
@@ -103,14 +109,18 @@ struct Flight
         world.groundStore = &ground;
         world.hitStore = &hits;
         world.clock = 1000;
+
         data::MissionHeadRecord head{};
+
         head.clock = 1000;
         log.begin(world, head, "T");
         world.debriefing = &log;
         world.objects.setDebriefing(&log);
     }
+
     Flight(const Flight&) = delete;
     Flight& operator=(const Flight&) = delete;
+
     ~Flight()
     {
         delete &hits;
@@ -126,6 +136,7 @@ struct FreshFlight
     FreshFlight() = default;
     FreshFlight(const FreshFlight&) = delete;
     FreshFlight& operator=(const FreshFlight&) = delete;
+
     ~FreshFlight()
     {
         delete flight;
@@ -139,7 +150,9 @@ bool lastIs(const DebriefingLog& log, size_t count, const data::DebriefingEvent&
     {
         return false;
     }
+
     const data::DebriefingEvent& e = log.events()[count - 1];
+
     return e.clock == wanted.clock && e.what == wanted.what && e.side == wanted.side &&
            e.objectClass == wanted.objectClass && e.kind == wanted.kind && e.id == wanted.id && e.value == wanted.value;
 }
@@ -147,10 +160,12 @@ bool lastIs(const DebriefingLog& log, size_t count, const data::DebriefingEvent&
 GroundObject& build(Flight& flight, uint32_t kind, int32_t x)
 {
     data::UnitRecord record{};
+
     record.type = 0xFF;
     record.kind = static_cast<uint16_t>(kind);
     record.x = x;
     readUnitRecord(flight.world, record);
+
     return flight.ground.objects[flight.ground.objectCount - 1];
 }
 } // namespace
@@ -158,13 +173,17 @@ GroundObject& build(Flight& flight, uint32_t kind, int32_t x)
 TEST_CASE("debriefing: the file, byte by byte")
 {
     data::MissionHeadRecord head{};
+
     head.clock = 0x01020304;
     head.damageLevel = 9;
+
     const std::array<data::DebriefingEvent, 2> events{
         {{0x11, 0x44, 1, 0x3005, 0x44, 1, 1}, {0x01020305, 0x25, 2, 0x3006, 0x4B, 0x102, 0xFFFF}}};
     MemorySink sink;
+
     CHECK(data::writeDebriefing(sink, head, "Ab", events));
     REQUIRE(sink.bytes.size() == 4 + 2 + 0x27 + 2 + 2 + 2 + 4 + 32);
+
     const auto at = [&sink](size_t from, std::initializer_list<int> wanted)
     {
         for (const int byte : wanted)
@@ -174,8 +193,10 @@ TEST_CASE("debriefing: the file, byte by byte")
                 return false;
             }
         }
+
         return true;
     };
+
     CHECK(at(0, {'F', 'M', '1', '0', 0x27, 0, 0, 0, 4, 3, 2, 1}));
     CHECK(at(44, {9, 2, 0, 'A', 'b', 0xE, 0, 36, 0, 0, 0})); // the length counts itself
     CHECK(at(55, {0x11, 0, 0, 0, 0x44, 0, 1, 0, 5, 0x30, 0x44, 0, 1, 0, 1, 0}));
@@ -183,8 +204,11 @@ TEST_CASE("debriefing: the file, byte by byte")
 
     // Read back, with a longer file's tail behind it as the original leaves it.
     const size_t whole = sink.bytes.size();
+
     sink.bytes.push_back(0x77);
+
     data::DebriefingReader reader;
+
     REQUIRE(reader.open(sink.bytes));
     CHECK(reader.size() == whole);
     CHECK(reader.head().clock == 0x01020304);
@@ -206,6 +230,7 @@ TEST_CASE("debriefing: the file, byte by byte")
     CHECK(!reader.open(sink.bytes));
 
     MemorySink full;
+
     full.limit = 50;
     CHECK(!data::writeDebriefing(full, head, "Ab", events));
 }
@@ -227,6 +252,7 @@ TEST_CASE("debriefing: what comes into the world and what leaves it")
 
     // A shell: a weapon, its shooter's id.
     Shell shell;
+
     shell.kind = 0xE8;
     shell.side = 1;
     shell.flags = kObjectMoving | kObjectSteps | kObjectWeapon;
@@ -235,9 +261,12 @@ TEST_CASE("debriefing: what comes into the world and what leaves it")
     ++world.clock;
     world.objects.add(shell);
     CHECK(lastIs(log, 2, {1001, 0x44, 1, 0x300F, 0xE8, 2, 1}));
+
     // A weapon gone is no event; neither an object that is no target and no weapon.
     world.objects.remove(shell);
+
     Mover other;
+
     other.flags = kObjectMovingParts;
     world.objects.add(other);
     other.health = 5;
@@ -263,6 +292,7 @@ TEST_CASE("debriefing: what comes into the world and what leaves it")
 
     // Another computer's: the clock its state tells.
     Shell theirs;
+
     theirs.kind = 0xE8;
     theirs.side = 2;
     theirs.flags = kObjectMoving | kObjectSteps | kObjectWeapon | kObjectRemote;
@@ -274,6 +304,7 @@ TEST_CASE("debriefing: what comes into the world and what leaves it")
     world.objects.remove(theirs);
 
     MemorySink sink;
+
     CHECK(log.write(sink));
     CHECK(sink.bytes.size() == 4 + 2 + 0x27 + 2 + 1 + 2 + 4 + 6 * 16);
 }
@@ -285,6 +316,7 @@ TEST_CASE("debriefing: the hits")
     World& world = flight.world;
     DebriefingLog& log = flight.log;
     Mover target;
+
     target.kind = 0x30;
     target.side = 2;
     target.flags = kObjectMovingParts;
@@ -294,17 +326,22 @@ TEST_CASE("debriefing: the hits")
     CHECK(lastIs(log, 1, {1000, 0xD, 2, 0x3000, 0x30, 1, 7}));
     damageObject(world, target, 60, 8);
     CHECK(lastIs(log, 2, {1000, 0x25, 2, 0x3000, 0x30, 1, 8}));
+
     // Without health: no id, nobody.
     damageObject(world, target, 60, 9);
     CHECK(lastIs(log, 3, {1000, 0x10, 2, 0x3000, 0x30, 0, 0}));
 
     // An explosion by a house: the one that went off, then the house, without an id as it takes no step.
     build(flight, kHouse, 0);
+
     const size_t before = log.events().size();
     Mover source;
+
     source.id = 77;
     source.kind = kSource;
+
     const data::Warhead warhead{kWarheadShell, 30, 5};
+
     explode(world, source, source.pose.position, warhead, nullptr);
     REQUIRE(log.events().size() == before + 2);
     CHECK(log.events()[before].what == 0x104);
@@ -315,17 +352,21 @@ TEST_CASE("debriefing: the hits")
     // A kind that is a target by itself, then marked by the mission, then one that steps, destroyed.
     GroundObject& house = build(flight, kTargetHouse, 0x4000);
     size_t count = log.events().size();
+
     damageAround(world, house.pose.position, warhead, 5);
     CHECK(lastIs(log, ++count, {1000, 0x40A, 0, 0x3001, kTargetHouse, 0, 5}));
     house.flags |= kObjectMarked;
     damageAround(world, house.pose.position, warhead, 5);
     CHECK(lastIs(log, ++count, {1000, 0x20A, 0, 0x3001, kTargetHouse, 0, 5}));
     house.flags |= kObjectSteps;
+
     const uint16_t id = house.id;
+
     damageAround(world, house.pose.position, warhead, 5);
     CHECK(lastIs(log, ++count, {1000, 0x20E, 0, 0x3001, kTargetHouse, id, 5}));
     damageAround(world, house.pose.position, warhead, 5);
     CHECK(lastIs(log, ++count, {1000, 0x226, 0, 0x3001, kTargetHouse, id, 5}));
+
     // Destroyed: no more.
     damageAround(world, house.pose.position, warhead, 5);
     CHECK(log.events().size() == count);
@@ -338,21 +379,27 @@ TEST_CASE("debriefing: the notes beside the file")
     Flight& flight = *fresh.flight;
     World& world = flight.world;
     DebriefingLog& log = flight.log;
+
     struct Kept
     {
         Notes* const notes = new Notes();
         Kept() = default;
         Kept(const Kept&) = delete;
         Kept& operator=(const Kept&) = delete;
+
         ~Kept()
         {
             delete notes;
         }
     };
+
     const Kept kept;
     Notes& notes = *kept.notes;
+
     notes.momentCount = 7; // another flight's
+
     data::MissionHeadRecord head{};
+
     head.clock = 1000;
     log.keepNotes(&notes);
     log.begin(world, head, "T");
@@ -363,6 +410,7 @@ TEST_CASE("debriefing: the notes beside the file")
     GroundObject& house = build(flight, kTargetHouse, 0x4000);
     const data::Warhead warhead{kWarheadShell, 30, 5};
     const size_t before = log.events().size();
+
     damageAround(world, house.pose.position, warhead, 5);
     REQUIRE(log.events().size() == before + 1);
     CHECK(log.events()[before].id == 0);
@@ -378,23 +426,30 @@ TEST_CASE("debriefing: the notes beside the file")
 
     // The player: off the runway, a bounce, down for good, and out of the aircraft.
     PlayerAircraft& player = world.player;
+
     player.health = 640;
     world.playerPlaced = true;
+
     const auto steps = [&](int32_t regime, uint32_t count)
     {
         player.regime = static_cast<decltype(player.regime)>(regime);
+
         for (uint32_t i = 0; i < count; ++i)
         {
             ++world.clock;
             log.stepDone();
         }
     };
+
     constexpr int32_t kFlies = PlayerAircraft::kRegimeGround + 1;
+
     steps(PlayerAircraft::kRegimeGround, 100);
     steps(kFlies, 5);
     steps(PlayerAircraft::kRegimeGround, 100);
     CHECK(notes.momentCount == 0);
+
     const uint32_t off = world.clock + 1;
+
     steps(kFlies, 100);
     steps(PlayerAircraft::kRegimeGround, 5);
     steps(kFlies, 100);
@@ -433,10 +488,14 @@ TEST_CASE("debriefing: a player whose flight comes later, in the air, did not ta
     DebriefingLog& log = fresh.flight->log;
     Notes* const notes = new Notes();
     data::MissionHeadRecord head{};
+
     log.keepNotes(notes);
     log.begin(world, head, "T");
+
     PlayerAircraft& player = world.player;
+
     player.health = 640;
+
     const auto steps = [&](uint32_t count)
     {
         for (uint32_t i = 0; i < count; ++i)
@@ -445,6 +504,7 @@ TEST_CASE("debriefing: a player whose flight comes later, in the air, did not ta
             log.stepDone();
         }
     };
+
     // Not placed yet: the aircraft that waits has the ground's regime, which is nobody's standing on a runway.
     world.playerPlaced = false;
     player.regime = PlayerAircraft::kRegimeGround;
@@ -464,13 +524,17 @@ TEST_CASE("debriefing: the events past its limit are counted, and no log keeps n
     FreshFlight fresh;
     Flight& flight = *fresh.flight;
     Mover target;
+
     for (size_t i = 0; i < DebriefingLog::kMaxEvents + 2; ++i)
     {
         flight.log.add(data::kDebriefHitWreck, target);
     }
+
     CHECK(flight.log.events().size() == DebriefingLog::kMaxEvents);
     CHECK(flight.log.lost() == 2);
+
     data::MissionHeadRecord head{};
+
     flight.log.begin(flight.world, head, "");
     CHECK(flight.log.events().empty());
     CHECK(flight.log.lost() == 0);

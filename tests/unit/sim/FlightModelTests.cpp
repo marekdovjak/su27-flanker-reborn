@@ -17,22 +17,26 @@ namespace
 data::WeatherRecord standardAir()
 {
     data::WeatherRecord air{};
+
     air.density = 0x4000;
     air.soundSpeed = 0x4000;
     air.fuelScale = 0x4000;
     air.thrustScale = 0x4000;
+
     return air;
 }
 
 GameData& emptyGame()
 {
     static GameData& game = *new GameData(); // (large: on the heap)
+
     return game;
 }
 
 World& freshWorld()
 {
     static World* world = nullptr;
+
     if (world != nullptr)
     {
         world->~World();
@@ -42,6 +46,7 @@ World& freshWorld()
     {
         world = new World(emptyGame());
     }
+
     return *world;
 }
 } // namespace
@@ -49,12 +54,16 @@ World& freshWorld()
 TEST_CASE("flight model: the Mach number and the density by the altitude")
 {
     const data::WeatherRecord air = standardAir();
+
     // At the ground the speed of sound is 680 units a step: 340 is Mach 0.5; the density 4095 of 4096.
     const AirData low = airAt(air, 1, 340);
+
     CHECK(low.mach == 0x800);
     CHECK(low.density == 4095);
+
     // From 11 km on the speed of sound is 565: there 565 is Mach 1; the density (14000 << 12) / 36000.
     const AirData high = airAt(air, 11000, 565);
+
     CHECK(high.mach == 0x1000);
     CHECK(high.density == 1592);
     CHECK(airAt(air, 20000, 565).mach == 0x1000);
@@ -63,12 +72,15 @@ TEST_CASE("flight model: the Mach number and the density by the altitude")
 TEST_CASE("flight model: the turbulence and the wind by the height's bands")
 {
     data::WeatherRecord air = standardAir();
+
     air.turbulenceLow = 3;
     air.turbulenceMid = 5;
     air.turbulenceHigh = 7;
     air.windHighX = 40;
     air.windHighZ = -20;
+
     const Wind top = windAt(air, 0x50000);
+
     CHECK(top.turbulence == 0);
     CHECK(top.wind.x == 40);
     CHECK(top.wind.z == -20);
@@ -82,15 +94,21 @@ TEST_CASE("flight model: the turbulence and the wind by the height's bands")
 TEST_CASE("flight model: an engine runs up from rest, burns out, restarts")
 {
     data::FlightModelTables tables{};
+
     tables.deadEngineDrag = 0x3D;
+
     Engines engines;
+
     engines.start(tables);
     engines.reset();
     engines.fuel = 0x400000;
+
     uint32_t lamps = 0;
     Engines::Inputs idle;
+
     idle.throttle = 83;
     idle.approachDistance = 0;
+
     // From rest at idle: a 32nd of the way to the idle rpm, the temperature from it.
     engines.step(0, idle, lamps);
     CHECK(engines.rpm[0] == 84);
@@ -124,8 +142,11 @@ TEST_CASE("flight model: the controls' limits, the autopilot's release")
 {
     World& world = freshWorld();
     PlayerAircraft& player = world.player;
+
     player.autopilot.reset();
+
     PlayerInput input;
+
     input.pitch = 0x900;
     input.roll = -0x1100;
     input.rudder = 0x1300;
@@ -161,26 +182,35 @@ TEST_CASE("flight model: the limits by the Mach number, from the drag row's, cor
 {
     GameData& game = *new GameData(); // (large: on the heap)
     data::FlightModelTables& t = game.tables.flight;
+
     t.emptyMass = 16000 << 12;
+
     // The Mach number falls between the drag's second row and the limits' first and second.
     t.dragRows[0].mach = 0;
     t.dragRows[1].mach = 0x400;
     t.limitRows[0] = {0, 100, 0x1000, 1000, 0x2000};
+
     for (size_t i = 2; i < t.dragRows.size(); ++i)
     {
         t.dragRows[i].mach = 0x40000000;
     }
+
     for (size_t i = 1; i < t.limitRows.size(); ++i)
     {
         t.limitRows[i].mach = 0x40000000;
     }
+
     for (const bool corrected : {false, true})
     {
         CAPTURE(corrected);
+
         World& world = *new World(game);
+
         world.atmosphere = standardAir();
         world.corrections = {corrected ? static_cast<uint32_t>(data::Correction::AlphaLimit) : 0u};
+
         PlayerAircraft& player = world.player;
+
         player.health = 0; // (no regime's step: the tables' part alone)
         player.mass = 16000;
         player.massFine = 16000 << 12;
@@ -189,12 +219,17 @@ TEST_CASE("flight model: the limits by the Mach number, from the drag row's, cor
         player.pose.position = {0, 32000, 0};
         player.slowStepIn = 0;
         player.step(world);
+
         const int32_t mach = player.mach;
+
         REQUIRE(mach > 0x400);
+
         const int32_t above = corrected ? mach : mach - 0x400;
+
         CHECK(player.aero.rollGain == 100 + above);
         CHECK(player.aero.alphaLimit == 1000 + 2 * above);
         delete &world;
     }
+
     delete &game;
 }

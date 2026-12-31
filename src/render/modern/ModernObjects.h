@@ -235,22 +235,27 @@ public:
     void setModels(const scene::ObjectModels* models, const ModelMeshes* meshes, const data::PictureTables* tables);
     // The map's files the cells' objects and the ground under a shadow are read from (null: none).
     void setMap(sim::MapFiles* files);
+
     void setSettings(const ObjectSettings& settings)
     {
         if (settings.cellDetail != settings_.cellDetail)
         {
             forgetCells();
         }
+
         settings_ = settings;
     }
+
     // The cells' objects read again at the next picture: models built as they are needed came (ObjectPainter's
     // makeWaiting), which the cells read before left out.
     void forgetCells();
+
     // The look the picture is drawn in (a smoke puff's shape).
     void setLook(Look look)
     {
         look_ = look;
     }
+
     // The night's light points as glowing ones in the smooth look (render-modern.md "The night's lights"); off: as the
     // original's square dots. Turned on the first time it takes their list, a block of its own.
     void setLamps(bool on);
@@ -260,12 +265,14 @@ public:
     // The shadows laid on the ground's shape in the smooth look (render-modern.md "The shadows on the ground's shape");
     // off: flat at the ground's height under the object. Without the memory for it it stays off.
     void setGroundShadows(bool on);
+
     // The eye's way since the fade's beginning (render-modern.md "The fade"): in the smooth look the next builds'
     // objects and their levels of detail come and go by it; a Fade that is not on: at once.
     void setFade(const Fade& fade)
     {
         fade_ = fade;
     }
+
     // The level choices recorded while building (the tests), at most kMaxLevelChoices; null: none.
     void recordLevels(bool on)
     {
@@ -291,6 +298,7 @@ public:
     // The objects of a picture of the snapshot through the camera; with the smooth motion's refresh made (its poses
     // smoothed), the list's objects at its poses and the scene's slots and the time of day at its moment.
     void build(const scene::FrameSnapshot& snapshot, const ModernCamera& camera, const SmoothMotion* motion = nullptr);
+
     // The drawing's generator (a part's flutter, a slot's random state) set back to where the last build began, so
     // that the same picture built again draws the same (the tests).
     void repeatDrawSeed()
@@ -303,60 +311,73 @@ public:
     {
         return {covers_.data(), coverCount_};
     }
+
     std::span<const ModelDraw> draws() const
     {
         return {draws_.data(), drawCount_};
     }
+
     std::span<const MarkDraw> marks() const
     {
         return {marks_.data(), markCount_};
     }
+
     // Nothing of the picture's objects to draw.
     bool empty() const
     {
         return drawCount_ == 0 && markCount_ == 0 && trailVertexCount_ == 0 && lampCount_ == 0 &&
                (smoke_ == nullptr || smoke_->count() == 0);
     }
+
     std::span<const LampDraw> lamps() const
     {
         return {lamps_, lampCount_};
     }
+
     // The direction to the sun the last build lit the objects by (a unit vector in the world).
     const Vec3& sun() const
     {
         return sunWorld_;
     }
+
     std::span<const ShadeEntry> entries() const
     {
         return {entries_.data(), entryCount_};
     }
+
     // The smoke plumes' puffs, then the trails' ribbons: triangles, three corners each.
     std::span<const TrailVertex> trailVertices() const
     {
         return {trailVertices_.data(), trailVertexCount_};
     }
+
     // The edges the shadows' pieces are cut at (a draw's: cutCount of them from firstCut).
     std::span<const ShadowCut> cuts() const
     {
         return std::span<const ShadowCut>(cuts_.data(), cutCount_);
     }
+
     // The soft smoke's pieces and their light (null: none in this picture; the trails' vertices hold it all then).
     const SoftSmoke* smoke() const
     {
         return smoke_ != nullptr && smoke_->count() > 0 ? smoke_ : nullptr;
     }
+
     SmokeLight smokeLightOf(const ModernCamera& camera) const
     {
         return smokeLight(camera, sunWorld_, day_, smokeLook_);
     }
+
     std::span<const LevelChoice> levels() const
     {
         return {levels_.data(), levelCount_};
     }
+
     const ObjectsReport& report() const
     {
         return report_;
     }
+
     // The size of the target against the original's at 640 x 480, times the detail: the level of detail and the
     // model's reach are the original's at the distance over it.
     float sizeFactor() const
@@ -371,6 +392,7 @@ private:
         Vec3 origin{};
         bool mirrored = false;
     };
+
     struct Item
     {
         float lodDistance = 0.0f; // the level of detail's distance over the size factor
@@ -396,6 +418,7 @@ private:
     // The cloud layer's clouds around the camera.
     void cloudLayer(const scene::FrameSnapshot& snapshot, const ModernCamera& camera);
     void softCloud(const scene::DrawnObject& object, const ModernCamera& camera, uint32_t multiplier);
+
     // The clouds' models as soft shapes, each made when it is first drawn.
     struct CloudShapes
     {
@@ -406,7 +429,9 @@ private:
         std::array<uint16_t, kKinds> under{};
         size_t count = 0;
     };
+
     size_t cloudShapeOf(uint32_t kind, int32_t mesh); // CloudShapes::kKinds: none
+
     // Where a trail begins: its offset's place on the object it follows as the picture draws it, relative to the
     // camera, and that object's way (world units a step).
     struct TrailStart
@@ -414,6 +439,7 @@ private:
         Vec3 at;
         Vec3 velocity;
     };
+
     static TrailStart trailStart(const scene::DrawnTrail& t, const scene::DrawnObject& object,
                                  const scene::smooth::SmoothPose* pose, const ModernCamera& camera);
     void trail(const scene::DrawnTrail& trail, const TrailStart* start, const ModernCamera& camera);
@@ -434,11 +460,13 @@ private:
     // The mesh as a soft flame (FlameLook.h) in place of its faces; false when it is no flame.
     bool softFlame(int32_t mesh, const MeshLevel& level, const Frame& frame, const scene::ColourWords& colours,
                    const Item& item);
+
     // The picture's smoke is the soft one.
     bool softens() const
     {
         return smokeLook_ != Smoke::Off && smoke_ != nullptr && look_ == Look::Smooth && screen_ == nullptr;
     }
+
     // A frame index's colour in the picture's palette.
     SmokeColour colourOf(float index) const;
     // An effect whose model has round see-through faces (an explosion, a fire): each of them a puff, moving evenly
@@ -450,6 +478,7 @@ private:
     void addPuffs(const ModelMesh& mesh, const MeshLevel& level, const Frame& frame, const scene::ColourWords& colours,
                   const Item& item, bool& others, bool& kept);
     void cellObjects(const ModernCamera& camera);
+
     struct CellObject
     {
         core::fixed::Vector3i at{}; // its place in the world
@@ -460,6 +489,7 @@ private:
         float reach = 0.0f;        // reachOf
         bool lamps = false;        // light points in its farthest level
     };
+
     struct CellSlot
     {
         bool used = false;
@@ -475,6 +505,7 @@ private:
         core::fixed::Vector3i half{}; // their places within this of the centre, along each axis
         uint16_t drawDistance = 0;    // the farthest one's
     };
+
     // The slot of this cell's place, whichever cell it holds.
     CellSlot& slotAt(int32_t bz, int32_t bx);
     // The cell's slot, read from the map when it holds another cell.
@@ -488,21 +519,25 @@ private:
                     std::span<const int16_t> stateWords = {});
     void changedCellObjects(const ModernCamera& camera, const scene::DrawnCell& cell, int64_t centreZ, int64_t centreX,
                             float fullMultiplier, float shown);
+
     // The picture's things come and go softly (the smooth look, not the radar screen).
     bool fades() const
     {
         return fade_.on && look_ == Look::Smooth && screen_ == nullptr;
     }
+
     // The distance of a thing at the fade's beginning, as the original measures it now (`distance` without a fade):
     // the eye where it was, the thing as far back as its velocity (world units a step) says.
     int32_t distanceBefore(int32_t distance, const core::fixed::Vector3i& at,
                            const core::fixed::Vector3s& velocity) const;
     bool lampsFar(int32_t mesh) const; // light points in the mesh's farthest level
+
     // The picture's light points are glowing ones (at night, in the smooth look, not on the radar screen).
     bool glowing() const
     {
         return lampsOn_ && night_ && look_ == Look::Smooth && screen_ == nullptr;
     }
+
     // A mesh's first `count` light points as glowing ones; `side` the side drawn (-1: every).
     void addLamps(const ModelMesh& mesh, uint32_t count, const Frame& frame, int32_t side,
                   const scene::ColourWords& colours, float share);
@@ -519,6 +554,7 @@ private:
     void modelAtLevel(int32_t mesh, int32_t level, const Frame& frame, const scene::ColourWords& colours,
                       const Item& item, int depth);
     void shadow(int32_t mesh, const Frame& frame, const scene::ColourWords& colours, const Item& item, int depth);
+
     // The flat parts a model drew, in its order: a later one in the plane of an earlier one is drawn a layer over it
     // (the original draws a model's faces and parts in order, the later over the earlier); and the model they lie on:
     // its draw, its frame, the side its faces are drawn by (-1: every face) and its level.
@@ -528,6 +564,7 @@ private:
         float distance = 0.0f;
         float rank = 0.0f;
     };
+
     struct FlatParts
     {
         const ModelMesh& mesh;
@@ -586,6 +623,7 @@ private:
     Smoke smokeLook_ = Smoke::Off;
     SoftSmoke* smoke_ = nullptr;
     CloudShapes* cloudShapes_ = nullptr; // null: the clouds stay faces
+
     // An effect being drawn softly: which of its two ages, its own number, the way to the part drawn (a digit a
     // level, so the parts' order is the numbers').
     struct EffectWalk
@@ -598,6 +636,7 @@ private:
         float share = 1.0f;
         float ground = kNoSmokeGround;
     };
+
     EffectWalk effect_{};
     std::array<uint8_t, 512> softKinds_{}; // whether a kind's model is drawn softly: 0 not known yet, 1 no, 2 yes
     // Whether a mesh is a flame: 0 not known yet, 1 no, 2 by itself, 3 only as a flame's part.
@@ -609,12 +648,14 @@ private:
     // The picture's.
     const scene::FrameSnapshot* snapshot_ = nullptr;
     const ModernCamera* camera_ = nullptr;
+
     // The view's right, left, lower and upper side: its tangent, the length of (1, tangent) (inView).
     struct ViewSide
     {
         float tangent = 0.0f;
         float length = 1.0f;
     };
+
     std::array<ViewSide, 4> sides_{};
     uint32_t rootKind_ = 0; // the object being drawn (the level choices)
     bool rootCell_ = false;
@@ -644,6 +685,7 @@ private:
     size_t lampCount_ = 0;
     std::array<ShadeEntry, kMaxEntries> entries_;
     size_t entryCount_ = 0;
+
     // Entries resolved in this picture, by the mesh (a slot for several of them), found again by all they come from.
     struct Resolved
     {
@@ -654,6 +696,7 @@ private:
         size_t size = 0;
         uint32_t first = 0;
     };
+
     std::array<Resolved, 64> resolved_{};
     size_t lastEntryFirst_ = 0; // the entries of the draw resolved last (a draw's equal ones share its range)
     size_t lastEntryCount_ = 0;

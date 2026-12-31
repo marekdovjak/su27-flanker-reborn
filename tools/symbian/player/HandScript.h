@@ -30,13 +30,16 @@ public:
     // The file's text (a command a line, `#` starts a comment); it stays the caller's while the script runs. 0: read;
     // else the number of the line that cannot be.
     uint32_t open(std::string_view text);
+
     size_t count() const
     {
         return count_;
     }
+
     // The next of what is due at `ms` of the wall clock, `hands` being whose the fingers are now; asked until it gives
     // nothing.
     Given next(Hands hands, uint32_t ms, Input& input);
+
     std::string_view name() const
     {
         return name_;

@@ -32,10 +32,12 @@ enum class Sea : uint8_t
 
 // The ground's styles that are water (map.md "The format"): the sea, the rivers, the lakes, the shallow sea at a coast.
 inline constexpr std::array<int16_t, 4> kWaterStyles{0, 3, 4, 6};
+
 constexpr bool isWaterStyle(int32_t style)
 {
     return style == kWaterStyles[0] || style == kWaterStyles[1] || style == kWaterStyles[2] || style == kWaterStyles[3];
 }
+
 // Their colours in the frame's palette, by which the shader knows them (each style has a colour of its own).
 std::array<uint8_t, 4> waterColours(const data::PictureTables& tables);
 
@@ -50,6 +52,7 @@ struct SeaNumbers
     std::array<float, 4> waves{};
     std::array<float, 4> wind{};
 };
+
 // `seconds`: the flight's time at the picture's moment (the waves drift with it).
 SeaNumbers seaNumbers(Sea sea, const core::fixed::Vector3i& eye, double seconds, const scene::FrameSnapshot& snapshot,
                       const data::PictureTables& tables);
@@ -61,6 +64,7 @@ struct WaveLayer
     double across = 0.0;
     double up = 0.0;
 };
+
 inline constexpr std::array<WaveLayer, 2> kWaveLayers{{{4.55, 2.65}, {1.13, -0.37}}};     // sides of 190 and 840 m
 inline constexpr std::array<WaveLayer, 2> kWindLayers{{{0.071, 0.043}, {0.019, -0.031}}}; // of 12 and 28 km
 
@@ -77,6 +81,7 @@ public:
     void clear(); // sea everywhere
     // The region at (z, x), 0 to kRegions - 1 from the most eastern and the most southern: its water, the rest land.
     void set(int32_t z, int32_t x, const data::TerrainTile& tile);
+
     std::span<const uint8_t> pixels() const
     {
         return pixels_;

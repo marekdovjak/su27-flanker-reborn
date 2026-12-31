@@ -29,8 +29,11 @@ bool rayToGround(Vector3i& point, const Vector3i& from, const Vector3s& directio
     {
         return false;
     }
+
     const int32_t along = x86::neg(divShift14WideShortDivisor(from.y, direction.y).value);
+
     point = {add(from.x, mulShift14Wide(along, direction.x)), 0, add(from.z, mulShift14Wide(along, direction.z))};
+
     return true;
 }
 
@@ -38,6 +41,7 @@ int16_t shotFallTime(int32_t height, int32_t vy)
 {
     const int32_t lead = divide(shl(vy, 14), kGravity);
     const int32_t fall = divide(shl(height, 13), kGravity4);
+
     return static_cast<int16_t>(
         add(lead, static_cast<int32_t>(squareRoot(static_cast<uint32_t>(add(fall, mul(lead, lead)))))));
 }

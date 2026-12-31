@@ -42,9 +42,11 @@ public:
     {
         next_ = requests.written();
     }
+
     // The next request not read; false when none. Those the reader fell behind on (more than the requests keep) are
     // lost and counted.
     bool next(const sim::SoundRequests& requests, sim::SoundRequest& request);
+
     uint32_t lost() const
     {
         return lost_;
@@ -77,11 +79,13 @@ public:
     virtual uint32_t queuedBytes() const = 0;
     // What was put and not played dropped (the original's device closed).
     virtual void clear() = 0;
+
     // How often the device ran out of samples since the start; 0 where it cannot (a file).
     virtual uint32_t gaps() const
     {
         return 0;
     }
+
     // A clock in ms that only goes on, for the gaps' reason; still where there are none.
     virtual uint32_t now() const
     {
@@ -105,6 +109,7 @@ struct SoundSwitches
             engine = true;
         }
     }
+
     // What the sound key does to the output.
     enum class Output : uint8_t
     {
@@ -112,6 +117,7 @@ struct SoundSwitches
         Open,  // opened (or kept open)
         Close, // closed
     };
+
     // The sound key (Ctrl+S), when the output is had: off -> on with the engine (when its sound is there) -> on
     // without it -> off. Each step on opens the output again (no change when open), the step off closes it.
     Output toggle(bool engineSound)
@@ -120,18 +126,23 @@ struct SoundSwitches
         {
             return Output::Keep;
         }
+
         if (!on && !engine)
         {
             on = true;
             engine = engineSound;
+
             return Output::Open;
         }
+
         if (engine)
         {
             engine = false;
             return Output::Open;
         }
+
         on = false;
+
         return Output::Close;
     }
 };

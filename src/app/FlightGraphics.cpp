@@ -59,13 +59,17 @@ bool FlightGraphics::makeGl(const render::gl::Functions& gl)
     {
         return true;
     }
+
     std::array<char, 1024> log{};
+
     if (!page_->painter.create(gl, log.data(), log.size()))
     {
         platform::log((std::string("The pages over the flight cannot be drawn: ") + log.data()).c_str());
         return false;
     }
+
     gl_ = &gl;
+
     return true;
 }
 
@@ -83,22 +87,28 @@ bool FlightGraphics::open(const render::gl::Functions& gl, menu::SettingsPages::
     {
         page_ = std::make_unique<Page>();
     }
+
     if (!makeGl(gl))
     {
         return false;
     }
+
     page_->pages.setDefaults(deviceDefaults());
     page_->pages.setSettings(loadFileSettings(options_));
     page_->pages.setControls(controls_ != nullptr ? &page_->controls : nullptr);
+
     if (controls_ != nullptr)
     {
         page_->controls.close();
         page_->controls.setControls(*controls_);
         page_->controls.setUsualAxes(axes_);
     }
+
     page_->pages.openOverFlight(page);
     input_ = {};
+
     platform::GamepadState pad;
+
     platform::gamepadState(pad);
     input_.startGamepad(pad);
     padBefore_ = pad.pressed;
@@ -110,6 +120,7 @@ bool FlightGraphics::open(const render::gl::Functions& gl, menu::SettingsPages::
     open_ = true;
     fresh_ = true;
     ++opened_;
+
     return true;
 }
 
@@ -119,7 +130,9 @@ void FlightGraphics::close()
     {
         return;
     }
+
     Input input;
+
     input.kind = Input::Kind::Cancel; // what is held is let go
     feed(input);
     page_->controls.close();
@@ -135,6 +148,7 @@ void FlightGraphics::film(int32_t width, int32_t height, uint64_t us)
         filmHeight_ = height;
         hand_.start(static_cast<float>(width), static_cast<float>(height), static_cast<float>(height) / kFilmHigh);
     }
+
     hand_.step(us, made_);
 }
 
@@ -144,8 +158,10 @@ bool FlightGraphics::scripted(platform::Event& event)
     {
         return false;
     }
+
     event = made_.front();
     made_.pop_front();
+
     return true;
 }
 
@@ -170,18 +186,23 @@ void FlightGraphics::event(const platform::Event& event)
     {
         input_.read(event, false); // it goes on knowing whether Shift is held
         page_->controls.key(event.scanCode, event.type == platform::EventType::KeyDown, event.repeat);
+
         return;
     }
+
     const std::optional<Input> input = input_.read(event, false);
+
     if (!input)
     {
         return;
     }
+
     if (input->kind == Input::Kind::Move)
     {
         move_ = input;
         return;
     }
+
     flushMove();
     feed(*input);
 }
@@ -191,6 +212,7 @@ void FlightGraphics::flushMove()
     if (move_)
     {
         const Input input = *move_;
+
         move_.reset();
         feed(input);
     }
@@ -202,10 +224,14 @@ void FlightGraphics::gamepad(const platform::GamepadState& pad)
     {
         input_.startGamepad(pad); // what is pressed now is what the page waits for
         padBefore_ = pad.pressed;
+
         return;
     }
+
     const bool asked = asks();
+
     input_.gamepad(pad, platform::milliseconds(), [this](const Input& input) { feed(input); });
+
     // The button that opened the pause's menu ends it, from any of the pages.
     close_ = close_ || (!asked && (pad.pressed & ~padBefore_ & platform::GamepadState::kStart) != 0);
     padBefore_ = pad.pressed;
@@ -228,25 +254,34 @@ void FlightGraphics::feed(const Input& input)
     using Answer = menu::SettingsPages::OverAnswer;
     ui::Ui& ui = page_->ui;
     menu::SettingsFacts facts;
+
     facts.touch = pageTouch_;
     facts.fullscreen = !platform::touchDevice(); // which is the whole display always
+
     const menu::SettingsPages::OverPage before = page_->pages.overPage();
+
     ui.begin(input, platform::milliseconds());
+
     const Answer answer = page_->pages.buildOverFlight(ui, facts, flight_, phone_);
+
     ui.end();
     fresh_ = fresh_ || page_->pages.overPage() != before;
+
     if (page_->controls.takeChanged())
     {
         controlsChanged_ = true;
         controlsKept_ = false;
         ++changes_;
     }
+
     end_ = end_ || answer == Answer::EndFlight;
     close_ = close_ || answer == Answer::Close || end_;
+
     if (answer == Answer::ShowModern)
     {
         renderer_ = data::RendererSetting::Modern;
     }
+
     for (const std::string_view name : page_->pages.takeChanged())
     {
         for (std::vector<std::string_view>* names : {&changed_, &kept_})
@@ -256,14 +291,17 @@ void FlightGraphics::feed(const Input& input)
                 names->push_back(name);
             }
         }
+
         if (name == "renderer")
         {
             renderer_ = page_->pages.settings().renderer;
         }
+
         if (name == "fullscreen")
         {
             fullscreen_ = page_->pages.settings().fullscreen;
         }
+
         ++changes_;
     }
 }
@@ -271,23 +309,29 @@ void FlightGraphics::feed(const Input& input)
 void FlightGraphics::write()
 {
     std::string error;
+
     if (!std::exchange(controlsKept_, true))
     {
         flight_.kept = keepControls(options_, page_->controls.controls(), error);
+
         if (!flight_.kept)
         {
             platform::log(("The controls are not kept: " + error).c_str());
         }
     }
+
     if (kept_.empty())
     {
         return;
     }
+
     flight_.kept = keepSettings(options_, page_->pages.settings(), kept_, error);
+
     if (!flight_.kept)
     {
         platform::log(("The settings are not kept: " + error).c_str());
     }
+
     kept_.clear();
 }
 
@@ -299,14 +343,17 @@ void FlightGraphics::readDevices(std::span<const data::DeviceState> devices)
         lettersRead_ = false;
         return;
     }
+
     if (!std::exchange(lettersRead_, true))
     {
         page_->controls.setLetters(keyLetters());
     }
+
     if (scriptedDevice_)
     {
         sweep_.give(*scriptedDevice_, platform::microseconds());
     }
+
     page_->controls.setDevices(scriptedDevice_ ? std::span<const data::DeviceState>(&*scriptedDevice_, 1) : devices);
 }
 
@@ -318,19 +365,24 @@ bool FlightGraphics::refresh(const platform::Window& window, const menu::OverFli
     {
         page_->pages.showRenderer(flight.renderer);
     }
+
     if (fresh_ || flight.fullscreen != flight_.fullscreen)
     {
         page_->pages.showFullscreen(flight.fullscreen);
     }
+
     const bool kept = flight_.kept;
+
     flight_ = flight;
     flight_.kept = kept;
     flight_.keyboard = !touch_;
+
     const scene::TouchArea touched = touchArea(window, options_.hiddenWindow);
     ui::Area area{static_cast<float>(touched.width), static_cast<float>(touched.height),
                   static_cast<float>(touched.scale), static_cast<float>(touched.left),
                   static_cast<float>(touched.top),   static_cast<float>(touched.right),
                   static_cast<float>(touched.bottom)};
+
     if (hand_.on())
     {
         area = {static_cast<float>(filmWidth_),
@@ -341,10 +393,12 @@ bool FlightGraphics::refresh(const platform::Window& window, const menu::OverFli
                 0.0f,
                 0.0f};
     }
+
     setArea(area, touch_);
     readDevices(devices);
     flushMove();
     feed({});
+
     if (std::exchange(fresh_, false))
     {
         setArea(area, touch_); // the table's least size is another
@@ -352,16 +406,19 @@ bool FlightGraphics::refresh(const platform::Window& window, const menu::OverFli
         feed({}); // another page: the rows' heights and the rows are told by the build before
         feed({});
     }
+
     if (!script_.empty() && made_.empty() && !hand_.busy() && !close_ && platform::milliseconds() >= pausedTo_ &&
         !scriptStep(picture))
     {
         return false;
     }
+
     // Each setting changed is written at once, a slider's when it is let go.
     if (!page_->ui.holding())
     {
         write();
     }
+
     return true;
 }
 
@@ -391,6 +448,7 @@ bool FlightGraphics::takeChanges(data::ProgramSettings& settings)
     {
         data::takeProgramSetting(settings, page_->pages.settings(), name);
     }
+
     return !std::exchange(changed_, {}).empty();
 }
 
@@ -400,7 +458,9 @@ bool FlightGraphics::takeControls(data::Controls& controls)
     {
         return false;
     }
+
     controls = page_->controls.controls();
+
     return true;
 }
 
@@ -427,6 +487,7 @@ bool FlightGraphics::failed(const MenuScriptLine& line, const std::string& why) 
     platform::log((options_.graphicsScript + ": line " + std::to_string(line.number) + ": " + why + "\nThe page:\n" +
                    std::string(page_->ui.spoken()))
                       .c_str());
+
     return false;
 }
 
@@ -435,35 +496,48 @@ bool FlightGraphics::scriptStep(const Picture& picture)
 {
     using What = MenuScriptLine::What;
     using Type = platform::EventType;
+
     if (scriptAt_ >= script_.size())
     {
         close_ = true;
         return true;
     }
+
     const MenuScriptLine& line = script_[scriptAt_];
     const bool has = page_->ui.spoken().find(line.text) != std::string_view::npos;
+
     if (line.what == What::Until && !has)
     {
         const uint64_t now = platform::milliseconds();
+
         untilFrom_ = untilFrom_ == 0 ? now : untilFrom_;
+
         return now - untilFrom_ < kUntilMost || failed(line, "the page never had \"" + line.text + "\"");
     }
+
     untilFrom_ = 0;
     ++scriptAt_;
+
     platform::Event event;
+
     switch (line.what)
     {
     case What::Until:
         return true;
+
     case What::Expect:
         return has || failed(line, "the page has not \"" + line.text + "\"");
+
     case What::Lacks:
         return !has || failed(line, "the page has \"" + line.text + "\"");
+
     case What::Pause:
         pausedTo_ = platform::milliseconds() + static_cast<uint64_t>(line.width);
         return true;
+
     case What::Shot:
         return shot(line, picture);
+
     case What::Tap:
     case What::Finger:
     {
@@ -471,59 +545,77 @@ bool FlightGraphics::scriptStep(const Picture& picture)
         {
             return failed(line, "nothing to press named " + line.text);
         }
+
         const bool finger = line.what == What::Finger;
+
         if (hand_.on())
         {
             hand_.click(event.x, event.y);
             return true;
         }
+
         event.button = platform::MouseButton::Left;
+
         for (const Type type :
              {Type::MouseMotion, finger ? Type::FingerDown : Type::MouseDown, finger ? Type::FingerUp : Type::MouseUp})
         {
             event.type = type;
+
             if (!finger || type != Type::MouseMotion)
             {
                 made_.push_back(event);
             }
         }
+
         return true;
     }
+
     case What::Key:
     {
         const std::optional<PageInput::Place> key = PageInput::placeNamed(line.text);
+
         event.key = key ? key->key : platform::Key::Unknown;
         event.scanCode = key ? key->scan : data::keyPlaceOf(line.text);
+
         if (event.scanCode == 0)
         {
             return failed(line, "no key named " + line.text);
         }
+
         if (hand_.on())
         {
             hand_.label(keyLabel(line.text));
         }
+
         for (const Type type : {Type::KeyDown, Type::KeyUp})
         {
             event.type = type;
             made_.push_back(event);
         }
+
         return true;
     }
+
     case What::Device:
     {
         std::vector<DeviceEntry> entries;
         std::string wrong;
+
         if (!readDeviceScript(line.text, entries, wrong))
         {
             return failed(line, "no control of the script's joystick: " + wrong);
         }
+
         scriptedDevice_ = scriptedDevice(entries, 0);
+
         if (hand_.on())
         {
             scriptedDevice_->name = "Joystick"; // as a real one is shown
         }
+
         return true;
     }
+
     case What::Aim:
     case What::Stroke:
     case What::Wheel:
@@ -532,11 +624,14 @@ bool FlightGraphics::scriptStep(const Picture& picture)
     case What::Pointer:
     {
         std::string why;
+
         return filmWord(line, hand_, page_->ui, why) || failed(line, why);
     }
+
     case What::Sweep:
         return (scriptedDevice_ && sweep_.begin(line.text, platform::microseconds())) ||
                failed(line, "sweep takes axis<n> <from %> <to %> <ms>, after a device");
+
     default:
         return failed(line, "no word of a script for the pages over a flight");
     }
@@ -548,12 +643,15 @@ bool FlightGraphics::shot(const MenuScriptLine& line, const Picture& picture)
     namespace gl = render::gl;
     const gl::Functions& f = *gl_;
     gl::Target target;
+
     if (!gl::makeTarget(f, target, line.width, line.height, 4, true))
     {
         return failed(line, "the page cannot be drawn off the window");
     }
+
     const ui::Area area = area_;
     const bool touch = pageTouch_;
+
     setArea({static_cast<float>(line.width), static_cast<float>(line.height), line.scale, 0.0f, 0.0f, 0.0f, 0.0f},
             line.touch);
     feed({});
@@ -562,7 +660,9 @@ bool FlightGraphics::shot(const MenuScriptLine& line, const Picture& picture)
     picture(line.width, line.height, target.depthBits, target.stencilBits);
     page_->painter.draw(page_->canvas.shapes(), line.width, line.height);
     gl::resolveTarget(f, target);
+
     std::vector<uint8_t> rgba(static_cast<size_t>(line.width) * static_cast<size_t>(line.height) * 4);
+
     f.pixelStorei(gl::kPackAlignment, 4);
     f.readPixels(0, 0, line.width, line.height, gl::kRgba, gl::kUnsignedByte, rgba.data());
     f.bindFramebuffer(gl::kFramebuffer, f.windowFramebuffer);
@@ -570,12 +670,16 @@ bool FlightGraphics::shot(const MenuScriptLine& line, const Picture& picture)
     setArea(area, touch);
     feed({});
     feed({});
+
     std::string error;
+
     if (!writeWholeFile(line.text, bmpFromBottomUpRgba(rgba, line.width, line.height), error))
     {
         return failed(line, error);
     }
+
     platform::log(("Wrote " + line.text).c_str());
+
     return true;
 }
 

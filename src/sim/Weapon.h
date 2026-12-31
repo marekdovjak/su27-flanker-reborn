@@ -23,15 +23,18 @@ public:
     {
         return this;
     }
+
     // The weapon it is, else null.
     virtual const Shell* shell() const
     {
         return nullptr;
     }
+
     virtual const DropBody* dropBody() const
     {
         return nullptr;
     }
+
     virtual const GuidedBody* guidedBody() const
     {
         return nullptr;

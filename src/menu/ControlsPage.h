@@ -27,17 +27,21 @@ public:
     // The assignments as the file has them, and the axes reborn.ini says a joystick nobody assigned has.
     void setControls(const data::Controls& controls);
     void setUsualAxes(const data::UsualAxes& axes);
+
     const data::Controls& controls() const
     {
         return controls_;
     }
+
     // Whether something was assigned since the last call.
     bool takeChanged();
+
     // What the keyboard's layout writes with each key alone; empty: the key goes by its own name.
     void setLetters(const Letters& letters)
     {
         letters_ = letters;
     }
+
     // Gamepads fly by their own layout (gamepad.md): shown, dimmed, where nothing is assigned over it.
     void setPadLayout(bool on)
     {
@@ -49,6 +53,7 @@ public:
     {
         devicesOff_ = off;
     }
+
     // Over a flight: the axes its joystick has, a bit each (data::kAxisRoll...); another one assigned is the next's.
     void setFlightAxes(uint32_t axes)
     {
@@ -57,15 +62,18 @@ public:
 
     // The devices as they are now; true: the page is to be drawn anew. One waited for is assigned.
     bool setDevices(std::span<const data::DeviceState> devices);
+
     // Whether the keyboard, or a device, belongs to the page now: a key or a control is waited for.
     bool waitsForKey() const
     {
         return open_ == Open::Key;
     }
+
     bool waitsForDevice() const
     {
         return open_ == Open::Device;
     }
+
     // A key pressed or let go while it is waited for.
     void key(uint16_t place, bool pressed, bool repeat);
 
@@ -73,23 +81,28 @@ public:
     // box given back) and its functions.
     static constexpr size_t kOptions = data::kControlGroups;
     size_t build(ui::Ui& ui, const ui::Box& box, ui::Box& rest);
+
     bool showsOptions() const
     {
         return group_ == kOptions;
     }
+
     // Something is asked over the page: a key, a control, an axis's tuning.
     bool isOpen() const
     {
         return open_ != Open::Nothing;
     }
+
     void buildOpen(ui::Ui& ui);
     // Where the axis function's bar stands now by the device that has it: 0 its left end (the throttle's idle) to 1 its
     // right one (full); below 0: none has it.
     float placeOf(uint8_t function) const;
+
     void close()
     {
         open_ = Open::Nothing;
     }
+
     // Everything as it was at the start.
     void defaults();
 
@@ -101,6 +114,7 @@ private:
         Device,
         Tune,
     };
+
     struct Device
     {
         data::DeviceState state;
@@ -109,6 +123,7 @@ private:
         uint64_t before = 0;                                      // its buttons and hats held then, or since
         std::array<uint8_t, data::DeviceState::kMostHats> hatsBefore{};
     };
+
     static constexpr size_t kMostDevices = data::Controls::kMostDevices;
 
     void resolve();

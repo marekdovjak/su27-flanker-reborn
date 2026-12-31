@@ -101,19 +101,24 @@ constexpr const char* kFragment =
 bool SmokePainter::create(const Functions& functions, Smoke look, char* log, size_t logSize)
 {
     destroy();
+
     if (look == Smoke::Off)
     {
         return true;
     }
+
     gl_ = &functions;
+
     const Functions& f = functions;
     constexpr size_t kPixels = kBillowsTile * kBillowsTile;
     uint8_t* const rgba = new (std::nothrow) uint8_t[4 * kPixels];
     float* const work = new (std::nothrow) float[kPixels];
+
     program_ = rgba == nullptr || work == nullptr
                    ? 0
                    : makeProgram(f, kVertex, kFragment, kAttributes, 4, log, logSize,
                                  look == Smoke::Strong ? "#define REBORN_SMOKE 2\n" : "#define REBORN_SMOKE 1\n");
+
     if (program_ != 0)
     {
         projection_ = f.getUniformLocation(program_, "projection");
@@ -130,27 +135,34 @@ bool SmokePainter::create(const Functions& functions, Smoke look, char* log, siz
         f.texImage2D(kTexture2d, 0, static_cast<GLint>(kRgba), static_cast<GLsizei>(kBillowsTile),
                      static_cast<GLsizei>(kBillowsTile), 0, kRgba, kUnsignedByte, rgba);
         f.generateMipmap(kTexture2d);
+
         std::array<uint16_t, 6 * kBatch> corners{};
+
         for (size_t i = 0; i < kBatch; ++i)
         {
             constexpr std::array<uint16_t, 6> kTwo{0, 1, 2, 0, 2, 3};
+
             for (size_t k = 0; k < kTwo.size(); ++k)
             {
                 corners[6 * i + k] = static_cast<uint16_t>(4 * i + kTwo[k]);
             }
         }
+
         f.genBuffers(1, &indices_);
         f.bindBuffer(kElementArrayBuffer, indices_);
         f.bufferData(kElementArrayBuffer, static_cast<GLsizeiptr>(sizeof corners), corners.data(), kStaticDraw);
         f.bindBuffer(kElementArrayBuffer, 0);
     }
+
     delete[] rgba;
     delete[] work;
+
     if (program_ == 0)
     {
         destroy();
         return false;
     }
+
     return true;
 }
 
@@ -160,19 +172,24 @@ void SmokePainter::destroy()
     {
         return;
     }
+
     const Functions& f = *gl_;
+
     if (program_ != 0)
     {
         f.deleteProgram(program_);
     }
+
     if (tile_ != 0)
     {
         f.deleteTextures(1, &tile_);
     }
+
     if (indices_ != 0)
     {
         f.deleteBuffers(1, &indices_);
     }
+
     stream_.destroy(f);
     program_ = tile_ = indices_ = 0;
     gl_ = nullptr;
@@ -184,7 +201,9 @@ void SmokePainter::draw(const SoftSmoke& smoke, const SmokeLight& light, const s
     {
         return;
     }
+
     const Functions& f = *gl_;
+
     f.useProgram(program_);
     f.uniformMatrix4fv(projection_, 1, kFalse, projection.data());
     f.uniform3f(sun_, light.sun.x, light.sun.y, light.sun.z);
@@ -194,23 +213,29 @@ void SmokePainter::draw(const SoftSmoke& smoke, const SmokeLight& light, const s
     f.blendFunc(kOne, kOneMinusSrcAlpha); // the colours come times their opacity
     f.depthMask(kFalse);
     f.bindBuffer(kElementArrayBuffer, indices_);
+
     for (GLuint i = 0; i < 4; ++i)
     {
         f.enableVertexAttribArray(i);
     }
+
     constexpr GLsizei kStride = static_cast<GLsizei>(sizeof(SmokeVertex));
+
     for (size_t done = 0; done < smoke.count();)
     {
         const size_t left = smoke.count() - done;
         const size_t many = left < kBatch ? left : kBatch;
+
         for (size_t i = 0; i < many; ++i)
         {
             const std::span<const SmokeVertex, 4> corners = smoke.piece(done + i);
+
             for (size_t k = 0; k < corners.size(); ++k)
             {
                 batch_[4 * i + k] = corners[k];
             }
         }
+
         stream_.write(f, kArrayBuffer, static_cast<GLsizeiptr>(4 * many * sizeof(SmokeVertex)), batch_.data(),
                       StreamBuffer::Data::Stays);
         f.vertexAttribPointer(0, 3, kFloat, kFalse, kStride, stream_.at(0));
@@ -220,10 +245,12 @@ void SmokePainter::draw(const SoftSmoke& smoke, const SmokeLight& light, const s
         f.drawElements(kTriangles, static_cast<GLsizei>(6 * many), kUnsignedShort, nullptr);
         done += many;
     }
+
     for (GLuint i = 0; i < 4; ++i)
     {
         f.disableVertexAttribArray(i);
     }
+
     f.bindBuffer(kElementArrayBuffer, 0);
     f.bindBuffer(kArrayBuffer, 0);
     f.depthMask(kTrue);

@@ -109,55 +109,66 @@ public:
     // Once a frame after its steps, for an object with kObjectFlightModel: the drawn pose is the pose, its position
     // `aheadMs` on by the velocity while the flight runs (the files below FM15 predict the pictures between the steps).
     virtual void predictDrawn(int32_t aheadMs, bool running);
+
     // A ground object or unit (sim/GroundObjects.h), else null.
     virtual GroundObject* groundObject()
     {
         return nullptr;
     }
+
     virtual const GroundObject* groundObject() const
     {
         return nullptr;
     }
+
     // A trail (sim/Trail.h), else null.
     virtual const Trail* trail() const
     {
         return nullptr;
     }
+
     // An effect (sim/Effect.h), else null.
     virtual const Effect* effect() const
     {
         return nullptr;
     }
+
     // A shell, a rocket, a bomb or a missile (sim/Weapon.h), else null.
     virtual const Weapon* weapon() const
     {
         return nullptr;
     }
+
     // A smoke plume (sim/SmokePlume.h), else null.
     virtual const SmokePlume* plume() const
     {
         return nullptr;
     }
+
     // An ejection seat or its parachute (sim/EjectionSeat.h), else null.
     virtual const EjectionSeat* ejectionSeat() const
     {
         return nullptr;
     }
+
     // Another computer's aircraft (sim/RemoteAircraft.h), else null.
     virtual const RemoteAircraft* remoteAircraft() const
     {
         return nullptr;
     }
+
     // A missile (M6c step 5's): its explosion on the ground and its trail are its own.
     virtual bool isMissile() const
     {
         return false;
     }
+
     // What its radar guides a body of its own to (sim/GuidedBody.h; only whether there is one is read), else null.
     virtual SimObject* radarTarget(World&)
     {
         return nullptr;
     }
+
     // The last counted reference to it is gone (sim/ObjectHold.h).
     virtual void released() {}
 

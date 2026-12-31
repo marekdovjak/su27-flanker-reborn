@@ -47,16 +47,19 @@ enum class DialogAnswer : uint8_t
     Cancelled,
     Failed // the dialog could not be shown: lastError()
 };
+
 struct DialogPath
 {
     DialogAnswer answer = DialogAnswer::Cancelled;
     const char* path = ""; // what was chosen; valid until the next dialog
 };
+
 struct FileFilter
 {
     const char* name = "";       // "Missions (*.mis)"
     const char* extensions = ""; // "mis;trk", in any case
 };
+
 enum class MessageKind : uint8_t
 {
     Information,
@@ -108,10 +111,12 @@ public:
     // On the default output device, playing at once; false with the reason in lastError().
     bool open(AudioFormat format, uint32_t rate);
     void close();
+
     bool isOpen() const
     {
         return stream_ != nullptr;
     }
+
     // Samples added at the stream's end.
     bool put(std::span<const uint8_t> bytes);
     // The bytes put and not yet taken by the device.
@@ -166,6 +171,7 @@ enum class TextKind : uint8_t
     Lines, // many: Enter breaks one
     Number // digits: the system's keyboard shows only those
 };
+
 struct TextField
 {
     TextKind kind = TextKind::Line;
@@ -201,6 +207,7 @@ enum class GivenState : uint8_t
     Unreadable = 3, // `error` says why
     NoRoom = 4      // `count` files more than are held at once, none of them read
 };
+
 struct GivenFile
 {
     bool dropped = false; // onto the window; else opened with the program or shared to it
@@ -210,6 +217,7 @@ struct GivenFile
     const char* error = "";
     std::span<const uint8_t> bytes{}; // when Whole
 };
+
 // The next one that came, false when none waits; valid until the next call. Those given together come one right after
 // another. They wait as long as nobody asks, a flight long too.
 bool nextGivenFile(GivenFile& file);
@@ -251,6 +259,7 @@ public:
     // false with lastError() when the window or its context cannot be had.
     bool open(const WindowSettings& settings);
     void close();
+
     bool isOpen() const
     {
         return window_ != nullptr;
@@ -280,10 +289,12 @@ public:
     // The swap interval asked; false when the driver has not it (Adaptive falls back to Vsync first). swapInterval()
     // is the one in force.
     bool setSwapInterval(SwapInterval interval);
+
     SwapInterval swapInterval() const
     {
         return swapInterval_;
     }
+
     // A picture onto the system's clipboard (RGBA, the bottom row first, and the same as a PNG's bytes): on Windows
     // as a bitmap (CF_DIB) and the PNG (the format "PNG"), elsewhere the PNG (image/png). false when the clipboard
     // cannot be had.
@@ -312,15 +323,18 @@ public:
     bool fullscreen() const;
     // The refresh rate of the window's display in 1/1000 Hz as the system gives it; 0 when it is not known.
     uint32_t refreshMilliHz() const;
+
     // What the context got: the window's samples (0 none), depth bits and stencil bits.
     int32_t samples() const
     {
         return samples_;
     }
+
     int32_t depthBits() const
     {
         return depthBits_;
     }
+
     int32_t stencilBits() const
     {
         return stencilBits_;
@@ -507,6 +521,7 @@ struct GamepadState
     uint32_t pressed = 0;
     char name[64]{}; // in UTF-8, cut to fit
 };
+
 // Its state now, opened when it comes and closed when it goes; connected false without one, or when the joysticks were
 // not started with gamepads.
 void gamepadState(GamepadState& state);
@@ -527,6 +542,7 @@ struct DeviceState
     uint64_t pressed = 0;     // bit i: button i held (the first 64)
     char name[64]{};          // in UTF-8, cut to fit
 };
+
 inline constexpr size_t kMaxDevices = 8;
 // Their states now, in the order they came, after startJoysticks; their count.
 size_t deviceStates(std::span<DeviceState, kMaxDevices> states);
@@ -587,6 +603,7 @@ public:
 
     // Up to size bytes into buffer: their count; 0 at the end, or after an error (failed() is true then).
     size_t read(void* buffer, size_t size);
+
     bool failed() const
     {
         return failed_;

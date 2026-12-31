@@ -45,6 +45,7 @@ private:
         uint32_t lastUse = 0;
         Block block;
     };
+
     template <typename Block, size_t N>
     const Block* find(std::array<Kept<Block>, N>& kept, uint16_t z, uint16_t x, data::MapLevel level);
 

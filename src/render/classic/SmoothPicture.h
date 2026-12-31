@@ -34,6 +34,7 @@ struct SmoothVertex
     uint8_t b = 0;
     uint8_t a = 0xFF;
 };
+
 static_assert(sizeof(SmoothVertex) == 12);
 
 enum class SmoothDraw : uint8_t
@@ -77,6 +78,7 @@ public:
         int16_t y = 0;
         data::Rgb colour{};
     };
+
     static constexpr size_t kPictures = 8;
 
     // The points' room and a frame to draw a picture in (at least its pixels).
@@ -85,15 +87,18 @@ public:
         points_ = points;
         scratch_ = scratch;
     }
+
     SmoothStipples& stipples()
     {
         return stipples_;
     }
+
     // The map's tiles as the driver has them (their polygons cut convex); without storage as the files hold them.
     ConvexTiles& convexTiles()
     {
         return convex_;
     }
+
     // The points of a picture of runs (its bytes, the palette now), made at its first drawing; empty when they do not
     // fit or the picture does not draw.
     std::span<const PicturePoint> picturePoints(std::span<const uint8_t> picture, const data::FramePalette& palette);
@@ -108,6 +113,7 @@ private:
         size_t first = 0;
         size_t count = 0;
     };
+
     SmoothStipples stipples_;
     ConvexTiles convex_;
     std::span<PicturePoint> points_;
@@ -138,16 +144,19 @@ public:
     {
         return vertices_.first(vertexCount_);
     }
+
     std::span<const SmoothCommand> commands() const
     {
         return commands_.first(commandCount_);
     }
+
     // The calls the driver counts as drawn (Gl_present: none, the 8-bit frame is shown; fewer than 6, the picture
     // before stays).
     uint32_t drawn() const
     {
         return drawn_;
     }
+
     // More than the storage holds: the rest left out.
     bool full() const
     {

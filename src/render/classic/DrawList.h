@@ -58,6 +58,7 @@ public:
         {
             return next_;
         }
+
         return std::nullopt;
     }
 
@@ -106,6 +107,7 @@ struct DrawRange
     int32_t first;
     int32_t last;
 };
+
 SortResult sortDrawList(std::span<DrawEntry> list, int32_t first, int32_t last, std::span<DrawRange> pending);
 
 // The list of one scene: Camera_addDrawItem's limits, the sort, the order of drawing.
@@ -132,10 +134,14 @@ public:
         {
             return std::nullopt;
         }
+
         pool_.commit(static_cast<uint32_t>(bytes));
+
         const uint32_t item = static_cast<uint32_t>(count_);
+
         entries_[static_cast<size_t>(count_)] = {item, depth};
         ++count_;
+
         return item;
     }
 
@@ -146,6 +152,7 @@ public:
         {
             return SortResult::Sorted;
         }
+
         return sortDrawList(std::span<DrawEntry>(entries_.data(), static_cast<size_t>(count_)), 0, count_ - 1,
                             pending_);
     }

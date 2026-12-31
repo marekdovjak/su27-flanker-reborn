@@ -43,33 +43,42 @@ constexpr std::optional<Sha256Digest> sha256FromHex(std::string_view hex)
     {
         return std::nullopt;
     }
+
     auto digit = [](char c) -> int
     {
         if (c >= '0' && c <= '9')
         {
             return c - '0';
         }
+
         if (c >= 'a' && c <= 'f')
         {
             return c - 'a' + 10;
         }
+
         if (c >= 'A' && c <= 'F')
         {
             return c - 'A' + 10;
         }
+
         return -1;
     };
+
     Sha256Digest digest{};
+
     for (size_t i = 0; i < digest.size(); ++i)
     {
         const int high = digit(hex[2 * i]);
         const int low = digit(hex[2 * i + 1]);
+
         if (high < 0 || low < 0)
         {
             return std::nullopt;
         }
+
         digest[i] = static_cast<uint8_t>(high * 16 + low);
     }
+
     return digest;
 }
 

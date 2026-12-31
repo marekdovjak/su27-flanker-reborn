@@ -54,6 +54,7 @@ constexpr std::array<uint32_t, 4> kVersions{0x30314D46, 0x31314D46, 0x32314D46, 
 
 // The original's effect: its size and the fields' places.
 constexpr size_t kEffectSize = 0xC2;
+
 namespace at
 {
 constexpr uint32_t kId = 0x10;
@@ -84,12 +85,15 @@ public:
         state_ ^= state_ << 13;
         state_ ^= state_ >> 17;
         state_ ^= state_ << 5;
+
         return state_;
     }
+
     int32_t range(int32_t low, int32_t high) // low..high
     {
         return low + static_cast<int32_t>(next() % static_cast<uint32_t>(high - low + 1));
     }
+
     bool chance(uint32_t percent)
     {
         return next() % 100 < percent;
@@ -103,9 +107,11 @@ std::string text(const char* format, ...)
 {
     char buffer[512];
     va_list arguments;
+
     va_start(arguments, format);
     std::vsnprintf(buffer, sizeof buffer, format, arguments);
     va_end(arguments);
+
     return buffer;
 }
 
@@ -118,30 +124,36 @@ public:
     {
         ++calls_;
     }
+
     void same(int64_t ours, int64_t theirs, const char* field, uint64_t call)
     {
         if (ours == theirs)
         {
             return;
         }
+
         if (call != lastDifferent_)
         {
             lastDifferent_ = call;
             ++differences_;
         }
+
         if (first_.empty())
         {
             first_ = text("call %llu, %s: ours %lld, the original's %lld", static_cast<unsigned long long>(call), field,
                           static_cast<long long>(ours), static_cast<long long>(theirs));
         }
     }
+
     void check() const
     {
         MESSAGE(std::string(name_) << ": " << calls_ << " calls");
+
         if (differences_ != 0)
         {
             MESSAGE(std::string(name_) << ": " << differences_ << " differ, the first: " << first_);
         }
+
         CHECK(calls_ > 0);
         CHECK(differences_ == 0);
     }
@@ -162,18 +174,23 @@ uint32_t address(const void* p)
 std::optional<std::vector<uint8_t>> readWhole(const std::string& path)
 {
     std::FILE* file = nullptr;
+
     if (fopen_s(&file, path.c_str(), "rb") != 0 || file == nullptr)
     {
         return std::nullopt;
     }
+
     std::vector<uint8_t> bytes;
     uint8_t buffer[65536];
     size_t got = 0;
+
     while ((got = std::fread(buffer, 1, sizeof buffer, file)) > 0)
     {
         bytes.insert(bytes.end(), buffer, buffer + got);
     }
+
     std::fclose(file);
+
     return bytes;
 }
 
@@ -189,11 +206,14 @@ struct Original
     {
         std::memcpy(image.bytesAt(place), &value, sizeof value);
     }
+
     template <typename T>
     T get(uint32_t place)
     {
         T value{};
+
         std::memcpy(&value, image.bytesAt(place), sizeof value);
+
         return value;
     }
 };
@@ -204,30 +224,38 @@ Original& original()
     {
         Original* o = new Original;
         const std::string folder = reborn::test::gameFolder();
+
         if (folder.empty())
         {
             o->error = "no game folder (REBORN_GAME_DIR)";
             return o;
         }
+
         const std::string path = folder + "/FSIM.LBB";
+
         if (!o->image.load(path))
         {
             o->error = o->image.error();
             return o;
         }
+
         const std::optional<std::vector<uint8_t>> bytes = readWhole(path);
         const std::optional<data::TrigTableData> trig = bytes ? data::readTrigTables(*bytes) : std::nullopt;
         const std::optional<data::SimTables> tables = bytes ? data::readSimTables(*bytes) : std::nullopt;
+
         if (!trig || !tables)
         {
             o->error = path + ": the tables cannot be read";
             return o;
         }
+
         o->game.trig = *trig;
         o->game.tables = *tables;
         o->world = std::make_unique<World>(o->game);
+
         return o;
     }();
+
     return *loaded;
 }
 
@@ -238,6 +266,7 @@ bool available()
         MESSAGE("skipped: " << original().error);
         return false;
     }
+
     return true;
 }
 
@@ -262,10 +291,12 @@ public:
         put<uint8_t>(at::kSide, e.side);
         putPose(at::kPose, e.pose);
         putPose(at::kDrawn, e.drawn);
+
         for (size_t a = 0; a < 3; ++a)
         {
             putVectorI(at::kPoseFine + static_cast<uint32_t>(12 * a), e.poseFine.axes.axis[a]);
         }
+
         putVectorI(at::kPoseFine + 0x24, e.poseFine.position);
         put<uint32_t>(at::kKind, e.kind);
         put<int32_t>(at::kHealth, e.health);
@@ -287,11 +318,13 @@ public:
         c.same(e.side, get<uint8_t>(at::kSide), "the side", call);
         comparePose(e.pose, at::kPose, "the pose", c, call);
         comparePose(e.drawn, at::kDrawn, "the drawn pose", c, call);
+
         for (size_t a = 0; a < 3; ++a)
         {
             compareVectorI(e.poseFine.axes.axis[a], at::kPoseFine + static_cast<uint32_t>(12 * a), "the fine axes", c,
                            call);
         }
+
         compareVectorI(e.poseFine.position, at::kPoseFine + 0x24, "the fine position", c, call);
         c.same(e.kind, get<uint32_t>(at::kKind), "the kind", call);
         c.same(e.health, get<int32_t>(at::kHealth), "the health", call);
@@ -305,6 +338,7 @@ public:
         c.same(e.lifetime, get<int32_t>(at::kLifetime), "the lifetime", call);
         c.same(e.scale, get<int32_t>(at::kScale), "the scale", call);
         c.same(e.drag, get<int32_t>(at::kDrag), "the drag", call);
+
         if (!still)
         {
             compareVectorI(e.velocityFine, at::kVelocityFine, "the fine velocity", c, call);
@@ -317,51 +351,62 @@ private:
     {
         std::memcpy(bytes_.data() + place, &value, sizeof value);
     }
+
     template <typename T>
     T get(uint32_t place) const
     {
         T value{};
+
         std::memcpy(&value, bytes_.data() + place, sizeof value);
+
         return value;
     }
+
     void putVectorS(uint32_t place, const Vector3s& v)
     {
         put<int16_t>(place, v.x);
         put<int16_t>(place + 2, v.y);
         put<int16_t>(place + 4, v.z);
     }
+
     void putVectorI(uint32_t place, const Vector3i& v)
     {
         put<int32_t>(place, v.x);
         put<int32_t>(place + 4, v.y);
         put<int32_t>(place + 8, v.z);
     }
+
     void putPose(uint32_t place, const Pose& p)
     {
         for (size_t a = 0; a < 3; ++a)
         {
             putVectorS(place + static_cast<uint32_t>(6 * a), p.axes.axis[a]);
         }
+
         putVectorI(place + 0x12, p.position);
     }
+
     void compareVectorS(const Vector3s& v, uint32_t place, const char* what, Comparison& c, uint64_t call)
     {
         c.same(v.x, get<int16_t>(place), what, call);
         c.same(v.y, get<int16_t>(place + 2), what, call);
         c.same(v.z, get<int16_t>(place + 4), what, call);
     }
+
     void compareVectorI(const Vector3i& v, uint32_t place, const char* what, Comparison& c, uint64_t call)
     {
         c.same(v.x, get<int32_t>(place), what, call);
         c.same(v.y, get<int32_t>(place + 4), what, call);
         c.same(v.z, get<int32_t>(place + 8), what, call);
     }
+
     void comparePose(const Pose& p, uint32_t place, const char* what, Comparison& c, uint64_t call)
     {
         for (size_t a = 0; a < 3; ++a)
         {
             compareVectorS(p.axes.axis[a], place + static_cast<uint32_t>(6 * a), what, c, call);
         }
+
         compareVectorI(p.position, place + 0x12, what, c, call);
     }
 
@@ -385,6 +430,7 @@ Vector3s randomVector(Random& r)
     {
         return {0, static_cast<int16_t>(r.chance(50) ? r.range(-0x4000, 0x4000) : 0), 0};
     }
+
     return {randomShort(r), randomShort(r), randomShort(r)};
 }
 
@@ -399,10 +445,12 @@ uint32_t randomKind(Random& r, Original& o)
     const uint32_t index = static_cast<uint32_t>(r.range(1, 362));
     const uint16_t flags = static_cast<uint16_t>(r.chance(50) ? r.range(0, 7) : r.next());
     const int16_t health = static_cast<int16_t>(r.next());
+
     o.game.kinds[index].flags = flags;
     o.game.kinds[index].health = health;
     o.put<uint16_t>(kObjectKinds + index * kObjectKindSize + 0xA, flags);
     o.put<int16_t>(kObjectKinds + index * kObjectKindSize + 0xC, health);
+
     // Now and then the kind with high bits (the original reads its low 9 for the table).
     return r.chance(10) ? (index | (r.next() & 0xFFFFFE00u)) : index;
 }
@@ -427,16 +475,21 @@ void randomEffect(Random& r, Effect& e)
     {
         axis = randomShort(r) == 0 ? Vector3s{0, 0, 0} : Vector3s{randomShort(r), randomShort(r), randomShort(r)};
     }
+
     e.pose.position = randomVectorI(r);
+
     if (r.chance(20))
     {
         e.pose.position.y = r.range(-3, 3);
     }
+
     e.drawn = {};
+
     for (Vector3i& axis : e.poseFine.axes.axis)
     {
         axis = randomVectorI(r);
     }
+
     e.poseFine.position = randomVectorI(r);
     e.id = static_cast<uint16_t>(r.next());
     e.side = static_cast<uint8_t>(r.range(0, 4));
@@ -463,27 +516,35 @@ void compareStep(const char* name, uint32_t routine, Ours ours, bool compareResu
     {
         return;
     }
+
     Original& o = original();
     World& world = *o.world;
     Random random;
     Comparison comparison(name);
     auto effect = std::make_unique<Effect>();
     auto theirs = std::make_unique<OriginalEffect>();
+
     for (uint64_t call = 0; call < kCalls; ++call)
     {
         Effect& e = *effect;
+
         randomEffect(random, e);
         theirs->from(e);
         comparison.call();
+
         const OriginalResult result = o.image.callThis(routine, theirs->self());
         const int32_t ourResult = ours(world, e);
+
         comparison.same(0, result.exception, "an exception", call);
+
         if (compareResult)
         {
             comparison.same(ourResult, static_cast<int32_t>(result.eax), "the result", call);
         }
+
         theirs->compare(e, comparison, call);
     }
+
     comparison.check();
 }
 
@@ -495,24 +556,31 @@ void compareMaking(const char* name, Ours ours, Theirs theirsCall, bool still)
     {
         return;
     }
+
     Original& o = original();
     World& world = *o.world;
     Random random;
     Comparison comparison(name);
     auto effect = std::make_unique<Effect>();
     auto theirs = std::make_unique<OriginalEffect>();
+
     for (uint64_t call = 0; call < kCalls; ++call)
     {
         randomFlight(random, o, world);
+
         const uint32_t kind = randomKind(random, o);
+
         theirs->clear();
         comparison.call();
+
         const OriginalResult result = theirsCall(random, o, *theirs, kind);
+
         ours(world, *effect, kind);
         comparison.same(0, result.exception, "an exception", call);
         comparison.same(world.random.state(), o.get<uint32_t>(kSimRandom), "the generator", call);
         theirs->compare(*effect, comparison, call, still);
     }
+
     comparison.check();
 }
 } // namespace
@@ -533,6 +601,7 @@ TEST_CASE("original: an effect's older move and its 128 Hz move")
             return 0;
         },
         false);
+
     compareStep(
         "Effect::flightModelStep", kFlightModelStep,
         [](World& world, Effect& e)
@@ -559,12 +628,14 @@ struct Arguments
 Arguments& arguments()
 {
     static Arguments a;
+
     return a;
 }
 
 void drawArguments(Random& r)
 {
     Arguments& a = arguments();
+
     a.position = randomVectorI(r);
     a.direction = randomVector(r);
     a.speed = r.chance(50) ? r.range(-0x400, 0x400) : static_cast<int32_t>(r.next());
@@ -648,6 +719,7 @@ TEST_CASE("original: the state words the drawing reads of every body in the air"
     {
         return;
     }
+
     // The routines (thiscall: the body in ecx; the drawn model's item: its axes, the words' count, the words).
     constexpr uint32_t kDropBodyWords = 0x414310;
     constexpr uint32_t kGuidedBodyWords = 0x4200F0;
@@ -671,32 +743,42 @@ TEST_CASE("original: the state words the drawing reads of every body in the air"
     const auto shell = std::make_unique<Shell>();
     const auto effect = std::make_unique<Effect>();
     const auto seat = std::make_unique<EjectionSeat>();
+
     for (uint64_t call = 0; call < 60000; ++call)
     {
         std::array<uint8_t, 0x120> theirs{};
         std::array<uint8_t, 0x60> item{};
         const auto write = [](std::span<uint8_t> bytes, size_t place, auto value)
         { std::memcpy(bytes.data() + place, &value, sizeof value); };
+
         const auto readShort = [&item](size_t place)
         {
             int16_t value = 0;
+
             std::memcpy(&value, item.data() + place, sizeof value);
+
             return value;
         };
+
         core::fixed::Axes axes{};
+
         for (size_t a = 0; a < 3; ++a)
         {
             axes.axis[a] = {static_cast<int16_t>(r.range(-0x4000, 0x4000)),
                             static_cast<int16_t>(r.range(-0x4000, 0x4000)),
                             static_cast<int16_t>(r.range(-0x4000, 0x4000))};
         }
+
         write(item, kItemAxes, axes);
+
         const int32_t age = static_cast<int32_t>(r.next());
+
         world.clock = r.next();
         o.put<uint32_t>(kSimClock, world.clock);
 
         const SimObject* body = nullptr;
         uint32_t routine = 0;
+
         switch (call % 6)
         {
         case 0:
@@ -705,12 +787,14 @@ TEST_CASE("original: the state words the drawing reads of every body in the air"
             body = drop.get();
             routine = kDropBodyWords;
             break;
+
         case 1:
             guided->age = age;
             write(theirs, kGuidedBodyAge, age);
             body = guided.get();
             routine = kGuidedBodyWords;
             break;
+
         case 2:
         case 3:
             effect->droppedStore = call % 6 == 3;
@@ -721,6 +805,7 @@ TEST_CASE("original: the state words the drawing reads of every body in the air"
             body = effect.get();
             routine = effect->droppedStore ? kStoreWords : kEffectWords;
             break;
+
         case 4:
             seat->parachuteToCome = r.range(0, 1) != 0;
             seat->age = age;
@@ -735,6 +820,7 @@ TEST_CASE("original: the state words the drawing reads of every body in the air"
             body = seat.get();
             routine = kSeatWords;
             break;
+
         default:
             shell->created = r.next();
             write(theirs, at::kCreated, shell->created);
@@ -742,17 +828,23 @@ TEST_CASE("original: the state words the drawing reads of every body in the air"
             routine = kShellWords;
             break;
         }
+
         scene::DrawnObject ours{};
+
         REQUIRE(scene::bodyStateWords(world, *body, ours));
+
         const uint32_t argument = address(item.data());
         const OriginalResult result = o.image.callThis(routine, address(theirs.data()), &argument, 1);
+
         c.call();
         c.same(0, result.exception, "a fault", call);
         c.same(ours.stateCount, readShort(kItemCount), "the words' count", call);
+
         for (size_t i = 0; i < static_cast<size_t>(ours.stateCount); ++i)
         {
             c.same(ours.states[i], readShort(kItemWords + 2 * i), "a word", call);
         }
+
         for (size_t i = 0; i < 9; ++i)
         {
             const Vector3s& axis = axes.axis[i / 3];
@@ -761,8 +853,10 @@ TEST_CASE("original: the state words the drawing reads of every body in the air"
                 ours.modelScale == 0
                     ? was
                     : static_cast<int16_t>(core::fixed::mulShift14(int32_t{was}, int32_t{ours.modelScale}));
+
             c.same(scaled, readShort(kItemAxes + 2 * i), "an axis scaled", call);
         }
     }
+
     c.check();
 }

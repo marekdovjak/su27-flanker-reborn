@@ -30,42 +30,51 @@ void BufferData(GLenum target, GLsizeiptr size, const void* data, GLenum usage)
 // EKA2L1 answers no question for the renderbuffer bound, remembered here, and for the samples of what is drawn into:
 // the player draws into a texture of its own, which has none.
 GLuint gRenderbuffer = 0;
+
 void BindRenderbuffer(GLenum target, GLuint name)
 {
     glBindRenderbuffer(target, name);
     gRenderbuffer = name;
 }
+
 // A flight's end deletes what it bound last: the next flight must not take that name for the window's own.
 void DeleteRenderbuffers(GLsizei count, const GLuint* names)
 {
     glDeleteRenderbuffers(count, names);
+
     for (GLsizei i = 0; i < count; ++i)
     {
         gRenderbuffer = names[i] == gRenderbuffer ? 0 : gRenderbuffer; // as the driver's own then
     }
 }
+
 // What is bound and whether it blends, kept here: asked for these the driver of a Nokia 808 waits until the chip has
 // drawn all it was given (8 to 10 ms a question).
 GLuint gFramebuffer = 0;
 TBool gBlend = EFalse;
+
 void BindFramebuffer(GLenum target, GLuint name)
 {
     glBindFramebuffer(target, name);
     gFramebuffer = name;
 }
+
 void DeleteFramebuffers(GLsizei count, const GLuint* names)
 {
     glDeleteFramebuffers(count, names);
+
     for (GLsizei i = 0; i < count; ++i)
     {
         gFramebuffer = names[i] == gFramebuffer ? 0 : gFramebuffer; // as the driver's own then
     }
 }
+
 void Enable(GLenum what)
 {
     glEnable(what);
     gBlend = what == GL_BLEND ? ETrue : gBlend;
 }
+
 void Disable(GLenum what)
 {
     glDisable(what);
@@ -79,21 +88,25 @@ void GetIntegerv(GLenum what, GLint* values)
         *values = static_cast<GLint>(gFramebuffer);
         return;
     }
+
     if (what == GL_BLEND)
     {
         *values = gBlend ? 1 : 0;
         return;
     }
+
     if (what == GL_RENDERBUFFER_BINDING)
     {
         *values = static_cast<GLint>(gRenderbuffer);
         return;
     }
+
     if (what == GL_SAMPLES)
     {
         *values = 0;
         return;
     }
+
     glGetIntegerv(what, values);
 }
 
@@ -104,6 +117,7 @@ _LIT(KFirstDraws, "E:\\Data\\Su27FlankerReborn\\User\\first-draws.txt");
 const TInt kProgramsKept = 32;
 const TInt kNamesLength = 80;
 const GLsizei kFewCorners = 6;
+
 struct Program
 {
     GLuint name;
@@ -111,6 +125,7 @@ struct Program
     TInt length;
     char attributes[kNamesLength];
 };
+
 Program gPrograms[kProgramsKept];
 TInt gProgramCount = 0;
 GLuint gProgram = 0; // the one in use
@@ -119,13 +134,17 @@ TBool gWritten = EFalse;
 TBool FirstDrawsAsked()
 {
     RFs fs;
+
     if (fs.Connect() != KErrNone)
     {
         return EFalse;
     }
+
     TEntry entry;
     const TBool there = fs.Entry(KFirstDraws, entry) == KErrNone;
+
     fs.Close();
+
     return there;
 }
 
@@ -133,19 +152,24 @@ TBool FirstDrawsAsked()
 void Write(const TDesC8& line)
 {
     RFs fs;
+
     if (fs.Connect() != KErrNone)
     {
         return;
     }
+
     RFile file;
+
     if (file.Open(fs, KFirstDraws, EFileWrite) == KErrNone)
     {
         TInt end = 0;
+
         file.Seek(ESeekEnd, end);
         file.Write(line);
         file.Flush();
         file.Close();
     }
+
     fs.Close();
 }
 
@@ -158,12 +182,14 @@ Program* Find(GLuint name)
             return &gPrograms[i];
         }
     }
+
     return nullptr;
 }
 
 void WriteOf(const Program& program, const char* what, TInt number, TInt of)
 {
     TBuf8<200> line;
+
     line.Copy(_L8("program "));
     line.AppendNum(static_cast<TInt>(program.name));
     line.Append(_L8(" ( "));
@@ -181,11 +207,14 @@ void WriteOf(const Program& program, const char* what, TInt number, TInt of)
 void BindAttribLocation(GLuint program, GLuint index, const char* name)
 {
     glBindAttribLocation(program, index, name);
+
     if (!gWritten)
     {
         return;
     }
+
     Program* one = Find(program);
+
     if (one == nullptr && gProgramCount < kProgramsKept)
     {
         one = &gPrograms[gProgramCount++];
@@ -193,10 +222,12 @@ void BindAttribLocation(GLuint program, GLuint index, const char* name)
         one->drawn = EFalse;
         one->length = 0;
     }
+
     for (; one != nullptr && *name != 0 && one->length < kNamesLength - 1; ++name)
     {
         one->attributes[one->length++] = *name;
     }
+
     if (one != nullptr)
     {
         one->attributes[one->length++] = ' ';
@@ -206,11 +237,14 @@ void BindAttribLocation(GLuint program, GLuint index, const char* name)
 void LinkProgram(GLuint program)
 {
     const Program* const one = gWritten ? Find(program) : nullptr;
+
     if (one != nullptr)
     {
         WriteOf(*one, "linked", 0, 1);
     }
+
     glLinkProgram(program);
+
     if (one != nullptr)
     {
         WriteOf(*one, "linked", 1, 1);
@@ -220,7 +254,9 @@ void LinkProgram(GLuint program)
 void DeleteProgram(GLuint program)
 {
     glDeleteProgram(program);
+
     Program* const one = Find(program);
+
     if (one != nullptr)
     {
         *one = gPrograms[--gProgramCount]; // its name may be given again
@@ -237,26 +273,33 @@ void UseProgram(GLuint program)
 Program* FirstDraw()
 {
     Program* const one = gWritten ? Find(gProgram) : nullptr;
+
     if (one == nullptr || one->drawn)
     {
         return nullptr;
     }
+
     one->drawn = ETrue;
+
     return one;
 }
 
 void DrawArrays(GLenum mode, GLint first, GLsizei count)
 {
     const Program* const one = FirstDraw();
+
     if (one != nullptr)
     {
         const GLsizei few = Min(count, kFewCorners);
+
         WriteOf(*one, "to draw", few, count);
         glDrawArrays(mode, first, few);
         glFinish();
         WriteOf(*one, "drawn", few, count);
     }
+
     glDrawArrays(mode, first, count);
+
     if (one != nullptr)
     {
         glFinish();
@@ -267,15 +310,19 @@ void DrawArrays(GLenum mode, GLint first, GLsizei count)
 void DrawElements(GLenum mode, GLsizei count, GLenum type, const void* indices)
 {
     const Program* const one = FirstDraw();
+
     if (one != nullptr)
     {
         const GLsizei few = Min(count, kFewCorners);
+
         WriteOf(*one, "to draw", few, count);
         glDrawElements(mode, few, type, indices);
         glFinish();
         WriteOf(*one, "drawn", few, count);
     }
+
     glDrawElements(mode, count, type, indices);
+
     if (one != nullptr)
     {
         glFinish();
@@ -390,13 +437,16 @@ bool ChipMemory(EGLDisplay display, unsigned& used, unsigned& all)
     static const Query query = reinterpret_cast<Query>(eglGetProcAddress("eglQueryProfilingDataNOK"));
     EGLint data[128];
     EGLint count = 0;
+
     if (query == nullptr || !query(display, kBoth, data, 128, &count) || count < 4 || data[0] != kTotal ||
         data[2] != kUsed)
     {
         return false;
     }
+
     all = static_cast<unsigned>(data[1]) / 1024;
     used = static_cast<unsigned>(data[3]) / 1024;
+
     return true;
 }
 
@@ -408,10 +458,12 @@ void BindTarget(GLuint name)
 void* glProcAddress(const char* name)
 {
     const TPtrC8 wanted(reinterpret_cast<const TUint8*>(name));
+
     if (wanted == _L8("glCreateProgram")) // asked for once each time the layer is loaded, before any program
     {
         gWritten = FirstDrawsAsked();
     }
+
     for (const Named& one : kFunctions)
     {
         if (wanted == TPtrC8(reinterpret_cast<const TUint8*>(one.name)))
@@ -419,6 +471,7 @@ void* glProcAddress(const char* name)
             return one.function;
         }
     }
+
     return nullptr;
 }
 

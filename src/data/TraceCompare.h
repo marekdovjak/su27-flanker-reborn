@@ -33,6 +33,7 @@ struct TraceNoiseEntry
     {
         return firstStep != 0 || lastStep != UINT32_MAX;
     }
+
     bool atStep(uint32_t step) const
     {
         return step >= firstStep && step <= lastStep;
@@ -67,10 +68,12 @@ public:
     {
         return count_;
     }
+
     const TraceNoiseEntry& entry(size_t index) const
     {
         return entries_[index];
     }
+
     // The line of the error (from 1).
     uint32_t errorLine() const
     {

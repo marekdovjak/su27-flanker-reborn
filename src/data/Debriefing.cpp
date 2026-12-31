@@ -23,10 +23,12 @@ template <typename T>
 T recordAt(std::span<const uint8_t> file, size_t at)
 {
     std::array<uint8_t, sizeof(T)> plain{};
+
     for (size_t i = 0; i < sizeof(T); ++i)
     {
         plain[i] = file[at + i];
     }
+
     return std::bit_cast<T>(plain);
 }
 
@@ -46,8 +48,10 @@ bool writeDebriefing(TraceSink& sink, const MissionHeadRecord& head, std::string
 {
     const uint16_t headSize = sizeof(MissionHeadRecord);
     const uint16_t titleSize = static_cast<uint16_t>(title.size());
+
     // The length counts itself.
     const uint32_t eventsSize = static_cast<uint32_t>(4 + events.size() * sizeof(DebriefingEvent));
+
     return sink.write(kVersion) && sink.write(bytesOf(headSize)) && sink.write(bytesOf(head)) &&
            sink.write(bytesOf(titleSize)) && sink.write({reinterpret_cast<const uint8_t*>(title.data()), titleSize}) &&
            sink.write(bytesOf(kEventsType)) && sink.write(bytesOf(eventsSize)) &&
@@ -57,10 +61,12 @@ bool writeDebriefing(TraceSink& sink, const MissionHeadRecord& head, std::string
 bool DebriefingReader::open(std::span<const uint8_t> file)
 {
     *this = DebriefingReader();
+
     if (file.size() < kBeforeTitle + 2)
     {
         return false;
     }
+
     for (size_t i = 0; i < kVersion.size(); ++i)
     {
         if (file[i] != kVersion[i])
@@ -68,22 +74,28 @@ bool DebriefingReader::open(std::span<const uint8_t> file)
             return false;
         }
     }
+
     const size_t titleSize = read16(file, kBeforeTitle);
     const size_t eventsAt = kBeforeTitle + 2 + titleSize; // their type and length
+
     if (read16(file, kVersion.size()) != sizeof(MissionHeadRecord) || file.size() < eventsAt + 6 ||
         read16(file, eventsAt) != kEventsType)
     {
         return false;
     }
+
     const size_t eventsSize = read32(file, eventsAt + 2);
+
     if (eventsSize < 4 || (eventsSize - 4) % sizeof(DebriefingEvent) != 0 || file.size() - eventsAt - 2 < eventsSize)
     {
         return false;
     }
+
     head_ = recordAt<MissionHeadRecord>(file, kVersion.size() + 2);
     title_ = {reinterpret_cast<const char*>(file.data()) + kBeforeTitle + 2, titleSize};
     events_ = file.subspan(eventsAt + 6, eventsSize - 4);
     size_ = eventsAt + 2 + eventsSize;
+
     return true;
 }
 

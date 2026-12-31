@@ -49,6 +49,7 @@ public:
         Going,   // yes: the pieces go
         Ended,   // Outgoing::end says how
     };
+
     struct Outgoing
     {
         Sending state = Sending::Nothing;
@@ -67,6 +68,7 @@ public:
         Whole, // all of it is there, the same as was offered: to be read, checked and written (written)
         Ended, // Incoming::end says how
     };
+
     struct Incoming
     {
         Getting state = Getting::Nothing;
@@ -82,12 +84,15 @@ public:
     void begin(Datagrams& datagrams, std::span<const std::array<uint8_t, 4>> own, uint32_t device);
     // The others are told when something goes on; then closed. What was refused is remembered for the next begin.
     void end();
+
     bool isOpen() const
     {
         return datagrams_ != nullptr;
     }
+
     // Something is offered, asked or on its way: end() would break it.
     bool busy() const;
+
     // What the others see of this device.
     void setName(std::string_view name)
     {
@@ -103,10 +108,12 @@ public:
     // Looks for the others from now on (`token`: the questions' number by chance), or no more.
     void lookFor(uint32_t token, uint32_t nowMs);
     void lookNoMore();
+
     bool looks() const
     {
         return looks_;
     }
+
     std::span<const Device> devices() const
     {
         return std::span(devices_).first(deviceCount_);
@@ -122,6 +129,7 @@ public:
     bool offer(const Device& to, const SharedFile& file, std::span<const uint8_t> bytes, uint64_t share,
                uint32_t nowMs);
     void giveUp();
+
     const Outgoing& outgoing() const
     {
         return out_;
@@ -133,6 +141,7 @@ public:
     {
         return in_;
     }
+
     // Yes: the file comes into `room`, which has its size and lives until it is written or ended.
     void keep(std::span<uint8_t> room, uint32_t nowMs);
     void refuse(uint32_t nowMs);
@@ -154,10 +163,12 @@ private:
     {
         return out_.state == Sending::Offered || out_.state == Sending::Asked || out_.state == Sending::Going;
     }
+
     bool gets() const
     {
         return in_.state == Getting::Asked || in_.state == Getting::Going || in_.state == Getting::Whole;
     }
+
     void send(const Address& to, const SharingPacket& says);
     void take(const Address& from, const SharingPacket& says, uint32_t nowMs);
     void takeDevice(const Address& from, const SharingPacket& says, uint32_t nowMs);
@@ -172,10 +183,12 @@ private:
     void endGetting(data::ShareEnd end, uint32_t nowMs);
     void remember(const Address& from, uint64_t share, data::ShareEnd end);
     bool isQuiet(uint32_t nowMs);
+
     bool has(size_t piece) const
     {
         return (pieces_[piece / 64] >> (piece % 64) & 1) != 0;
     }
+
     void removeDevice(size_t index);
 
     Datagrams* datagrams_ = nullptr;

@@ -29,6 +29,7 @@ std::vector<uint8_t> bmpFromBottomUpRgba(std::span<const uint8_t> rgba, int32_t 
     const uint32_t pixelBytes = rowBytes * static_cast<uint32_t>(height);
 
     std::vector<uint8_t> bmp;
+
     bmp.reserve(kFileHead + kInfoHead + pixelBytes);
     bmp.push_back('B');
     bmp.push_back('M');
@@ -46,42 +47,53 @@ std::vector<uint8_t> bmpFromBottomUpRgba(std::span<const uint8_t> rgba, int32_t 
     put32(bmp, kPixelsPerMetre);
     put32(bmp, 0); // colours used: none (no palette)
     put32(bmp, 0); // colours important: all
+
     for (int32_t y = 0; y < height; ++y)
     {
         const size_t row = static_cast<size_t>(y) * static_cast<size_t>(width) * 4;
+
         for (int32_t x = 0; x < width; ++x)
         {
             const size_t at = row + static_cast<size_t>(x) * 4;
+
             bmp.push_back(rgba[at + 2]);
             bmp.push_back(rgba[at + 1]);
             bmp.push_back(rgba[at]);
         }
+
         for (uint32_t pad = static_cast<uint32_t>(width) * 3; pad < rowBytes; ++pad)
         {
             bmp.push_back(0);
         }
     }
+
     return bmp;
 }
 
 bool capturePath(const Options& options, std::string& path)
 {
     path.clear();
+
     if (options.capture.empty())
     {
         return true;
     }
+
     if (isAbsolutePath(options.capture))
     {
         path = options.capture;
         return true;
     }
+
     std::string folder;
+
     if (!userFolder(options, folder))
     {
         return false;
     }
+
     path = pathIn(folder, options.capture);
+
     return true;
 }
 

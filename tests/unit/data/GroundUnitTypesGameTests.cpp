@@ -36,25 +36,33 @@ std::optional<std::vector<uint8_t>> readGameFile(std::string_view name)
     {
         return std::nullopt;
     }
+
     const std::string path = std::string(kGameDir) + "/" + std::string(name);
     std::FILE* file = std::fopen(path.c_str(), "rb");
+
     if (file == nullptr)
     {
         return std::nullopt;
     }
+
     std::vector<uint8_t> bytes;
     std::vector<uint8_t> buffer(65536);
     size_t got = 0;
+
     while ((got = std::fread(buffer.data(), 1, buffer.size(), file)) > 0)
     {
         bytes.insert(bytes.end(), buffer.begin(), buffer.begin() + static_cast<std::ptrdiff_t>(got));
     }
+
     const bool failed = std::ferror(file) != 0;
+
     std::fclose(file);
+
     if (failed)
     {
         return std::nullopt;
     }
+
     return bytes;
 }
 
@@ -67,9 +75,11 @@ public:
     Result find(std::string_view fileName, uint8_t& byte7) override
     {
         std::string name(fileName);
+
         std::transform(name.begin(), name.end(), name.begin(),
                        [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; });
         byte7 = 0;
+
         return names_.count(name) != 0 ? Result::Found : Result::Missing;
     }
 
@@ -82,26 +92,34 @@ bool readKinds(ObjectKindTable& kinds)
 {
     const std::optional<std::vector<uint8_t>> bytes = readGameFile(kShapeLibraryName);
     Library library;
+
     if (!bytes || library.open(*bytes) != LibraryError::None)
     {
         return false;
     }
+
     std::set<std::string> names;
     std::vector<uint8_t> list;
+
     for (uint16_t i = 0; i < library.count(); ++i)
     {
         const LibraryEntry entry = library.entry(i);
+
         names.insert(std::string(entry.nameView()));
+
         if (entry.nameView() == kShapeListName)
         {
             list.resize(entry.size);
+
             if (library.read(entry, list) != LibraryRead::Ok)
             {
                 return false;
             }
         }
     }
+
     LibraryShapes shapes(names);
+
     return readObjectKinds(list, shapes, kinds).error == ObjectKindsError::None;
 }
 
@@ -119,33 +137,43 @@ TEST_CASE("ground unit types: every type of SCE 1.5")
         MESSAGE("skipped: no game folder (REBORN_GAME_DIR)");
         return;
     }
+
     const std::optional<std::vector<uint8_t>> fsim = readGameFile("FSIM.LBB");
+
     REQUIRE(fsim.has_value());
+
     const std::optional<GroundUnitTables> read = readGroundUnitTables(*fsim);
     const std::optional<SimTables> sim = readSimTables(*fsim);
+
     REQUIRE(read.has_value());
     REQUIRE(sim.has_value());
+
     const GroundUnitTables& tables = *read;
     static ObjectKindTable kinds{};
+
     REQUIRE(readKinds(kinds));
 
     // The classes (data.md "The ground unit types").
     std::map<GroundUnitClass, int> classes;
     int samSites = 0;
+
     for (const GroundUnitTypeData& type : tables.types)
     {
         ++classes[type.unitClass()];
+
         if ((type.classFlags & kGroundUnitSamSite) != 0)
         {
             ++samSites;
             CHECK((type.unitClass() == GroundUnitClass::SearchRadar ||
                    type.unitClass() == GroundUnitClass::SearchTrackRadar));
         }
+
         CHECK(!type.nameText().empty());
         REQUIRE(type.kind > 0);
         REQUIRE(static_cast<size_t>(type.kind) < kObjectKinds);
         CHECK_MESSAGE(kinds[static_cast<size_t>(type.kind)].hasShape, type.nameText());
     }
+
     CHECK(classes[GroundUnitClass::Combat] == 19);
     CHECK(classes[GroundUnitClass::Launcher] == 3);
     CHECK(classes[GroundUnitClass::LauncherRadar] == 1);
@@ -159,10 +187,13 @@ TEST_CASE("ground unit types: every type of SCE 1.5")
 
     // Each class has the parts its load reads.
     int earlyWarningSensors = 0;
+
     for (const GroundUnitTypeData& type : tables.types)
     {
         INFO(type.nameText());
+
         const bool sensor = type.sensor != kNoRadarType;
+
         switch (type.unitClass())
         {
         case GroundUnitClass::Combat:
@@ -170,24 +201,30 @@ TEST_CASE("ground unit types: every type of SCE 1.5")
             CHECK(type.mountCount > 0);
             CHECK(type.channelCount > 0);
             break;
+
         case GroundUnitClass::Launcher:
             CHECK(type.mountCount == 1);
             CHECK(type.channelCount == 0);
             break;
+
         case GroundUnitClass::LauncherRadar:
             CHECK(type.mountCount == 1);
             CHECK(type.channelCount == 1);
             break;
+
         case GroundUnitClass::SearchRadar:
             CHECK(sensor);
             break;
+
         case GroundUnitClass::TrackRadar:
             CHECK(type.channelCount == 1);
             break;
+
         case GroundUnitClass::SearchTrackRadar:
             CHECK(sensor);
             CHECK(type.channelCount == 1);
             break;
+
         case GroundUnitClass::EarlyWarningRadar:
             REQUIRE(sensor);
             earlyWarningSensors += (tables.radarTypes[type.sensor].flags & kRadarEarlyWarning) != 0 ? 1 : 0;
@@ -195,15 +232,20 @@ TEST_CASE("ground unit types: every type of SCE 1.5")
             CHECK(type.channelCount == 0);
             CHECK(type.system == 0u);
             break;
+
         default:
             FAIL("a class SCE 1.5 has not");
         }
+
         // A mount's radar is the radar type of a fire channel of its system (the launchers' of their SAM site's).
         for (size_t m = type.firstMount; m < size_t{type.firstMount} + type.mountCount; ++m)
         {
             const uint8_t radar = tables.mounts[m].radarType;
+
             REQUIRE(radar != kNoRadarType);
+
             bool directed = false;
+
             for (const GroundUnitTypeData& other : tables.types)
             {
                 for (size_t c = other.firstChannel; c < size_t{other.firstChannel} + other.channelCount; ++c)
@@ -211,6 +253,7 @@ TEST_CASE("ground unit types: every type of SCE 1.5")
                     directed = directed || (other.system == type.system && tables.channels[c] == radar);
                 }
             }
+
             CHECK(directed);
         }
     }
@@ -230,10 +273,12 @@ TEST_CASE("ground unit types: every type of SCE 1.5")
         CHECK(radar.targetSlots <= 6);
         CHECK(radar.searchPeriod > 0);
     }
+
     // Every mount type's weapon a weapon type of FSIM.LBB: a gun's a gun (category 1), a launcher's a missile (4).
     for (const MountTypeData& mount : tables.mountTypes)
     {
         const WeaponTypeData& weapon = sim->weaponTypes[mount.weaponType];
+
         REQUIRE(weapon.present);
         CHECK(category(weapon) == ((mount.reach & kMountGun) != 0 ? 1u : 4u));
         CHECK(mount.rounds > 0);
@@ -247,11 +292,17 @@ TEST_CASE("aircraft types: the AI's numbers of SCE 1.5")
         MESSAGE("skipped: no game folder (REBORN_GAME_DIR)");
         return;
     }
+
     const std::optional<std::vector<uint8_t>> fsim = readGameFile("FSIM.LBB");
+
     REQUIRE(fsim.has_value());
+
     const std::optional<SimTables> sim = readSimTables(*fsim);
+
     REQUIRE(sim.has_value());
+
     static ObjectKindTable kinds{};
+
     REQUIRE(readKinds(kinds));
 
     // The radars: the Su-27, MiG-29 and F-15 the medium range's, the MiG-31 the long range's.
@@ -259,11 +310,14 @@ TEST_CASE("aircraft types: the AI's numbers of SCE 1.5")
     CHECK(sim->aircraftTypes[1].ai.radarKind == 0x1001);
     CHECK(sim->aircraftTypes[3].ai.radarKind == 0x1001);
     CHECK(sim->aircraftTypes[13].ai.radarKind == 0x2001);
+
     // The Su-27's ceiling: 13.5 km.
     CHECK(sim->aircraftTypes[0].ai.ceiling * 192 == 432000);
+
     for (size_t i = 0; i < kAircraftTypes; ++i)
     {
         const AircraftAiData& ai = sim->aircraftTypes[i].ai;
+
         INFO("aircraft type ", i);
         CHECK(ai.turnFactor > 0);
         CHECK(ai.rollRate > 0);
@@ -277,10 +331,12 @@ TEST_CASE("aircraft types: the AI's numbers of SCE 1.5")
         CHECK(ai.minSpeed < ai.cornerSpeed);
         CHECK(ai.pitchRate > 0);
         CHECK(ai.fuel > 0);
+
         for (size_t band = 0; band < kAircraftSpeedBands; ++band)
         {
             CHECK(ai.maxSpeeds[band] > ai.cornerSpeed);
         }
+
         for (const int16_t piece : ai.pieceKinds)
         {
             REQUIRE(piece > 0);

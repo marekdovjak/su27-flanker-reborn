@@ -117,6 +117,7 @@ void quarterTowards(Vector3s& axis, const Vector3s& leaders)
 {
     const auto step = [](int16_t own, int16_t theirs)
     { return lowWord(own + static_cast<int16_t>(static_cast<int16_t>(theirs - own) >> 2)); };
+
     axis = {step(axis.x, leaders.x), step(axis.y, leaders.y), step(axis.z, leaders.z)};
 }
 
@@ -131,11 +132,14 @@ void quarterTowards(Vector3i& axis, const Vector3i& leaders)
 void shrink(Vector3s& v)
 {
     int32_t length = sar(approxLength3(v.x, v.y, v.z), 10);
+
     if (lowWord(length) >= 4)
     {
         length = 4;
     }
+
     const int32_t shift = (length + 5) & 0xFF;
+
     v = {static_cast<int16_t>(sar(int32_t{v.x}, shift)), static_cast<int16_t>(sar(int32_t{v.y}, shift)),
          static_cast<int16_t>(sar(int32_t{v.z}, shift))};
 }
@@ -146,80 +150,105 @@ int32_t AiAircraft::modeTakeOff(World& world)
     const data::AircraftTypeData& type = world.game.tables.aircraftTypes[typeIndex];
     const uint32_t now = world.clock;
     const std::array<int16_t, 7>& travel = world.game.tables.switchTravel;
+
     // A flight's leader climbs at its own pitch, one alone at its type's steepest.
     int32_t pitch = kTakeOffPitch;
+
     if (tailId == 0)
     {
         pitch = lowWord(type.ai.climbSine);
     }
+
     switch (modeStep)
     {
     case kTakeOffRoll:
         wantedSpeed = kTakeOffSpeed;
         accel = type.ai.takeOffAcceleration;
         switches.set(kTakeOffFlaps, now, travel);
+
         if ((type.flags & kTypeAfterburner) != 0)
         {
             aiFlags |= kAiAfterburner;
             switches.set(Switches::kAfterburner, now, travel);
             wantedSpeed = add(wantedSpeed, 0x28);
         }
+
         ++modeStep;
         break;
+
     case kTakeOffRotate:
         if (type.ai.rotateSpeed <= speed)
         {
             accel = type.ai.acceleration;
             ++modeStep;
+
             return 0;
         }
+
         if (sub(type.ai.rotateSpeed, speed) < 0x1E)
         {
             // The nose comes up.
             trimAlpha = type.ai.rotateAlpha;
+
             return 0;
         }
+
         break;
+
     case kTakeOffClimb:
         climbTo(world, kTakeOffHeight, pitch);
+
         if (pose.position.y > kGearUpAbove)
         {
             switches.clear(Switches::kGear, now, travel);
             ++modeStep;
+
             return 0;
         }
+
         break;
+
     case kTakeOffFlapsUp:
         climbTo(world, kTakeOffHeight, pitch);
+
         if (pose.position.y > kFlapsUpAbove)
         {
             switches.clear(kTakeOffFlaps, now, travel);
             ++modeStep;
+
             return 0;
         }
+
         break;
+
     case kTakeOffJoin:
     {
         if (climbTo(world, kTakeOffHeight, pitch) == 0)
         {
             break;
         }
+
         // At the height: the afterburner off (the original clears its switch twice), then it joins the aircraft of
         // the run before it when that one flies, else its take-off is done.
         switches.clear(Switches::kAfterburner, now, travel);
         aiFlags &= ~kAiAfterburner;
         switches.clear(Switches::kAfterburner, now, travel);
+
         if (joinId == 0)
         {
             return -1;
         }
+
         Aircraft* joined = asAircraft(world.objects.find(joinId));
+
         if (joined == nullptr ||
             world.game.tables.aircraftTypes[joined->typeIndex].groundHeight == joined->pose.position.y)
         {
             return -1;
         }
+
         Aircraft* top = joined->topLeader();
+
         if (tailId != 0)
         {
             // Its own followers come with it.
@@ -230,24 +259,32 @@ int32_t AiAircraft::modeTakeOff(World& world)
         {
             top->tailId = id;
         }
+
         top->flightFlags = static_cast<uint16_t>(top->flightFlags | kFlightCanLead);
         leader = joined;
+
         // It and the flight's tail on the radio (no tail: the original reads through none, never so).
         radioJoin(world, *this);
+
         if (id != top->tailId)
         {
             Aircraft* const tail = asAircraft(world.objects.find(top->tailId));
+
             if (tail != nullptr)
             {
                 radioJoin(world, *tail);
             }
         }
+
         setWaypoint(world, kWaypointWingmenOn);
+
         return 0;
     }
+
     default:
         break;
     }
+
     return 0;
 }
 
@@ -256,21 +293,27 @@ void AiAircraft::flyFinal(World& world)
     const data::AircraftTypeData& type = world.game.tables.aircraftTypes[typeIndex];
     const Approach approach = world.airfields.approach(static_cast<size_t>(approachSlot), world.game.trigTables());
     Vector3i toTouchdown = sub(pose.position, approach.touchdown);
+
     if ((type.flags & kTypeTogether) != 0)
     {
         // Its own lane beside the runway's axis.
         const int16_t alongX = approach.along.x;
         const int16_t alongZ = approach.along.z;
+
         toTouchdown.x =
             sub(toTouchdown.x, int32_t{lowWord(static_cast<int16_t>(alongX >> 2) + static_cast<int16_t>(alongZ >> 5))});
         toTouchdown.z =
             sub(toTouchdown.z, int32_t{lowWord(static_cast<int16_t>(alongZ >> 2) - static_cast<int16_t>(alongX >> 5))});
     }
+
     toTouchdown.y = 0;
+
     Vector3s direction{};
+
     scaleTo14(toTouchdown, direction);
     normalize(direction);
     finalDistance = add(approxLength3(toTouchdown.x, toTouchdown.y, toTouchdown.z), 0x280);
+
     if (lowWord(dot14(direction, pose.axes.axis[0])) > 0)
     {
         // Past the touchdown.
@@ -280,6 +323,7 @@ void AiAircraft::flyFinal(World& world)
     // The bank: by the distance off the runway's line and by the drift across it.
     const int32_t lateral = mulShift14Wide(finalDistance, dot14(approach.across, direction));
     int16_t offLine = 0;
+
     if (static_cast<int32_t>(static_cast<uint32_t>(lateral) & 0xFFFFFFFEu) < -32000)
     {
         offLine = -16000;
@@ -287,17 +331,22 @@ void AiAircraft::flyFinal(World& world)
     else
     {
         int32_t half = sar(lateral, 1);
+
         if (half >= 16000)
         {
             half = 16000;
         }
+
         offLine = lowWord(half);
     }
+
     const int32_t acrossNose = dot14(pose.axes.axis[0], approach.across);
+
     // (The original masks bits 12 and 13 of the product away before its shift.)
     const uint32_t kept = world.corrections.has(data::Correction::Rounding) ? 0xFFFFFFFFu : 0xFFFFCFFFu;
     int32_t drift =
         sar(static_cast<int32_t>(static_cast<uint32_t>(mul(int32_t{lowWord(shl(speed, 4))}, acrossNose)) & kept), 12);
+
     if (drift < -0x4B00)
     {
         drift = -0x4B00;
@@ -306,8 +355,10 @@ void AiAircraft::flyFinal(World& world)
     {
         drift = 0x4B00;
     }
+
     int32_t sum = add(int32_t{offLine}, drift);
     int16_t bank = 0;
+
     if (sum > 0x376C)
     {
         bank = -0x376C;
@@ -315,12 +366,15 @@ void AiAircraft::flyFinal(World& world)
     else
     {
         sum = x86::neg(sum);
+
         if (sum >= 0x376C)
         {
             sum = 0x376C;
         }
+
         bank = lowWord(sum);
     }
+
     wantedUp = {pose.axes.axis[2].x, 0, pose.axes.axis[2].z};
     normalize(wantedUp);
     wantedUp.x = lowWord(sar(mul(int32_t{wantedUp.x}, int32_t{bank}), 14));
@@ -331,10 +385,14 @@ void AiAircraft::flyFinal(World& world)
 
     // The nose turned by the bank's up axis, the fine nose by the fine one.
     Axes& a = pose.axes;
+
     a.axis[0].x = lowWord(a.axis[0].x + sar(mul(int32_t{a.axis[1].x}, 0x99), 14));
     a.axis[0].z = lowWord(a.axis[0].z + sar(mul(int32_t{a.axis[1].z}, 0x99), 14));
+
     const Vector3i sideFine{poseFine.axes.axis[1].x, 0, poseFine.axes.axis[1].z};
+
     addScaledFine(poseFine.axes.axis[0], 0x4C8, sideFine);
+
     if (afterFm12(world))
     {
         orthonormalize(pose.axes);
@@ -342,6 +400,7 @@ void AiAircraft::flyFinal(World& world)
 
     // The vertical speed toward the glide path, 3/64 of the distance high.
     int32_t climb = sub(sar(mul(finalDistance, 3), 6), pose.position.y);
+
     if (static_cast<int32_t>(static_cast<uint32_t>(climb) & 0xFFFFFFF8u) < -0xC0)
     {
         velocity.y = lowWord(velocity.y - 0x18);
@@ -349,12 +408,15 @@ void AiAircraft::flyFinal(World& world)
     else
     {
         climb = sar(climb, 3);
+
         if (climb >= 0x14)
         {
             climb = 0x14;
         }
+
         velocity.y = lowWord(velocity.y + climb);
     }
+
     if (slowIn <= 0)
     {
         wantedSpeed = add(type.ai.approachSpeed, sar(finalDistance, 12));
@@ -368,11 +430,14 @@ int32_t AiAircraft::modeLanding(World& world)
     const std::array<int16_t, 7>& travel = world.game.tables.switchTravel;
     const auto regionHeight = [&world](const Vector3i& at)
     { return world.ground != nullptr ? world.ground->regionHeight(at.z, at.x, RegionDetail::Quarter).height : 0; };
+
     if (modeStep < kLandingFinal)
     {
         aiFlags |= kAiFollowsTerrain;
     }
+
     trimAlpha = sar(sub(int32_t{800}, int32_t{indicatedSpeed}), 2);
+
     switch (modeStep)
     {
     case kLandingApproach:
@@ -381,62 +446,82 @@ int32_t AiAircraft::modeLanding(World& world)
             // The approach of the airfield nearest to the landing's waypoint, held to the end of its flight.
             approachSlot = world.airfields.nearest(route[waypoint].position);
         }
+
         wantedSpeed = kLandingSpeed;
         ++modeStep;
         [[fallthrough]];
+
     case kLandingTurnOut:
         if (turnTo(world, approachPoint(world).entry) != 0)
         {
             ++modeStep;
+
             int32_t height = add(regionHeight(pose.position), 0x12C0);
+
             if (height <= 0x7D00)
             {
                 height = 0x7D00;
             }
+
             startHeight = height;
+
             return 0;
         }
+
         break;
+
     case kLandingClimb:
         if (climbTo(world, startHeight, 0) != 0)
         {
             ++modeStep;
+
             if (static_cast<int8_t>(type.flags & kTypeClass) > kBomberClass)
             {
                 // The smaller ones turn back at once.
                 ++modeStep;
+
                 return 0;
             }
         }
+
         break;
+
     case kLandingFlyOut:
         if (slowIn <= 0)
         {
             const Vector3i away = sub(approachPoint(world).entry, pose.position);
+
             if (approxLength3(away.x, away.y, away.z) > kFlyOutDistance)
             {
                 ++modeStep;
                 return 0;
             }
         }
+
         break;
+
     case kLandingTurnBack:
         if (turnTo(world, approachPoint(world).entry) != 0)
         {
             ++modeStep;
             return 0;
         }
+
         break;
+
     case kLandingLineUp:
         if (slowIn <= 0)
         {
             // The nose held on the approach's first point while it is ahead and far.
             const Vector3i entry = approachPoint(world).entry;
             const Vector3i offset{sub(entry.x, pose.position.x), 0, sub(entry.z, pose.position.z)};
+
             scaleTo14(offset, toPoint);
             normalize(toPoint);
+
             const int32_t beyond = sub(approxLength3(offset.x, offset.y, offset.z), shl(speed, 5));
             const int32_t ahead = dot14(pose.axes.axis[0], toPoint);
+
             if (beyond < 0 || lowWord(ahead) < kOnTrack)
             {
                 wantedSpeed = kFinalSpeed;
@@ -447,51 +532,71 @@ int32_t AiAircraft::modeLanding(World& world)
                 pose.axes.axis[0] = toPoint;
                 poseFine.axes.axis[0] = toFine(toPoint);
             }
+
             upright(*this);
+
             if (afterFm12(world))
             {
                 orthonormalize(pose.axes);
                 orthonormalizeFine(poseFine.axes);
+
                 return 0;
             }
         }
+
         break;
+
     case kLandingTurnFinal:
         if (turnTo(world, approachPoint(world).threshold) != 0)
         {
             ++modeStep;
             return 0;
         }
+
         break;
+
     case kLandingFinal:
         flyFinal(world);
+
         if (finalDistance < kFlapsWithin)
         {
             switches.set(kTakeOffFlaps, now, travel);
             ++modeStep;
+
             return 0;
         }
+
         break;
+
     case kLandingFinalGear:
         flyFinal(world);
+
         if (finalDistance < kGearWithin)
         {
             switches.set(Switches::kGear, now, travel);
             ++modeStep;
+
             return 0;
         }
+
         break;
+
     case kLandingFinalAirbrake:
         flyFinal(world);
+
         if (finalDistance < kAirbrakeWithin)
         {
             switches.set(Switches::kAirbrake, now, travel);
             ++modeStep;
+
             return 0;
         }
+
         break;
+
     case kLandingClaim:
         flyFinal(world);
+
         if (finalDistance < kClaimWithin)
         {
             if (world.airfields.claimRunway(world, static_cast<size_t>(approachSlot), kRunwayHeld))
@@ -502,27 +607,36 @@ int32_t AiAircraft::modeLanding(World& world)
             {
                 // The runway busy: the gear up and around, 300 m over the ground's region.
                 switches.clear(Switches::kGear, now, travel);
+
                 const int32_t height = regionHeight(pose.position);
+
                 wantedSpeed = kLandingSpeed;
                 modeStep = kLandingGoAround;
                 startHeight = add(height, 0x2580);
             }
+
             aiFlags |= kAiBusy;
+
             return 0;
         }
+
         break;
+
     case kLandingFlare:
         trimAlpha = type.ai.rotateAlpha;
         flyFinal(world);
+
         if (type.groundHeight < pose.position.y)
         {
             return 0;
         }
+
         velocity.y = 0;
         pose.position.y = type.groundHeight;
         poseFine.position.y = shl(type.groundHeight, 3);
         ++modeStep;
         [[fallthrough]];
+
     case kLandingRollOut:
     {
         // On the runway: braking, the chute out, level, its wingman told.
@@ -533,18 +647,22 @@ int32_t AiAircraft::modeLanding(World& world)
         upright(*this);
         pose.axes.axis[0].y = 0;
         poseFine.axes.axis[0] = toFine(Vector3s{pose.axes.axis[0].x, 0, pose.axes.axis[0].z});
+
         if (afterFm12(world))
         {
             orthonormalize(pose.axes);
             orthonormalizeFine(poseFine.axes);
         }
+
         rates = {0, 0, 0};
         tellWingman(world, kMessageLeaderLanded, 0);
         ++modeStep;
         [[fallthrough]];
     }
+
     case kLandingChute:
         trimAlpha = 0;
+
         if (speed < kChuteBelowSpeed)
         {
             if ((type.flags & kTypeDragChute) != 0)
@@ -552,39 +670,54 @@ int32_t AiAircraft::modeLanding(World& world)
                 switches.clear(Switches::kChute, now, travel);
                 dropDragChute(world, *this);
             }
+
             ++modeStep;
         }
+
         break;
+
     case kLandingStopped:
         trimAlpha = 0;
+
         if (speed == 0)
         {
             switches.clear(kLandingParts, now, travel);
             manoeuvreTime = kStoppedWait;
             ++modeStep;
+
             return 0;
         }
+
         break;
+
     case kLandingLeave:
         trimAlpha = 0;
+
         if (manoeuvreTime < 0)
         {
             // Its flight ends here (the original's 1, the step's "finished", where the other modes give -1).
             leaveFlight(world);
+
             return 1;
         }
+
         break;
+
     case kLandingGoAround:
         if (climbTo(world, startHeight, 0) != 0)
         {
             tellWingman(world, kMessageRejoin, 0);
             setWaypoint(world, kWaypointLanding);
+
             return 0;
         }
+
         break;
+
     default:
         break;
     }
+
     return 0;
 }
 
@@ -596,46 +729,60 @@ Approach AiAircraft::approachPoint(const World& world) const
 int32_t AiAircraft::modeFormation(World& world)
 {
     Aircraft* lead = leader;
+
     if (lead == nullptr)
     {
         // No leader any more: the route's last point.
         waypoint = static_cast<int16_t>(waypointCount - 1);
         setWaypoint(world, route[waypoint].kind);
+
         return 0;
     }
+
     if ((topLeader()->flags & kObjectPlayer) != 0 && afterFm12(world))
     {
         // A flight the player leads collides with everything.
         collision.flags =
             static_cast<uint8_t>(collision.flags | kCollideTerrain | kCollideCellObjects | kCollideObjects);
     }
+
     mach = lead->mach;
+
     const data::AircraftTypeData& type = world.game.tables.aircraftTypes[typeIndex];
+
     switch (phase)
     {
     case kFormationMeasure:
         measureAspect(*lead);
         ++phase;
         [[fallthrough]];
+
     case kFormationJoin:
         if (targetRange < 0x4B && aspectCos > 0x3DD1 && targetCos > 0x3C23)
         {
             // Within 600 m of its slot, lined up: glued.
             ++phase;
+
             return 0;
         }
+
         // Into its slot by the pursuit of its leader.
         beta = lowWord(beta - static_cast<int16_t>(beta >> 4));
         engage(world, *lead);
         pursue(world, lead);
+
         return 0;
+
     case kFormationGlued:
     {
         const Pose& leadersPath = lead->flightPose();
+
         quarterTowards(pose.axes.axis[0], leadersPath.axes.axis[0]);
         quarterTowards(pose.axes.axis[1], leadersPath.axes.axis[1]);
         orthonormalize(pose.axes);
+
         const PoseFine& leadersFine = lead->flightPoseFine();
+
         quarterTowards(poseFine.axes.axis[0], leadersFine.axes.axis[0]);
         quarterTowards(poseFine.axes.axis[1], leadersFine.axes.axis[1]);
         orthonormalizeFine(poseFine.axes);
@@ -647,6 +794,7 @@ int32_t AiAircraft::modeFormation(World& world)
         {
             // Every 16 steps the leader's switches taken over.
             const uint16_t different = static_cast<uint16_t>(switches.on ^ lead->switches.on);
+
             if (different != 0)
             {
                 if ((different & Switches::kGear) != 0 && (lead->switches.on & Switches::kGear) != 0)
@@ -657,16 +805,21 @@ int32_t AiAircraft::modeFormation(World& world)
                     {
                         split(world, 0);
                         waypoint = static_cast<int16_t>(waypointCount - 2);
+
                         return -1;
                     }
+
                     flightFlags = static_cast<uint16_t>(flightFlags | kFlightClose);
                 }
+
                 // The leader's chute dropped: ours dropped too.
                 if ((different & Switches::kChute) != 0 && (switches.on & Switches::kChute) != 0)
                 {
                     dropDragChute(world, *this);
                 }
+
                 switches.toggle(different, world.clock, world.game.tables.switchTravel);
+
                 if ((switches.on & Switches::kAfterburner) != 0)
                 {
                     aiFlags |= kAiAfterburner;
@@ -684,17 +837,22 @@ int32_t AiAircraft::modeFormation(World& world)
                       lowWord(static_cast<int16_t>(lead->pose.position.z) - static_cast<int16_t>(pose.position.z))};
         const int32_t distance = approxLength3(slot.x, slot.y, slot.z);
         const Axes& axis = lead->pose.axes;
+
         if ((flightFlags & kFlightClose) != 0)
         {
             const auto close = [](int16_t own, int16_t aside, int16_t up, int16_t nose)
             {
                 const int16_t offset = lowWord((aside >> 2) - (up >> 4) - (nose >> 2) - (nose >> 1) + aside);
+
                 return lowWord(own + static_cast<int16_t>(offset >> 4));
             };
+
             slot = {close(slot.x, axis.axis[2].x, axis.axis[1].x, axis.axis[0].x),
                     close(slot.y, axis.axis[2].y, axis.axis[1].y, axis.axis[0].y),
                     close(slot.z, axis.axis[2].z, axis.axis[1].z, axis.axis[0].z)};
+
             Vector3s local = toInner(axis, slot);
+
             if (local.z > 0x3C0)
             {
                 // Far aside: straight back toward it.
@@ -706,16 +864,20 @@ int32_t AiAircraft::modeFormation(World& world)
             {
                 shrink(local);
             }
+
             slot = toOuter(axis, local);
         }
         else
         {
             const bool gearDown = (switches.on & Switches::kGear) != 0;
+
             const auto open = [gearDown](int16_t own, int16_t aside, int16_t up, int16_t nose)
             {
                 const int16_t out = static_cast<int16_t>(gearDown ? aside >> 2 : aside >> 1);
+
                 return lowWord(own + static_cast<int16_t>(lowWord(out - (up >> 5) - nose) >> 2));
             };
+
             slot = {open(slot.x, axis.axis[2].x, axis.axis[1].x, axis.axis[0].x),
                     open(slot.y, axis.axis[2].y, axis.axis[1].y, axis.axis[0].y),
                     open(slot.z, axis.axis[2].z, axis.axis[1].z, axis.axis[0].z)};
@@ -728,19 +890,23 @@ int32_t AiAircraft::modeFormation(World& world)
             world.ground != nullptr
                 ? world.ground->regionHeight(pose.position.z, pose.position.x, RegionDetail::Cell).height
                 : 0;
+
         if (lead->pose.position.y > height && add(region, 0xC80) > height)
         {
             if ((flightFlags & kFlightClose) == 0)
             {
                 slot.y = lowWord(sar(sub(lead->pose.position.y, pose.position.y), 2));
             }
+
             if (slot.y >= 10)
             {
                 slot.y = 10;
             }
+
             if (sub(type.groundHeight, 8) > pose.position.y)
             {
                 detach(world, 0);
+
                 if ((switches.on & Switches::kGear) != 0 && pose.axes.axis[0].y > -0xB1D &&
                     world.airfields.nearestWithin(pose.position) >= 0)
                 {
@@ -755,9 +921,11 @@ int32_t AiAircraft::modeFormation(World& world)
                 {
                     setWaypoint(world, kAiPointDestroyed);
                 }
+
                 velocity.y = 0;
                 waypoint = waypointCount;
                 aiFlags |= kAiBusy;
+
                 return 0;
             }
         }
@@ -767,6 +935,7 @@ int32_t AiAircraft::modeFormation(World& world)
         Vector3s pull{static_cast<int16_t>(lowWord(lead->velocity.x - velocity.x) >> 1),
                       static_cast<int16_t>(lowWord(lead->velocity.y - velocity.y) >> 1),
                       static_cast<int16_t>(lowWord(lead->velocity.z - velocity.z) >> 1)};
+
         if (type.groundHeight != pose.position.y)
         {
             velocity.x = lowWord(static_cast<int16_t>(lowWord(pull.x + slot.x) >> 2) + velocity.x);
@@ -780,19 +949,23 @@ int32_t AiAircraft::modeFormation(World& world)
                 pull.x = 0;
                 velocity.x = lead->velocity.x;
             }
+
             if (magnitude16(pull.z) <= 1)
             {
                 pull.z = 0;
                 velocity.z = lead->velocity.z;
             }
+
             if (pull.y < 0)
             {
                 pull.y = 0;
             }
+
             velocity.x = lowWord(velocity.x + pull.x);
             velocity.y = lowWord(pull.y + velocity.y);
             velocity.z = lowWord(velocity.z + pull.z);
         }
+
         speed = lowWord(static_cast<int32_t>(length(velocity)));
 
         if (minSpeed > lead->indicatedSpeed || lead->alpha > 0x555 || lead->alpha < -0x2AA)
@@ -804,14 +977,18 @@ int32_t AiAircraft::modeFormation(World& world)
         else
         {
             indicatedSpeed = lead->indicatedSpeed;
+
             if (distance > 0x5DC0)
             {
                 phase = kFormationMeasure;
             }
         }
+
         flightFlags = static_cast<uint16_t>(flightFlags | kFlightGlued);
+
         return 0;
     }
+
     case kFormationBreak:
         switches.clear(0xFFFF, world.clock, world.game.tables.switchTravel);
         manoeuvreTime = 0x60;
@@ -820,6 +997,7 @@ int32_t AiAircraft::modeFormation(World& world)
         flightFlags = static_cast<uint16_t>(flightFlags & ~kFlightGlued);
         ++phase;
         [[fallthrough]];
+
     case kFormationOrder:
     {
         if (manoeuvreTime != 0)
@@ -827,22 +1005,30 @@ int32_t AiAircraft::modeFormation(World& world)
             // Turning away from its leader first.
             engage(world, *lead);
             pursue(world, lead);
+
             return 0;
         }
+
         const uint16_t orders = flightFlags;
+
         if ((orders & kFlightOrderAttack) != 0)
         {
             // The attack ordered: at its target from its top leader's waypoint; without one the route.
             flightFlags = static_cast<uint16_t>(orders & ~(kFlightJoined | kFlightOrderRoute | kFlightOrderAttack));
             followTopLeader(world);
+
             const SimObject* const at = target.get();
+
             if (at == nullptr)
             {
                 detach(world, 0);
                 setWaypoint(world, route[waypoint].kind);
+
                 return 0;
             }
+
             detach(world, at->id);
+
             if ((at->flags & kObjectMoving) != 0)
             {
                 mode = kAiAirCombat;
@@ -854,40 +1040,52 @@ int32_t AiAircraft::modeFormation(World& world)
                 phase = kRocketsWeapon;
                 shots = 1;
             }
+
             return 0;
         }
+
         if ((orders & kFlightOrderRoute) == 0)
         {
             phase = kFormationJoin;
             return 0;
         }
+
         // Back on the route at its top leader's waypoint; a wingman that answers takes its place behind the leader.
         flightFlags = static_cast<uint16_t>(orders & ~(kFlightJoined | kFlightOrderRoute));
+
         Aircraft* follower = wingman(world);
+
         followTopLeader(world);
         setWaypoint(world, route[waypoint].kind);
+
         if (follower != nullptr && (follower->flightFlags & kFlightJoined) != 0)
         {
             follower->leader = lead;
             leader = flightTail(world);
             topLeader()->tailId = id;
         }
+
         return 0;
     }
+
     default:
         break;
     }
+
     return 0;
 }
 
 void AiAircraft::followTopLeader(World& world)
 {
     const Aircraft* top = topLeader();
+
     waypoint = top->waypoint;
+
     if (top != &world.player && (flightFlags & kFlightFree) != 0)
     {
         ++waypoint;
     }
+
     if (waypoint < 1)
     {
         waypoint = 1;
@@ -895,10 +1093,12 @@ void AiAircraft::followTopLeader(World& world)
     else
     {
         int32_t last = waypointCount - 1;
+
         if (last >= waypoint)
         {
             last = waypoint;
         }
+
         waypoint = static_cast<int16_t>(last);
     }
 }
@@ -912,21 +1112,27 @@ int32_t AiAircraft::modeWingmenOff(World& world)
         {
             ++phase;
         }
+
         return 0;
     }
+
     if (phase != 2)
     {
         return 0;
     }
+
     if (--searchIn > 0)
     {
         return 0;
     }
+
     const int32_t at = waypoint;
+
     if (waypointCount - 1 <= at || route[at + 1].kind == kAiPointWingmenOff)
     {
         return -1;
     }
+
     // A top leader of a flight tells its wingmen to break off, and waits; else it flies on without the terrain.
     if ((flightFlags & kFlightCanLead) != 0 && (flightFlags & kFlightJoined) == 0 && leader == nullptr &&
         tellFlight(world, kMessageOrderBugout, 0))
@@ -934,7 +1140,9 @@ int32_t AiAircraft::modeWingmenOff(World& world)
         searchIn = kWingmenOffWait;
         return 0;
     }
+
     aiFlags &= ~kAiFollowsTerrain;
+
     return -1;
 }
 
@@ -946,51 +1154,64 @@ int32_t AiAircraft::modeAwacs(World& world)
         SideContacts* const table = world.contacts.peek(side);
         Vector3s last{0, 0, 0};
         int32_t lastDistance = 0;
+
         for (SimObject* object = world.objects.first(); object != nullptr; object = object->next())
         {
             if ((object->flags & kObjectMoving) == 0 || (object->flags & kObjectTarget) == 0)
             {
                 continue;
             }
+
             // The direction to it is kept in toPoint whatever the answer.
             const int32_t distance = directionTo(toPoint, object->pose.position, pose.position);
+
             if (distance > radarReach(world, *object, kAwacsRange, toPoint, false) || distance < kAwacsNearest ||
                 object->speed > kAwacsFastest || object->speed < kAwacsSlowest)
             {
                 continue;
             }
+
             if (pose.position.y > object->pose.position.y)
             {
                 // Its nose along the line, in 16 bits (|-0x8000| stays below 0: the original's).
                 const int16_t along = lowWord(dot14(toPoint, object->pose.axes.axis[0]));
                 const int16_t sign = static_cast<int16_t>(along >> 15);
+
                 if (static_cast<int16_t>((along ^ sign) - sign) <= kAwacsAcross)
                 {
                     continue;
                 }
             }
+
             if (!lineOfSight(world, pose.position, object->pose.position))
             {
                 continue;
             }
+
             const int32_t apart = sub(distance, lastDistance);
+
             if (apart > -kAwacsSameApart && apart < kAwacsSameApart && dot14(last, toPoint) > kAwacsSameDirection)
             {
                 continue;
             }
+
             uint16_t marks = 0;
+
             if (distance < SideContacts::kNearAircraft && (object->flags & kObjectAircraft) != 0)
             {
                 marks = object->side == side ? uint16_t{kContactOwnSide} : uint16_t{kContactOtherSide};
             }
+
             if (table != nullptr)
             {
                 table->report(world, *object, static_cast<uint16_t>(marks | kContactHeading));
             }
+
             lastDistance = distance;
             last = toPoint;
         }
     }
+
     return modeRoute(world);
 }
 
@@ -1000,11 +1221,13 @@ int32_t AiAircraft::modeDestroyed(World& world)
     // lowered until it points steeply down.
     Axes& a = pose.axes;
     const int32_t step = modeStep;
+
     if (step == 1)
     {
         if (a.axis[0].y > 0x3C23)
         {
             const int16_t push = lowWord(sar(shl(int32_t{lowWord(pitchLimit)}, 14), 14));
+
             a.axis[0].x = lowWord(a.axis[0].x + push);
             a.axis[0].z = lowWord(push + a.axis[0].z);
         }
@@ -1016,18 +1239,23 @@ int32_t AiAircraft::modeDestroyed(World& world)
     else if (step == 2)
     {
         const int32_t limit = lowWord(pitchLimit);
+
         a.axis[0].y = lowWord(sar(x86::neg(sub(shl(limit, 14), limit)), 14) + a.axis[0].y);
+
         if (a.axis[0].y < -0x3106)
         {
             modeStep = step + 1;
         }
     }
+
     poseFine.axes = toFine(pose.axes);
+
     if (afterFm12(world))
     {
         orthonormalize(pose.axes);
         orthonormalizeFine(poseFine.axes);
     }
+
     return 0;
 }
 

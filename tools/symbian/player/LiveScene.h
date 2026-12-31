@@ -43,6 +43,7 @@ public:
     {
         return {error_.data(), errorLength_};
     }
+
     // The simulation brought to the clock's `now` (ms) once its next frame is due; whether it was.
     bool step(uint32_t now);
     // The ms until its next frame.
@@ -51,17 +52,20 @@ public:
     int64_t timeMs();
     // It has rested: its pictures go on from now, none is late.
     void rested();
+
     // The aircraft's room in the page of kScreenWidth x screenHeight() pixels.
     void setRoom(float left, float right)
     {
         left_ = left;
         right_ = right;
     }
+
     // The ground around the aircraft and every model seen are made: it can be shown.
     bool whole() const
     {
         return whole_;
     }
+
     // How long its pictures took the window's thread since the last call, in µs: how many, all of them, the longest.
     struct Times
     {
@@ -72,6 +76,7 @@ public:
         uint64_t objects = 0;
         uint64_t passes = 0;
     };
+
     Times takeTimes();
     // What the renderer's parts hold now (the ground's chunks, the models, the draws), for the log.
     void describe(bridge::Path& line) const;
@@ -83,6 +88,7 @@ public:
     {
         return moved_;
     }
+
     // The latest picture into the framebuffer bound; the renderer is made at the first one. False: it cannot be drawn
     // (error()).
     bool draw(const render::gl::Functions& gl, unsigned long long (*microseconds)(), unsigned depthBits,
@@ -98,6 +104,7 @@ private:
         explicit QuietHost(bridge::Io& io) : io_(io) {}
         void log(std::string_view line) override;
         std::span<uint8_t> memory(size_t size) override;
+
         std::string_view last() const
         {
             return {text_.data(), length_};

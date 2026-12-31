@@ -30,6 +30,7 @@ int16_t low16(int32_t value)
 int16_t pull(int32_t ahead, int32_t at, int16_t own, int16_t states)
 {
     const int32_t way = low16(low16(ahead) - low16(at));
+
     return low16((way >> 3) - own + states);
 }
 
@@ -46,6 +47,7 @@ Vector3s quarter(const Vector3s& to, const Vector3s& from)
 Vector3i quarter(const Vector3i& to, const Vector3i& from)
 {
     const Vector3i way = fixed::sub(to, from);
+
     return {x86::sar(way.x, 2), x86::sar(way.y, 2), x86::sar(way.z, 2)};
 }
 
@@ -110,6 +112,7 @@ void RemoteAircraft::stateRead(int32_t lag)
     stepsSince = 0;
     lagSteps = lag;
     indicatedSpeed = low16(speed);
+
     for (size_t i = 0; i < state.axis.size(); ++i)
     {
         state.axisFine[i] = fixed::toFine(state.axis[i]);
@@ -126,10 +129,12 @@ StepResult RemoteAircraft::step(World& world)
     Vector3s change{pull(ahead.x, pose.position.x, velocity.x, state.velocity.x),
                     pull(ahead.y, pose.position.y, velocity.y, state.velocity.y),
                     pull(ahead.z, pose.position.z, velocity.z, state.velocity.z)};
+
     do
     {
         change = {low16(change.x >> 1), low16(change.y >> 1), low16(change.z >> 1)};
     } while (low16(static_cast<int32_t>(fixed::length(change))) > kMostChange);
+
     velocity = added(velocity, change);
 
     if (speed <= kTurnsAbove)
@@ -140,7 +145,9 @@ StepResult RemoteAircraft::step(World& world)
     else
     {
         change.y = low16(change.y + 1);
+
         const Vector3s own = fixed::toInner(pose.axes, change);
+
         if (low16(static_cast<int32_t>(fixed::length(own))) < speed)
         {
             rates.y = low16((-(share(own.z, speed) + rates.y) >> 2) + rates.y);
@@ -151,6 +158,7 @@ StepResult RemoteAircraft::step(World& world)
     if (--airIn < 0)
     {
         int32_t height = x86::sar(pose.position.y, 5);
+
         height = height < 1 ? 1 : (height < kHighestAir ? height : kHighestAir);
         mach = airAt(world.atmosphere, height, speed).mach;
         airIn = kAirPeriod;
@@ -161,6 +169,7 @@ StepResult RemoteAircraft::step(World& world)
         flags &= ~uint32_t{kObjectNotRemovable};
         return StepResult::Finished;
     }
+
     return (flags & kObjectAlive) == 0 ? StepResult::Finished : StepResult::Going;
 }
 
@@ -169,7 +178,9 @@ void RemoteAircraft::oldStep(World&)
     pose.position = {x86::add(pose.position.x, int32_t{velocity.x}), x86::add(pose.position.y, int32_t{velocity.y}),
                      x86::add(pose.position.z, int32_t{velocity.z})};
     pose.axes.axis[0] = added(pose.axes.axis[0], quarter(state.axis[0], pose.axes.axis[0]));
+
     const Vector3s turn = quarter(state.axis[1], pose.axes.axis[1]);
+
     pose.axes.axis[1] = added(pose.axes.axis[1], turn);
     fixed::orthonormalize(pose.axes);
     rates.x = low16(fixed::dot14(turn, pose.axes.axis[2]));
@@ -181,7 +192,9 @@ void RemoteAircraft::flightModelStep(World&)
                          x86::add(poseFine.position.y, int32_t{velocity.y}),
                          x86::add(poseFine.position.z, int32_t{velocity.z})};
     poseFine.axes.axis[0] = fixed::add(poseFine.axes.axis[0], quarter(state.axisFine[0], poseFine.axes.axis[0]));
+
     const Vector3i turn = quarter(state.axisFine[1], poseFine.axes.axis[1]);
+
     poseFine.axes.axis[1] = fixed::add(poseFine.axes.axis[1], turn);
     static_cast<void>(fixed::orthonormalizeFine(poseFine.axes));
     rates.x = low16(x86::sar(fixed::dotFine(turn, poseFine.axes.axis[2]), kRollRateFineShift));

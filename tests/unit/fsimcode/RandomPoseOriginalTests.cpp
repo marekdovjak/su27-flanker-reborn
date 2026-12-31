@@ -101,6 +101,7 @@ public:
         state_ ^= state_ << 13;
         state_ ^= state_ >> 17;
         state_ ^= state_ << 5;
+
         return state_;
     }
 
@@ -110,6 +111,7 @@ public:
         const uint32_t bits = next();
         const uint32_t width = next() % 33;
         const uint32_t masked = width == 32 ? bits : bits & ((1u << width) - 1);
+
         return (next() & 1) != 0 ? masked : static_cast<uint32_t>(-static_cast<int32_t>(masked));
     }
 
@@ -159,6 +161,7 @@ public:
     void same(bool equal, Describe describe)
     {
         ++calls_;
+
         if (!equal && differences_++ == 0)
         {
             first_ = describe();
@@ -168,10 +171,12 @@ public:
     void check() const
     {
         MESSAGE(std::string(name_) << ": " << calls_ << " calls");
+
         if (differences_ != 0)
         {
             MESSAGE(std::string(name_) << ": " << differences_ << " differences, the first: " << first_);
         }
+
         CHECK(differences_ == 0);
     }
 
@@ -186,9 +191,11 @@ std::string text(const char* format, ...)
 {
     char buffer[512];
     va_list arguments;
+
     va_start(arguments, format);
     std::vsnprintf(buffer, sizeof buffer, format, arguments);
     va_end(arguments);
+
     return buffer;
 }
 
@@ -242,8 +249,10 @@ struct RawPose
     Pose pose() const
     {
         Pose p{};
+
         std::memcpy(&p.axes, bytes, sizeof(Axes));
         std::memcpy(&p.position, bytes + 0x12, sizeof(Vector3i));
+
         return p;
     }
 };
@@ -263,46 +272,62 @@ Original& original()
     {
         Original* o = new Original;
         const std::string folder = reborn::test::gameFolder();
+
         if (folder.empty())
         {
             o->error = "no game folder (REBORN_GAME_DIR)";
             return o;
         }
+
         const std::string path = folder + "/FSIM.LBB";
+
         if (!o->image.load(path))
         {
             o->error = o->image.error();
             return o;
         }
+
         std::vector<uint8_t> bytes;
         std::FILE* file = nullptr;
+
         if (fopen_s(&file, path.c_str(), "rb") == 0 && file != nullptr)
         {
             uint8_t buffer[65536];
             size_t got = 0;
+
             while ((got = std::fread(buffer, 1, sizeof buffer, file)) > 0)
             {
                 bytes.insert(bytes.end(), buffer, buffer + got);
             }
+
             std::fclose(file);
         }
+
         o->tables = reborn::data::readTrigTables(bytes);
+
         if (!o->tables)
         {
             o->error = path + ": the tables cannot be read";
             return o;
         }
+
         const HMODULE msvcrt = LoadLibraryA("msvcrt.dll");
+
         o->ftol = msvcrt != nullptr ? reinterpret_cast<void*>(GetProcAddress(msvcrt, "_ftol")) : nullptr;
+
         if (o->ftol == nullptr)
         {
             o->error = "msvcrt.dll's _ftol not found";
             return o;
         }
+
         const uint32_t ftol = address(o->ftol);
+
         std::memcpy(o->image.bytesAt(kFtolImport), &ftol, 4);
+
         return o;
     }();
+
     return *loaded;
 }
 
@@ -313,6 +338,7 @@ bool available()
         MESSAGE("skipped: " << original().error);
         return false;
     }
+
     return true;
 }
 
@@ -324,14 +350,19 @@ public:
     explicit FpuAsTheGame(unsigned int precision = _PC_53)
     {
         _controlfp_s(&saved_, 0, 0);
+
         unsigned int unused = 0;
+
         _controlfp_s(&unused, precision | _RC_NEAR, _MCW_PC | _MCW_RC);
     }
+
     FpuAsTheGame(const FpuAsTheGame&) = delete;
     FpuAsTheGame& operator=(const FpuAsTheGame&) = delete;
+
     ~FpuAsTheGame()
     {
         unsigned int unused = 0;
+
         _controlfp_s(&unused, saved_, _MCW_PC | _MCW_RC);
     }
 
@@ -345,6 +376,7 @@ private:
 int32_t fpuLengthOnCpu(int32_t x, int32_t y, int32_t z, void* ftol)
 {
     int32_t result = 0;
+
     __asm {
         fild dword ptr z
         fild dword ptr y
@@ -367,10 +399,12 @@ int32_t fpuLengthOnCpu(int32_t x, int32_t y, int32_t z, void* ftol)
 Axes randomAxes(Random& random)
 {
     Axes a{};
+
     for (Vector3s& v : a.axis)
     {
         v = {random.component(), random.component(), random.component()};
     }
+
     return a;
 }
 
@@ -379,22 +413,26 @@ Axes nearUnitAxes(Random& random, const TrigTables& tables, int32_t spread)
 {
     Axes a = axesFromAngles(tables, static_cast<int32_t>(random.next()), static_cast<int32_t>(random.next()),
                             static_cast<int32_t>(random.next()));
+
     for (Vector3s& v : a.axis)
     {
         v.x = static_cast<int16_t>(v.x + random.around(spread));
         v.y = static_cast<int16_t>(v.y + random.around(spread));
         v.z = static_cast<int16_t>(v.z + random.around(spread));
     }
+
     return a;
 }
 
 AxesFine randomAxesFine(Random& random)
 {
     AxesFine a{};
+
     for (Vector3i& v : a.axis)
     {
         v = {random.wide(), random.wide(), random.wide()};
     }
+
     return a;
 }
 
@@ -402,12 +440,14 @@ AxesFine nearUnitAxesFine(Random& random, const TrigTables& tables, int32_t spre
 {
     AxesFine a = axesFineFromAngles(tables, static_cast<int32_t>(random.next()), static_cast<int32_t>(random.next()),
                                     static_cast<int32_t>(random.next()));
+
     for (Vector3i& v : a.axis)
     {
         v.x += random.around(spread);
         v.y += random.around(spread);
         v.z += random.around(spread);
     }
+
     return a;
 }
 
@@ -428,13 +468,17 @@ TEST_CASE("original: the simulation's generator and its draw, over the start of 
     {
         return;
     }
+
     OriginalImage& image = original().image;
     Comparison draws("draw"), states("the simulation's state");
     Random random(0x51AB);
+
     auto sequence = [&](uint32_t seed, int steps)
     {
         image.callStack(kSetSeed, &seed, 1);
+
         SimRandom ours(seed);
+
         for (int i = 0; i < steps; ++i)
         {
             // Ranges of every size, the low 16 bits only counting: small ones, the edges, any 32-bit value.
@@ -445,6 +489,7 @@ TEST_CASE("original: the simulation's generator and its draw, over the start of 
             const uint32_t theirs = image.callStack(kDraw, &range, 1).eax;
             const int32_t mine = ours.draw(static_cast<int32_t>(range));
             uint32_t theirState = 0;
+
             std::memcpy(&theirState, image.bytesAt(kSimSeed), 4);
             draws.same(
                 theirs == u(mine),
@@ -453,14 +498,17 @@ TEST_CASE("original: the simulation's generator and its draw, over the start of 
                         [&] { return text("seed %08X step %d: %08X, ours %08X", seed, i, theirState, ours.state()); });
         }
     };
+
     for (const uint32_t seed : {0u, 1u, 0x7FFFFFFFu, 0x80000000u, 0xFFFFFFFFu})
     {
         sequence(seed, 1000000);
     }
+
     for (int i = 0; i < 2000; ++i)
     {
         sequence(random.next(), 1000);
     }
+
     draws.check();
     states.check();
 }
@@ -471,32 +519,42 @@ TEST_CASE("original: the clouds' generator, over the start of its sequences")
     {
         return;
     }
+
     OriginalImage& image = original().image;
     Comparison clouds("the clouds' generator");
     Random random(0xC10D);
+
     auto sequence = [&](uint32_t seed, int steps)
     {
         std::memcpy(image.bytesAt(kCloudSeed), &seed, 4);
+
         CloudRandom ours(seed);
+
         for (int i = 0; i < steps; ++i)
         {
             const uint32_t theirs = image.callStack(kNextCloud, nullptr, 0).eax;
             uint32_t theirState = 0;
+
             std::memcpy(&theirState, image.bytesAt(kCloudSeed), 4);
+
             const uint32_t mine = ours.next();
+
             clouds.same(
                 theirs == mine && theirState == mine, [&]
                 { return text("seed %08X step %d: %08X (state %08X), ours %08X", seed, i, theirs, theirState, mine); });
         }
     };
+
     for (const uint32_t seed : {0u, 1u, 0xFFFFFFFFu})
     {
         sequence(seed, 1000000);
     }
+
     for (int i = 0; i < 1000; ++i)
     {
         sequence(random.next(), 1000);
     }
+
     clouds.check();
 }
 
@@ -506,12 +564,14 @@ TEST_CASE("original: the short axes turned, and the axes of an object from its a
     {
         return;
     }
+
     const OriginalImage& image = original().image;
     const TrigTables tables = original().tables->tables();
     Comparison heading("turnHeading"), pitch("turnPitch"), roll("turnRoll"), angles("axesFromAngles");
     Comparison headingFine("turnHeading (fine)"), pitchFine("turnPitch (fine)"), rollFine("turnRoll (fine)"),
         anglesFine("axesFineFromAngles");
     Random random(0x7A11);
+
     struct Turn
     {
         uint32_t address;
@@ -521,22 +581,26 @@ TEST_CASE("original: the short axes turned, and the axes of an object from its a
         Comparison* comparison;
         Comparison* fineComparison;
     };
+
     const Turn turns[] = {
         {kTurnHeading, kTurnHeadingFine, &turnHeading, &turnHeading, &heading, &headingFine},
         {kTurnPitch, kTurnPitchFine, &turnPitch, &turnPitch, &pitch, &pitchFine},
         {kTurnRoll, kTurnRollFine, &turnRoll, &turnRoll, &roll, &rollFine},
     };
+
     for (int i = 0; i < 1000000; ++i)
     {
         // Any 16-bit components half the time, axes of length about 1 the other half; any angle.
         const Axes start = (i & 1) != 0 ? randomAxes(random) : nearUnitAxes(random, tables, 64);
         const AxesFine startFine = (i & 1) != 0 ? randomAxesFine(random) : nearUnitAxesFine(random, tables, 4096);
         const uint32_t angle = (i & 2) != 0 ? random.next() : random.value();
+
         for (const Turn& turn : turns)
         {
             Axes theirs = start;
             Axes mine = start;
             const OriginalResult o = image.callThis(turn.address, address(&theirs), &angle, 1);
+
             turn.ours(tables, mine, static_cast<int32_t>(angle));
             turn.comparison->same(
                 o.exception == 0 && sameBytes(theirs, mine), [&]
@@ -545,7 +609,9 @@ TEST_CASE("original: the short axes turned, and the axes of an object from its a
             AxesFine theirsFine = startFine;
             AxesFine mineFine = startFine;
             const OriginalResult f = image.callThis(turn.fineAddress, address(&theirsFine), &angle, 1);
+
             turn.oursFine(tables, mineFine, static_cast<int32_t>(angle));
+
             turn.fineComparison->same(f.exception == 0 && sameBytes(theirsFine, mineFine),
                                       [&]
                                       {
@@ -559,22 +625,27 @@ TEST_CASE("original: the short axes turned, and the axes of an object from its a
     for (int i = 0; i < 1000000; ++i)
     {
         alignas(4) uint8_t object[0x80] = {};
+
         const uint32_t args[3] = {random.next(), random.next(), random.next()};
         const OriginalResult o = image.callThis(kSetAngles, address(object), args, 3);
         Axes theirs{};
         AxesFine theirsFine{};
+
         std::memcpy(&theirs, object + 0x13, sizeof theirs);
         std::memcpy(&theirsFine, object + 0x4F, sizeof theirsFine);
+
         const Axes mine = axesFromAngles(tables, static_cast<int32_t>(args[0]), static_cast<int32_t>(args[1]),
                                          static_cast<int32_t>(args[2]));
         const AxesFine mineFine = axesFineFromAngles(tables, static_cast<int32_t>(args[0]),
                                                      static_cast<int32_t>(args[1]), static_cast<int32_t>(args[2]));
+
         angles.same(o.exception == 0 && sameBytes(theirs, mine),
                     [&]
                     {
                         return text("(%08X, %08X, %08X): ", args[0], args[1], args[2]) + text(theirs) + ", ours " +
                                text(mine);
                     });
+
         anglesFine.same(o.exception == 0 && sameBytes(theirsFine, mineFine),
                         [&]
                         {
@@ -582,6 +653,7 @@ TEST_CASE("original: the short axes turned, and the axes of an object from its a
                                    ", ours " + text(mineFine);
                         });
     }
+
     for (const Comparison* c : {&heading, &pitch, &roll, &angles, &headingFine, &pitchFine, &rollFine, &anglesFine})
     {
         c->check();
@@ -594,12 +666,14 @@ TEST_CASE("original: short vectors and poses multiplied, composed, inverted")
     {
         return;
     }
+
     const OriginalImage& image = original().image;
     const TrigTables tables = original().tables->tables();
     Comparison cross("cross14"), outerShort("toOuter(axes, Vector3s)"), inner("toInner"),
         outerWide("toOuter(axes, Vector3i)"), poseShort("toOuter(pose, Vector3s)"), poseWide("toOuter(pose, Vector3i)"),
         transposed("transpose"), composed("compose"), inverted("invertRigid"), bits("bitLength"), scaled("scaleTo14");
     Random random(0x9053);
+
     for (int i = 0; i < 1000000; ++i)
     {
         const Axes axes = (i & 1) != 0 ? randomAxes(random) : nearUnitAxes(random, tables, 64);
@@ -611,6 +685,7 @@ TEST_CASE("original: short vectors and poses multiplied, composed, inverted")
 
         Vector3s s{};
         uint32_t args[5] = {address(&s), address(&a), address(&b)};
+
         image.callStack(kCross14, args, 3);
         cross.same(sameBytes(s, cross14(a, b)), [&] { return text(a) + " x " + text(b) + ": " + text(s); });
 
@@ -624,6 +699,7 @@ TEST_CASE("original: short vectors and poses multiplied, composed, inverted")
                    [&] { return text(axes) + " " + text(a) + ": " + text(s) + ", ours " + text(toInner(axes, a)); });
 
         Vector3i w{};
+
         args[0] = address(&w);
         args[2] = address(&v);
         image.callStack(kAxesOuter, args, 3);
@@ -637,6 +713,7 @@ TEST_CASE("original: short vectors and poses multiplied, composed, inverted")
         poseShort.same(sameBytes(w, toOuter(pose, a)), [&] { return text(a) + ": " + text(w); });
 
         Axes t{};
+
         args[0] = address(&t);
         args[1] = address(&axes);
         image.callStack(kTranspose, args, 2);
@@ -646,19 +723,25 @@ TEST_CASE("original: short vectors and poses multiplied, composed, inverted")
         const Pose second{(i & 2) != 0 ? randomAxes(random) : nearUnitAxes(random, tables, 64), randomVector(random)};
         const RawPose rawSecond(second);
         RawPose out;
+
         args[0] = address(out.bytes);
         args[1] = address(raw.bytes);
         args[2] = address(rawSecond.bytes);
         image.callStack(kCompose, args, 3);
+
         const RawPose composedOurs(compose(pose, second));
+
         composed.same(std::memcmp(out.bytes, composedOurs.bytes, sizeof out.bytes) == 0,
                       [&]
                       {
                           return text(axes) + " with " + text(second.axes) + ": " + text(out.pose().axes) +
                                  text(out.pose().position);
                       });
+
         image.callStack(kInvertRigid, args, 2);
+
         const RawPose invertedOurs(invertRigid(pose));
+
         inverted.same(
             std::memcmp(out.bytes, invertedOurs.bytes, sizeof out.bytes) == 0, [&]
             { return text(axes) + text(pose.position) + ": " + text(out.pose().axes) + text(out.pose().position); });
@@ -666,16 +749,22 @@ TEST_CASE("original: short vectors and poses multiplied, composed, inverted")
         // The bits of a 32-bit vector, and the vector brought to 14 bits.
         const uint32_t vector = address(&v);
         const OriginalResult o = image.callStack(kBitLength, &vector, 1);
+
         bits.same(o.eax == u(bitLength(v)), [&] { return text(v) + text(": %d, ours %d", o.eax, bitLength(v)); });
+
         Vector3s fitted{};
         Vector3s mine{};
+
         args[0] = address(&fitted);
         args[1] = vector;
+
         const OriginalResult f = image.callStack(kScaleTo14, args, 2);
         const int32_t shift = scaleTo14(v, mine);
+
         scaled.same(f.eax == u(shift) && sameBytes(fitted, mine), [&]
                     { return text(v) + text(": %d ", f.eax) + text(fitted) + text(", ours %d ", shift) + text(mine); });
     }
+
     for (const Comparison* c : {&cross, &outerShort, &inner, &outerWide, &poseShort, &poseWide, &transposed, &composed,
                                 &inverted, &bits, &scaled})
     {
@@ -689,10 +778,12 @@ TEST_CASE("original: the short axes made square again")
     {
         return;
     }
+
     const OriginalImage& image = original().image;
     const TrigTables tables = original().tables->tables();
     Comparison ortho("orthonormalize"), reortho("reorthogonalize");
     Random random(0x0A7E);
+
     for (int i = 0; i < 2000000; ++i)
     {
         // Mostly axes of length about 1, a turn's or several turns' drift; any 16-bit axes too.
@@ -703,6 +794,7 @@ TEST_CASE("original: the short axes made square again")
         Axes mine = start;
         const uint32_t axes = address(&theirs);
         OriginalResult o = image.callStack(kOrthonormalize, &axes, 1);
+
         orthonormalize(mine);
         ortho.same(o.exception == 0 && sameBytes(theirs, mine), [&]
                    { return text(start) + ": " + text(theirs) + text(" (%08X), ours ", o.exception) + text(mine); });
@@ -710,7 +802,9 @@ TEST_CASE("original: the short axes made square again")
         theirs = start;
         mine = start;
         o = image.callThis(kReorthogonalize, address(&theirs));
+
         const DivisionFault fault = reorthogonalize(mine);
+
         reortho.same(faultOf(o.exception) == fault && sameBytes(theirs, mine),
                      [&]
                      {
@@ -718,6 +812,7 @@ TEST_CASE("original: the short axes made square again")
                                 text(" (%d)", static_cast<int>(fault));
                      });
     }
+
     ortho.check();
     reortho.check();
 }
@@ -728,25 +823,31 @@ TEST_CASE("original: fine products and vectors")
     {
         return;
     }
+
     const OriginalImage& image = original().image;
     Comparison mul("mulShift17Wide"), div("divShift17Wide"), added("add"), difference("sub"),
         subValue("sub (in place)"), shifted("sar"), scale("scaleFine"), addScaled("addScaledFine"), dot("dotFine"),
         cross("crossFine"), crossShort("crossFine (short b)");
     Random random(0xF14E);
+
     for (int i = 0; i < 2000000; ++i)
     {
         const uint32_t pair[2] = {random.value(), random.value()};
         const int32_t a = static_cast<int32_t>(pair[0]);
         const int32_t b = static_cast<int32_t>(pair[1]);
         OriginalResult o = image.callStack(kMulShift17, pair, 2);
+
         mul.same(o.exception == 0 && o.eax == u(mulShift17Wide(a, b)), [&]
                  { return text("(%08X, %08X): %08X, ours %08X", pair[0], pair[1], o.eax, u(mulShift17Wide(a, b))); });
         o = image.callStack(kDivShift17, pair, 2);
+
         const Quotient q = divShift17Wide(a, b);
+
         div.same(
             faultOf(o.exception) == q.fault && (q.faulted() || o.eax == u(q.value)), [&]
             { return text("(%08X, %08X): %08X (%08X), ours %08X", pair[0], pair[1], o.eax, o.exception, u(q.value)); });
     }
+
     for (int i = 0; i < 1000000; ++i)
     {
         const Vector3i a = randomVector(random);
@@ -756,18 +857,23 @@ TEST_CASE("original: fine products and vectors")
         Vector3i out{};
         Vector3i acc = a;
         uint32_t args[5] = {address(&out), address(&acc), address(&b)};
+
         image.callStack(kAddTo, args, 3);
         added.same(sameBytes(out, add(a, b)) && sameBytes(acc, add(a, b)), [&] { return text(a) + " + " + text(b); });
         args[1] = address(&a);
         image.callStack(kDifference, args, 3);
         difference.same(sameBytes(out, sub(a, b)), [&] { return text(a) + " - " + text(b); });
         acc = a;
+
         const uint32_t byValue[5] = {address(&out), address(&acc), u(b.x), u(b.y), u(b.z)};
+
         image.callStack(kSubValue, byValue, 5);
         subValue.same(sameBytes(out, sub(a, b)) && sameBytes(acc, sub(a, b)),
                       [&] { return text(a) + " - " + text(b); });
+
         const uint32_t count = random.next() % 40;
         const uint32_t shift[5] = {address(&out), u(a.x), u(a.y), u(a.z), count};
+
         image.callStack(kShiftRight, shift, 5);
         shifted.same(sameBytes(out, sar(a, static_cast<int32_t>(count))),
                      [&] { return text(a) + text(" >> %u", count); });
@@ -777,7 +883,9 @@ TEST_CASE("original: fine products and vectors")
         image.callStack(kScaleFine, args, 3);
         scale.same(sameBytes(out, scaleFine(s, b)), [&] { return text("%d * ", s) + text(b); });
         acc = a;
+
         Vector3i mine = a;
+
         args[0] = address(&acc);
         image.callStack(kAddScaledFine, args, 3);
         addScaledFine(mine, s, b);
@@ -785,7 +893,9 @@ TEST_CASE("original: fine products and vectors")
 
         args[0] = address(&a);
         args[1] = address(&b);
+
         const OriginalResult o = image.callStack(kDotFine, args, 2);
+
         dot.same(o.eax == u(dotFine(a, b)), [&] { return text(a) + " . " + text(b); });
         args[0] = address(&out);
         args[1] = address(&a);
@@ -796,6 +906,7 @@ TEST_CASE("original: fine products and vectors")
         image.callStack(kCrossFineShort, args, 3);
         crossShort.same(sameBytes(out, crossFine(a, c)), [&] { return text(a) + " x " + text(c) + ": " + text(out); });
     }
+
     for (const Comparison* c :
          {&mul, &div, &added, &difference, &subValue, &shifted, &scale, &addScaled, &dot, &cross, &crossShort})
     {
@@ -809,10 +920,12 @@ TEST_CASE("original: the FPU's length and the fine normalisation")
     {
         return;
     }
+
     const OriginalImage& image = original().image;
     void* ftol = original().ftol;
     Comparison cpu("fpuLength (the FPU)"), normal("normalizeFine");
     Random random(0x5047);
+
     // Vectors whose length lies just below an integer, where the double's rounding decides: (r, y, z) with y^2 + z^2
     // a little below 2r + 1, so the sum is a little below (r + 1)^2.
     auto nearSquare = [&]() -> Vector3i
@@ -821,33 +934,42 @@ TEST_CASE("original: the FPU's length and the fine normalisation")
         const uint64_t target = 2 * static_cast<uint64_t>(r) + 1 - (random.next() % 4096);
         const uint64_t y = detail::squareRoot64(target);
         const uint64_t z = detail::squareRoot64(target - y * y);
+
         return {(random.next() & 1) != 0 ? r : -r, static_cast<int32_t>(y), static_cast<int32_t>(z)};
     };
+
     {
         FpuAsTheGame fpu;
+
         for (int i = 0; i < 10000000; ++i)
         {
             const Vector3i v = (i & 1) != 0 ? randomVector(random) : nearSquare();
             const int32_t theirs = fpuLengthOnCpu(v.x, v.y, v.z, ftol);
+
             cpu.same(theirs == fpuLength(v), [&] { return text(v) + text(": %d, ours %d", theirs, fpuLength(v)); });
         }
+
         for (int i = 0; i < 2000000; ++i)
         {
             // Small vectors too, where the quotients show the length to the unit.
             Vector3i start = (i & 3) == 0 ? nearSquare() : randomVector(random);
+
             if ((i & 3) == 1)
             {
                 start = sar(start, static_cast<int32_t>(random.next() % 24));
             }
+
             Vector3i theirs = start;
             Vector3i mine = start;
             const OriginalResult r = image.callThis(kNormalizeFine, address(&theirs));
             const DivisionFault fault = normalizeFine(mine);
+
             normal.same(
                 faultOf(r.exception) == fault && sameBytes(theirs, mine),
                 [&] { return text(start) + ": " + text(theirs) + text(" (%08X), ours ", r.exception) + text(mine); });
         }
     }
+
     cpu.check();
     normal.check();
 
@@ -855,11 +977,14 @@ TEST_CASE("original: the FPU's length and the fine normalisation")
     // the routine (a message, not a check).
     FpuAsTheGame extended(_PC_64);
     uint64_t differences = 0;
+
     for (int i = 0; i < 1000000; ++i)
     {
         const Vector3i v = nearSquare();
+
         differences += fpuLengthOnCpu(v.x, v.y, v.z, ftol) != fpuLength(v) ? 1 : 0;
     }
+
     MESSAGE("with 64-bit precision " << differences << " of 1000000 lengths near a square differ");
 }
 
@@ -869,6 +994,7 @@ TEST_CASE("original: the fine axes turned square again, and the conversions")
     {
         return;
     }
+
     const OriginalImage& image = original().image;
     const TrigTables tables = original().tables->tables();
     Comparison ortho("orthonormalizeFine"), reortho("reorthogonalizeFine"), identity("identityPoseFine"),
@@ -876,6 +1002,7 @@ TEST_CASE("original: the fine axes turned square again, and the conversions")
         axesFrom("fromFine (axes)"), positionTo("positionToFine"), positionFrom("positionFromFine");
     Random random(0xF1E5);
     FpuAsTheGame fpu;
+
     for (int i = 0; i < 2000000; ++i)
     {
         const int32_t spread = (i & 3) == 0 ? 0x8000 : (i & 3) == 1 ? 0x400 : 16;
@@ -885,6 +1012,7 @@ TEST_CASE("original: the fine axes turned square again, and the conversions")
         AxesFine mine = start;
         OriginalResult o = image.callThis(kOrthonormalizeFine, address(&theirs));
         DivisionFault fault = orthonormalizeFine(mine);
+
         ortho.same(faultOf(o.exception) == fault && sameBytes(theirs, mine), [&]
                    { return text(start) + ": " + text(theirs) + text(" (%08X), ours ", o.exception) + text(mine); });
 
@@ -895,11 +1023,15 @@ TEST_CASE("original: the fine axes turned square again, and the conversions")
         reortho.same(faultOf(o.exception) == fault && sameBytes(theirs, mine), [&]
                      { return text(start) + ": " + text(theirs) + text(" (%08X), ours ", o.exception) + text(mine); });
     }
+
     for (int i = 0; i < 1000000; ++i)
     {
         PoseFine pose{randomAxesFine(random), randomVector(random)};
+
         image.callThis(kIdentityFine, address(&pose));
+
         const PoseFine mineIdentity = identityPoseFine();
+
         identity.same(sameBytes(pose, mineIdentity), [&] { return text(pose.axes); });
 
         const AxesFine fine = randomAxesFine(random);
@@ -911,6 +1043,7 @@ TEST_CASE("original: the fine axes turned square again, and the conversions")
         Vector3i vOut{};
         Vector3s sOut{};
         uint32_t args[2] = {address(&fineOut), address(&fine)};
+
         image.callStack(kTransposeFine, args, 2);
         transposed.same(sameBytes(fineOut, transpose(fine)), [&] { return text(fine); });
         args[1] = address(&axes);
@@ -933,6 +1066,7 @@ TEST_CASE("original: the fine axes turned square again, and the conversions")
         image.callStack(kFromFine, args, 2);
         fromFineShort.same(sameBytes(sOut, fromFine(v)), [&] { return text(v); });
     }
+
     for (const Comparison* c : {&ortho, &reortho, &identity, &transposed, &toFineShort, &fromFineShort, &axesTo,
                                 &axesFrom, &positionTo, &positionFrom})
     {

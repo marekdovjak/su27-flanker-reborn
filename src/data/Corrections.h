@@ -47,10 +47,12 @@ struct Corrections
     {
         return (bits & static_cast<uint32_t>(correction)) != 0;
     }
+
     constexpr bool any() const
     {
         return bits != 0;
     }
+
     bool operator==(const Corrections&) const = default;
 };
 

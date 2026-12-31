@@ -21,11 +21,14 @@ class FilmHand
 public:
     // The picture's size and the pixels of a point; the pointer begins right of the middle.
     void start(float width, float height, float scale);
+
     bool on() const
     {
         return on_;
     }
+
     void stop();
+
     // Something is still to be done.
     bool busy() const
     {
@@ -44,12 +47,14 @@ public:
     void type(std::string_view text);
     // Shown from then on, a second and a half.
     void label(std::string_view text);
+
     // A heading and a line ("heading | line") on a light band, seen from now on for a few seconds.
     void note(std::string_view text)
     {
         note_ = text;
         noteUs_ = nowUs_;
     }
+
     void shown(bool pointer)
     {
         shown_ = pointer;
@@ -65,6 +70,7 @@ public:
         double seconds = 0.0;
         char what = 'd';
     };
+
     const std::vector<Heard>& heard() const
     {
         return heard_;
@@ -91,6 +97,7 @@ private:
         platform::Event event;
         std::string text;
     };
+
     void begin(Act& act);
     void moved(float x, float y, std::deque<platform::Event>& events);
 

@@ -24,9 +24,12 @@ namespace
 constexpr data::ViewTables viewTables()
 {
     data::ViewTables tables{};
+
     tables.cockpitBottoms = {368, 580, 662, 704, 724};
+
     return tables;
 }
+
 constexpr data::ViewTables kTables = viewTables();
 
 void press(CockpitViewState& cockpit, ViewRect& rect, uint8_t key, CockpitLookOut& out, bool ejected = false)
@@ -39,10 +42,13 @@ void press(CockpitViewState& cockpit, ViewRect& rect, uint8_t key, CockpitLookOu
 TEST_CASE("views: the cockpit view's corners for the whole screen")
 {
     ViewRect rect;
+
     rect.set(0, 0, 640, 480);
     CHECK(rect.right == 639);
     CHECK(rect.bottom == 479);
+
     const ViewCorners corners = cockpitCorners(rect, 100, 100);
+
     CHECK(corners.left == -10000);
     CHECK(corners.top == -7500);
     CHECK(corners.right == 10000);
@@ -54,7 +60,9 @@ TEST_CASE("views: the cockpit's pan down, up and across, its angles, bottom and 
 {
     CockpitViewState cockpit;
     ViewRect rect;
+
     rect.set(0, 0, 640, 480);
+
     CockpitLookOut out;
 
     // Down from ahead: below -0xA0 the pan goes to the panel (-0xF0).
@@ -76,10 +84,12 @@ TEST_CASE("views: the cockpit's pan down, up and across, its angles, bottom and 
 
     // Ahead, then three steps right: the column's bottom (below the screen: its foot), the look away.
     press(cockpit, rect, sim::kKeyNum5, out);
+
     for (int i = 0; i < 3; ++i)
     {
         press(cockpit, rect, sim::kKeyNum6, out);
     }
+
     CHECK(cockpit.lookX == 0x3C0);
     CHECK(cockpit.lookY == 0);
     CHECK(cockpit.pictureX == -0x3C0);
@@ -95,6 +105,7 @@ TEST_CASE("views: the cockpit's pan down, up and across, its angles, bottom and 
     {
         press(cockpit, rect, sim::kKeyNum6, out);
     }
+
     CHECK(cockpit.lookX == 0x500);
     CHECK_FALSE(cockpitLookKey(cockpit, 0x4A));
 
@@ -116,6 +127,7 @@ TEST_CASE("views: the palette's fade by its level, the blend towards black")
     CHECK(ScreenPalette::fadeOf(-0x200) == -0x2666);
 
     std::array<data::Rgb, data::GamePalette::kColours> colours{};
+
     colours[0] = {200, 100, 50};
     ScreenPalette::blend(colours, 0x2000, 0);
     CHECK(colours[0].r == 100);
@@ -126,10 +138,13 @@ TEST_CASE("views: the palette's fade by its level, the blend towards black")
 TEST_CASE("views: the sun's glare straight ahead, without the sun's flag, below the clouds")
 {
     sim::TimeOfDayState timeOfDay;
+
     timeOfDay.sunDirection = {0, 0, 0x4000};
     timeOfDay.sunHeight = 0x4000;
     timeOfDay.cameraFlags = sim::kCameraSun;
+
     const core::fixed::Axes axes = core::fixed::identityAxes();
+
     CHECK(sunGlare(axes, 1000, timeOfDay, false, 0) == 13571);
     CHECK(sunGlare(axes, 1000, timeOfDay, true, 0) == 0);
     CHECK(sunGlare(axes, 0x4000, timeOfDay, true, 0) == 13571);
@@ -145,6 +160,7 @@ TEST_CASE("time of day: the day's time, the cockpit's light, a refresh every 9th
     CHECK(sim::TimeOfDay::dayTime(2 * data::kTimeStepsPerDay) == data::kTimeStepsPerDay);
 
     data::TimeOfDayTables tables{};
+
     tables.cockpitLightTimes = {17100, 20700, 71400, 77400};
     CHECK(sim::TimeOfDay::cockpitBrightness(tables, sim::kNoonSteps) == 0x4000);
     CHECK(sim::TimeOfDay::cockpitBrightness(tables, 0) == 0x2000);
@@ -155,12 +171,16 @@ TEST_CASE("time of day: the day's time, the cockpit's light, a refresh every 9th
     // Without the game's tables the refresh does nothing but set the countdown again: the first picture's end
     // refreshes, then every 9th.
     sim::TimeOfDay timeOfDay;
+
     timeOfDay.start();
+
     int refreshes = 0;
     int last = -1;
+
     for (int picture = 0; picture < 28; ++picture)
     {
         timeOfDay.pictureEnd(0);
+
         if (timeOfDay.state.countdown == sim::kTimeOfDayCountdown)
         {
             CHECK((last < 0 || picture - last == 9));
@@ -168,16 +188,20 @@ TEST_CASE("time of day: the day's time, the cockpit's light, a refresh every 9th
             ++refreshes;
         }
     }
+
     CHECK(refreshes == 4);
 }
 
 TEST_CASE("drawn poses: the shift ahead by the velocity, in 1/16 s, truncated")
 {
     const core::fixed::Vector3i shift = sim::predictedShift({16, 0, -16}, 1000);
+
     CHECK(shift.x == 256);
     CHECK(shift.y == 0);
     CHECK(shift.z == -256);
+
     const core::fixed::Vector3i small = sim::predictedShift({16, 0, -16}, 20);
+
     CHECK(small.x == 5);
     CHECK(small.z == -5);
 }
@@ -210,16 +234,23 @@ TEST_CASE("views: the AI aircraft the camera draws as models have their switches
     // (The game, the store and the world are large: on the heap.)
     sim::GameData& game = *new sim::GameData();
     constexpr uint32_t kKind = 5;
+
     game.kinds[kKind].hasShape = true;
     game.kinds[kKind].drawDistance = 5000;
     game.kinds[kKind].radius = 10;
     game.tables.switchTravel = {0x100, 0x100, 0x100, 0x100, 0x100, 0x100, 0x100};
+
     sim::AiStore& store = *new sim::AiStore();
+
     store.reset();
+
     sim::World& world = *new sim::World(game);
+
     world.aiStore = &store;
+
     std::array<sim::AiAircraft*, 4> aircraft{};
     const std::array<int32_t, 4> ahead{1000 * 32, -1000 * 32, 4000 * 32, 6000 * 32};
+
     for (size_t i = 0; i < aircraft.size(); ++i)
     {
         aircraft[i] = world.newAiAircraft();
@@ -231,8 +262,11 @@ TEST_CASE("views: the AI aircraft the camera draws as models have their switches
         aircraft[i]->switches.clock = 100;
         world.objects.add(*aircraft[i]);
     }
+
     world.clock = 110;
+
     Views views;
+
     views.camera.pose.axes = core::fixed::identityAxes();
     views.camera.corners = {-10000, -7500, 10000, 7500, 0x43A8};
     views.moveDrawnSwitches(world);
@@ -241,6 +275,7 @@ TEST_CASE("views: the AI aircraft the camera draws as models have their switches
     CHECK(aircraft[1]->switches.clock == 100);
     CHECK(aircraft[2]->switches.clock == 100);
     CHECK(aircraft[3]->switches.clock == 100);
+
     // The cockpit view hides its subject's own aircraft.
     world.clock = 120;
     views.current = ViewKind::Cockpit;

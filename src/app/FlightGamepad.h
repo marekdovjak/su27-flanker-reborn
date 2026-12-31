@@ -35,6 +35,7 @@ struct GamepadEntry
     int64_t picture = 0;
     int64_t held = 2;
 };
+
 // The script's entries; false with the wrong one logged.
 bool readGamepadScript(const std::string& script, std::vector<GamepadEntry>& entries);
 
@@ -44,10 +45,12 @@ public:
     // The pad read for this flight: the platform's, or the script's when it has entries. `shared`: the touch controls'
     // virtual stick, moved instead of the pad's own.
     void start(bool flies, bool inAir, std::vector<GamepadEntry> script, scene::VirtualStick* shared);
+
     bool on() const
     {
         return on_;
     }
+
     // Whether a pad is there, as last read.
     bool connected() const
     {
@@ -59,24 +62,29 @@ public:
     {
         alone_ = true;
     }
+
     bool alone() const
     {
         return alone_;
     }
+
     // The pad flies in a real joystick's place: it was the last of the two a hand moved.
     bool overJoystick() const
     {
         return over_;
     }
+
     void joystickMoved()
     {
         over_ = false;
     }
+
     sim::JoystickReading reading(const sim::JoystickReading* real, const sim::JoystickDevice& realHas) const;
 
     // A key of the keyboard: true when it moves an axis of the pad's own virtual joystick and the game gets none of it.
     bool key(uint16_t place, bool pressed, bool ctrl);
     void windowLeft();
+
     // The pad is a page's over the picture: to the flight it lies there untouched. A button still held when it comes
     // back does nothing until it is let go.
     void setAside(bool aside)
@@ -99,6 +107,7 @@ public:
                  bool joystick);
     // Before a frame: the keys for it; `byKeys`: no joystick reads the flight's controls, so the axes are keys too.
     void giveKeys(const sim::World& world, bool byKeys, const std::function<void(uint16_t, bool)>& give);
+
     // What the last refresh told: a hand on it, the outside camera's turn.
     const scene::GamepadControls& controls() const
     {
@@ -110,6 +119,7 @@ public:
 
 private:
     scene::GamepadState read(int64_t picture);
+
     scene::VirtualStick& stick()
     {
         return shared_ != nullptr ? *shared_ : own_;

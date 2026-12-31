@@ -18,26 +18,35 @@ constexpr std::array<uint16_t, 32> kHighLetters = {
 uint32_t nextLetter(std::string_view utf8, size_t& at)
 {
     const uint8_t first = static_cast<uint8_t>(utf8[at++]);
+
     if (first < 0x80)
     {
         return first;
     }
+
     const size_t more = first >= 0xF0 ? 3 : first >= 0xE0 ? 2 : 1;
+
     if (first < 0xC2 || first > 0xF4 || utf8.size() - at < more)
     {
         return 0;
     }
+
     uint32_t letter = first & (0x3Fu >> more);
+
     for (size_t i = 0; i < more; ++i)
     {
         const uint8_t byte = static_cast<uint8_t>(utf8[at + i]);
+
         if ((byte & 0xC0) != 0x80)
         {
             return 0;
         }
+
         letter = letter << 6 | (byte & 0x3Fu);
     }
+
     at += more;
+
     return letter;
 }
 
@@ -48,6 +57,7 @@ uint8_t highByte(uint32_t letter)
     {
         return static_cast<uint8_t>(letter);
     }
+
     for (size_t i = 0; i < kHighLetters.size(); ++i)
     {
         if (letter >= 0x80 && kHighLetters[i] == letter)
@@ -55,6 +65,7 @@ uint8_t highByte(uint32_t letter)
             return static_cast<uint8_t>(0x80 + i);
         }
     }
+
     return 0;
 }
 
@@ -72,16 +83,20 @@ size_t gameTextToUtf8(std::string_view text, GameTextLines lines, std::span<char
         {
             text.remove_prefix(1);
         }
+
         while (!text.empty() && isBlank(text.back()))
         {
             text.remove_suffix(1);
         }
     }
+
     size_t length = 0;
+
     for (size_t i = 0; i < text.size(); ++i)
     {
         const uint8_t byte = static_cast<uint8_t>(text[i]);
         uint32_t letter = byte;
+
         if (byte >= 0x80 && byte < 0xA0)
         {
             letter = kHighLetters[byte - 0x80u];
@@ -89,17 +104,21 @@ size_t gameTextToUtf8(std::string_view text, GameTextLines lines, std::span<char
         else if (byte < ' ')
         {
             letter = ' ';
+
             if (lines == GameTextLines::Many)
             {
                 if (byte == '\r' && i + 1 < text.size() && text[i + 1] == '\n')
                 {
                     continue; // the line feed after it ends the line
                 }
+
                 letter = byte == '\r' || byte == '\n' ? '\n' : byte == '\t' ? '\t' : ' ';
             }
         }
+
         std::array<char, 3> bytes{};
         size_t count = 0;
+
         if (letter < 0x80)
         {
             bytes[count++] = static_cast<char>(letter);
@@ -115,31 +134,38 @@ size_t gameTextToUtf8(std::string_view text, GameTextLines lines, std::span<char
             bytes[count++] = static_cast<char>(0x80 | ((letter >> 6) & 0x3F));
             bytes[count++] = static_cast<char>(0x80 | (letter & 0x3F));
         }
+
         if (count > out.size() - length)
         {
             break;
         }
+
         for (size_t b = 0; b < count; ++b)
         {
             out[length++] = bytes[b];
         }
     }
+
     return length;
 }
 
 size_t gameTextFromUtf8(std::string_view utf8, GameTextLines lines, std::span<char> out, size_t& lost)
 {
     lost = 0;
+
     size_t length = 0;
+
     for (size_t at = 0; at < utf8.size();)
     {
         const size_t start = at;
         const uint32_t letter = nextLetter(utf8, at);
         std::array<char, 2> bytes{' ', '\n'};
         size_t count = 1;
+
         if (letter >= 0x80 || (letter == 0 && utf8[start] != 0))
         {
             const uint8_t byte = highByte(letter);
+
             bytes[0] = byte != 0 ? static_cast<char>(byte) : '?';
             lost += byte != 0 ? 0 : 1;
         }
@@ -157,15 +183,18 @@ size_t gameTextFromUtf8(std::string_view utf8, GameTextLines lines, std::span<ch
         {
             bytes[0] = '\t';
         }
+
         if (count > out.size() - length)
         {
             break;
         }
+
         for (size_t b = 0; b < count; ++b)
         {
             out[length++] = bytes[b];
         }
     }
+
     return length;
 }
 

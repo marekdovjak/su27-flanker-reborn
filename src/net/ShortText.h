@@ -20,21 +20,26 @@ public:
     void set(std::string_view text)
     {
         size_t length = text.size() < N ? text.size() : N;
+
         while (length < text.size() && length > 0 && (static_cast<uint8_t>(text[length]) & 0xC0) == 0x80)
         {
             --length;
         }
+
         for (size_t i = 0; i < length; ++i)
         {
             // Never a line's end or another sign without a shape: it comes from another computer.
             bytes_[i] = static_cast<uint8_t>(text[i]) < 0x20 || text[i] == 0x7F ? ' ' : text[i];
         }
+
         length_ = static_cast<uint8_t>(length);
     }
+
     std::string_view view() const
     {
         return {bytes_.data(), length_};
     }
+
     friend bool operator==(const ShortText& a, const ShortText& b)
     {
         return a.view() == b.view();

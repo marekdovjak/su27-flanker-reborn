@@ -66,10 +66,12 @@ public:
     // for (the original's MapBlock_get: whether held or not); null when the map has no such sub-block, unless `hold`:
     // then it is an empty one from now on.
     CellList* cell(uint16_t blockZ, uint16_t blockX, bool hold);
+
     CellEntry& entry(const CellList& list, int32_t index)
     {
         return entries_[list.first + static_cast<uint32_t>(index)];
     }
+
     const CellEntry& entry(const CellList& list, int32_t index) const
     {
         return entries_[list.first + static_cast<uint32_t>(index)];
@@ -83,6 +85,7 @@ public:
         for (size_t b = 0; b < subBlockCount_; ++b)
         {
             const SubBlock& block = subBlocks_[b];
+
             for (size_t c = 0; c < block.cells.size(); ++c)
             {
                 if (block.cells[c].changed)
@@ -116,11 +119,13 @@ public:
     {
         return lost_;
     }
+
     // Sub-blocks read (present or absent), entries taken from the pool.
     size_t subBlocks() const
     {
         return subBlockCount_;
     }
+
     size_t entriesUsed() const
     {
         return used_;
@@ -169,27 +174,33 @@ public:
     {
         return *entry_;
     }
+
     GroundObject* object() const
     {
         return entry_->object;
     }
+
     int32_t distance() const
     {
         return distance_;
     }
+
     // The entry's cell (block coordinates) and its place in the cell's list.
     uint16_t blockZ() const
     {
         return static_cast<uint16_t>(bz_);
     }
+
     uint16_t blockX() const
     {
         return static_cast<uint16_t>(bx_);
     }
+
     int32_t index() const
     {
         return index_;
     }
+
     // The entry's world position (as the original makes it for an entry without an object).
     core::fixed::Vector3i entryPosition() const;
 

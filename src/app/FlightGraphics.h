@@ -42,12 +42,14 @@ public:
     // `touch`: flown by fingers; `waits`: the flight stands still while the page is open.
     FlightGraphics(const Options& options, bool touch, bool waits);
     ~FlightGraphics();
+
     // The flight's assignments (controls.md "Over a flight"), read at each opening; none given: no page CONTROLS.
     void setControls(const data::Controls* controls, const data::UsualAxes& axes)
     {
         controls_ = controls;
         axes_ = axes;
     }
+
     // --graphics-script's lines; false logged.
     bool readScript();
 
@@ -55,6 +57,7 @@ public:
     {
         return open_;
     }
+
     // False logged: it cannot be drawn.
     bool open(const render::gl::Functions& gl, menu::SettingsPages::OverPage page);
     // What was changed and not written yet is.
@@ -66,10 +69,12 @@ public:
     // The pages are filmed (--video with --graphics-script): laid out for the video's picture, used by a hand that is
     // seen. At every refresh, with the film's clock.
     void film(int32_t width, int32_t height, uint64_t us);
+
     const FilmHand& hand() const
     {
         return hand_;
     }
+
     // The script's own events of the window, before the system's.
     bool scripted(platform::Event& event);
     // While it is open the window's events are its own.

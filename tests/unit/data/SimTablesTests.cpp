@@ -20,6 +20,7 @@ struct Section
     uint32_t size;
     uint32_t offset; // in the file
 };
+
 constexpr std::array<Section, 3> kSections{{
     {0x462000, 0x2000, 0x400},
     {0x465000, 0x3000, 0x2400},
@@ -58,6 +59,7 @@ uint32_t at(uint32_t address)
             return section.offset + (address - section.address);
         }
     }
+
     return 0;
 }
 
@@ -78,12 +80,16 @@ void makeFile()
     put16(kPe + 4, 0x14C);
     put16(kPe + 6, static_cast<uint32_t>(kSections.size()));
     put16(kPe + 20, 0xE0);
+
     const uint32_t optional = kPe + 24;
+
     put16(optional, 0x10B);
     put32(optional + 28, kBase);
+
     for (size_t i = 0; i < kSections.size(); ++i)
     {
         const uint32_t header = optional + 0xE0 + static_cast<uint32_t>(i * 40);
+
         put32(header + 8, kSections[i].size);
         put32(header + 12, kSections[i].address - kBase);
         put32(header + 16, kSections[i].size);
@@ -93,10 +99,12 @@ void makeFile()
     for (uint32_t n = 0; n < kAircraftTypes; ++n)
     {
         const uint32_t type = at(kAircraftTypesAddress + n * 0x63);
+
         put32(type, 0x40 + n);
         put32(type + 4, n == 0 ? 0x3B6 : n);
         put32(type + 0x3B, 100 + n);
         put16(type + 0x11, 0x1001 + n);
+
         for (uint32_t field = 0x13; field < 0x57; field += 4)
         {
             if (field != 0x3B)
@@ -104,25 +112,32 @@ void makeFile()
                 put32(type + field, 0x100 * n + field);
             }
         }
+
         put32(type + 0x57, kMaxSpeeds + 0x10 * n);
         put32(type + 0x5F, kPieceKinds + 8 * n);
+
         for (uint32_t band = 0; band < kAircraftSpeedBands; ++band)
         {
             put16(at(kMaxSpeeds + 0x10 * n + 2 * band), 700 + 10 * band + n);
         }
+
         for (uint32_t piece = 0; piece < kAircraftPieces; ++piece)
         {
             put16(at(kPieceKinds + 8 * n + 2 * piece), 276 + piece + n);
         }
     }
+
     for (uint32_t n = 0; n < 7; ++n)
     {
         const uint32_t record = kAirfieldRecords + n * 0x80;
+
         if (n < kAirfieldSlots)
         {
             put32(at(kAirfieldSlotsAddress + n * 4), record);
         }
+
         const uint32_t base = at(n == 6 ? kOlderAirfieldAddress : record);
+
         put32(base + 6, n * 7);
         put32(base + 0xA, n * 1000);
         put32(base + 0xE, n * 2000);
@@ -130,11 +145,15 @@ void makeFile()
         put32(base + 0x16, 30000 + n);
         put16(base + 0x1E, 0x100 * n);
     }
+
     for (uint32_t n = 1; n <= 2; ++n)
     {
         const uint32_t record = kWeaponRecords + n * 0x31;
+
         put32(at(kWeaponTypesAddress + n * 4), record);
+
         const uint32_t w = at(record);
+
         put8(w, n);
         put32(w + 1, 0x100 * n);
         put8(w + 0x22, 5 * n);
@@ -142,16 +161,20 @@ void makeFile()
         put16(w + 0x2D, 0xFFFF);
         put16(w + 0x2F, n);
     }
+
     const uint32_t gear = at(kGearContactAddress);
+
     put32(gear, 162);
     put32(gear + 4, 32);
     put16(gear + 8, 32);
     put16(gear + 10, static_cast<uint32_t>(-129) & 0xFFFF);
     put16(gear + 12, 0);
+
     for (uint32_t i = 0; i < kSwitchParts; ++i)
     {
         put16(at(kSwitchTravelAddress) + 2 * i, 64 + i);
     }
+
     put16(at(kSmokeOffsetsAddress), static_cast<uint32_t>(-185) & 0xFFFF);
     put16(at(kSmokeOffsetsAddress) + 4, static_cast<uint32_t>(-464) & 0xFFFF);
     put16(at(kSmokeOffsetsAddress) + 8, static_cast<uint32_t>(-185) & 0xFFFF);
@@ -167,6 +190,7 @@ void makeFile()
     put32(at(kSeatMotionsAddress) + 0x10, static_cast<uint32_t>(-0x23456));
     put32(at(kSeatMotionsAddress) + 0x14, 5);
     put16(at(kSeatMotionsAddress) + 0x18, 0x888);
+
     for (uint32_t i = 0; i < kAiRadarModes; ++i)
     {
         put32(at(kAiRadarModesAddress) + 0x10 * i, 24 + i);
@@ -175,44 +199,54 @@ void makeFile()
         put16(at(kAiRadarModesAddress) + 0x10 * i + 8, 3000 + i);
         put16(at(kAiRadarModesAddress) + 0x10 * i + 10, 2000 + i);
     }
+
     put16(at(kCollisionPointsAddress), 226);
     put16(at(kCollisionPointsAddress) + 6 * 4 + 4, static_cast<uint32_t>(-217) & 0xFFFF);
+
     // The flight model's tables: each Mach row's first value its row's number, the engines' row the third.
     for (uint32_t i = 0; i < kThrustRows; ++i)
     {
         put32(at(kThrustTableAddress + i * 0x14), 0x800 * i);
         put32(at(kThrustTableAddress + i * 0x14 + 4), 3000 + i);
     }
+
     for (uint32_t i = 0; i < kDragRows; ++i)
     {
         put32(at(kDragTableAddress + i * 0x1C), 0x400 * i);
         put32(at(kDragTableAddress + i * 0x1C + 0xC), 26000 + i);
     }
+
     for (uint32_t i = 0; i < kLimitRows; ++i)
     {
         put32(at(kLimitTableAddress + i * 0x14 + 0xC), 1300 + i);
     }
+
     put32(at(kSwitchEffectsAddress + 12 + 8), static_cast<uint32_t>(-327));
     put32(at(kEmptyMassAddress), 15360000);
     put32(at(kEmptyMassAddress + 4), 65);
     put16(at(kGroundAlphaMaxAddress), 591);
+
     const uint32_t flight = at(kFlightDataAddress);
+
     put32(flight, kThrustTableAddress + 2 * 0x14);
     put32(flight + 0x8, 0x305);
     put32(flight + 0x58, static_cast<uint32_t>(-0x171C));
     put32(flight + 0x68, static_cast<uint32_t>(-0x660B));
     put16(at(kAtmosphereAddress), 16384); // the default weather's density
     put32(at(kCloudGeneratorAddress), 0x456789);
+
     for (uint32_t i = 0; i < kCloudKinds; ++i)
     {
         put32(at(kCloudKindsAddress) + 4 * i, 0x150 + i);
     }
+
     for (uint32_t i = 0; i < kFrameLevels; ++i)
     {
         put32(at(kFrameLevelsAddress) + 12 * i, 31 + 8 * i);
         put32(at(kFrameLevelsAddress) + 12 * i + 4, 10 + i);
         put32(at(kFrameLevelsAddress) + 12 * i + 8, 20 + i);
     }
+
     put32(at(kFastTimeStepAddress), 1000);
 }
 } // namespace
@@ -220,14 +254,18 @@ void makeFile()
 TEST_CASE("sim tables: every table read at its place")
 {
     makeFile();
+
     const std::optional<SimTables> tables = readSimTables(gFile);
+
     REQUIRE(tables.has_value());
     CHECK(tables->aircraftTypes[0].kind == 0x40);
     CHECK(tables->aircraftTypes[0].flags == 0x3B6);
     CHECK((tables->aircraftTypes[0].flags & kAircraftTypeFlightTogether) != 0);
     CHECK(tables->aircraftTypes[13].kind == 0x40 + 13);
     CHECK(tables->aircraftTypes[13].groundHeight == 113);
+
     const AircraftAiData& ai = tables->aircraftTypes[3].ai;
+
     CHECK(ai.radarKind == 0x1004);
     CHECK(ai.turnFactor == 0x313);
     CHECK(ai.rollRate == 0x317);
@@ -295,7 +333,9 @@ TEST_CASE("sim tables: every table read at its place")
     CHECK(tables->collisionPoints[4].z == -217);
     CHECK(tables->cloudGenerator == 0x456789u);
     CHECK(tables->cloudKinds[7] == 0x157u);
+
     const FlightModelTables& flight = tables->flight;
+
     CHECK(flight.thrustRows[7].mach == 0x800 * 7);
     CHECK(flight.thrustRows[1].maxThrust == 3001);
     CHECK(flight.dragRows[14].mach == 0x400 * 14);
