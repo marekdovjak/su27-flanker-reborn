@@ -92,7 +92,10 @@ the ground's picture (`render-map.md`), an object's page in the encyclopedia (`e
 `checkMission` names the faults and puts nothing right. Grave ones (`isGrave`), with which FLY does not fly: nobody the
 player, a player's type he does not fly, a group without a route, more than 32 points, 4 aircraft or 12 values, a
 starting waypoint outside the route, a group of one point not on the ground alert, of which the simulation makes no
-aircraft and which the original's editor drops when it saves (`editor.md`). Worth a word only: more groups with the
+aircraft and which the original's editor drops when it saves (`editor.md`), a group on the ground alert with a route,
+which the simulation flies at once (it waits only with a group of one point; a mission made elsewhere may bring one).
+**The ground alert** is kept as the original's editor keeps it: the task chosen leaves the flight its first point
+alone, in the same step of the history, and no point is added to such a flight. Worth a word only: more groups with the
 player (the first is flown); the player's flight coming later than the mission begins, or by chance, which FLY asks
 about ("A flight").
 

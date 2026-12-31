@@ -649,7 +649,7 @@ TEST_CASE("editor (game): the game's missions edited at random and taken back")
 #if defined(REBORN_GAME_DIR_STRING)
     size_t files = 0;
     size_t onlyLookedAt = 0;
-    size_t faults[10] = {};
+    size_t faults[static_cast<size_t>(MissionFault::PlayerLater) + 1] = {};
     for (const auto& entry : std::filesystem::recursive_directory_iterator(REBORN_GAME_DIR_STRING))
     {
         std::string extension = entry.path().extension().string();
@@ -679,7 +679,11 @@ TEST_CASE("editor (game): the game's missions edited at random and taken back")
     CHECK(files >= 52); // the CD's own MISSION folder
     MESSAGE(files, " missions, ", onlyLookedAt, " only to be looked at; the checks: ", faults[0], " without a player, ",
             faults[1], " a player who cannot fly, ", faults[2], " more players, ", faults[3], " no route, ", faults[7],
-            " start past the route, ", faults[8], " one point, ", faults[9], " with the player coming later");
+            " start past the route, ", faults[8], " one point, ",
+            faults[static_cast<size_t>(MissionFault::GroundAlertRoute)], " on ground alert with a route, ",
+            faults[static_cast<size_t>(MissionFault::PlayerLater)], " with the player coming later");
+    // The original's editor leaves a group on ground alert its one point.
+    CHECK(faults[static_cast<size_t>(MissionFault::GroundAlertRoute)] == 0);
 #else
     MESSAGE("REBORN_GAME_DIR not given: the game's missions are not edited");
 #endif

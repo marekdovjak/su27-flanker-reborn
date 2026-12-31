@@ -70,6 +70,10 @@ std::vector<FoundFault> checkMission(const MissionDocument& document)
         {
             found.push_back({MissionFault::OnePoint, item.id});
         }
+        if (group.route.size() > 1 && record.task == kGroundAlert)
+        {
+            found.push_back({MissionFault::GroundAlertRoute, item.id});
+        }
     }
     if (players == 0)
     {

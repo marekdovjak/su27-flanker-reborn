@@ -33,6 +33,7 @@ constexpr Colour kDark = ui::colour(0x10201C);
 constexpr Colour kLines = ui::colour(0x21302D);
 
 constexpr size_t kMostWhich = 8;
+constexpr uint8_t kGroundAlertTask = 4; // editor.md "The tasks"
 
 constexpr std::array<const char*, 14> kTasks{
     "None",          "Escort",     "Combat air patrol", "Intercept", "Ground alert", "Close support", "Fighter sweep",
@@ -92,6 +93,9 @@ const char* faultText(MissionFault fault)
         return "A flight starts past the end of its route.";
     case MissionFault::OnePoint:
         return "A flight has a single point and does not wait on the ground: it does not come. Add a point.";
+    case MissionFault::GroundAlertRoute:
+        return "A flight on ground alert has a route: it would not wait on the ground. Choose its task again, or "
+               "another one.";
     case MissionFault::PlayerLater:
         return "Your flight comes after the mission begins: until then you only watch.";
     }
@@ -1445,9 +1449,16 @@ void EditorPage::choose(int32_t value)
         const bool follows = std::find(made_.begin(), made_.end(), id) != made_.end() && before != nullptr &&
                              after != nullptr && valuesOf(*before) == group.load;
         group.record.task = byte;
-        if (follows)
+        // On ground alert a flight waits at its first point and has no other, as the original's editor keeps it.
+        const bool waits = byte == kGroundAlertTask && group.route.size() > 1;
+        if (waits)
         {
-            group.load = valuesOf(*after);
+            group.route.resize(1);
+            group.start = 0;
+        }
+        if (follows || waits)
+        {
+            group.load = follows ? valuesOf(*after) : group.load;
             setAircraft(document_, id, group);
         }
         else
@@ -2005,6 +2016,11 @@ void EditorPage::addPointAt(double x, double y)
     if (group.route.size() >= data::Mission::kMaxWaypoints)
     {
         tell("The route is full", "A route has at most 32 points.");
+        return;
+    }
+    if (group.record.task == kGroundAlertTask)
+    {
+        tell("On ground alert", "This flight waits on the ground at its one point. Give it another task to plan a route.");
         return;
     }
     const MapPoint to = camera_.toGround(x, y, ground_);

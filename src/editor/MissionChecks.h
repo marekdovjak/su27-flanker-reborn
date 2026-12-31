@@ -19,7 +19,8 @@ enum class MissionFault : uint8_t
     TooManyWeapons,  // more than 12 extra values
     StartPastRoute,  // the starting waypoint is not one of the route's
     OnePoint,        // a group with one point that is not on the ground alert: the simulation makes no aircraft of it
-                     // Worth a word.
+    GroundAlertRoute, // a group on the ground alert with a route: the simulation waits only with a group of one point
+                      // Worth a word.
     PlayerLater,     // the player's group comes after the mission begins, or by chance: nothing is seen until then
 };
 

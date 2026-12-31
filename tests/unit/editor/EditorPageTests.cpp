@@ -2,6 +2,7 @@
 // MapCamera.h; .claude/docs/mission-editor.md): a place seen and pressed is the same place, with perspective and
 // without; what is dragged lands where it is let go; one step back for a whole drag; the questions before work is lost.
 #include "editor/EditorPage.h"
+#include "editor/MissionChecks.h"
 
 #include "data/EditorTables.h"
 
@@ -62,7 +63,7 @@ FlightRules someRules()
     first.emptyKg = 16000;
     first.fuelKg = 9000;
     first.rangeKm = 3000;
-    first.tasks = 0x87; // none, escort, patrol, ground attack
+    first.tasks = 0x97; // none, escort, patrol, ground alert, ground attack
     first.loads = {load("Empty", 0x3FFF, 0, {kGun}), load("Long", 0x06, 0x06, {kGun, 0x20001, 0x20001, 0, 0x30002}),
                    load("Short", 0x06, 0, {kGun, 0x20001}), load("Ground", 0x80, 0x80, {kGun, 0x30004, 0x30004})};
     AircraftFacts second = first;
@@ -924,6 +925,37 @@ TEST_CASE("editor page: a flight's aircraft, task, number, pilots; its weapons k
     CHECK(e.says("DELETE FLIGHT"));
     e.tap("delete");
     CHECK(e.document.find(e.enemy) == nullptr);
+}
+
+TEST_CASE("editor page: a flight on ground alert has the one point it waits at, as the original's editor keeps it")
+{
+    Editor e;
+    e.press(Picked{e.enemy});
+    ui::Box tabs;
+    REQUIRE(e.ui.find("tab", tabs));
+    e.press(tabs.x + 20.0f, tabs.y + 20.0f);
+    const Group before = inHand(e);
+    REQUIRE(before.route.size() > 1);
+    REQUIRE(before.record.task != 4);
+    // The task chosen: the route is its first point alone; one step back brings the task and the route again.
+    pickOf(e, "task", 4);
+    CHECK(inHand(e).record.task == 4);
+    REQUIRE(inHand(e).route.size() == 1);
+    CHECK(inHand(e).route[0].x == before.route[0].x);
+    CHECK(e.tap("fly") == What::Fly);
+    e.document.undo();
+    CHECK(groupOf(*e.document.find(e.enemy)).route.size() == before.route.size());
+    CHECK(groupOf(*e.document.find(e.enemy)).record.task == before.record.task);
+
+    // A mission that brings such a flight with a route (the simulation would fly it at once): FLY names it.
+    Group enemy = groupOf(*e.document.find(e.enemy));
+    enemy.record.task = 4;
+    REQUIRE(setGroup(e.document, e.enemy, enemy.record));
+    CHECK(checkMission(e.document).back() == FoundFault{MissionFault::GroundAlertRoute, e.enemy});
+    CHECK(isGrave(MissionFault::GroundAlertRoute));
+    CHECK(e.tap("fly") == What::Nothing);
+    CHECK(e.says("ground alert"));
+    e.tap("ok");
 }
 
 TEST_CASE("editor page: when a flight comes; the player's is there from the beginning, else FLY asks")
