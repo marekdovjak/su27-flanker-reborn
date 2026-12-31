@@ -142,6 +142,7 @@ written and closed: M0 to M6 `git show f26c2b3:.claude/plans/roadmap-plan.md`, t
 | R10: 0.5.3, soft smoke and explosions, the shadows on the ground's shape, the camera smooth after a crash | 2026-12-30 | `render-modern.md`, `menu.md` |
 | R11: 0.5.4, the program's own name on Windows, the package for Windows on ARM, what to do with Windows' warning | 2026-12-31 | `build.md` "The package" |
 | R12: 0.6.0, soft flames and clouds, smoke seen farther, the sun without its checkerboard, the radar's picture kept in its screen | 2026-12-31 | `render-modern.md`, `performance.md` |
+| R13: 0.6.1, the audit's fixes: a mission's chance at each flight, every map object in a player's simulation, the original's bugs fixed by default, the controls, the radar screen's contacts, the editor, the menu | 2026-12-31 | `sim.md` "A flight's object detail", `corrections.md`, `controls.md`, `decisions.md` |
 | M7: the Mac, the iPad and the iPhone (`m7-apple-plan.md`) | 2026-12-25 | `platform.md`, `touch.md`, `gamepad.md`, `build.md` |
 | M10: the network game, with the original too (`m10-network-plan.md`) | 2026-12-26 | `network.md` |
 | M9: the start menu, the mission editor, the debriefing, the encyclopedia (`m9-editor-plan.md`) | 2026-12-29 | `menu.md`, `ui.md`, `mission-editor.md`, `editor.md`, `render-map.md`, `encyclopedia.md` |
