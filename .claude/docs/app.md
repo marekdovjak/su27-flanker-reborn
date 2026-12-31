@@ -224,7 +224,9 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
   a pilot has no end of its own); in the window a mission has no limit without it. At the limit the next step's keys
   are still read (a quit among them ends the flight, `sim.md` "A flight run headless").
 - `--seed <n>`, `--split <n>`, `--controls-from <trace>`: a mission's stamp (the original takes the system's time;
-  default 0), `FM15`'s 1/128 s part of every step (0..7, default 0: `forced N` in the trace), and the scripted
+  default 0, so that a flight named on the command line or flown headless is the same each time; a mission flown from
+  the menu or the editor, a hosted one too, takes the system's time in seconds unless `--seed` is given or a menu's
+  script runs, `menuFlightSeed`, and the log names it: "The mission's seed: n"), `FM15`'s 1/128 s part of every step (0..7, default 0: `forced N` in the trace), and the scripted
   controls copied from another trace's head into this one's (a reference flight's keys: each `key.<name>` pressed (1) or
   let go (0) through the key handler before the step it is given in, as a frame's key; any other control is refused,
   exit 1). A track carries its own: with `--play` they are refused.

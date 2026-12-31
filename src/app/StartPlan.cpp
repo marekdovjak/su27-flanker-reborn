@@ -23,6 +23,11 @@ bool attendedStart(std::span<const char* const> arguments, bool dialogsOff)
     return !named && !dialogsOff;
 }
 
+uint32_t menuFlightSeed(bool given, uint32_t seed, bool scripted, uint32_t now)
+{
+    return given || scripted ? seed : now;
+}
+
 StartPlan planStart(const StartFacts& facts)
 {
     StartPlan plan;

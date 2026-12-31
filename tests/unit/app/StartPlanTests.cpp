@@ -140,6 +140,18 @@ TEST_CASE("start: the game's folder and what runs")
     }
 }
 
+TEST_CASE("start: a mission flown from the menu has the time as its seed, a script's or one given its own")
+{
+    // A person in the menu: another flight each time, as the original's (the system's time).
+    CHECK(menuFlightSeed(false, 0, false, 1234567) == 1234567);
+    CHECK(menuFlightSeed(false, 0, false, 1234568) == 1234568);
+    // --seed is the player's own word, whatever the time; 0 too.
+    CHECK(menuFlightSeed(true, 77, false, 1234567) == 77);
+    CHECK(menuFlightSeed(true, 0, false, 1234567) == 0);
+    // A menu's script (a test, a film) flies the same flight each time.
+    CHECK(menuFlightSeed(false, 0, true, 1234567) == 0);
+}
+
 TEST_CASE("start: a file flown or played by its extension")
 {
     CHECK(flightKindOf("C:\\Hra\\MISSION\\AIR1.TRK") == FlightKind::Track);

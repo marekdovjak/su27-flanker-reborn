@@ -17,6 +17,7 @@
 #include "app/LastMission.h"
 #include "app/LiveBackground.h"
 #include "app/MenuScript.h"
+#include "app/StartPlan.h"
 #include "app/MissionFolders.h"
 #include "app/PageInput.h"
 #include "app/ReceivedFiles.h"
@@ -32,6 +33,7 @@
 
 #include <algorithm>
 #include <array>
+#include <ctime>
 #include <deque>
 #include <memory>
 #include <optional>
@@ -243,9 +245,17 @@ private:
     // ---- the flights
 
     // `notBegun`: the message's title when the flight did not begin. `edited`: the editor's, which then tells of it.
-    int fly(const Options& flight, const std::string& file,
+    int fly(const Options& asked, const std::string& file,
             std::string_view notBegun = "The flight ended with an error", bool edited = false)
     {
+        // A mission flown (hosted too; one who joins takes the host's): its seed, the time unless given or scripted.
+        Options flight = asked;
+        if (!flight.mission.empty())
+        {
+            flight.seed = menuFlightSeed(options_.seedGiven, options_.seed, !options_.menuScript.empty(),
+                                         static_cast<uint32_t>(std::time(nullptr)));
+            log("The mission's seed: " + std::to_string(flight.seed) + " (--seed flies it so again)");
+        }
         // Nothing of the menu's scene is there while a flight runs, and no game is looked for.
         endFilm();
         live_.stop();

@@ -2,6 +2,7 @@
 // start"). Without files, dialogs or the platform, so that the unit tests check every case.
 #pragma once
 
+#include <cstdint>
 #include <span>
 #include <string_view>
 
@@ -56,6 +57,11 @@ struct StartPlan
 bool attendedStart(std::span<const char* const> arguments, bool dialogsOff);
 
 StartPlan planStart(const StartFacts& facts);
+
+// The seed of a mission flown from the menu or the editor (mission.md, the head's stamp): the one --seed gave; else,
+// with a menu's script, the options' own 0, so that a script's run is the same each time; else `now`, the system's
+// time, as the original takes it for a mission flown: what a mission leaves to chance comes out anew at each flight.
+uint32_t menuFlightSeed(bool given, uint32_t seed, bool scripted, uint32_t now);
 
 enum class FlightKind
 {

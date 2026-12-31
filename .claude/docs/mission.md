@@ -80,7 +80,7 @@ All numbers little-endian. A **string** is a 16-bit length and that many charact
 |---|---|---|
 | `+0x00` | 2 | read by nothing |
 | `+0x02` | 4 | `clock`: the clock at the start, in 1/16 s steps (the time of day): the first step's clock after it is this + 1 (**verified** 2026-12-19, `AIR1` and its reference) |
-| `+0x06` | 4 | `stamp`: the random generators' seed (**verified** 2026-12-19, the reference's `seed`); a mission flown live takes the system's time instead; the original's editor saves 0 for a mission |
+| `+0x06` | 4 | `stamp`: the random generators' seed (**verified** 2026-12-19, the reference's `seed`); a mission flown live takes the system's time instead (the milliseconds since the system's start, **read**); the original's editor saves 0 for a mission. This program: a mission flown from the menu or the editor takes the system's time too (`app.md` "The start"), any other flight `--seed`, 0 without it |
 | `+0x0A` | 1 | the player's side (a flight group with the player sets it again) |
 | `+0x0B` | 1 | the mission's class in the original's editor, 0..4 (`editor.md` "The class and the password"); in the simulator `1`: an aircraft without the stores' drag gets kind `0xFF` |
 | `+0x0C`, `+0x0D` | 1, 1 | the lowest and the highest skill |
@@ -212,7 +212,7 @@ A network game's mark, the head of a joiner's track and its packets: `network.md
   out as it is written, so a flight cut off leaves a track whole up to its last record.
 - **The head**, as the mission is read: the version `FM15` (a mission flown is FM15 whatever its file's version), the
   head's length `0x27` and the head as the flight applies it (its stamp the flight's seed: the original's the system's
-  time, this program's `--seed`), the title and the briefing as the original keeps them (to the first 0 byte, at most
+  time, this program's the time too for a flight from the menu, else `--seed`), the title and the briefing as the original keeps them (to the first 0 byte, at most
   128 and 16,000 characters), then the record `0x1E` (length `0xD`) with the player's callsign (11 bytes, `su27.ini`'s:
   `data.md` "The settings"; in a network game the one of `app.md` "The callsign"), with corrections on their record
   `0x4352` (`corrections.md`; one that the mission itself carries is left out), then every record of the mission in

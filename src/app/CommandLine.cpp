@@ -537,6 +537,7 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
             else if (argument == "--seed")
             {
                 options.seed = number;
+                options.seedGiven = true;
             }
             else if (argument == "--irregular-pictures")
             {
@@ -944,7 +945,8 @@ const char* usage()
            "                    window without it: the settings' record = on writes it into the user's tracks)\n"
            "  --steps <n>       at most n steps (a track: up to its last record; with --controls-from: its\n"
            "                    trace's steps; in the window: no limit)\n"
-           "  --seed <n>        a mission's seed (the original takes the system's time)\n"
+           "  --seed <n>        a mission's seed (default 0; a mission flown from the menu or the editor takes the\n"
+           "                    system's time, as the original does, unless this is given)\n"
            "  --split <n>       FM15's 1/128 s part of every step, 0..7 (default 0)\n"
            "  --rates <p>+<w>   the player's and the world's steps a second: 128+16 (the original's, default),\n"
            "                    128+128 or 256+256; a deviation for measurements: the per-step quantities are\n"
