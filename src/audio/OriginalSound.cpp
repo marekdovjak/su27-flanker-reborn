@@ -26,6 +26,9 @@ bool OriginalSound::start(const SoundBank& bank, const data::SoundTables& tables
     open_ = false;
     queuedCount_ = 0;
     queuedSinceBuffer_ = 0;
+    // Started again in a flight (the style chosen again): the engine is the bare recording, to be made for the rpm
+    // of now, which may stand where it stood.
+    lastMeanRpm_ = -1;
     // The engine's sound: its recording copied into room for twice it (the resampling at a lower pitch makes it
     // longer).
     const std::span<const uint8_t> engine = bank.sound(0);

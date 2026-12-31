@@ -415,6 +415,40 @@ TEST_CASE("original style: the engine resampled by the higher rpm's pitch, scale
     CHECK(matches == 1);
 }
 
+TEST_CASE("original style: started again in a flight, the engine is made anew though the rpm stands")
+{
+    Recorder output;
+    const data::SoundTables tables = testTables();
+    OriginalSound sound;
+    REQUIRE(sound.start(testBank(), tables, output));
+    sound.startFlight();
+    pastSilence(sound, output);
+    output.playAll();
+    FlightState state = flying();
+    state.rpm = {0x1000, 0};
+    CHECK(sound.frame(state));
+    CHECK(bufferIs(sound, [](uint32_t i) { return engineValue((2 * i) % 1000); }));
+
+    // The style chosen again on the page SOUND over a flight: the same object started again, the rpm as it was. Its
+    // engine is the recording again, and must be resampled and scaled for that rpm, not played bare.
+    Recorder again;
+    REQUIRE(sound.start(testBank(), tables, again));
+    sound.startFlight();
+    for (int i = 0; i < OriginalSound::kSilentBuffers; ++i)
+    {
+        again.playAll();
+        CHECK(sound.frame(state));
+    }
+    again.playAll();
+    CHECK(sound.frame(state));
+    int resampled = 0;
+    for (uint32_t offset = 0; offset < 500; ++offset)
+    {
+        resampled += bufferIs(sound, [&](uint32_t i) { return engineValue((2 * (i + offset)) % 1000); }) ? 1 : 0;
+    }
+    CHECK(resampled == 1); // every other sample from where the silent buffers left it
+}
+
 TEST_CASE("original style: the highest warning looped from its own place; the sound key's cycle without the engine")
 {
     Recorder output;

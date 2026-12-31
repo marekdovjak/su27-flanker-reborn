@@ -112,7 +112,8 @@ closes the output; else mixed in:
    moved: the original's, kept), else the pitch by the higher rpm and the volume by the mean from the tables, the
    recording resampled to `(its length << 14) / pitch` samples and scaled by the volume, the voice's place kept at the
    same fraction (`place * new length / old length` in 32 bits). Looped to the buffer's end. At the start the sound is
-   the recording itself (the last mean is -1, so a mean of 0..3 keeps it).
+   the recording itself (the last mean is -1, so a mean of 0..3 keeps it); so too when the style is started again in
+   a flight (the page SOUND), where the engine is made for the rpm of then at the first buffer.
 2. **The highest warning set** whose sound is there (a missile launched, a radar locked on, the caution, the master
    warning), looped, each warning's voice going on from its own place.
 3. **The queued sounds**: a sound is queued when the sound is on, the sound is there, fewer than 6 are queued and it
