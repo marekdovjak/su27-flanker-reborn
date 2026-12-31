@@ -4,13 +4,13 @@
 
 The player's avionics: the navigation computer of the master mode НАВ (its route, return and landing modes, the
 director and the autopilot's targets they set) and the fire control of the other master modes (the radar, the EOS,
-the contacts and the lock, the weapon chosen, the aim modes and the trigger), with the jammer. State: M6c
-(`.claude/plans/roadmap-plan.md`). **Built and verified** 2026-12-22: the radar's numbers and the approach speeds, read
+the contacts and the lock, the weapon chosen, the aim modes and the trigger), with the jammer. State: all of it built
+(M6c, `.claude/plans/roadmap-plan.md`). **Verified** 2026-12-22: the radar's numbers and the approach speeds, read
 from `FSIM.LBB` (`data.md` "The weapons' and the avionics' tables"); the master-mode and "next" buttons and the
 navigation, by the reference flights (`AIR6`, `AEROS_D`, `AIR6_NAV`) and its routines against the original's own; the
 fire control up to the choice of the station that fires: "What verifies the fire control" says by what, part by part.
-**Planned**: the radar screen's own drawing (M6e step 6); the pictures that draw it, and with them the ground radar's
-point, are chosen (**verified** 2026-12-23). A fact not said to be verified is **read** 2026-12-22 from the analysis of the program. What a
+The pictures that draw the radar screen, and with them the ground radar's point: **verified** 2026-12-23. A fact not
+said to be verified is **read** 2026-12-22 from the analysis of the program. What a
 weapon does once it leaves its station, and the hits: `weapons.md`.
 
 ## Scope
@@ -21,13 +21,13 @@ trigger's choice of a station, the keys' effects on them, the jammer's switch, w
 key handler (`sim.md` "The keys"), the autopilot's own step (`flight-model.md` "The controls and the autopilot"), the
 stations' loading (`sim.md` "The player's aircraft"), the weapons' objects and the hits (`weapons.md`), the sensors of
 the ground units and the sides' contacts (`sim.md` "A sensor's search"), the HUD's drawing (`scene.md` "The HUD"), the
-other instruments' (`scene.md` "The instruments"), the radar screen (M6e), the AI's own weapons and targets (`ai.md`).
+other instruments' (`scene.md` "The instruments"), the radar screen (`scene.md` "The radar screen"), the AI's own
+weapons and targets (`ai.md`).
 
 ## Key Files
 
 - `src/data/WeaponTables.h`, `src/data/WeaponTables.cpp` — the player's radar's numbers, the approach speeds, the
   weapon types the fire control reads (`data.md` "The weapons' and the avionics' tables").
-
 - `src/sim/Navigation.h`, `src/sim/Navigation.cpp` — the navigation computer: its start, next mode and step, the
   route, the return, the landing, to a point, the altitude and the course held, the runway lined up, the director.
 - `src/sim/PlayerStep.cpp` — the master-mode and "next" buttons (`PlayerAircraft::masterModeButton`) and where the
@@ -38,7 +38,8 @@ other instruments' (`scene.md` "The instruments"), the radar screen (M6e), the A
 - `src/sim/FireControlRadar.cpp` — the radar's and the EOS's modes, the contacts, the lock, the ground radar's point.
 - `src/sim/FireControlAim.cpp` — the aim modes, the seeker, the geometry they share with the radar's modes.
 - `src/sim/ObjectHold.h` — a counted reference to an object (the lock, the aim point's object, a contact).
-- `src/sim/BombFall.h`, `src/sim/GunLead.h`, `src/sim/SeekerPick.h`, `src/sim/GroundRay.h` (each with its `.cpp`) — the
+- `src/sim/BombFall.h`, `src/sim/BombFall.cpp`, `src/sim/GunLead.h`, `src/sim/GunLead.cpp`, `src/sim/SeekerPick.h`,
+  `src/sim/SeekerPick.cpp`, `src/sim/GroundRay.h`, `src/sim/GroundRay.cpp` — the
   routines the aim modes share with the released weapons (`weapons.md`): the bombs' fall, the gun's lead, the seeker's
   pick with the infrared range, a ray to the ground.
 - `src/scene/FlightViews.h`, `src/scene/FlightViews.cpp` — the views' look angles for a flight nobody draws
@@ -193,11 +194,11 @@ cursor limits ±`0xAAA`; 10 contacts.
 | Radar mode | Its step |
 |---|---|
 | 0 off | nothing |
-| 1 search (ДВБ) | the contacts in the zone (level, by the heading only), each told it is searched (message 3); the cursor's buttons move the cursor; the lock on a contact sets the target and mode 3 |
+| 1 search (ДВБ) | the contacts in the zone (level, by the heading only; the EOS's in the body's axes), each told by the radar, not the EOS, that it is searched (message 3); the cursor's buttons move the cursor; the lock on a contact sets the target and mode 3 |
 | 2 close combat (БВБ, ШЛЕМ) | the lock key: an object in the cone locked, mode 3; nothing with the gun mode. The search goes on after a find, so the last object in the cone stays (the original's slip, `corrections.md`). In ШЛЕМ the cone is around the pilot's look; the helmet's failure `0x400` stops the search at once, its next clock not set |
 | 3 track | the target's direction, distance, closing speed, crossing rate, aspect; the target told it is locked (message 1) and, with the EOS, tracked (8) every 32 steps; lost: both sensors off |
 | 4 ground start (ЗЕМЛЯ) | the cursor reset, the radar off, then 5 |
-| 5 ground cursor | the cursor moved by the buttons; at the ground step 0 the point locked: 6 |
+| 5 ground cursor | the cursor moved by the buttons; at the ground step 0 the point locked: 6 (with no ground in the beam the last point it met: the original's slip, `corrections.md`) |
 | 6 ground locked | the point moved by the buttons; the lock key takes the ground object nearest to it (within 32,000, flag `0x200`), which the point then follows; every 16th step the point must be in the zone and in sight, else back to 5 |
 
 The search and the close combat go through every moving object of the list, the player's own aircraft among them (the
@@ -228,13 +229,13 @@ search; their keys do nothing from then on.
 | 1 | air-to-air missiles with a sensor | the mark from alpha and the zone; ready inside the seeker's cone, for `0x411`/`0x412` within 2/3 of the infrared range, others with the radar on, `0x414` within `0x753 << 8`; the time of flight distance / (mean speed − closing), 200..`0x3C0`; the far range shortened by the aspect and the closing speed; ПР, ОТВ inside the near range |
 | 2 | infrared missiles in ФИ0, ШЛЕМ without the radar | the seeker finds its own target: the lock looks for an object with flag 1 within 320,000 in its cone (ФИ0 near the nose, `0x3FE9`; else within `0x88` of the look angles); the last that fits is kept (the original's slip, `corrections.md`); lost leaving the cone or 320,000, dead, or the key again |
 | 3 | `0x425`, `0x426`, `0x428` (TV, laser) | without a target the seeker steered; the lock takes the ground object nearest the aim point (within distance × `0x593` / `0x4000`, the seeker's kinds) when within the far range; the aim point follows it; lost or the key again: the aim chosen again |
-| 4 | `0x489`, `0x48A` (anti-radar) | the far range grown with the height (`>> 19`, not with `0x208`); with the radar searching nothing; the lock takes the radar warning's radar nearest the nose in the cone; lost when the warning no longer has it |
+| 4 | `0x489`, `0x48A` (anti-radar) | the far range grown with the height (`>> 19`, not with `0x208`); with the radar searching nothing; the lock takes the radar warning's radar nearest the nose in the cone (the direction kept is the last radar's looked at: the original's slip, `corrections.md`); lost when the warning no longer has it |
 | 5 | `0x467` (Kh-31A, Kh-35) | needs the radar's lock; the zone |
 | 6 | the gun outside ЗЕМЛЯ | may fire always; with a sensor the mark on the target and the zone; within `0xAF00` the gun's lead (`weapons.md`) as the aim mark, the time its result `>> 4`; beyond it the mark 0 and the time `0x14`. (Whole seconds, here only: the lead's result is in 1/16 s, as every other aim's time.) |
 | 7 | the gun, rockets in ЗЕМЛЯ | the time to the ground of the shot (the path's step plus the muzzle speed along the nose) under gravity, held to the two ranges' times; the impact's body angles as the mark (its aim mark's y stays the last aim's: the original writes the height into x, `corrections.md`); ОТВ inside the near range, ПР inside the far one diving (pitch below `-0x5B`) with a station ready |
-| 8 | bombs, the radar off | the impact point (the bombs' fall, `weapons.md`) as the aim point; phase 1 (upright, the point between two elevations, slower than 600): ПР and may-fire while climbing; phase 2: the trigger held (`0x20` steps after the last shot) lays a ray to the ground: found, mode 9 |
-| 9 | bombs at the radar's point | the lock key back to 8; the time to the release, the far range the distance to the impact, the mark's azimuth; may fire upright, climbing and under 8 to go; back to 8 beyond `0x5F0`, when may-fire went off, or the angle beyond `0x1000` |
-| 10 | the KAB `0x222` | the seeker steered until a station is ready; with its point seen within `0x9C400` the lock takes the nearest ground object; then the two ranges from the fall with both drags; may fire between them with the mark within `0xE3`, upright and climbing |
+| 8 | bombs, the radar off | the impact point (the bombs' fall, `weapons.md`) as the aim point; phase 1 (upright, the point between two elevations, slower than 600): ПР and may-fire with the lift (`accel.y`) above 0; phase 2: the trigger held (`0x20` steps after the last shot) lays a ray to the ground: found, mode 9 |
+| 9 | bombs at the radar's point | the lock key back to 8; the time to the release, the far range the distance to the impact, the mark's azimuth; may fire upright, with the lift above 0 and under 8 to go; back to 8 beyond `0x5F0`, when may-fire went off, or the angle beyond `0x1000` |
+| 10 | the KAB `0x222` | the seeker steered until a station is ready; with its point seen within `0x9C400` the lock takes the nearest ground object; then the two ranges from the fall with both drags; may fire between them with the mark within `0xE3`, upright and with the lift above 0 |
 | 11 | nothing chosen | the marks and ranges cleared but the aim mark's y (the original's slip, `corrections.md`), aim mode 0 from the next step |
 
 **The seeker** (modes 3, 10): unless the radar searches, the cursor's buttons move it by 4 (within ±500, below its
@@ -256,12 +257,12 @@ player's pose at the picture ("What the picture writes"), besides the modes' own
 | The master modes, their first weapon, the aim mode chosen, the next weapon | yes | ДВБ and ШЛЕМ `SWEEP1`; БВБ, ДВБ, ШЛЕМ `SHOW_96`; ЗЕМЛЯ the attack demos | ФИ0, reached by no flight |
 | Radar modes 1 to 3 with the radar | yes | `SHOW_96` (532 steps of a lock) | |
 | Radar modes 1 to 3 with the EOS | yes | none | the search, the lock, the track, its loss |
-| Radar modes 4 to 6 | yes, but the ground object the lock finds (none is near in the test) | `SHIP1`, but the point's angles at the pictures (below) | |
+| Radar modes 4 to 6 | yes, but the ground object the lock finds (none is near in the test) | `SHIP1`, the point's angles at the pictures too (below) | |
 | Aim mode 1 | yes | none | |
 | Aim mode 2 | yes | none | ФИ0 |
 | Aim mode 3 | yes, but its ground object | none | |
 | Aim mode 4 | yes | `GATTACK4`, without a radar heard | with one |
-| Aim mode 5 | yes | `SHIP1` with the ground point's fields noised (below) | |
+| Aim mode 5 | yes | `SHIP1` | |
 | Aim mode 6 | yes | `AEROS_D` chooses it, in НАВ | |
 | Aim mode 7 | yes | `CAS_1`, `CAS_1_LIVE` | |
 | Aim mode 8 | yes | `CAS_2`, `CAS_3`, `GATTACK1` to `GATTACK4` | |

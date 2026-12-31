@@ -78,7 +78,7 @@ and draws none.
   the editor stays open under it, so the same thing is selected and the map where it was; the work not saved is
   written as before a flight. A kind the list does not have is said.
 - **On a phone** the list is alone; a line touched opens the object's own page, the model beside its text. There is no
-  search there, as in the missions.
+  search there (the missions' list has one).
 - The background is the page's own quiet one: the menu's live scene is not drawn under a model.
 
 ## The picture

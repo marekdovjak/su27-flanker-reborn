@@ -92,7 +92,7 @@ out of its range is as one that never came.
 
 - **Looking**: while the page SHARE is shown, kind 1 to the port 10326 of every address of the own networks, as the
   games are looked for (`network.md` "Finding a game"); a device is listed until 10 s pass without an answer.
-- **Offered**: again every 500 ms until the other answers; the person there has 120 s.
+- **Offered**: again every 500 ms until the yes or another end, also while the person there is asked; they have 120 s.
 - **Yes**: the one who gets the file asks for the first 64 pieces, then for the next ones when those are there, or
   again for the missing ones after 200 ms. The one who gives sends only what was asked for.
 - **Whole**: the SHA-256 is compared with the offer's, the content is read by the checks of every mission and recording

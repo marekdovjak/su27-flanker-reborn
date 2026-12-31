@@ -4,23 +4,24 @@
 
 `render/modern` draws a flight's picture from the frame snapshot with OpenGL (ES 2.0's features, `render-gl.md`) at the
 window's own resolution: the picture F12 shows by default (`app.md` "The modern picture"). It reads only the snapshot;
-nothing it does reaches the simulation but the scene's overlay list it draws. State (M5 steps 5, 6, 7 and 9): the
+nothing it does reaches the simulation but the scene's overlay list it draws. State: the
 camera, the sky's and the ground's bands as a backdrop in two looks, the sun's picture, the depth's passes, the map's
 ground (its tiles' polygons, points and dots, its meshes) as far as the ground's distance multiplies the original's
 reach, the objects (the object list's and the map's cells', their models as GPU meshes with their parts, shadows,
 light points and marks) as far as the objects' distance multiplies theirs, the smooth motion between the simulation's
-steps in three ways (off, interpolation, prediction; Marek chooses after step 8's measurement), the 2D overlay (the
+steps in three ways (off, interpolation, prediction; prediction by default), the 2D overlay (the
 cockpit, the HUD, the status line) at the target's resolution, the cockpit's pictures beside the panel in a
-window wider than 4:3 (step 9b). Each step is measured against classic flat by the share of the
+window wider than 4:3; and, in the smooth look, each with a setting to switch it off, the night's lights, the fade, the hills'
+relief, the sea, the soft smoke, flames and clouds, the shadows on the ground's shape. Each step is measured against classic flat by the share of the
 view's pixels whose colours agree (`verification.md` "The modern picture against classic flat"); its pictures in
 OpenGL ES 2.0 against those of desktop GL 3.3 (`verification.md` "The modern picture in OpenGL ES 2.0"). Its parts
 without GL (the camera, the backdrop's geometry, the smooth motion, the overlay's layout, the models' meshes and the
 objects) are portable code built and tested on every platform, Symbian included; the parts that draw (the ground's
-cache, the objects' painter, the overlay, the renderer) with the app, and on Symbian for the menu's live scene
-(`build.md` "The libraries and their rules").
+cache, the objects' painter, the overlay, the renderer) with the app, with the tests, and on Symbian for the menu's live scene
+and the modern look's flight (`build.md` "The libraries and their rules").
 
 **For a small graphics chip** (the Symbian phones' menu and flight, `player.md` "The live background", "The modern look")
-the renderer has these choices, all off elsewhere: `create`'s `Parts::Smooth` (the ground's and the objects' shaders without
+the renderer has these choices, off elsewhere but for the gathering (on Android and the iPhone too): `create`'s `Parts::Smooth` (the ground's and the objects' shaders without
 what only the flat look needs, `REBORN_SMOOTH_ALONE`) and `Parts::SmoothWorld` (the same without the overlay), the
 overlay's `kSmallOverlay` (below, "On a small graphics chip"), `setModelsAsNeeded` (below, "The meshes"), `setGroundBudget`
 (below, the ground's building), `setGathering` ("The objects gathered"),
@@ -58,7 +59,7 @@ the RGB comparison (`frames.md` "frame-diff").
   effect's puffs between two steps, their light, the billows' tile ("The soft smoke"; portable, no GL);
   `src/render/modern/SmokePainter.h`, `src/render/modern/SmokePainter.cpp` — they drawn.
 - `src/render/modern/CloudLook.h`, `src/render/modern/CloudLook.cpp` — a cloud's model as soft pieces ("The soft
-  clouds"; portable, no GL);
+  clouds"; portable, no GL).
 - `src/render/modern/FlameLook.h`, `src/render/modern/FlameLook.cpp` — which models are a flame, a flame as a soft body
   along its axis ("The soft flames"; portable, no GL).
 - `src/render/modern/TileNoise.h` — the noise the hills' and the smoke's tiles are made of (portable, no GL).
@@ -107,13 +108,15 @@ the RGB comparison (`frames.md` "frame-diff").
 - `tests/unit/render/SeaLookTests.cpp` — the waves' tile, the map's sea, the sun's glint (no context).
 - `tests/unit/render/SmokeLookTests.cpp` — the billows' tile, the pieces' order and places, an effect between two steps
   (no context).
-- `tests/unit/render/CloudLookTests.cpp` — a cloud's outline filled, its pieces' shades, near and far (no context);
+- `tests/unit/render/CloudLookTests.cpp` — a cloud's outline filled, its pieces' shades, near and far (no context).
 - `tests/unit/render/FlameLookTests.cpp` — a flame's layers, its density from the side and from behind (no context), on
   the model `tests/unit/render/FlameSample.h` writes.
 - `tests/unit/render/ShadowGroundTests.cpp` — the faces a shadow lies on, on a ridge the test writes (no context).
 - `tests/unit/render/GroundCellsTests.cpp` — the ground's cells: nothing seen is left out, the order kept (no context).
 - `tests/unit/render/PictureTilesTests.cpp` — a picture's tiles (no context).
 - `tests/gl/ModernOverlayTests.cpp` — the HUD's angles and attitude, the overlay drawn.
+- `tests/gl/MapObjectsTests.cpp` — the gathered objects' picture against each drawn by itself (its other cases:
+  `render-map.md`).
 - `tests/unit/render/ModernObjectsTests.cpp`, `tests/unit/render/ModernObjectsGameTests.cpp` — the meshes and the
   objects without GL (in `reborn_unit_tests` where the app's libraries are built), with the game every model and the
   levels of detail against classic flat's.
@@ -250,8 +253,8 @@ its 16 sub-blocks and their cells as triangles, metres from the region's centre)
     pattern's share, unlit as the map's sea) and haze as the map's own sea, so the map's polygons end in nothing that
     shows. A square not yet built gets none (it is drawn when its chunk is). The flat look keeps the original's edge
     (past the regions the ground's band, as classic flat). In SCE 1.5 the map's edge lies at least about 230 km from
-    every mission's start: at the default ground's distance (4) no square of the sea is drawn at any mission's first
-    picture, at 64 some 20 to 45, far in the haze (measured 2026-12-20); it shows when a flight nears the edge.
+    every mission's start: at a ground's distance of 4 no square of the sea is drawn at any mission's first
+    picture, at 64 (the default) some 20 to 45, far in the haze (measured 2026-12-20); it shows when a flight nears the edge.
   - The dots near the camera (flag `0x200`): made each picture on the CPU as the original makes them
     (`render-classic.md` "The tiles' items": the level 6 tiles the tree reaches unprojected, 24 points or 8, the
     symbol's side by the distance), the original's reach, not multiplied; light grey when the colour under the first
@@ -317,7 +320,7 @@ it draws. The sea past the map and the dots are the same in each depth pass and 
 
 This program's own addition (the setting `hill-relief`; only in the look `smooth`). The map's hills are pieces (a mesh each,
 834 in SCE 1.5), and each has normals and a colour by height of its own, so where two meet the light and the colour jump:
-only about a sixth of their corners lie on a corner of another piece. Four settings (`Relief`):
+only about a sixth of their corners lie on a corner of another piece. Four settings (`Relief`; the game's default `smooth`):
 
 | Setting | What |
 |---|---|
@@ -359,7 +362,7 @@ only about a sixth of their corners lie on a corner of another piece. Four setti
 
 This program's own addition (the setting `sea`; only in the look `smooth`). The map's water is flat polygons of one colour a
 style; here the sky is seen in it and the sun glints on it. The shape, the place and the order of what is drawn stay. Four
-settings (`Sea`; Marek chose the default and the others from pictures, `decisions.md` 2026-12-29):
+settings (`Sea`; the game's default `soft`, Marek chose it and the others from pictures, `decisions.md` 2026-12-29):
 
 | Setting | What | Texture reads a pixel besides |
 |---|---|---|
@@ -446,8 +449,8 @@ here is how they are drawn and the multipliers.
   face lists name its face (a bit each, up to `kMaxMeshSides`), a part the same; a draw takes the side whose normal is
   most toward the eye in the model's frame and its vertex shader leaves out every face that side does not name, its
   parts too; with no side toward the eye nothing of the model is drawn (its shadow still is). Within the side every
-  face of the level is drawn and the depth hides the far ones. Until 2026-12-24 every face was drawn: `GATTACK1`'s
-  tower view at step 2,160 showed a wall of a large object near the tower, 300 m away, that its side's list leaves
+  face of the level is drawn and the depth hides the far ones. With every face drawn `GATTACK1`'s
+  tower view at step 2,160 shows a wall of a large object near the tower, 300 m away, that its side's list leaves
   out (the original's sides are chosen from the model's middle, for a viewer far off). A face lying on an earlier overlapping face of the same plane is a decal a layer over it; a mesh whose polygons are
   all in one plane is planar (a marking).
 - **A model whose parts only stand is one mesh** (`ModelMeshes::joinParts`, since 2026-12-30): the map's groups of trees
@@ -481,7 +484,7 @@ here is how they are drawn and the multipliers.
   `SHIP1_LIVE-ship`'s ship views, whose cells at the reach's edge a world-axes measure left out) times the multiplier
   (capped, `kMaxCellReach`), each within its kind's draw distance and 1 more (the original's eye in the cell's frame
   rounds by a unit or two of 8: an object of `GATTACK4`'s step 480 at its draw distance came out 1 farther here),
-  kept by the objects' detail (`object-detail`, the game's `su27.ini` by default) as classic's; each outside the view's
+  kept by the objects' detail (`object-detail`: 3 by default, all of them; `game`, the game's `su27.ini`, as classic's); each outside the view's
   frustum (its sphere, widened by half) left out, but an
   object of the list that the original's own test keeps (`inOriginalView`: in the camera's space scaled so that the
   wider half tangent is 1, in front by its kind's radius and within three radii past the depth across and up; wider
@@ -587,8 +590,8 @@ here is how they are drawn and the multipliers.
   **The eye in the smoke**: a puff whose sphere is not wholly before the eye but in the view (the original's test in
   its scaled camera space, `originalSphereSeen`) the original draws at the eye, its largest, over the whole view,
   while the plume's own sphere (32 sizes) is not wholly before the eye; here a quad over the view just past the
-  nearest depth in the puff's colour and pattern (the smooth look's disc at its middle). Until 2026-12-24 such a puff
-  was left out (`CAS_1` at step 1,520, the cockpit in a plume's thin smoke).
+  nearest depth in the puff's colour and pattern (the smooth look's disc at its middle), as in
+  `CAS_1` at step 1,520, the cockpit in a plume's thin smoke.
 - **The bodies in the air** (M6c step 9) are objects as any other, with their state words (`scene.md` "The bodies'
   state words"), an effect's model times its scale, a guided missile's mark far away. An effect has no mark, so beyond
   half its kind's draw distance, where a model as small as the detail says would be one, it is drawn by the objects' multiplier
@@ -656,7 +659,7 @@ drawn by one call each:
 
 This program's own addition (the setting `smoke`, which the flames and the clouds go by too; only in the look `smooth`): the trails, the smoke plumes and the
 explosions as billows in place of ribbons, discs and flat faces of eight corners. Where each puff is, how large, of what colour and how
-dense stays the original's course; only how it is drawn changes. Three settings (`Smoke`):
+dense stays the original's course; only how it is drawn changes. Three settings (`Smoke`; the game's default `soft`):
 
 | Setting | What | Texture reads a pixel |
 |---|---|---|
@@ -736,7 +739,7 @@ the look `flat` have the models' faces.
 This program's own addition (the setting `ground-shadows`; only in the look `smooth`). The original lays an object's shadow
 on a level plane: under an object of the list at the ground's height below it, under one of the map's at its own height. So on a slope it sinks into
 the hill or hangs over it, and a bridge, a tower or a parked aircraft has its shadow on its own deck, roof or wings. Here
-the same faces are laid on the ground they fall on. Three settings (`GroundShadows`):
+the same faces are laid on the ground they fall on. Three settings (`GroundShadows`; the game's default `soft`):
 
 | Setting | What |
 |---|---|
@@ -1010,15 +1013,14 @@ resolution, after the depth's passes; without a placed camera (no tables, no vie
   classic's, so they come out as vectors and traced glyphs at the window's resolution with no work of its own. Its
   five-cornered patch over the scope's lower corners (outside the radar's sector: two triangles that meet at the
   lowest corner, where the aircraft is) is a polygon that is not a box, filled as the original fills it (above, "Lines
-  and rectangles"; until 2026-12-24 the box of its corners, which hid the scope's whole lower part).
+  and rectangles"; the box of its corners would hide the scope's whole lower part).
   **Its camera's picture** is drawn where the list's marker stands (`OverlayKind::Scene`), between the items before it
   and those after: the overlay's drawing calls the renderer back (`ModernOverlay::SceneDraw`) with the marker and the
   screen's camera, and the renderer sets a viewport over the screen's box on the target and a scissor over what is seen
   of it, places a camera on that box from the screen's camera and draws the ground and the objects through it in the view's depth passes (the screen
   looks at the ground from far, where one pass from near to far would hide an object in the ground), then puts the viewport, the depth test and the scissor
   back. **The box is the marker's** (`screenPlace`): about its view centre, which the pan and the shake move with the
-  panel, cut by its clip and the target (until 2026-12-31 the box was the screen's place straight ahead, so with the
-  pilot looking aside the camera's picture hung in the air beside the empty screen). **The camera is the one of the
+  panel, cut by its clip and the target, so the camera's picture stays in the screen when the pilot looks aside. **The camera is the one of the
   instruments drawn**: with the cockpit's sides shown, the side list's (`makeSideInstruments`), not the snapshot's:
   where the pan takes the screen out of the 4:3 frame the original draws none and its camera stands still, while a
   window wider than about 2:1 still shows it. The ground is this renderer's own, so the screen shows **more than the original's**: its smooth meshes and
@@ -1036,9 +1038,8 @@ resolution, after the depth's passes; without a placed camera (no tables, no vie
   the distances by the screen camera's own shift (`RadarScreenCamera::distanceShift`: the TV's 7, the scope's by the ground step),
   the size factor by its corners, the scene's slots by its flags (no shadows), its light and sun, and the
   colour entries through its tables: the radar's colour ramps in force and remapped as classic's
-  (`render-classic.md`'s and `scene.md`'s "The ramps remapped": a light scaled by its ramp's brightness, the ramp
-  through the table again; `shadeEntry`). Until 2026-12-24 the screen drew no objects, so the TV picture showed the
-  ground without the targets classic draws.
+  (`scene.md` "The ramps remapped": a light scaled by its ramp's brightness, the ramp
+  through the table again; `shadeEntry`).
 - **The mirrors** (`scene.md` "The mirrors"; **built** 2026-12-24, M6e step 11; part `Instrument`): real mirrors at
   the window's resolution. Where a mirror's item stands (`OverlayKind::Mirror`, `SceneDraw::drawMirror`) its picture
   is made the first time in the picture (`ModernRenderer::drawMirror`): the world through its own camera into a
@@ -1079,7 +1080,8 @@ pixels are the same but for a few in the radar screen's camera picture, at the e
 another way). So:
 
 - **The radar screen's camera picture** is kept (`keepScreen`) and drawn again when the simulation's step, the screen's camera
-  or the palette is another; `setScreenSteps` keeps it for more steps.
+  or the palette is another; `setScreenSteps` keeps it for more steps. Only in a picture without samples: in one with
+  several a pixel (the window's antialiasing) it is drawn at every picture, straight into its box where the list has it.
 - **One blending for all the pictures** (`ObjectPainter::setCovering`): the objects are blended in the view as in the radar
   screen's picture, whose alpha is read. Some drivers compile a shader anew for each blending (`player.md` "What the 808's
   driver wants").
@@ -1166,7 +1168,7 @@ flight's pictures"). The shaders are GLSL ES 1.00, high precision where the frag
 
 The tests without a context are portable (`tests/unit/render/`, in `reborn_unit_tests` on every desktop and, but
 the `*GameTests.cpp`, in the Symbian unit program, `build.md` "The tests"); those with one are in `reborn_gl_tests`
-(Windows). For Symbian the large tables are blocks of their own, none above about 4 MB (`build.md` "Traps"):
+(with the app's build; skipped where no window with that context opens). For Symbian the large tables are blocks of their own, none above about 4 MB (`build.md` "Traps"):
 `ModelMeshes` (about 3.7 MB on x64) makes its build scratch at its first mesh (the vertices, 2 MB, and
 the indices and faces, about 1 MB), `ModernObjects` (about 4.5 MB on x64, 3.7 MB on ARM, its trails' vertices the
 smoke's too, but not the soft smoke's own block of 1.7 MB) its cells' cache with the map (about 2 MB) and its round lamps' list when they are turned on (0.3 MB), and
@@ -1243,7 +1245,7 @@ among the modern objects (the list's by kind and distance, the cells' within 2 m
 16-bit products cut its distance down in a turned view: the cockpit panned to the mirrors) at the same level; every model's
 shaded colour at the frame's light within its ramp in the smooth look from facing away to facing the sun, and where
 classic's facing the sun is the ramp's top (the Su-27's white by day: hundreds in the outside flights) the smooth
-look's within half a shade of it. Its third case (M6a step 9): `SHIP1.MIS` flown headless to step 40 and a camera
+look's within half a shade of it. Its last case (M6a step 9): `SHIP1.MIS` flown headless to step 40 and a camera
 placed 600 m from a unit with state words: the snapshot holds the flight's changed cells (5, 174 objects, 3 units with
 state words), and classic's world and the modern objects each draw more models with them than without (20 and 17
 each, **verified** 2026-12-22): the mission's ground units drawn by both.
@@ -1293,8 +1295,8 @@ look shown (off and interpolating), the look none the snapshot's camera, the coc
 
 - **A palette that changes makes the cockpit's pictures again**, each step while it does: the blackout and the redout
   by the player's g, the sun's glare. They are smoothed over the whole window, so what is done there for each of the
-  target's pixels shows as a stutter in a hard pull on a tablet ("The edges in three draws"; `performance.md` "The hitches in
-  a hard pull"). Tried and left out, as neither gained a tenth of a millisecond on a PC: the search begun past the pixels
+  target's pixels shows as a stutter in a hard pull on a tablet ("The edges in three draws"; `performance.md` "The tablets and
+  the phones"). Tried and left out, as neither gained a tenth of a millisecond on a PC: the search begun past the pixels
   alike beside it (told once from the picture's indices), and only the tiles drawn that show anything.
 - `near` and `far` are macros of the Windows headers: no name of that spelling in a header a Windows file includes
   (nor as a local in a source file that includes them).

@@ -70,7 +70,7 @@ briefing it wants to show it asks for (`wantedBriefing`).
   above them whose files are shown and the search. NAME and TIME, pressed, are the order. Enter or a double press on
   a line flies it at once; Enter in the search goes into the list. A recording has its file's name as a second line,
   since many are made of one mission; a mission has it when another shown has the same title (the path when the file's
-  name is the same too). A damaged one says why and has no FLY.
+  name is the same too). A damaged one says why, its FLY is grey.
 - **The editor** (`mission-editor.md`; not on a phone's page): MISSION EDITOR opens the work left there, else a new
   mission; under FLY a mission has EDIT A COPY, the player's own EDIT too. After a flight from the editor the page has
   FLY AGAIN and BACK TO THE EDITOR (also Escape), and the mission is not the one CONTINUE flies. The editor's page is
@@ -184,7 +184,7 @@ bytes in memory, which gives the common Su-27, and its side is 0 once it is load
 `SettingsPages` changes a copy of the settings as the file has them (`loadFileSettings`, never with the command line's
 options) and names what changed; the application writes those lines alone and at once (`keepSettings`, `app.md` "The
 settings"), a slider's when it is let go. They hold from the next flight on, which each page says (those of Picture,
-Graphics and Sound can be changed in a flight too, below, and these pages say how); the full screen is
+Graphics, Sound and the table of Controls can be changed in a flight too, below, and these pages say how); the full screen is
 also the menu's own at once, and what the live background shows of them is seen behind the page at the next picture
 (`LiveBackground::setSettings`). The smooth edges need the window made anew, so they come with the flight. A setting
 that cannot be written says why.
@@ -194,14 +194,14 @@ that cannot be written says why.
 | Picture | `renderer`; `fullscreen`; `field-of-view` (its slider in degrees, at 47 the setting's `original`) |
 | Graphics | `ground-distance` (1, 4, 16, 64); `object-distance` and `detail` (1, 2, 4, 8, 16); `hill-relief` (off, smooth, fine, strong); `sea` (off, soft, waves, strong); `smoke` and `ground-shadows` (off, soft, strong); `antialiasing`; `render-scale` (its slider from 25 to 100 %); `night-lights`; `detail-fade`; `frame-limit` (its slider from 30 to 240 pictures a second, 60 by default, its right end no limit) |
 | Sound | `sound`; `sound-volume` in steps of 5 % |
-| Controls | on Windows and the Mac the table of the keys and the devices (`controls.md`, its file `controls.ini`), under OPTIONS `gamepad`, `joystick`, `outside-mouse`; elsewhere `touch`, `gamepad`, `outside-mouse` and, where a joystick can be, `joystick` and `joystick-invert`, an axis each |
+| Controls | on Windows, the Mac and Linux the table of the keys and the devices (`controls.md`, its file `controls.ini`), under OPTIONS `gamepad`, `joystick`, `outside-mouse`; elsewhere `touch`, `gamepad`, `outside-mouse` and, where a joystick can be, `joystick` and `joystick-invert`, an axis each |
 | Game | the game's folder; `callsign`; `record`; `sharing` (at once, not from the next flight); `corrections` (`corrections.md`); `editor-map` |
 
 - **No level of the graphics** (low, medium, high) stands over the numbers: there was one until 0.5.0, and it changed no
   more than the reach of the objects and the smooth edges, whose own rows are there (Marek, 2026-12-30). Each row says in
   a few words what more of it costs. A number that no choice has is said in its row and stays until one is pressed.
 - **A tablet and a phone** (Android, the iPad, the iPhone) begin with `object-distance` 2 and `antialiasing` 0 in place
-  of 8 and 4 (`data::weakerDeviceSettings`; "Medium" in `verification.md`'s measurements, the PC's "High", and "Low" is
+  of 8 and 4 (`data::weakerDeviceSettings`; "Medium" in `performance.md`'s measurements, the PC's "High", and "Low" is
   `object-distance` 1): these two cost the graphics card, the ground's reach and the models' detail (with a short reach)
   nearly nothing.
 - **On a phone** the rows of Graphics stand in two columns of five, each control under its name with a short note beside
@@ -215,8 +215,8 @@ that cannot be written says why.
   `controls`, `network`, `corrections`): the pages
   with nothing left are not there, and Picture then holds the two choices of classic flat, `mirrors` and `side-marks`.
   A device that has the modern picture alone, by a small chip (`smallChip`: Symbian, `player.md` "The modern look"), has
-  the page Graphics besides, without the relief of the hills (it keeps them as they are), the smooth edges and the
-  pictures a second, and its switches below each column.
+  the page Graphics besides, without the relief of the hills, the sea, the smoke and the shadows (it keeps them
+  as they are), the smooth edges and the pictures a second.
 - **Back to the defaults** is the page's alone; the game's folder stays. They are the device's (`app.md` "The
   settings").
 - **The game's folder**: a chosen one is checked as at the start (`app.md` "The start") before it is kept; then the
@@ -227,7 +227,7 @@ that cannot be written says why.
 ## The pause's menu
 
 Escape in a flight, a track played too, opens a menu in the middle of the picture (`SettingsPages::pauseMenu`): RESUME,
-which has the keys, PICTURE, GRAPHICS, SOUND, CONTROLS (where its table is: Windows and the Mac) and END FLIGHT, with the keyboard's own key beside each that has one. So
+which has the keys, PICTURE, GRAPHICS, SOUND, CONTROLS (where its table is: Windows, the Mac and Linux) and END FLIGHT, with the keyboard's own key beside each that has one. So
 nobody has to know a key to find the settings, and one Escape ends no flight.
 
 - **Opened** by Escape, by the touch controls' pause button (`touch.md`), by the pad's Start (`gamepad.md`), and by Android's "back" when the touch controls are off (with
@@ -278,8 +278,8 @@ the head.
 into it (`runWindowFlight`'s `shared`) and gives it back, so nothing flashes between them and the full screen stays.
 What a flight made in the context it takes away however it ends; the menu's own painter stays. The window is opened anew
 only when `antialiasing` has changed, since a window's samples are its own for good. The files are found again each time
-the menu comes back (a flight may have made a recording, the editor a mission), after a recording is deleted and after
-another folder of the game is chosen, their lines read about 6 ms at a time between two pictures. A picture is drawn
+the menu comes back (a flight may have made a recording, the editor a mission), after a mission or a recording is deleted
+or one from another device is kept, and after another folder of the game is chosen, their lines read about 6 ms at a time between two pictures. A picture is drawn
 after an input, a change, while something moves (`Ui::moving`), and every half a second; else the loop sleeps.
 
 One finger is the pointer; two are looked at only on the editor's map and the encyclopedia's model. The gamepad: the
@@ -329,7 +329,7 @@ the menu comes even with `--hidden-window` or `--frames` (which each flight then
   a long `pause` after it.
 
 `--graphics-script <file>` (for the tests) uses the pages over a flight, the pause's menu too, by the same
-words, those of a page alone (`tap`, `finger`, `key` with `u` and `f12` too, `expect`, `lacks`, `until`, `pause`, `shot`: the flight's
+words, those of a page alone (`tap`, `finger`, `key` with `u` and `f12` too, `device`, `expect`, `lacks`, `until`, `pause`, `shot`: the flight's
 picture with the page over it), a line at each refresh from the opening; opened again they go on with the next
 line, and past the last one they are closed.
 

@@ -77,7 +77,7 @@ from these numbers (`app.md` "The settings", `menu.md` "The settings").
   and not at its slowest. The slowest picture moves between runs (on the E7 from 49 to 124 ms for the same flight,
   in different steps; within 10 ms on the 808), as the steps' did: the phone's own interruptions. A and B are alike
   (B's spread larger on the E7). The heap with the pictures: about 24 MB (their buffers and the models' 4 MB arena
-  beside the simulation's 8 MB). How classic flat runs on Symbian (M8) is decided from these.
+  beside the simulation's 8 MB). Classic flat as the player draws it: the next point.
 - **The player's pictures, measured** 2026-12-28 (build B; the player with its times logged; `T_FREEF.MIS` from the
   cockpit with the controls drawn, 160 steps, the second flight of each; the processor's time of a picture in the
   flight's thread and in the window's; both phones unlocked, the program with the focus):
@@ -198,8 +198,8 @@ from these numbers (`app.md` "The settings", `menu.md` "The settings").
   the orders' end to the end of all it had, at one picture of many. 32 is the pacing's most. Before the ground's cells, the
   pictures drawn apart first, the kept answers and the one blending (`player.md` "What the 808's driver wants") a picture took
   53 to 57 ms one after another, and the night fell to 16 a second.
-- **M6a, measured** 2026-12-22 on the 808 (the E7 did not answer that night: to be measured, then M6a's gate's "the
-  worst step on the E7" decided) by the headless program's `--time` (`run-flights.sh`), builds A and B. The reference
+- **M6a, measured** 2026-12-22 on the 808 (the E7 did not answer that night: "The E7
+  measured" below) by the headless program's `--time` (`run-flights.sh`), builds A and B. The reference
   flights to their gate steps (one run each; the slowest step, the average, in ms):
 
   | Flight (steps flown) | A: slowest, average | B: slowest, average |
@@ -295,8 +295,8 @@ from these numbers (`app.md` "The settings", `menu.md` "The settings").
   | | 144 | 0 | 0.09 / 0.65 / 9 | 0.006 / 0.08 | 76 | 6 / 0.23 |
   | | 240 | 0 | 0.09 / 0.68 / 10 | 0.004 / 0.05 | 79 | 6 / 0.24 |
 
-  **The world at 128 Hz and at 256 Hz, modelled** (Marek's candidates 128+128 and 256+256, `sim.md` "The rates": not
-  built; the truth sampled at each 1/128 s or 1/256 s step, its velocity the next step's move, as a world stepped so
+  **The world at 128 Hz and at 256 Hz, modelled** (Marek's candidates 128+128 and 256+256; `--rates` runs them for
+  measurements only, `sim.md` "The rates"; the truth sampled at each 1/128 s or 1/256 s step, its velocity the next step's move, as a world stepped so
   often would hand over; a frame at each step's moment, at most one a refresh, all the steps due run then; with the
   original's pacing, frames at most 32 a second, four or eight steps a frame: the delays 19 / 17 ms off and 39 / 35 ms
   interpolating, little gained):
@@ -322,7 +322,7 @@ from these numbers (`app.md` "The settings", `menu.md` "The settings").
   player), so the player's eight poses of a step need not be handed over.
 
   **The simulation at 128+128 and 256+256** (`--rates`, headless `--time`, `T_FREEF.MIS` for 200 s of its time, the
-  player and the mission's still objects; the AI and the moving objects are not built until M6): 45 µs of the PC's
+  player and the mission's still objects; measured before M6, so without the AI and the moving objects): 45 µs of the PC's
   time a second of the flight at 128+16, 75 µs at 128+128, 160 µs at 256+256; the slowest step 0.1 to 0.2 ms. The
   phones (an estimate): the E7's 0.13 ms a step at 16 Hz (M3 above) gives about 2 ms a second; the world's own work a
   step (the AI, M6) is multiplied by 8 at 128 Hz and by 16 at 256 Hz.
@@ -393,8 +393,8 @@ from these numbers (`app.md` "The settings", `menu.md` "The settings").
   is the depth's passes (about 6 ms, the driver's draws), so a display of 120 Hz would not be held by an M1.
   The notebook's (an i7-12700H with Intel Iris Xe, 2026-12-20, the earlier code): 60 Hz fullscreen at the then
   defaults 4, 4, 2 held (no refresh missed after the first second, CPU 1.9 / 4.5 / 9.0, GPU 3.3 / 3.9 / 4.3 ms).
-- **M9 step 8, the settings' three levels of detail as they were then** (2026-12-26; today's: the next
-  point), on the notebook (Intel Iris Xe, GL 3.3 core; Release, `--hidden-window --size 1920x1080 --display-clock 60`,
+- **M9 step 8, three levels of detail** (2026-12-26; the program has no levels, each setting has its own row:
+  `menu.md` "The settings"), on the notebook (Intel Iris Xe, GL 3.3 core; Release, `--hidden-window --size 1920x1080 --display-clock 60`,
   MSAA 4x, the flights and controls of M5 step 11, 800 steps in F1). The modern refreshes after the first second, in ms, average / 99th percentile, and the models drawn on average:
 
   | Level (`ground-distance`, `object-distance`, `detail`) | `T_FREEF` CPU | GPU | models | `T_FTOFF` CPU | GPU | models |
@@ -415,7 +415,8 @@ from these numbers (`app.md` "The settings", `menu.md` "The settings").
 - **Android's level of the graphics, measured** 2026-12-27 on Marek's tablet, a HONOR Pad 9 (Adreno 710, OpenGL ES 3.2,
   2560 x 1600, the display at 60 Hz, in a few runs at 90), the package of tests (Release), the cockpit of the track
   `CAS_1.TRK` over a town, `--frame-times`. `ground-distance` is 64; the pictures of the first half second are left out.
-  The pictures a second and the GPU's median time, against 16.7 ms:
+  The pictures a second and the GPU's median time, against 16.7 ms. High, Medium and Low, here and below, name sets of the
+  settings (`object-distance`, `detail`, `antialiasing`), no choice of the menu; a tablet and a phone begin with Medium's:
 
   | `object-distance` | `detail` | `antialiasing` | pictures a second | GPU |
   |---|---|---|---|---|
@@ -593,7 +594,7 @@ from these numbers (`app.md` "The settings", `menu.md` "The settings").
 
 ## The ground and the towns
 
-- **The whole ground before a flight's first picture** (2026-12-30, `app.md` "A flight in the window"; Marek-PC, a hidden
+- **The whole ground before a flight's first picture** (2026-12-30, `app.md` "A flight in the window"; the desktop PC, a hidden
   window of 2560 x 1440, the defaults, `T_FREEF` and `T_FTOFF`, four runs each): 58 to 62 ms of the picture's 63 to 68, after
   the graphics were made anew 54 to 57, and nothing left to build at the pictures after it; made a part a picture it was
   complete after some 1,030 pictures (7 s at 144 Hz). From the picture's start to the next one's 74 to 85 ms by the wall clock

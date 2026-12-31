@@ -4,18 +4,21 @@
 
 The thin OpenGL layer under the renderers (`architecture.md` "The renderer and OpenGL"): its own declarations of
 GL's types and constants, a loader of the functions it uses, shaders and the platforms' differences, and a few helpers
-over them. State (M5 step 2): what a 3D renderer needs of OpenGL ES 2.0 (vertex and index buffers, static and
+over them. State: what a 3D renderer needs of OpenGL ES 2.0 (vertex and index buffers, static and
 streamed; textures of RGBA and of one channel with sub-images, clamp and repeat, nearest, linear and mipmaps;
 programs with uniforms; the depth test, the stencil test, culling, polygon offset, blending, the scissor; framebuffers
 with a 16-bit depth renderbuffer and an 8-bit stencil), the optional features above it, a mesh cut into parts that 16-bit indices draw. Its users: the
 classic renderer's frame presenter (`render-classic.md` "The frame presenter") and classic smooth's renderer
-(`render-classic.md` "Classic smooth: the picture drawn", M6f step 7), the modern renderer from M5 step 3.
+(`render-classic.md` "Classic smooth: the picture drawn"), the modern renderer (`render-modern.md`), the editor's map
+(`render-map.md`), the menu's drawing (`ui.md`), the touch controls' picture (`touch.md`) and one model's
+(`encyclopedia.md`).
 
 ## Scope
 
-Owns: `src/render/gl/`, the GL tests (`tests/gl/`). Does not own: the window, its context and its settings
-(`platform.md`), what an 8-bit picture holds and its palette (`pictures.md`), the renderers (`render-classic.md`, the
-modern one's doc when it comes).
+Owns: `src/render/gl/`, its tests and what every test in a GL window starts with (`tests/gl/GlTests.cpp`,
+`GlTestContext.h`; the other files of `tests/gl/` belong to their areas' docs). Does not own: the window, its context
+and its settings (`platform.md`), what an 8-bit picture holds and its palette (`pictures.md`), the renderers (`render-classic.md`,
+`render-modern.md`).
 
 ## Key Files
 
@@ -25,7 +28,7 @@ modern one's doc when it comes).
 - `src/render/gl/MeshParts.h`, `src/render/gl/MeshParts.cpp` — `nextMeshPart`: a mesh's triangles in parts of at
   most 65,536 vertices.
 - `src/render/gl/CMakeLists.txt` — the target (`build.md`).
-- `tests/gl/GlTests.cpp` — the GL tests (`reborn_gl_tests`, "Tests" below).
+- `tests/gl/GlTests.cpp`, `tests/gl/GlTestContext.h` — the GL tests (`reborn_gl_tests`, "Tests" below).
 
 ## The loader
 
@@ -73,7 +76,7 @@ too): the path without them, for the tests.
 | `packedDepthStencil` | desktop GL, OpenGL ES 3, ES 2.0 with `OES_packed_depth_stencil` | `kDepth24Stencil8` in a renderbuffer (a target's stencil where the driver takes none apart) |
 | `depth24` | desktop GL, OpenGL ES 3, ES 2.0 with `OES_depth24` | `kDepthComponent24` in a renderbuffer (a target's depth where no stencil can be had beside it) |
 | `stencilApart` | everywhere but Apple's desktop OpenGL (also without the optional features) | none: `makeTarget` may try a stencil in a renderbuffer of its own first; a caller may turn it off for the packed form (`--packed-depth`, `app.md`; the player on Symbian, `player.md`) |
-| `programArrays` | OpenGL ES 2.0 (also without the optional features) | none: a draw may read the program's own memory, no buffer bound (desktop GL's core profile has only buffers) |
+| `programArrays` | OpenGL ES 2.0 (not a later ES) | none: a draw may read the program's own memory, no buffer bound (desktop GL's core profile has only buffers) |
 
 ## Drawing with the layer
 
@@ -118,7 +121,8 @@ too): the path without them, for the tests.
   samples above 1 and `multisample`, multisampled colour (`kRgba8`), depth and stencil renderbuffers to draw into, the
   texture in a framebuffer of its own as the resolve's destination (the samples cut to `maxSamples`; without the
   feature a plain target). `resolveTarget` blits the samples into the texture (a plain target: nothing to do) and binds the
-  texture's framebuffer, where `readPixels` reads the picture; `deleteTarget` frees it all.
+  texture's framebuffer, where `readPixels` reads the picture; `deleteTarget` frees it all. With `depth` false the target
+  has neither depth nor stencil.
 - **The window's own framebuffer** is 0 on the desktop; on iOS the window makes one, and its swap shows the
   renderbuffer that is bound. `load`, called right after the context is made, reads both
   (`Functions::windowFramebuffer`, `windowRenderbuffer`), and whoever binds another binds these afterwards, never 0
@@ -139,7 +143,8 @@ version in `versionMajor`, `versionMinor`: a context asked as OpenGL ES 2.0 may 
 
 Both read a one-channel texel's value as `.r`. Shaders are written once in GLSL ES 1.00 without a `#version` line
 (`precision mediump float;` in a fragment shader, which GLSL 3.30 takes too) and write `fragmentColour`;
-`makeProgram` binds the attributes by their order and gives the driver's log when a shader or the link fails.
+`makeProgram` binds the attributes by their order and gives the driver's log when a shader or the link fails; its
+`defines` (lines of `#define`) go between the header and both shaders.
 
 **A bit read from a whole number in a shader** is `mod(floor((bits + 0.5) / exp2(n)), 2.0)`: neither `exp2` nor the
 division need be exact, and on Apple's M1 (GL 4.1 over Metal, 2026-12-25) a quotient that should be whole came out a
@@ -167,8 +172,8 @@ timeout of 60 s. The modern renderer's whole pictures in OpenGL ES 2.0 against G
 
 Where it runs (2026-12-20): Windows (Intel Iris Xe: GL 3.3 core with every feature; "OpenGL ES 2.0" through the
 driver's ES profile with anisotropy, timer queries, 32-bit indices and any-size textures, no multisampled
-framebuffers; an ES 2.0 window's own framebuffer still has the samples asked). Linux in WSL: SDL built without OpenGL there (the GL headers and Mesa's `libGLESv2` are not installed in
-this WSL), so both skip (`build.md` "Traps").
+framebuffers; an ES 2.0 window's own framebuffer still has the samples asked). Linux: in the container, by
+Mesa's llvmpipe on the processor (`build.md` "Building for Linux").
 
 ## Traps
 

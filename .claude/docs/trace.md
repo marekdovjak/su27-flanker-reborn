@@ -10,9 +10,8 @@ memory layout, addresses or offsets. State: version 1 specified here; the writer
 comparison in `data`; `tools/trace-diff` with its ctest cases (M2 step 5). The recorder writes it (M2 step 6): its
 names of the generators, of the keys and the fields' types as the original keeps them are the ones below, the player's
 own state (`player.*`, M3 step 2) and the other objects' and the sides' contacts (`ai.*`, `unit.*`, `trail.*`,
-`contacts.*`, M6a step 1) included. This program's simulation writes it (M3 step 4, `sim.md` "The trace"):
-the fields it computes so far, the rest joining as the steps land (the units' M6a step 3, the sides' contacts step 4,
-the AI's step 5).
+`contacts.*`, M6a step 1) included. This program's simulation writes it (`sim.md` "The trace"): every field of
+"The fields of version 1" but `pictures`.
 
 ## Scope
 
@@ -20,7 +19,7 @@ Owns: the trace's format, its versions and how it grows, the names and types of 
 list, the rules of the comparison, `tools/trace-diff`. Does not own: when a reference is recorded and which flights
 are references (`verification.md` "The reference flights", "The oracle"), the original's two modes of time and the
 split (`verification.md`), the build of the tool (`build.md`), what each field's value means inside the simulation
-(the simulation's docs as they come in M3).
+(the simulation's docs).
 
 ## Key Files
 
@@ -33,9 +32,10 @@ split (`verification.md`), the build of the tool (`build.md`), what each field's
   standard input a block at a time (`reborn-headless` uses it too).
 - `tests/unit/data/TraceTests.cpp`, `tests/unit/data/TraceCompareTests.cpp` — the format and the comparison on traces
   the tests write; every platform.
+- `tests/unit/data/TraceKeysTests.cpp` — the keys' names and the recorder's key script; every platform.
 - `tests/unit/data/TraceSample.h` — the made-up flight the tests write, with its variations.
-- `tests/tools/` — `reborn_trace_samples` (writes the traces of `trace-diff`'s ctest cases) and `ExpectExit.cmake`
-  (checks a program's exit code and output).
+- `tests/tools/TraceSamples.cpp` — `reborn_trace_samples`, which writes the traces of `trace-diff`'s ctest cases;
+  `tests/tools/ExpectExit.cmake` checks a program's exit code and output.
 
 ## The file
 
@@ -73,7 +73,7 @@ requires and the values it knows:
 | `flight` | `track` or `mission` | yes |
 | `flight.file` | the track's or mission's file name as the game names it | yes |
 | `mode` | the mode of time: `FM10`, `FM11`, `FM12` or `FM15` (a live flight is `FM15`) | yes |
-| `split` | the `FM15` split: `forced N` (N 0..7: every step's 1/128 s part is N, so each step runs N of its 8 128 Hz steps after its objects' step and the next step runs the other 8 - N before its own; the references are `forced 0`: all 8 before), `clock` (as the wall clock gave it), `none` (an older mode: no 128 Hz steps) | yes |
+| `split` | the `FM15` split: `forced N` (N 0..7: every step's 1/128 s part is N, so each step runs N of its 8 128 Hz steps after its objects' step and the next step runs the other 8 - N before its own; the live references are `forced 0`, all 8 before, but the `*_CLOCK` flights'), `clock` (as the wall clock gave it), `none` (an older mode: no 128 Hz steps) | yes |
 
 Optional keys of version 1: `flight.sha256` (the flight file's SHA-256 in hexadecimal), `seed` (the value the
 simulation's random generators start from, in decimal: the mission head's stamp, fixed by the writer for a live
@@ -259,8 +259,8 @@ The player's object (in the object fields) has the pose the flight model makes f
 and the angle of attack. Neither the drawn poses (moved ahead by the wall clock) nor anything else the drawing writes is
 recorded.
 
-More fields (the weapons, the AI's state) join as M3 and M6 need them, by name, without a new version: the other
-objects' and the sides' contacts below (M6a step 1).
+More fields join by name, without a new version: the other objects' and the sides' contacts, the avionics' and the
+weapons', all below.
 
 ### The other objects' fields
 
@@ -268,9 +268,7 @@ The AI aircraft's, the ground units' and the trails' own state (M6a step 1): obj
 every object has them and those that hold nothing for it are 0 (an object of another class: all of a group 0), named
 so that `trace-diff` names an AI aircraft's or a unit's first wrong inner value (`sim.md` "AI aircraft", "Ground
 objects and units", "Trails"). The recorder writes them from M6a step 1 (**verified** 2026-12-21: the old fields of
-every flight the same as before), this program's simulation as M6a's steps land (`TraceRecorder`; 0 for any object
-of another class): the `unit.*` fields from M6a step 3, the sides' contacts from step 4, the `ai.*` from step 5, the `trail.*` from
-step 8.
+every flight the same as before), this program's simulation too (`TraceRecorder`; 0 for any object of another class).
 The types are the widths the original keeps; the meanings **read** unless marked. A field of a part the class has not (a launcher has no sensor)
 is 0. An object reference is written as the id of the object it holds, 0 for none.
 
@@ -347,10 +345,8 @@ avionics' and the weapons' fields").
 The player's avionics, its stations and decoys, the still objects and the hits on the map as step fields after the
 sides' contacts; the weapons', the effects' and the smoke plumes' own state, every object's ECM byte and an aircraft's
 stations as object fields after the trails' (M6c step 1). The recorder writes them from M6c step 1 (**verified**
-2026-12-22: every older field of every flight recorded again the same as before), this program's simulation as M6c's
-steps land: every `fc.*` and `nav.*` field, `player.stations.*`, `player.ecm`, `player.decoys.*`, `still.*`,
-`map.hits.*` and `map.craters.*` after the sides' contacts, the object fields `effect.*`, `plume.*`, `ecm`, `stores.*`
-and `weapon.*`; named so that `trace-diff` names the player's first wrong avionics value or a
+2026-12-22: every older field of every flight recorded again the same as before), this program's simulation too;
+named so that `trace-diff` names the player's first wrong avionics value or a
 weapon's (`avionics.md`, `weapons.md`). The types are the widths the original keeps; the meanings **read**; an object reference is the id it
 holds (0 none); a field of another class's object is 0. A hash is FNV-1a as the sides' contacts' (from `0x811C9DC5`,
 the values one after another, little-endian; `0x811C9DC5` for none).

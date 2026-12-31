@@ -9,8 +9,8 @@ ground's dots, the tiles' spheres), the
 time of day's tables of `FSIM.LBB` and its keys `c*.bin` of `FS.LBB`, and the HUD's layout `hsu27hud.dat`. State (M4 step
 4): `data` reads each as the original reads it, every damaged case refused with its reason and where it lies; every
 model of SHPLIB.LBB, every key and the HUD's layout of SCE 1.5 read; the time windows' flags the same as the original's
-own routine (x86). The cells' objects of the map blocks are `map.md`'s. Drawn by `render/classic` (M4 steps 7 to 9; the
-models: `render-classic.md` "The objects"). The time of day computed from the keys: `sim.md` "The time of day".
+own routine (x86). The cells' objects of the map blocks are `map.md`'s. Drawn by the renderers (the
+models: `render-classic.md` "The objects", `render-modern.md` "The objects"). The time of day computed from the keys: `sim.md` "The time of day".
 
 ## Scope
 
@@ -221,7 +221,7 @@ the HUD's centre, y down. Offsets count from 4 bytes before the file's first byt
 | `0x3A`..`0x42` | the range scale's place and its label's, the scale (0..`0x4000` over 146 pixels up, its glyph), the range's mark |
 | `0x43`..`0x49` | the landing scale (the sink rate): its place, ±160 over 128 pixels, its glyph, its mark |
 | `0x4A`..`0x4C` | an arrow's place and length |
-| `0x4D`, `0x4E` | the stations' places: 0 in the file, not read here (M6c) |
+| `0x4D`, `0x4E` | the stations' places: 0 in the file, not read here |
 
 `HudLayout::open` refuses a file shorter than the words (`CutShort`), a glyph the layout names (not 0) whose offset is
 before the file or that does not read as a symbol (`Glyph`, `badOffset()` the word naming it), and an aircraft symbol

@@ -36,8 +36,8 @@ word's resolution and shade, a part's commands decoded, the bands and the styles
 under the pipeline (`core.md` "The pose math", the camera's inverse included), the GL layer under the presenter
 (`render-gl.md`), the palette and what a frame index shows, the pictures' and fonts' formats (`pictures.md`), the
 window (`platform.md`), the views that place the camera and the time of day that gives it the sun (`architecture.md`,
-`models.md`), what the scene draws and in which order (planned with `scene`), the frames' files and their comparison
-(`frames.md`).
+`models.md`), what the 2D overlay draws and in which order (`scene.md` "The 2D overlay"), the frames' files and their
+comparison (`frames.md`).
 
 ## Key Files
 
@@ -96,18 +96,19 @@ window (`platform.md`), the views that place the camera and the time of day that
 - `tests/unit/fsimcode/RasteriserOriginalTests.cpp`, `tests/unit/fsimcode/PipelineOriginalTests.cpp`,
   `tests/unit/fsimcode/ShadingOriginalTests.cpp`, `tests/unit/fsimcode/SmoothOriginalTests.cpp` — against the
   original's own routines (Windows x86, with the game).
+- `tests/gl/PictureScaleTests.cpp` — both classic pictures scaled into a window ("Tests").
 - `tests/unit/render/ConvexTilesTests.cpp`, `tests/unit/fsimcode/ConvexOriginalTests.cpp` — the convex cut, the
   latter against the original's routine (Windows x86, with the game).
 - `tests/unit/render/SmoothPictureTests.cpp`, `tests/gl/SmoothTests.cpp`, `tests/tools/SmoothPictures.cmake`,
   `tests/smooth/` — classic smooth's picture: its vertices, drawn and read back, a reference flight's pictures ("Tests").
 - `tests/frames/`, `tests/tools/FrameFlight.cmake` — the pictures' ratchet of each reference flight (`verification.md`
-  "The pictures' ratchet").
+  "M2's four", its item "The pictures' ratchet").
 
 ## The rasteriser
 
-`render::classic::Rasteriser`: the original's software driver as one object. The scene (planned) sets its state and
-calls its primitives in the original's order; it draws into a target it does not own. The facts below are the
-original's behaviour, **verified** 2026-12-19 by the comparison with its routines ("Tests") unless marked.
+`render::classic::Rasteriser`: the original's software driver as one object. The world's and the overlay's drawing
+set its state and call its primitives in the original's order; it draws into a target it does not own. The facts below
+are the original's behaviour, **verified** 2026-12-19 by the comparison with its routines ("Tests") unless marked.
 
 ### The target and the drawing state
 
@@ -278,7 +279,7 @@ gives (a whole file by its name).
   `(269, 204)` (the face's index `0xFF` see-through); the map's whenever its world is drawn (`Views::worldDrawn`), the
   world then the face stamped at `(534, 408)`. While the view keeps it, a picture copies it whole into the frame
   instead of drawing a world (`drawPicture`) and the overlay goes over it. The copy and the stamp are recorded as the
-  primitives `Restore` (the kept picture's hash) and `Stamp` (the face's hash, its place) ("The primitives recorded").
+  primitives `Restore` (the kept picture's hash) and, for the map, `Stamp` (the face's place) ("The primitives recorded").
   `background()` and `backgroundVersion()` give it to the modern renderer, `setMapPointer` the map's cursor and click
   to the views (`app.md` "A flight in the window").
 - **A frame** is written at the picture's end (`frames.md`): the final picture and its palette, the inputs, the 3D
@@ -307,7 +308,7 @@ clamp and have no mipmaps, as these). Built only with the app (it needs `render_
 
 - `draw` clears the window's area and draws the picture at `picturePlace`'s place, centred, its 4:3 shape kept (the app
   maps the map's mouse with the same place). Its size by the `PictureFit` (the setting `classic-size`, `app.md` "The
-  settings"; since 2026-12-25, before that always `Whole`):
+  settings"):
   - `Fill` (`height`, a flight's default): as large as fits, the area's whole height, or its whole width when it is
     narrower than 4:3. The original's 640 x 480 filled the monitor.
   - `Whole` (`whole`; the data viewer's always): by the largest whole factor that fits, every pixel of the picture as
@@ -391,14 +392,14 @@ draw chain and the draw list are not in it: the scene gives the chain, `DrawList
 |---|---|
 | construct | the view the whole target (the software target's size), no own transform linked, distances `>> 5`, then init |
 | init | the corners at distance 0x4000 from the view and the screen's aspect: the height made `height * aspectX / aspectY`, each side `(side << 14) / the larger`; the poses the identity; then prepare |
-| prepare | the view's centre from the corners (`left + width * cornerLeft / (cornerLeft - cornerRight)`, a span of 0 taken as 1; the same down), the half sizes `size / 2 + 1`, the scale: 0x4000 on the wider side, `(narrower << 14) / wider` on the other, z `(narrower << 14) / distance`; its own pose the pose's full inverse (`core.md`, with its slip: the position 0x4000 times too large), and its own transform current |
+| prepare | the view's centre from the corners (`left + width * cornerLeft / (cornerLeft - cornerRight)`, a span of 0 taken as 1; the same down), the half sizes `size / 2 + 1`, the scale: 0x4000 on the narrower side, `(narrower << 14) / wider` on the wider, z `(narrower << 14) / distance`; its own pose the pose's full inverse (`core.md`, with its slip: the position 0x4000 times too large), and its own transform current |
 | setCorners | the corners and the distance (one of 0 or less is -1), then prepare |
 | setViewRect | the view's rectangle (left, top, width, height; right and bottom one less than the sums), then prepare |
 | setPose | the position and the axes given from the last to the first; its own pose the rigid inverse (`invertRigid`) |
 | lookAlong | the axes `core`'s `lookAlong` (axis 2 the direction, flag 1: normalised; axis 1 the up made square to it and normalised, flag 2, else kept; axis 0 their cross product), the position; its own pose the rigid inverse |
 | distanceTo | the approximate length (`approxLength3`) from its position, `>> distanceShift`, at most 0x7FFF |
-| sphereVisible | a sphere in camera space: -1 when its centre plus radius is not ahead or it lies beyond the view widened by 1.5 radii (the sides from `scale.z * z / scale.x or y`), else 0 when it lies farther than 0.75 radii + 1, else 0x1F |
-| sphereInView | a sphere of the current transform's frame: its radius shortened by the transform's extra shift, its centre through the scaled pose (16 bits), -1 beyond the view widened by a radius, else 0 or 0x1F by the scaled radius (1.25 of it + 1) |
+| sphereVisible | a sphere in camera space: -1 when its centre plus radius is not ahead or it lies beyond the view widened by 1.5 radii (the sides from `scale.z * z / scale.x or y`), else 0 when it lies farther than 1.25 radii + 1, else 0x1F |
+| sphereInView | a sphere of the current transform's frame: its radius shortened by the transform's extra shift, its centre through the scaled pose (16 bits), -1 beyond the view widened by a radius, else 0 or 0x1F by the scaled radius (1.25 of it + 1). The free function `sphereInView`, the object list's test, widens the view by 3 radii |
 | beginScene | the start of `DrawScene`: the sun's direction into camera space, with flag 1 the shadows' pose (its own pose times the camera's pose sheared along the sun onto y = 0: axis 1 `(-sun.x / sun.y, 0, -sun.z / sun.y)` with y at least 0x251E), the root transform (its own pose at shift 0) linked |
 
 **The original's slips, kept**: prepare divides by 0 when the four corners are 0 (or the corners give a width of 0 with
@@ -502,7 +503,7 @@ puts each on the list with a depth; the list is sorted, then drawn from its firs
   their own instead of the call stack (at most as many as the entries), the left one always first, which keeps the
   phones' short stacks out of it.
 - **The kinds** (`DrawItemKind`): the controls' indicator, the ground's dots, a polygon, points, a picture, a glyph, a
-  pixel, a model, smoke (what the world's draw: "The items drawn", "The objects"; smoke **planned**, M6).
+  pixel, a model, smoke (what the world's draw: "The items drawn", "The objects", "The smoke plume").
 
 ## The world: the sky, the sun and the ground
 
@@ -522,8 +523,8 @@ menu").
 - The clip state pushed: the view centre the view's origin, the clip rectangle narrowed to the view (relative to the
   centre); nothing is drawn when it is empty; both put back after.
 - The list begun, the sun's direction into camera space, the root transform (the camera's own pose at shift 0); the
-  world's own transform from it; then the object list's objects (not those on the ground, `0x800`, which the cells
-  hold, nor the smoke, the trails and the effects), the sky, the sun (the sky's chain: the sky first), the ground with
+  cloud layer's clouds ("The cloud layer"); the world's own transform from the root; then the object
+  list's objects (not those on the ground, `0x800`, which the cells hold, nor the smoke, the trails and the effects), the sky, the sun (the sky's chain: the sky first), the ground with
   the cells' objects, then the smoke, the trails and the effects; the list sorted and drawn from the farthest; the root
   unlinked. In the cockpit view the subject's kind is 0 while the scene is made: it is not drawn.
 - The engine's colours are frame indices from the colour base 10 (set at the original's start); a polygon's outline
@@ -583,7 +584,8 @@ tree from level 0:
 ### The tiles' items
 
 - **A polygon** (by its style, `models.md`): style 5 never; style 1 with the flags' `0x10` its first half of points as
-  points of colour `0xE` and the fourth dot symbol at the style's depth; with the flags' `4` only styles 1 and 8 go on.
+  points of colour `0xE` and the fourth dot symbol at the style's depth; with the flags' `4` style 1
+  ends there and of the others only style 8 goes on.
   Its detail size halved (and halved again above the ground's detail) chooses: an outline of its first half of points in
   the style's outline colour (none: nothing), or the polygon filled in the style's fill mode, colours and pattern; at
   the style's depth.
@@ -675,6 +677,7 @@ them (`data.md` "The object kinds", `models.md` "The models"); a kind whose mode
   the brightness (bits 8..11 `<< 4`) `>> 14`. Lit: the default brightness and ramp of the low 4 bits when its own is
   0. A shade from a ramp and a light (0..255): ramp 0 grey, 32 shades from `0x10` (`light >> 3`), the others 16 from
   `(ramp + 2) << 4` (`light >> 4`; ramp `0xE` is 7, else the low 3 bits with 7 as 0); the fill solid.
+  In the radar screen's camera the ramps are remapped before it (`scene.md` "The radar screen", "The ramps remapped").
 - **A part** (`drawParts`, `models.md` "The parts"): hidden when its visibility's slot bit is set (the word inverted
   unless `0x80`); a transform of its own from the current one, its pivot moved in; the commands in order (decoded by
   `scene`'s `PartCommands`, `scene.md` "The picture's shared data"; their turns, moves and scales composed here in 16
@@ -724,7 +727,7 @@ for pixel; one that rises from an object (a burning aircraft) **read**, looked a
 - The first puff stands at the source; then the column goes on by the age's part of 8 steps, and an eighth of the age
   is left as puffs, each farther along, larger (an eighth more, rising a sixteenth) and thinner.
 - Dark smoke first (colours `0xE` over `0xC`, fill 1), the count-down 14 less 10 a puff (rising: 4); then thin grey smoke
-  (colour 8, fill 2), 12 less 1 a puff, each puff aside by a quarter of the size, the four ways in turn. The pattern:
+  (colour 8, fill 2), 12 less 1 a puff, each puff aside by a quarter of the size (rising: half), the four ways in turn. The pattern:
   the count-down's `& 0xC` + 2.
 - Standing: upward, leaning by a quarter of the size a puff; rising: against its object's velocity.
 - A puff: a polygon of eight corners about its place, at most 540 pixels; its depth its own less 4 sizes.
@@ -765,8 +768,9 @@ world: the original's driver has its software flag set in the cockpit view.
 centre, the clip rectangle, the colours, the fill mode's byte, the pattern's 8 bytes, the bitmap mode) and the depth of
 the item that drew it (not recorded). `framePrimitiveRecord` lays it out as the frames' kinds (`frames.md` "KIND and
 ITEM"): points as one symbol each, markers as one pixel each, a symbol's rows hashed in the order they are drawn,
-`overlayPrimitive` an overlay item's; the kept picture's copy `Restore`, a cleared frame `Clear` and the face's stamp
-`Stamp` (the map and the clock, "A flight's pictures") are written by `FlightPictures` itself. So a picture of this
+`overlayPrimitive` an overlay item's; the kept picture's copy `Restore` and the face's stamp `Stamp` (the map and the
+clock, "A flight's pictures") are written by `FlightPictures` itself; a cleared frame, `Clear`, is only in the
+original's frames. So a picture of this
 program is written as a frame and compared item by item.
 
 The painter draws through one of three tables of routines (`PaintDriver`): the software driver's (classic flat, the
@@ -1067,7 +1071,7 @@ which no flight here repeats (as if the game had run under OpenGL from the start
   (Windows x86, with the game): the cut against the original's routine (its C library's memory given zeroed),
   every polygon of both maps and 39,550 random ones, the same pieces; the tiles made of them, as many items. About 10 s.
 - `smooth-<flight>` (`tests/tools/SmoothPictures.cmake`, `tests/smooth/<flight>.txt`; with the game, the reference
-  frames and a window; on the integrated card where there are two): all 23 reference flights' pictures by
+  frames and a window; on the integrated card where there are two): the pictures of each flight of `tests/smooth/` by
   `--renderer classic-smooth`, twice in GL 3.3 and once in ES 2.0, and the classic frames alone: the classic frames
   beside the smooth pictures are those written without them (their digests); two GL 3.3 runs the same in every pixel;
   ES 2.0 within the flight's bounds (the lowest share of GL 3.3's colour, the largest difference of a channel); the
@@ -1081,7 +1085,7 @@ which no flight here repeats (as if the game had run under OpenGL from the start
   57,934 of our primitives found; 122 frames (those with no object in view) the same list and the same picture. It
   draws no objects (the player's state needs the flight): `frame-<flight>` does.
 - `frame-<flight>` (`reborn-headless`, every desktop build; `app-frame-<flight>` the same by `reborn`; with the game
-  and the reference frames): `verification.md` "The pictures' ratchet". With
+  and the reference frames): `verification.md` "M2's four", its item "The pictures' ratchet". With
   the objects: **verified** 2026-12-20, every frame of the six flights (192 frames, both views), the world's
   primitives the recorded ones in their order and the 3D world's picture inside the view the same pixel for pixel.
 - `tests/unit/fsimcode/ShadingOriginalTests.cpp`, Windows x86 with MSVC and the game folder: the original's

@@ -4,10 +4,10 @@
 
 The simulation is faithful when it gives the original's results on the same input, step by step, in both of the
 original's modes of time. The judge is the original program itself, run by a harness on the developer's machine (the
-oracle; not part of this repository). Status: the oracle is defined (M2, before the simulation's code): the trace,
-`tools/trace-diff`, the recorder and M2's four reference flights, which agree with themselves (`ctest`'s
-`reference-*`). The simulation and its comparison with them come in M3 (`.claude/plans/roadmap-plan.md`). M4's
-reference frames are recorded and accepted (`reference-frames-*`, "The reference frames").
+oracle; not part of this repository). Status: built. The original's recordings are compared with themselves (`ctest`'s
+`reference-*`, `reference-frames-*`), the simulation with them step by step (`sim-*`, "The simulation's gate", "M6g's
+survey": where a track still parts from its recording), the classic pictures pixel by pixel (`frame-*`), the modern ones
+by the share that agrees (`modern-agree-*`).
 
 ## Scope
 
@@ -37,9 +37,14 @@ time loop's design (`architecture.md`), how fast it is (`performance.md`).
   alone, not on Symbian).
 - `tests/tracks/live/` — the same for M6g step 9's missions flown live ("M6g's live missions"; `sim-*` and
   `debriefing-*`, label `live`, not on Symbian).
+- `tests/tracks/own/` — the same for this program's own flights written as tracks ("Record and replay", "Our own flights
+  as tracks"; `sim-*` alone, not on Symbian).
+- `tests/unit/FrameFlightLimit.h` — the reference frames the unit cases compare of a flight: up to its gate's step.
+- `tests/app/IndependenceTests.cmake`, `tests/tools/WindowFlight.cmake` — the ways of drawing one flight and the window's
+  flight compared with the headless one ("The independence of the simulation").
 - `tests/tools/FramesUntil.cmake` — a recording's manifest cut at a flight's `until`, for the pictures' tests.
 - `tests/tools/FrameFlight.cmake`, `tests/frames/` — a reference flight's pictures written by `reborn` and compared
-  with the recorded frames within its ratchet (the `ctest` tests `frame-*`, "The reference frames").
+  with the recorded frames within its ratchet (the `ctest` tests `frame-*`, "The pictures' ratchet").
 - `tests/tools/ModernAgree.cmake`, `tests/modern/` — a reference flight drawn by both renderers and compared by the
   share of the view's pixels that agree (the `ctest` tests `modern-agree-*`, "The modern picture against classic
   flat").
@@ -50,7 +55,7 @@ time loop's design (`architecture.md`), how fast it is (`performance.md`).
   `smooth-*`, "Classic smooth's pictures").
 
 The trace's format, its code and `tools/trace-diff`: `trace.md`; the frames' format, its code and `tools/frame-diff`:
-`frames.md`. Planned: `tests/data/`.
+`frames.md`.
 
 ## The original's two modes of time
 
@@ -159,7 +164,8 @@ The first references, M2's gate (`decisions.md` 2026-12-19), each recorded twice
   drawn by the classic renderer from its own recorded camera and time of day: our sky's, sun's and ground's
   primitives all among the recorded world's, by depth, and the world's picture the same where the lists are (the
   frames with no object in view). **Verified** 2026-12-20: 384 frames, 122 the same list and picture.
-- **The pictures' ratchet** (M4 step 7): `ctest`'s `frame-<flight>`, the same six, fly the flight with
+- **The pictures' ratchet** (M4 step 7): `ctest`'s `frame-<flight>`, these six and every later flight with a file in
+  `tests/frames/`, fly the flight with
   `reborn-headless --pictures` on every desktop build (with the app `app-frame-<flight>` with `reborn --headless
   --pictures`, `app.md` "The flight's pictures"; the arguments in `tests/frames/<flight>.txt`, the steps of
   the recording's run 1) and compare the frames written with `frame-diff --manifest --pair <run 2>`
@@ -721,7 +727,7 @@ The first differences by their system (**verified** where said, else read from t
   `SHIP1`'s and `T_DSHIP`'s; with the six `fc.point*` fields left out from there all 10 agree to their recordings' ends.
   **Verified** 2026-12-24 (M6g step 7): the recording's pictures at 8 times fall every two steps or so, and the point
   is written only at the pictures that draw the screen; flown at those pictures' moments (`--clock-from`) all 10 agree
-  with the point too (`KH-35` to its pair's step), and their skips are gone.
+  with the point too (`KH-35` to its pair's step), nothing left out.
 - **A missile's place by a unit** (4: `SCRAMBLE`, `TB_SRUN`, `DUR_SWP`, `SM_MB1-0600`): every one a missile of weapon
   type 3 (kind 63) in flight, its `x` 1 or 2 apart, where the original's own runs also part a few steps later (`SCRAMBLE`
   and `TB_SRUN` at 8 times, `DUR_SWP` at both speeds). **Verified** 2026-12-24 (M6g step 6): an infrared missile that
@@ -762,7 +768,7 @@ flight), 2 at once, a hard limit of 600 s each (**verified** 2026-12-24): all 22
 (64,000 steps in 9.9 s at most, 320 s for all); the four damaged missions of `HMASP` (`mission.md`) fly with their
 warning, without their records. Compared with the original: the live references' (`T_FTOFF`, `T_FREEF`, `AIR6`,
 `SHIP1`, `S_LEAD_1`, `4X4SWEEP` and five tracks' files flown) and, since M6g step 9, 30 more ("M6g's live missions"):
-the other 180 are not recorded.
+the other 185 are not recorded.
 
 **The live flights**: the 13 references flown live (`FM15`: "M2's four", "M6a's references", "M6a's live flights",
 "M6c's references", "M6b's references"; the two `*_CLOCK` and `T_FTOFF_PICTURES`) all whole in the gate, and M6g step
@@ -771,8 +777,8 @@ a tail gunner's target and gun, the rockets' waypoint (6). Not recorded live: a 
 references", `roadmap-plan.md` M6f).
 
 **Record and replay** ("Record and replay"): what there is replays from a trace (its scripted controls, the window's
-keys, `--clock-from`); this program writes no track (`*.TRK`) of a flight flown here, so neither it nor the original
-can play one back yet.
+keys, `--clock-from`), and a flight flown here is written as a track (`*.TRK`, `--record`) that this program and the
+original play back (there, "Our own flights as tracks").
 
 ### M6g's live missions
 
@@ -993,12 +999,13 @@ edge walk's rounding (`render-classic.md` "The polygon") against the exact line.
 ### The modern picture in OpenGL ES 2.0
 
 The modern renderer uses OpenGL ES 2.0's feature set only (`render-gl.md`), so the phones can draw it (M8). Kept by
-`ctest`'s `modern-es2-<flight>`, the six reference flights (`tests/tools/ModernEs2.cmake`): the modern pictures of
-`modern-agree-<flight>` (the world alone and with the overlay, 640 x 480, the flat look, the original's field of view,
+`ctest`'s `modern-es2-<flight>`, every flight with a file in `tests/modern/` (`tests/tools/ModernEs2.cmake`): the
+modern pictures of `modern-agree-<flight>` (the world alone and with the overlay, 640 x 480, the flat look, the original's field of view,
 reach and detail) drawn twice, in a hidden window with `--gl core` (desktop GL 3.3) and with `--gl es2` (OpenGL ES
 2.0: the desktop driver's ES profile; the script fails when the log names no ES context), and compared with
 `frame-diff --rgb-both --manifest` (`frames.md` "frame-diff"). **The rule**: in every picture at least 99 % of the
-pixels have the same colour, and no pixel's colour is more than 3 apart in a channel. Antialiasing is off in both:
+pixels have the same colour, and no pixel's colour is more than 3 apart in a channel (drawn by the processor, `linux-app`:
+at least 99.9 %, the few others of any colour). Antialiasing is off in both:
 the pictures are drawn into a target of one sample (ES 2.0 has no multisampled framebuffers on this driver,
 `render-gl.md` "The optional features"), whatever the window's samples. The renderer asks for no optional feature, so
 the ES 2.0 context's optional features (this driver has some) do not change what it draws. Skipped without the game,
@@ -1021,15 +1028,15 @@ flights, the world and the overlay, the same in every pixel.
 The overlay's differences lie in the cockpit's view (F1 only): the cockpit's picture smoothed by its shader and the
 HUD's antialiased vectors (`render-modern.md` "The overlay"), the drivers' two compilers rounding the fragment
 shaders apart. The window in an ES 2.0 context: `app-window-independence-gl-es2` ("The independence of the
-simulation"). Mesa's ES 2.0 in WSL is not installed on this machine (`render-gl.md` "Tests"): the comparison runs on
-Windows only.
+simulation"). The comparison runs on Windows and, drawn by the processor, in Linux's container (`build.md` "Building for
+Linux"); the Mac has no OpenGL ES of its own.
 
 ### Classic smooth's pictures
 
 The original's OpenGL driver's picture (M6f, `render-classic.md` "Classic smooth: the picture drawn") has no references
 of the original: its calls are verified against the original's routines by x86 (`render-classic.md` "Tests",
-Marek's option (d), `decisions.md` 2026-12-23), its picture by eye. Kept by `ctest`'s `smooth-<flight>`, all 23
-reference flights (`tests/tools/SmoothPictures.cmake`): `reborn --pictures ... --renderer classic-smooth` draws the
+Marek's option (d), `decisions.md` 2026-12-23), its picture by eye. Kept by `ctest`'s `smooth-<flight>`, the 25
+flights with a file in `tests/smooth/` (`tests/tools/SmoothPictures.cmake`): `reborn --pictures ... --renderer classic-smooth` draws the
 smooth picture of each step of the recording's first run beside the classic frame, in a hidden window, twice with `--gl
 core` and once with `--gl es2`, and `reborn --headless --pictures` the classic frames alone. **The rules**: the classic
 frames written beside the smooth pictures are those written without them (`digests.txt`); the two GL 3.3 runs draw
@@ -1043,7 +1050,7 @@ an AMD Radeon RX 6800's, one colour fewer than Intel's (142 and 162; 2026-12-30,
 which have one fewer (`colours-mac`, 2026-12-25): its pictures have Intel's colour in at least 97 % of their pixels (99 %
 in most; the rest edges and rounding), but one picture in 88.6 % (`CAS_1` step 1440: one shade of a large face, no
 channel by more than 8). ES 2.0's differences are of 1
-(the drivers' rounding of the shading between corners and of the blending): 5 flights the same in every pixel (the
+(the drivers' rounding of the shading between corners and of the blending): 7 flights the same in every pixel (the
 views of the 8-bit frame), the others from 93.70 % (`CAS_1`) to 98.99 %. The bounds were measured with the map's
 polygons cut convex (`render-classic.md`).
 
@@ -1064,7 +1071,7 @@ a large face, as on the Mac). Not yet run: a device's own driver.
 ## The oracle
 
 Defined in M2 before any simulation code, so that a first difference is never a doubt about the measurement. The
-format is specified in `trace.md` (version 1, M2 step 5); the recorder writes it from step 6.
+format is specified in `trace.md` (version 1), which the recorder writes.
 
 - **A neutral state trace**, versioned: a head with the trace format's version, the flight (track or mission and the
   scripted controls), the mode and the program that wrote it. Then one record per 1/16 s step. Binary, the fields'
@@ -1175,8 +1182,8 @@ primitives the scene makes.
   `--allow` sets how many pixels may still differ while a stage closes in on them.
 - The chase view moves by the wall clock between pictures (**read**): its frames are compared only where the two
   originals agree.
-- What is compared grows with the milestones: in M4 the 3D world (terrain, models, sky) with the cockpit and the HUD
-  masked; whole frames once M6 has drawn everything.
+- What is compared: the 3D world (terrain, models, sky) inside the view and the final picture whole, the cockpit and the
+  HUD with it ("The pictures' ratchet").
 - The debriefing (`debrf.tmp`) is compared byte by byte by its own tests (`debriefing.md` "Tests").
 - The first frames compared (M2, by hand, `pictures.md`): the original's 8-bit frame with its start picture and with
   the cockpit by day against the data viewer's pages; in `ctest` the viewer's capture is compared pixel by pixel with
@@ -1195,7 +1202,7 @@ random moments: the same trace as the original's. The window's (M4 step 10, `app
 on the way): the same trace as the same command line headless (**verified** 2026-12-20, 1,200 steps in about 90
 frames). F12 and the display's rate (M5 step 3): `app-window-f12`, the same flight at a display clock of 144 Hz
 (`--display-clock 144`: the loop's clock a refresh of 1/144 s per picture, no waiting) with F12 pressed five times
-(`--press`: modern, classic flat and back), the same trace as headless; its `--frame-times` read back by
+(`--press`: modern, classic flat, classic smooth and round again), the same trace as headless; its `--frame-times` read back by
 `reborn_frame_times_check` (five switches, each the mode's change, a refresh of 1/144 s per line, nothing missed).
 The smooth motion (M5 step 7): `app-window-smooth-off`, `-interpolate`, `-predict`, the same flight at 144 Hz with
 `--smooth <way>` and F12 twice, the same trace as headless; their `--frame-times` read back with `--smooth <way>`
@@ -1214,10 +1221,13 @@ the same flight headless at every step and field (`tests/tools/WindowFlight.cmak
 | `classic`, `modern` | each renderer from the start, by the wall clock (about 90 frames, 5 s) |
 | `frame-limit`, `frame-limit-off` | `modern` with at most 40 pictures a second (`frame-limit=40`), and with no limit; the other ways by the wall clock have the default's 60 |
 | `f12` | from classic flat, F12 pressed seven times during the flight (`--press`), at a display clock of 60 Hz |
+| `video` | the flight drawn into a file with its sound (`--video`) at a display clock of 60 Hz, the outside view turned by a key given in seconds; `video-encode-flight` encodes the files after it (`video.md`) |
 | `clock-60`, `clock-144`, `clock-240` | `--display-clock` at each rate |
 | `irregular` | `--display-clock 144 --irregular-refreshes 7`: each refresh after a chance interval of a quarter to three refreshes; F12 twice |
 | `size-640x480`, `size-1280x720`, `size-2560x1080` | `--size`, F12 twice (both renderers at that size) |
 | `multipliers-1`, `multipliers-64` | the settings' `ground-distance`, `object-distance` and `detail` at 1 and at 64, their highest (written into the test's `reborn.ini`; a setting that does not read fails the test) |
+| `touch` | fingers at the touch controls over the script's keys (`touch.md`), the window's controls replayed headless |
+| `gamepad`, `gamepad-touch` | a gamepad's script over the script's keys (`gamepad.md`), alone and with the touch controls on, replayed the same way |
 | `smooth-off`, `smooth-interpolate`, `smooth-predict` | the settings' `smooth` |
 | `pacing-original` | `--frame-pacing original` at 144 Hz, interpolating: the frames by the original's pacing as it is (the others move them onto the steps' moments, `app.md` "A flight in the window") |
 | `gl-es2` | the window's context OpenGL ES 2.0 (`--gl es2`), at a display clock of 60 Hz, F12 twice (both renderers) |
@@ -1227,10 +1237,9 @@ the same flight headless at every step and field (`tests/tools/WindowFlight.cmak
 | `camera-letters` | the same by the keys that stand for the numpad's (`,` `;` `/` `-` `=`), which do in the game what they do (`scene.md` "Without a numpad") |
 | `numpad-by-alt` | the numpad's keys by others with an Alt held (`app.md` "Without a numpad"): the throttle, the camera, the padlock's key, the stick let go meanwhile |
 
-**Pending**: the multipliers are stored but not used until M5 steps 5 and 6; their tests pass the settings already, so
-they start checking when those steps use them (each prints its note). The smooth ways draw since M5 step 7. The sound's
-ways since the engine's sound (2026-12-21: the three pass in Release and Debug). The mouse's ways since the outside view by the mouse (2026-12-21: both pass in Release and Debug). **Verified** 2026-12-20 (Windows 11, Intel Iris Xe): all 18 pass in Release (24 s, the two by
-the wall clock about 5 s each, the rest about a second) and Debug (39 s). On Windows by `tools/check.sh`'s
+**Verified** 2026-12-20 (Windows 11, Intel Iris Xe): the 18 ways of that day pass in Release (24 s, the two by the wall
+clock about 5 s each, the rest about a second) and Debug (39 s); 2026-12-21 the sound's three and the mouse's two, in
+both. On Windows by `tools/check.sh`'s
 `windows-msvc`, on Linux by its `linux-app`, drawn by the processor (**verified** 2026-12-31: every way passes), on the Mac
 by `mac-apple-clang`.
 
@@ -1243,7 +1252,7 @@ clock replays from each step's time (`--clock-from`). A flight flown in the wind
 trace's scripted controls, each at the step it was read before (`sim.md` "A flight in a window"), and replays headless
 from them (`--controls-from <its trace>`, as many steps as it has): `app-window-press` flies `T_FTOFF.MIS` by keys given
 as the window's (`--press`, by frame, through the window's key messages; a take-off, the gear, the autopilot, the views,
-Escape) and replays it to the same trace (**verified** 2026-12-20, 640 steps). Flown by hand: `app.md` "Flying it by
+Ctrl+Q) and replays it to the same trace (**verified** 2026-12-20, 640 steps). Flown by hand: `app.md` "Flying it by
 hand". What a replay cannot give back: an ejection read before a frame's first step whose step is also a crash
 (`sim.md` "A flight in a window").
 
@@ -1283,10 +1292,11 @@ before it must agree), and may name a recording of its own (`reference <path>` f
 list) in place of the manifest's; `@references/<path>` stands for a file in the references' folder (a game's file
 under a name the harness can pass: `BVR_TEN_LIVE`). A line `skip <a line of a noise list>` leaves out what this program does not compute as
 the original yet, beside the original's own noise; the test prints what it left out. Only with Marek's yes
-(`decisions.md`), only from its first difference on, and gone once the part is built (today `SHIP1`'s alone). A frame flight's file may hold `frames <step>`: the unit cases that check the picture's
+(`decisions.md`), only from its first difference on, and gone once the part is built (today `CAS_1_LIVE`'s alone, a crater
+1 unit off). A frame flight's file may hold `frames <step>`: the unit cases that check the picture's
 inputs and parts against its reference frames (`tests/unit/FrameFlightLimit.h`) compare only the frames before it
-where the picture's own parts still to build come before the simulation's first difference (today `AIR6` 6,160
-alone), `frames-without <step> ...` all but these; without it they stop at `until`. The test passes while the first difference is not before that step, so what once
+where the picture's own parts still to build come before the simulation's first difference, `frames-without <step> ...`
+all but these (today no flight has either); without it they stop at `until`. The test passes while the first difference is not before that step, so what once
 agreed stays; the step is raised as M3's steps land and never lowered. Without the game (`REBORN_GAME_DIR`) or the
 references (`REBORN_TRACES_DIR`) the tests are reported as skipped. The 115 flights of M6g's survey (105, and since step 7 ten more at the normal speed) have their files in
 `tests/tracks/survey/` (`sim-<flight>`, label `survey`; "M6g's survey" lists them), and M6g step 9's 30 missions
@@ -1359,8 +1369,8 @@ passed stays in the gate.
 |---|---|
 | M1 | `core`'s unit tests: the x86 arithmetic at its limits (overflow, shifts, division faults), the fixed-point math against the original's own routines (`core.md` "Tests") |
 | M2 | the data tests: readers and converters, damaged and truncated files; the oracle's reference traces agree with themselves (`reference-*`, "M2's four") |
-| M3 | `AIR1`, `T_FREEF_TURNS` and `T_FTOFF_CLIMB` run by the simulation: their references' state at every step and field (`sim-*`; so far up to the steps of "The simulation's gate"), on x64 and on ARM (Symbian with `run-flights.sh`, "Determinism across builds") |
-| M4 | the frames of M4's comparison; the frames' inputs and palette (the views' cameras, the time of day: `scene.md` "Tests"); the world's primitives from the frames' inputs (`render-classic.md` "Tests"); the pictures' ratchet (`frame-*`, "The reference frames"): the world of every reference frame, both views, pixel for pixel (`allow 0`) |
+| M3 | `AIR1`, `T_FREEF_TURNS` and `T_FTOFF_CLIMB` run by the simulation: their references' state at every step and field (`sim-*`, "The simulation's gate"), on x64 and on ARM (Symbian with `run-flights.sh`, "Determinism across builds") |
+| M4 | the frames of M4's comparison; the frames' inputs and palette (the views' cameras, the time of day: `scene.md` "Tests"); the world's primitives from the frames' inputs (`render-classic.md` "Tests"); the pictures' ratchet (`frame-*`, "The pictures' ratchet"): the world of every reference frame, both views, pixel for pixel (`allow 0`) |
 | M5 | the independence tests (`app-window-independence-*`, "The independence of the simulation"); the modern picture against classic flat (`modern-agree-*`, "The modern picture against classic flat") and in OpenGL ES 2.0 (`modern-es2-*`, "The modern picture in OpenGL ES 2.0") |
 | M6 | each part's reference flights as it ends; at the end every set |
 
@@ -1467,8 +1477,9 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
   the phones with it when they are reachable.
 
 - **`tools/check.sh`** (Git Bash on Windows; `build.md` "The local check"): the builds and the unit tests on
-  Windows (MSVC x64, Debug and Release), Linux in WSL (GCC and Clang, x64) and Symbian B in EKA2L1; with `--vm` also
-  Symbian A; with `--mac` everything on a Mac with Apple Clang (arm64), the app and its window too. The phones (`--phone`) only after
+  Windows (MSVC x64, Debug and Release, and x86 Release; the Visual Studio solution), Linux in WSL (GCC and Clang, x64;
+  the whole program in a container, `linux-app`) and Symbian B in EKA2L1; Symbian A too where its tools are in
+  `C:\Symbian`, else with `--vm`; with `--mac` everything on a Mac with Apple Clang (arm64), the app and its window too. The phones (`--phone`) only after
   large steps, such as the end of a milestone, or when only a phone can show it. With the game and the references
   every part also flies the reference flights ("The simulation's gate", "Determinism across builds").
 - **Needs the game**: the reference flights, the frames, the recorded vectors, performance. The tests that need them

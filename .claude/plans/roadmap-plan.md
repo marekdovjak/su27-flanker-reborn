@@ -41,9 +41,9 @@ left of it comes here. Design: `.claude/docs/architecture.md`; checks and the ga
 
 **To measure or find out**
 
-- The towns' speed (2026-12-30; `performance.md` "The trees as one mesh"): measured on the PC alone. Compare
+- The towns' speed (2026-12-30; `performance.md` "The ground and the towns", the trees as one mesh): measured on the PC alone. Compare
   the version before it (`a9601340`) with it on an iPad and on the Android tablet over a town (`CAS_1.TRK`, the steps 30 to
-  199); there also `kSmallDraw` at about 510 against 300 (`GatheredObjects.h`: the nearest trees have up to 505 corners and
+  199); there also `kSmallDraw` at about 510 against 300 (`ModernRenderer.h`: the nearest trees have up to 505 corners and
   are drawn by themselves now). On the Mac the whole ground before a flight's first picture: how long it takes.
 - Single stalls of 100 to 210 ms in some hidden runs, none fullscreen: the cause is not known.
 - An older iPad; the editor's map near a town on the iPad; a display of a variable rate (G-Sync, FreeSync).

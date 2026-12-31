@@ -4,9 +4,7 @@
 
 How the program is built: its layers and libraries, the line between the simulation and the picture, time, the
 renderers and OpenGL, the platforms and their toolchains, the rules of the code, how the game's data are read.
-Status: **design draft of 2026-12-17**; the build and the libraries' targets stand (M1, `build.md`), every other
-part is **planned**. What it must do:
-`brief.md`; what waits for Marek: `decisions.md`.
+Status: built, but for what is marked **planned**. What it must do: `brief.md`; what waits for Marek: `decisions.md`.
 
 ## Scope
 
@@ -23,13 +21,13 @@ format and system, as they come), the order of the work (`.claude/plans/roadmap-
   phone's debug agent CODA (`coda/`), the emulator runner (`emu/`) and the marker of debuggable images (`e32_debuggable.py`): "Building for Symbian".
 
 The CMake files, the presets and the rules between the libraries as the build enforces them: `build.md`. Each
-library's folder gets its own doc when it gets code.
+library's own doc: `CLAUDE.md` "Areas".
 
 ## The layers
 
 ```
 app          command line, modes, main loop, F12, settings
- ├ editor    the mission editor (its core)                         Windows, the Mac, the iPad
+ ├ editor    the mission editor (its core)                         every device but a phone
  ├ menu      the start menu, the missions, the settings' pages
  ├ ui        the program's own buttons, lists and fields
  ├ render    classic (flat, smooth) │ modern │ gl (a thin layer)
@@ -38,7 +36,7 @@ app          command line, modes, main loop, F12, settings
  ├ net       the network game: packets, the session, the objects' states
  ├ sim       world, objects, flight model, AI, weapons, avionics, mission, tracks
  ├ data      game folder, libraries, file structs and their converters
- └ core      types, x86 integer arithmetic, fixed-point and pose math, random numbers, log, containers
+ └ core      types, x86 integer arithmetic, fixed-point and pose math, random numbers
 platform     window, GL context, input, time, files, sound output          (sdl │ symbian)
 ```
 
@@ -48,7 +46,7 @@ A library depends only on those below it. `platform` knows nothing of the game; 
 
 | Library | What | Depends on |
 |---|---|---|
-| `core` | fixed-width types; the x86 integer layer; the fixed-point math (sine, atan2, square root, products with shifts) with the original's results; the original's pose math (axes, poses, the fine form); the original's random number generators; log, asserts; small containers | - |
+| `core` | fixed-width types; the x86 integer layer; the fixed-point math (sine, atan2, square root, products with shifts) with the original's results; the original's pose math (axes, poses, the fine form); the original's random number generators; copying bytes; log, asserts, small containers (**planned**) | - |
 | `data` | the game folder and its check; the `*.LBB` libraries; `FSIM.LBB` as a data source; the file structs and their converters: palettes, pictures, fonts, models, the map, missions, tracks, HUD layouts, `su27.ini`, `joywin.ini`; writing what the original writes; this project's state trace (`trace.md`) | `core` |
 | `sim` | the world and the object list, the player's flight model, the other objects' movement, AI, weapons, damage, avionics (fire control, radar, EOS), the mission's events, tracks recorded and played, the time of 1/16 s and 1/128 s steps. Deterministic, no platform, no drawing | `core`, `data` |
 | `scene` | the views F1..F11 and their cameras, the frame snapshot, the 2D overlay list (HUD, cockpit instruments, texts, the map's symbols), the picture's data both renderers read (the objects' models, the map's blocks, the scene's slots, colours, parts' commands, bands, styles) | `sim` |
@@ -60,8 +58,8 @@ A library depends only on those below it. `platform` knows nothing of the game; 
 | `render/ui` | the shapes and letters of `ui` drawn (`ui.md`) | `ui`, `render/gl` |
 | `render/map` | the whole map's ground and its objects from above, for the editor (`render-map.md`) | `scene`, `render/gl`, `render/modern` (the objects' shapes) |
 | `render/model` | one object's model to look at, for the encyclopedia (`encyclopedia.md`) | `scene`, `render/gl`, `render/modern` (its models) |
-| `render/gl` | a thin OpenGL / OpenGL ES layer: loader, shaders, textures, the platforms' differences | `platform` |
-| `platform` | window, GL context, input events, time, files and paths, sound output, the app's life cycle on phones. Backends: `sdl` (SDL3: Windows, macOS, Linux, iOS, Android), `symbian` (native) | - |
+| `render/gl` | a thin OpenGL / OpenGL ES layer: loader, shaders, textures, the platforms' differences | `core`, `platform` |
+| `platform` | window, GL context, input events, time, files and paths, sound output, the app's life cycle on phones. Backends: `sdl` (SDL3: Windows, macOS, Linux, iOS, Android), `none` (the builds without the app), `symbian` (native, **planned**) | - |
 | `ui` | the menu's and the editor's own elements (`ui.md`): buttons, lists, fields for the mouse, fingers, keys and a gamepad, their letters; they give shapes and know no GL | `core` |
 | `menu` | the start menu (`menu.md`): its pages, the settings' and the encyclopedia's among them, the list of missions and recordings; portable, without a window, knows no editor | `core`, `data`, `ui` |
 | `editor` | the mission editor (`mission-editor.md`): the document, its history and commands, the checks, the map's camera, the page; no window, no GL, no simulation (the ground's heights are given to it) | `core`, `data`, `ui` |
@@ -71,9 +69,9 @@ A library depends only on those below it. `platform` knows nothing of the game; 
 
 The simulation never draws. After each step it holds its state, and the picture is made from it:
 
-- **The frame snapshot** (`scene`, `scene.md`): the camera of the current view, each drawn object's pose (built: the
+- **The frame snapshot** (`scene`, `scene.md`): the camera of the current view, each drawn object's pose (the
   drawn poses of the latest step, predicted below `FM15` as the original), the time of day, the sun, the palette, the
-  effects (planned). The modern renderer places everything at the picture's moment; the classic
+  trails, the smoke plumes and the effects. The modern renderer places everything at the picture's moment; the classic
   one takes the latest step, as the original.
 - **The 2D overlay list** (`scene`): the HUD, the cockpit's instruments, texts, the map's symbols as 2D primitives
   (lines, polygons, glyphs, pictures, palette colours) in the original's 640x480 coordinates with sub-pixel precision.
@@ -111,16 +109,16 @@ the frames' loop (`sim::PictureListener`, `scene.md` "A picture"; built M4 step 
   picture (the sun every 9th picture, the look angles, the end code cleared) are made once per simulation frame, at the
   original's pacing (at most 32 a second), whatever the display draws; a renderer drawing at 60..240 Hz draws between
   them and writes nothing the simulation reads. So the frames' advances are the whole clock input, and a faster
-  display changes no flight (built for the sun and the views' look, M4 step 5; the padlock and the rest with M6c).
-- **The pictures** as often as the display allows (vsync, 60..240 Hz; built, M5 step 3, `app.md` "A flight in the
-  window"): the window's loop parts the simulation's frames (paced as the original, at most 32 a second) from the
+  display changes no flight.
+- **The pictures**: at most 60 a second by default, else as often as the display allows (vsync, 60..240 Hz; `app.md`
+  "The pictures' pace", "A flight in the window"): the window's loop parts the simulation's frames (paced as the original, at most 32 a second) from the
   display's refreshes; each refresh draws the mode shown (modern by default, F12 cycles it with classic flat and
   classic smooth at the next refresh) from the latest frame snapshot and the loop's time since the latest frame was
   due. Classic flat shows each frame's picture at every refresh until the next frame and draws its 8-bit picture only
   while it is shown, classic smooth likewise its picture through the GL layer (`render-classic.md` "Classic smooth:
   the picture drawn"); the
   scene, the time of day and the views run at every simulation frame whatever is shown. The modern renderer draws
-  between the frames (so far the sky, the ground's bands and the sun) by the smooth motion's way. The loop's clock is
+  between the frames by the smooth motion's way. The loop's clock is
   the wall clock, or with `--display-clock <hz>` a refresh of that rate per picture without waiting (the tests: a
   window flight at 60, 144 or 240 Hz, fast and the same each time).
 - **Smooth motion** (built, M5 step 7, `render-modern.md` "Smooth motion"; measured, M5 step 8, `performance.md`; prediction by default, Marek 2026-12-20, `decisions.md`). Our live flights force the split to 0
@@ -152,12 +150,13 @@ the frames' loop (`sim::PictureListener`, `scene.md` "A picture"; built M4 step 
 ## The renderer and OpenGL
 
 - **One thin GL layer** on the feature set of OpenGL ES 2.0, shaders in GLSL ES 1.00 with a version header per
-  platform. Windows and Linux: desktop GL 3.3 core. macOS: GL 4.1 core while Apple keeps it, ANGLE over Metal as the planned path.
-  iOS/iPadOS: ANGLE (or GLES 3 while it works). Android: GLES 3. Symbian: GLES 2.0 through EGL. Anything above ES 2.0
+  platform. Windows and Linux: desktop GL 3.3 core. macOS: the same, GL 4.1 core as Apple gives it. iOS/iPadOS: Apple's
+  OpenGL ES. **Planned** for the day Apple drops them: ANGLE over Metal. Android: GLES 2.0, the driver's 3 where it has one.
+  Symbian: GLES 2.0 through EGL. Anything above ES 2.0
   (MSAA, anisotropic filtering) is optional. The modern mode draws the terrain farther than the original
   (`decisions.md` 2026-12-20), where the platform's power allows.
 - **Classic flat needs no 3D API**: the 8-bit frame goes through the palette into a texture (or a plain blit). So it
-  is also the fallback wherever GL fails. The first part stands: `render/classic`'s frame presenter draws an 8-bit
+  is also the fallback wherever GL fails. `render/classic`'s frame presenter draws an 8-bit
   picture through its palette in a shader (the data viewer, `render-classic.md` "The frame presenter"), and its
   software rasteriser draws as the original's software driver, portable and without GL (`render-classic.md`).
 - **Classic smooth**: the original's OpenGL 1.1 driver draws the same 2D polygons with shading (a colour at each corner
@@ -173,10 +172,10 @@ the frames' loop (`sim::PictureListener`, `scene.md` "A picture"; built M4 step 
 | Platform | Window, input, sound | GL | Notes |
 |---|---|---|---|
 | Windows 11 x64 (ARM64) | SDL3 | GL 3.3 core | first; MSVC |
-| macOS, universal | SDL3 | GL 4.1 core, then ANGLE/Metal | built remotely on a Mac over SSH; signing and notarisation to give it to others |
+| macOS, universal | SDL3 | GL 4.1 core, later ANGLE/Metal (**planned**) | built remotely on a Mac over SSH; signing and notarisation to give it to others |
 | Linux x64 | SDL3 (X11, Wayland; PipeWire, PulseAudio, ALSA) | GL 3.3 core | GCC in a container (`build.md` "Building for Linux"); tried in containers and in WSL, on no PC with Linux |
-| iPadOS, iOS | SDL3 | ANGLE/Metal | touch and gamepad; the data through the Files app; built on the Mac |
-| Android 7 and later | SDL3 | GLES 2.0, the driver's 3 where it has one | touch and gamepad; flies in the emulator, a device not yet; the data through the Storage Access Framework (planned) |
+| iPadOS, iOS | SDL3 | Apple's OpenGL ES, later ANGLE/Metal (**planned**) | touch and gamepad; the data through the Files app; built on the Mac |
+| Android 7 and later | SDL3 | GLES 2.0, the driver's 3 where it has one | touch and gamepad; flies in the emulator and on a tablet; the data copied from a folder shown in the system's window, or put there by the cable (`platform.md` "The dialogs") |
 | Symbian Anna/Belle | native: a CONE window, EGL, key events, the audio output stream | GLES 2.0 | 640x360 (16:9); ARM11 at 680 MHz..1.3 GHz; 256..512 MB; the E7 first (keyboard), then the touch phones |
 
 ### Building for the Mac and the Apple devices
@@ -198,11 +197,11 @@ builds the game; A, GCC 14.2 with the Belle SDK, is the second build that keeps 
 - **Its compilers stop at C++03**: GCC 4.4 has only a part of C++0x (no lambdas, `constexpr`, range-for or `nullptr`),
   RVCT none. With them the shared core would be written at about C++03 on every platform.
 - **The community's GCC 14.2** for `arm-none-symbianelf` (GCCE4Symbian; built in Docker by other projects) takes the
-  same SDK's headers and libraries and gives C++20. Not proven on these phones yet: the SDK needs two patched headers,
-  the C++ library with it is uncertain, and old debuggers may need DWARF 2 or 4.
+  same SDK's headers and libraries and gives C++20. It runs on these phones (below); the SDK needs two patched headers,
+  and its C++ library is freestanding.
 - **symbian-platform** (Apache-2.0), a second community toolchain: Clang and LLD, C++20 with libc++, CMake and Ninja,
   ARMv5T/ARMv6, its own Symbian headers and import libraries, its own E32 conversion and SIS packaging; hosts Linux or
-  macOS; no thrown C++ exceptions (the core uses none). Not proven on these phones either.
+  macOS; no thrown C++ exceptions (the core uses none). It runs on these phones too (below).
 - **Where it runs**: on Linux (Docker or WSL), as the Windows build, or on the Windows machine with the official
   SDK. The SDK (headers, libraries, tools) is Nokia's and stays on the developer's machine: never in the repository,
   never in a published image.
@@ -265,7 +264,7 @@ builds the game; A, GCC 14.2 with the Belle SDK, is the second build that keeps 
 
 #### The community toolchains and the probe (M0 step 2)
 
-**Verified** 2026-12-17: both build the probe; it has not run on a phone yet (M0 step 3).
+**Verified** 2026-12-17: both build the probe; what it found on the phones: "Running on the phone without hands: CODA".
 
 - **The probe** (`tools/symbian/probe/`): `core/` the portable checks (allow-list headers only, results as
   `name=value` lines, floating-point values as bits), `symbian/` runs them, the faulting divisions each in an `RThread`
@@ -278,7 +277,7 @@ builds the game; A, GCC 14.2 with the Belle SDK, is the second build that keeps 
   differs), the C library's functions (the core will have its own), the faulting divisions, the timer, and what
   differs by design (the compiler, the pointer size, `long double`).
 - **A, GCCE4Symbian GCC 14.2** (SourceForge `gcc-14.2.0_win32.zip`, Windows only; copied once to `C:\gcc-14.2.0` in
-  the VM) with the Belle SDK: `tools/symbian/probe/build-gcc14.cmd`. It does not plug into Raptor: the script runs the
+  the VM; the unit tests' build runs on Windows 11 without the VM too, `setup.md`) with the Belle SDK: `tools/symbian/probe/build-gcc14.cmd`. It does not plug into Raptor: the script runs the
   commands Raptor runs for GCCE 4.4.1 (`g++ -mthumb -march=armv5t -mfloat-abi=soft`, the link with `eexe.lib`,
   `usrt3_1.lib` and the `.dso`s, `elf2e32`, `cpp` and `rcomp` for the registration). Its C++ library is
   **freestanding** (47 headers; its `int32_t` is `long`, not `int`, `core.md`): no `<cstring>`, `<cmath>`, `<cstdio>`, `<cstdlib>`, `<vector>`, `<string>`,
@@ -292,7 +291,7 @@ builds the game; A, GCC 14.2 with the Belle SDK, is the second build that keeps 
 - **B, symbian-platform 0.3.0** (Apache-2.0) in WSL Ubuntu 24.04: the Python CLI in `~/symbian/venv`
   (`pip install symbian-platform`), the native SDK `symbian-sdk-0.3.0-linux-x86_64.tar.gz` (326 MB, GitHub release)
   in `~/symbian/sdk` with its own **Clang/LLD 23.1.2**, CMake and Ninja (a source build would need Clang 23 on the
-  host). `tools/symbian/probe/build-clang.sh`: CMake with `cmake/symbian-arm.cmake`, `SYMBIAN_TARGET_ARCH=armv5t`,
+  host). `tools/symbian/probe/build-clang.sh`: CMake with the SDK's own `cmake/symbian-arm.cmake`, `SYMBIAN_TARGET_ARCH=armv5t`,
   the targets `<name>` and `<name>_e32`, `symbian package` with `symbian.toml` (it makes the menu registration), then
   `symbian signing sign` with the identity `reborn-dev` (`~/.symbian/signing`). Its work folder
   (`~/reborn-build/probe-clang`, or `PROBE_WORK`) is emptied only when it carries the script's mark
@@ -377,7 +376,7 @@ x64):
 
 **Verified** 2026-12-18: built with A and B, run on the E7 and the 808 without hands (30 s) and by hand on both.
 
-- **The window test** (`tools/symbian/gles/`): `src/gles_symbian.cpp`, one source for both compilers: a full-screen
+- **The window test** (`tools/symbian/gles/`): `tools/symbian/gles/src/gles_symbian.cpp`, one source for both compilers: a full-screen
   `RWindow` in its own `RWindowGroup` straight from the window server (no Avkon, no application framework), EGL on it
   (`eglCreateWindowSurface` with the `RWindow*` as the native window), a GLES 2.0 context and a turning flat green
   triangle on blue. Every 60th frame it reads back the centre and a corner pixel before the swap and checks their
@@ -575,10 +574,10 @@ breakpoints, from the console; Carbide is not needed.
 
 ## The language and the rules of the code
 
-- **C++20** everywhere (decided 2026-12-18 by M0, `decisions.md`): MSVC 2022, Apple Clang, the NDK's Clang,
+- **C++20** everywhere (decided 2026-12-18 by M0, `decisions.md`): MSVC (Visual Studio 2022 or later), GCC, Apple Clang, the NDK's Clang,
   symbian-platform's Clang 23 and GCC 14.2 for Symbian. C++20 also helps the faithfulness: the conversion to signed
   and `>>` of a negative number are defined as two's complement.
-- **`core`, `data`, `sim`, `scene`, `audio`, `render`**: no exceptions, no RTTI, no iostreams, standard headers only
+- **`core`, `data`, `sim`, `net`, `scene`, `audio`, `menu`, `ui`, `render`** (but `render/map` and `render/model`): no exceptions, no RTTI, no iostreams, standard headers only
   from the allow list: `<cstdint>`, `<cstddef>`, `<climits>`, `<cfloat>`, `<type_traits>`, `<limits>`, `<bit>`,
   `<new>`, `<utility>`, `<array>`, `<initializer_list>`, `<span>`, `<optional>`, `<string_view>`, `<concepts>`,
   `<compare>`, `<tuple>`, `<iterator>`. Small containers of our own. Reason: the list is what both Symbian
@@ -586,7 +585,7 @@ breakpoints, from the console; Carbide is not needed.
   bytes with its own function (`std::bit_cast`, or the compiler's `__builtin_memcpy`) and has its own math, which
   faithfulness needs anyway; B lacks `std::sort`, so `<algorithm>` stays out too. The build checks the list
   (`cmake/RebornLibraries.cmake`, `build.md` "The libraries and their rules"): a new header goes into both.
-- **`platform`, `app`, `editor`**: whatever their platform offers.
+- **`platform`, `app`, `editor`, `render/map`, `render/model`**: whatever their platform offers.
 - Anything of the original in fixed-width types (`int32_t`, never `long`: it is 64-bit on macOS).
 - clang-format; tests with doctest (`build.md`). The rules in short: `.claude/rules/core-code.md`.
 
@@ -616,22 +615,23 @@ breakpoints, from the console; Carbide is not needed.
   file struct serves as it is, it stays.
 - **Reading safely**: every reader checks sizes, counts and offsets against the file and its own limits before it
   uses them; a damaged file gives a clear error, never a read out of bounds.
-- **Writing** (missions, tracks, `su27.ini`, the debriefing): back through the file structs, byte for byte as the
+- **Writing** (missions, tracks, the debriefing): back through the file structs, byte for byte as the
   original writes. The game folder is only read; written files go to the user's folder of the platform (Windows: the
   user's application data; iOS and Android: the app's documents; Symbian: a folder on the memory card). The player may
-  set both to one folder. So far the data viewer's captures, the settings, the reports and the debriefing (`platform.md` "The user's folder", `app.md`, `debriefing.md`).
+  set both to one folder. Written there: the settings, the player's own missions and tracks, the debriefing, the reports
+  and the log (`platform.md` "The user's folder", `app.md`, `mission-editor.md` "The files", `debriefing.md`).
 - **On Symbian** (Marek, 2026-12-19), the same on every phone and in EKA2L1, drive E: being the memory card (the E7's
   and the 808's mass memory), the names without spaces (CODA's command lines take them):
 
   | Folder | What it holds |
   |---|---|
   | `E:\Data\Su27FlankerReborn\Game\` | the game folder: the player's files laid out as the PC's game folder (`FSIM.LBB`, the libraries, `MISSION\`, ...), found as on the PC, only read |
-  | `E:\Data\Su27FlankerReborn\User\` | the user's folder: what the program writes for the player (later the settings, the player's tracks, captures); made by the program; so far the demo-track player's log (`player.md`) |
-  | `E:\Data\Su27FlankerReborn\player.txt` | the demo-track player's flight, written by the player (`player.md`); optional |
+  | `E:\Data\Su27FlankerReborn\User\` | the user's folder: what the program writes for the player: the settings, the tracks recorded, the player's log (`player.md`); made by the program |
+  | `E:\Data\Su27FlankerReborn\player.txt` | what the program begins with instead of the menu, written by the player (`player.md`); optional |
   | `E:\Data\Su27FlankerReborn\Test\` | development only, never needed by a player: the headless program's flights, scripted controls, traces (`Traces\`) and log (`build.md` "Building for Symbian") |
 
-  The headless program on Symbian takes `Game\` when its command line names no game folder (M3), the demo-track
-  player too (`player.md`); the game for Symbian (M8) will take the same folders.
+  The headless program on Symbian takes `Game\` when its command line names no game folder, the player too
+  (`player.md`); the game for Symbian (M8, **planned**) will take the same folders.
 
 ## The folders
 
@@ -640,24 +640,27 @@ CMakeLists.txt, CMakePresets.json, .clang-format
 cmake/              the libraries' rules, the check of the includes (build.md)
 src/core  src/data  src/sim  src/scene  src/audio  src/net
 src/render/gl  src/render/classic  src/render/modern  src/render/touch  src/render/ui  src/render/map  src/render/model
-src/platform/sdl  src/platform/symbian
+src/platform/sdl  src/platform/none        (planned: src/platform/symbian)
 src/ui  src/menu  src/editor  src/app
-tests/unit  tests/data  tests/tracks
-tools/symbian/      the M0 programs, the Symbian VM's build, setup and runner, CODA, the emulator
+tests/unit  tests/gl  tests/app  tests/net  tests/joystick  tests/symbian  tests/tools
+tests/tracks  tests/frames  tests/modern  tests/smooth     the reference flights' arguments and limits (verification.md)
+tools/symbian/      the player, the headless program, the M0 programs, the Symbian VM's build, setup and runner, CODA, the emulator
 tools/msvc.cmd      a command in the Visual Studio tools' environment
 tools/trace-diff/   the comparison of two state traces, a desktop program (trace.md)
 tools/frame-diff/   the comparison of two recorded frames, a desktop program (frames.md)
-third_party/        SDL3, doctest; later ANGLE: each pinned by version and hash, its licence listed
+tools/              the other desktop programs, the checks, the packages, Linux and Android: build.md "Key Files"
+vs/                 the Visual Studio solution, generated (build.md)
+docs/               the project's page and the readme's pictures (website.md, video.md)
+third_party/        SDL3, doctest; ANGLE planned: each pinned by version and hash, its licence listed
 .claude/            the knowledge base, rules, plans, hooks
 ```
 
 ## Risks
 
-- **Bit-exact from facts alone is slow.** The faithful simulation is the bulk of the work, and its knowledge is still
-  partial. The oracle at least says exactly where and when a difference starts.
+- **Bit-exact from facts alone is slow.** The oracle says exactly where and when a difference starts; where a track
+  still parts from the original: `verification.md` "M6g's survey".
 - **Apple and OpenGL.** If Apple drops OpenGL, ANGLE carries the GL layer, and classic flat runs without GL anyway.
-- **The Symbian toolchain**: the official compilers stop at C++03 and both community toolchains are unproven on the
-  phones. Hence M0 before the core has code, and the restricted core.
+- **The Symbian toolchain**: the official compilers stop at C++03 and both community toolchains are young. Hence the
+  restricted core, built by both.
 - **Live flight compares only with the split fixed**: a late picture of the original moves the split of the 128 Hz
   steps, so the oracle forces it and the replay takes it (`verification.md`).
-- **The scope.** The editor, the network game, the videos and the help wait until the flight is whole.

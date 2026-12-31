@@ -2,15 +2,16 @@
 
 ## Overview
 
-The video of R1 (`.claude/plans/roadmap-plan.md` "R1's video"): the same flight in classic flat and in the modern
-picture, compared. Here: the list of what is better than the original, each line with where it is measured or checked,
-and what a flight of the video may be cut from. The flight is not chosen yet; the video's own script is **planned**.
+The video of R1, the first version (0.1.0, 2026-12-25): one mission from the take-off to the landing in classic flat and
+in the modern picture, compared; `README.md` and the project's page lead to it. Here: the list of what is better than the
+original, each line with where it is measured or checked, and what a flight of a video may be cut from. The video's own
+script is not in the repository.
 
 ## Scope
 
 Owns: the list (`README.md` "What is better than the original" is its short form for a player) and its proofs, the
-rules of a flight shown in the video, the readme's pictures and how each is made. Does not own: the facts themselves (the docs named in the table), the plan's
-steps (`roadmap-plan.md`), the samples and the flights' other pictures made from the game's files (never in the
+rules of a flight shown in the video, the readme's pictures and how each is made. Does not own: the facts themselves
+(the docs named in the table), the samples and the flights' other pictures made from the game's files (never in the
 repository).
 
 ## Key Files
@@ -30,7 +31,7 @@ here only while its proof holds; the defaults are the settings' (`app.md` "The s
 |---|---|---|---|
 | Resolution, the window's shape | 640 x 480 | the window's own size, any shape | `render-modern.md` "The camera", "The overlay" |
 | The cockpit in a wide window | 4:3 | its side pictures beside the panel (to 8:3 straight ahead), the world beyond | `render-modern.md` "The cockpit's sides" |
-| Smooth motion | at most 32 pictures a second (the first pacing level 31 ms, `sim.md` "The time loop"); the world itself moves 16 times a second | a picture at each refresh, each at its own moment by prediction, no delay added | `performance.md`: the camera's turn uneven by 0.014 degrees a refresh at 60 Hz against 0.128 without it; 144 Hz held fullscreen at 2560 x 1440 |
+| Smooth motion | at most 32 pictures a second (the first pacing level 31 ms, `sim.md` "The time loop"); the world itself moves 16 times a second | 60 pictures a second, or one at each refresh (`frame-limit`), each at its own moment by prediction, no delay added | `performance.md`: the camera's turn uneven by 0.014 degrees a refresh at 60 Hz against 0.128 without it; 144 Hz held fullscreen at 2560 x 1440 |
 | Edges, what hides what | hard edges; the farthest drawn first | 4 samples; a depth buffer | `render-modern.md` "The objects", "Drawing and capturing" |
 | The ground's distance | its detail by the altitude, 8 to 24 km | 64 times that, at most 380 km | `render-modern.md` "The ground" |
 | The objects' distance and detail | by the kind | 8 times each | `render-modern.md` "The objects" |
@@ -39,14 +40,13 @@ here only while its proof holds; the defaults are the settings' (`app.md` "The s
 | The mirrors | drawn, in the frame's pixels | drawn at the window's resolution | `render-modern.md` "The overlay", `scene.md` "The mirrors" |
 | The outside view | the numpad, in steps | the numpad followed evenly at each refresh, the mouse and touch too | `scene.md` "The numpad's steps followed" (a held key's speed even within 1 % in the window at 60 Hz, measured 2026-12-25), "Without a numpad", "The outside view by the mouse and touch" |
 | The sound | 11,025 Hz, 8 bits, buffers of 372 ms | the device's rate, floating point, 40 ms ahead | `audio.md` "The original style", "The modern style" |
-| The system | Windows of its time | Windows 11, 64 bits, no emulator and no change of the game's files | `build.md` "The package" |
+| The system | Windows of its time | Windows 11 (64 bits), the Mac and Linux, no emulator and no change of the game's files | `build.md` "The package" |
 | The joystick | the system's first | the same controls through SDL, pulled out and back in during a flight | `platform.md` "The joystick" (tried with one stick) |
 | The original's picture | - | classic flat and classic smooth at F12, during a flight | `verification.md` "The reference frames": classic flat's 3D world the same pixel for pixel in every reference frame |
 | Open source | - | MIT | `LICENSE` |
 
-What must be said beside the first video (0.1.0): no menu, no mission editor, no network game yet. In 0.4.0 only the
-debriefing's screen and the models and the encyclopedia of the original's editor are missing; the debriefing's screen
-and the encyclopedia are built since.
+The first video shows 0.1.0, which had no menu, no mission editor and no network game. What is missing today: the
+paragraph "Not there yet" of `README.md`.
 
 The limits of the proofs: the 144 Hz was measured on the desktop PC (`verification.md`). On the notebook (2026-12-25,
 Intel Iris Xe, `AEROS_D`'s first minute, fullscreen at 3072 x 1920 and 60 Hz, the defaults, other programs running):
@@ -120,7 +120,8 @@ from `.heard`.
 of the game, the only such pictures in the repository (Marek, `decisions.md`): the modern picture from outside, never
 the original's look or a frame of the original. For Windows and the Mac without the touch controls, for an iPad and an
 iPhone with them (since 0.5.0 the two `ipad-*` are on the page alone and `iphone-turn` is shown nowhere: the readme speaks
-of Windows and the Mac only, `decisions.md`). All are drawn on Windows in a hidden window, whose pixel is one point, so the controls lie as on a
+of Windows, the Mac and Linux only, `decisions.md`). All are drawn on Windows in a hidden window, whose pixel is one
+point, so the controls lie as on a
 device of that size without its safe edges:
 
 `reborn --game <folder> <flight> --steps <n> --mouse <script> --size <size> --touch on|off --view outside

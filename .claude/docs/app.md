@@ -3,15 +3,16 @@
 ## Overview
 
 The executable `reborn`: it ties every library together, reads the command line, finds and checks the game folder
-(asking for it and for the flight when a person starts it, "The start"), opens the window and runs the main loop. State (M5 step 3): the check of the game folder, a window with an OpenGL 3.3 context
-cleared to one colour, F12 written to the log; the data viewer, which pages through the game's palette, pictures and
-fonts and writes a capture of a page; a track played or a mission flown without a window, its state trace written
-(M3 step 4), its pictures written as frames (M4 step 7); a flight in the window, flown with the keyboard, its
-simulation's frames paced as the original's and its picture drawn at every refresh of the display: the modern picture
-(so far the sky, the ground's bands and the sun, by the smooth motion's way), classic flat (the world, the cockpit and the HUD's basics, F1 and F2) or
-classic smooth (the original's OpenGL driver's picture, M6f), F12 cycling them; the outside view turned and zoomed by the mouse and by touch; the controls for fingers (`touch.md`); the gamepad (`gamepad.md`); its frame times written; the program's
-settings file; its trace replaying headless; its sound in the original's or the modern style (2026-12-21, "The
-sound").
+(asking for it when a person starts it, "The start") and opens the menu, from which the flights are flown (`menu.md`).
+State (0.6.0), all built:
+
+- a flight in the window, its simulation's frames paced as the original's and its picture drawn at every refresh of the
+  display: the modern picture, classic flat or classic smooth, F12 cycling them; flown by the keyboard, a joystick
+  (`controls.md`), a gamepad (`gamepad.md`) or fingers (`touch.md`); its sound in the original's or the modern style;
+  alone or in a network game (`network.md`); its trace replaying headless;
+- a track played or a mission flown without a window, its state trace and its pictures written;
+- the program's settings file, the report key, the frame times, the flight's video;
+- the data viewer, which pages through the game's palette, pictures and fonts and writes a capture of a page.
 
 ## Scope
 
@@ -51,8 +52,8 @@ the 8-bit picture drawn through its palette (`render-classic.md`), the build (`b
 - `src/app/FlightNotice.h`, `src/app/FlightNotice.cpp` — a line of words over its picture; `src/scene/LateFlight.h`,
   `src/scene/LateFlight.cpp` — those of a flight that comes later (below), `tests/unit/scene/LateFlightTests.cpp` and
   `app-window-late`, `app-window-late-there` their tests.
-- `src/app/NumpadByAlt.h`, `src/app/NumpadByAlt.cpp` — the numpad's keys on a keyboard without one ("The numpad by
-  Alt"); `tests/unit/app/NumpadByAltTests.cpp` its tests.
+- `src/app/NumpadByAlt.h`, `src/app/NumpadByAlt.cpp` — the numpad's keys on a keyboard without one ("Without a
+  numpad"); `tests/unit/app/NumpadByAltTests.cpp` its tests.
 - `src/app/Seconds.h`, `src/app/Seconds.cpp` — the seconds of the command line and `--press`, read;
   `tests/unit/app/SecondsTests.cpp` its tests.
 - `src/app/LoopClock.h` — the clock of the flight's loop, which stands while the flight waits for a page ("The pages
@@ -139,9 +140,9 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
   name that is no page: the pages' names, exit 1.
 - `--capture <file>`: writes the first page shown as a BMP (below) and logs "Wrote <path>: <page>, <w> x <h>". A
   relative name goes into the user's folder, an absolute path (`C:\...`, `/...`, `\\server\...`) is taken as it
-  is. With a flight in the window: the last picture shown, at the flight's end ("Wrote <path>: the picture of step
-  <n>, 640 x 480"), and beside it `<name>-frame.bmp`, the 8-bit picture the presenter was given as a frame
-  (`frames.md`, without the world's picture and the primitives). Needs `--view` or a flight in the window. A capture
+  is. With a flight in the window: the last picture shown, at the flight's end; in classic flat "Wrote <path>: the
+  picture of step <n>, 640 x 480", and beside it `<name>-frame.bmp`, the 8-bit picture the presenter was given as a
+  frame (`frames.md`, without the world's picture and the primitives); the other modes: the end of "The frame times". Needs `--view` or a flight in the window. A capture
   that cannot be drawn or written: exit 1.
 - `--user <folder>`: the user's folder in place of the platform's (`platform.md` "The user's folder"), made when
   missing; for the tests and for a player who keeps both in one folder (`architecture.md` "Data").
@@ -168,7 +169,8 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
   after the check, but with `--capture` a hidden one whose GL context draws only the capture. With it a flight in the
   window does not pause when the window is left (a test's run must not hang on where the keyboard is).
 - `--gl es2|core`: the window's context (`platform.md` "The window"): `es2` OpenGL ES 2.0 (the desktop driver's ES
-  profile, Mesa's on Linux), `core` desktop OpenGL 3.3 core (the default). Anything else: exit 2. The viewer, a
+  profile, Mesa's on Linux; the default on the iPad, the iPhone and Android), `core` desktop OpenGL 3.3 core (the
+  default elsewhere). Anything else: exit 2. The viewer, a
   capture and a flight in the window draw the same with either (the frame presenter keeps to OpenGL ES 2.0).
 - `--play <track>`, `--mission <file>`: a track played, a mission flown (one of them), in the window ("A flight in the
   window") or with `--headless` without one (below). The file is the path given, else the name in the game folder,
@@ -212,8 +214,8 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
   program or the original's): the flight's own trace up to its last record's step (`verification.md` "Record and
   replay").
 - `--host`, `--join <address>[:<port>]`, `--callsign <name>`, `--net-address <address>`: a network game in the window
-  (`network.md` "The start"); not headless, not with a track played, the pictures' or the video's options, else
-  exit 2. A host that cannot open its port, a joiner whose host is not there or sends nothing for 30 s: exit 1.
+  (`network.md` "The start"); not headless, not with a track played, the pictures' or the video's options,
+  `--controls-from` or `--display-clock`, else exit 2. A host that cannot open its port, a joiner whose host is not there or sends nothing for 30 s: exit 1.
   `--record` and the settings' `record` write its track (`network.md` "A recorded network game"), a joiner's under the
   name `joined`.
 - `--steps <n>`: at most n steps. A track runs to its end without it (`mission.md` "Where a track ends"); a mission
@@ -351,7 +353,7 @@ debugger; without a console into a file ("The start").
 `reborn` alone (a double click), or with options that name no work, is a start by a person, who is asked for what is
 missing. A run is **nobody's** when an option names its work: `--play`, `--mission`, `--headless`, `--frames`,
 `--view`, `--capture`, `--hidden-window`, `--pictures`, `--help`, `--version`; also with the environment's
-`REBORN_NO_DIALOGS=1`, which `ctest` sets for every test. Such a run never opens a dialog or a message box, but for one on the iPad and the iPhone (4 below). What runs and where the game comes from is
+`REBORN_NO_DIALOGS=1`, which `ctest` sets for every test. Such a run never opens a dialog or a message box, but for one on the iPad and the iPhone (1 and 3 below). What runs and where the game comes from is
 decided by `planStart` (`StartPlan`), without files or dialogs.
 
 1. **The game's folder**: `--game`; else the setting `game` ("The settings"); else the program's own folder or its
@@ -715,13 +717,14 @@ A comment after the value stays; every line of another setting and every other c
 `loadFileSettings`, without the command line, so an option of one start is never written.
 **A file of version 1** (no version line: written with every value, so the defaults of then were pinned, as `smooth =
 off` before `predict`) is upgraded once when read: the version's line and a note of the comments' meaning put first, each value that was a default of
-version 1 (today's defaults, and `smooth = off`) made the comment of today's default, every other line (the player's
+version 1 (today's defaults, and `smooth = off`, `ground-distance = 4`, `object-distance = 4`, `detail = 2`) made the comment of today's default, every other line (the player's
 own values, comments, lines that do not read) kept as it is; written back and logged ("Updated <path> to the
 settings' version 2: <n> values that were the defaults made comments, the defaults now in force"). A value of
 version 1 equal to a default then cannot be told from the player's own choice of it: it follows the default (choose
 it again to keep it). A line that does not read is logged with
 its number and reason and its setting keeps the default; a file that cannot be read or written is logged and the
-defaults are used. The command line goes above it (`--renderer`, `--fullscreen`, `--classic-size`, `--touch`, `--gamepad`, `--look`, `--smooth`, `--outside-*`, `--mirrors`, `--side-marks`). The tests'
+defaults are used. The command line goes above it (`--renderer`, `--fullscreen`, `--classic-size`, `--touch`, `--gamepad`, `--look`, `--smooth`, `--outside-*`, `--mirrors`,
+`--side-marks`, `--sound`, `--sound-volume`, `--sound-latency`, `--sound-interpolation`, `--corrections`, `--callsign`). The tests'
 files (`tests/tools/WindowFlight.cmake`, `ModernAgree.cmake`) say the current version, so their values are taken as
 they are.
 
@@ -844,8 +847,8 @@ it; with the touch controls or a network game's notice on: the window's whole pi
 before its end cut short "the window was closed"), "Ended after <n> pictures", the trace written (its head, then its
 steps: "Wrote <trace>: <n> steps"). Exit codes as headless.
 
-What it shows: the views of `scene.md` (F1 the cockpit with its picture and the HUD's basics, F2 the outside view with
-the status line; the numpad turns them); the objects of the world (`render-classic.md`). With nothing to follow (the
+What it shows: the views of `scene.md` (F1 the cockpit, F2 the outside view with the status line, the others; the
+numpad turns them). With nothing to follow (the
 player's aircraft destroyed and nothing else in the world) the view draws nothing: the world stays black, and only
 END FLIGHT, Ctrl+Q or closing the window ends the flight.
 
@@ -889,7 +892,7 @@ clock (`audio.md` "The sound recorded"), as long as the pictures. `tools/video` 
 ### Flying it by hand
 
 From the build folder (`build\windows-msvc-x64`; `Release` flies smoothly, `Debug` may fall to slower levels), with
-the game folder `<game>` (the picture at the start is the settings', modern by default: so far the sky and the sun;
+the game folder `<game>` (the picture at the start is the settings', modern by default;
 F12 shows classic flat, then classic smooth, then modern again; `--renderer classic` or `classic-smooth` starts in it; add `--fullscreen` and `--frame-times
 freef-times.txt` to see the refreshes' times):
 
@@ -986,11 +989,13 @@ In `ctest` (`tests/CMakeLists.txt`), none opens a window: `app-help`, `app-versi
 to ask), `app-view-no-game` (`--view` without the game), `app-capture-no-view` (`--capture` without `--view`), `app-capture-no-file` (`--capture` without its
 file); a flight's command line: `app-play-no-game`, `app-trace-no-flight`, `app-debriefing-no-flight`, `app-mission-no-steps` (headless),
 `app-play-seed` (a track with `--seed`), `app-play-clock` (a track with `--clock-from` passes the command line), `app-split-range`, `app-clock-and-split` (`--clock-from` with `--split` passes it), `app-keys-and-controls`,
-`app-pictures-no-steps`, `app-pictures-no-flight`, `app-view-flight` (a view other than `outside` with a flight),
+`app-pictures-no-steps`, `app-pictures-no-flight`, `app-view-flight` (a word that is no view with a flight),
 `app-window-clock` (`--clock-from` in the window), `app-press-headless`, `app-press-no-flight`, `app-gl-wrong` (`--gl`
 other than `es2` or `core`), `app-renderer-wrong`, `app-classic-size-wrong`, `app-touch-wrong`, `app-touch-headless`, `app-gamepad-wrong`, `app-gamepad-headless`, `app-display-clock-range`, `app-renderer-headless`,
 `app-renderer-no-flight` (the display's options without a flight in the window), `app-size-wrong` (a size out of
-range), `app-size-headless`, `app-irregular-refreshes-no-clock`, the video's: `app-video-no-clock`, `app-video-no-end` (nothing
+range), `app-size-headless`, `app-irregular-refreshes-no-clock`, `app-rates-wrong`, `app-mirrors-wrong`, `app-pacing-headless`,
+`app-look-wrong`, `app-look-headless`, `app-gathering-wrong`, `app-gathering-headless`, the modern pictures': `app-packed-depth-window`,
+`app-small-overlay-window`, `app-modern-pictures-window-options`, `app-pictures-classic-window`, the video's: `app-video-no-clock`, `app-video-no-end` (nothing
 between its times), `app-video-sound-alone` (its options without `--video`), the sound's options: `app-sound-wrong`,
 `app-sound-volume-range`, `app-sound-latency-range`, `app-sound-interpolation-wrong`, `app-sound-headless`; the
 outside view's: `app-outside-wrong` (an `--outside-*` value out of its range), `app-mouse-headless` (`--mouse` without

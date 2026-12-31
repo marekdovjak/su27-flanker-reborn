@@ -13,7 +13,7 @@ game folder is in place. The data viewer reads the four libraries and finds its 
 
 Owns: the libraries' format, the CRC-16 and its table, the lookup of a data file. Does not own: the game folder and
 its check (`data.md` "The game folder"), reading files from the system (`platform.md`), what the files inside the
-libraries hold (their own docs: `pictures.md`, `map.md`, more as they come).
+libraries hold (their own docs: `pictures.md`, `map.md`, `models.md`, `audio.md` and others).
 
 ## Key Files
 
@@ -66,7 +66,7 @@ The polynomial `0x1021`, the high bit first, from 0, nothing XORed at the end (t
 byte at a time, `crc = table[(crc >> 8) ^ byte] ^ (crc << 8)` in 16 bits, the table entry *n* being the CRC of the
 byte *n* (**read**). The original keeps the table in `FSIM.LBB` at `0x4621D8` (256 entries of 16 bits); the table
 `Crc16.h` makes equals it byte for byte (**verified** 2026-12-19, the local test). The same CRC checks the network
-game's packets (**read**; not built yet).
+game's packets (**read**; `network.md` "Packets").
 
 ## Reading a library
 
@@ -90,8 +90,8 @@ of its bytes:
 | `EntryName`, `EntrySizes`, `EntryOutOfFile` | an entry's name has no 0 byte, its size is larger than its stored size, or its stored bytes are not all in the file (a negative offset included); `badEntry()` names the entry. The original finds these only when that file is read, or reads past its buffer |
 
 `Library::read` copies a file's `size` bytes into the caller's buffer, shows them in `1.00` and checks the CRC:
-`WrongCrc` where the original ends the game; the caller decides (the program's message is planned with its first
-user). None of this changes what a whole library gives: the checks only refuse.
+`WrongCrc` where the original ends the game; the caller decides (`sim`'s `loadGameData` refuses the game's data
+with a `GameDataError`). None of this changes what a whole library gives: the checks only refuse.
 
 ## Finding a name
 

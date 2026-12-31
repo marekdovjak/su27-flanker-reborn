@@ -2,7 +2,7 @@
 
 ## Overview
 
-On Windows and the Mac every function of a flight can be given to a key, a button of a joystick or a gamepad, a side of
+On Windows, the Mac and Linux every function of a flight can be given to a key, a button of a joystick or a gamepad, a side of
 a hat, or an axis, in SETTINGS, CONTROLS. An axis has its dead zone, curve, range, output and reverse, and the
 original's square can be taken off it. Any number of
 joysticks (up to eight devices) fly together. Built 2026-12-30; tried with a T.16000M and by scripts' devices.
@@ -11,8 +11,8 @@ The assignments lie before the game: what the player presses is made the functio
 joystick's reading. The simulation, the traces and the tracks know nothing of them, but for the square ("The square").
 With nothing assigned every key passes as it is.
 
-Touch devices and Symbian have no table: their page CONTROLS has its few rows (`menu.md` "The settings"), and
-`controls.ini` is read there too, but made by nobody.
+Touch devices have no table: their page CONTROLS has its few rows (`menu.md` "The settings"), and `controls.ini` is read
+there too, but made by nobody. Symbian has neither the page nor the file.
 
 ## Scope
 
@@ -137,7 +137,7 @@ picture 0), and `key <name>` gives the key a panel waits for.
 
 ## Over a flight
 
-CONTROLS is in the pause's menu too (`menu.md` "The pause's menu"), on Windows and the Mac: the same table and panels,
+CONTROLS is in the pause's menu too (`menu.md` "The pause's menu"), on Windows, the Mac and Linux: the same table and panels,
 in a page of their own width (`SettingsPages::overControls`), whose least size is the menu's, not the narrow pages'.
 
 - **A panel that asks has everything**: while it waits for a key, all of them but Ctrl, Shift and Alt first are the

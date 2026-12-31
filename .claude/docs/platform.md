@@ -4,11 +4,13 @@
 
 What the program needs of the system, behind one interface: the program's start, the window and its GL context,
 input events, files and the user's folder, the log. It knows nothing of the game. Backends: `sdl` (SDL3: Windows, macOS, Linux, iOS,
-Android), `symbian` (native, **planned** for M8). State (M5 step 2): the SDL backend with one window (shown or hidden,
+Android), `symbian` (native, **planned**, M8; the game on Symbian has its own system code until then, `player.md`). State
+(0.6.0): the SDL backend with one window (shown or hidden,
 in a window or borderless fullscreen, Alt+Enter between them), OpenGL 3.3 core or OpenGL ES 2.0 with the samples, depth
 and stencil bits and swap interval asked, every key of the PC keyboard by its place (its scan code) and a few by name, the window's keyboard
 lost and had again, the mouse (its buttons, moves and wheel) and the touch screen's fingers in the window's pixels, a clock in milliseconds and microseconds and a sleep, reading and writing a file, the user's folder, the log;
-the sound's output, one stream of samples (2026-12-21); the first joystick's axes and buttons (2026-12-23), the first gamepad's (2026-12-25).
+the sound's output, one stream of samples; every joystick and gamepad connected; typed text and the clipboard; the
+system's dialogs; a UDP socket; a file shared by the system's window and one given by the system.
 
 ## Scope
 
@@ -144,8 +146,8 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
   the finger's own number while it touches. Places and moves in the window's drawing area's pixels from its top left
   (`pixelSize`'s): SDL's mouse places, which are in the window's units, times the window's pixel density; a finger's
   place over the window (0..1) times the area's pixels. The mouse events SDL makes of a finger (`SDL_TOUCH_MOUSEID`)
-  are not given: the program sees the finger's own. On the desktop a touch screen's fingers come through SDL3 now; the
-  phones' backends give the same events (**planned**, M7, M8). The program's use: the outside view turned and zoomed
+  are not given: the program sees the finger's own. On the desktop a touch screen's fingers come through SDL3 too, as
+  on the tablets and the phones. The program's use: the outside view turned and zoomed
   (`scene.md` "The outside view by the mouse and touch", `app.md`).
 - **The clock held** (`holdClock`): both clocks give that time until 0 lets them go: a film's (`menu.md` "A script
   filmed").
@@ -191,17 +193,19 @@ stick (a twist and a slider): it flies the aircraft; SDL numbers its twist 2 and
 `joystick-axes = 0 1 3 2` (the default stays `0 1 2 3`), and with them the throttle and the rudder go the right way;
 Ctrl+C centres it; pulled out and plugged back in, it flies on.
 
-**Every device.** `deviceStates` (after `startJoysticks`) gives all joysticks and gamepads, at most eight, in the order
-they came, each opened when it comes and closed when it goes: the USB's vendor and product, the name, up to 16 axes, 64
-buttons and 4 hats (bits: 1 up, 2 right, 4 down, 8 left). A gamepad has its six axes and its buttons in
-`GamepadState`'s order and no hat. `keyLetter` gives what the keyboard's layout writes with the key at a place.
-**Verified** 2026-12-30 with a T.16000M: 4 axes, 16 buttons, a hat. The use: `controls.md`.
-
 The original's own (**read** 2026-12-23): `winmm`'s `joyGetPosEx` of joystick 0 with raw data, X, Y, Z, R and the
 buttons asked: X and Y the stick, Z the throttle (a slider), R the rudder (a twist), the buttons' four bits; no hat
 (no POV asked), no more buttons. Whether one answers is tried once at the start (two readings; a throttle and a
 rudder when their first readings are not 0); the original also captured the joystick to the window then, which on
 Windows 11 freezes its readings (the shim's documentation) and which nothing here needs.
+
+### Every device
+
+`deviceStates` (after `startJoysticks`) gives all joysticks and gamepads, at most eight, in the order
+they came, each opened when it comes and closed when it goes: the USB's vendor and product, the name, up to 16 axes, 64
+buttons and 4 hats (bits: 1 up, 2 right, 4 down, 8 left). A gamepad has its six axes and its buttons in
+`GamepadState`'s order and no hat. `keyLetter` gives what the keyboard's layout writes with the key at a place.
+**Verified** 2026-12-30 with a T.16000M: 4 axes, 16 buttons, a hat. The use: `controls.md`.
 
 ## The gamepad
 

@@ -29,6 +29,8 @@ aircraft").
 - `src/sim/PlayerStep.cpp` — the step, the aircraft's own update (the ground below, the autopilot released on the
   wheels, the controls, the cockpit's flags), the moves and the turn rates.
 - `src/sim/PlayerRegimes.cpp` — the regimes' steps.
+- `src/sim/PlayerAircraft.h`, `src/sim/PlayerAircraft.cpp` — the aircraft's state, its pose from the path, the switches'
+  effects, the Cobra's start, the fall, the warnings' counts; `src/sim/PlayerMessages.cpp` — the systems that fail, a hit.
 - `src/sim/Atmosphere.h`, `src/sim/Atmosphere.cpp` — the Mach number and the density by the altitude, the wind and the
   turbulence by the height.
 - `src/sim/Engines.h`, `src/sim/Engines.cpp` — the engines' three steps, their thrust and fuel, the status lamps.
@@ -40,11 +42,13 @@ aircraft").
 
 **Read**; the order **verified** 2026-12-19 by the references. `PlayerAircraft::step`, every 1/16 s:
 
-1. While its health is above 0, the aircraft's own update: when its count runs out it looks at the ground 16 m ahead
+1. While its health is above 0, the aircraft's own update: its collision check when that is due (a hit ends the flight:
+   `sim.md` "The collision check"); when its count runs out it looks at the ground 16 m ahead
    of the nose (`Ground::height`), again in 2 steps over land (the original works out 8 to `0x20` by the height, then
    sets 2: its slip, kept), in 16 at sea; on the wheels the autopilot is released and its lamps
-   go out, and no pitch or bank is wanted; the drag chute drops below the speed `0x32` or above 200; in НАВ the
-   navigation's step, and then an end code set but the quit's (the ejection's, from the key handler at the step's
+   go out; the drag chute drops below the speed `0x32` or above 200; in another master mode than
+   НАВ the fire control's step; in НАВ the navigation's (on the wheels no pitch or bank is wanted), and then an
+   end code set but the quit's (the ejection's, from the key handler at the step's
    start) ends the update there, and the step ends the flight as in 9, without the controls and the
    regime (`sim.md` "The flight's end"; **verified** 2026-12-24 by `6DONE` and `SPEED`); the controls
    ("The controls and the autopilot"); the wingmen's radio's time (`ai.md` "The player's orders, the radio and the
@@ -125,17 +129,18 @@ flaps, air brake, chute). The wheel brakes add their friction while W is held.
 
 | Regime | Its step |
 |---|---|
-| 0 the wheels | the lift and the thrust against the weight, rolling friction (more below the speed 10) and the brakes; above the rotation speed the stick asks for a load and alpha follows, held to the ground's alpha range; lifted off: the older positions from the pose, regime 1; still rolling 48 km or more from its airfield: the flight ends |
+| 0 the wheels | the lift and the thrust against the weight, rolling friction (more below the speed 10) and the brakes; above the rotation speed the stick asks for a load (its bits 4 to 13 lost before the shift: the original's slip, `corrections.md` `takeoff-load`) and alpha follows, held to the ground's alpha range; lifted off: the older positions from the pose, regime 1; still rolling 48,000 units (1.5 km) or more from its airfield: the flight ends |
 | 1 flight | the stick's load as an alpha target (damped by the pitch and load rates without the autopilot), alpha towards it; the lift (halved above the stall's angle), the drag polar, the sideslip from the rudder and a failed engine, the roll; slow below the pressure `0xE1`, a departure beyond alpha's or beta's limits; the touchdown below the gear's height |
 | 2 slow | alpha towards its target weakened by the pressure; flight above `0x124`, falling below `0x46`, a departure at large alpha and beta |
 | 3 falling | the path straight down, the nose pushed by alpha; slow again above the pressure `0x46` |
 | 4 departure | alpha towards a spin's, the yaw from the rudder, the roll and a failed engine (the side reversed above `FM10`); slow again below alpha `0x4E3`; below the gear's height the flight ends |
-| 5 Cobra | alpha up to `0x1000`, back down at the Cobra's rate, flight again below `0x1C7`; the speed kept above the least for the density |
+| 5 Cobra | alpha up to `0x1000`, back down at the Cobra's rate, flight again below `0x1C7`; the speed kept above the least for the density; below the gear's height the flight ends |
 | 6 destroyed | the path's nose dropping, alpha and beta towards their targets; below the gear's height the flight ends |
 
 The touchdown (regime 1 below the gear's contact height): too fast down, nose low, banked or the gear up ends the
 flight (with the head's lenient touchdown a steeper descent and a lower nose pass); else the path levelled onto the
-runway, regime 0, and the nearest airfield within 48 km its airfield (none: the flight ends). The Cobra starts by the
+runway, regime 0, and the nearest airfield within 48,000 units (1.5 km) its airfield (none: the flight ends).
+The Cobra starts by the
 key K in flight within its pressure and Mach limits, without the autopilot or a failed engine.
 
 ## The moves
@@ -242,11 +247,9 @@ loads' and the Cobra's next shake (`sim.md` "What the simulation reads from the 
 acceleration, alpha's and beta's targets 0) and is ejected: the controls but the throttle cleared, cockpit `0x8000` on
 and `0x800` off, the seat (`weapons.md` "The ejection seat"), the end code 4, its flight told. The regime flies it to the ground, where it crashes as any other.
 
-## Not yet
+## This code's limits
 
-Nothing: the wingmen's radio, counted down in step 1, is `ai.md`'s.
-
-This code's limits: the tables' rows stop at the tables' ends (the original walks past them; no flight reaches them); a
+The tables' rows stop at the tables' ends (the original walks past them; no flight reaches them); a
 division the original faults on (a crash of the program) gives 0.
 
 ## Tests

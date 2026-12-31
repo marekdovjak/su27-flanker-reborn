@@ -4,9 +4,9 @@
 
 The library under every other one: the types and what the portable code assumes of a platform, and the x86 integer
 layer, the original's integer arithmetic as its 32-bit x86 code computes it, the original's fixed-point math, its
-random number generators and its pose math. Planned: log and asserts, byte copying for the file structs, small
-containers. State (M3): the types, the x86 layer, the fixed-point math, the generators and the pose math, header
-only, so the target is still an interface library (`build.md`).
+random number generators and its pose math; bytes copied and set for the drawing. State: all of these are built, header
+only, so the target is an interface library (`build.md`). Not built: log, asserts and small containers, which
+`architecture.md` counts to `core`.
 
 ## Scope
 
@@ -77,8 +77,8 @@ CPU by the tests; not facts about the original.
 - **Division faults**: a divisor of 0 (`DivisionFault::DivideByZero`) and a quotient that does not fit the register
   (`QuotientTooLarge`: `INT_MIN / -1`, and any double-width dividend too large for its divisor). Windows reports the
   two as different exceptions (`STATUS_INTEGER_DIVIDE_BY_ZERO`, `STATUS_INTEGER_OVERFLOW`; **verified** 2026-12-18 by
-  the CPU tests). The layer only reports a fault, with quotient and remainder 0; what the original does after one is
-  not known yet, so the caller decides once it is.
+  the CPU tests). The layer only reports a fault, with quotient and remainder 0; the original's program ends there, the
+  caller decides what this one does (mostly it goes on with the 0).
 - The flags (carry, overflow, ...) are not modelled: none of the original's computations has been seen to need them.
   A function that needs one gets it then.
 - The value types are those of the registers: `int8_t` to `uint32_t` (`Register`), for `add`, `sub`, `neg`, `mul`
@@ -120,8 +120,7 @@ below). The facts below are the original's behaviour (**verified** by that compa
 | `lowestSetBit`, `highestSetBit` | `bsf`, `bsr`; -1 for 0 |
 | `tableValue(pairs, count, x)` | a table of 16-bit pairs (x, value), x rising: the first value at or below the first x, the last at or above the last x, else the straight line from the pair below (found by halves), the product and the quotient in 32 bits, the sum in 16; two pairs with the same x around x divide by 0, where the original faults: here the lower value. The engine's sound, the needles, the joystick's throttle (**verified** against the original's routine, `audio.md` "Tests") |
 
-A division that faults returns its `DivisionFault` and 0, as the x86 layer does; where the original calls one that
-can fault, the caller decides once its behaviour is known.
+A division that faults returns its `DivisionFault` and 0, as the x86 layer does; the caller decides what follows.
 
 ## The random generators
 

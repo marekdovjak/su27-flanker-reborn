@@ -60,7 +60,7 @@ keeps the older one's tail after its events (**read**); this program writes a ne
 | 0 | 32 | the simulation's clock; for an object that moves and comes into the world the clock it was made at: the same but for the player's aircraft, whose is 0, and another computer's object in a network game, whose state tells its own (**verified** 2026-12-26, `network.md` "With the original") |
 | 4 | 16 | what happened (below) |
 | 6 | 16 | the object's side |
-| 8 | 16 | its class (`data::DebriefingClass`): `0x3001` a ground object, `0x3005` the player, `0x3006` an AI aircraft, `0x3007` a missile, `0x3008` a bomb, `0x300F` a shell or a rocket, the ground units' seven, ... |
+| 8 | 16 | its class (`data::DebriefingClass`): `0x3001` a ground object, `0x3005` the player, `0x3006` an AI aircraft, `0x3007` a missile, `0x3008` a bomb, `0x300F` a shell or a rocket, the ground units' eight, ... |
 | `0xA` | 16 | its kind |
 | `0xC` | 16 | its id with the bit 4, else 0 |
 | `0xE` | 16 | with `0x40` an aircraft's flight's leader (itself when it leads) or a weapon's shooter; with 8 or `0x20` the object that did it; else 0 (with `0x100` what the explosion gives: 0). Always an id |
@@ -134,6 +134,7 @@ of no side (in no number there); an aircraft that destroys itself is its side's 
 
 - **`--debriefing <file>`** (`reborn`, with a window or without, and `reborn-headless`): there, at the flight's end; a
   flight stopped by `--steps` as it stands then. The Symbian headless program refuses the option.
+- **The game on Symbian** keeps the file's bytes in the flight's memory for its page and writes no file.
 - **A flight in the window** without the option: `debrf.tmp` in the user's folder, written over the last flight's.
 - Never into the game folder. A headless flight without the option keeps nothing.
 

@@ -35,7 +35,7 @@ reading under which the code does something sensible.
 | 5 | `system-failure` | a system whose strength a hit takes to exactly 0 works on, and the hit draws further systems for nothing | it fails and the hit ends there |
 | 6 | `route-round` | after the route's last waypoint comes the first, a take-off point too | the first that is no take-off and no landing, as the key for the next waypoint picks |
 | 7 | `nearest-mount` | a ground unit measures each of its mounts from the place the one before left: not always the nearest fires | each from the unit |
-| 8 | `lock-search` | the seeker's and the close combat's lock go on after a find and keep the last that fits; the anti-radar body's lock keeps the distance of the last radar looked at | the first that fits, never the player's own aircraft; the distance of the radar found |
+| 8 | `lock-search` | the seeker's and the close combat's lock go on after a find and keep the last that fits; the anti-radar body's lock keeps the direction of the last radar looked at | the first that fits, never the player's own aircraft; the direction and distance of the radar found |
 | 9 | `ground-point` | the radar's lock on the ground holds a point its beam never met: the last one it did | without ground in the beam the cursor stays |
 | 10 | `spent-stations` | an emptied station's bits are turned over: one already clear is chosen again; an empty neighbour costs a round | the bits cleared, empty neighbours left out |
 | 11 | `aim-marks` | the gun's and the rockets' mark on the ground has its height in the side's field; a cleared aim keeps the mark's height | each in its own field, both cleared |
@@ -48,7 +48,7 @@ reading under which the code does something sensible.
 | 18 | `ground-claim` | a target of rockets on the ground names itself as its attacker, so nobody else takes it when the attacker is gone; past 65,535 steps (68 minutes) a claim's end is always over | the aircraft is its attacker; the end compared in 16 bits |
 | 19 | `first-turn` | a guided body's turn into its flight is limited by the angle to its target: with the target ahead it snaps round | by its own angle to the flight |
 | 20 | `antenna-aim` | an antenna with several targets looks at the first | between them, the first weighing twice |
-| 21 | `gun-cone` | a gun kept off the unit's front or back does not fire straight away from it either (a wrap in 16 bits) | it fires |
+| 21 | `gun-cone` | a gun kept off the unit's front or back does not fire straight away from it either, and a launcher's aim straight away from its cone is turned (a wrap in 16 bits) | it fires; the aim stays |
 | 22 | `destruction` | a building explodes twice; until its wreck comes another hit finds it whole again | once; it stays destroyed |
 | 23 | `high-ground` | whether an object is near enough to run into goes by the height above the sea: one on high ground may be flown through | by the height above the object |
 

@@ -65,7 +65,7 @@ The 236 colours are a table of `FSIM.LBB` (3 bytes each, R, G, B, 8 bits a compo
 Colours 160..235 are the day's colours: the time of day replaces them, interpolated between its keys (files
 `c0000.bin`..., read by `data`: `models.md` "The time of day"; the interpolation: `sim.md` "The time of day"). The count of SCE 1.5 is 160 (**verified** 2026-12-19, the file
 holds it and only the nearest colour reads it): a picture is never mapped to a day's colour. The map and the clock
-have a palette of their own, made in code by the original (**read**; planned with the map's view).
+have a palette of their own, made in code by the original (`data.md` "FSIM.LBB as data", `scene.md` "The map and the clock").
 
 ## The nearest colour
 
@@ -124,7 +124,7 @@ viewer's capture has the same colour in every pixel.
 **Read**, and **verified** 2026-12-19 on every picture of SCE 1.5 (the size of each by the original's own routine,
 the mapping byte for byte, the x86 test). The cockpit draws five of them, `sw00.img`..`sw04.img` (the name in
 `FSIM.LBB` with its digits counted up; **read**), at their hot spots from the cockpit's offset (`scene.md` "The
-cockpit's items"); `sw05.img`..`sw07.img` are not loaded. All little-endian:
+cockpit's items"); with the rear-view mirrors on, `sw03.img`..`sw07.img` in their place (`scene.md` "The mirrors"). All little-endian:
 
 | Offset | Size | Field |
 |---|---|---|

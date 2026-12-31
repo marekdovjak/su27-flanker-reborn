@@ -16,8 +16,9 @@ level and the meshes' true heights, so the drawn ground is where the simulation'
 meshes", M5 step 5), and past the map's last regions, where the simulation's ground is the sea at 0 m, its smooth
 look the sea on to the horizon (`render-modern.md` "The ground"; classic flat and the flat look the original's edge).
 The cells' objects as the simulation keeps them, the mission's ground objects in their cells: `sim.md` "Ground
-objects and units" (`MapCells`). The line of sight (M6a step 4: the units' radars, `sim.md` "A sensor's search").
-Planned: a segment's hit on the ground (the AI, the weapons; M6), the radar screen's map (M6).
+objects and units" (`MapCells`). The line of sight (the units' radars, `sim.md` "A sensor's search") and
+a segment's hit on the ground (the AI's collision check) are built (below); the radar screen's map: `scene.md` "The radar
+screen".
 
 ## Scope
 

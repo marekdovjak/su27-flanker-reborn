@@ -5,7 +5,7 @@
 What a development PC needs, in order, with a check after each part: the Windows host (the game's build, the
 agents' tools), Symbian's two compilers (B in WSL, A in the Windows 7 VM), the phones over CODA, the emulator, and
 the Mac for macOS and the Apple devices, and Android. State: Windows and Symbian as used in M0 and M1;
-the Mac, the iPad and the iPhone as used in M7; Android in the emulator, a device not yet.
+the Mac, the iPad and the iPhone as used in M7; Android in the emulator and on a tablet.
 
 ## Scope
 
@@ -144,7 +144,7 @@ them, the VM below; the official toolchain (GCCE 4.4, Carbide) lives in the same
 4. **Check**: `python -I tools/symbian/coda/coda.py <address>:1534 hello` lists the phone's services;
    `tools/symbian/probe/run-on-phone.sh <address>:1534 <name>` installs and runs both probes and compares them with
    the PC (`build/probe/host/msvc-x64.txt` first, from the probe's host build).
-   **Tidying up**: the project's programs are packages with UIDs `E5270001`..`E527000F`;
+   **Tidying up**: the project's programs are packages with UIDs `E5270001`..`E5270011`;
    `coda.py <address>:1534 uninstall E5270001 E5270002 ...` removes them (CODA's SymbianInstall `uninstall`, the UID as
    eight hex digits; one not installed is skipped); the checks install what they run again.
 5. **The game's files on the memory card** (allowed by Marek, 2026-12-19, `decisions.md`): in

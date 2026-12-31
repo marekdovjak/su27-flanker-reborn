@@ -115,6 +115,10 @@ are those the original keeps):
 | `prediction`, `prediction.ms` | `u8`, `i32` | the drawn poses' prediction: on (1) or off (0), and how far ahead it moved them |
 | `world.items` | `u32` | how many of the primitives were drawn before the 3D world's picture was taken |
 
+This program writes them all but `picture.count`. The frame it writes beside a capture of classic flat
+(`<capture>-frame.bmp`: the final picture and the inputs alone) also lacks `view.centre.*`, `camera.scale.*`,
+`camera.half.*` and `world.items`.
+
 ### WRLD: the 3D world's picture
 
 The frame as it was right after the 3D world was drawn, before the cockpit, the HUD and the status line: the frame's
@@ -126,9 +130,12 @@ the original differ there (**verified** 2026-12-20); the world's pictures are co
 and the sky's polygons) paint every pixel of the view, in every reference frame (**verified** 2026-12-20 by
 `frame-replay`: no pixel of a view is left as the target held it).
 
-**Frames without a world** (the map F10 and the clock F11, `scene.md` "The map and the clock"; **verified** 2026-12-22
+#### Frames without a world
+
+The map F10 and the clock F11 (`scene.md` "The map and the clock"; **verified** 2026-12-22
 by `SHIP1_LIVE-map` and `SHIP1_LIVE-clock`): the clock's pictures and the map's that keep the world it drew before
-have no world's picture and no camera's inputs (`view.*`, `camera.*`, `sun.light`, `ambient`, `sun.direction.*`);
+have no world's picture, no camera's inputs (`view.*`, `camera.*` but `camera.flags.step`, `sun.light`, `ambient`,
+`sun.direction.*`) and no `world.items`;
 their frame is the kept picture copied (`frame.restore`) with the overlay over it. The recorder of the references
 writes no `frame.restore`, `frame.clear` or `stamp` at the first picture of either view (its hooks on those calls are
 not yet set there), and a `stamp`'s `c` is a buffer's address (noise).
@@ -162,8 +169,9 @@ inclusive, in the frame's pixels). Then:
 | `frame.clear` | `screen` (`u8`): a buffer cleared, 1 the frame shown | |
 | `stamp` | `a`, `b`, `c` (`i32`): the stamp picture copied into the frame | |
 
-A frame of classic smooth (M6f, none written yet: step 7) names the smooth driver's kinds after these
-(`framePrimitiveKinds(true)`, `render-classic.md` "The primitives recorded"); classic flat's frames do not name them:
+A frame of classic smooth would name the smooth driver's kinds after these (`framePrimitiveKinds(true)`,
+`render-classic.md` "The primitives recorded"); the program writes none (`--pictures` with classic smooth writes classic
+flat's frames beside the smooth pictures), and classic flat's frames do not name them:
 
 | Kind | Its own fields | Points |
 |---|---|---|
@@ -251,7 +259,7 @@ their values, each word at most once:
 
 A line of its own, `craters <heading>,...`, gives a writer the flight's craters' headings in the order they are made
 (the original leaves what its memory held). `random`, `refreshed` and the craters come from the flight's file in
-`tests/frames/` (`verification.md` "The pictures' ratchet"), found by `reborn-headless --find-random` (`refreshed` also
+`tests/frames/` (`verification.md` "M6c's references"), found by `reborn-headless --find-random` (`refreshed` also
 from the recorded input `camera.flags.step`); `pictures` and `time` from the recorded frames themselves when the
 flight's file says `pictures recorded` or `time recorded` (`tests/tools/FramesUntil.cmake` reads them with
 `frame-diff --dump`).
@@ -321,7 +329,7 @@ frame-diff --dump <frame> [--items <first>[-[<last>]]] [--export-world <bmp>]
   each input, field or part only one holds, each picture's count (compared, differing with the first and both values,
   left out by the mask, the pair's noise), the first difference (or the first `--max`) of the palette, the inputs and
   the primitives, with a primitive's both items printed whole; then "They differ" or "The same" with the counts.
-- **A frame without a world** (`frames.md` "Frames without a world"): `--view` on it compares the whole frame, and
+- **A frame without a world** ("Frames without a world"): `--view` on it compares the whole frame, and
   with `--only` naming `world` a frame of A without one is counted in a line "World: none in A", not as a difference
   (`tests/tools/FrameFlight.cmake` counts it as a picture with no differing pixel).
 - **Two manifests**: each frame of A's manifest against B's of the same step and view (and A's pair's when given):
@@ -440,6 +448,7 @@ about 5 s in Release.
   missing file, a frame without `world.items`, the same, `--world`, a pixel that differs, a row not drawn (a clip
   rectangle a row short), the overlay differing in the final picture only, a kind the replay does not draw,
   `--pixel`, `--picture`, a manifest with a frame that differs. `frame-replay-<flight>` (with the game and the
-  references): every frame of both runs of `AIR1`, `T_FTOFF_CLIMB`, `T_FREEF_TURNS` and each `-outside`, exit 0
-  (`verification.md` "The reference frames"). A deliberate fault in the rasteriser (the line's error starting at a
+  references): every frame of both runs of `AIR1`, `T_FTOFF_CLIMB`, `T_FREEF_TURNS` and each `-outside`, and of the
+  later references the replay draws whole (`tests/CMakeLists.txt` lists them), exit 0 (`verification.md` "The reference
+  frames", "M6a's references", "M6c's references"). A deliberate fault in the rasteriser (the line's error starting at a
   quarter of its rows instead of half) fails them (6 to 32 pixels in each frame looked at).

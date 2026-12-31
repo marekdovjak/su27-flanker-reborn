@@ -181,7 +181,10 @@ format **verified** 2026-12-19 on every track of the game folder.
 - **The look elevation's bit**: the original's recorder gives it the mask's next free bit, `0x80` when the azimuth
   changed too but `0x40` when it changed alone, which the player reads as the azimuth (a slip, kept: such a track
   replays a look up or down as a look sideways).
-- **Where a track ends** (`TrackSteps::end()`, `lastStep()`): the original reads a step's records as the step starts
+
+### Where a track ends
+
+- **The end** (`TrackSteps::end()`, `lastStep()`): the original reads a step's records as the step starts
   and stops playing when a read of step bytes fails: the flight ends in the step of the last record, after its keys,
   and that step does not run (`FileEnd`; **verified** 2026-12-19: `SWEEP1.TRK`'s last record is read in step 1,488 and
   its reference has steps 0..1,487). A record with the controls' flag but not both `0x60` bits ends it after its keys
@@ -202,6 +205,7 @@ record), written by `data::writeTrackHead` and `data::TrackStepWriter` (`src/dat
 part in `sim.md` "A flight in a window". The original records a track only when its editor starts the flight so
 ("Starts mission and records a video sequence"); it has no key for it. This program records a mission flown
 (`reborn --record`, the window's setting `record`: `app.md`); a track played is not recorded here (the original can).
+A network game's mark, the head of a joiner's track and its packets: `network.md` "A recorded network game".
 
 - **The file** is written as it goes, never shortened (the original opens it to write over and does not cut it: a
   track shorter than the file it replaces keeps that file's tail; this program's file is made new); each record goes
@@ -270,7 +274,7 @@ nothing is written from there on, so what is written opens.
   (`network.md` "Who flies which group"). Its side is kept: another than the player's makes the two enemies
   (`against()`).
 - **The sides' names**: 0 unknown, 1 Russia, 2 Ukraine, 3 the USA, 4 Turkey (**read**: the order of the original
-  editor's names, as many as the sides its reader allows).
+  editor's names, as many as the sides its reader allows); with `--side-names plain` friend and enemy (`app.md`).
 - **The weather** in a few words: clouds or none, and the wind near the ground by its parts in the record; a mission
   without a weather record has neither.
 - **A track's length** is its last record's step; a key in it may end the flight before.

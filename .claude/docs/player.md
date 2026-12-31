@@ -10,7 +10,8 @@ E7's and the E6's own or one connected ("Flying"). A
 text file on the card may name a flight that begins at once instead of the menu ("What it plays"). The flight is heard ("The sound"). No
 mission editor, no network game. Built with compilers A and B (`build.md` "Building for Symbian"),
 checked in EKA2L1 (below); on the phones the menu's start and classic flat's flights without a hand on them (2026-12-28:
-the E7, the 808, the X7) and the modern look's (2026-12-29: the same three), the rest by hand (Marek).
+the E7, the 808, the X7) and the modern look's (2026-12-29: the same three, the N8, the E6 and the 701), the rest by hand
+(Marek).
 
 ## Scope
 
@@ -25,6 +26,7 @@ the window server's ways and the budgets (`architecture.md` "A window with EGL a
 
 ## Key Files
 
+- `tools/symbian/player/` — the player's program, every file of it; its parts:
 - `tools/symbian/player/PlayerSymbian.cpp` — the Symbian part: the window, the threads, the picture shown, the
   player's file, the log; the window's fingers and keys put into the flight's queue.
 - `tools/symbian/player/ScreenGl.h`/`.cpp` — the picture and the controls, or the menu's page, shown by the graphics chip
@@ -37,8 +39,9 @@ the window server's ways and the budgets (`architecture.md` "A window with EGL a
 - `tools/symbian/player/LiveScene.h`/`.cpp` — the live scene behind the menu's pages: loaded, stepped, drawn by the
   modern renderer.
 - `tools/symbian/player/Heap.cpp` — compiler B's `new` and `delete` taken from the thread's own heap.
-- `tools/symbian/player/PagePainter.cpp` — a page drawn by `render/ui`; `tools/symbian/player/GlFunctions.cpp` — the
-  OpenGL functions given to the GL layer (`render-gl.md` "The loader").
+- `tools/symbian/player/PagePainter.cpp` — a page drawn by `render/ui`; `tools/symbian/player/GlFunctions.h`/`.cpp` — the
+  OpenGL functions given to the GL layer (`render-gl.md` "The loader"), the driver's questions answered without it, the
+  chip's memory, "The first draws".
 - `tools/symbian/player/PlayerRun.cpp` — the portable part: the line read, the flight run and paced, each picture
   handed over (the modern look's asked for, classic flat's small one shown).
 - `tools/symbian/player/PlayerBridge.h` — between the two parts, built-in types only.
@@ -50,7 +53,7 @@ the window server's ways and the budgets (`architecture.md` "A window with EGL a
   thread behind it with the system's stream and the phone's volume keys ("The sound").
 - `tools/symbian/player/HandScript.h`/`.cpp` — a script's hand for the checks ("A script's hand").
 - `tools/symbian/player/TouchLayer.h`/`.cpp` — the controls' picture drawn by the processor, in whole numbers.
-- `src/app/VirtualJoystick.h`/`.cpp` — the virtual joystick as the flight's (`touch.md` "The virtual joystick"), built
+- `src/app/VirtualJoystick.h`, `src/app/VirtualJoystick.cpp` — the virtual joystick as the flight's (`touch.md` "The virtual joystick"), built
   into the player from its place.
 - `tests/unit/player/` — the tests on the desktop: the keys, the controls' picture, whole flights and the menu by a
   script (`tests/unit/player/Phone.h`: the phone they run on).
@@ -82,7 +85,8 @@ Any other line is a flight that begins at once and ends the program with it. It 
 `--play <name>`, or a flight's command line as the headless program takes it (`sim.md` "A flight run headless":
 `--play AIR1.TRK`, `--mission T_FREEF.MIS --controls-from <trace>`, `--steps`, `--seed`, ...; the game folder `Game\`
 unless `--game` names another; no `--pictures`). A `--mission` without `--controls-from`, `--keys`, `--joystick` and
-`--pacing steps` is flown by hand, and needs no `--steps`: the pilot ends it; everything else is only shown. Four words of the player's own:
+`--pacing steps` is flown by hand, and needs no `--steps`: the pilot ends it; everything else is only shown. The words of the player's own
+(and `--sound`, `--sound-volume`: "The sound"):
 
 | Word | What it does |
 |---|---|
@@ -125,8 +129,9 @@ of itself: the E7 and the E6 say nothing of their keyboards (error -5) and are k
   pause, the menu with END FLIGHT). Escape, the right soft key and, for a recording, Backspace end the flight and not
   the program. Then the page after it with the debriefing. The debriefing's names of objects come from the original's editor
   (`Game\SU27.EXE`); without it they are numbers.
-- **The settings**: the mirrors and the side marks (classic flat's own, "PICTURE"), the flight recorded or not ("GAME");
-  the others do nothing here and are not shown (`menu.md` "The settings"). They are kept in `User\reborn.ini`, the
+- **The settings**: PICTURE (the mirrors and the side marks), GRAPHICS (the modern look's, "The modern look"; not with
+  `-renderer classic`), SOUND (the style and the volume), GAME (the flight recorded or not); the others do nothing here
+  and are not shown (`menu.md` "The settings"). They are kept in `User\reborn.ini`, the
   desktop's file (`app.md` "The settings"), its other lines left as they are.
 - **A flight recorded** goes to `User\tracks\<mission>-<n>.TRK` as it is written, the way a trace does, and is offered on
   the page after the flight and in the recordings. A flight that writes a trace is not recorded.
@@ -156,8 +161,8 @@ runway at the device's time of day, live, by the modern renderer), its mission a
 - **The renderer** is made without its overlay and with the smooth look's shaders alone
   (`ModernRenderer::Parts::SmoothWorld`, `render-modern.md`): the 808's chip refuses the program of the cockpit's pictures
   ("Too many texture accesses"), the X7's has no memory for it (2026-12-28). The models are built one a picture, when they
-  are first seen (`setModelsAsNeeded`), the ground within a budget of its own; the distances are shorter than any level of
-  the page GRAPHICS (`LiveScene.cpp`'s constants).
+  are first seen (`setModelsAsNeeded`), the ground within a budget of its own; its distances and detail are its
+  own (`LiveScene.cpp`'s constants), whatever the page GRAPHICS says.
 - **Fast enough by three things**, each measured on the 808 (2026-12-28; 153 to 176 ms a picture without them, about 20
   with them, 14.5 pictures a second of the simulation's 16): the map's objects gathered into one draw
   (`render-modern.md` "The objects gathered"; the driver takes about 0.1 ms a draw, however small, and there were 837),
@@ -536,7 +541,7 @@ opened.
 night, a mission from the runway with the touch controls, the outside view and the head turned to the mirrors by a
 script's keys, each at 31 to 32 pictures a second (`performance.md`) and looked at in a picture of the
 screen ("A picture of the phone's screen"); locked, twelve flights one after another. Not done there: a flight by a
-person's fingers. Not flown on the E7 and the X7.
+person's fingers.
 
 Classic flat on the phones, 2026-12-26 on the E7: a
 take-off flown by a person's fingers, 31 touches, two at once, 1531 steps at 15.9 a second and about 7 pictures a

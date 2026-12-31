@@ -4,15 +4,10 @@
 
 The weapons as objects of the world and what they do when they go off: the stations' release, shells and rockets,
 bombs, missiles, the decoys, the effects (smoke, fire, debris, the drag chute, dropped stores) and the hits on the
-ground (the explosion, the damage, the destruction of a ground object), an aircraft's crash and destruction. State: M6c
-and M6d (`.claude/plans/roadmap-plan.md`) in progress: the weapon types' tables, read whole from `FSIM.LBB` (M6c step 2,
-`data.md` "The weapons' and the avionics' tables"); the effect object, the drag chute, the decoys and the stores
-jettisoned built (M6c step 6: "Effects", "Decoys", "Stations and their release"); the hits on the ground built (M6c
-step 7's first half: "The collision's box test", "Hits", "The smoke plume"), made by the weapons in the air, built
-and released by the player's aircraft (M6c step 5: "Shells and rockets", "Bombs", "Missiles"); an aircraft's crash, its destruction and the ejection seat built (M6d steps 1, 2 and 4: "An aircraft's
-crash", "An aircraft's destruction", "The ejection seat"); of the shells, bombs and missiles the routines they share with the fire control's aims built and **verified**
-(M6c step 4: the gun's lead, the bombs' fall, the seeker's pick, the ray to the ground); the rest **planned**, **read**
-2026-12-22 from the analysis of the program.
+ground (the explosion, the damage, the destruction of a ground object), an aircraft's crash, its destruction and the
+ejection seat. State: all of it built (M6c and M6d, `.claude/plans/roadmap-plan.md`), released by the player, the AI
+aircraft and the ground units; each section says what of it is **verified** and by what. A fact not said to be verified
+is **read** 2026-12-22 from the analysis of the program.
 
 ## Scope
 
@@ -67,12 +62,8 @@ the tables' places in `FSIM.LBB` (`data.md`).
 - `tests/unit/sim/HitsTests.cpp`, `tests/unit/fsimcode/HitsOriginalTests.cpp`, `tests/unit/sim/HitsGameTests.cpp` —
   the box test, the hits and the plume (every platform), against the original's own routines (Windows x86) and against
   the recorded attack demos (the desktop) ("Tests").
-
 - `tests/unit/sim/EjectionSeatTests.cpp` — the ejection seat (every platform; against the original's own and the
   recordings in the two files above).
-
-Planned in `src/sim/` (M6e) with their tests in `tests/unit/sim/`
-and `tests/unit/fsimcode/`.
 
 ## Units
 
@@ -118,9 +109,11 @@ bomb) and **the launch** (a missile, with its trail: colour `0xF`, shift 0, widt
 store's mass and drag off the aircraft (the player's flight model's mass and stores' drag), the object made at the
 station's place and added to the world. A gun's or a rocket's station is emptied (its bit) by any shot, whatever its
 count, when the shot's kind is the pylon's or the pylon is `0xCE`; the gun's own (station 0) sets its bit at every shot.
-A missile's and a bomb's station is emptied with its last one. An empty station gives nothing. Built and **verified**
+A missile's station is emptied with its last one, a bomb's too when its shot's kind (32 bits) is the pylon's. An empty
+station gives nothing. Built and **verified**
 2026-12-22 ("Tests").
-A weapon fired by the object a view follows becomes the view's weapon (the picture's, M6e). A store's release takes
+A weapon fired by the object a view follows becomes the view's weapon (`scene.md` "The views that follow a weapon"). A
+store's release takes
 its mass `<< 10` off the player's flight model's mass and its drag off the stores' drag (another aircraft's nothing).
 
 **The jettison** (Ctrl+W, the player's: `PlayerAircraft::storesKey`; **read**, built, tested on hand-worked values;
@@ -146,8 +139,10 @@ restored.
 original's ("Tests"); `CAS_1` whole.
 
 Made with the shooter's pose moved to the station and its velocity plus the muzzle speed along the nose; their side
-stays 0; their time `0x90` steps (9 s; `0x50` for a type without the kind bits `0x300`); collision flags `0xE` (the player's `0xF`), countdown 2. A ground unit's aimed shell (M6b's
-launch): flags 4, countdown 1, the terrain (1) too from `FM11`, the nose along the aim. **The step**: the velocity's y
+stays 0; their time `0x90` steps (9 s; `0x50` for a type without the kind bits `0x300`); collision flags `0xE` (the
+player's `0xF`), countdown 2. A ground unit's or an AI
+aircraft's aimed shell: flags 4, countdown 1, the terrain (1) too from `FM11`, the nose along the aim. **The step**: the
+velocity's y
 from the fine one before this step's gravity, gravity, the speed, the collision check (a hit: the explosion with the
 object hit), at the end of its time the explosion where it is; then finished. The object is named only when the check
 met a moving one. The moves are every moving object's ("Effects").
@@ -157,7 +152,7 @@ rule; a weapon past them, or without a store, is counted in `weaponsNotMade` (th
 
 **The gun's lead** (the player's gun, the AI's, the units'): the time of flight from the distance over the closing
 speed (the muzzle speed plus the relative velocity along the line, at least 200; the sum wraps in 16 bits, kept), the
-drop `0x4E7A × t >> 19`, for an aircraft shooter a correction by its turn; its result the time `>> 4`.
+drop `0x4E7A × t >> 19`, for an aircraft as the target a correction by the target's turn; its result the time `>> 4`.
 
 ## Bombs
 
@@ -339,7 +334,8 @@ the simulation's generator: z, y, x; ±100 across, ±50 up for a shell, ±100 fo
 - **A crater** when the point's height `>> 5` is below the warhead's radius and the source's kind has a wreck: an entry
   of that kind in the map's cell at the source (not at the point: kept), and one in the craters' list. The original
   leaves its heading what its memory held (**verified** 2026-12-22: each recorded crater is the same turned so, a
-  heading of its own in every run, `verification.md` "The pictures' ratchet"); here 0. The entry is there for the same explosion's damage.
+  heading of its own in every run, `verification.md` "M6c's references"); here 0. The entry is there for the same
+  explosion's damage.
   **The heading moves later hits** (**verified** 2026-12-24, `KH-35_N1`): the entry is a map's object to the
   collision's box test ("The collision's box test"), turned by that heading (below `FM15` the wrong way). At step
   6,744 of `KH-35_N1` a shell (kind 87) passes 0.8 of a step from a shell's crater of the same flight (kind 75, a box
@@ -384,8 +380,9 @@ original's (counted, logged).
 among them), 1,024 destructions at once and one of every aircraft, 1,024 plumes in the world; what finds no room, or no store, is counted
 (`World::hitsNotKept`, `destructionsNotMade`, `plumesNotMade`) and logged by the headless flight.
 
-The explosion and every damage are events of the debriefing (`debriefing.md`). **Left out**: what the original tells the
-network game, and the destroyed units' records it keeps for a flight saved as a mission (M9).
+The explosion and every damage are events of the debriefing (`debriefing.md`); in a network game the other computers are
+told of them (`network.md` "Hits"). **Left out**: the destroyed units' records, which the original keeps for a flight
+saved as a mission (this program saves none).
 
 ## An aircraft's crash
 
@@ -505,9 +502,9 @@ the file's version".
 
 The fields the recorder writes from M6c step 1 (`trace.md` "The avionics' and the weapons' fields"): every weapon's,
 effect's and plume's state and every object's ECM byte as object fields, an aircraft's stations, the player's decoys,
-the still objects (their health) and the hits and craters the explosions keep on the map; this program's simulation
-writes them as M6c's steps land: `effect.*` and `player.decoys.*` from step 6, `ecm`, `stores.*` and `weapon.*` with
-step 5's shells and rockets, `bomb.*` and `missile.*` with its other two objects; `still.*`, `map.*` and `plume.*` from step 7's first half.
+the still objects (their health) and the hits and craters the explosions keep on the map: `effect.*`, `player.decoys.*`,
+`ecm`, `stores.*`, `weapon.*`, `bomb.*`, `missile.*`, `still.*`, `map.*` and `plume.*`. This program's simulation writes
+them all.
 
 ## Tests
 

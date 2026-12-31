@@ -3,7 +3,7 @@
 ## Overview
 
 The library of the game's files: the game folder and its check, the `*.LBB` libraries, `FSIM.LBB` as a data source, the
-file structs and their converters (`architecture.md` "Data"). State (M3 step 6): SHA-256 and the list of files that say
+file structs and their converters (`architecture.md` "Data"). State: SHA-256 and the list of files that say
 a folder holds SCE 1.5; `FSIM.LBB` read as a PE file for the tables of `core`'s math and the game's palette; the
 libraries read and a data file found as the original's loader finds it (`lbb.md`); the PCX and `*.IMG` pictures read and
 their colours mapped to the game's palette, the frame's palette with the system's colours, the `*.fnt` fonts converted
@@ -74,6 +74,10 @@ program's messages (`app.md`), the rules of portable code (`.claude/rules/core-c
   format, its default ("The joystick's calibration").
 - `src/data/Sound.h`, `src/data/Sound.cpp` — the sounds' names and their check, the engine's tables (`audio.md`).
 - `src/data/CMakeLists.txt` — the target (`build.md`).
+- The folder's other files are in the Key Files of the docs that own them: this program's settings, the frame times and the
+  PNG (`app.md`, `pictures.md`), the controls (`controls.md`), the corrections (`corrections.md`), the debriefing and the
+  flight's notes (`debriefing.md`), the editor's tables (`editor.md`), the texts about the objects (`encyclopedia.md`),
+  the game's text, the missions' summary and writer, the track's writer (`mission.md`), the shared file (`sharing.md`).
 - `tests/unit/data/` — SHA-256 on the standard's vectors, the list of files, the PE reader and the tables; the
   libraries' tests are in `lbb.md`, the pictures' and the fonts' in `pictures.md`, the trace's in `trace.md`, the
   frames' in `frames.md`, the missions' and tracks' in `mission.md`, the map's in `map.md`, the picture's data's in
@@ -136,8 +140,7 @@ the file (the smaller of its virtual and raw sizes), otherwise nothing. No secti
 | the picture's tables: the bands, the styles, the colour ramps, the default brightness, the dots, the fill patterns, the models' colours | `0x47BAC8`, `0x464830`, ... | `models.md` "The picture's tables" | `readPictureTables` |
 | the time of day's keys and windows, the cockpit's light times | `0x463D30`, `0x463E60`, `0x463284` | `models.md` "The time of day" | `readTimeOfDayTables` |
 | the views' tables: the cockpit view's rectangle (`0, 0, 640, 480`), the screen's aspect (`100, 100`), the cockpit's view bottom per pan column (5), the padlock's lowest pan by the pan across (5 points of two), the pilot's eye (`561, 74, 0`) | `0x463198`, `0x47E29A`, `0x4631B8`, `0x4631C8`, `0x4638B0` | `scene.md` "The views" | `readViewTables` |
-
-| the map's and the clock's: the map's 72 symbols and the aircraft's 48 (6 classes of 8 headings), the clock's 10 big digits (each a glyph of `0x3F8` bytes), the clock's face (a BMP of 104 x 72), the picked object's six label formats | `0x469CC0`, `0x469018`, `0x468FF0`, `0x47BB6A`, `0x463CEC` .. `0x464350` | `scene.md` "The map and the clock" | `readMapTables` |
+| the map's and the clock's: the map's 72 symbols (glyphs `0x3F8` bytes apart), the addresses of the aircraft's 48 (6 classes of 8 headings) and of the clock's 10 big digits, the clock's face (a BMP of 104 x 72), the picked object's seven label formats | `0x469CC0`, `0x469018`, `0x468FF0`, `0x47BB6A`, `0x463CEC` .. `0x464350` | `scene.md` "The map and the clock" | `readMapTables` |
 | the fixed palette of the map and the clock: 236 colours, held by no table but written byte by byte by the code at `0x434E50` (to `0x43643E`) into its stack | `0x434E50` | `fixedPaletteFromCode` decodes the code's few instruction forms (`sub esp`, `push`, `xor`, `mov r8/r32, imm`, `mov byte [esp+d], r8/imm8`), every byte written once, or fails | `readMapTables` |
 
 The weapons' and the avionics' tables (M6c step 2): "The weapons' and the avionics' tables" below.
@@ -369,7 +372,7 @@ kept (`map.md` "The cells' objects"); without the block it stays what
 0: on; **read** 2026-12-23; without the block off, as `FSIM.LBB`'s start value: `sim.md` "The joystick"), the picture
 the **option for the rear-view mirrors** (`+0x39`, not 0: on; **verified** 2026-12-24 by the recordings with it on:
 `scene.md` "The mirrors"; without the block off). The block's `+0x36` (the sound: 0 and 1 set two of the sound's flags)
-is read by the original too, not here yet. Of the network settings a track recorded takes the **player's callsign**
+is read by the original too, not by this program. Of the network settings a track recorded takes the **player's callsign**
 (`+0x3`, 11 bytes: the record `0x1E`, `mission.md` "Writing a track"; **read** 2026-12-24): the original reads the
 network settings over its own as far as the file goes once the head and the version are right, so the callsign is the
 file's bytes as far as it has them; without them its own, "Remote" (the shim's documentation; the 5 bytes after it 0,
@@ -394,8 +397,9 @@ span a row, their eyes `(608, 75, -49)` and `(608, 75, 49)` turned `1137` and `-
 ## The joystick's calibration
 
 **Read** 2026-12-23 (the original's reading of it; the editor `SU27.EXE` writes it with its joystick dialog, whose
-calibration is not read yet, M9). `joywin.ini` in the game folder, read whole when it has exactly 86 bytes (else the
-keyboard flies), little-endian:
+calibration is not known). `joywin.ini` in the game folder, read whole when it has exactly 86 bytes (else the
+keyboard flies), little-endian. This program takes a file of the format from the user's folder or the command line, not
+from the game folder (`app.md` "The joystick"):
 
 | At | Size | What |
 |---|---|---|

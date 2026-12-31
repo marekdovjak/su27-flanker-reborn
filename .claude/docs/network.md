@@ -27,7 +27,8 @@ files given to other devices (`sharing.md`).
 ## Key Files
 
 - `src/net/Datagrams.h` — what the transport needs of a network, given by the program or by a test.
-- `src/net/Packet.h`, `src/net/Packet.cpp`, `src/net/Bytes.h` — a packet, its head and sum; numbers into bytes and back.
+- `src/net/Packet.h`, `src/net/Packet.cpp`, `src/net/Bytes.h` — a packet, its head and sum; numbers into bytes and back;
+  `src/net/ShortText.h` — a short text of a packet (a callsign, a title), `sharing.md`'s too.
 - `src/net/Transport.h`, `src/net/Transport.cpp` — the players' table, joining and leaving, the delivery.
 - `src/net/Session.h`, `src/net/Session.cpp` — the session: a joiner fed by the host, the items of the packets read and
   written, the clock, who leaves.
@@ -43,7 +44,8 @@ files given to other devices (`sharing.md`).
 - `src/app/NetGame.h`, `src/app/NetGame.cpp` — the program's: the socket opened, the host asked, the waiting;
   `src/app/NetSocket.h`, `src/app/NetSocket.cpp` — the platform's socket as `net` sees it.
 - `src/platform/UdpSocket.h` and its backend — the system's socket (`platform.md` "The network").
-- `tests/unit/net/` — the tests, with the made network (`MadeNetwork.h`) and two flights over it (`TwoFlights.h`); `tests/net/` — the socket's.
+- `tests/unit/net/` — the tests, with the made network (`MadeNetwork.h`) and two flights over it (`TwoFlights.h`); `tests/net/` — the socket's;
+  `tests/tools/NetworkFlights.cmake` — two programs.
 
 ## The parts
 
@@ -138,8 +140,8 @@ kind it does not know is walked past.
   (16 bits each).
 - **An id without an object's number** (written `0xF000`): a control message, its kind in the next byte.
 
-A sender fills one reliable and one other packet and sends each when fewer than 100 bytes are left, and at the end of
-what it does.
+A sender fills one reliable and one other packet and sends each when fewer than 100 bytes are left (this program: when
+the longest item has no room), and at the end of what it does.
 
 ### Control messages
 
@@ -177,11 +179,11 @@ what it does.
 ## A game's course
 
 1. The joiner asks for its number (the transport's join), opens the mission's file, which **every player has**, and
-   sends its hello (`0x02`) about every 5 s until the host speaks.
+   sends its hello (`0x02`) about every 5 s (this program every 2 s) until the host speaks.
 2. The host flies already. It feeds each joiner in steps, each after everything before it is acknowledged: the head
    (with the clock as it is), the title and the weather; `0x03`; the objects without a type, the hits around points
-   so far and every aircraft and ground unit whole; its clock (`0x09`) and `0x0D`. After 32 and 160 steps it sends what
-   each side knows (`0x17`).
+   so far and every aircraft and ground unit whole; its clock (`0x09`) and `0x0D`. After 32 steps, and again
+   160 steps later, it sends what each side knows (`0x17`).
 3. The joiner takes the head (the options, the strengths, the seed), makes the clouds and reads **only the flight
    group of its own player** from the mission's file; everything else comes from the host as objects.
 4. In flight, each frame ends with the sending of the states that changed, each step begins with the receiving.
@@ -229,13 +231,14 @@ reliable when asked; then the changes are cleared. A state is that byte and the 
 | `0x04` | the place, the velocity and the attitude in angles |
 | `0x10` | an aircraft's switches; a guided weapon's target |
 | `0x20` | the stations |
-| `0x40` | an aircraft's short place: the low 16 bits, the velocity, the angle of attack |
-| `0x80` | an aircraft's whole place |
+| `0x40` | an aircraft's short place: the attitude in angles, the place's low 16 bits, the velocity, the angle of attack (not a player's) |
+| `0x80` | an aircraft's whole place: the attitude in angles, the place |
 
 - **An aircraft** sends the short place each time and the whole one every seventh (one count for all of a computer's
   aircraft).
-- **A state for an id nobody has**: with the identity it makes the object, runs it on by the packet's lag (up to 6
-  steps either way) and lists it by that id; without it the owner is asked (`0x0F`).
+- **A state for an id nobody has**: a whole one (every bit set) makes the object, lists it by that id and runs it on by
+  the packet's lag (a lag of more than 6 steps either way counts as none; one from a clock ahead stands until its time
+  comes); for any other the owner is asked (`0x0F`).
 - **An object gone** is told as its id and a 0 byte.
 - **What another computer owns** is marked (`sim.md`, the object's flags): it takes no step of its own thinking, its
   warhead only shows, its damage comes from its owner.
@@ -257,7 +260,8 @@ unknown one is not made (its next part asks for it whole again), the rest of the
   refuses the types too, a falling weapon's not), whose bytes end too soon, or a ground unit of the
   kind 0; of its flags only those that fit its class are taken: an object never becomes an aircraft, the player or a
   ground object by them;
-- **`0x12`** for an object of this computer: only its owner's own objects go off by it;
+- **`0x12`** for an object of this computer: only another computer's objects go off by it;
+- **`0x13`** of an airfield outside the table;
 - **`0x15`** of a kind outside the table, **`0x16`** of a side outside it;
 - **`0x53`** with a flight group past a mission file's limits (`mission.md`: the side, the type, the waypoints, the
   aircraft); its starting waypoint past the route's limit is 1.
@@ -266,8 +270,8 @@ unknown one is not made (its next part asks for it whole again), the rest of the
 
 An aircraft of a class of its own, made from another computer's player's or AI aircraft alike. It flies by dead
 reckoning: at each step the place the last state gives, carried on by its velocity, pulls the velocity it moves by
-(an eighth of the way, at most 24 units a step), its attitude turns towards the way it is pulled, and it is taken out
-160 steps (10 s) after its last state.
+(an eighth of the way, at most 24 units a step), its axes go a quarter of the way to the last state's at each move, its
+turn rates follow the pull, and it is taken out 160 steps (10 s) after its last state.
 
 ## Hits
 

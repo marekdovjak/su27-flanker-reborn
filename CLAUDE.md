@@ -30,18 +30,19 @@ knowledge lives: `.claude/rules/where-to-look.md` (always loaded).
 | Area | Folder | Doc |
 |---|---|---|
 | Types, x86 arithmetic, fixed-point math | `src/core/` | `core.md` |
-| The game's files and formats; the state trace | `src/data/` | `data.md`, `lbb.md`, `pictures.md`, `trace.md`, `debriefing.md` |
-| The simulation | `src/sim/` | `architecture.md`, `verification.md` |
-| Views, frame snapshot, 2D overlay | `src/scene/` | `architecture.md` "The simulation and the picture" |
+| The game's files and formats; the state trace | `src/data/` | `data.md`, `lbb.md`, `pictures.md`, `models.md`, `map.md`, `mission.md`, `trace.md`, `debriefing.md` |
+| The simulation | `src/sim/` | `sim.md`, `flight-model.md`, `avionics.md`, `weapons.md`, `ai.md`, `corrections.md`, `verification.md` |
+| Views, frame snapshot, 2D overlay, the touch controls and the gamepad | `src/scene/` | `scene.md`, `touch.md`, `gamepad.md`, `architecture.md` "The simulation and the picture" |
 | Renderers (classic flat and smooth, modern, GL layer) | `src/render/` | `architecture.md` "The renderer and OpenGL", `render-classic.md`, `render-modern.md`, `render-gl.md` |
 | The touch controls' picture, the menu's drawing, the editor's map, one model | `src/render/touch/`, `ui/`, `map/`, `model/` | `touch.md`, `ui.md`, `render-map.md`, `encyclopedia.md` |
 | Sound | `src/audio/` | `audio.md` |
-| The network game | `src/net/` | `network.md` |
+| The network game, sharing at home | `src/net/` | `network.md`, `sharing.md` |
 | The start menu, the settings' pages, the encyclopedia | `src/menu/` | `menu.md`, `controls.md`, `encyclopedia.md`, `debriefing.md` |
 | The menu's and the editor's own elements | `src/ui/` | `ui.md` |
 | The mission editor | `src/editor/` | `mission-editor.md`, `editor.md` |
 | Window, input, files, sound output | `src/platform/` | `platform.md` |
 | The executable | `src/app/` | `app.md` |
+| The game on Symbian | `tools/symbian/player/`, `tools/symbian/shared/` | `player.md` |
 | Tests, the reference flights, the gate | `tests/` | `verification.md`, `build.md` |
 | How fast it is, on every device | - | `performance.md` |
 | The comparison of two traces | `tools/trace-diff/` | `trace.md` |

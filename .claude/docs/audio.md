@@ -7,10 +7,10 @@ sounds. Like the renderers it is the picture's side (`architecture.md` "The simu
 what the simulation exposes after a simulation frame and never writes anything the simulation reads, so no trace
 depends on it. Two styles (`decisions.md` 2026-12-20 "Two styles"): the **original** style makes the original's own
 stream (11,025 samples a second, 8 bits, one channel, its mixer's arithmetic bit for bit); the **modern** style (the
-default) plays the same sounds smoothly at the device's rate. State (the small step after M5, 2026-12-21): the
+default) plays the same sounds smoothly at the device's rate. State: the
 engine's sound by the engines' rpm, the four warnings' sounds, the aircraft's own sounds (the gear, the flaps, the air
-brake, the drag chute, the touchdown), the sound key's cycle, in a flight in the window on the desktop (SDL3); since M6c
-and M6d the weapons', the decoys', the explosions' and the crash's. The original has no sound for the wingmen's radio
+brake, the drag chute, the touchdown), the weapons', the decoys', the explosions' and the crash's, the sound key's
+cycle, in a flight in the window on every platform of SDL3. The original has no sound for the wingmen's radio
 (shown only, `scene.md` "The radio's boxes") nor for the ground units' and the AI aircraft's fire: its queue is fed by
 the player's flight model, fire control and commands and by the explosions alone (**read** 2026-12-23), so their hits
 are heard as anyone's. On Symbian the same styles play into the player's own stream (`player.md` "The sound").
@@ -194,7 +194,8 @@ sample is missing between two of them. The sound's delay against the picture sta
   scale, silence, its room, the pause) and a WAV's head.
 - `tests/unit/audio/SoundGameTests.cpp` (the desktop with `REBORN_GAME_DIR`): the 16 sounds of SCE 1.5 read with their
   peaks in 51..61, `snd08.snd` missing; the engine's tables rising; the original style's buffers of the game's engine at
-  idle, military power and with the afterburner equal to its recording resampled and scaled by the tables.
+  idle, military power and with the afterburner equal to its recording resampled and scaled by the tables; the weapons',
+  the decoy's and the hits' sounds (10 to 16) in both styles, quieter by a shift.
 - `tests/unit/fsimcode/SoundOriginalTests.cpp` (Windows x86 with the game): the mix (20,000 random calls), the
   resampling (20,000), the scale (30,000 gains, their limits too), the loudness (20,000 sounds) and the table's lookup
   (200,000) against the original's own routines.

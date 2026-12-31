@@ -3,27 +3,25 @@
 ## Overview
 
 The simulation: the world of one flight and its 1/16 s step, the same as the original's step by step
-(`architecture.md` "The simulation and the picture"). State (M3 step 4): the object list in the original's order with
-its ids and messages, the events by their time, the clock, the step loop of both modes of time with the 128 Hz split as
-an input; a mission or track loaded into it (the head applied, the flight groups as events, the failures, the weather
-and the clouds' generator); the player's aircraft made by its flight group and placed on the runway or in the air, not
-flying by its flight model (M3 step 7, `flight-model.md`); a track's step records played at their clock (M3 step 5): the keys through the key handler (the
-modifiers, the game's commands, the cockpit's keys, the aircraft's commands), the controls and the look angles each
-step, the flight ended at the track's end or by its own quit; without a track the pilot's controls read each step from
-the keys (the keyboard's); the time loop as the original's main loop runs it from the clock (M3 step 10: a picture's
-advance in ms its input, the steps and the 128 Hz part it reaches, the pictures' pacing); the state trace written after
-every step; a flight run headless, the same in every program (M3 step 11: `reborn`, `reborn-headless`, the Symbian
-program); the picture's part of the simulation's frame (M4 step 5): the time of day refreshed every 9th picture, the
-drawn poses predicted, the view keys and the cursor buttons handed to the views (`scene.md`), which write the look
-angles back; a flight in reborn's window (M4 step 10): its frames by the wall clock's pacing, the window's keys as the
-original's key messages make them, kept in the trace as its scripted controls; the mission's ground objects and units
-placed in their map cells with their sensors, fire channels and mounts, the target marks, the map's hits and craters
-(M6a step 3); a unit's sensor's search, the sides' contacts and the radar warning to the player (M6a step 4); the AI
-aircraft made by their flight groups and flying their route at both modes of time (M6a step 5: "AI aircraft"); the
-trails and the T key's smoke (M6a step 8: "Trails"); the effects, the drag chutes, the decoys and the stores
-jettisoned (M6c step 6: `weapons.md` "Effects", "Decoys", "Stations and their release"); the collision's box test, the
-hits on the ground and the smoke plumes (M6c step 7: `weapons.md` "Hits"); the AI's decisions, the player's attack
-orders and the wingmen's radio (M6b, `ai.md`). Not yet: the ground point and the other values the picture writes ("What
+(`architecture.md` "The simulation and the picture"). Built whole (M0 to M6g); how far it agrees with the original:
+`verification.md`. In it:
+
+- the object list in the original's order with its ids and messages, the events by their time, the clock, the step of
+  both modes of time with the 128 Hz split as an input, the time loop as the original's main loop runs it from the clock
+  (a picture's advance in ms its input);
+- a mission or track loaded into it: the head, the flight groups as events, the failures, the weather, the ground
+  objects and units in their map cells, the target marks, the map's hits and craters;
+- the player's aircraft placed by its flight group and flown by its flight model (`flight-model.md`), its controls from
+  the keys, the joystick or a track's records, its avionics (`avionics.md`);
+- the AI aircraft made by their flight groups, their route, take-off, landing and formation ("AI aircraft"), the units'
+  sensors and the sides' contacts; what they decide: `ai.md`;
+- the weapons, effects, decoys, hits and destruction (`weapons.md`), the trails and the T key's smoke ("Trails");
+- the picture's part of the simulation's frame: the time of day refreshed every 9th picture, the drawn poses
+  predicted, the view keys and the cursor buttons handed to the views (`scene.md`), which write the look angles back;
+- a flight run headless, the same in every program (`reborn`, `reborn-headless`, the Symbian program), or in reborn's
+  window by the wall clock, with the state trace written after every step.
+
+Not followed: two of the values the picture writes, a removed object kept by a view and the map blocks' cache ("What
 the simulation reads from the picture").
 
 ## Scope
@@ -102,6 +100,8 @@ units and the AI aircraft decide (`ai.md`).
   pacing.
 - `src/sim/Rates.h` — the simulation's rates as parameters, the original's by default.
 - `src/sim/SoundRequests.h` — what the steps ask of the sound, in their order ("The sound's requests").
+- `src/sim/RadarScreenContacts.h`, `src/sim/RadarScreenContacts.cpp` — the contacts the cockpit's radar screen shows
+  ("The time loop"; `scene.md` "The radar screen").
 - `src/sim/TimeOfDay.h`, `src/sim/TimeOfDay.cpp` — the time of day: its keys interpolated, the sun, the camera's flags,
   the day's colours, the cockpit's light, refreshed every 9th picture; the palette at a time of the day.
 - `src/sim/TraceRecorder.h`, `src/sim/TraceRecorder.cpp` — the state trace written from the world.
@@ -119,6 +119,9 @@ units and the AI aircraft decide (`ai.md`).
   ("Tests").
 - `tests/unit/sim/KeysTests.cpp` — the keys, the controls, the switches' moves, a track played and written, the
   sound's requests and the warnings, without the game (every platform).
+- `tests/unit/sim/JoystickTests.cpp`, `tests/unit/sim/JoystickGameTests.cpp`,
+  `tests/unit/fsimcode/JoystickOriginalTests.cpp`, `tests/tools/JoystickFlight.cmake`, `tests/joystick/` — the joystick
+  ("Tests").
 - `tests/unit/sim/AiAircraftTests.cpp`, `tests/unit/fsimcode/AiOriginalTests.cpp` — the AI aircraft's links and moves
   (every platform) and its routines against the original's (Windows x86); its fight's: `ai.md`.
 - `tests/unit/sim/TrailTests.cpp`, `tests/unit/fsimcode/TrailOriginalTests.cpp` — the trails and the T key's smoke
@@ -136,7 +139,7 @@ data"), the libraries `MAP.LBB`, `MAP0.LBB`, `FS.LBB` and `SHPLIB.LBB` (a missin
 must open), the object kinds of `shplib.bin`, each model found as the original's loader finds it with `SHPLIB.LBB`
 in the map's slot and `FS.LBB` in the second (`data.md` "The object kinds"), the ground unit types and their radars,
 mounts and fire channels (`data.md` "The ground unit types"), the weapons' and the avionics' tables (`data.md` "The
-weapons' and the avionics' tables"; read, not used before M6c's next steps), the object detail that keeps the map cells' objects
+weapons' and the avionics' tables"), the object detail that keeps the map cells' objects
 (`su27.ini`'s, else `FSIM.LBB`'s default: `data.md`); the picture's part of the frame: the
 game's palette, the time of day's tables and its 19 keys (found the same way), the views' tables (`data.md`). The caller gives the files' bytes
 (`GameFiles`) and keeps them while the data are used.
@@ -160,6 +163,7 @@ velocity (16-bit, 1/8 unit per 128 Hz step) and a speed. The flags this code nam
 | `0x20000` | the player's aircraft (set in files above `FM12`) |
 | `0x40000` | a mission's target marked for a side (a target mark) |
 | `0x80000` | another computer's |
+| `0x100000` | the other computers know it (a network game) |
 | `0x200000` | removing it does nothing |
 
 Bits 0..10 come from the kind (`data.md` "The object kinds"); bits 11..15 of a kind's flags are left out.
@@ -233,7 +237,8 @@ recorded time give the same split and state at every step (`verification.md` "Th
 `World::runFrame(advance)`, the original's main loop once a picture:
 
 1. With no object left the clock jumps to the step before the mission's next event (the time set there), or the end
-   code is 8 when nothing of the mission is to come (the steps run all the same).
+   code is 8 when nothing of the mission is to come (the steps run all the same). Neither while a network game runs (its
+   players share the time).
 2. The time on by the picture's advance (ms, the clock's input, below): the steps it reaches (the target) and its part,
    the 1/128 s past the last whole step (`FrameClock::advance`). The part is the steps' split unless one is forced; below
    `FM15` it is 0 and the drawn poses are predicted the ms past the step's start ahead, at most 20 (the picture's).
@@ -275,7 +280,7 @@ together. As many pictures as the original's pacing (each moved by less than hal
 but each step's state is there at its moment: the modern picture's smooth motion waits a step, not a step and the
 frames' spacing (`render-modern.md` "Smooth motion"). Only at the normal speed, not in fast time, not paused. Our live
 flights' split is forced, so the steps and the trace are the same (`verification.md` "The independence of the
-simulation"); a flight with the clock's split (`--clock-from`) is headless only.
+simulation"); the clock's split is a headless flight's (`--clock-from`) and a network game's ("A flight in a window").
 
 **The key queue** (`KeyQueue`, **read**): 64 slots, 63 keys; a key pushed into a full queue is dropped; a key 0 reads as
 its end.
@@ -315,10 +320,9 @@ switches' parts on (their travel, the clock they last moved at, the parts still 
 too, and read only the switches set but for the reset in the table above: M6g step 3), and a ground unit's drawing
 turns its antennae (its sensor's, its channels', its mounts': the steps only flip a launcher's missile bits and set the
 gun's firing bit, which the drawing puts out). The trace leaves these out. This program's pictures move the switches'
-parts on in the world for the AI aircraft the classic picture draws as models (since M6g step 3, 2026-12-24: before,
-on copies only) and turn the units' antennae in the world as the original's drawing does, the gun's bit put out by the
-picture that shows it
-(`scene.md` "The model's state words"; since M6b step 10, 2026-12-23: before, the unit's next step put it out).
+parts on in the world for the AI aircraft the classic picture draws as models and turn the units' antennae in the world
+as the original's drawing does, the gun's bit put out by the picture that shows it (`scene.md` "The model's state
+words").
 
 Nothing else of the picture is read by the steps: the drawing has its own random generator, the blink clocks, the
 cockpit's needles and the sound are the picture's own, as is the outside view's camera with the mouse's look over it
@@ -370,7 +374,8 @@ AI, the older modes' move, the player's 1/16 s step, the clock) and the player's
 test runs on them. `--rates <player>+<world>` (`FlightSetup::rates`, `readRates`; `app.md` "The command line") gives
 `128+128` (`{128, 1}`: a world step at each 128 Hz move) or `256+256` (`{256, 1}`): a deliberate deviation for
 measurements (M5 step 8, Marek's candidates for the modern mode), off by default, recorded in the trace's head
-(`rates`, `trace.md`), not decided (`decisions.md` "Waiting"). What follows the rates already: the frame clock's time
+(`rates`, `trace.md`); a real option is put off (Marek, 2026-12-26: `roadmap-plan.md` "Later", M6h). What follows the
+rates already: the frame clock's time
 into steps and sub-steps and the split, the snapshot's step length and through it the modern picture's smooth motion.
 What does not, so another rate is not the original's flight (measured 2026-12-20 on `T_FREEF.MIS`: at `128+128` the
 path flies as at the original's rates, the fuel, the engines, the keys' controls, the autopilot and the time of day go
@@ -428,8 +433,7 @@ the events:
 - The first record's step is counted from the clock when the mission is read (`TrackPlayer::begin`, after the head's
   clock is set); a record is due when the clock equals it. The clock's jump of an empty world (above) can pass records
   by: they are never read (the clock does not come back), and the track never ends. In the game's tracks this happens
-  only where this code leaves the world empty: none of the 124 tracks since the ground objects are made (their AI
-  aircraft are not yet, M6a step 5).
+  only where this code leaves the world empty: in none of the 124 tracks.
 - Each due record in the file's order: its keys through the key handler, each as the key queue holds it; once a view
   key (F1..F10, the numpad but its - and +, numpad * and /, NumLock, numpad 0 let go) came from the key queue while the
   track plays (the window's, or a script's), the track's own view keys are dropped from then on (`isTrackViewKey`,
@@ -596,7 +600,7 @@ the arithmetic **verified** the same day against the original's own routines (x8
 | E, I, O, C, V | the jammer, the radar's and the EOS's search (none of the three with its failure), the gun mode, the ripple (`avionics.md`) |
 | Home, End, Insert, Delete, in the air | the player's flight told (**read**): Home its followers to rejoin (9), End the whole flight to break off and go free (`0x10`), Insert its followers to close or open the formation (`0xB`), Delete the whole flight back to the route (`0xA`) ("AI aircraft", "The flight's messages") |
 | Q, in the air | the decoys: a pair every `0x20` steps while any are left and the dispenser works, sound 12 after (`weapons.md` "Decoys") |
-| [, ] | the flight's attack orders (M6b) |
+| [, ], in the air | the flight's attack orders (`ai.md` "The player's orders, the radio and the tail gunner") |
 
 The ejection (Ctrl+E): cockpit `0x8000` on and `0x800` off, the controls cleared but the throttle, the seat made
 (`weapons.md` "The ejection seat"), its wingman told to lead, the end code 4, the ejections counted.
@@ -640,6 +644,7 @@ has not read after each frame. Nothing of the steps reads them, so no trace depe
   | 10, the weather | the atmosphere and its copy; the cloud layer made once when the record has clouds (1): its height held to 64,000..`0x1F400` and written back, the clouds' generator seeded with the stamp and stepped 21 times for the 7 clouds' kinds and places |
   | `0xC`, `0x15`, `0x16` | a target mark's event, a map hit applied, a crater placed ("The mission's targets, hits and craters") |
   | `0x1E` | the callsign: counted (the network game's) |
+  | `0x4352` | this program's own, in a track played: the flight's corrections; one this program does not have fails the load (`corrections.md`, `mission.md`) |
 
   The ground objects, their units' parts and the map's cells live in the caller's `GroundStore`
   (`LoadOptions::groundStore`, about 4.5 MB in 32 bits, apart from the world's 0.2 MB; without one a file with ground
@@ -706,7 +711,8 @@ field from step 0 on):
   that place no player, `verification.md` "M6g's survey"): no engine's step chosen (`EngineState::None`, the trace's
   255), both engines spinning (1, `FSIM.LBB`'s data), the fine path's three axes `(0, 0x20000, 0)` (its constructor),
   32 decoys (`FSIM.LBB`'s data), the landing's phase 0; everything else 0.
-- No failures, no cockpit flags, the leading edge in; the aerodynamic constants from `FSIM.LBB`; its flags the kind's (bits 11..15 left out) with `0x17000`, `0x20000` above `FM12`; number, waypoint
+- No failures, no cockpit flags but the radio's messages shown (`0x800`), the leading edge in; the aerodynamic
+  constants from `FSIM.LBB`; its flags the kind's (bits 11..15 left out) with `0x17000`, `0x20000` above `FM12`; number, waypoint
   count and side from the group; its speed the first point's; the pose the identity turned to the heading at the
   place, the velocity along its nose.
 - Below the height `0x140` it stands on the ground: the gear down (the switches reset with the gear's whole travel
@@ -739,8 +745,9 @@ original's ground objects, ground units and ships never move: they are made at
 the load and changed only by a hit (`weapons.md` "Hits"). A unit record (`mission.md` "The records", type 2) is
 handled as the load reads it, in the file's order (`readUnitRecord`):
 
-- **Destroyed before the mission** (`0x80`): its record kept for a flight saved as a mission (M9), and a ground object of the
-  record's kind placed and put into its map cell with health 0, out of the world (`0x8000` cleared, no id). The object
+- **Destroyed before the mission** (`0x80`): its record kept by the original for a flight saved as a mission (not built
+  here, not kept), and a ground object of the record's kind placed and put into its map cell with health 0, out
+  of the world (`0x8000` cleared, no id). The object
   is only its entry's; this code keeps the entry alone (nothing reads the object but a query, which lets it go).
 - **Type `0xFF`**: a ground object of the record's kind placed (below): added to the world, so it takes the next id,
   and into its map cell. It takes no step: it goes to the still objects, not into the trace (`verification.md`
@@ -820,8 +827,9 @@ handled as the load reads it, in the file's order (`readUnitRecord`):
 it was last seen at, its place, its marks (1 another side's aircraft near, 2 its own side's, 4 a fire control's, 8 its
 heading known) and its heading (the arctangent of its velocity's -z and x, 14 bits). **Reported**: the object's entry
 refreshed (seen, place, marks, heading), else the first free one taken and the count up; the object marked as known
-by the side (`reportedTo`, a bit by side). **The event**: a table with the flag `0x80` (every object known; **read**,
-no file of the game has one) refreshes each entry from its object and drops the gone; any other drops each entry not
+by the side (`reportedTo`, a bit by side). **The event**: a table with the flag `0x80` (**read**; no file of the game
+has one: that of a player who joined a network game) refreshes each entry from its object and drops those gone or no
+longer known to the side; any other drops each entry not
 seen within `0xA8` steps (the count down, the object's mark cleared) and runs again when the oldest left is due (at
 most `0xA8` on). Reported to by an early-warning radar's search ("A sensor's search"; the AWACS's and the AI's radars,
 M6b); read by a SAM site without a search radar ("Ground objects and units"), a task-4 group's spawn ("Flight
@@ -866,7 +874,9 @@ types") and waits its search period:
 steps); unless the radar warning has failed (failure bit 2; its failure also puts the lamps out) the lamp of the
 radar's direction (12 sectors of `0x492` from the heading, held to 2..11, the lamp one less) for `0x28` steps, lamp 0's time, and lamp 10 + the kind
 (the message's argument) when that is 11..15; message 3 sets the caution warning (16 steps), the others lamp 0 and
-the locked warning (48 steps, `flight-model.md` "The warnings"). The player's step, after the
+the locked warning (48 steps, `flight-model.md` "The warnings"). With a kind given, a search (message 3) renews
+lamp 0's time too, though it does not set the lamp's bit: the original's slip, so the lamp of a lock that is over stays
+lit while a radar searches (`corrections.md`, `warning-lamp`). The player's step, after the
 controls, puts out the lamps and forgets the radars whose time is up, every `0x30` steps or sooner.
 
 ## The mission's targets, hits and craters
@@ -878,7 +888,7 @@ destroyed before the mission; 1,789 target marks).
   point (the cells' objects included, "Ground objects and units") gets `0x40000`, and a side if it had none: the
   player's for the mode 1, else the other (2 when the player's side is 1, else 1). A cell's object found (no ground
   object of its own) keeps nothing of it ("Ground objects and units": the query). The marks are also kept for a
-  flight saved as a mission (M9).
+  flight saved as a mission (not built).
 - **A map hit** (record `0x15`), applied as it is read: every cell's object of a known kind whose distance from the
   hit (across, not up) is below the sum of its kind's radius and the hit's radius, `× 0x20`, loses the hit's damage;
   at 0 or less it lets its object go and its kind becomes its destroyed kind (`data.md` "The object kinds"; 0: it
@@ -973,8 +983,9 @@ targets (M6b step 7), the AWACS, a tail gunner and the radio's calls (M6b step 8
   `0x36B00`, the air brake within `0xFA00`, within `0x9600` the runway claimed (busy: the gear up, a go-around to `0x2580`
   over the region, then the landing again with its wingman told to rejoin) and the busy flag; 12 the flare at the
   rotation alpha down to the type's ground height; 13 on it: braking at the type's brake acceleration, the chute out,
-  level and upright, the rates 0, its wingman told the leader landed (`0xD`); 14 below the speed `0x28` the chute in (a
-  type with flag `0x80` drops it: an effect, `weapons.md` "Effects"); 15 stopped, the parts in, `0x50` steps; 16 then it leaves its flight and is finished.
+  level and upright, the rates 0, its wingman told the leader landed (`0xD`); 14 below the speed `0x28` a type with flag
+  `0x80` takes the chute in and drops it (an effect, `weapons.md` "Effects"); 15 stopped, the parts in, `0x50`
+  steps; 16 then it leaves its flight and is finished.
 - **The final**: the offset from the touchdown (type flag `0x100`: on a lane beside the axis), level; its distance
   (`+0x280`, negative past the touchdown); the bank from the distance across the runway's line (half of it, at most
   16,000) and the drift across it (the speed `<< 4` times the nose across, the product's bits 12 and 13 cleared, `>>
@@ -1005,7 +1016,8 @@ targets (M6b step 7), the AWACS, a tail gunner and the radio's calls (M6b step 8
   afterburner and the air brake; flown with its aim and the roll to it; diving within 3.5 km of the ground the pull-out
   checked (the turn's radius and the roll's loss against the height), a climb-out at the corner speed. At an object on
   the ground (the rockets' attack) only the range (`>> 8`, no + 1), its cosine and the closing speed are measured, and
-  every `0x20` steps the manoeuvre is chosen at the corner speed + the height `>> 12`: `ai.md` "At the ground".
+  every `0x20` steps the manoeuvre is chosen at the corner speed + the height `>> 12`: `ai.md` "The
+  pursuit at the ground".
 - **The flight's messages** (`Aircraft.h`): to the followers (each one's wingman, on) or to the whole flight from its
   tail (the joined ones). An AI answers: 9 rejoin (in the air, not joined, not in close formation, not busy with a
   target: the formation, joined), `0xB` close formation on or off, `0xC` take the lead (its leader detached; alone in
@@ -1104,8 +1116,7 @@ and gone), the routines against the original's over random states ("Tests"). `Tr
 objects and units, the sensors, the sides' contacts, the trails, the flight groups, the airfields) asks the file's
 version, and the one that asks the player's flag (`0x20000`, set in the files above `FM12` only, "The player's
 aircraft"). `FM15` is the only version above `FM12`, so "above `FM12`" is live flight's, and a mission flown is always
-`FM15` ("A mission loaded"). Every one is built (none was left after M6a's steps 3 to 8); this list says where each
-is and what checks it.
+`FM15` ("A mission loaded"). Every one is built; this list says where each is and what checks it.
 
 | Where | What a live flight (`FM15`) does | Checked |
 |---|---|---|
@@ -1119,7 +1130,7 @@ is and what checks it.
 | a flight group read (`FlightGroup.cpp`) | the first waypoint the file's (below `FM15`: 1); a start 0 kept (up to `FM12`: 1); a task-4 group's own route of 4 points (`FM10`: 3) | **verified**: the live flights' first waypoints, `SHIP1`'s and `SWEEP1`'s task-4 routes (`FM10`); a live task-4 group: `SHIP1_LIVE`'s two pairs spawned and taking off (whole) |
 | a unit's sensor made (`initSensor`) | the first search after its type's period and a draw of `0x50` (`FM10`: at once, no draw) | **verified** 2026-12-22: the original's `GroundSensor_init` over the four versions (x86); `SHIP1_LIVE`: the ships' and the radar's searches after their drawn delays, the sides' contacts (whole) |
 
-Where the original asks the version or the player's flag in what M6a does not build (each with its step): a combat
+Where the original asks the version or the player's flag beyond M6a's systems, all built too: a combat
 unit's and a SAM site's target slots (a slot's mount let go by any of them below `FM12` or `FM15`, by its own owner
 above `FM12`: built with M6b, `ai.md` "A ground unit's fire"); a cell's object a query finds, which the original
 makes a passing ground object whose axes it turns twice below `FM15` (built for the collision's box test and the area
@@ -1135,8 +1146,7 @@ the moves above.
 
 ## The avionics and the weapons
 
-M6c (`.claude/plans/roadmap-plan.md`; **read** 2026-12-22; the buttons, the navigation and the fire control up to the
-choice of the station built and **verified** 2026-12-22; the released weapons and the hits **planned**). The player's
+**Read** 2026-12-22; built, what verifies each part: `avionics.md` and `weapons.md`. The player's
 update runs the master-mode and "next" buttons, then the navigation's step in НАВ or the fire control's in the other
 master modes, before the
 controls with the autopilot (`avionics.md` "Where it runs"); the fire control's trigger releases the stations' stores
@@ -1178,11 +1188,13 @@ before), and a window's keys read before step N end a flight of N steps either w
 `parseFlightArguments` reads the command line of `reborn-headless` and of the Symbian program, the flight's part of
 `reborn`'s with its rules (`app.md` "The command line"): `--game <folder>` and one of `--play <track>` or `--mission
 <file>` (with `--steps`); `--trace`, `--steps`, `--seed`, `--split`, `--controls-from` or `--keys`, `--clock-from`,
-`--irregular-pictures`, `--record` (with `--mission`; `reborn-headless` writes the track straight through, the
+`--irregular-pictures`, `--rates`, `--corrections`, `--mirrors`, `--debriefing`, `--joystick` with
+`--joystick-calibration`, `--record` (with `--mission`; `reborn-headless` writes the track straight through, the
 Symbian program refuses it) as `reborn` takes them; `--time`; `--headless` taken and ignored; `--pictures <folder>` with
-`--picture-steps <manifest>` and `--view <view>` (`outside`, `tower`, `ground`, `chase`, `ship`), which the program
+`--picture-steps <manifest>` (and `--small-pictures`: classic flat's at 480 x 360) and `--view <view>` (`outside`,
+`tower`, `ground`, `chase`, `ship`, `map`, `clock`), which the program
 itself acts on: its pictures by `render/classic`'s `FlightPictures` (`render-classic.md` "A flight's pictures"; with
-`--time` their drawing timed) and the view's key at step 0 (`startViewKeys`: `F2@0` .. `F8@0`) put before the script's
+`--time` their drawing timed) and the view's key at step 0 (`startViewKeys`: `F2@0` .. `F11@0`) put before the script's
 keys. `reborn-headless --trace -` writes the trace into its standard output, for `trace-diff <reference> -`; the traces
 of `--clock-from` and `--controls-from` it reads without their objects, a block at a time (a reference is up to 1 GB, of
 which they use some MB). The flight's file is found as
@@ -1200,7 +1212,8 @@ decides when the next is due. Before a frame the window's keys go into the key q
 before the frame's first step; with a trace each is kept as a scripted control at that step (`key.<name>`, 1 pressed, 0
 let go), the script's first within a step, and the trace's head is written at the end (`FlightSetup::traceHead`), so
 the flight replays headless from its own controls (`--controls-from`, `verification.md` "Record and replay"); at most
-16,384 controls in all (more are logged and not kept: that trace does not replay). The split is forced (0 by default,
+16,384 keys with the script's, and 262,144 changes of the joystick's readings (more are logged and not kept: that trace
+does not replay). The split is forced (0 by default,
 `decisions.md`), so the steps never depend on the advances: a flight flown with a key script in the window gives the
 headless trace (`verification.md` "The independence of the simulation").
 
@@ -1253,7 +1266,8 @@ unit's own; 0 for a part its class has not and for every other object), a trail'
 steps, age, width, the id of the object it follows, its newest place's index and the place; 0 for every other object),
 an effect's (`effect.*`: its age, time, scale, drag and fine velocity, the last 0 for one that never moves; 0 for every
 other object), the player's decoys (`player.decoys.count`, `.next_clock`) and each side's contacts (`contacts.<side>.count` and `.hash`, sides 0..7, as `trace.md` "The other objects' fields"
-gives them).
+gives them). The avionics' and the weapons' fields (`fc.*`, `nav.*`, `weapon.*`, `bomb.*`, `missile.*`, `plume.*`,
+`stores.*`, `map.*` and the others): `trace.md` "The avionics' and the weapons' fields".
 
 ## Tests
 
@@ -1293,9 +1307,8 @@ gives them).
   the flaps' key in step 234, its own quit after 1,500 steps; every mission flown and track played of the game folder
   loads over its map and runs 32 steps (345 files, the player placed in 296; the map's cells and the units' lists
   within this code's limits, the most of one file said); every track played with its records to its end (in four parts, 124,
-  11 of them by their own quit; none left empty: the ground objects and the AI aircraft stay in the world after the
-  player's flight ended against what is not made yet: its stores' release, its damage, the ground, which this test
-  has not).
+  11 of them by their own quit; none left empty: the ground objects and the AI aircraft stay in the world; this test
+  gives the worlds no ground and no store for weapons, effects or hits).
 - `tests/unit/sim/GroundObjectsTests.cpp` (every platform): a static object and a unit of every class placed (ids,
   flags, health, cell, skill, sensor, channels, mounts, the SAM site), `FM10`'s sensors and the skills' limits, a unit
   by chance, a wreck; the cells (a sub-block read, a list grown and used round, held sub-blocks), the query's order and
@@ -1322,7 +1335,7 @@ gives them).
   and the offset the picture's snapshot takes.
 - `tests/unit/fsimcode/TrailOriginalTests.cpp` (Windows x86, with the game): a trail begun, its origin moved and its
   step against the original's own, 200,000 random states each (the player's smoke globals among them; a missile's
-  trail left out: M6c).
+  trail left out).
 - `tests/unit/fsimcode/AiOriginalTests.cpp` (Windows x86, with the game): the AI's older and 128 Hz moves, `levelOff`,
   `rollToWantedUp`, `climbTo`, `turnTo`, `flyTo`, the route, the aspect measured, `engage`, `flyManoeuvre`, `pursue`,
   `lowPullUp`, `climbOut`, the take-off, the destroyed dive, the wingmen let go, the formation, `flyFinal` and the

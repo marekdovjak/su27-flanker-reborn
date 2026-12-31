@@ -6,7 +6,7 @@ The flight with a standard pad (Xbox, PlayStation, MFi), on every platform the w
 by its own ways: the sticks, the triggers and the shoulders as a joystick's readings, the buttons as the game's keys.
 The simulation knows nothing of it, so a flight by a pad is recorded and replayed as any other.
 
-On Windows and the Mac any of its controls can be given to another function; it then leaves this layout
+On Windows, the Mac and Linux any of its controls can be given to another function; it then leaves this layout
 (`controls.md`).
 
 Built; tried by a script's pad, by SDL's virtual one on Windows and by two that Android's emulator has in its system

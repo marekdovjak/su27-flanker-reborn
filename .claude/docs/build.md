@@ -3,8 +3,8 @@
 ## Overview
 
 CMake builds this project's libraries, the executable `reborn` and the tests; on Windows with MSVC through a preset.
-State (M3): every library exists as a target with its rules; `core`, `data`, `sim`, `render_gl`, `render_classic`,
-`platform` and `app` have code (each its doc); the desktop tools `tools/trace-diff`, `tools/frame-diff`,
+Every library is a target with its rules and has code (each its doc); the desktop tools `tools/trace-diff`,
+`tools/frame-diff`,
 `tools/frame-replay`, `tools/headless` (`reborn-headless`), `tools/smooth-measure` and on Windows `tools/video` (`video-encode`); the unit tests, the check of the includes, the programs' own tests and the reference flights run in
 `ctest`; everything with the app also builds on the Mac and on Linux, the unit tests and
 the headless simulation for Symbian; `tools/check.sh` runs them all. `render_classic`'s rasteriser and 3D pipeline are portable
@@ -41,12 +41,14 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
 - `tools/icon/` — the program's icon: its model and drawing (`aircraft.js`) and what makes the systems' files of it
   (`generate.py`) ("The icon"); the files: `src/app/windows/reborn.ico`, `src/app/macos/reborn.icns`,
   `src/app/ios/Assets.xcassets/`, `src/app/linux/icon.png`, `src/app/android/res/`.
+- `cmake/symbian-picture-floats.rsp` — the options of `PICTURE_FLOATS` for compiler B ("The processor's instructions").
 - `cmake/DebugReports.cpp` — added to every program on Windows: a Debug build's runtime asserts to stderr, no dialog.
 - `third_party/` — SDL3 and doctest, pinned by version and SHA-256; their licences.
 - `src/core/CMakeLists.txt`, `src/data/CMakeLists.txt`, `src/sim/CMakeLists.txt`, `src/scene/CMakeLists.txt`,
   `src/audio/CMakeLists.txt`, `src/menu/CMakeLists.txt`, `src/editor/CMakeLists.txt`, `src/ui/CMakeLists.txt`, `src/render/gl/CMakeLists.txt`,
   `src/render/classic/CMakeLists.txt`, `src/render/touch/CMakeLists.txt`, `src/render/ui/CMakeLists.txt`,
-  `src/render/modern/CMakeLists.txt`, `src/platform/CMakeLists.txt`, `src/app/CMakeLists.txt` — each library's target.
+  `src/render/modern/CMakeLists.txt`, `src/render/map/CMakeLists.txt`, `src/render/model/CMakeLists.txt`,
+  `src/net/CMakeLists.txt`, `src/platform/CMakeLists.txt`, `src/app/CMakeLists.txt` — each library's target.
 - `tests/` — the tests' targets (`tests/CMakeLists.txt`), the unit tests' main and the test of the compiler's
   settings (`tests/unit/`).
 - `tests/gl/` — `reborn_gl_tests`, the GL layer and the modern renderer drawn in a hidden window and read back
@@ -99,7 +101,8 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
   file whose content changed gets a new time, so that what is built there is always built of what was sent).
 - `tools/android/` — Android ("Building for Android"): `check.sh` (the libraries and their tests built and run in the
   emulator), `app.sh` (the application built, packed, installed and started), `emulator.sh` (this project's own virtual
-  devices), `package.py` (a package put together without Gradle), `new-key.sh` ("The key of Android's package"),
+  devices), `pictures.sh` (the pictures compared with Windows'), `pad.py` (the gamepads of a check), `package.py` (a
+  package put together without Gradle), `new-key.sh` ("The key of Android's package"),
   `sdl-test.sh` with `sdl-test/` (one of SDL's own tests as a package), `device-run/` (what lets this PC's `ctest` run
   the device's programs), `common.sh` (where the SDK, the NDK and Java are).
 - `tools/compare-pictures.sh` — two builds' pictures compared byte for byte by their manifests and digests (the
@@ -175,8 +178,9 @@ it is relative; nothing of a machine is in it.
   (`$(RebornRoot)...`, `$(RebornThirdPartyDir)...`), MASM per platform (`X86Cpu.asm` x64, `OriginalCall.asm` Win32
   with `/safeseh`), the system libraries of the link line, and project references from CMake's dependencies (an
   executable references every library it links: MSBuild does not pass static libraries on). A target the x86 preset
-  does not build (`reborn`, `platform`, `render_gl`, SDL3, `reborn_capture_check`,
-  `reborn_frame_times_check`) has only x64 and is not built in the solution's x86. An interface library (`core`)
+  does not build (`reborn`, `render_map`, `render_model`, SDL3, `reborn_capture_check`,
+  `reborn_frame_times_check`, `reborn_gl_tests`, `reborn_net_tests`) has only x64 and is not built in the solution's
+  x86. An interface library (`core`)
   is a utility project with its folder's headers.
 - **`vs/Reborn.props`** (by hand, imported by every project): `RebornRoot`, the toolset of the MSBuild that runs
   (`$(DefaultPlatformToolset)`: v145 under VS 2026, v143 under VS 2022), outputs in `build/vs/<platform>/<config>/`
@@ -191,7 +195,7 @@ it is relative; nothing of a machine is in it.
   configure itself uses placeholders that the generator replaces with these properties.
 - **Start-up project**: `reborn`, first in the solution with `DefaultStartup="true"` (the `.slnx` attribute of VS
   2026; Visual Studio keeps a start-up project chosen by hand in its own `.vs/` folder).
-- **Third party**: the first project, `third_party` (a utility project every other one references), downloads each
+- **Third party**: the project `third_party` (a utility project every other one references), downloads each
   archive that `third_party/CMakeLists.txt` pins with MSBuild's own tasks (`DownloadFile`, `VerifyFileHash` SHA-256,
   `tar.exe`) into `build/vs/third_party/` once, a stamp named by the hash beside it; a new pin needs a regeneration.
   `SDL3` is a static library (`/MT`) generated from the sources, per-file settings and compiler settings of SDL's own
@@ -267,13 +271,14 @@ with M8.
   tools are in `C:\Symbian` (GCC 14.2 in `gcc-14.2.0`, the Qt SDK 1.2.1's Belle SDK in `SymbianSR1Qt474` with its
   product header `include/symbian_os.hrh`, GCC's own preprocessor for the resource, the keys `keys\dev.key` and
   `dev.cer`; `setup.md`), else in the Symbian VM, sent with `tools/symbian/vm/send.sh`. Either way it compiles the same sources by the commands of the M0 programs (no CMake): the
-  portable ones (the libraries once for both programs) with only the compiler's freestanding headers, the Symbian
+  portable ones (the libraries once for all three programs) with only the compiler's freestanding headers, the Symbian
   parts with the SDK's; `build/symbian/reborn_<unit|headless|player>_gcc14.sisx` and their `.elf`. The VM's `R:` is the main checkout: from a worktree the command is `call R:\<the worktree's folder>\tests\
   symbian\build-gcc14.cmd` (`tools/check.sh` writes it), and `send.sh` queues it in the main checkout's `build/vm`.
   The objects go to the linker through response files (`lib.rsp`, `tests.rsp`, `headless.rsp` in the work folder
   `C:\reborn-build\unit-gcc14`; `shared.rsp`, `player.rsp` and `gl.rsp`, what draws by OpenGL, too): the list is longer than cmd's 8,191 characters.
   Its two lists of sources (the libraries' and the tests') are written by hand: `tools/symbian/check-gcc14-lists.sh`
-  compares them with CMake's (the `.cpp` files of `src/{data,sim,scene,ui,menu,render/{classic,modern,gl,ui},audio}`'s
+  compares them with CMake's (the `.cpp` files of
+  `src/{data,sim,scene,ui,menu,render/{classic,modern,gl,ui,touch},audio}`'s
   `CMakeLists.txt` outside `if(REBORN_BUILD_APP)`, the tests of B's program in `tests/symbian/CMakeLists.txt`) and
   names what one has and the other lacks; both Symbian parts of `tools/check.sh` run it first, so a source added in
   CMake only fails there in a second rather than at A's link. A's freestanding library is the strict check of the allow list:
@@ -323,20 +328,22 @@ with M8.
   the number of flights that failed.
 - **The reference flights on Symbian**: `tools/symbian/headless/run-flights.sh emulator <gcc14|clang>` or `phone
   HOST:PORT NAME [TAG ...]` (in WSL; `REBORN_GAME_DIR`, `REBORN_TRACES_DIR`, trace-diff of the Linux GCC build or
-  `REBORN_TRACE_DIFF`): every flight of `tests/tracks/` whose reference the references' `manifest.txt` names (M3's
-  three and M6a's eleven; the clock's flights, recorded once beside them, stay on the desktop) and four short ones of
-  M6g's survey (`REBORN_FLIGHTS` names others, `survey/NAME` or `live/NAME` for those folders'), a track flown only to its gate step (`--steps` its `until`, so the traces stay small: about 60 MB in all).
+  `REBORN_TRACE_DIFF`): every flight of `tests/tracks/` whose reference the references' `manifest.txt` names (the
+  clock's flights, recorded once beside them, stay on the desktop) and four short ones of
+  M6g's survey (`REBORN_FLIGHTS` names others, `survey/NAME` or `live/NAME` for those folders'), a track flown only one
+  step past its gate (`--steps` its `until` and one, so the traces stay small: about 60 MB in all).
   `E:\Data\Su27FlankerReborn\` staged (the five libraries in `Game\`, the flights' files in `Game\MISSION\` by their
   own names, `SHOW_96.TRK` of the New missions too: the program splits its line at spaces and takes no quotes; in
   `Test\` the flights' list and, for a flight that takes `@reference`, the reference's head, its blocks before the
-  first step, as `Controls\<flight>.trace`: the scripted controls, not the recorded steps), the program run (EKA2L1:
+  first step, and of its steps only the fields `time.ms` and `pictures`, as `Controls\<flight>.trace`: the scripted
+  controls and the clock), the program run (EKA2L1:
   `run-in-emulator.sh` with the staged folder put on drive E:, ended as soon as the log's last line is written; a
   phone: the files put through CODA, the game's only when missing or of another size, both packages installed, each
   run without questions for its first 15 s, since asking stalls the phone and would show in the steps' times), the
   log and the traces fetched into `build/headless/<emulator|NAME>/<tag>/` and each compared with its reference by
   `tests/tools/SimFlight.cmake -DTRACE=` (`verification.md` "Determinism across builds"). With the reference frames
   it also flies the registered flights of pictures (every `tests/frames/<flight>.txt` with reference frames on the
-  machine: M4's six, M6a's `AIR6_ROUTE` and `KVOTCHUR_TURNS` in both views; its arguments, the reference's run 1
+  machine; its arguments, the reference's run 1
   manifest as `Test\Frames\<flight>.txt`, `--pictures Pictures\<flight> --time`; the cockpit's `SW0*.IMG` and
   `su27.ini` staged in `Game\` with the libraries), and compares each flight's `manifest.txt` and `digests.txt` with
   Windows x64 Release's (`REBORN_PICTURES_BASE`, else `build/windows-msvc-x64/tests/frames/Release`) by
@@ -360,8 +367,9 @@ with M8.
   the portable part is also in `reborn_unit_tests` on the desktop. `run-flight.sh <gcc14|clang>` there flies a mission in
   EKA2L1 and replays it on the PC, `run-menu.sh <gcc14|clang>` uses the menu there (`player.md` "Checking it"); `tools/symbian/touch/build-clang.sh` builds the fingers' test (UID 0xE5270010), `tools/symbian/shot/build-clang.sh` the program that keeps a picture of the
   phone's screen (UID 0xE5270011). `tools/symbian/player/run-player.sh
-  <gcc14|clang>` (in WSL, `REBORN_GAME_DIR`) runs it three times in EKA2L1: the screen at a held step against
-  `reborn-headless`'s frame of that step scaled the same way (`compare-screen.py`), and the pace (reported only:
+  <gcc14|clang>` (in WSL, `REBORN_GAME_DIR`) runs it three times in EKA2L1: classic flat's screen at a held step against
+  `reborn-headless`'s frame of that step scaled the same way (`compare-screen.py`), the modern look's against the picture
+  of Windows' own `reborn`, and the pace (reported only:
   EKA2L1 is slower than a phone). **Verified** 2026-12-21: both builds' screens equal the PC's frame at step 400 (no
   pixel off), the tap in the corner ends them; on the E7 B's build plays at 16.0 steps a second. EKA2L1 sometimes
   holds the flight's thread for seconds to minutes around its fourth frame (not seen on the phone), and it can stand still
@@ -426,7 +434,8 @@ program's. SDL is linked into the test's library, as it is into this program.
 Windows x64 Release and its `ctest` (`verification.md` "Local checks"; there is no CI). The game folder is `REBORN_GAME_DIR`, else the one `build/windows-msvc-x64` was configured
 with; the reference traces `.claude/local/traces/reference/` when its `manifest.txt` exists (in a worktree, the main
 checkout's). With both, each part also flies the reference flights (the `sim-*` tests, or `run-flights.sh` on
-Symbian: M3's and M6a's, and the budget's); without them those are skipped. Run from a worktree, the shared build folders (WSL's `~/reborn-build`, the
+Symbian, the budget's there too); without them those are skipped. Run from a worktree, the shared build folders (WSL's
+`~/reborn-build`, the
 VM's `C:\reborn-build`, the Mac's `~/reborn-check`) are configured anew for it.
 
 | Part | What it does |
@@ -576,11 +585,16 @@ inside), with a copy in a second safe place, and its password is in no file here
   dependencies; it becomes a static library with its first source. No DLLs.
 - **Which library may use which** is one table in `cmake/RebornLibraries.cmake`, the layers of `architecture.md`:
   `core` nothing; `data` `core`; `sim` `core`, `data`; `net`, `scene` and `audio` those and `sim`; `render_gl` `core` and
-  `platform`; `render_classic` and `render_modern` the core libraries, `scene` and `render_gl` (`render_classic` is
+  `platform`; `render_classic` and `render_modern` `core`, `data`, `sim`, `scene` and `render_gl` (`render_classic` is
   built everywhere, Symbian included, and uses `render_gl` only for its frame presenter, built with the app;
   `render_modern` likewise: its parts without GL everywhere, Symbian included, the parts that draw through
-  `render_gl` with the app); `render_touch` `core`, `scene` and `render_gl` (built with the app); `ui` `core`; `render_ui` `core`, `ui` and `render_gl` (built with the app); `platform` nothing of the game. A `DEPENDS` outside the table stops the configure.
-- **Which builds have a window**: only those with the app (`REBORN_BUILD_APP`: the presets, `tools/check-mac.sh`,
+  `render_gl`, as `render_gl`, `render_ui` and `render_touch` themselves, where `REBORN_GL_PARTS` is on: with the app, for
+  Symbian's player and with the tests); `render_touch` `core`, `scene` and `render_gl`; `ui` `core`; `menu` and `editor`
+  `core`, `data` and `ui`; `render_ui` `core`, `ui` and `render_gl`; `render_map` and `render_model` what
+  `render_modern` may use and `render_modern` (both built with the app alone); `platform` nothing of the game. A
+  `DEPENDS` outside the table stops the configure.
+- **Which builds have a window**: only those with the app (`REBORN_BUILD_APP`: the presets but `windows-msvc-x86`,
+  `android-x64` and `android-arm64`, `tools/check-mac.sh`,
   `tools/linux/check-app.sh`). `tools/check-linux.sh` builds without it, by WSL's own compilers, and tests what is portable
   of the renderers (the classic renderer's rasteriser and pipeline, the modern one's parts without GL). A renderer's part goes into the portable sources when it needs no
   GL: its tests then run on every platform, Symbian included ("The tests").
@@ -589,14 +603,17 @@ inside), with a copy in a second safe place, and its password is in no file here
   and the styles) lies in `scene` (`scene.md` "The picture's shared data"); `render_classic` keeps only its x86-exact
   drawing.
 - **The includes** are checked by the test `includes` (`cmake/CheckIncludes.cmake`): an include in quotes is written
-  from `src/` and belongs to the library itself or to one it may use; a portable library (all but `platform` and
-  `app`) includes in angle brackets only the standard headers of the allow list. The list there is the one of
-  `architecture.md` "The language and the rules of the code"; a new header goes into both, with why. Includes of
-  third-party code in the renderers (the GL headers) will need a list of their own when `render_gl` gets code.
+  from `src/` and belongs to the library itself or to one it may use; a portable library (all but `platform`,
+  `editor`, `render_map` and `render_model`; `app` is not checked) includes in angle brackets only the standard headers
+  of the allow list. The list there is the one of
+  `architecture.md` "The language and the rules of the code"; a new header goes into both, with why.
 - **Tests** are not libraries: `tests/` may include anything.
 - **The desktop tools** (`tools/<name>/`, each its folder and `CMakeLists.txt`, added by the top `CMakeLists.txt`
   with `REBORN_BUILD_TOOLS`) are programs, not libraries: they use the portable libraries (`trace-diff` and
-  `frame-diff` use `data`, `frame-replay` `data` and `render_classic`, `reborn-headless` `sim`) and the whole standard library, never `platform` or SDL3, so they also build on Linux and
+  `frame-diff` use `data`, `frame-replay` `data` and `render_classic`, `reborn-headless` `sim`, `net` and
+  `render_classic`,
+  `smooth-measure` `data`, `sim`, `scene` and `render_modern`) and the whole standard library, never `platform` or SDL3,
+  so they also build on Linux and
   the Mac without the app. `video-encode` uses no library of this
   project, only the system's Media Foundation, and is built on Windows alone. Not built for Symbian (the headless simulation there is `tools/symbian/headless/`, built
   with the Symbian toolchains: "Building for Symbian"). The check of the includes does not look at them.
@@ -793,17 +810,15 @@ same files also run on Symbian. On the desktop the macros are doctest's; with `R
 project's small runner (`tests/unit/TestRunner.cpp`: cases registered by static objects, run in their order, the
 report as lines; `REQUIRE` ends a case by `return`; `INFO`'s and `CAPTURE`'s context is not kept, their arguments not
 evaluated). Any other doctest macro, and any header of the hosted library (`<vector>`, `<cmath>`, ...), in a portable
-test fails compiler A's build (its freestanding library). Tests only for the desktop (`X86CpuTests.cpp`,
-`LibraryGameTests.cpp`, `PictureGameTests.cpp`, `FontGameTests.cpp`, `MissionGameTests.cpp`, `MapGameTests.cpp`, `PictureDataGameTests.cpp`,
-`GroundGameTests.cpp`, `HitsGameTests.cpp`,
-`WorldGameTests.cpp`, `GroundUnitTypesGameTests.cpp`, `ReferenceFramesGameTests.cpp`,
-`OverlayFramesGameTests.cpp`,
-`WorldDrawGameTests.cpp`, `ModernObjectsGameTests.cpp`, `SoundGameTests.cpp`, `OutsideLookGameTests.cpp`, `tests/unit/fsimcode/`) use doctest
-directly. The game tests take the game folder through a function that gives an empty path without it (`gameDir()`),
+test fails compiler A's build (its freestanding library). Tests only for the desktop (`X86CpuTests.cpp`, the
+`*GameTests.cpp`, `tests/unit/app/`, `tests/unit/editor/`, `tests/unit/player/`, `tests/unit/fsimcode/` and a few more:
+what `tests/symbian/CMakeLists.txt` does not list) may use doctest directly. The game tests take the game folder through
+a function that gives an empty path without it (`gameDir()`),
 never `std::filesystem::path(kGameDir)` of a null pointer (Traps). A new portable test file also goes into
 `tests/symbian/CMakeLists.txt` and `tests/symbian/build-gcc14.cmd`. The desktop tests that read the game folder get it as `REBORN_GAME_DIR_STRING`,
-set on their source file when `REBORN_GAME_DIR` is given (`tests/CMakeLists.txt`); `MissionGameTests.cpp`,
-`GroundGameTests.cpp`, `ReferenceFramesGameTests.cpp`, `OverlayFramesGameTests.cpp` and `WorldDrawGameTests.cpp` also get the reference traces' folder as `REBORN_TRACES_DIR_STRING` when `REBORN_TRACES_DIR` is given.
+set on their source file when `REBORN_GAME_DIR` is given (`tests/CMakeLists.txt`); those that compare with the
+references also get the reference traces' folder as
+`REBORN_TRACES_DIR_STRING` when `REBORN_TRACES_DIR` is given (a list of its own there).
 
 `ctest` runs `includes` (the rules above) and `unit`: `reborn_unit_tests`, one doctest program for every library
 (`tests/unit/`; doctest's own `main`, its options such as `--test-case=<filter>` or `--duration=true` pass
@@ -829,16 +844,18 @@ the tracks were dealt out, `-j 7` 157 s after it, against 628 s of the unit case
 then each `trace-diff-*` runs the program through `tests/tools/ExpectExit.cmake`, which checks its exit code and a line
 of its output (`trace.md` "Tests"). The cases of `tools/frame-diff` the same way: `frame-samples` writes the frames,
 masks and manifests, each `frame-diff-*` runs the program, and each `frame-replay-sample-*` runs `frame-replay` on
-the samples' frames whose pictures are what their primitives draw (`frames.md` "Tests"). The reference flights, `reference-AIR1`, `reference-SWEEP1`,
-`reference-T_FTOFF_CLIMB` and `reference-T_FREEF_TURNS` (M2's gate), compare each flight's two recordings in
+the samples' frames whose pictures are what their primitives draw (`frames.md` "Tests"). The reference flights,
+`reference-<flight>` (M2's four, `AIR1`, `SWEEP1`,
+`T_FTOFF_CLIMB` and `T_FREEF_TURNS`, and those recorded since), compare each flight's two recordings in
 `REBORN_TRACES_DIR` with `trace-diff` and the flight's noise list (`tests/tools/ReferencePair.cmake`, the folder's
 `manifest.txt`); without the folder `ctest` reports them as skipped (`SKIP_REGULAR_EXPRESSION`), on every desktop
-build. M4's reference frames, `reference-frames-<flight>` for `AIR1`, `T_FTOFF_CLIMB`, `T_FREEF_TURNS` and each
-`-outside`, compare each flight's two runs with `frame-diff --manifest` as the folder's `frames/manifest.txt` says
+build. The reference frames, `reference-frames-<flight>` (M4's six, `AIR1`, `T_FTOFF_CLIMB`, `T_FREEF_TURNS` and each
+`-outside`, and those recorded since), compare each flight's two runs with `frame-diff --manifest` as the folder's
+`frames/manifest.txt` says
 (`tests/tools/ReferenceFrames.cmake`; skipped without the folder or its frames; `verification.md` "The reference
-frames"); `frame-replay-<flight>` for the same six draws every frame of both runs again with `frame-replay --game`
-(`tests/tools/FrameReplay.cmake`; skipped without the game or the frames); `frame-<flight>` for the same
-six flies the flight with `reborn-headless --pictures` (every desktop build) and compares its frames within the
+frames"); `frame-replay-<flight>` for most of them draws every frame of both runs again with `frame-replay --game`
+(`tests/tools/FrameReplay.cmake`; skipped without the game or the frames); `frame-<flight>` for each of
+them flies the flight with `reborn-headless --pictures` (every desktop build) and compares its frames within the
 ratchet of `tests/frames/<flight>.txt` (`tests/tools/FrameFlight.cmake`; skipped without the game or the frames;
 `verification.md` "The reference frames"), each configuration's into `tests/frames/<config>/<flight>/`; with the app
 `app-frame-<flight>` the same with `reborn --headless --pictures` (`tests/app-frames/<config>/`), and
@@ -846,7 +863,10 @@ ratchet of `tests/frames/<flight>.txt` (`tests/tools/FrameFlight.cmake`; skipped
 `frame-diff --rgb` within `tests/modern/<flight>.txt` (`tests/tools/ModernAgree.cmake`, `tests/modern-pictures/<config>/`;
 skipped without the game, the frames or a window with OpenGL), and `modern-es2-<flight>` draws them in OpenGL ES 2.0
 and in desktop GL 3.3 and compares them with `frame-diff --rgb-both` (`tests/tools/ModernEs2.cmake`,
-`tests/modern-es2/<config>/`; skipped the same way). M3's gate, `sim-AIR1`, `sim-SWEEP1`, `sim-T_FTOFF_CLIMB` and `sim-T_FREEF_TURNS`, runs each flight with
+`tests/modern-es2/<config>/`; skipped the same way); `modern-agree-depth24-<flight>` is the first with a depth of 24 bits,
+`smooth-<flight>` classic smooth's pictures within `tests/smooth/<flight>.txt` (`tests/tools/SmoothPictures.cmake`). The
+simulation's gate, `sim-<flight>` (the flights of `tests/tracks/` and its folders `survey`, `live` and `own`), runs each
+flight with
 `reborn-headless --trace -` (on every desktop build, the app or not) and compares it, through a pipe and with no file
 of the trace (`verification.md` "The simulation's gate"), with its reference up to the step
 `tests/tracks/` names (`tests/tools/SimFlight.cmake`; skipped without the game or the references); with the app
@@ -858,7 +878,8 @@ line of `reborn`: `app-play-no-game`, `app-window-clock`, `app-press-headless`, 
 `app-pictures-no-flight`, `app-view-flight`, `app-gl-wrong`, `app-size-wrong`, `app-size-headless`,
 `app-irregular-refreshes-no-clock`, `app-outside-wrong`, `app-mouse-headless`; with the game `app-play` and `app-play-missing`, and the flights in the
 window `app-window-keys`, `app-window-press`, `app-window-capture`, `app-window-f12` (`tests/tools/WindowFlight.cmake`,
-a few seconds each, one at a time; skipped where no window opens; `app.md` "Tests"). M5's gate, the independence
+a few seconds each, one at a time; skipped where no window opens; the other `app-window-*`: `app.md` "Tests"). M5's
+gate, the independence
 tests `app-window-independence-<way>` (label `independence`: `ctest -L independence`), one flight through every way of
 drawing, each way a line of the table in `tests/app/IndependenceTests.cmake` (its arguments, its settings, a note of
 what it waits for); a new way of drawing is a new line there (`verification.md` "The independence of the
@@ -890,16 +911,19 @@ spaces, 120 columns. Names: types `PascalCase`, functions and variables `camelCa
 - `near` and `far` are macros of the Windows headers, which doctest includes: no name of a test is either.
 - **Several GL contexts at once crash the graphics driver** of the developer's notebook (Intel Iris Xe, Windows 11):
   a bug check 0x10E (`VIDEO_MEMORY_MANAGEMENT_INTERNAL`) restarted it twice while `ctest -j 8` ran the GL tests
-  side by side. The tests that open a GL context (`gl*`, `modern-agree-*`, `app-window-*`, `app-game`, `app-view`,
+  side by side. The tests that open a GL context (`gl*`, `modern-agree-*`, `modern-es2-*`, `smooth-*`, `app-window-*`,
+  `app-game`, `app-view`,
   `app-play*`, `app-capture-*`) run one at a time on each card at any `-j` (`tests/CMakeLists.txt`): with
   `REBORN_TEST_GPUS=2` (the default on Windows where `nvidia-smi` is found: Optimus, an integrated and an NVIDIA card)
   they alternate between the two cards, each with its lock (`gpu-0`, `gpu-1`) and the card chosen by NVIDIA's
   `SHIM_MCCOMPAT` (`0x800000000` the integrated, `0x800000001` the NVIDIA); with `1`, one lock `gpu`. The
-  `modern-agree-*` tests always run on the integrated card, where their ratchets were measured: the two drivers draw
+  `modern-agree-*` and `smooth-*` tests always run on the integrated card, where their ratchets were measured: the two
+  drivers draw
   a few of the modern ground's polygons near the camera apart, so a test the alternation moved to the other card
   could fall below its ratchet without any change of the code (`KVOTCHUR_TURNS-outside`: 95.61 % on average on the
   integrated card, 95.48 % on the NVIDIA, 2026-12-23; measured while the depth's bits still decided some of the
-  ground, `verification.md` "The modern picture against classic flat"). A new such test matches those names. `tools/check.sh` builds and tests with at most 4 jobs.
+  ground, `verification.md` "The modern picture against classic flat"). A new such test matches those names.
+  `tools/check.sh` builds and tests with at most 4 jobs (`linux-app` 6, the Mac its own 8).
 - **A locked session stalls the window's flights in real time**: with the screen locked (at night; `LogonUI.exe`
   runs) Windows presents nothing, so a window flight without `--display-clock` (`app-window-press`, `-keys`,
   `-capture`, `-report`) never reaches its pictures and ends at its minute's timeout; `WindowFlight.cmake` then says the

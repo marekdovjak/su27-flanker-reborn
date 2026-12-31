@@ -18,20 +18,21 @@ views'
 cameras, the time of day and the palette agree with every recorded reference frame's inputs, the overlay's primitives
 and pixels with every frame's (**verified** 2026-12-20, "Tests"). The
 padlock is built ("The padlock"); the map and the clock ("The map and the clock", **verified** 2026-12-22 by their
-reference frames); the radar screen but its camera's picture ("The radar screen", **verified** 2026-12-23). Not yet:
-the radio's messages ("The radio's boxes",
-planned), the drawing itself (`render-classic.md`).
+reference frames); the radar screen with its camera's picture ("The radar screen", **verified** 2026-12-23 and
+2026-12-24); the rear-view mirrors ("The mirrors", **verified** 2026-12-24); the radio's messages ("The radio's
+boxes", **read**). The drawing itself is the renderers' (`render-classic.md`, `render-modern.md`).
 
 ## Scope
 
-Owns: `src/scene/`; the views and their cameras' poses, rectangles and corners; the palette's fade and glare; when
-the cockpit's pictures are mapped again; the frame snapshot; the frames' inputs as this code writes them; the 2D
-overlay's list, the HUD, the instruments, the status line and the texts' formatting, the overlay's tables read from
-`FSIM.LBB` (`src/data/OverlayTables.*`, `src/data/InstrumentTables.*`) and the HSI's file; the picture's shared data (the objects' models loaded, the map's blocks a renderer
-keeps, the scene's slots, a colour word's resolution and shade, a part's commands decoded, the bands and the styles);
-the smooth motion's math on poses ("The smooth motion's math"; the steps kept and the ways are the modern renderer's,
-`render-modern.md` "Smooth motion").
-Does not
+Owns: `src/scene/` (but for the touch controls, `touch.md`; the gamepad, `gamepad.md`; the glyphs' tracing,
+`pictures.md`; `LateFlight`, `app.md` "A flight that comes later"; `Notice`, `network.md`); the views and their
+cameras' poses, rectangles and corners; the palette's fade and glare; when the cockpit's pictures are mapped again; the
+frame snapshot; the frames' inputs as this code writes them; the 2D overlay's list, the HUD, the instruments, the
+status line and the texts' formatting, the overlay's tables read from `FSIM.LBB` (`src/data/OverlayTables.*`,
+`src/data/InstrumentTables.*`) and the HSI's file; the picture's shared data (the objects' models loaded, the map's
+blocks a renderer keeps, the scene's slots, a colour word's resolution and shade, a part's commands decoded, the bands
+and the styles); the smooth motion's math on poses ("The smooth motion's math"; the steps kept and the ways are the
+modern renderer's, `render-modern.md` "Smooth motion"). Does not
 own: the time of day's computation and the drawn poses' prediction, which the simulation keeps (`sim.md` "The time of
 day", "The drawn poses"), the view keys' way through the key handler (`sim.md` "The keys"), the renderer's camera and
 its projection, the poses each renderer composes and the shades' frame indices (`render-classic.md`), the overlay's drawing by the rasteriser (`render-classic.md` "The 2D
@@ -113,12 +114,20 @@ layout"), the frames' file (`frames.md`).
   flight's end, the shake (every platform).
 - `tests/unit/scene/OtherViewsTests.cpp` — the tower F3, the ground units' F4 and the ships' F8 with a ship's camera
   place, the chase view F6, F9's target (every platform).
+- `tests/unit/scene/MapViewTests.cpp` — the map F10 and the clock F11 (every platform).
+- `tests/unit/scene/MenuSceneTests.cpp` — the scene behind the menu's pages (every platform).
 - `tests/unit/scene/ReferenceFramesGameTests.cpp` — every reference frame's inputs and palette against a headless
   flight with the scene (the desktop, with the game and the frames).
 - `tests/unit/scene/OverlayTests.cpp` — the texts, the tape's label, the symbol's turn, the list, the HUD's box, the
   list drawn (every platform).
 - `tests/unit/scene/HudModesTests.cpp` — the HUD's parts of the master modes and the helmet's sight on a
   layout the test writes (every platform).
+- `tests/unit/scene/HudWorldTests.cpp` — the HUD's record and its world-bound parts made again (every platform).
+- `tests/unit/scene/InstrumentsTests.cpp`, `tests/unit/fsimcode/InstrumentsOriginalTests.cpp` — the cockpit's
+  instruments by hand and against the original's own (Windows x86).
+- `tests/unit/fsimcode/RadarScreenOriginalTests.cpp` — the radar screen's camera and map against the original's own
+  routines (Windows x86).
+- `tests/unit/fsimcode/MirrorOriginalTests.cpp` — the mirrors against the original's own (Windows x86).
 - `tests/unit/scene/PictureDataTests.cpp` — the scene's slots, the colour words and shades, the random numbers, a
   part's visibility and commands, the bands' levels and the styles (every platform).
 - `tests/unit/scene/SmoothingTests.cpp` — the smooth motion's math on poses the tests give, the scene's slots between
@@ -144,6 +153,8 @@ layout"), the frames' file (`frames.md`).
   original's routines and its C library (Windows x86).
 - `tests/unit/fsimcode/AiOriginalTests.cpp` (its last case), `tests/unit/fsimcode/SensorsOriginalTests.cpp` (its last
   case) — an AI aircraft's state words and a unit's antenna's words against the original's drawing (Windows x86).
+- `tests/unit/fsimcode/UnitFireOriginalTests.cpp`, `tests/unit/fsimcode/EffectOriginalTests.cpp` (the last case of
+  each) — a ground unit's and the bodies' state words against the original's drawing (Windows x86).
 
 ## A picture
 
@@ -153,9 +164,9 @@ layout"), the frames' file (`frames.md`).
    predicted (`sim.md` "The drawn poses").
 2. **The view** (`Views::frame`): the player followed once its aircraft is placed (F1 the cockpit, the cockpit
    wanted, the player the subject); the subject gone, F1 becomes the outside view (the cockpit no longer wanted) and
-   the first object with flag `0x10` the subject (none: nothing drawn); the wanted view entered when it is not the
-   current one (the current one left, the eye's height and the g cleared); the current view's camera placed. Its
-   drawing writes the eye's height and the g the palette fades by.
+   the first object with flag `0x10` the subject (none: the dead one stays the subject; without any nothing is drawn);
+   the wanted view entered when it is not the current one (the current one left, the eye's height and the g cleared);
+   the current view's camera placed. Its drawing writes the eye's height and the g the palette fades by.
 3. **The sun** (`sunGlare`): drawn with the scene, it sets the glare: 0 unless the camera's flags show the sun (`2`)
    and the camera is not below the clouds (a cloud layer, and the camera lower than its height + `0x3200`); the sun's
    direction in camera space more than `0x3C23` ahead (about 20 degrees off the axis) gives
@@ -194,7 +205,7 @@ The flight's first picture places the view before the first step's picture; the 
 the height `10000 × height / width` scaled by the screen's aspect (`100 / 100`), at the distance `0x43A8`; then its
 command 0. Left: the rectangle's bottom `0x1CD` (the status line's top). Another view entered before any cockpit was
 (the player's flight still to come, `app.md` "A flight that comes later") gets the same rectangle and corners here;
-what the original's camera holds then was not read (until 2026-12-26 such a view drew no world). Its commands (`cockpitLookKey`): 4/6 the pan
+what the original's camera holds then was not read. Its commands (`cockpitLookKey`): 4/6 the pan
 across by `0x140`, 8/2 up and down by `0xA0` (with a padlock on: the padlock let go and the pan `0, ±0xA0`), 7 9 1 3
 both, 5 ahead, 0 `(0, -0x190)`, . `(0, -0xF0)`, / the padlock let go, * the padlock ("The padlock"), 0 and 1 (the
 let go) the pan set again; any other key nothing. The pan set (`applyCockpitPan`):
@@ -357,7 +368,7 @@ original does not.
   day's countdown, then the scene's `pictureEnd` through `Views::pictureEnds`: the palette back before the next view
   draws, as the original brings the sun up to date there).
 - **Its key again** (`mapNext`): with a modifier but the Shifts (`0x3C`) the fast time on or off
-  (`FrameClock::fastTime`, `sim.md` "The time loop"); without, nothing.
+  (`FrameClock::fastTime`, `sim.md` "The time loop"), but not in a network game; without, nothing.
 - **The commands**: the camera's place `(x, height, z)`, from `(0xEE096, 0x4F5857, 0x14BD67)`; numpad 8 / 2 move `x`
   up and down, 4 / 6 `z`, `*` down and `/` up, each by the height `>> 5` (`>> 3` with a modifier but the Shifts),
   held within `x` -4,500,000..7,000,000, `z` -8,500,000..10,000,000, the height `0x41A`..6,000,000; 5 the start
@@ -375,18 +386,18 @@ original does not.
   launchers, the boats and the larger ships; any other none). At most 1,024 marks.
 - **A click** (`mapClick`, the app's mouse and touch, `app.md`): at the next picture an aircraft, a guided body or a
   ground object whose mark lies within 10 pixels across and up, the last such one in the order of the marks, is
-  picked (`pickedId`); a click on nothing picks nothing. The views F2, F4, F5, F7 and F8 entered next start at the
+  picked (`pickedId`); a click on nothing picks nothing. The views F2 and F4 to F8 entered next start at the
   picked object when it is alive and fits the view (`objectEnter`).
 - **The overlay** (`buildOverlay`): the marks, the cursor (symbol 1, white) at the pointer, the picked object's label
   when its mark is on the map (the name as the status line's, the side: the player, its side, the enemy; the heading;
   for an aircraft or a guided body the speed, the height and the climb; at the mark's right or left by its width, above
   or below it, a line to it and under the first line), the clock's digits in its corner.
 
-**The clock F11** (`clockEnter`, `clockLeave`): entered, the fast time on and the camera's flag `0x8000`; left, both
-off. Its picture is no world: its face, `FSIM.LBB`'s picture of 104 x 72 (the index `0xFF` see-through) at
-`(269, 204)`, on a cleared frame (`render-classic.md`), and its eight big digits over it from the steps' time: the
-day (its tens not wrapped: from the 100th day none), the hour, the minutes, the seconds (`clockDigits`). The map's
-face lies at `(534, 408)`, its digits likewise.
+**The clock F11** (`clockEnter`, `clockLeave`): entered, the fast time on (not in a network game) and the camera's flag
+`0x8000`; left, both off. Its picture is no world: its face, `FSIM.LBB`'s picture of 104 x 72 (the index `0xFF`
+see-through) at `(269, 204)`, on a cleared frame (`render-classic.md`), and its eight big digits over it from the
+steps' time: the day (its tens not wrapped: from the 100th day none), the hour, the minutes, the seconds
+(`clockDigits`). The map's face lies at `(534, 408)`, its digits likewise.
 
 The step loop still runs (the simulation does not stop in either view), and the time of day goes on: the map and the
 clock's fixed palette hides it until the view is left. In the fast time the steps' time runs ahead of the steps by
@@ -673,8 +684,9 @@ the clip as it was; bitmap mode 0, the HUD's colour (`0xD5` in `FSIM.LBB`). In o
     it was chosen at is not 0, the rounds and the weapon's short name (`%2d %s`) 12 pixels further left, in a frame of
     four lines with the ripple on. (The original then draws a glyph per station, which the file has not.)
 
-**The master modes' parts.** An angle is drawn at `angle × scale / 0x472`, the scale 246 pixels both ways for 6.25
-degrees. The modes but the navigation's draw from the fire control's state (`avionics.md`), copied by `hudInputs`.
+**The master modes' parts.** An angle is drawn at `angle × scale / 0x472`, the scale 246 pixels both ways for 25
+degrees (`0x4000` a turn). The modes but the navigation's draw from the fire control's state (`avionics.md`), copied by
+`hudInputs`.
 
 | Mode | What it draws of its own | Also |
 |---|---|---|
@@ -699,7 +711,7 @@ the funnel among them, by the original's own drawing over 120,000 random states 
 the same, its place, colour, font, clip, glyph and characters.
 
 The HUD's inputs (`hudInputs`) come from the player's state, the keys' master mode and the navigation computer
-(`sim.md` "The navigation": its mode, the HUD's symbols, the director's bank and pitch, the route's speed and altitude,
+(`avionics.md` "The navigation": its mode, the HUD's symbols, the director's bank and pitch, the route's speed and altitude,
 the waypoint's distance, the landing's phase, localizer and glide path; **verified** 2026-12-22 by `AIR6`'s frames)
 and the fire control (`hudFireControl`: the sensors, the contacts, the marks, the zone, the weapon). The route's speed and altitude are written in the font the picture before
 left set: the original sets none for them, and every picture ends with the 8×8 font (the pitch line's, the status
@@ -820,8 +832,8 @@ The cockpit's multifunction screen, the item between the compass and the angle o
 `(0x223, 0x193)` from the cockpit picture's offset and its box `-0x42, -0x40 .. 0x42, 0x40`, so 133 x 129 pixels of the
 frame. Every item of it is drawn with the view centre at that place and the clip narrowed to that box. **Read**
 2026-12-23 from the analysis of the program. **Built and verified** 2026-12-23 (M6e step 6): every item of the map and
-of the two frames, in both renderers; **left**: what its camera draws of the world inside the scope's and the TV's
-frames. Its fire control is `avionics.md`.
+of the two frames, in both renderers; what its camera draws of the world inside the scope's and the TV's frames
+since 2026-12-24 ("Its camera's picture" below). Its fire control is `avionics.md`.
 
 **When it is drawn**: in the cockpit view (F1), with the cockpit shown (not ejected), the screen among the items chosen
 ("The instruments": its box meets the clip at the pan's offset, so the pan and the shake decide, and a padlock leaves
@@ -829,7 +841,7 @@ it out). With the screen's own failure (`0x4000`) only its background is drawn a
 ground point the steps read is written by its drawing and so only at these pictures (`sim.md` "What the simulation
 reads from the picture").
 
-**Its zoom** is the keys' (`- ` and `=` outside the ground radar's search, `sim.md` "The keys"), which the drawing
+**Its zoom** is the keys' (`-` and `=` outside the ground radar's search, `sim.md` "The keys"), which the drawing
 clamps there, as the original clamps its own global: within 3..8, and within 4..8 in НАВ. The scale text is
 `1 << zoom`. A flight starts at 0, so the first picture that draws the screen puts it at 3 (4 in НАВ).
 
@@ -878,13 +890,15 @@ original's own routines (400 placements of both looks: the view rectangle, the o
 and its inverse; 2,000 tile transforms through it). Against `PINPOINT`'s frames its 222 primitives come out in the
 original's order with its colours, patterns and point counts, and in 8 of the 11 frames with the camera's picture
 the box is the original's pixel for pixel, 12, 6 and 32 pixels of it differ in the other three (**verified** 2026-12-24,
-M6e step 9). The modern renderer draws it too, at its own detail (`render-modern.md` "The radar screen"); classic smooth in the cockpit's software picture, with the tiles cut convex (`render-classic.md` "Classic smooth: the map's polygons cut convex").
+M6e step 9). The modern renderer draws it too, at its own detail (`render-modern.md` "The radar screen"); classic smooth in
+the cockpit's software picture, with the tiles cut convex (`render-classic.md` "Classic smooth: the map's polygons cut
+convex").
 **The camera is this picture's**: the overlay's drawing of the screen places it (`cameraPicture`), and the scene's
 `takeScreenCamera` puts it into the frame's snapshot (`radarScreenView`) after the picture's overlay is built, before
 the renderers draw the box's world at the list's marker. The modern renderer takes the camera of the instruments it
-draws instead, which in a wide window can show the screen where this choice leaves it out (`render-modern.md`). Until 2026-12-24 the snapshot took it before the overlay, so the box showed the
-picture before's camera (the player's place and the fire control's direction a step old: 81 to 1,455 pixels of
-`PINPOINT`'s box, the same as this program's picture of the next step's box against the original's).
+draws instead, which in a wide window can show the screen where this choice leaves it out (`render-modern.md`). Taken
+before the overlay it would be the picture before's camera, the player's place and the fire control's direction a step
+old (81 to 1,455 pixels of `PINPOINT`'s box, **verified** 2026-12-24).
 
 **The ramps remapped** (`render/classic/Shading.cpp`): while the ramps in force are not the identity table — which is
 the radar camera's case alone — a shade is scaled by its ramp's own brightness (the byte `<< 6` against `0x4000`, the
@@ -905,9 +919,9 @@ direction, half width 100, and the frame a square with the edge marks when a gro
 marks and the centre.
 
 **The screen's contacts** (at most 30): the fire control's contacts while a sensor searches, else its target alone,
-then the side's reported contacts within 600 km that are not the player and not listed yet. They are taken again by the
-radar's search step and by a drawing whose own clock has run out (`0x48` steps), which the choice of the items sets to
-now.
+then the side's reported contacts within 150 km (`0x493E00`) that are not the player and not listed yet. They are taken
+again by the radar's search step and by a drawing whose own clock has run out (`0x48` steps), which the choice of the
+items sets to now.
 
 **Its code**: `src/scene/RadarScreen.h` with `RadarScreenInputs.h` (what it reads and keeps, which the instruments'
 inputs carry) and `src/scene/RadarScreen.cpp`; its tables come from `FSIM.LBB` with the other instruments'
@@ -915,9 +929,9 @@ inputs carry) and `src/scene/RadarScreen.cpp`; its tables come from `FSIM.LBB` w
 (`src/sim/RadarScreenContacts.*`), because the radar's search step writes them too.
 
 **Its glyphs** are `tv.dat` of `FS.LBB` (1,229 bytes): 48 offsets of 16 bits, counted from 4 bytes before the file, then
-the symbols. `[0]` the own aircraft, `[1..7]` a contact by its kind's low three bits, `[9]` the marker, `[0xA]` the left
-edge's mark, `[0xB]` the top edge's, `[0xC]` the current waypoint or contact, `[0xD]` an emitter, `[0xE]` a waypoint,
-`[0xF]` a waypoint of kind 3..8, `[0x10 + n]` waypoint `n`'s number.
+the symbols. `[0]` the own aircraft, `[1 + n]` a contact by its marks' low three bits `n`, `[9]` the marker, `[0xA]`
+the left edge's mark, `[0xB]` the top edge's, `[0xC]` the current waypoint or contact, `[0xD]` an emitter, `[0xE]` a
+waypoint, `[0xF]` a waypoint of kind 3..8, `[0x10 + n]` waypoint `n`'s number.
 
 ### The mirrors
 
@@ -1234,6 +1248,10 @@ Its model is drawn turned by its sideslip (a heading's turn) and then its angle 
 pose's composition (`modelTurned`, `turnHeading`, `turnPitch`). Not followed (M6c): the model's flag `0x20` the
 drawing clears (the stations changed, sent over the network).
 
+Another computer's aircraft in a network game (`remoteStateWords`): as an AI aircraft's, but its word 0 has `1` unless
+its pilot is out, the words 1 to 3 are `-8 ×` the roll rate, `-0x20 ×` the pitch rate and the yaw rate `<< 5`, it has no
+words 26 and 27, and its model is turned by the angle of attack alone.
+
 A ground unit (`unitStateWords`; the original's units' `drawState`; **read** 2026-12-22, built 2026-12-23,
 **verified** by the original's own routines, "Tests"): each antenna turned towards its aim by at most `0x100` a step
 since it last turned (`turnAntenna`; at most `0x7F` steps; the heading the shortest way in 14 bits), its bit 0 set
@@ -1277,7 +1295,7 @@ An object destroyed shows it by its kind and its cell's (`weapons.md`); no word 
 
 A model may read more words than its unit writes (its nested models' colours moved on past them): the original reads
 the bytes past its item in its draw pool, which are the item put on the list after it (the pool's items lie one after
-the other, a model's `0x2A + 2 Ã— words` bytes; `render-classic.md` "The draw list"). This program writes that item's
+the other, a model's `0x2A + 2 × words` bytes; `render-classic.md` "The draw list"). This program writes that item's
 bytes there before the list is drawn (`WorldDraw::writePoolTails`) when it is a model's (its kind, sphere test,
 distance, pose and state words) or the ground's dots (their count and dots); the item's first four bytes (an address of
 the original's), any other item's and the last item's tail read 0. The Udaloy's (`SHIP1_LIVE-ship`) two dish antennae
@@ -1405,7 +1423,8 @@ picture then has a colour fewer, its ratchet 183.
   `sim::Ground`: within 1.25 m everywhere (the simulation's heights are whole metres on a face's plane through its first
   corner); 16 points of T_FTOFF_CLIMB's climb lie over a face the original's own test refuses (its outline's test,
   `map.md` "The ground's heights"), drawn 100 m high where the simulation's ground is 0 m: the original draws it so
-  too (**measured** 2026-12-20).
+  too (**measured** 2026-12-20). Its other cases, the hills' light and the shadows laid on the ground, are
+  `render-modern.md`'s ("The hills' relief", "The shadows on the ground's shape").
 - `tests/unit/scene/OverlayTests.cpp` (every platform): the formats' texts, the tape's labels, the aircraft symbol's
   turn, the list's state and its thick lines, the HUD's box, the list drawn by the rasteriser.
 - `tests/unit/scene/HudWorldTests.cpp` (every platform): a HUD drawn from a layout made by the test: its record (the
@@ -1444,6 +1463,9 @@ picture then has a colour fewer, its ratchet 183.
   each (7.0 million calls of its driver): the same, none skipped (**verified** 2026-12-22). `instrumentInputs`' reading
   of the world is not covered here (the frames cover it, but no recorded frame of the cockpit has a lamp of a
   failure, a warning or the radar warning lit, or more than 4,700 kg of fuel).
+- `tests/unit/fsimcode/RadarScreenOriginalTests.cpp` (Windows x86, with the game): the radar screen's camera placed
+  400 times as its two looks place it, 2,000 tiles' transforms through it, and the map's setup with points of the world
+  through it at 20,000 random headings, places and zooms: the same as the original's.
 - `tests/unit/scene/InstrumentsTests.cpp` (every platform): on tables and an HSI's file made by the test, which
   instruments show by the pan and the padlock, and each kind's drawing at values worked by hand.
 - `tests/unit/data/InstrumentTablesTests.cpp` (every platform): the tables from a PE file made by the test, a needle's

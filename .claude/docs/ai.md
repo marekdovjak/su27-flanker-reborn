@@ -4,10 +4,10 @@
 
 What the game's computer decides (M6b, `.claude/plans/roadmap-plan.md`): a ground unit's targets, fire channels, mounts
 and launches, and an AI aircraft's choice of a target, its air combat, attacks and defence, the orders and the radio of a
-flight. State (2026-12-22): built are the ground units' fire and, of an AI aircraft, its target and weapons, the air
-combat, the messages and orders of its flight, a missile evaded, the attacks on the ground with their targets' claims,
-the AWACS and the tail gunner; the player's attack orders and the wingmen's radio; their picture (the units' antennae,
-the turret, the radio's boxes, F9's target: `scene.md`, 2026-12-23).
+flight. State: all of it built: the ground units' fire; an AI aircraft's target and weapons, the air combat, the
+messages and orders of its flight, a missile evaded, the attacks on the ground with their targets' claims, the AWACS and
+the tail gunner; the player's attack orders and the wingmen's radio; their picture (the units' antennae, the turret, the
+radio's boxes, F9's target: `scene.md`).
 
 ## Scope
 
@@ -180,7 +180,8 @@ velocity and nose along the line to it. By its type (bit 0 of its reach) a gun o
   a unit vector, it wraps below 0 and the gun does not fire there either (the original's slip,
   `corrections.md`).
 - **A missile's aim**: at the target's place after `distance >> 13` steps of its velocity (x and z alone), none below that
-  distance; held between the type's elevations, off its side and out of its cone.
+  distance; held between the type's elevations, off its side and out of its cone (the cone's length in 16 bits as the
+  gun's, so an aim straight away from it is turned too).
 - **The reload** is an event after the mount type's time: full again if the unit is still there. A gun fires on
   meanwhile, its rounds below 0, and asks for another after each burst (this code: at most 1,024 waiting at once, more
   counted and logged at the flight's end).
@@ -241,7 +242,8 @@ evaded", "An attack answered" by one in the air, "Free again" and "An attack ord
   target at 2,441) and ] at 2,960 and 3,040; `S_LEAD_LIVE` (`FM15`) whole, 3,200 steps: its AWACS and four orders that
   find no enemy; `OUCH` (`FM11`) whole, 19,901 steps: the player's [ to its wingman at 3,600, a bomber with a tail
   gunner (it never finds a target within 1 km); `T_DSHIP` (`FM11`) whole, 26,206 steps: its AWACS to 7,138, the air combat
-  of ten aircraft from 6,550 (the six `fc.point*` fields left out from 7,155, which the picture writes, M6e); since
+  of ten aircraft from 6,550 (with the pictures at the recording's moments: `avionics.md` "What verifies the fire
+  control"); since
   2026-12-24 (M6g step 9, `verification.md` "M6g's live missions") `T_CAP_1_LIVE` (a tail gunner's target from step
   1,203 and its gun from 1,260; mounts reloaded to their end from 783) and `GENERAL4_LIVE` (a tail gunner's gun from
   5,668, 57 shells), both `FM15` and whole, and the rockets' waypoint (6) in `PILOT_6__LIVE` and `FLEETDEF_LIVE`. The
@@ -276,17 +278,20 @@ Built and **verified** 2026-12-22 (above; the last point: "What verifies the att
   read without a check: in the original every side with an AI aircraft has its table.
 - **An answer** (with an attacker): its distance and up to 16 km more (none dead astern, all of it ahead) must be at most
   12 km (14 km handed on, 4 km for a track; 5 km more for the player from `FM15`); a target ordered always.
-- **The lock and an air-to-air missile**, at the radar mode's checks: a target in the search's range and cone, alive,
-  faster than `0x28` and in sight is painted (message 3) or, within the track's range, locked by a draw of the skill's
+- **The lock and an air-to-air missile**, at the radar mode's checks: a target in the search's range and cone, seen by
+  radars (its flag 2), faster than `0x28` and in sight is painted (message 3, by a radar, while its side's contacts do
+  not
+  hold it) or, within the track's range, locked by a draw of the skill's
   shift + 1; the lock grows by `0x18` every `0x18` steps with the lock's message (1), and is lost (2) outside the
   track's range, its cone, below 400 m or out of sight. A lock older than `0x20` steps with no missile of its own in
   flight launches the missile that reaches, `(range / 4) x (3 - aspect) - range rate`, of the shortest range; never
   station 0 (the original's slip). It then waits its time of flight, `0x70` to `0x3C0` steps.
-- **The gun**: within 800 m, every 4th step a shell along the lead from the gun's place, every 32nd the lock's message
+- **The gun**: within 800 m (in the air combat with the target nearly ahead, flying away), every 4th step a shell along
+  the lead from the gun's place, every 32nd the lock's message
   (with a radar). Its rounds are never counted, and the missile's time creeps to 2, so that the fight begins anew after
   it (the original's).
-- **At the ground** (`launchAtGround`, `fireRockets`; "At the ground" below): a guided body in its reach and seeker's
-  cone with the wings level after its delay; rockets nearly ahead between their two ranges, a pair of stations in turn,
+- **At the ground** (`launchAtGround`, `fireRockets`; "The attacks on the ground" below): a guided body in its reach and
+  seeker's cone with the wings level after its delay; rockets nearly ahead between their two ranges, a pair of stations in turn,
   the nose turned onto the lead for the shot alone. The weapon `0x489` drops decoys with it.
 
 ## An AI aircraft's modes that fight
@@ -297,8 +302,10 @@ aircraft, the attack order, the modes 5 to 9 and the claims. Every one ends its 
 aircraft").
 
 - **Air combat** (3): phase 1 the route with a search every `0xA0` steps; a target found is taken with an air-to-air
-  missile, in a flight offered from its tail up to each member without one (`0xE`, attack). 2 the altitude unlocked, the
-  missile selected. 3 while the target lives: the manoeuvre chosen (`sim.md` "The pursuit"), within 800 m the gun, else a
+  missile, in a flight offered from its tail up to each member without one (`0xE`, attack; one that takes it itself on
+  the way still sends a leader above it: the original's slip, `corrections.md`). 2 the altitude unlocked, the
+  missile selected. 3 while the target lives: the manoeuvre chosen (`sim.md` "AI aircraft", the pursuit), within 800 m
+  the gun, else a
   missile; its missile's time of flight over, 2 again; every 128 steps a flight's top leader hands a target within 10 km
   to the nearest joined wingman with a missile or within 4 km of it. The target gone, beyond 4.5 km without a missile
   or below 7 m: 4 the lock and the target dropped, level off, `0xF` (free) to its top leader; before `FM12` a waypoint
@@ -325,18 +332,20 @@ aircraft").
   (its flag busy, out of formation) or attacking keeps the missile in mind and asks again each step, one fighting an
   aircraft does not; else the **missile
   defence** (12): the types below class 4 turn straight away; the others split by their place in the flight into turns
-  across the missile's way, level or climbing, two to each side (alone a drawn one), then drag and beam in turn, `0x140`
+  across the missile's way, level or climbing, two to each side (alone a drawn one; one beyond the fourth keeps the
+  manoeuvre it had: the original's slip, `corrections.md`), then drag and beam in turn, `0x140`
   steps each, with decoys after a drawn delay; the missile gone, the nearest enemy within 10 km is fought (mode 3).
 - **An attack answered** (1 locked, 8 tracked, 6 hit, `0x12`; `0x11` handed on), in `FM10` files by the draw `sim.md`
   has. A wingman's, or one handed on, goes to its flight: a moving attacker to the first joined member with an
   air-to-air missile and those before it within 4 km of it (`0xE`), one on the ground (none of the flight has it as its
   target) down the wingmen, then up the leaders, past those off their route (flag 2) or not free to attack the ground
-  (flag 1): the first with a guided body at radars (family `0x480`) attacks it (`attackGround`; the flight's first, with
-  no tail, is ordered to, `0xE`), each before it without one is free to attack the ground no more. One handed on
-  (`0x11`) goes on from where the first way ended: the wingmen only. Its own is answered with fuel by a type of class 4
-  or more, not busy: one on the ground attacked when it is free to (flag 1), else by a top leader that can lead handed
+  (flag 1): the first with a guided body at radars (family `0x480`) attacks it (the leader of a flight at once,
+  `attackGround`; a wingman or one alone is ordered to, `0xE`), each before it without one is free to attack the ground no more. One handed on
+  (`0x11`) goes on from where the first way ended: the wingmen only (the original's slip, `corrections.md`). Its own is
+  answered with fuel by a type of class 4 or more, not busy: one on the ground attacked when it is free to (flag 1), else by a top leader that can lead handed
   to its wingman (`0x11`) unless a member has it as its target; a moving one fought (mode 3, phase 2) when it has no
-  target, or an AI of a lower class with no missile of its own flying at it, and a missile or the attacker within 4 km;
+  target, or an AI of a lower class than an attacking AI's with no missile of its own still long on its way, and a
+  missile or the attacker within 4 km;
   else a top leader hands it to its wingman (`0x11`). Leaving its route for it (not off it yet, flag 2), its shots are
   kept in its waypoint's count, as the missile defence's message (`0x13`) keeps them past the first waypoint; read by
   nothing in the flight.
@@ -453,7 +462,8 @@ radars that drops decoys (Kh-31P).
   (not above 0): first one no member has as its target, then any. For it the members that answer, from the tail up, are
   asked for a guided body at aircraft (`chooseBest(0x410)`: each one's weapon chosen anew, whatever comes of the order)
   and the nearest within 25 km that has one or is within 4 km is sent (`0xE` from the player). No enemy in a round: the
-  first member that answers says no on the radio; so twice when there is none at all (the original's second round).
+  first member that answers says no on the radio; so twice when there is none at all (the original's second round,
+  `corrections.md`).
 - **The radio** (`WingmenRadio`, `World::radio`): its time and three places, each a member (its number in its flight +
   1; one numbered 255 writes 0 into a free place, which stays free: the original's byte), a call and the call's time. A place is taken by an
   aircraft that can lead (flight flag 1) whose top leader is the player: as its group spawns it and as the last one of a
@@ -471,7 +481,8 @@ radars that drops decoys (Kh-31P).
   on (`scene.md` "The radio's boxes"); no sound.
 - **The tail gunner** (type flag `0x40`: four heavy types; `tailGunnerStep`), every step after its waypoint's end:
   without a target its countdown (`radarIn`) less 1, below 0 a search (`findTarget`: within 1 km; the countdown then the
-  lock's age, at most `0xA0`); a target that does not move: nothing; one no longer a target (flag 8): dropped; else
+  lock's age, at most `0xA0`: the original's slip, `corrections.md`); a target that does not move: nothing; one no
+  longer a target (flag 8): dropped; else
   measured: within 800 m (a range below 100) its gun while the target is behind (cosine below -`0x376C`) and it is not
   destroyed; from 1.4 km (`0xB0`) on, or once the countdown, counted up meanwhile, has passed `0xA0`, a new search.
   Its turret (`turretAim`, the model's words 26 and 27, `scene.md` "The model's state words"): with rounds at its first station the
