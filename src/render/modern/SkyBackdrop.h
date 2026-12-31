@@ -122,4 +122,26 @@ struct SunPlace
 // target is the drawing's).
 SunPlace sunPlace(const ModernCamera& camera, const scene::FrameSnapshot& snapshot);
 
+// The sun's picture: its frame indices and where each is drawn (the gaps of a picture of runs are not), its size and
+// hot spot (the point drawn at the sun's place).
+struct SunPicture
+{
+    std::span<const uint8_t> indices; // width x height, the top row first
+    std::span<const uint8_t> drawn;   // the same, 0 a gap
+    int32_t width = 0;
+    int32_t height = 0;
+    int32_t hotX = 0;
+    int32_t hotY = 0;
+};
+
+// The most sides of the sun's picture kept.
+inline constexpr int32_t kMaxSunSide = 256;
+
+// The sun for the smooth look, a row of it: every pixel mixed with its neighbours (1 2 1 across and down), which makes
+// the picture's checkerboards the mean of their two colours exactly, as the smooth look mixes every other pattern, and
+// its edge soft; a gap counts as nothing. RGBA, the colours times the alpha. The mixed picture is `kSunBorder` pixels
+// wider on each side, the outermost empty: rows -kSunBorder .. height + kSunBorder - 1, each of width + 2 kSunBorder.
+inline constexpr int32_t kSunBorder = 2;
+void mixedSunRow(const SunPicture& picture, const data::FramePalette& palette, int32_t row, std::span<uint8_t> rgba);
+
 } // namespace reborn::render::modern

@@ -56,18 +56,6 @@ struct DrawReport
     int64_t overlayUs = -1;
 };
 
-// The sun's picture: its frame indices and where each is drawn (the gaps of a picture of runs are not), its size and
-// hot spot (the point drawn at the sun's place).
-struct SunPicture
-{
-    std::span<const uint8_t> indices; // width x height, the top row first
-    std::span<const uint8_t> drawn;   // the same, 0 a gap
-    int32_t width = 0;
-    int32_t height = 0;
-    int32_t hotX = 0;
-    int32_t hotY = 0;
-};
-
 class ModernRenderer
 {
 public:
@@ -384,6 +372,7 @@ private:
     void takeFade(const scene::FrameSnapshot& snapshot, const ModernCamera& camera);
     void drawBackdrop(const ModernCamera& camera, const scene::ViewCamera& view, const scene::FrameSnapshot& snapshot);
     void drawStars(const ModernCamera& camera, const scene::FrameSnapshot& snapshot);
+    void mixSun(const data::FramePalette& palette);
     void drawSun(const ModernCamera& camera, const scene::FrameSnapshot& snapshot);
     bool overlayReady() const;
     void drawOverlay(const ModernCamera* camera, const scene::FrameSnapshot& snapshot, int32_t width, int32_t height);
@@ -511,6 +500,15 @@ private:
     gl::GLint sunSize_ = -1;
     gl::StreamBuffer sunStream_;
     gl::GLuint sunTexture_ = 0;
+    // The smooth look's sun: its patterns mixed in the palette's colours, made again when one of those changes.
+    gl::GLuint mixedSunProgram_ = 0;
+    gl::GLint mixedSunSize_ = -1;
+    gl::GLuint mixedSunTexture_ = 0;
+    bool mixedSunMade_ = false;
+    std::array<uint8_t, static_cast<size_t>(kMaxSunSide) * kMaxSunSide> sunIndices_;
+    std::array<uint8_t, static_cast<size_t>(kMaxSunSide) * kMaxSunSide> sunDrawn_;
+    std::array<bool, 256> sunColours_{}; // the palette's entries it shows
+    data::FramePalette mixedSunPalette_{};
     gl::GLuint paletteTexture_ = 0;
     int32_t sunWidth_ = 0;
     int32_t sunHeight_ = 0;

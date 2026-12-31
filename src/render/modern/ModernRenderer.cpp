@@ -104,6 +104,14 @@ constexpr const char* kSunFragment =
                               "    fragmentColour = texture2D(palette, vec2((texel.r * 255.0 + 0.5) / 256.0, 0.5));\n"
                               "}\n";
 
+// The smooth look's sun: the same quad, its colours made already (times their alpha).
+constexpr const char* kMixedSunFragment = REBORN_FRAGMENT_PRECISION "uniform sampler2D picture;\n"
+                                                                    "varying vec2 place;\n"
+                                                                    "void main()\n"
+                                                                    "{\n"
+                                                                    "    fragmentColour = texture2D(picture, place);\n"
+                                                                    "}\n";
+
 // The stars: round points without a place, only a direction (behind everything: no depth), larger and stronger the
 // brighter, weaker towards the horizon through more air.
 constexpr const char* kStarAttributes[] = {"direction", "kind"};
@@ -144,8 +152,6 @@ constexpr const char* kMirrorFragment = REBORN_FRAGMENT_PRECISION "uniform sampl
 // Desktop GL's switch for gl_PointSize (OpenGL ES always has it).
 constexpr GLenum kProgramPointSize = 0x8642;
 
-// The most sides of the sun's picture kept.
-constexpr int32_t kMaxSunSide = 256;
 // The objects' shaders without what only the flat look needs.
 constexpr const char* kSmoothAlone = "#define REBORN_SMOOTH_ALONE\n";
 
@@ -173,11 +179,13 @@ bool ModernRenderer::create(const Functions& functions, char* log, size_t logSiz
                                                                  kSmoothBackdropAttributes, 2, log, logSize);
     sunProgram_ =
         smoothBackdropProgram_ == 0 ? 0 : makeProgram(f, kSunVertex, kSunFragment, kSunAttributes, 2, log, logSize);
+    mixedSunProgram_ =
+        sunProgram_ == 0 ? 0 : makeProgram(f, kSunVertex, kMixedSunFragment, kSunAttributes, 2, log, logSize);
     mirrorProgram_ =
-        sunProgram_ == 0 ? 0 : makeProgram(f, kSunVertex, kMirrorFragment, kMirrorAttributes, 2, log, logSize);
+        mixedSunProgram_ == 0 ? 0 : makeProgram(f, kSunVertex, kMirrorFragment, kMirrorAttributes, 2, log, logSize);
     starProgram_ =
         mirrorProgram_ == 0 ? 0 : makeProgram(f, kStarVertex, kStarFragment, kStarAttributes, 2, log, logSize);
-    if (sunProgram_ == 0 || mirrorProgram_ == 0 || starProgram_ == 0 ||
+    if (sunProgram_ == 0 || mixedSunProgram_ == 0 || mirrorProgram_ == 0 || starProgram_ == 0 ||
         (parts != Parts::SmoothWorld && !overlay_.create(f, log, logSize, overlaySettings_)))
     {
         destroy();
@@ -204,6 +212,9 @@ bool ModernRenderer::create(const Functions& functions, char* log, size_t logSiz
     f.useProgram(sunProgram_);
     f.uniform1i(f.getUniformLocation(sunProgram_, "picture"), 0);
     f.uniform1i(f.getUniformLocation(sunProgram_, "palette"), 1);
+    mixedSunSize_ = f.getUniformLocation(mixedSunProgram_, "size");
+    f.useProgram(mixedSunProgram_);
+    f.uniform1i(f.getUniformLocation(mixedSunProgram_, "picture"), 0);
     mirrorSize_ = f.getUniformLocation(mirrorProgram_, "size");
     f.useProgram(mirrorProgram_);
     f.uniform1i(f.getUniformLocation(mirrorProgram_, "picture"), 0);
@@ -218,14 +229,17 @@ bool ModernRenderer::create(const Functions& functions, char* log, size_t logSiz
         f.bindBuffer(kArrayBuffer, 0);
     }
     f.genTextures(1, &sunTexture_);
+    f.genTextures(1, &mixedSunTexture_);
     f.genTextures(1, &paletteTexture_);
     f.activeTexture(kTexture0 + 1);
     f.bindTexture(kTexture2d, paletteTexture_);
     setSampling(f, Filter::Nearest, Wrap::ClampToEdge);
     f.activeTexture(kTexture0);
+    f.bindTexture(kTexture2d, mixedSunTexture_);
+    setSampling(f, Filter::Linear, Wrap::ClampToEdge);
     f.bindTexture(kTexture2d, sunTexture_);
     setSampling(f, Filter::Nearest, Wrap::ClampToEdge);
-    paletteSet_ = false;
+    paletteSet_ = mixedSunMade_ = false;
     return true;
 }
 
@@ -251,6 +265,10 @@ void ModernRenderer::destroy()
     if (sunProgram_ != 0)
     {
         f.deleteProgram(sunProgram_);
+    }
+    if (mixedSunProgram_ != 0)
+    {
+        f.deleteProgram(mixedSunProgram_);
     }
     if (mirrorProgram_ != 0)
     {
@@ -280,7 +298,7 @@ void ModernRenderer::destroy()
             f.deleteBuffers(1, buffer);
         }
     }
-    for (GLuint* texture : {&sunTexture_, &paletteTexture_})
+    for (GLuint* texture : {&sunTexture_, &mixedSunTexture_, &paletteTexture_})
     {
         if (*texture != 0)
         {
@@ -288,6 +306,7 @@ void ModernRenderer::destroy()
         }
     }
     sunProgram_ = sunTexture_ = paletteTexture_ = 0;
+    mixedSunProgram_ = mixedSunTexture_ = 0;
     mirrorProgram_ = starBuffer_ = 0;
     mirrorSamples_ = {};
     sunWidth_ = sunHeight_ = 0;
@@ -343,6 +362,14 @@ void ModernRenderer::setSunPicture(const SunPicture& picture)
                             row.data());
         }
     }
+    sunColours_ = {};
+    for (size_t i = 0; i < pixels; ++i)
+    {
+        sunIndices_[i] = picture.indices[i];
+        sunDrawn_[i] = picture.drawn[i];
+        sunColours_[picture.indices[i]] = sunColours_[picture.indices[i]] || picture.drawn[i] != 0;
+    }
+    mixedSunMade_ = false;
     sunWidth_ = picture.width;
     sunHeight_ = picture.height;
     sunHotX_ = picture.hotX;
@@ -1154,6 +1181,45 @@ void ModernRenderer::drawStars(const ModernCamera& camera, const scene::FrameSna
     f.disable(kBlend);
 }
 
+// The smooth look's sun in the palette's colours, unless it is in them already.
+void ModernRenderer::mixSun(const data::FramePalette& palette)
+{
+    bool same = mixedSunMade_;
+    for (size_t i = 0; same && i < sunColours_.size(); ++i)
+    {
+        same = !sunColours_[i] || palette[i] == mixedSunPalette_[i];
+    }
+    if (same)
+    {
+        return;
+    }
+    const Functions& f = *gl_;
+    const size_t pixels = static_cast<size_t>(sunWidth_) * static_cast<size_t>(sunHeight_);
+    const SunPicture picture{std::span<const uint8_t>(sunIndices_).first(pixels),
+                             std::span<const uint8_t>(sunDrawn_).first(pixels),
+                             sunWidth_,
+                             sunHeight_,
+                             sunHotX_,
+                             sunHotY_};
+    const int32_t wide = sunWidth_ + 2 * kSunBorder;
+    const int32_t high = sunHeight_ + 2 * kSunBorder;
+    f.activeTexture(kTexture0);
+    f.bindTexture(kTexture2d, mixedSunTexture_);
+    f.pixelStorei(kUnpackAlignment, 4);
+    if (!mixedSunMade_)
+    {
+        f.texImage2D(kTexture2d, 0, static_cast<GLint>(kRgba), wide, high, 0, kRgba, kUnsignedByte, nullptr);
+    }
+    std::array<uint8_t, static_cast<size_t>(kMaxSunSide + 2 * kSunBorder) * 4> row{};
+    for (int32_t y = 0; y < high; ++y)
+    {
+        mixedSunRow(picture, palette, y - kSunBorder, row);
+        f.texSubImage2D(kTexture2d, 0, 0, y, wide, 1, kRgba, kUnsignedByte, row.data());
+    }
+    mixedSunPalette_ = palette;
+    mixedSunMade_ = true;
+}
+
 void ModernRenderer::drawSun(const ModernCamera& camera, const scene::FrameSnapshot& snapshot)
 {
     if (sunWidth_ == 0)
@@ -1169,26 +1235,44 @@ void ModernRenderer::drawSun(const ModernCamera& camera, const scene::FrameSnaps
     // pixels per the original's, its corner on the target's pixels.
     const float s = camera.scale;
     const auto snap = [](float v) { return static_cast<float>(static_cast<int32_t>(v < 0.0f ? v - 0.5f : v + 0.5f)); };
-    const float left = snap(place.x - (static_cast<float>(sunHotX_) + 0.5f) * s);
-    const float top = snap(place.y - (static_cast<float>(sunHotY_) + 0.5f) * s);
-    const float right = left + static_cast<float>(sunWidth_) * s;
-    const float bottom = top + static_cast<float>(sunHeight_) * s;
+    const bool mixed = look_ == Look::Smooth;
+    const float border = mixed ? static_cast<float>(kSunBorder) * s : 0.0f;
+    const float left = snap(place.x - (static_cast<float>(sunHotX_) + 0.5f) * s) - border;
+    const float top = snap(place.y - (static_cast<float>(sunHotY_) + 0.5f) * s) - border;
+    const float right = left + static_cast<float>(sunWidth_) * s + 2.0f * border;
+    const float bottom = top + static_cast<float>(sunHeight_) * s + 2.0f * border;
     if (right <= 0.0f || bottom <= 0.0f || left >= static_cast<float>(camera.width) ||
         top >= static_cast<float>(camera.height))
     {
         return;
     }
     report_.sunDrawn = true;
-    setPalette(snapshot.palette);
+    if (mixed)
+    {
+        mixSun(snapshot.palette);
+    }
+    else
+    {
+        setPalette(snapshot.palette);
+    }
     const std::array<GLfloat, 16> quad = {left, bottom, 0.0f, 1.0f, right, bottom, 1.0f, 1.0f,
                                           left, top,    0.0f, 0.0f, right, top,    1.0f, 0.0f};
     const Functions& f = *gl_;
-    f.useProgram(sunProgram_);
-    f.uniform2f(sunSize_, static_cast<GLfloat>(camera.width), static_cast<GLfloat>(camera.height));
-    f.activeTexture(kTexture0 + 1);
-    f.bindTexture(kTexture2d, paletteTexture_);
+    f.useProgram(mixed ? mixedSunProgram_ : sunProgram_);
+    f.uniform2f(mixed ? mixedSunSize_ : sunSize_, static_cast<GLfloat>(camera.width),
+                static_cast<GLfloat>(camera.height));
+    if (mixed)
+    {
+        f.enable(kBlend);
+        f.blendFunc(kOne, kOneMinusSrcAlpha);
+    }
+    else
+    {
+        f.activeTexture(kTexture0 + 1);
+        f.bindTexture(kTexture2d, paletteTexture_);
+    }
     f.activeTexture(kTexture0);
-    f.bindTexture(kTexture2d, sunTexture_);
+    f.bindTexture(kTexture2d, mixed ? mixedSunTexture_ : sunTexture_);
     sunStream_.write(f, kArrayBuffer, static_cast<GLsizeiptr>(sizeof quad), quad.data(), StreamBuffer::Data::Stays);
     f.enableVertexAttribArray(0);
     f.enableVertexAttribArray(1);
@@ -1197,6 +1281,10 @@ void ModernRenderer::drawSun(const ModernCamera& camera, const scene::FrameSnaps
     f.drawArrays(kTriangleStrip, 0, 4);
     f.disableVertexAttribArray(0);
     f.disableVertexAttribArray(1);
+    if (mixed)
+    {
+        f.disable(kBlend);
+    }
 }
 
 bool ModernRenderer::capture(const scene::FrameSnapshot& snapshot, int64_t sinceStepUs, int32_t width, int32_t height,

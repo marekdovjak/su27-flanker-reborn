@@ -1,8 +1,8 @@
 // The modern renderer drawn on the hidden window's context (render-modern.md "Tests"; its parts without a context are
 // tests/unit/render/ModernCameraTests.cpp): the backdrop (flat: each pixel its slice's colours and pattern; smooth: the
-// gradients and the sharp horizon), the sun's picture, the night's stars and a lamp, every part from the smooth
-// motion's camera, a shadow, a flat part partly under its model's face, the faces' shades, a far hill's colours and the
-// radar screen's camera picture where the pan has the screen drawn and read back.
+// gradients and the sharp horizon), the sun's picture and its patterns mixed, the night's stars and a lamp, every part
+// from the smooth motion's camera, a shadow, a flat part partly under its model's face, the faces' shades, a far hill's
+// colours and the radar screen's camera picture where the pan has the screen drawn and read back.
 #include <doctest/doctest.h>
 
 #include "core/Pose.h"
@@ -295,6 +295,72 @@ TEST_CASE("modern sky: the sun's picture at its place, its gaps, shown by the ca
     drawn.snapshot->timeOfDay.sunDirection = {0, 0, -0x4000};
     REQUIRE(drawn.capture());
     CHECK_FALSE(drawn.renderer->report().sunDrawn);
+}
+
+TEST_CASE("modern sky: the sun's checkerboard mixed in the smooth look, as it is in the flat one")
+{
+    reborn::render::gl::Functions* context = glTestContext();
+    REQUIRE(context != nullptr);
+    Drawn drawn;
+    REQUIRE(drawn.make(*context));
+    // 16 x 16 of the colours 50 and 60 in turn, a gap at the top left corner; its hot spot (8, 8).
+    std::array<uint8_t, 256> indices{};
+    std::array<uint8_t, 256> shown{};
+    for (size_t i = 0; i < indices.size(); ++i)
+    {
+        indices[i] = (i % 16 + i / 16) % 2 == 0 ? 50 : 60;
+        shown[i] = i == 0 ? 0 : 1;
+    }
+    data::FramePalette& palette = drawn.snapshot->palette;
+    palette[50] = data::Rgb{250, 250, 80};
+    palette[60] = data::Rgb{250, 250, 250};
+    drawn.renderer->setSunPicture(modern::SunPicture{indices, shown, 16, 16, 8, 8});
+    drawn.snapshot->timeOfDay.sunDirection = {0, 0, 0x4000}; // straight ahead
+    const auto capture = [&](int width, int height, std::vector<uint8_t>& rgba)
+    {
+        rgba.assign(static_cast<size_t>(width) * static_cast<size_t>(height) * 4, 0);
+        return drawn.renderer->capture(*drawn.snapshot, 0, width, height, rgba);
+    };
+    // Three times the original's size, as in a window of 1,440 rows: the picture from (936, 696) to (983, 743).
+    drawn.snapshot->timeOfDay.cameraFlags = 0;
+    std::vector<uint8_t> without;
+    REQUIRE(capture(1920, 1440, without));
+    drawn.snapshot->timeOfDay.cameraFlags = modern::kCameraFlagSun;
+    std::vector<uint8_t> with;
+    REQUIRE(capture(1920, 1440, with));
+    CHECK(drawn.renderer->report().sunDrawn);
+    int uneven = 0;
+    for (int y = 696 + 6; y < 744 - 6; ++y)
+    {
+        for (int x = 936 + 6; x < 984 - 6; ++x)
+        {
+            uneven += same(at(with, 1920, 1440, x, y), data::Rgb{250, 250, 165}, 2) ? 0 : 1;
+        }
+    }
+    CHECK(uneven == 0);
+    // Nothing two of its pixels away from it, and its edge between it and the sky.
+    int outside = 0;
+    for (int y = 660; y < 780; ++y)
+    {
+        for (int x = 900; x < 1020; ++x)
+        {
+            const bool about = x >= 936 - 6 && x < 984 + 6 && y >= 696 - 6 && y < 744 + 6;
+            const Pixel p = at(with, 1920, 1440, x, y);
+            const Pixel q = at(without, 1920, 1440, x, y);
+            outside += !about && (p.r != q.r || p.g != q.g || p.b != q.b) ? 1 : 0;
+        }
+    }
+    CHECK(outside == 0);
+    // Another time of day's colours: mixed again.
+    palette[60] = data::Rgb{150, 250, 80};
+    REQUIRE(capture(1920, 1440, with));
+    CHECK(same(at(with, 1920, 1440, 960, 720), data::Rgb{200, 250, 80}, 2));
+    // The flat look: the picture's own pixels, three of the target's each.
+    drawn.renderer->setLook(modern::Look::Flat);
+    REQUIRE(capture(1920, 1440, with));
+    CHECK(same(at(with, 1920, 1440, 961, 721), palette[50]));
+    CHECK(same(at(with, 1920, 1440, 964, 721), palette[60]));
+    CHECK(same(at(with, 1920, 1440, 964, 724), palette[50]));
 }
 
 TEST_CASE("modern sky: the night's stars, over the sky alone, in the smooth look with the setting only")

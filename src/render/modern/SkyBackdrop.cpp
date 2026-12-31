@@ -421,4 +421,44 @@ SunPlace sunPlace(const ModernCamera& camera, const scene::FrameSnapshot& snapsh
     return place;
 }
 
+void mixedSunRow(const SunPicture& picture, const data::FramePalette& palette, int32_t row, std::span<uint8_t> rgba)
+{
+    const int32_t wide = picture.width + 2 * kSunBorder;
+    if (rgba.size() < static_cast<size_t>(wide) * 4)
+    {
+        return;
+    }
+    for (int32_t column = 0; column < wide; ++column)
+    {
+        std::array<uint32_t, 4> sum{};
+        for (int32_t dy = -1; dy <= 1; ++dy)
+        {
+            for (int32_t dx = -1; dx <= 1; ++dx)
+            {
+                const int32_t x = column - kSunBorder + dx;
+                const int32_t y = row + dy;
+                if (x < 0 || y < 0 || x >= picture.width || y >= picture.height)
+                {
+                    continue;
+                }
+                const size_t at = static_cast<size_t>(y) * static_cast<size_t>(picture.width) + static_cast<size_t>(x);
+                if (picture.drawn[at] == 0)
+                {
+                    continue;
+                }
+                const uint32_t share = (dx == 0 ? 2u : 1u) * (dy == 0 ? 2u : 1u);
+                const data::Rgb& colour = palette[picture.indices[at]];
+                sum[0] += share * colour.r;
+                sum[1] += share * colour.g;
+                sum[2] += share * colour.b;
+                sum[3] += share * 255;
+            }
+        }
+        for (size_t i = 0; i < sum.size(); ++i)
+        {
+            rgba[static_cast<size_t>(column) * 4 + i] = static_cast<uint8_t>((sum[i] + 8) / 16);
+        }
+    }
+}
+
 } // namespace reborn::render::modern
