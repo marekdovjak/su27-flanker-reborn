@@ -184,8 +184,9 @@ bytes in memory, which gives the common Su-27, and its side is 0 once it is load
 `SettingsPages` changes a copy of the settings as the file has them (`loadFileSettings`, never with the command line's
 options) and names what changed; the application writes those lines alone and at once (`keepSettings`, `app.md` "The
 settings"), a slider's when it is let go. They hold from the next flight on, which each page says (those of Picture,
-Graphics, Sound and the table of Controls can be changed in a flight too, below, and these pages say how); the full screen is
-also the menu's own at once, and what the live background shows of them is seen behind the page at the next picture
+Graphics, Sound and the table of Controls can be changed in a flight too, below, and these pages say how; the page Game
+says it of the recording and the bug fixes alone); the full screen is also the menu's own at once, as its row says, and
+what the live background shows of them is seen behind the page at the next picture
 (`LiveBackground::setSettings`). The smooth edges need the window made anew, so they come with the flight. A setting
 that cannot be written says why.
 

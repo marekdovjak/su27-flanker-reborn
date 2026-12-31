@@ -667,8 +667,12 @@ bool SettingsPages::build(ui::Ui& ui, const SettingsFacts& facts, std::string_vi
     const bool inFlight =
         !smallChip_ && (tab_ == Tab::Graphics || (tab_ == Tab::Controls && table_ != nullptr) ||
                         (!facts.touch && facts.modern && (tab_ == Tab::Picture || tab_ == Tab::Sound)));
+    // Of the page GAME only these two wait for a flight; a device without other players has the recording alone there.
+    const bool someWait = tab_ == Tab::Game && facts.network;
     ui.label(button.x - 14.0f, button.y + 29.0f,
-             !inFlight      ? "Holds from the next flight on"
+             someWait ? (phone_ ? "Recording, bug fixes: next flight"
+                                : "Recording and bug fixes: from the next flight on")
+             : !inFlight    ? "Holds from the next flight on"
              : !facts.touch ? "Holds from the next flight on; in flight: Esc"
              : phone_       ? "In flight too: its menu, GRAPHICS"
                             : "Holds from the next flight on; in flight: its menu, GRAPHICS",
@@ -778,8 +782,8 @@ void SettingsPages::picture(ui::Ui& ui, const SettingsFacts& facts)
     }
     const auto fullscreen = [&]()
     {
-        if (facts.fullscreen &&
-            ui.toggle("fullscreen", row(ui, "Full screen", "Alt+Enter", 160.0f), settings_.fullscreen))
+        const std::string_view note = over_ ? "Alt+Enter" : "at once; also Alt+Enter";
+        if (facts.fullscreen && ui.toggle("fullscreen", row(ui, "Full screen", note, 160.0f), settings_.fullscreen))
         {
             changed("fullscreen");
         }

@@ -1730,8 +1730,8 @@ FlightOutcome FlightRun::finish()
     }
     if (world.aiAircraftNotMade != 0)
     {
-        host.log((Line() << std::string_view("Not made yet: ") << static_cast<uint32_t>(world.aiAircraftNotMade)
-                         << std::string_view(" AI aircraft"))
+        host.log((Line() << std::string_view("Not made: ") << static_cast<uint32_t>(world.aiAircraftNotMade)
+                         << std::string_view(" AI aircraft (their store full): the flight is not the original's"))
                      .view());
     }
     if (world.trailsNotMade != 0)

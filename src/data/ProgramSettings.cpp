@@ -1187,8 +1187,8 @@ constexpr std::array<SettingLine, 46> kSettingLines = {{
     {"outside-mouse",
      "\n# The outside view (F2) turned by a drag of the mouse (or a finger) round its object and brought "
      "nearer or\n# farther by the wheel (or two fingers' pinch), beside the numpad's steps; the "
-     "middle button: the\n# numpad's view again. On or off in the modern picture and in classic flat "
-     "(the original's style).\n"},
+     "middle button: the\n# numpad's view again. On or off in the modern picture and in the classic "
+     "ones (the original's\n# style).\n"},
     {"outside-mouse-classic", ""},
     {"outside-turn", "\n# Degrees a drag across the window's height turns, 10 to 1440.\n"},
     {"outside-invert", "\n# A drag's ways turned round: none, across, up or both.\n"},
@@ -1208,7 +1208,8 @@ constexpr std::array<SettingLine, 46> kSettingLines = {{
                         "the wrong\n# way on this device).\n"},
     {"gamepad", "\n# A gamepad (Xbox, PlayStation and the like): on (its sticks, triggers and buttons each have their "
                 "work in\n# the flight) or joystick (read as the plain joystick it is too).\n"},
-    {"touch", "\n# The controls for fingers over the picture: auto (on an iPad or an iPhone), on or off.\n"},
+    {"touch", "\n# The controls for fingers over the picture: auto (on an iPad, an iPhone and Android), on or "
+              "off.\n"},
     {"menu-background",
      "\n# The menu's background: live (your aircraft on its runway at this hour, drawn by the engine) or "
      "calm (the sky\n# and the ground, for a slow computer).\n"},
