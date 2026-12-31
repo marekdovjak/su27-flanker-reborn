@@ -18,9 +18,24 @@ struct Found
     std::vector<std::string> folders;
 };
 
-// The files of `folder`/`within` and of the folders in it, in their names' order.
+// Whether two paths are of one folder, whichever separators they have and with one at the end or not.
+bool sameFolder(std::string_view a, std::string_view b)
+{
+    const auto isSeparator = [](char c) { return c == '/' || c == '\\'; };
+    for (std::string_view* path : {&a, &b})
+    {
+        while (!path->empty() && isSeparator(path->back()))
+        {
+            path->remove_suffix(1);
+        }
+    }
+    return std::equal(a.begin(), a.end(), b.begin(), b.end(),
+                      [&](char x, char y) { return x == y || (isSeparator(x) && isSeparator(y)); });
+}
+
+// The files of `folder`/`within` and of the folders in it but `leftOut`, in their names' order.
 void findIn(const std::string& folder, const std::string& within, menu::MissionPlace place, int depth,
-            menu::MissionList& list)
+            menu::MissionList& list, const std::string& leftOut = {})
 {
     Found found;
     platform::listFolder(
@@ -42,7 +57,10 @@ void findIn(const std::string& folder, const std::string& within, menu::MissionP
     {
         for (const std::string& name : found.folders)
         {
-            findIn(folder, before + name, place, depth + 1, list);
+            if (leftOut.empty() || !sameFolder(pathIn(folder, before + name), leftOut))
+            {
+                findIn(folder, before + name, place, depth + 1, list, leftOut);
+            }
         }
     }
 }
@@ -59,7 +77,8 @@ void findMissions(const MissionFolders& folders, menu::MissionList& list)
     }
     if (!folders.game.empty())
     {
-        findIn(folders.game, "", menu::MissionPlace::Game, 0, list);
+        // On a tablet the user's folder lies in the game's when that was copied straight into the shared one.
+        findIn(folders.game, "", menu::MissionPlace::Game, 0, list, folders.player);
     }
 }
 

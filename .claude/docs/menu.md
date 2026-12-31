@@ -41,8 +41,9 @@ the elements and their letters (`ui.md`), the encyclopedia, whose page and list 
 
 - **Where the files come from**: every folder of the game's folder, and `missions` and `tracks` in the user's
   (`platform.md` "The user's folder"). `*.MIS` is a mission, `*.TRK` a recording, in any case of letters. The
-  user's are found first, so that a list that is full still has them; what did not fit is counted, never silent.
-  Folders are followed eight deep.
+  user's folder inside the game's (a tablet with the game's files straight in the shared folder) is not looked through as
+  the game's. The user's are found first, so that a list that is full still has them; what did not fit is counted, never
+  silent. Folders are followed eight deep.
 - **An entry** is named for good by its place (the game's folder or the player's) and its path within it: so the
   mission flown last is found again wherever the folders lie on the disk.
 - **Two passes**: the names at once, then each file's line, as many as fit into the time given: a part between two

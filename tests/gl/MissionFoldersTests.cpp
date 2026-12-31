@@ -82,6 +82,24 @@ TEST_CASE("missions' folders: found in every folder of the game's, in the user's
     }
 }
 
+TEST_CASE("missions' folders: the user's folder inside the game's is the player's alone")
+{
+    // As on a tablet with the game's files copied straight into the program's shared folder.
+    const Folders made;
+    for (const std::string user : {"missions-tests/user", "missions-tests/user/"})
+    {
+        CAPTURE(user);
+        std::vector<menu::MissionEntry> entries(16);
+        std::vector<uint16_t> shown(entries.size());
+        menu::MissionList list(entries, shown);
+        app::findMissions({"missions-tests/", user}, list);
+        CHECK(list.size() == 4);
+        CHECK(list.find(menu::MissionPlace::Player, "missions/mine.mis").has_value());
+        CHECK_FALSE(list.find(menu::MissionPlace::Game, "user/missions/mine.mis").has_value());
+        CHECK(list.find(menu::MissionPlace::Game, "game/MISSION/T_ONE.MIS").has_value());
+    }
+}
+
 #if defined(REBORN_GAME_DIR_STRING)
 TEST_CASE("missions' folders: the game's own, and how long they take")
 {
