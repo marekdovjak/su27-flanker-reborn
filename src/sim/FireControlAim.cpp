@@ -459,6 +459,13 @@ void FireControl::aimAntiRadar(World& world, const data::WeaponType& weapon)
         }
         return;
     }
+    if (groundTarget.get() == nullptr)
+    {
+        // The stations ready and no target: the player's radar searched for a step and let it go. The original reads
+        // through the empty reference here and ends; this program begins the aim anew (`avionics.md`).
+        setAimMode(world);
+        return;
+    }
     const SimObject& object = *groundTarget.get();
     missileZone(world, object);
     bool listed = false;

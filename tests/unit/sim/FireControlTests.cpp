@@ -290,6 +290,40 @@ TEST_CASE("fire control: the anti-radar missile takes a radar on the ground that
     CHECK(f.canFire == 0);
 }
 
+TEST_CASE("fire control: the radar-homing aim after the player's radar went on and off: no target, the aim anew")
+{
+    Sky sky;
+    FireControl& f = sky.fire();
+    PlayerAircraft& player = sky.player();
+    sky.load(1, kRadarKiller, 1);
+    sky.target.flags = kObjectAlive | kObjectSteps | kObjectOnGround;
+    sky.enter(kMasterGround);
+    player.radarWarning.radar[0] = sky.target.id;
+    player.radarWarning.radarCount = 1;
+    sky.step(3201, kButtonLock);
+    REQUIRE(f.groundTarget.get() == &sky.target);
+    REQUIRE(f.readyStations == 0x2);
+
+    // The radar on for a step: the target is let go, the stations stay ready.
+    f.flags = static_cast<uint16_t>(f.flags | FireControl::kRadarSearching);
+    sky.step(3202);
+    REQUIRE(f.groundTarget.get() == nullptr);
+    REQUIRE(f.readyStations == 0x2);
+
+    // The radar off again: the stations ready with no target (the original reads through the empty reference here).
+    f.flags = static_cast<uint16_t>(f.flags & ~FireControl::kRadarSearching);
+    sky.step(3203);
+    CHECK(f.groundTarget.get() == nullptr);
+    CHECK(f.readyStations == 0);
+    CHECK(f.aimMode == FireControl::kAimAntiRadar);
+    CHECK(f.canFire == 0);
+
+    // And the lock takes the radar again.
+    sky.step(3204, kButtonLock);
+    CHECK(f.groundTarget.get() == &sky.target);
+    CHECK(f.readyStations == 0x2);
+}
+
 TEST_CASE("fire control: a failed radar, EOS and jammer go off and their keys do nothing")
 {
     Sky sky;

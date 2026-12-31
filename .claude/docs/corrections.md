@@ -123,7 +123,8 @@ runway): the wanted angle of attack moves by 2 of 1,161, the aircraft leaves the
 - **Those of the picture alone**: the picture is this program's own, the classic one the original's.
 
 What ends the original itself is no correction and has no switch: a division it faults on gives 0 in the flight model
-(`flight-model.md`), a search for a waypoint that never ends stops after one round (`avionics.md`).
+(`flight-model.md`), a search for a waypoint that never ends stops after one round, the radar-homing aim whose target
+the player's radar let go chooses the aim again (`avionics.md`).
 
 ## Tests
 
