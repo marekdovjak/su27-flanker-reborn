@@ -256,6 +256,16 @@ private:
                                          static_cast<uint32_t>(std::time(nullptr)));
             log("The mission's seed: " + std::to_string(flight.seed) + " (--seed flies it so again)");
         }
+        if (!flight.mission.empty() && !flight.hosts && !options_.corrections)
+        {
+            // The original's bugs fixed as the settings say; a network game is the original's unless the option is
+            // there, since every computer of it must fly alike.
+            flight.corrections = loadSettings(options_).corrections ? data::kAllCorrections : data::Corrections{};
+            if (flight.corrections->any())
+            {
+                log("The original's bugs fixed (the settings' corrections = on)");
+            }
+        }
         if (flight.play.empty())
         {
             // A flight flown (one joined too): the settings' object detail for the simulation and the pictures alike.

@@ -36,7 +36,8 @@ endfunction()
 
 set(game "${GAME}/MISSION/${MISSION}")
 file(SHA256 "${game}" gameBefore)
-execute_process(COMMAND "${PROGRAM}" ${common} --mission "${game}" --trace "${OUT}/alone.trace"
+# (A flight from the menu has the original's bugs fixed unless the player says otherwise: the same from the command line.)
+execute_process(COMMAND "${PROGRAM}" ${common} --corrections all --mission "${game}" --trace "${OUT}/alone.trace"
   RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 200)
 if(NOT result EQUAL 0)
   message(FATAL_ERROR "${game} alone: exit code ${result}\n${output}${errors}")
@@ -225,7 +226,7 @@ wait
 quit
 ")
 set(made "${user}/missions/made.MIS")
-execute_process(COMMAND "${PROGRAM}" ${common} --mission "${made}" --trace "${OUT}/made-alone.trace"
+execute_process(COMMAND "${PROGRAM}" ${common} --corrections all --mission "${made}" --trace "${OUT}/made-alone.trace"
   RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 200)
 if(NOT result EQUAL 0)
   message(FATAL_ERROR "${made} alone: exit code ${result}\n${output}${errors}")
@@ -286,7 +287,7 @@ tap menu
 wait
 quit
 ")
-execute_process(COMMAND "${PROGRAM}" ${common} --mission "${made}" --trace "${OUT}/full-alone.trace"
+execute_process(COMMAND "${PROGRAM}" ${common} --corrections all --mission "${made}" --trace "${OUT}/full-alone.trace"
   RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 200)
 if(NOT result EQUAL 0)
   message(FATAL_ERROR "${made} with everything: exit code ${result}\n${output}${errors}")

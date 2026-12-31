@@ -170,7 +170,8 @@ bool UnitChannel::engage(World& world, const GroundObject& owner, SimObject& obj
 {
     ChannelTarget* place = freePlace();
     Vector3s beam{};
-    if (aim(owner, beam))
+    // (Corrected, a new contact is measured against where the antenna looks then: between its targets.)
+    if (aim(owner, beam, world.corrections.has(data::Correction::AntennaAim)))
     {
         const data::RadarTypeData& radar = typeOf(world, *this);
         bool taken = false;

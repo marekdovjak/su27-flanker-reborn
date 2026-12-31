@@ -290,9 +290,9 @@ TEST_CASE("settings pages: the game")
     CHECK_FALSE(p.pages.settings().sharing); // nobody's firewall asks at the first menu
     CHECK(p.tap("sharing") == "sharing,");
     CHECK(p.pages.settings().sharing);
-    CHECK_FALSE(p.pages.settings().corrections); // the game is the original's
+    CHECK(p.pages.settings().corrections); // on unless the player wants the game exactly as it was
     CHECK(p.tap("corrections") == "corrections,");
-    CHECK(p.pages.settings().corrections);
+    CHECK_FALSE(p.pages.settings().corrections);
     CHECK(p.tap("editor-map", 0.75f) == "editor-map,");
     CHECK_FALSE(p.pages.settings().mapPerspective);
     p.tap("callsign");
@@ -406,7 +406,7 @@ TEST_CASE("settings pages: back to the defaults, this page's alone")
     own.detail = 3;
     own.soundVolume = 20;
     own.record = true;
-    own.corrections = true;
+    own.corrections = false;
     own.outsideTurn = 90; // no page has it
     REQUIRE(own.setGameFolder("D:/Su27"));
     REQUIRE(own.setCallsign("Viper"));
@@ -421,7 +421,7 @@ TEST_CASE("settings pages: back to the defaults, this page's alone")
     p.tap("tab-game");
     CHECK(p.tap("defaults") == "corrections,callsign,record,sharing,editor-map,");
     CHECK_FALSE(p.pages.settings().record);
-    CHECK_FALSE(p.pages.settings().corrections);
+    CHECK(p.pages.settings().corrections);
     CHECK(p.pages.settings().callsignName().empty());
     CHECK(p.pages.settings().gameFolder() == "D:/Su27");
     CHECK(p.pages.settings().outsideTurn == 90);

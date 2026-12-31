@@ -48,6 +48,10 @@ struct Collision
     uint16_t hitObject = 0;
 };
 
+// The height the look for the cells' objects goes by (they are looked for below 200 m): the original's above the sea,
+// so past an object on higher ground one flies through; corrected (`high-ground`) above the ground under the object.
+int32_t cellObjectsLookHeight(int32_t height, int32_t groundHeight, bool corrected);
+
 // The way `from` -> `to` against the box |x| <= half.x, |y| <= half.y, |z| <= half.z: where it enters (0x4000 = the
 // whole way; 0 from inside), below 0 when it passes by: -0x4000 with both ends past the same side, else less the way at
 // which it has passed the first side it started beyond.

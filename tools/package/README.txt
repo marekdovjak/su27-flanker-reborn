@@ -499,8 +499,8 @@ next flight on.
   GAME      the folder of your game, your callsign, the recording of flights,
             missions taken from others on your home network, the mission
             editor's map seen with perspective or flat, "Fix the original's
-            bugs" (in aiming, missiles, AI and air defence). It is off: the
-            flight is then exactly the original's. A flight recorded with it
+            bugs" (in aiming, missiles, AI and air defence). It is on; off,
+            the flight is exactly the original's. A flight recorded with it
             on plays right in this program only
 
 The rest is in the program's folder.

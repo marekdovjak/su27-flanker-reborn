@@ -45,8 +45,8 @@ joystick or a gamepad.
 - A program for Windows 11 (64 bits), the Mac and Linux, with a joystick or a gamepad; no emulator, no patched game.
 - Every function on the key, the joystick's button, hat or axis you choose, with several joysticks at once.
 - The original's own picture one key away (F12), and the same flight in both.
-- The known bugs of the original's simulation fixed by one switch (SETTINGS, GAME), if you want; it is off, and the
-  flight then exactly the original's.
+- The known bugs of the original's simulation fixed (SETTINGS, GAME); turn the switch off and the flight is exactly
+  the original's.
 - One mission flown by several players on a home network, together or against each other; one of them may even fly the
   original game.
 - A mission editor on the game's own terrain seen from above, with every step taken back, and the mission flown at once.

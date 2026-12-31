@@ -4,8 +4,9 @@
 
 The original's simulation has slips: a value taken from the wrong row, a distance in the wrong unit, a sign lost. The
 faithful game keeps every one of them. Those whose meaning is clear are also written the way they were meant, each group
-a **correction** that is off unless the player asks for them: all together by the menu's switch, or one by one by
-`--corrections`. State: built, 24 corrections. Battles stay as hard as they were ("What a player notices"); the slips
+a **correction**: all together by the menu's switch, which is on unless the player turns it off, or one by one by
+`--corrections`; what is compared or shared with the original (a flight without a window, one named on the command
+line, a network game) has none unless the option names them. State: built, 24 corrections. Battles stay as hard as they were ("What a player notices"); the slips
 of the network and of the track's format stay for the sake of the original ("What is not put right").
 
 ## Scope
@@ -54,10 +55,12 @@ reading under which the code does something sensible.
 
 ## How a flight has them
 
-- **The menu**: SETTINGS, GAME, "Fix the original's bugs" (the setting `corrections`, `app.md` "The settings"; off by
-  default): all of them in every mission flown in the window from the next flight on, a network game's too. Not on Symbian,
+- **The menu**: SETTINGS, GAME, "Fix the original's bugs" (the setting `corrections`, `app.md` "The settings"; on by
+  default, decided 2026-12-31): all of them in every mission flown from the menu or the editor from the next flight
+  on. Not a network game's, whose computers must fly alike and whose other one may be the original. Not on Symbian,
   whose player flies the original's simulation.
 - **The command line**, above the setting: `--corrections none|all|<names with commas>` (`reborn`, `reborn-headless`).
+  A flight named there (`--mission`), flown without a window or hosted has none without it, whatever the setting.
   Both end in `FlightSetup`, `LoadOptions`, `World::corrections`.
 - **A track** recorded with any holds them in a record of this program's own (`mission.md`, the type `0x4352`) and is
   played with exactly those, whatever the command line says. A track without the record is played with none: the
@@ -132,8 +135,8 @@ the player's radar let go chooses the aim again (`avionics.md`).
   `FlightModelTests`, `NavigationTests`, `FireControlTests`, `WeaponsTests` (`tests/unit/sim/`); without a test of
   their own: `takeoff-load` (by hand, `T_FTOFF.MIS`), `rounding` but for the runway's drift, the second "no" of
   `flight-orders`. The names and the track's record: `TrackWriterTests` (`tests/unit/data/`).
-- The setting: `SettingsPagesTests`, `ProgramFilesTests`; `app-window-menu` turns it on in the menu, flies and finds all
-  of them in the flight's track.
+- The setting: `SettingsPagesTests`, `ProgramFilesTests`; `app-window-menu` flies from the menu and finds all of them
+  in the flight's track, turns it off in the menu, flies and finds none.
 - `corrections-replay`: `T_A2A.MIS` flown with all of them and recorded, its track played: the same at every step; flown
   without them, another flight. By hand 2026-12-30 with 12 missions of 6,380 steps: the same.
 - That none of them changes the faithful game: the gate (`sim-*`, `debriefing-*`; `verification.md`).

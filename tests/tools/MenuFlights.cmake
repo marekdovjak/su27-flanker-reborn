@@ -106,11 +106,12 @@ if(first STREQUAL turned)
   message(FATAL_ERROR "The object of the encyclopedia does not turn")
 endif()
 
-# Alone, from the command line.
-foreach(flight "--mission;${GAME}/MISSION/${MISSION};mission" "--play;${GAME}/MISSION/AIR1.TRK;track")
-  list(GET flight 0 option)
-  list(GET flight 1 file)
-  list(GET flight 2 name)
+# Alone, from the command line. (A mission flown from the menu has the original's bugs fixed unless the player says
+# otherwise: the same here by the option; a track has its own.)
+foreach(flight "--corrections;all;--mission;${GAME}/MISSION/${MISSION};mission" "--play;${GAME}/MISSION/AIR1.TRK;track")
+  list(POP_BACK flight name)
+  list(POP_BACK flight file)
+  set(option ${flight})
   execute_process(COMMAND "${PROGRAM}" ${common} ${option} "${file}" --trace "${OUT}/${name}.trace"
     RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 300)
   message("${output}${errors}")
@@ -302,6 +303,11 @@ same(recorded.trace mission.trace)
 if(EXISTS "${user}/tracks/T_FREEF-1.TRK" OR NOT EXISTS "${user}/tracks/T_FREEF-2.TRK")
   message(FATAL_ERROR "The wrong recording was deleted")
 endif()
+# The flight had the corrections, the settings' own, and its track keeps them (corrections.md): their record, all of them.
+file(READ "${user}/tracks/T_FREEF-2.TRK" track HEX)
+if(NOT log MATCHES "bugs fixed" OR NOT track MATCHES "06005243ffffff00")
+  message(FATAL_ERROR "A flight from the menu was not flown with the original's bugs fixed")
+endif()
 
 # The settings: each page changes its own lines of reborn.ini, the player's others stay byte for byte; what is changed
 # holds in the next flight, and the start after reads it back.
@@ -355,17 +361,17 @@ expect Recorded as T_FREEF-1.TRK
 if(NOT log MATCHES "The picture: classic flat|The picture: the classic|classic flat")
   message(FATAL_ERROR "The flight after the change is not in the picture chosen")
 endif()
-# The flight had the corrections, and its track keeps them (corrections.md): their record, all of them.
+# With the corrections turned off the flight is the original's, and its track has no record of them.
 file(READ "${user}/tracks/T_FREEF-1.TRK" track HEX)
-if(NOT log MATCHES "bugs fixed" OR NOT track MATCHES "06005243ffffff00")
-  message(FATAL_ERROR "The flight after the change was not flown with the original's bugs fixed")
+if(log MATCHES "bugs fixed" OR track MATCHES "06005243")
+  message(FATAL_ERROR "The flight after the change was flown with the original's bugs fixed")
 endif()
 file(READ "${user}/reborn.ini" after)
 set(expected "${before}")
 foreach(change "# renderer = modern|renderer = classic" "# ground-distance = 64|ground-distance = 16"
     "# night-lights = on|night-lights = off"
     "# outside-mouse = on|outside-mouse = off"
-    "# record = off|record = on" "# corrections = off|corrections = on" "# callsign =|callsign = Viper" "# game =|game = ${GAME}")
+    "# record = off|record = on" "# corrections = on|corrections = off" "# callsign =|callsign = Viper" "# game =|game = ${GAME}")
   string(REPLACE "|" ";" change "${change}")
   list(GET change 0 from)
   list(GET change 1 to)

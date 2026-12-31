@@ -254,9 +254,11 @@ struct ProgramSettings
     // program at its first menu.
     bool sharing = false;
 
-    // The original's bugs fixed in each mission flown, all of them (corrections.md); a track has its own. Off:
-    // the game is the original's.
-    bool corrections = false;
+    // The original's bugs fixed in each mission flown from the menu or the editor, all of them (corrections.md); a
+    // track has its own. Off: the game is the original's. On unless the player says otherwise (decisions.md
+    // 2026-12-31); a flight named on the command line, one without a window and a network game have none unless
+    // --corrections names them: what is compared or shared with the original flies as it does.
+    bool corrections = true;
 
     // The player's callsign (app.md "The callsign"), its bytes after it 0; empty: the game's su27.ini's.
     std::array<char, kCallsignSize> callsign{};

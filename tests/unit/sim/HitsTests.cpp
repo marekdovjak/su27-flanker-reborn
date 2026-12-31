@@ -879,5 +879,9 @@ TEST_CASE("hits: an object on high ground: looked for by the height above the se
         GroundQuery low(cells, hitsGame().kinds, {1000 + 0x40000, 5 * 32, 2000}, 200 * 32, 0, corrected);
         REQUIRE(low.next());
         CHECK(low.distance() == 5 * 32);
+        // Whether the cells' objects are looked for at all (below 200 m): 10 m over a unit on a mountain of 290 m is
+        // 300 m above the sea, where the original does not look.
+        CHECK((cellObjectsLookHeight(300 * 32, 290 * 32, corrected) < 200 * 32) == corrected);
+        CHECK(cellObjectsLookHeight(150 * 32, 0, corrected) == 150 * 32);
     }
 }

@@ -246,6 +246,11 @@ void Collision::init(uint8_t withFlags, uint8_t steps)
     groundIn = 1;
 }
 
+int32_t cellObjectsLookHeight(int32_t height, int32_t groundHeight, bool corrected)
+{
+    return corrected ? x86::sub(height, groundHeight) : height;
+}
+
 CollisionHit Collision::check(World& world, SimObject& object)
 {
     // The player's own radius widens every reach; any other object's is 0.
@@ -257,7 +262,14 @@ CollisionHit Collision::check(World& world, SimObject& object)
         cellObjectsIn = kCellObjectsAgain;
         if (object.speed > 0)
         {
-            const int32_t height = at.y;
+            int32_t height = at.y;
+            if (world.corrections.has(data::Correction::HighGround) && world.ground != nullptr)
+            {
+                // (Corrected: a unit a mission puts on a mountain is looked for too.)
+                const GroundHeight under = world.ground->height(at.z, at.x);
+                height = cellObjectsLookHeight(height, under.fault == x86::DivisionFault::None ? under.height : 0,
+                                               true);
+            }
             if (height < kLowObjectBelow)
             {
                 const int32_t steps = nearCellObjects(world, object, ownRadius, flags);

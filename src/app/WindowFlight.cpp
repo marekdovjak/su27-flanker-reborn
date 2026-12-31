@@ -595,15 +595,8 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
     {
         setup.sideColours = settings.sideMarks == data::SideMarksSetting::Colours;
     }
-    // The original's bugs fixed: --corrections' (readFlightFiles), else the settings'. A track has its own.
-    if (!options.corrections && settings.corrections)
-    {
-        setup.corrections = data::kAllCorrections;
-        if (!setup.play)
-        {
-            platform::log("The original's bugs fixed (the settings' corrections = on)");
-        }
-    }
+    // (The original's bugs fixed: --corrections' alone (readFlightFiles); the menu gives its flights the settings' so.
+    // A track has its own.)
     setup.joystickUse = settings.joystick == data::JoystickSetting::Off    ? sim::JoystickUse::Off
                         : settings.joystick == data::JoystickSetting::Game ? sim::JoystickUse::Game
                                                                            : sim::JoystickUse::On;
