@@ -55,12 +55,14 @@ linux-app` (about 3 GB, a few minutes, from Debian's servers).
 
 To see the program in a window on Windows' own screen, with its sound, WSL (WSLg) needs what a desktop has and a bare Ubuntu
 lacks; Marek's command, for it asks for the password: `sudo apt-get install -y libgl1 libegl1 libgles2 libpulse0
-libdecor-0-plugin-1-gtk zenity`. The graphics card then draws with `GALLIUM_DRIVER=d3d12` set.
+libdecor-0-plugin-1-gtk zenity`. The graphics card then draws with `GALLIUM_DRIVER=d3d12` set
+(**tried** by Marek 2026-12-31 with the package: the window and the sound).
+
 **A button in Windows' taskbar and no window**, with `[WARN:COPY MODE]` in its title: a fault of WSL's own, not the program's
 (**seen** 2026-12-31 with WSL 2.7.14). WSLg got no memory shared with Windows (`/mnt/wslg/weston.log`:
 `rdp_allocate_shared_memory: Failed to open`), and the windows of all Linux programs stay empty, by X11 and by Wayland; the
-program draws all the same. `wsl --update`, then `wsl --shutdown`: it is reported solved in WSL 3.0.3 (microsoft/WSL issue
-41903), not tried here yet.
+program draws all the same. `wsl --update`, then `wsl --shutdown` cured it here: WSL 3.0.5 shows the window (microsoft/WSL
+issue 41903 says solved in 3.0.3).
 
 ## Symbian, compiler B: symbian-platform in WSL
 
