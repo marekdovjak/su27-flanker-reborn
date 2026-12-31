@@ -168,6 +168,7 @@ None.
 | 2026-12-31 | **The program's file on Windows has the program's name, not `reborn.exe`, and a package for Windows on ARM is prepared** (Marek): he offered "Su-27 Reborn.exe" or a proposal; it is `Su-27 Flanker Reborn.exe`, as on the Mac (`build.md` "The program's names"). The ARM64 compiler installed on his word. |
 | 2026-12-31 | **Windows on ARM goes into the releases without a try** (Marek): "nebudeme ho testovat, proste ho pribalime k release". From the next release on; the readmes say that it was not tried. No release yet. |
 | 2026-12-31 | **Windows' releases stay unsigned for now, with better instructions** (Marek): with some forty downloads a certificate (Certum's for open source, 49 EUR) would bring only a name into the same window. When the project is better known: SignPath Foundation, free (`build.md` "Not signed"). |
+| 2026-12-31 | **0.5.4 with the name, the ARM package and the instructions** (Marek: "sprav release 0.5.4"): the release on GitHub, three zips; the flight and the picture as in 0.5.3. |
 
 ## Waiting for Marek
 

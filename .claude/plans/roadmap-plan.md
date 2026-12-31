@@ -135,6 +135,7 @@ written and closed: M0 to M6 `git show f26c2b3:.claude/plans/roadmap-plan.md`, t
 | R8: 0.5.1, the modern picture smooth and whole over the towns | 2026-12-30 | `render-modern.md`, `performance.md` |
 | R9: 0.5.2, the original's bugs fixed by a switch, the stick's square switched off | 2026-12-30 | `corrections.md`, `controls.md` |
 | R10: 0.5.3, soft smoke and explosions, the shadows on the ground's shape, the camera smooth after a crash | 2026-12-30 | `render-modern.md`, `menu.md` |
+| R11: 0.5.4, the program's own name on Windows, the package for Windows on ARM, what to do with Windows' warning | 2026-12-31 | `build.md` "The package" |
 | M7: the Mac, the iPad and the iPhone (`m7-apple-plan.md`) | 2026-12-25 | `platform.md`, `touch.md`, `gamepad.md`, `build.md` |
 | M10: the network game, with the original too (`m10-network-plan.md`) | 2026-12-26 | `network.md` |
 | M9: the start menu, the mission editor, the debriefing, the encyclopedia (`m9-editor-plan.md`) | 2026-12-29 | `menu.md`, `ui.md`, `mission-editor.md`, `editor.md`, `render-map.md`, `encyclopedia.md` |
