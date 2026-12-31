@@ -176,6 +176,12 @@ public:
         return by_;
     }
 
+    // The side the player flew for; 0: no event has the player.
+    uint8_t playerSide() const
+    {
+        return playerSide_;
+    }
+
     std::span<const DebriefingWeapon> weapons() const
     {
         return std::span<const DebriefingWeapon>(weapons_).first(weaponCount_);
@@ -262,6 +268,7 @@ private:
     uint16_t byWeaponClass_ = 0;
     DebriefingObject by_;
     uint32_t byClock_ = 0;
+    uint8_t playerSide_ = 0;
     std::array<DebriefingWeapon, kMaxWeapons> weapons_{};
     size_t weaponCount_ = 0;
     std::array<std::array<DebriefingLoss, kDebriefingLossGroups>, kDebriefingSides> losses_{};

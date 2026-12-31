@@ -89,6 +89,7 @@ void DebriefingSummary::make(std::span<const DebriefingEvent> events, const Flig
     byWeaponClass_ = 0;
     by_ = {};
     byClock_ = 0;
+    playerSide_ = 0;
     weaponCount_ = 0;
     losses_ = {};
     marked_ = {};
@@ -110,6 +111,7 @@ void DebriefingSummary::make(std::span<const DebriefingEvent> events, const Flig
             known_[event.id] = {};
             known_[event.id].object = objectOf(event);
             known_[event.id].objectClass = event.objectClass;
+            playerSide_ = known_[event.id].object.player ? known_[event.id].object.side : playerSide_;
             if (isWeapon(event.objectClass))
             {
                 const bool aimed = notes != nullptr && event.objectClass == kDebriefMissile && aim < notes->aimCount &&

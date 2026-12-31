@@ -54,9 +54,10 @@ Words<8> clockTime(uint32_t clock)
     return words;
 }
 
-std::string_view sideName(uint8_t side)
+std::string_view sideName(const FlownFlight& flown, uint8_t side)
 {
-    return side == 0 ? std::string_view() : data::missionSideName(side);
+    const uint8_t own = flown.summary.playerSide();
+    return side == 0 ? std::string_view() : own == 0 ? data::missionSideName(side) : data::missionSideName(side, own);
 }
 
 Name weaponWords(const FlownFlight& flown, uint16_t kind)
@@ -207,7 +208,7 @@ Ending endingOf(const FlownFlight& flown)
         if (summary.by().known && !summary.by().player)
         {
             about.add(" from ").add(objectWords(flown, summary.by()).text());
-            const std::string_view side = sideName(summary.by().side);
+            const std::string_view side = sideName(flown, summary.by().side);
             about.add(side.empty() ? "" : ", ").add(side);
         }
     };
@@ -450,7 +451,7 @@ void DebriefingPage::losses(ui::Ui& ui, const FlownFlight& flown, const Box& box
         }
         if (one.first || i == from)
         {
-            const std::string_view side = sideName(one.side);
+            const std::string_view side = sideName(flown, one.side);
             ui.label(x, base, side.empty() ? "No side" : side, 16.0f, Weight::Strong, 1.0f, Align::Left,
                      sizes.side - 6.0f);
         }
@@ -530,7 +531,7 @@ void DebriefingPage::course(ui::Ui& ui, const FlownFlight& flown, const Box& box
             {
                 words.add(kindWords(flown.names, object.kind).text()); // under the other player's name
             }
-            const std::string_view side = object.known ? sideName(object.side) : std::string_view();
+            const std::string_view side = object.known ? sideName(flown, object.side) : std::string_view();
             words.add(!words.empty() && !side.empty() ? ", " : "").add(side);
             return words;
         };

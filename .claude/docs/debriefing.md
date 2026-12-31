@@ -105,6 +105,7 @@ are ships, aircraft, units). Without the notes it says as much as the events do.
   or by another aircraft's explosion, crashed (went off undestroyed; with the weapon that had hit it last before),
   ejected (left while nothing had destroyed it), landed, on the ground without a take-off, in the air. The seat that
   leaves a destroyed aircraft changes none of the first four; it is said beside them.
+- **The player's side** (`playerSide`): that of the last aircraft of his that came into the world.
 - **The player's weapons** by type: how many were let go, how many of those did damage (a weapon once, whatever it
   met; one that struck only the remains did none), what they destroyed. A store jettisoned is none.
 - **The losses** by side and group (aircraft, ground units, ships, objects): each object once, destroyed or damaged. An

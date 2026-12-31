@@ -252,7 +252,7 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
   that follow a weapon"); the simulation is the same.
 - `--side-names countries|plain`: the sides on the pages (the lists, the editor, the debriefing) by their countries, or
   in words of no country, for a video: the player's side `Friend`, the others `Enemy`, `Enemy 2`, `Enemy 3`
-  (`missionSideName`, `src/data/MissionSummary.h`); the lists of missions then leave the side out. Anything else: exit 2.
+  (`missionSideName`, `src/data/MissionSummary.h`; in the debriefing the side he flew for); the lists of missions then leave the side out. Anything else: exit 2.
 - `--rates <player>+<world>` (any flight; `reborn-headless` too): the player's flight model's and the world's steps a
   second, `128+16` (the original's, the default), `128+128` or `256+256` (`sim.md` "The rates"); anything else: exit
   2. Another than the original's is a deliberate deviation for measurements (the CPU's cost of a faster world, M5 step

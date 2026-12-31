@@ -535,6 +535,50 @@ TEST_CASE("menu: the debriefing of a network game, the other player by the name"
     CHECK(p.menu->page() == MenuPage::Network);
 }
 
+TEST_CASE("menu: a debriefing with the sides named by no country: the player's own is the friend, whichever it is")
+{
+    struct Plain
+    {
+        Plain()
+        {
+            data::namePlainSides(true);
+        }
+        ~Plain()
+        {
+            data::namePlainSides(false);
+        }
+    } plain;
+    for (const int own : {1, 2})
+    {
+        CAPTURE(own);
+        Flown flown;
+        if (own == 2)
+        {
+            for (data::DebriefingEvent& event : flown.events)
+            {
+                event.side = static_cast<uint16_t>(event.side == 0 ? 0 : 3 - event.side);
+            }
+            flown.flight->notes.marks[0].side = 1;
+            flown.flight->notes.marks[1].side = 1;
+            flown.make();
+        }
+        Program p;
+        p.menu->choose(4);
+        p.menu->open(MenuPage::After);
+        p.menu->setFlown(flown.flight.get());
+        p.tap("debriefing");
+        CHECK(p.says("by R-73 from Su-27, Enemy"));
+        // The losses: a side's name stands before its first row, and only the enemy lost a tank.
+        const std::string_view page = p.ui.spoken();
+        const size_t tank = page.find("Ground units", page.find("LOSSES"));
+        REQUIRE(tank != std::string_view::npos);
+        const std::string_view before = page.substr(0, tank);
+        const size_t enemy = before.rfind("Enemy");
+        REQUIRE(enemy != std::string_view::npos);
+        CHECK(before.find("Friend", enemy) == std::string_view::npos);
+    }
+}
+
 TEST_CASE("menu: a debriefing with nothing in it")
 {
     Flown flown(false);
