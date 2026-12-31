@@ -71,7 +71,7 @@ struct WorldView
     std::span<const int16_t> unitWords{};
     uint16_t hiddenId = 0;    // 0: none
     uint32_t clock = 0;       // the simulation's steps (the scene's blink slots)
-    int32_t objectDetail = 3; // the cells' objects kept: the settings' (su27.ini), else FSIM.LBB's
+    int32_t objectDetail = 3; // the cells' objects kept: the flight's object detail (sim::World::objectDetail)
     // The radar screen's camera (`cameraFlags` with kFlagRadarMap): the point its tiles are centred on and which of
     // the screen's two looks' ground styles and ramps it draws with (scene.md "The radar screen").
     core::fixed::Vector3i radarCentre{};

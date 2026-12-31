@@ -1673,6 +1673,11 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
         const bool renewed = display.window.contextRenewed();
         if (renewed)
         {
+            // (The caller is told at once: the platform's one telling of it is used up, also when what follows fails.)
+            if (news != nullptr)
+            {
+                news->renewed = true;
+            }
             // All of the old given back before anything new is made: its names are nobody's in the new context.
             const bool timed = gpuTimer.on();
             gpuTimer.destroy();
@@ -1693,10 +1698,6 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
             smoothDrawn = 0;
             smoothOnFrame = false;
             wholeGround = !platform::touchDevice();
-            if (news != nullptr)
-            {
-                news->renewed = true;
-            }
             platform::log("The graphics were made anew");
         }
         // Left before its first picture, the flight pauses once that is shown: else the window stays black.

@@ -618,6 +618,29 @@ TEST_CASE("unit fire: a channel's antenna with two targets looks at the first, c
     channel.targets[1].clear(world);
 }
 
+TEST_CASE("unit fire: a channel with two targets takes a third by where its antenna looks, corrected between them")
+{
+    for (const bool corrected : {false, true})
+    {
+        CAPTURE(corrected);
+        TestWorld fixture;
+        World& world = fixture.world();
+        world.corrections = {corrected ? static_cast<uint32_t>(data::Correction::AntennaAim) : 0u};
+        GroundObject& radar = placeUnit(world, kTrackType, 0, 0);
+        UnitChannel& channel = world.unitChannel(radar.firstChannel);
+        channel.slots = 3;
+        Mover first;
+        Mover second; // 37 degrees aside: the antenna between them looks 12 degrees aside
+        Mover wide;   // 48 degrees aside: out of the beam about the first one, within it about where the antenna looks
+        place(world, first, 200000, 0);
+        place(world, second, 160000, 120000);
+        place(world, wide, 133826, 148629);
+        REQUIRE(channel.engage(world, radar, first));
+        REQUIRE(channel.engage(world, radar, second));
+        CHECK(channel.engage(world, radar, wide) == corrected);
+    }
+}
+
 TEST_CASE("unit fire: a target's claim goes with its attacker, its end past 65535 steps")
 {
     for (const bool corrected : {false, true})

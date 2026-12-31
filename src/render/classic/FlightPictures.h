@@ -438,7 +438,7 @@ private:
         int16_t halfWidth = 0;
         int16_t halfHeight = 0;
     } worldCamera_{};
-    int32_t objectDetail_ = 3;  // su27.ini's, else FSIM.LBB's
+    int32_t objectDetail_ = 3;  // the flight's (sim::World::objectDetail)
     uint64_t worldTicks_ = 0;   // the last picture's
     uint64_t overlayTicks_ = 0; //
     PictureTimes times_{};

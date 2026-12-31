@@ -50,7 +50,7 @@ struct Options
     // the default), 128+128 or 256+256: a deliberate deviation for measurements (sim.md "The rates")
     sim::SimRates rates{};
     // --corrections none|all|<names>: the original's bugs fixed in a mission flown (corrections.md); not given:
-    // the settings' in the window, none without one
+    // none, but for a flight from the menu, which takes the settings' (MenuWindow.cpp)
     std::optional<data::Corrections> corrections;
     // --debriefing <file>: the flight's debriefing written there; empty: a window's flight writes debrf.tmp into the
     // user's folder, a headless one none.

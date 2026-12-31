@@ -11,7 +11,9 @@ known about how the original works. No code of the original program is in this r
 - Every mission and every recorded flight of the original's game folder plays here, and so do your own old ones.
 - A mission made or changed in this program's editor opens in the original's editor and flies in the original game. Both
   programs fly it the same, step by step.
-- A flight recorded here plays in the original.
+- A flight recorded here plays in the original when it was flown as the original flies: with "Fix the original's bugs"
+  off and `object-detail = game` in `reborn.ini` (as flown from the menu it has the bugs fixed and every object of the
+  map, and plays right in this program).
 - A player of the original game can join your network game, or host it.
 - The game's folder is only read, so your original stays as it is.
 
@@ -45,8 +47,8 @@ joystick or a gamepad.
 - A program for Windows 11 (64 bits), the Mac and Linux, with a joystick or a gamepad; no emulator, no patched game.
 - Every function on the key, the joystick's button, hat or axis you choose, with several joysticks at once.
 - The original's own picture one key away (F12), and the same flight in both.
-- The known bugs of the original's simulation fixed (SETTINGS, GAME); turn the switch off and the flight is exactly
-  the original's.
+- The known bugs of the original's simulation fixed (SETTINGS, GAME); turn the switch off and the flight has them
+  as the original does.
 - One mission flown by several players on a home network, together or against each other; one of them may even fly the
   original game.
 - A mission editor on the game's own terrain seen from above, with every step taken back, and the mission flown at once.

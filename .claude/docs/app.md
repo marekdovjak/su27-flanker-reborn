@@ -110,7 +110,8 @@ reborn --game <folder> (--play <track> | --mission <file>) [--trace <file>] [--s
        [--renderer modern|classic|classic-smooth] [--classic-size height|whole] [--fullscreen] [--size <w>x<h>]
        [--display-clock <hz> [--irregular-refreshes <seed>]] [--frame-times <file>]
        [--smooth off|interpolate|predict] [--frame-pacing steps|original] [--hidden-window]
-       [--rates <player>+<world>] [--corrections <which>] [--sound off|original|modern] [--sound-volume <0..100>]
+       [--rates <player>+<world>] [--corrections <which>] [--object-detail <0..3|game>]
+       [--sound off|original|modern] [--sound-volume <0..100>]
        [--sound-latency <ms>] [--sound-interpolation nearest|linear|cubic] [--audio-driver <name>]
        [--video <file> --video-to <s> [--video-from <s>] [--video-every <n>] [--video-sound <file>]]
        [--touch auto|on|off] [--gamepad on|joystick] [--gamepad-script <script>] [--device-script <script>] [--mouse <script>] [--outside-<setting> <value>]     (a flight in the window)
@@ -121,7 +122,7 @@ reborn --game <folder> --mission <file> --headless --steps <n> [--seed <n>] [--s
        [--controls-from <trace> | --keys <script>] [--joystick <script>] [--joystick-calibration <file>]
        [--irregular-pictures <seed>] [--trace <file>] [--record <track>]
 both headless flights also [--debriefing <file>] [--pictures <folder> --picture-steps <manifest>] [--view <view>] [--rates <p>+<w>]
-       [--mirrors off|game|on] [--corrections <which>]
+       [--mirrors off|game|on] [--corrections <which>] [--object-detail <0..3|game>]
 reborn --game <folder> (--play <track> | --mission <file>) [the headless flight's options] --pictures <folder>
        --picture-steps <manifest> --renderer modern [--size <w>x<h>] [--look smooth|flat] [--gl es2|core]
                                                      (the modern pictures beside the classic frames)
@@ -263,8 +264,11 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
   flight is not the original's (at `128+128` the path flies as at 128+16 but the engines, the fuel, the controls'
   keys, the autopilot and the time of day go eight times as fast; at `256+256` the aircraft also flies twice as fast).
 - `--corrections none|all|<names>` (a mission flown; `reborn-headless` too): the original's bugs fixed, names
-  with commas between them (`corrections.md`); not given, the window takes the setting `corrections` and a flight
-  without one has none; a track played has its own. Anything else: exit 2.
+  with commas between them (`corrections.md`); not given, a flight named on the command line has none (in the window
+  and without one), and the menu gives its own flights the setting `corrections`; a track played has its own.
+- `--object-detail 0..3|game` (`reborn-headless` too): the map's objects the flight keeps, the simulation and every
+  picture alike (`sim.md` "A flight's object detail"); not given, the game's `su27.ini`, and the menu gives its own
+  flights the setting `object-detail`; a track with a record of its own has that. Anything else: exit 2.
 - `--clock-from <trace>` (headless only, as `--irregular-pictures` and `--pictures`): each step's frame at the time
   that trace's `time.ms` gives, so the pictures come where the original's did (a frame that ran two steps there runs
   two here); a time that reaches no step: exit 1. A mission's split is then the clock's (`clock` in the head, the step

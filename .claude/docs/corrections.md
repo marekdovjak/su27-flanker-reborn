@@ -22,7 +22,10 @@ original's slips stand in their places), the track's format (`mission.md`), the 
 
 ## The corrections
 
-A bit's meaning never changes, for tracks hold it; a new correction takes the next bit. How sure the original's side of
+A bit's meaning never changes, for tracks hold it; a new correction takes the next bit. (Once it did: `antenna-aim`
+and `high-ground` were finished under their own bits in 0.6.1, the day after 0.6.0 first had them, decided by Marek
+2026-12-31: a recording of 0.6.0 flown with them may part from its flight where a unit's channel with several targets
+takes another one, or something flies low over a unit on ground above 200 m.) How sure the original's side of
 each is stands with its routine in the docs above; what was meant is a **guess**, a safe one here: each is the only
 reading under which the code does something sensible.
 

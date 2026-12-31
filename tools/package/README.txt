@@ -24,7 +24,8 @@ rights holders.
 It is fully compatible with the original, both ways: the original's missions
 and recorded flights play here, your own old ones too; missions made here open
 in the original's editor and fly in the original game; flights recorded here
-play in it; and a player of the original can join your network game.
+play in it when they are flown as it flies them (see SETTINGS, GAME below); and
+a player of the original can join your network game.
 
 It opens in a menu: the game's missions to fly, its recorded flights to watch,
 a mission editor, a flight with others on your home network, an encyclopedia
@@ -500,8 +501,11 @@ next flight on.
             missions taken from others on your home network, the mission
             editor's map seen with perspective or flat, "Fix the original's
             bugs" (in aiming, missiles, AI and air defence). It is on; off,
-            the flight is exactly the original's. A flight recorded with it
-            on plays right in this program only
+            the flight has them as the original does. A flight recorded with
+            it on plays right in this program only. For a recording that the
+            original game plays too, turn it off and write object-detail =
+            game into reborn.ini: a flight from the menu otherwise has every
+            house and tree of the map, whatever the game's own setting
 
 The rest is in the program's folder.
 @if windows
