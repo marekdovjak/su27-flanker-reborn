@@ -117,6 +117,10 @@ every 3 s; first to the host joined last, which may be on another network. A hos
 game's number, its players and places, together or against each other, the program's version, its callsign and the mission's title. The game is in
 the list until 10 s pass without an answer; one host found at two of its addresses is one game (its number).
 
+- **Another network** while the page is open (the Wi-Fi turned on, the device carried elsewhere): `GameFinder` looks at the
+  computer's own addresses every 15 s; when they are others, or the window was not seen for a while, the search begins
+  anew with another socket, and the page's "Your address" is the new one (as the sharing does, `sharing.md` "What a
+  device tells of itself").
 - **Every address and no broadcast**: an iPhone and an iPad send and take no broadcast without a permission Apple gives
   one by one (from Apple's documentation), single addresses need only the player's yes to the local network.
 - **The data of both**: the mark `REBORN` and the form's number 1 (7 bytes), the question's number (32 bits, by chance),
@@ -472,5 +476,7 @@ folder of the user, `app.md` "The start").
   ground units, a shell, a falling and a guided weapon, an effect, the ejection seat) written and read, whole and in
   parts, by the original's routines and by this code: the same bytes, the same fields, the same types refused; an
   aircraft flown on by them.
+- `tests/net/GameFinderTests.cpp` (`net-socket`, with the app): the search while the computer's addresses become others,
+  at 127.0.8.1 and 127.0.9.1 (not on a Mac, whose loopback has one address).
 - `tests/net/SocketTests.cpp` (`net-socket`, with the app): the platform's sockets at 127.0.0.1 and the transport over
   them; nothing leaves the computer.

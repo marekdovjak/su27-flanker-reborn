@@ -128,8 +128,8 @@ Every way back is a button; Android's "back" does what Escape does (on the first
 it: `network.md`; what the application gives a flight: `app.md` "The start".
 
 - **Hosting**: this computer's address to be told to the other player (`platform::ownAddresses`' first; "No network"
-  when there is only the computer itself), then CHOOSE A MISSION: the missions' page again (`MenuPage::Host`) with only
-  those that have a group for another player (`MissionSummary::joinable`), HOST in place of FLY, its own chosen line, and
+  when there is only the computer itself; it follows another Wi-Fi within 15 s), then CHOOSE A MISSION: the missions'
+  page again (`MenuPage::Host`) with only those that have a group for another player (`MissionSummary::joinable`), HOST in place of FLY, its own chosen line, and
   Escape back. In place of YOUR FLIGHT the list has PLAYERS: "Together" or "Against each other", by the sides of the
   player's group and of the other's (`MissionSummary::against`; the other's is the first Su-27 group that waits for a
   player, the one everybody who joins flies in). The page of one says it whole: "You both fly for Russia", "You fly for

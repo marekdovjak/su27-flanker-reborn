@@ -1,5 +1,7 @@
 #include "app/NetSocket.h"
 
+#include <algorithm>
+
 namespace reborn::app
 {
 
@@ -34,6 +36,24 @@ bool NetSocket::isOwn(const net::Address& address) const
         }
     }
     return false;
+}
+
+size_t addressesNow(const Options& options, platform::NetAddress& at, std::span<std::array<uint8_t, 4>> own)
+{
+    if (!options.netAddress.empty() && platform::lookUpAddress(options.netAddress.c_str(), at.ip))
+    {
+        own[0] = at.ip;
+        return 1;
+    }
+    return platform::ownAddresses(own);
+}
+
+bool addressesMoved(const Options& options, const NetSocket& socket)
+{
+    platform::NetAddress at;
+    std::array<std::array<uint8_t, 4>, 16> own{};
+    const size_t count = addressesNow(options, at, own);
+    return !std::ranges::equal(std::span(own).first(count), std::span(socket.own).first(socket.ownCount));
 }
 
 } // namespace reborn::app

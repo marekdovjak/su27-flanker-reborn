@@ -274,9 +274,11 @@ add_test(NAME unit-parts COMMAND ${CMAKE_COMMAND} "-DTESTS=$<TARGET_FILE:reborn_
 
 # The platform's UDP socket with the network game's transport over it, on this computer alone.
 if(REBORN_BUILD_APP)
-  add_executable(reborn_net_tests unit/Main.cpp net/SocketTests.cpp)
+  add_executable(reborn_net_tests unit/Main.cpp net/SocketTests.cpp
+    # The menu's search for games, by the application's own sources (network.md "Finding a game").
+    net/GameFinderTests.cpp ${PROJECT_SOURCE_DIR}/src/app/GameFinder.cpp ${PROJECT_SOURCE_DIR}/src/app/NetSocket.cpp)
   target_include_directories(reborn_net_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/src)
-  target_link_libraries(reborn_net_tests PRIVATE reborn::net reborn::platform reborn::doctest)
+  target_link_libraries(reborn_net_tests PRIVATE reborn::menu reborn::net reborn::platform reborn::doctest)
   reborn_compile_options(reborn_net_tests)
   add_test(NAME net-socket COMMAND reborn_net_tests)
   set_tests_properties(net-socket PROPERTIES TIMEOUT 60)

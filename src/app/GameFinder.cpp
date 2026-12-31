@@ -33,15 +33,9 @@ uint32_t numberByChance()
 bool GameFinder::start(const Options& options, std::string_view lastHost)
 {
     platform::NetAddress at; // any port: the game's own is the host's
-    if (!options.netAddress.empty() && platform::lookUpAddress(options.netAddress.c_str(), at.ip))
-    {
-        socket_.own[0] = at.ip;
-        socket_.ownCount = 1;
-    }
-    else
-    {
-        socket_.ownCount = platform::ownAddresses(socket_.own);
-    }
+    socket_.ownCount = addressesNow(options, at, socket_.own);
+    addressesAt_ = platform::milliseconds();
+    begun_ = true;
     if (!socket_.socket.open(at))
     {
         platform::log(("Games on the network are not looked for: " + std::string(socket_.socket.error())).c_str());
@@ -64,8 +58,18 @@ void GameFinder::stop()
     socket_.socket.close();
 }
 
-bool GameFinder::look(bool wanted, const Options& options, std::string_view lastHost, menu::Menu& menu)
+bool GameFinder::takeNewAddresses()
 {
+    const bool begun = begun_;
+    begun_ = false;
+    return begun;
+}
+
+bool GameFinder::look(bool wanted, bool seen, const Options& options, std::string_view lastHost, menu::Menu& menu)
+{
+    // A device that slept has a dead socket; one carried elsewhere has other addresses.
+    bool again = seen && !seen_;
+    seen_ = seen;
     if (!wanted)
     {
         failed_ = false;
@@ -75,6 +79,17 @@ bool GameFinder::look(bool wanted, const Options& options, std::string_view last
             give(menu, {}, false);
         }
         return false;
+    }
+    const uint64_t time = platform::milliseconds();
+    if (time - addressesAt_ >= kAddressesEvery)
+    {
+        addressesAt_ = time;
+        again = again || addressesMoved(options, socket_);
+    }
+    if (again)
+    {
+        stop();
+        failed_ = false;
     }
     if (!search_.looks())
     {

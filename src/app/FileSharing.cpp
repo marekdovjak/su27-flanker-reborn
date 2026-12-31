@@ -15,8 +15,6 @@ using net::Sharing;
 
 namespace
 {
-constexpr uint64_t kAddressesEvery = 15000; // ms: another Wi-Fi is found out so
-
 uint32_t now()
 {
     return static_cast<uint32_t>(platform::milliseconds());
@@ -36,23 +34,12 @@ menu::Words<21> addressOf(const net::Address& at)
     }
     return words;
 }
-
-// This device's addresses: the one of --net-address alone when it is given.
-size_t addresses(const Options& options, platform::NetAddress& at, std::span<std::array<uint8_t, 4>> own)
-{
-    if (!options.netAddress.empty() && platform::lookUpAddress(options.netAddress.c_str(), at.ip))
-    {
-        own[0] = at.ip;
-        return 1;
-    }
-    return platform::ownAddresses(own);
-}
 } // namespace
 
 bool FileSharing::open(const Options& options, bool listens)
 {
     platform::NetAddress at;
-    socket_.ownCount = addresses(options, at, socket_.own);
+    socket_.ownCount = addressesNow(options, at, socket_.own);
     addressesAt_ = platform::milliseconds();
     at.port = listens ? net::kSharingPort : uint16_t{0}; // one that only looks for others needs no port of its own
     bool opened = socket_.socket.open(at);
@@ -118,11 +105,7 @@ bool FileSharing::look(const Turn& turn, const Options& options, menu::Menu& men
     if (sharing_.isOpen() && !sharing_.busy() && (entered || time - addressesAt_ >= kAddressesEvery))
     {
         addressesAt_ = time;
-        platform::NetAddress at;
-        std::array<std::array<uint8_t, 4>, 16> own{};
-        const size_t count = addresses(options, at, own);
-        again_ =
-            again_ || !std::ranges::equal(std::span(own).first(count), std::span(socket_.own).first(socket_.ownCount));
+        again_ = again_ || addressesMoved(options, socket_);
     }
     if (again_ && !sharing_.busy())
     {

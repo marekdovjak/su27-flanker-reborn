@@ -1134,10 +1134,16 @@ private:
                 readGamepad();
             }
             dirty_ = readFiles() || dirty_;
-            dirty_ = finder_.look(!editing_ && menu_->page() == menu::MenuPage::Network, options_, menu_->hostAddress(),
-                                  *menu_) ||
+            const bool inView = options_.hiddenWindow || window.seen();
+            dirty_ = finder_.look(!editing_ && menu_->page() == menu::MenuPage::Network, inView, options_,
+                                  menu_->hostAddress(), *menu_) ||
                      dirty_;
-            dirty_ = shareOn(options_.hiddenWindow || window.seen()) || dirty_;
+            if (finder_.takeNewAddresses())
+            {
+                tellNetwork();
+                dirty_ = true;
+            }
+            dirty_ = shareOn(inView) || dirty_;
             dirty_ = receiveOn() || dirty_;
             if (editing_)
             {
