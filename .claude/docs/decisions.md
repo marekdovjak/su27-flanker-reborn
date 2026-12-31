@@ -169,6 +169,8 @@ None.
 | 2026-12-31 | **Windows on ARM goes into the releases without a try** (Marek): "nebudeme ho testovat, proste ho pribalime k release". From the next release on; the readmes say that it was not tried. No release yet. |
 | 2026-12-31 | **Windows' releases stay unsigned for now, with better instructions** (Marek): with some forty downloads a certificate (Certum's for open source, 49 EUR) would bring only a name into the same window. When the project is better known: SignPath Foundation, free (`build.md` "Not signed"). |
 | 2026-12-31 | **0.5.4 with the name, the ARM package and the instructions** (Marek: "sprav release 0.5.4"): the release on GitHub, three zips; the flight and the picture as in 0.5.3. |
+| 2026-12-31 | **The modern picture keeps the original's flat look; no "Flanker 2.0"** (Marek): "cielom nieje vyrobit novy Flanker 2.0, ale zachovat tento flat vizual originalnej hry, len s malymi vylepseniami (ako tie ktore sme uz spravili)". So no detail textures of the ground (E9) and nothing like them; an extra is small, as the hills, the sea, the smoke and the shadows are, and the player can switch each one off. For the original's whole look there is F12 (Marek: "na to je prepinac f12"), so no switches for it in the menu (`roadmap-plan.md` "The modern picture's extras"). |
+| 2026-12-31 | **No several monitors (E14) and no VR (E18)** (Marek): both out of the plan. |
 
 ## Waiting for Marek
 

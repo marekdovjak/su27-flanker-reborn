@@ -54,7 +54,12 @@ left of it comes here. Design: `.claude/docs/architecture.md`; checks and the ga
 ## The modern picture's extras: optional
 
 Built: the relief (E1), the night's lights (E2), the sea (E3), the pictures' pace (E4), the render scale (of E5), no popping
-(E6), the mirrors (E16): `render-modern.md`, `app.md` "The pictures' pace".
+(E6), the smooth outside cameras (E7), the mirrors (E16): `render-modern.md`, `app.md` "The pictures' pace", `scene.md`
+"The outside view by the mouse and touch".
+
+**The measure of each** (Marek, 2026-12-31): the original's flat look is kept, not a "Flanker 2.0" made; an extra is a
+small improvement, as those built are, and **the player can switch it off** on the page GRAPHICS; the original's whole look is F12, so it
+needs no switch of its own. So no detail textures of the ground (E9) and nothing like them.
 
 Each is picture-only (no trace moves; the ground's drawn shape stays the simulation's, so finer ground only in its look,
 never its height), from the original's data only (anything new made by this program's own code: generated, not drawn by
@@ -63,18 +68,14 @@ player, cost of the work, risk; Marek chooses which and in what order (`decision
 
 | # | What | Value | Cost | Risk |
 |---|---|---|---|---|
-| E5 | **A fixed resolution**: the picture at a fixed size scaled by whole factors with square pixels and bars; screenshots at full or larger resolution (a key, PNG). The render scale is built | medium | low | low |
-| E7 | **Smooth outside cameras**: F2's turn and distance eased between the numpad's steps; later the fly-by and the other views (M6e) | medium | low | low: the views' angles the simulation reads stay the original's |
+| E5 | **A fixed resolution**: the modern picture at a fixed size scaled by whole factors with square pixels and bars; screenshots larger than the window. Built: the render scale, the classic pictures by a whole factor (`classic-size`), a PNG at the window's size by the report key | medium | low | low |
 | E8 | **Free look** by the mouse and head tracking: a picture-only turn on top of the original's pan (the look angles the fire control reads stay the original's; a free look the simulation sees would be an option recorded in a track's head, `.claude/rules/core-code.md`). Later (Marek, 2026-12-26, asked for under the video). OpenTrack first: its UDP output (six little-endian doubles: x, y, z in cm, yaw, pitch, roll in degrees), tested by a script's head and by its webcam tracker. TrackIR itself open: no device here, its SDK seems to need an agreement with its maker, and OpenTrack does not list its camera as an input | high for sim players | medium | medium: the panel is a flat picture, so it moves as a whole |
-| E9 | **Detail textures of the ground** by its style (fields, forest, town, runway), generated, with anisotropic filtering where the platform has it; normals for the look only | high low down | medium to high | medium: can clash with the original's flat look |
-| E10 | **Lighting per pixel** on the models (the sun's glint on the canopy and the metal) beside Gouraud | medium | low to medium | low; fill rate on the phones |
+| E10 | **Lighting per pixel** on the models (the sun's glint on the canopy and the metal) beside Gouraud; only if he asks: a light the original has not | medium | low to medium | low; fill rate on the phones |
 | E11 | **The shadows on the ground's shape**: the flat shadows laid on the meshes: built 2026-12-30 (`render-modern.md` "The shadows on the ground's shape"); real shadows (shadow maps: depth textures are an ES 2.0 extension) with self-shadowing only if he asks: simple effects are enough for him | medium near the ground | medium; high for shadow maps | medium |
-| E12 | **The sun's bloom and a halo**, the horizon's glow at dawn and dusk over the bands' colours | medium | low to medium | low: overdone easily |
+| E12 | **The sun's bloom and a halo**, the horizon's glow at dawn and dusk over the bands' colours; only if he asks, as E10 | medium | low to medium | low: overdone easily |
 | E13 | **Brightness, gamma** and the shading in linear light; palette editions (other colour sets of the game's 236 colours, the player's own) | low to medium | low | low |
-| E14 | **Ultra-wide and several monitors**: the field of view by setting (30 to 150 degrees), three screens each with its own projection | low (few have them) | medium | low |
 | E15 | **The HUD in the outside views** (a setting), the cockpit's panel hidden (the HUD alone) | low to medium | low | low |
 | E17 | **Smoke, trails, contrails, explosions** as soft particles: built 2026-12-30 (`render-modern.md` "The soft smoke"); left: the afterburner's flame, the speed on the iPad and the Android tablet; the cloud layer as soft clouds; their draw distance by the multiplier | high | medium to high | low: their simulation is built |
-| E18 | **VR** (OpenXR): stereo, the head tracked; the original's cockpit is a flat picture, so only outside views or a floating panel | high for a few | high | high: later, a milestone of its own |
 
 Smaller ideas: debris on hits falling to the ground (picture only); a camera to look at a crash site; a "recover" after a
 crash or ejection, only as an option recorded in a track's head (it changes the flight).
