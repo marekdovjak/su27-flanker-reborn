@@ -44,6 +44,18 @@ if(NOT result EQUAL 0)
   message(FATAL_ERROR "The menu's aircraft has a country's marking")
 endif()
 
+# It rests while the editor is open: its first 105 pictures, after which the log has their time, are never drawn there.
+start(0 "wait
+live 14:00
+tap editor
+wait
+pause 8000
+quit
+")
+if(log MATCHES "live background: a picture takes")
+  message(FATAL_ERROR "The live background runs on behind the editor")
+endif()
+
 # The encyclopedia from the first page and back there: one object found, turned, brought nearer, another group.
 start(0 "wait
 tap encyclopedia

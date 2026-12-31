@@ -1017,6 +1017,12 @@ private:
         return !editing_ && menu_->page() == menu::MenuPage::Encyclopedia;
     }
 
+    // The live background is seen: else its scene rests.
+    bool showsLive() const
+    {
+        return !editing_ && !showsEncyclopedia();
+    }
+
     // The page built last, with what lies under it; the encyclopedia's model lies between two of its layers.
     void drawPage(render::ui::UiPainter& painter, int32_t width, int32_t height, int32_t depthBits, int32_t stencilBits,
                   bool whole = false)
@@ -1204,7 +1210,7 @@ private:
             const uint64_t now = platform::milliseconds();
             // Nothing is drawn for a window nobody sees, and the scene in it stands still.
             const bool seen = options_.hiddenWindow || window.seen();
-            dirty_ = (seen && !showsEncyclopedia() && live_.refresh(display.gl, now)) || dirty_;
+            dirty_ = (seen && showsLive() && live_.refresh(display.gl, now)) || dirty_;
             if (seen && action_.what == menu::MenuAction::What::Nothing &&
                 (dirty_ || ui_->moving() || now - drawn >= kDrawnAgain))
             {
@@ -1215,7 +1221,7 @@ private:
                 display.gl.bindFramebuffer(render::gl::kFramebuffer, display.gl.windowFramebuffer);
                 drawPage(painter, width, height, window.depthBits(), window.stencilBits());
                 window.swap();
-                if (!showsEncyclopedia())
+                if (showsLive())
                 {
                     live_.tookUs(platform::microseconds() - from);
                 }
@@ -1785,7 +1791,7 @@ private:
     bool filmTick(Display& display, render::ui::UiPainter& painter)
     {
         const uint64_t now = platform::milliseconds();
-        if (!showsEncyclopedia())
+        if (showsLive())
         {
             live_.refresh(display.gl, now);
         }

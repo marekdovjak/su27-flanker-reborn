@@ -174,9 +174,10 @@ bytes in memory, which gives the common Su-27, and its side is 0 once it is load
 - **The night** has a moon the game's has not: the light on the objects never below a dusk's and the sky's and the ground's
   colours lifted together, else the aircraft cannot be seen. It is the menu's picture alone; a flight's night stays the
   game's.
-- **When not**: with `calm`, in a script without `live`, in a window nobody sees (`Window::seen`), and once 45 pictures
-  took over 50 ms on average (the first 60 not counted, the ground comes in them; the log says the average): then the calm picture for the rest of the run. It is taken down before every flight and
-  made again after it, so a flight has the memory for itself.
+- **When not**: with `calm`, in a script without `live`, in a window nobody sees (`Window::seen`), behind the editor and
+  the encyclopedia (its scene rests until the menu's pages are back), and once 45 pictures took over 50 ms on average
+  (the first 60 not counted, the ground comes in them; the log says the average): then the calm picture for the rest of
+  the run. It is taken down before every flight and made again after it, so a flight has the memory for itself.
 - **Its cost**: 2 to 4 ms of the processor a picture on the development PC, about 16 pictures a second; an hour of it
   leaves the parked aircraft where it was, bit for bit.
 
