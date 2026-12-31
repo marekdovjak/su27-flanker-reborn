@@ -247,7 +247,8 @@ lie on the map.
 - Drag the map to move it, turn the wheel to zoom (with fingers: one, two).
   From near it shows the houses, trees and bridges the flight has.
 - Click a thing to select it. What is selected can be dragged, copied, pasted
-  and deleted, also a single point of a flight's route.
+  and deleted. A single point of a flight's route can be dragged and deleted;
+  COPY then takes its whole flight.
 - Every step can be taken back.
 - SAVE asks for a name and keeps the mission as yours, under MINE. The game's
   own missions are never changed. SHARE sends the saved one to somebody else.
