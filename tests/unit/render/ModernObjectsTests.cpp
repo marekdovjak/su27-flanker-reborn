@@ -22,15 +22,14 @@
 #include "sim/SimObject.h"
 #include "sim/Trail.h"
 #include "unit/Test.h"
+#include "unit/TestStd.h"
 #include "unit/render/FlameSample.h"
 
 #include <algorithm>
 #include <array>
 #include <cstdint>
-#include <memory>
 #include <span>
 #include <string_view>
-#include <vector>
 #if !defined(REBORN_TEST_MINIMAL)
 #include <string> // the first wrong shade's description (doctest's INFO)
 #endif
@@ -1319,7 +1318,7 @@ TEST_CASE("modern objects: a model whose parts only stand is one draw of all of 
     const SharedCase sharedCase;
     Shared& g = shared();
     modern::ModernObjects& objects = g.objects;
-    const auto kept = std::make_unique<KeptMeshes>();
+    const auto kept = reborn::test::make_unique<KeptMeshes>();
     const auto take = [&](const Group& group) -> const modern::ModelMesh&
     {
         writeGroup(g.bytes, group);
@@ -1969,7 +1968,7 @@ TEST_CASE("modern objects: a flame's faces as a soft flame, in the smooth look w
     g.tables.fillPatterns[reborn::test::FlameSample::kPattern].fill(0x5);
     objects.setMap(nullptr);
     objects.setSettings(modern::ObjectSettings{1, 1, 3});
-    const std::vector<uint8_t> bytes = reborn::test::FlameSample{}.bytes();
+    const reborn::test::FlameBytes bytes = reborn::test::FlameSample{}.bytes();
     data::Model model;
     REQUIRE(model.open(bytes) == data::ModelError::None);
     g.models.models[kKind] = model;

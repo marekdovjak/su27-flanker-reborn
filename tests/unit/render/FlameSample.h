@@ -7,10 +7,43 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <vector>
 
 namespace reborn::test
 {
+
+// The model's bytes in an array of its own (no std::vector: Symbian's compiler A has only the freestanding headers).
+class FlameBytes
+{
+public:
+    void push_back(uint8_t v)
+    {
+        bytes_[size_++] = v;
+    }
+    uint8_t& operator[](size_t at)
+    {
+        return bytes_[at];
+    }
+    const uint8_t* data() const
+    {
+        return bytes_.data();
+    }
+    size_t size() const
+    {
+        return size_;
+    }
+    const uint8_t* begin() const
+    {
+        return data();
+    }
+    const uint8_t* end() const
+    {
+        return data() + size_;
+    }
+
+private:
+    std::array<uint8_t, 256> bytes_{}; // a flame takes 244
+    size_t size_ = 0;
+};
 
 struct FlameSample
 {
@@ -24,9 +57,9 @@ struct FlameSample
     uint16_t inner = kWhite;                  // the short shell's colour
     uint16_t second = data::kModelColourNone; // the faces' second colour: none, they are seen through
     int16_t forward = 0;                      // how far before its middle the flame begins
-    std::vector<uint8_t> bytes() const
+    FlameBytes bytes() const
     {
-        std::vector<uint8_t> b;
+        FlameBytes b;
         const auto u8 = [&](uint32_t v) { b.push_back(static_cast<uint8_t>(v)); };
         const auto u16 = [&](uint32_t v)
         {

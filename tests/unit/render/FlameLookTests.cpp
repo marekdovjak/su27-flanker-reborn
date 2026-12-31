@@ -11,7 +11,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <vector>
 
 namespace data = reborn::data;
 namespace modern = reborn::render::modern;
@@ -36,7 +35,7 @@ std::array<float, data::kFillPatterns> shares()
 
 modern::FlameShape flameOf(const FlameSample& sample, bool part = false)
 {
-    const std::vector<uint8_t> bytes = sample.bytes();
+    const reborn::test::FlameBytes bytes = sample.bytes();
     data::Model model;
     REQUIRE(model.open(bytes) == data::ModelError::None);
     return modern::flameShape(model.root(), model.root().faceCount(), shares(), part);
@@ -139,7 +138,7 @@ TEST_CASE("soft flames: a flame is all see-through in fire's colours and long ba
     ahead.forward = 1600;
     CHECK(flameOf(ahead).count == 0);
     // A face or two are a flame only within one.
-    const std::vector<uint8_t> bytes = FlameSample{}.bytes();
+    const reborn::test::FlameBytes bytes = FlameSample{}.bytes();
     data::Model model;
     REQUIRE(model.open(bytes) == data::ModelError::None);
     CHECK(modern::flameShape(model.root(), 2, shares(), false).count == 0);

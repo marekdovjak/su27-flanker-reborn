@@ -2508,7 +2508,7 @@ TEST_CASE("modern objects: a soft flame is brighter than what is behind it, the 
     drawn.renderer->setTables(tables);
     const auto made = std::make_unique<ShadowScene>();
     made->models.trig = &made->trig;
-    const std::vector<uint8_t> bytes = reborn::test::FlameSample{}.bytes();
+    const reborn::test::FlameBytes bytes = reborn::test::FlameSample{}.bytes();
     data::Model model;
     REQUIRE(model.open(bytes) == data::ModelError::None);
     constexpr uint32_t kFlame = 3;
