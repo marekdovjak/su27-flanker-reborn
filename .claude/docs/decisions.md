@@ -171,6 +171,7 @@ None.
 | 2026-12-31 | **0.5.4 with the name, the ARM package and the instructions** (Marek: "sprav release 0.5.4"): the release on GitHub, three zips; the flight and the picture as in 0.5.3. |
 | 2026-12-31 | **The modern picture keeps the original's flat look; no "Flanker 2.0"** (Marek): "cielom nieje vyrobit novy Flanker 2.0, ale zachovat tento flat vizual originalnej hry, len s malymi vylepseniami (ako tie ktore sme uz spravili)". So no detail textures of the ground (E9) and nothing like them; an extra is small, as the hills, the sea, the smoke and the shadows are, and the player can switch each one off. For the original's whole look there is F12 (Marek: "na to je prepinac f12"), so no switches for it in the menu (`roadmap-plan.md` "The modern picture's extras"). |
 | 2026-12-31 | **No several monitors (E14) and no VR (E18)** (Marek): both out of the plan. |
+| 2026-12-31 | **The original's clouds in every look, soft and seen through in the modern one** (Marek, who saw the first soft ones, dense in their middle: "tym oblakom by sa skor hodila nejaka priesvitnost"). Small choices made on the way, his to change: the flames of the engines and the missiles' motors and the soft clouds go by the setting `smoke`, on the page GRAPHICS "Smoke, clouds" (a setting of their own would need a row the phone's page has no room for); the clouds' reach by `object-distance` ends at four times the original's, 120 km (the alternative, all of it, is some two thousand clouds). He has not flown with either yet. |
 
 ## Waiting for Marek
 

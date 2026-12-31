@@ -58,6 +58,7 @@ struct WorldView
     int32_t sunHeight = 0; // the glare's most
     bool cloudLayer = false;
     int32_t cloudHeight = 0;
+    std::span<const scene::DrawnCloud> clouds{}; // the layer's, drawn around the camera
     // The objects of the object list in its order with their drawn poses and state words; the one whose cockpit is
     // shown is not drawn (its kind 0 while the cockpit's scene is drawn).
     std::span<const scene::DrawnObject> objects{};
@@ -256,6 +257,7 @@ private:
     void drawItem(const Item& item, Painter& painter);
 
     // The objects (WorldObjects.cpp).
+    void drawClouds();
     void drawObjects(bool afterGround);
     void drawObject(const scene::DrawnObject& object);
     void drawCellObjects(const data::MapCell& cell, const scene::DrawnCell* changed);

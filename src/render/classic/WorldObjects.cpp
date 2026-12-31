@@ -121,6 +121,28 @@ void WorldDraw::shadeLit(const Vector3s& normal, uint16_t colour)
                                camera_.sunLight, camera_.ambient, kColourBase));
 }
 
+// ---- the cloud layer ----
+
+// CloudLayer_draw: the layer's clouds in the camera's square of the world and the eight around it, each an object of
+// its kind.
+void WorldDraw::drawClouds()
+{
+    if (!view_->cloudLayer)
+    {
+        return;
+    }
+    for (int32_t right = -scene::kCloudRing; right <= scene::kCloudRing; ++right)
+    {
+        for (int32_t ahead = -scene::kCloudRing; ahead <= scene::kCloudRing; ++ahead)
+        {
+            for (const scene::DrawnCloud& cloud : view_->clouds)
+            {
+                drawObject(scene::cloudObject(cloud, camera_.pose.position, right, ahead));
+            }
+        }
+    }
+}
+
 // ---- the object list's objects ----
 
 void WorldDraw::drawObjects(bool afterGround)
@@ -144,6 +166,10 @@ void WorldDraw::drawObjects(bool afterGround)
 // only; else the model in the drawn pose, with the object's state words.
 void WorldDraw::drawObject(const scene::DrawnObject& object)
 {
+    if (models_ == nullptr)
+    {
+        return;
+    }
     if (object.trail >= 0)
     {
         if (static_cast<size_t>(object.trail) < view_->trails.size())

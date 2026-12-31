@@ -5,6 +5,7 @@
 set(sources
   ModernCamera.h ModernCamera.cpp SkyBackdrop.h SkyBackdrop.cpp Stars.h Stars.cpp LampGlow.h PictureFade.h
   HillRelief.h HillRelief.cpp SeaLook.h SeaLook.cpp SmokeLook.h SmokeLook.cpp FlameLook.h FlameLook.cpp
+  CloudLook.h CloudLook.cpp
   TileNoise.h ShadowGround.h ShadowGround.cpp
   PictureFade.cpp GroundCells.h GroundCells.cpp PackedCorners.h PackedCorners.cpp
   SmoothMotion.h SmoothMotion.cpp OverlayLayout.h OverlayLayout.cpp PictureTiles.h PictureTiles.cpp

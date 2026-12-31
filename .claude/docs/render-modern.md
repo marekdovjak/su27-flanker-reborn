@@ -57,6 +57,8 @@ the RGB comparison (`frames.md` "frame-diff").
 - `src/render/modern/SmokeLook.h`, `src/render/modern/SmokeLook.cpp` — the soft smoke: a picture's billows, sorted, an
   effect's puffs between two steps, their light, the billows' tile ("The soft smoke"; portable, no GL);
   `src/render/modern/SmokePainter.h`, `src/render/modern/SmokePainter.cpp` — they drawn.
+- `src/render/modern/CloudLook.h`, `src/render/modern/CloudLook.cpp` — a cloud's model as soft pieces ("The soft
+  clouds"; portable, no GL);
 - `src/render/modern/FlameLook.h`, `src/render/modern/FlameLook.cpp` — which models are a flame, a flame as a soft body
   along its axis ("The soft flames"; portable, no GL).
 - `src/render/modern/TileNoise.h` — the noise the hills' and the smoke's tiles are made of (portable, no GL).
@@ -105,6 +107,7 @@ the RGB comparison (`frames.md` "frame-diff").
 - `tests/unit/render/SeaLookTests.cpp` — the waves' tile, the map's sea, the sun's glint (no context).
 - `tests/unit/render/SmokeLookTests.cpp` — the billows' tile, the pieces' order and places, an effect between two steps
   (no context).
+- `tests/unit/render/CloudLookTests.cpp` — a cloud's outline filled, its pieces' shades, near and far (no context);
 - `tests/unit/render/FlameLookTests.cpp` — a flame's layers, its density from the side and from behind (no context), on
   the model `tests/unit/render/FlameSample.h` writes.
 - `tests/unit/render/ShadowGroundTests.cpp` — the faces a shadow lies on, on a ridge the test writes (no context).
@@ -638,7 +641,7 @@ drawn by one call each:
 
 ### The soft smoke
 
-This program's own addition (the setting `smoke`; only in the look `smooth`): the trails, the smoke plumes and the
+This program's own addition (the setting `smoke`, which the flames and the clouds go by too; only in the look `smooth`): the trails, the smoke plumes and the
 explosions as billows in place of ribbons, discs and flat faces of eight corners. Where each puff is, how large, of what colour and how
 dense stays the original's course; only how it is drawn changes. Three settings (`Smoke`):
 
@@ -688,6 +691,29 @@ a motor as one soft body along its axis. How long, how wide and how dense it is 
   little; the yellow turns redder towards the end. They are pieces of the soft smoke: its order, its room, its depth test.
 - **`strong`**: denser, with its light in the air around it.
 - **Known**: it lights nothing but the air. The radar's screen and the flat look keep the faces.
+
+### The soft clouds
+
+The original's cloud layer (`render-classic.md` "The cloud layer") is in every look: `ModernObjects::cloudLayer` lists its
+clouds as objects, by `object-distance` farther than the original, four times at most (`kMostCloudReach`, 120 km), with as many more
+squares around the camera. In the look `smooth` the setting `smoke` makes them soft; `off` and
+the look `flat` have the models' faces.
+
+- **The shape stays the model's** (`cloudShapeOf`, once a kind): a round piece for each of its half domes, where it stands
+  and as large, and flat eggs filling its outline between them (`fillCloud`), so that the domes stand out over the
+  middle. At most 96 pieces (`CloudShape::kMostPieces`); the game's have up to 39.
+- **Its two shades stay the model's** too: the dark one on the flat side, the light one a little above it; from right below a
+  piece is dark, from above light. Cut softly at the flat side. By night the palette's.
+- **Seen through** (Marek, 2026-12-31): a piece hides under a half of what is behind it, several over one another in the
+  middle most of it; the least at the rim. Drawn by `SoftSmoke::cloud` and the smoke's program as its pieces, sorted with the smoke.
+- **A piece stands upright** in the world whichever way the eye is turned or banked, so nothing in it turns with the view;
+  from below and above it is as high as it is wide.
+- **Far off** every second piece thins out, then every second of the rest, the others growing wider and denser: nothing
+  jumps. Over the last quarter of its reach a whole cloud thins out.
+- **The eye in a cloud**: the haze over the view, as in a puff.
+- **`strong`**: deeper billows, a stronger light and dark, a little denser.
+- **Known**: a cloud throws no shadow and dims nothing under it; the sun is hidden by the layer as the original has it,
+  by the height alone, not by a cloud before it.
 
 ### The shadows on the ground's shape
 
@@ -1203,11 +1229,13 @@ each, **verified** 2026-12-22): the mission's ground units drawn by both.
 farthest first, none behind or beside the view; the haze as the eye comes in; what a burst sends into the ground; an
 effect's puffs between two ages; more pieces than the room, counted. `ModernObjectsTests.cpp` has a plume, a trail and an explosion with the look, in the
 smooth look only, and a flame. `FlameLookTests.cpp`: what is a flame and what is none, its layers' ends and widths; the same
-density from the side and from behind, even along it, none past its rim; fewer pieces farther off. `ShadowGroundTests.cpp`, on a ridge it writes: without a mesh one piece at sea level, over one slope one
+density from the side and from behind, even along it, none past its rim; fewer pieces farther off. `CloudLookTests.cpp`: an outline filled, nothing outside it, an end with bulges far too small;
+a piece's shades from beside, above and below; far off fewer pieces, their shares together without a jump. `ModernObjectsTests.cpp` has the layer by the
+objects' reach, four times at most, soft with the look only; `ModernObjectsGameTests.cpp` each of the game's eight clouds. `ShadowGroundTests.cpp`, on a ridge it writes: without a mesh one piece at sea level, over one slope one
 piece in its plane, over the crest and the foot every ray along the sun on the ground, a slope turned away from the sun
 or above what throws the shadow left out. `GroundMeshesGameTests.cpp` lays shadows on the hills of the game's map: the rays
 end on the ground as it is drawn (all but a few in ten thousand, at its folds). `ModernTests.cpp`: smoke over the
-picture, brighter toward its fire; a flame brightest at its middle, fading without a step to its rim; a shadow over a ridge's crest darkening each pixel of both slopes once; each of the two off
+picture, brighter toward its fire; a flame brightest at its middle, fading without a step to its rim; a cloud's piece dark below, light above, nothing under its flat side; a shadow over a ridge's crest darkening each pixel of both slopes once; each of the two off
 the same in every pixel.
 
 `tests/unit/render/OverlayLayoutTests.cpp`: the overlay's mapping (centred, the status line across), the HUD's pitch

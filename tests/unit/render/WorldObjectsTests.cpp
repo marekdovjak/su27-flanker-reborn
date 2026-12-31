@@ -681,3 +681,58 @@ TEST_CASE("world objects: a smoke plume's puffs, dark at its source, thin above,
     drawInto(draw, v, PaintDriver::Smooth);
     CHECK(g_kept.countOf(PrimitiveKind::SmokePolygon) == 8);
 }
+
+TEST_CASE("world objects: a cloud stands in every square of the world at its place in it, the squares by the eye's")
+{
+    namespace scene = reborn::scene;
+    constexpr int32_t kSide = scene::kCloudSquareSide;
+    const scene::DrawnCloud cloud{kKind, {1000, 70000, kSide - 1000}};
+    // The square of an eye before the world's origin begins at -kSide.
+    for (const fixed::Vector3i eye :
+         {fixed::Vector3i{5, 100, 5}, {kSide - 1, 0, kSide - 1}, {-1, 0, 3 * kSide + 77}, {-3 * kSide, 9, 0}})
+    {
+        const auto first = [](int32_t v) { return v >= 0 ? v / kSide * kSide : -((-v + kSide - 1) / kSide) * kSide; };
+        const fixed::Vector3i at = scene::cloudPlace(cloud, eye, 0, 0);
+        CHECK(at.x == first(eye.x) + 1000);
+        CHECK(at.y == 70000);
+        CHECK(at.z == first(eye.z) + kSide - 1000);
+        const fixed::Vector3i beside = scene::cloudPlace(cloud, eye, 1, -1);
+        CHECK(beside.x == at.x + kSide);
+        CHECK(beside.y == at.y);
+        CHECK(beside.z == at.z - kSide);
+    }
+    // Past the world's end it comes from its beginning.
+    const fixed::Vector3i last = scene::cloudPlace(cloud, {INT32_MAX, 0, 0}, 1, 0);
+    CHECK(last.x == INT32_MIN + 1000);
+    const scene::DrawnObject object = scene::cloudObject(cloud, {5, 100, 5}, 0, 0);
+    CHECK(object.kind == kKind);
+    CHECK(object.id == 0);
+    CHECK(object.drawn.axes.axis[1].y == kOne);
+}
+
+TEST_CASE(
+    "world objects: the cloud layer's clouds are drawn while there is one, not for the radar's map nor the model alone")
+{
+    Sample s;
+    s.partVisibility = 0xFFFF;
+    WorldDraw& draw = freshDraw(s, 10000);
+    WorldView view = viewWith(4000, 0);
+    view.objects = {};
+    const int32_t inSquare = view.pose.position.z & (reborn::scene::kCloudSquareSide - 1);
+    // One ahead in the eye's square, one behind the eye.
+    const std::array<reborn::scene::DrawnCloud, 2> clouds{
+        {{kKind, {0, view.pose.position.y, inSquare + 4000}}, {kKind, {0, view.pose.position.y, inSquare - 4000}}}};
+    view.clouds = clouds;
+    drawInto(draw, view);
+    CHECK(modelPolygons() == 0);
+    view.cloudLayer = true;
+    drawInto(draw, view);
+    CHECK(modelPolygons() == 1);
+    view.objectsAlone = true;
+    drawInto(draw, view);
+    CHECK(modelPolygons() == 0);
+    view.objectsAlone = false;
+    view.cameraFlags = 0x4000; // the radar screen's camera
+    drawInto(draw, view);
+    CHECK(modelPolygons() == 0);
+}

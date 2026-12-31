@@ -300,6 +300,28 @@ bool bodyStateWords(const sim::World& world, const sim::SimObject& body, DrawnOb
     return false;
 }
 
+core::fixed::Vector3i cloudPlace(const DrawnCloud& cloud, const core::fixed::Vector3i& eye, int32_t right,
+                                 int32_t ahead)
+{
+    // The eye's square by its low bits cleared (past the world's edge it wraps), the cloud's place in it.
+    const auto along = [](int32_t at, int32_t from, int32_t squares)
+    {
+        const int32_t square = x86::sub(from, from & (kCloudSquareSide - 1));
+        return x86::add(x86::add(square, x86::mul(squares, kCloudSquareSide)), at & (kCloudSquareSide - 1));
+    };
+    return {along(cloud.position.x, eye.x, right), cloud.position.y, along(cloud.position.z, eye.z, ahead)};
+}
+
+DrawnObject cloudObject(const DrawnCloud& cloud, const core::fixed::Vector3i& eye, int32_t right, int32_t ahead)
+{
+    DrawnObject object;
+    object.kind = cloud.kind;
+    object.drawn.axes = core::fixed::identityAxes();
+    object.drawn.position = cloudPlace(cloud, eye, right, ahead);
+    object.pose = object.drawn;
+    return object;
+}
+
 void takeSnapshot(sim::World& world, const Views& views, int32_t glare, uint32_t step, uint32_t picture,
                   FrameSnapshot& snapshot)
 {
@@ -325,6 +347,11 @@ void takeSnapshot(sim::World& world, const Views& views, int32_t glare, uint32_t
     snapshot.timeOfDay = world.timeOfDay.state;
     snapshot.cloudLayer = world.cloudLayer;
     snapshot.cloudHeight = world.atmosphere.cloudHeight;
+    static_assert(kClouds == sim::World::kClouds);
+    for (size_t i = 0; i < kClouds; ++i)
+    {
+        snapshot.clouds[i] = {world.cloudObjects[i].kind, world.cloudObjects[i].position};
+    }
     snapshot.objectCount = 0;
     snapshot.objectsLeftOut = 0;
     snapshot.trailCount = 0;

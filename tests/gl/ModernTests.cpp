@@ -14,6 +14,8 @@
 #include "render/modern/ModernCamera.h"
 #include "render/modern/ModernRenderer.h"
 #include "render/modern/SkyBackdrop.h"
+#include "render/modern/SmokeLook.h"
+#include "render/modern/SmokePainter.h"
 #include "scene/FrameSnapshot.h"
 #include "scene/ObjectModels.h"
 #include "scene/PictureLooks.h"
@@ -2183,6 +2185,76 @@ TEST_CASE("modern objects: soft smoke over the picture, its fire the brighter si
     REQUIRE(drawn.capture());
     CHECK(drawn.rgba == before);
     drawn.renderer->setObjectModels(nullptr, nullptr);
+}
+
+TEST_CASE("modern objects: a soft cloud's piece: dark on its flat side, light above, nothing under it, soft at its rim")
+{
+    namespace gl = reborn::render::gl;
+    reborn::render::gl::Functions* context = glTestContext();
+    REQUIRE(context != nullptr);
+    const reborn::render::gl::Functions& f = *context;
+    gl::Target target;
+    REQUIRE(gl::makeTarget(f, target, 640, 480));
+    // Looking along the world's z.
+    scene::ViewCamera from;
+    from.pose.axes.axis[0] = {0x4000, 0, 0};
+    from.pose.axes.axis[1] = {0, -0x4000, 0};
+    from.pose.axes.axis[2] = {0, 0, 0x4000};
+    from.rect.set(0, 0, 640, 480);
+    from.corners = scene::cockpitCorners(from.rect, 100, 100);
+    modern::ModernCamera camera;
+    REQUIRE(camera.place(from, modern::CameraTarget{640, 480, modern::kFieldOfViewOriginal}));
+    std::array<float, 16> projection{};
+    camera.matrix(100.0f, 100000.0f, projection);
+    const auto smoke = std::make_unique<modern::SoftSmoke>();
+    const auto painter = std::make_unique<modern::SmokePainter>();
+    for (const modern::Smoke look : {modern::Smoke::Soft, modern::Smoke::Strong})
+    {
+        CAPTURE(static_cast<int>(look));
+        char log[512] = {};
+        REQUIRE_MESSAGE(painter->create(f, look, log, sizeof log), log);
+        smoke->begin(camera, look);
+        modern::CloudPuff puff;
+        puff.at = {0.0f, 0.0f, 10000.0f};
+        puff.wide = puff.high = 1500.0f;
+        puff.share = 1.0f;
+        puff.top = {0.8f, 0.8f, 0.8f, 0.0f};
+        puff.under = {0.4f, 0.4f, 0.4f, 0.0f};
+        puff.strong = look == modern::Smoke::Strong;
+        smoke->cloud(puff);
+        smoke->sort();
+        REQUIRE(smoke->count() == 1);
+        f.bindFramebuffer(gl::kFramebuffer, target.framebuffer);
+        f.viewport(0, 0, 640, 480);
+        f.disable(gl::kDepthTest);
+        f.clearColor(0.0f, 0.0f, 1.0f, 1.0f);
+        f.clear(gl::kColorBufferBit);
+        f.enable(gl::kBlend);
+        painter->draw(*smoke, modern::smokeLight(camera, {0.0f, 1.0f, 0.0f}, true, look), projection);
+        f.disable(gl::kBlend);
+        std::vector<uint8_t> rgba(640 * 480 * 4);
+        f.readPixels(0, 0, 640, 480, gl::kRgba, gl::kUnsignedByte, rgba.data());
+        painter->destroy();
+        const int high = static_cast<int>(1500.0f / 10000.0f * camera.pixelsY);
+        const Pixel low = at(rgba, 640, 480, 320, 240 - high / 10);
+        const Pixel top = at(rgba, 640, 480, 320, 240 - high / 2);
+        CHECK(top.r > low.r + 30);
+        CHECK(low.r > 60);
+        CHECK(top.b < 250);
+        CHECK(same(at(rgba, 640, 480, 320, 240 + high), data::Rgb{0, 0, 255}));
+        CHECK(same(at(rgba, 640, 480, 320, 240 - 2 * high), data::Rgb{0, 0, 255}));
+        // Upwards it thins out in no step larger than a few shades.
+        int last = at(rgba, 640, 480, 320, 240 - high / 2).r;
+        for (int y = 240 - high / 2; y > 240 - 2 * high; --y)
+        {
+            CAPTURE(y);
+            const int here = at(rgba, 640, 480, 320, y).r;
+            CHECK(here >= last - 40);
+            last = here;
+        }
+    }
+    gl::deleteTarget(f, target);
+    CHECK(f.getError() == gl::kNoError);
 }
 
 TEST_CASE("modern objects: a soft flame is brighter than what is behind it, the most at its middle, soft at its rim")

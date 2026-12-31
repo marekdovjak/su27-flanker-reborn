@@ -245,6 +245,63 @@ TEST_CASE("modern objects: every model of SHPLIB.LBB builds into meshes")
     CHECK(engines == 2);
 }
 
+TEST_CASE("modern objects: every cloud of the game as a soft cloud, near, far, from below and above")
+{
+    Game* g = game();
+    if (g == nullptr)
+    {
+        MESSAGE("REBORN_GAME_DIR not set: skipped");
+        return;
+    }
+    REQUIRE(g->loaded.error == scene::ObjectModelsError::None);
+    const std::optional<data::PictureTables> tables = data::readPictureTables(g->folder.file("FSIM.LBB"));
+    REQUIRE(tables.has_value());
+    auto meshes = std::make_unique<modern::ModelMeshes>();
+    meshes->build(g->models, nullptr, nullptr);
+    auto objects = std::make_unique<modern::ModernObjects>();
+    objects->setModels(&g->models, meshes.get(), &*tables);
+    objects->setSmoke(modern::Smoke::Soft);
+    auto snapshot = std::make_unique<scene::FrameSnapshot>();
+    snapshot->viewDrawn = true;
+    snapshot->view = scene::ViewKind::Outside;
+    snapshot->camera.pose.axes.axis[0] = {0x4000, 0, 0};
+    snapshot->camera.pose.axes.axis[1] = {0, -0x4000, 0};
+    snapshot->camera.pose.axes.axis[2] = {0, 0, 0x4000};
+    snapshot->camera.rect.set(0, 0, 640, 480);
+    snapshot->camera.corners = scene::cockpitCorners(snapshot->camera.rect, 100, 100);
+    snapshot->palette.fill(data::Rgb{uint8_t{170}, uint8_t{170}, uint8_t{170}});
+    snapshot->timeOfDay.ambient = 0x2000;
+    snapshot->cloudLayer = true;
+    modern::ModernCamera camera;
+    size_t most = 0;
+    for (const uint32_t kind : {303u, 304u, 305u, 306u, 307u, 312u, 313u, 314u})
+    {
+        CAPTURE(kind);
+        REQUIRE(g->models.shape(kind) != nullptr);
+        for (const int32_t height : {-20000, 0, 20000})
+        {
+            CAPTURE(height);
+            // 60,000 units before the eye, the layer's other clouds beside it.
+            snapshot->camera.pose.position = {0x80000, 0x80000, 0x10000};
+            for (scene::DrawnCloud& cloud : snapshot->clouds)
+            {
+                cloud = {kind, {0x80000, 0x80000 + height, 0x10000 + 60000}};
+            }
+            REQUIRE(camera.place(snapshot->camera, modern::CameraTarget{640, 480, modern::kFieldOfViewOriginal}));
+            objects->setSettings(modern::ObjectSettings{1, 1, 3});
+            objects->build(*snapshot, camera);
+            CHECK(objects->draws().empty());
+            REQUIRE(objects->smoke() != nullptr);
+            CHECK(objects->smoke()->leftOut() == 0);
+            const size_t pieces = objects->smoke()->count();
+            CHECK(pieces >= scene::kClouds * 20);
+            CHECK(pieces <= scene::kClouds * modern::CloudShape::kMostPieces * 2);
+            most = pieces > most ? pieces : most;
+        }
+    }
+    MESSAGE("the most pieces of one cloud: ", most / scene::kClouds);
+}
+
 TEST_CASE("modern objects: the models built one by one as they are asked for are those built at once")
 {
     Game* g = game();

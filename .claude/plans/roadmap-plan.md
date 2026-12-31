@@ -75,7 +75,7 @@ player, cost of the work, risk; Marek chooses which and in what order (`decision
 | E12 | **The sun's bloom and a halo**, the horizon's glow at dawn and dusk over the bands' colours; only if he asks, as E10 | medium | low to medium | low: overdone easily |
 | E13 | **Brightness, gamma** and the shading in linear light; palette editions (other colour sets of the game's 236 colours, the player's own) | low to medium | low | low |
 | E15 | **The HUD in the outside views** (a setting), the cockpit's panel hidden (the HUD alone) | low to medium | low | low |
-| E17 | **Smoke, trails, contrails, explosions** as soft particles: built 2026-12-30 (`render-modern.md` "The soft smoke"); the flames with them 2026-12-31 ("The soft flames"); left: the speed on the iPad and the Android tablet; the cloud layer as soft clouds; their draw distance by the multiplier | high | medium to high | low: their simulation is built |
+| E17 | **Smoke, trails, contrails, explosions** as soft particles: built 2026-12-30 (`render-modern.md` "The soft smoke"); the flames and the cloud layer with them 2026-12-31 ("The soft flames", "The soft clouds"); left: the speed on the iPad and the Android tablet; their draw distance by the multiplier | high | medium to high | low: their simulation is built |
 
 Smaller ideas: debris on hits falling to the ground (picture only); a camera to look at a crash site; a "recover" after a
 crash or ejection, only as an option recorded in a track's head (it changes the flight).

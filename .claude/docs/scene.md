@@ -1147,8 +1147,9 @@ pose (`render-modern.md` "Smooth motion"), tested on every platform.
 
 `FrameSnapshot`, taken after a frame's steps and filled at its picture's end: the step, the picture's number, the time,
 the view and its camera, the eye's height, the g, the glare, the prediction, the time of day the picture draws with and
-the one after its end, the fade, the frame's palette, the world's cloud layer and its height (the modern renderer
-hides the sun below its top, `render-modern.md` "The sun"), every object's drawn pose (at most 512) with its kind, flags and
+the one after its end, the fade, the frame's palette, the world's cloud layer, its height (the modern renderer
+hides the sun below its top, `render-modern.md` "The sun") and its seven clouds (`DrawnCloud`; `cloudPlace` puts one into a square
+of the world, `render-classic.md` "The cloud layer"), every object's drawn pose (at most 512) with its kind, flags and
 the state words its model reads (`DrawnObject`). For the modern renderer's smooth motion (`render-modern.md` "Smooth
 motion"): the latest step's time (`stepClock`, the world's clock; its state stands for `stepClock / stepsPerSecond`
 s of the day: `stepTimeUs`, `stepLengthUs`), the steps a second (the simulation's rates) and the clock's speed; each

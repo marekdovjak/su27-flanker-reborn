@@ -18,8 +18,8 @@ both views, the world's primitives are the original's in their order and its 3D 
 pixel (**verified** 2026-12-20, "Tests"). The scene's 2D overlay is drawn by it item by item (M4 step 9; "The 2D
 overlay"). The trails (M6a step 9, "The trails"; `AIR6_ROUTE`'s outside frames with the T key's smoke the original's
 pixel for pixel, **verified** 2026-12-22), the AI aircraft's and the ground units' state words and the flight's own
-cells (the mission's ground objects) are drawn as the original draws them. The radar screen's frame and map are drawn item by item as the original draws them, and what its camera draws of the world by the original's rules (M6e step 6, 2026-12-23 and 24; `scene.md` "The radar screen"). **Planned**: the smoke puffs and the effects
-(with their simulation), the cloud layer. Classic smooth's primitives are built (M6f
+cells (the mission's ground objects) are drawn as the original draws them. The radar screen's frame and map are drawn item by item as the original draws them, and what its camera draws of the world by the original's rules (M6e step 6, 2026-12-23 and 24; `scene.md` "The radar screen"). The cloud layer is drawn ("The cloud layer").
+Classic smooth's primitives are built (M6f
 step 5, 2026-12-23): the scene's choices under the original's OpenGL driver and the driver's look of each call
 ("Classic smooth: the original's OpenGL driver"); its picture is drawn through the GL layer and shown by F12 (M6f step
 7, 2026-12-23: "Classic smooth: the picture drawn").
@@ -509,7 +509,7 @@ puts each on the list with a depth; the list is sorted, then drawn from its firs
 All **read** from the original's code; **verified** 2026-12-20 by the reference frames ("Tests"). `WorldDraw::draw`
 makes the view camera's scene for the world (the original's `DrawScene` with its world) from a `WorldView` (the
 camera's pose, the view's rectangle and corners as the views placed them, the time of day's camera flags, sun and
-light, the cloud layer, the objects with their drawn poses and state words, the subject not drawn, the simulation's
+light, the cloud layer and its clouds, the objects with their drawn poses and state words, the subject not drawn, the simulation's
 steps, the object detail) and draws it through a `Painter`. `WorldView::objectsAlone`, which no flight sets, leaves out
 the sky, the sun and the ground: one model over what the target holds (the encyclopedia on Symbian, `player.md` "The
 menu").
@@ -598,6 +598,23 @@ tree from level 0:
   each in view a dot whose size grows as it nears (`6 - (length >> (shift + 10))`: a pixel at 0 or less, else that dot
   symbol), at `0x7E0B`. All drawn in light grey (7) when the pixel under the first is one of the day's colours `0xDC`,
   `0xE2`, else in black.
+
+### The cloud layer
+
+Which missions have one: `sim.md`, the weather record (none of the game's own folder `MISSION`; about forty of the later
+ones, and any of a player's own). Drawn first in the scene, before the objects and the sky (`WorldDraw::drawClouds`):
+
+- **Where** (**read**; **verified** 2026-12-31 below): seven clouds, each an object of its kind with the world's axes, at
+  the layer's height; their places lie in one square of 32,768 m and repeat in every square of the world. Drawn are those
+  of the camera's square and the eight around it (`scene::cloudPlace`), each by the ordinary rules of an object: its draw
+  distance of 30,000 m, its level of detail, the draw list's sort. So on the map from its usual height none is seen.
+- **The models** (`OBLAKO_1` to `OBLAKO_8`, the kinds 303 to 307 and 312 to 314; **verified** 2026-12-31): a flat outline of
+  about 25 corners, dark below and light above, and at the nearer level of detail about 25 half domes on its rim, each a part turned and scaled by
+  constants. No shadow, no colours of their own.
+- **For whom**: the view's camera, the mirrors' too. The radar screen's camera and a model drawn alone have none.
+- **Against the original** (**verified** 2026-12-31): the later mission's track `INTERCEP` from outside, recorded by the original at the
+  steps 80 to 480, clouds in each picture: in five of six frames all 295,680 pixels of the world the same; in the sixth 23 beside the
+  aircraft differ, none on a cloud (why is not known; the original was recorded once, so its own noise is not known either).
 
 ### The items drawn
 
@@ -1011,7 +1028,8 @@ which no flight here repeats (as if the game had run under OpenGL from the start
   out; a colour word shaded flat by the ambient and its ramp, grey, self-lit, the scene's blinking slot, a face not
   drawn; a patterned face transparent, of one colour and of two; a part drawn and hidden by its slot's bit (inverted or
   not); the shadow by day only, black in the shadow's pattern (fill 6 under the smooth driver); a smooth face shaded
-  by its corners' normals, flat when they agree or unlit; the smoke's puffs as fans.
+  by its corners' normals, flat when they agree or unlit; the smoke's puffs as fans; the clouds' places in the squares
+  of the world, past its end too, drawn while there is a layer, none beside a model drawn alone.
 - `tests/unit/render/WorldDrawTests.cpp` also, every platform: the smooth driver's kinds and records, its calls not
   rasterised and its fallback's rasterised, `smoothLook` on each kind (the alpha, the stipple, the dropped corner, the
   skip, the entries, the move and its slip, the fan's middle), `SmoothStipples`' slip, the bands' next colours.
