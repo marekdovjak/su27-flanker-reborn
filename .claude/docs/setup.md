@@ -59,8 +59,8 @@ libdecor-0-plugin-1-gtk zenity`. The graphics card then draws with `GALLIUM_DRIV
 **A button in Windows' taskbar and no window**, with `[WARN:COPY MODE]` in its title: a fault of WSL's own, not the program's
 (**seen** 2026-12-31 with WSL 2.7.14). WSLg got no memory shared with Windows (`/mnt/wslg/weston.log`:
 `rdp_allocate_shared_memory: Failed to open`), and the windows of all Linux programs stay empty, by X11 and by Wayland; the
-program draws all the same. `wsl --update`, then `wsl --shutdown`: it is reported solved in WSL 3.0.3 (microsoft/WSL issue
-41903), not tried here yet.
+program draws all the same. `wsl --update`, then `wsl --shutdown` cured it here: WSL 3.0.5 shows the window (microsoft/WSL
+issue 41903 says solved in 3.0.3).
 
 ## Symbian, compiler B: symbian-platform in WSL
 
