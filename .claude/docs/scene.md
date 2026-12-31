@@ -850,7 +850,9 @@ reads from the picture").
 
 **Its zoom** is the keys' (`-` and `=` outside the ground radar's search, `sim.md` "The keys"), which the drawing
 clamps there, as the original clamps its own global: within 3..8, and within 4..8 in НАВ. The scale text is
-`1 << zoom`. A flight starts at 0, so the first picture that draws the screen puts it at 3 (4 in НАВ).
+`1 << zoom`. A flight starts at 0, so the first picture that draws the screen puts it at 3 (4 in НАВ). The drawing
+itself always has the zoom held so (`radarScreenInputs`), also where only a wide window shows the screen, beside the
+frame; the keys' own value is held only by a picture that shows the screen in the frame, as the original's.
 
 **Its three looks**, by the master mode:
 

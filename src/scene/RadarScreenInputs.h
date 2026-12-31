@@ -70,7 +70,7 @@ struct RadarScreenInputs
     static constexpr size_t kEmitters = 10;
 
     bool failed = false; // the screen's own failure: its background alone
-    int32_t zoom = 0;    // the keys', already clamped by this picture's drawing
+    int32_t zoom = 0;    // the keys', held in the mode's range (clampedRadarZoom)
     int32_t masterMode = 0;
     int32_t navMode = 0;
     int32_t heading = 0;

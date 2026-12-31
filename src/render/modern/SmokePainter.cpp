@@ -70,7 +70,7 @@ constexpr const char* kFragment =
     "        fragmentColour = vec4(tint.rgb * thick, 0.8 * thick);\n"
     "        return;\n"
     "    }\n"
-    "    if (dense.y < -1.5)\n" // the light in the air around a fire: added alone
+    "    if (dense.y < -50.0)\n" // (kMarkedBelow) the light in the air around a fire: added alone
     "    {\n"
     "        float near = max(inside, 0.0);\n"
     "        fragmentColour = vec4(tint.rgb * dense.x * near * near, 0.0);\n"

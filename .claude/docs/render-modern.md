@@ -637,6 +637,9 @@ drawn by one call each:
   one before: over an airfield some 450 to 770 draws become 8 to 70. A larger model stays a draw of its own, sooner taken
   by the driver than counted by the processor. A group of trees, one draw, is in the list but for the nearest level of the two
   larger ones (452 and 505 corners).
+- **Never gathered** (`mayBeGathered`): a draw that fades, has square lights, a marking drawn over what covers it, a
+  shadow cut at the ground's edges, or see-through faces drawn as soft puffs (a burst: in the list they would be drawn
+  as they are, over the billow).
 - **An object's parts together or none** (`keepWhole`, since 2026-12-29): all of them when they have at most so many corners each
   on the average (an aircraft near by: 46 parts, some 3,100 corners), else each by itself. With the small ones alone in the
   list single pixels of what is behind showed through along the seams (up to 18 in a picture of the player's aircraft from
@@ -682,7 +685,9 @@ dense stays the original's course; only how it is drawn changes. Three settings 
   billows along it, which stay where they were laid.
 - **The end of their reach**: a plume and a trail thin out over its last quarter (`thinning`), as the clouds do, instead of
   going at once.
-- **The order**: every piece of a picture from the farthest, in each depth pass after the marks, the depth tested, none written; at most
+- **The order**: every piece of a picture from the farthest by the straight way from the eye (a cloud's, a puff's and
+  a trail's alike, so a trail behind a cloud is behind it at the view's sides too and no turn of the view changes the
+  order), in each depth pass after the marks, the depth tested, none written; at most
   8,192 pieces (`kMaxPieces`, the rest counted in `ObjectsReport::leftOut`). A puff thins toward the ground under it, so it has no
   straight edge there.
 - **The eye in a puff**: it gives way to a haze over the view as the eye comes into it, so nothing jumps.

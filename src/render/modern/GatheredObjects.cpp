@@ -126,10 +126,11 @@ uint32_t GatheredObjects::cornersOf(const ModelDraw& draw, const ModelMeshes& me
     return corners;
 }
 
-// One that fades, has square lights or a marking drawn over what covers it is always drawn by itself.
+// One that fades, has square lights or a marking drawn over what covers it is always drawn by itself; so is one whose
+// see-through faces are drawn as soft puffs (a burst): gathered, they would be drawn as they are over the billow.
 bool GatheredObjects::mayBeGathered(const ModelDraw& draw, const ModelMeshes& meshes) const
 {
-    if (draw.cutCount > 0) // a shadow cut at the ground's edges has a program of its own
+    if (draw.cutCount > 0 || draw.puffs) // (a shadow cut at the ground's edges has a program of its own)
     {
         return false;
     }

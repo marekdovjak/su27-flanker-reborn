@@ -641,7 +641,9 @@ RadarScreenInputs radarScreenInputs(const sim::World& world, const OverlayData& 
     const sim::Navigation& n = p.navigation;
     RadarScreenInputs in;
     in.failed = (p.failures & sim::kFailRadarScreen) != 0;
-    in.zoom = world.keys.radarZoom;
+    // Held in the mode's range for the drawing, as the screen's drawing holds the keys' own (clampRadarZoom, at the
+    // pictures that show the screen in the frame): a wide window shows the screen beside the frame too.
+    in.zoom = clampedRadarZoom(world.keys.radarZoom, world.keys.masterMode);
     in.masterMode = world.keys.masterMode;
     in.navMode = n.mode;
     in.heading = p.heading;

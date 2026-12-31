@@ -126,6 +126,38 @@ TEST_CASE("soft smoke: a puff faces the eye, the farthest is first, none behind 
     CHECK(closeTo(nearer[1].at.x / nearer[1].at.z, whole[1].at.x / whole[1].at.z, 1e-5f));
 }
 
+TEST_CASE("soft smoke: a puff and a trail behind a cloud are before it in the order, at the view's side too")
+{
+    const modern::ModernCamera camera = forward();
+    const auto smoke = std::make_unique<modern::SoftSmoke>();
+    smoke->begin(camera, modern::Smoke::Soft);
+    // To the side of the view the straight way is longer than the depth along the view: one measure for all pieces.
+    modern::CloudPuff cloud;
+    cloud.at = {2000.0f, 0.0f, 4000.0f};
+    cloud.high = 300.0f;
+    cloud.wide = 300.0f;
+    cloud.base = -150.0f;
+    cloud.share = 1.0f;
+    smoke->cloud(cloud);
+    modern::SmokePuff behind = puffAt(4320.0f, 100.0f, 1.0f);
+    behind.at.x = 2160.0f;
+    smoke->puff(behind);
+    modern::SmokeRibbonPlace a;
+    a.at = {2140.0f, 0.0f, 4300.0f};
+    a.across = {0.0f, 1.0f, 0.0f};
+    a.half = 20.0f;
+    a.share = 1.0f;
+    modern::SmokeRibbonPlace b = a;
+    b.at = {2180.0f, 0.0f, 4340.0f};
+    b.along = 1.0f;
+    smoke->ribbon(a, b, {0.5f, 0.5f, 0.5f, 0.0f}, 3);
+    smoke->sort();
+    REQUIRE(smoke->count() == 3);
+    CHECK(smoke->piece(0)[0].above > modern::kMarkedBelow);
+    CHECK(smoke->piece(1)[0].above > modern::kMarkedBelow);
+    CHECK(smoke->piece(2)[0].above < modern::kMarkedBelow); // the cloud last: over what is behind it
+}
+
 TEST_CASE("soft smoke: the eye in a puff sees a haze over the view, coming and going evenly")
 {
     const modern::ModernCamera camera = forward();
@@ -174,7 +206,13 @@ TEST_CASE("soft smoke: what a burst sends into the ground comes up over it")
     {
         CHECK((v.at.y > -500.0f) == (v.above > 1.0f));
         CHECK((v.at.y < -500.0f) == (v.above < 0.0f));
+        // Its buried part is smoke that is gone, never the mark of another kind of piece (a fire's light).
+        CHECK(v.above > modern::kMarkedBelow);
     }
+    // The marks themselves are all below it.
+    CHECK(modern::kHaloAbove < modern::kMarkedBelow);
+    CHECK(modern::kFlameAbove < modern::kMarkedBelow);
+    CHECK(modern::kCloudAbove < modern::kMarkedBelow);
 }
 
 TEST_CASE("soft smoke: an effect's puffs between two ages")

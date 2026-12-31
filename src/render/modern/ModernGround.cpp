@@ -246,6 +246,9 @@ constexpr const char* kLevelVertex =
     "        keep = keep && (place.w < 1.5 ? flags.y : flags.x) > 0.5 && gl_Position.w > 0.0;\n"
     "        float away = dot(relative, relative) * lamps.w;\n"
     "        lamp = vec3(corner.xy, part * clamp((1.0 - d / most) * 5.0, 0.0, 1.0) / (1.0 + away));\n"
+    // (A lamp without a glow is none to the fragment shader: past the reach, where the fade still keeps its piece,
+    // its square would be drawn as ground in the lamp's full colour.)
+    "        keep = keep && lamp.z > 0.0;\n"
     "        float side = clamp(lamps.x / gl_Position.w, lamps.y, lamps.z);\n"
     "        gl_Position.xy += corner.xy * side * pixel.xy * gl_Position.w;\n"
     "    }\n"

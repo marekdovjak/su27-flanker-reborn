@@ -82,6 +82,9 @@ struct SmokeRibbonPlace
 // the target's right and down; its place in the tile; its opacity; how high it stands over the ground (1 and more:
 // high enough to be whole; kHaloAbove: a fire's light in the air; kFlameAbove: a flame's; from kCloudAbove or
 // kDeepCloudAbove on: a cloud's, over its flat side); its colour, the glow last.
+// A piece whose `above` is below kMarkedBelow is no smoke over the ground: the painter's shader tells the kinds apart
+// by it. A puff's buried corners reach about -2, so the first mark stands far under that.
+inline constexpr float kMarkedBelow = -50.0f;
 inline constexpr float kHaloAbove = -100.0f;
 inline constexpr float kFlameAbove = -200.0f;
 inline constexpr float kCloudAbove = -300.0f;

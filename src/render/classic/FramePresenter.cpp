@@ -23,8 +23,14 @@ constexpr const char* kVertexShader = "attribute vec2 position;\n"
                                       "}\n";
 
 // The index is the texture's first channel as 0..1 (index / 255); the palette's texel of index i lies at
-// (i + 0.5) / 256. Exact in mediump: the step between two indices is far above its precision.
-constexpr const char* kFragmentShader = "precision mediump float;\n"
+// (i + 0.5) / 256. Exact in mediump: the step between two indices is far above its precision. The place in the
+// picture is not: a chip that keeps mediump in 16 bits has it to a thousandth, too coarse for a picture scaled to a
+// window of two thousand pixels, so highp where the chip has it.
+constexpr const char* kFragmentShader = "#ifdef GL_FRAGMENT_PRECISION_HIGH\n"
+                                        "precision highp float;\n"
+                                        "#else\n"
+                                        "precision mediump float;\n"
+                                        "#endif\n"
                                         "uniform sampler2D picture;\n"
                                         "uniform sampler2D palette;\n"
                                         "varying vec2 place;\n"

@@ -20,7 +20,12 @@ constexpr const char* kVertexShader = "attribute vec2 position;\n"
                                       "    place = texel;\n"
                                       "    gl_Position = vec4(position, 0.0, 1.0);\n"
                                       "}\n";
-constexpr const char* kFragmentShader = "precision mediump float;\n"
+// (highp where the chip has it: the place in the picture, FramePresenter.cpp.)
+constexpr const char* kFragmentShader = "#ifdef GL_FRAGMENT_PRECISION_HIGH\n"
+                                        "precision highp float;\n"
+                                        "#else\n"
+                                        "precision mediump float;\n"
+                                        "#endif\n"
                                         "uniform sampler2D picture;\n"
                                         "varying vec2 place;\n"
                                         "void main()\n"

@@ -275,8 +275,10 @@ void SoftSmoke::puff(const SmokePuff& given)
                                               : 1.0f;
         v.colour = colour;
     }
-    // Over what it is drawn nearer than: the fire shows through the smoke around it.
-    add(corners, c.z * nearer);
+    // Over what it is drawn nearer than: the fire shows through the smoke around it. (The order goes by the straight
+    // way from the eye for every kind of piece: by the depth along the view a trail behind a cloud would come after it
+    // at the view's sides, and a turn of the view would change the order.)
+    add(corners, away * p.radius * nearer);
 }
 
 void SoftSmoke::patch(const SmokePuff& p, const Vec3& sideU, const Vec3& sideV)
@@ -308,7 +310,7 @@ void SoftSmoke::patch(const SmokePuff& p, const Vec3& sideU, const Vec3& sideV)
         v.colour = bytesOf(p.colour);
     }
     // Under what stands on it.
-    add(corners, (c.z > 0.0f ? c.z : 0.0f) + p.radius);
+    add(corners, squareRoot(dot(p.at, p.at)) + p.radius);
 }
 
 void SoftSmoke::ribbon(const SmokeRibbonPlace& a, const SmokeRibbonPlace& b, const SmokeColour& colour, uint32_t seed)
@@ -345,7 +347,8 @@ void SoftSmoke::ribbon(const SmokeRibbonPlace& a, const SmokeRibbonPlace& b, con
         v.colour = bytes;
         return v;
     };
-    add({corner(a, 1.0f), corner(a, -1.0f), corner(b, -1.0f), corner(b, 1.0f)}, 0.5f * (depthA + depthB));
+    add({corner(a, 1.0f), corner(a, -1.0f), corner(b, -1.0f), corner(b, 1.0f)},
+        0.5f * (squareRoot(dot(a.at, a.at)) + squareRoot(dot(b.at, b.at))));
 }
 
 void SoftSmoke::sort()
