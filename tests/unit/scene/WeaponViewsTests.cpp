@@ -159,6 +159,35 @@ TEST_CASE("weapon views: F5 and F7 take the body the watched aircraft releases a
     }
 }
 
+TEST_CASE("weapon views: F5 looking at a body's end is not taken by the next release, and goes back as far as before")
+{
+    Flight f;
+    Body second;
+    second.kind = kBodyKind;
+    f.place(second, sim::kObjectAlive | sim::kObjectSteps | sim::kObjectMoving, {0, kHeight - 100, 0});
+    f.key(sim::kKeyF5);
+    OutsideViewState& state = f.views.outsidePlus;
+    const int16_t before = state.distance;
+    f.views.weaponReleased(f.world(), f.world().player, f.body);
+    f.picture();
+    REQUIRE(state.object.get() == &f.body);
+    f.body.flags &= ~uint32_t{sim::kObjectAlive};
+    f.picture();
+
+    // The second release while the first one's end is watched: the end is watched on.
+    f.views.weaponReleased(f.world(), f.world().player, second);
+    f.picture();
+    CHECK(state.object.get() == &f.body);
+    f.picture(0x120 - 2);
+    CHECK(state.object.get() == &f.body);
+    // Then the aircraft again at the distance before; the release it made meanwhile is forgotten (the original's).
+    f.picture(2);
+    CHECK(state.object.get() == &f.world().player);
+    CHECK(state.distance == before);
+    f.picture();
+    CHECK(state.object.get() == &f.world().player);
+}
+
 TEST_CASE("weapon views: a missile that went off tells the picture how long its explosion stays")
 {
     Flight f;

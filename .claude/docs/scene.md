@@ -303,7 +303,9 @@ the frames recorded in them (`PINPOINT` step 1,040 in F5; `GATTACK1` step 1,040 
   bomb, a missile; not a decoy, not a store jettisoned). The view keeps the last one released by the aircraft it watches
   (`weaponsOf`) and takes it at its next picture when it is still alive: the same distance in world units, now in the
   weapon's own radius; the view's distance before is kept.
-- While a weapon is watched the ones released after it by the same aircraft are taken too.
+- While a weapon is watched alive the ones released after it by the same aircraft are taken too. While its end is
+  looked at none is (F5: the view's drawing follows a release only of a live object, **read**); the view then goes
+  back to the aircraft and that release is forgotten.
 - The weapon gone: looked at as any dead object (above; the chase view `0x30` steps, "The chase view"), then back to
   the aircraft that released it when that is alive, at the distance before; else the next object.
 - Left for another view, both forget the weapon and its aircraft.

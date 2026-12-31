@@ -1341,14 +1341,18 @@ void Views::outsideDraw(sim::World& world, ViewKind view)
         if (!stillLooking)
         {
             objectNext(world, view);
+            if (state.object.get() == nullptr)
+            {
+                return;
+            }
+            objectFollowWeapon(world, view);
         }
-        watched = state.object.get();
-        if (watched == nullptr)
-        {
-            return;
-        }
+        // (While a dead object's end is looked at no release takes the view: it waits for the aircraft again.)
     }
-    objectFollowWeapon(world, view);
+    else
+    {
+        objectFollowWeapon(world, view);
+    }
     watched = state.object.get();
     // The look changed since the camera was placed: placed again with it (the look none and unchanged: as placed).
     {
