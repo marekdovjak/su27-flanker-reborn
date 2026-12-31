@@ -143,7 +143,7 @@ TEST_CASE("control keys: Ctrl, Shift and Alt made and put back round a function'
     g.controls.setKey(fn("gear"), {0x31, data::kWithCtrl}, false);
     g.down(kCtrl);
     CHECK(g.down(0x31) == "-Ctrl +G +Ctrl ");
-    CHECK(g.up(0x31) == "-G ");
+    CHECK(g.up(0x31) == "-Ctrl -G +Ctrl "); // let go as it was pressed, without the Ctrl
     CHECK(g.up(kCtrl) == "-Ctrl ");
 
     // The right Shift let go would have the original swallow the next key let go: nobody's key takes it.
@@ -166,7 +166,7 @@ TEST_CASE("control keys: a trim held on a button leaves the other keys what they
     g.keys.press(fn("trim-forward"));
     CHECK(g.given == "+Ctrl +Semicolon ");
     CHECK(g.down(0x22) == "-Ctrl +G +Ctrl +Semicolon ");
-    CHECK(g.up(0x22) == "-G ");
+    CHECK(g.up(0x22) == "-Ctrl -G +Ctrl +Semicolon ");
     g.given.clear();
     g.keys.press(fn("trim-left"));
     CHECK(g.given == "+Semicolon +Comma ");
@@ -181,6 +181,36 @@ TEST_CASE("control keys: a trim held on a button leaves the other keys what they
     CHECK(g.down(kCtrl) == "+Ctrl ");
     CHECK(g.up(kCtrl) == "-Ctrl +Ctrl +Comma ");
     g.keys.release(fn("trim-left"));
+}
+
+TEST_CASE("control keys: let go while a trim is held, a key or a function is let go without the trim's Ctrl")
+{
+    // (Under Ctrl the game takes a key for a command and never clears what its press began: the trigger would stay.)
+    Game g;
+    g.keys.press(fn("trim-forward"));
+    CHECK(g.down(0x39) == "-Ctrl +Space +Ctrl +Semicolon ");
+    CHECK(g.up(0x39) == "-Ctrl -Space +Ctrl +Semicolon ");
+    g.given.clear();
+    g.keys.press(fn("fire"));
+    CHECK(g.given == "-Ctrl +Space +Ctrl +Semicolon ");
+    g.given.clear();
+    g.keys.release(fn("fire"));
+    CHECK(g.given == "-Ctrl -Space +Ctrl +Semicolon ");
+    g.given.clear();
+    g.keys.release(fn("trim-forward"));
+    CHECK(g.given == "-Semicolon -Ctrl ");
+
+    // The player's own Ctrl: a key let go under it is the original's (kept); a device's button never is.
+    g.down(kCtrl);
+    CHECK(g.down(0x39) == "+Space ");
+    CHECK(g.up(0x39) == "-Space ");
+    g.given.clear();
+    g.keys.press(fn("fire"));
+    CHECK(g.given == "-Ctrl +Space +Ctrl ");
+    g.given.clear();
+    g.keys.release(fn("fire"));
+    CHECK(g.given == "-Ctrl -Space +Ctrl ");
+    g.up(kCtrl);
 }
 
 TEST_CASE("control keys: a function held by two things is let go with the last one")
@@ -255,6 +285,38 @@ TEST_CASE("flight controls: a button held since before, or for a page, does noth
     d[0].pressed = 0;
     f.refresh(d, 70, false, true, g.keys); // let go goes through
     CHECK(g.given == "+Space -Space ");
+}
+
+TEST_CASE("flight controls: the window left, what a device holds is let go in the game and waits to be pressed anew")
+{
+    Game g;
+    data::DeviceProfile own;
+    own.id = stick(1).id;
+    REQUIRE(own.bind(control("button1"), fn("fire")));
+    REQUIRE(own.bind(control("button2"), fn("trim-forward")));
+    REQUIRE(g.controls.keep(own));
+    std::array<data::DeviceState, 1> d{stick(1)};
+    FlightControls f(g.controls, {});
+    f.refresh(d, 0, true, true, g.keys);
+    d[0].pressed = 3;
+    f.refresh(d, 1, true, true, g.keys);
+    CHECK(g.given == "+Space +Ctrl +Semicolon ");
+
+    // (The system tells nothing of a device's buttons when the window is left, as it does of the keyboard's keys.)
+    g.given.clear();
+    f.letGo(g.keys);
+    g.keys.clear();
+    CHECK(g.given == "-Ctrl -Space +Ctrl +Semicolon -Semicolon -Ctrl ");
+
+    // Still held, and let go later: nothing; pressed anew: the function again.
+    g.given.clear();
+    f.refresh(d, 2, true, true, g.keys);
+    d[0].pressed = 0;
+    f.refresh(d, 3, true, true, g.keys);
+    CHECK(g.given.empty());
+    d[0].pressed = 1;
+    f.refresh(d, 4, true, true, g.keys);
+    CHECK(g.given == "+Space ");
 }
 
 TEST_CASE("flight controls: assigned anew in the flight, nothing stays held and the axes wait in their middle")
@@ -388,6 +450,57 @@ TEST_CASE("flight controls: what is assigned of a gamepad leaves its layout")
     f.refresh(d, 1, true, false, g.keys); // a pad also where the joysticks are not read
     CHECK(g.given == "+G +W ");
     CHECK_FALSE(f.moved());
+}
+
+TEST_CASE("flight controls: a gamepad's assigned stick is no joystick: it lies over the pad's own virtual one")
+{
+    Game g;
+    data::DeviceProfile pad;
+    pad.id = {0x045E, 0x02A1, 0, true};
+    data::AxisTuning reversed;
+    reversed.reversed = true;
+    REQUIRE(pad.bind(control("axis1"), data::kAxisRoll));
+    REQUIRE(pad.bind(control("axis2"), data::kAxisPitch, reversed));
+    REQUIRE(g.controls.keep(pad));
+    data::DeviceProfile real;
+    real.id = stick(1).id;
+    REQUIRE(real.bind(control("axis1"), data::kAxisRoll));
+    REQUIRE(real.bind(control("axis2"), data::kAxisPitch));
+    REQUIRE(real.bind(control("axis3"), data::kAxisThrottle));
+    REQUIRE(real.bind(control("axis4"), data::kAxisRudder));
+    REQUIRE(g.controls.keep(real));
+    std::array<data::DeviceState, 2> d{};
+    d[0].id = pad.id;
+    d[0].axisCount = 6;
+    d[0].buttonCount = 14;
+    d[0].axes[1] = 32767;
+    d[1] = stick(1);
+    FlightControls f(g.controls, {});
+    f.refresh(std::span(d).first(1), 0, true, true, g.keys);
+    CHECK(f.device() == sim::JoystickDevice{true, false, false});
+    CHECK(f.padDevice() == sim::JoystickDevice{true, false, false});
+    CHECK_FALSE(f.stick());
+    CHECK_FALSE(f.moved());
+
+    // Over the virtual joystick: the stick the pad's assigned one, tuned; the throttle and the rudder the virtual one's.
+    scene::VirtualStick own;
+    own.setThrottle(0x400);
+    const sim::JoystickReading flown = app::virtualReading(own, &f.reading(), f.device());
+    CHECK(flown.y == 0);
+    CHECK(flown.x == data::kJoystickReadingCentre);
+    CHECK(flown.throttle == own.reading().throttle);
+    CHECK(flown.throttle != f.reading().throttle);
+
+    // A real joystick beside it: that one is the flight's. While the pad's own layout flies in its place, what the
+    // pad has assigned stays, the joystick's own axes do not.
+    d[1].axes[2] = 32767;
+    f.refresh(d, 1, true, true, g.keys);
+    CHECK(f.stick());
+    CHECK(f.device() == sim::JoystickDevice{true, true, true});
+    CHECK(f.padDevice() == sim::JoystickDevice{true, false, false});
+    const sim::JoystickReading over = app::virtualReading(own, &f.reading(), f.padDevice());
+    CHECK(over.y == 0);
+    CHECK(over.throttle == own.reading().throttle);
 }
 
 TEST_CASE("flight controls: a script's joystick")

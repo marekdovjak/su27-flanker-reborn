@@ -704,7 +704,7 @@ bool FlightRun::Parts::chooseJoystick()
     }
     if (setup.joystickCalibration.empty())
     {
-        joystick.calibration = data::defaultJoystickCalibration();
+        joystick.calibration = joystickCalibrationFor(joystick.device);
     }
     else if (const auto calibration = data::readJoystickCalibration(setup.joystickCalibration))
     {

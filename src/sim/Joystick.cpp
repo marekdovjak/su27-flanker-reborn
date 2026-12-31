@@ -63,6 +63,15 @@ int16_t joystickDeflection(const JoystickAxis& axis, int16_t reading, bool linea
     return wrap16(-shareOf(distance, axis.below, linear));
 }
 
+data::JoystickCalibration joystickCalibrationFor(const JoystickDevice& device)
+{
+    data::JoystickCalibration calibration = data::defaultJoystickCalibration();
+    const int32_t lacks = (device.rudder ? 0 : data::kJoystickAxisRudder) |
+                          (device.throttle ? 0 : data::kJoystickAxisThrottle);
+    calibration.axes = static_cast<uint8_t>(calibration.axes & ~lacks);
+    return calibration;
+}
+
 JoystickReading joystickRead(const JoystickDevice& device, const JoystickReading& reading)
 {
     if (!device.present)

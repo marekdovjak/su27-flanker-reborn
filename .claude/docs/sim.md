@@ -578,9 +578,11 @@ the arithmetic **verified** the same day against the original's own routines (x8
   else a script's (a joystick that answers with the axes it names, whatever `su27.ini` says), else the window's device
   as the setting `joystick` says (`app.md` "The settings"): `off`, `game` (`su27.ini`'s option, the original's), `on`.
   The calibration: the program's (`--joystick-calibration`, else in the window the user's folder's `joywin.ini`), else
-  `data::defaultJoystickCalibration` (every axis over the whole range of this program's readings, no dead zone, the
-  throttle full at the lowest reading, the four buttons the trigger, "next", the gun mode and the air brake: the
-  table the original's editor wrote in the one file read, a button a bit). A file of another size: no joystick, as the
+  this program's own for the device (`joystickCalibrationFor`: `data::defaultJoystickCalibration`, every axis over the
+  whole range of this program's readings, no dead zone, the throttle full at the lowest reading, the four buttons the
+  trigger, "next", the gun mode and the air brake: the table the original's editor wrote in the one file read, a
+  button a bit; without the bit of a rudder or a throttle the device lacks, so that their keys move them and the
+  original's slip above stays a player's own file's). A file of another size: no joystick, as the
   original. A flight without a joystick has neither the head's properties nor `joy.*` controls: every trace before
   stays as it is.
 

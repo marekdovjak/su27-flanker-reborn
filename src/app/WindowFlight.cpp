@@ -617,7 +617,8 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
         data::DeviceState given;
         flightControls.refresh(devicesNow(0, given), 0, false, true, nobody);
         logDevices();
-        if (flightControls.device().present)
+        // A real joystick's stick; a gamepad's assigned one lies over the pad's virtual joystick (below).
+        if (flightControls.stick())
         {
             setup.windowJoystick = flightControls.device();
             setup.windowJoystickStart = flightControls.reading();
@@ -1260,7 +1261,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
         touches.clear();
         dragging = false;
         cameraKeys.clear();
-        numpad.clear();
+        // (The numpad's stand-ins stay known: a key held, R for the throttle, is let go as what it was pressed as.)
         gamepad.setAside(true);
         if (waitsForPage)
         {
@@ -1603,6 +1604,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
                 gamepad.windowLeft();
                 cameraKeys.clear();
                 numpad.clear();
+                flightControls.letGo(controlKeys);
                 controlKeys.clear();
                 ctrlHeld = {};
                 ctrlDown = {};
@@ -1773,7 +1775,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
         if (gamepad.on())
         {
             const bool turned = lookTurned();
-            gamepad.refresh(frames, world, pictures.snapshot().view, turned, sinceLastUs, flightControls.device().present);
+            gamepad.refresh(frames, world, pictures.snapshot().view, turned, sinceLastUs, flightControls.stick());
             const scene::GamepadControls& pad = gamepad.controls();
             if (pad.moved())
             {
@@ -1894,9 +1896,11 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
                     touch.hide();
                     gamepad.joystickMoved();
                 }
-                const sim::JoystickDevice realHas = flightControls.device();
+                // (While the pad's own layout flies in the joystick's place, the pad's assigned axes stay.)
+                const sim::JoystickDevice realHas =
+                    gamepad.overJoystick() ? flightControls.padDevice() : flightControls.device();
                 const sim::JoystickReading* const flying =
-                    flightControls.anyAxis() && !gamepad.overJoystick() ? &flightControls.reading() : nullptr;
+                    flightControls.anyAxis() ? &flightControls.reading() : nullptr;
                 if (touch.on())
                 {
                     run.windowJoystick(touch.reading(flying, realHas));

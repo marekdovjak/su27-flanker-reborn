@@ -157,7 +157,10 @@ void ControlKeys::key(uint16_t place, bool pressed, bool repeat)
         }
         else if (was.does == Does::Pass)
         {
+            // Without the Ctrl made for a trim held: under it the game would take the letting go for a command.
+            modifiers(0, 0);
             give(place, false);
+            settle();
         }
         return;
     }
@@ -246,7 +249,11 @@ void ControlKeys::stop(uint8_t function)
     }
     if (what.gives.with == 0)
     {
+        // Let go as it was pressed, without Ctrl and Alt: a letting go under Ctrl is a command's to the game, and
+        // what the press began (the trigger, a stick's key, the brakes) would go on.
+        modifiers(data::kWithCtrl | data::kWithAlt, 0);
         give(what.gives.place, false);
+        settle();
     }
 }
 

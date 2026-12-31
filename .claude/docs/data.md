@@ -416,7 +416,8 @@ In the one file the original's editor wrote that was read (a 14-bit stick with a
 throttle's two pairs full at the lever's lowest reading and idle at its highest. `readJoystickCalibration` (nothing
 for another size), `joystickCalibrationBytes`; `defaultJoystickCalibration`: this program's when the player has none,
 in its own readings (`sim.md` "The joystick": every axis 0..`0x3FFF`, the centre `0x2000`, no dead zone, the same
-buttons' table and throttle's direction). Tests: `tests/unit/sim/JoystickTests.cpp`.
+buttons' table and throttle's direction; the flight takes off it the bits of the axes its device lacks, `sim.md`).
+Tests: `tests/unit/sim/JoystickTests.cpp`.
 
 ## SHA-256
 

@@ -223,6 +223,27 @@ TEST_CASE("joystick: without the rudder's or the throttle's axis in the calibrat
     CHECK(input.pitchStep == PlayerInput::kInitialPitchStep);
 }
 
+TEST_CASE("joystick: this program's own calibration reads only the axes the device has: the keys move the others")
+{
+    const data::JoystickCalibration whole = data::defaultJoystickCalibration();
+    CHECK(joystickCalibrationFor({true, true, true}).axes == whole.axes);
+    CHECK(joystickCalibrationFor({true, true, true}).throttle == whole.throttle);
+    const uint8_t stick = data::kJoystickAxisX | data::kJoystickAxisY;
+    CHECK(joystickCalibrationFor({true, false, true}).axes == (stick | data::kJoystickAxisRudder));
+    CHECK(joystickCalibrationFor({true, true, false}).axes == (stick | data::kJoystickAxisThrottle));
+
+    // A stick of two axes: the throttle stays where it is and its keys move it, as the rudder's do.
+    const JoystickDevice two{true, false, false};
+    PlayerInput input = joystickInput(joystickCalibrationFor(two), {0x2000, 0x2000, 0, 0, 0}, two);
+    input.throttle = 0x100;
+    input.readJoystick();
+    CHECK(input.throttle == 0x100);
+    input.heldControls = kHeldRudderLeft | kHeldThrottleUp;
+    input.readJoystick();
+    CHECK(input.throttle == 0x120);
+    CHECK(input.rudder == 0x80);
+}
+
 TEST_CASE("joystick: a device without a throttle reads 0 there: the table's first value (the original's)")
 {
     const data::JoystickCalibration c = calibration();

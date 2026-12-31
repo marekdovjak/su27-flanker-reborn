@@ -615,7 +615,8 @@ keys"), so no key of the game is lost; every other key with an Alt stays the sys
 What the key stands for goes to the game as the numpad's own (its repeats, its letting go; the camera's steps even in
 the modern picture, `scene.md` "A held key"). A key keeps what it was when pressed until it is let go, whatever the
 Alts do meanwhile; so a key held before the Alt (the stick to one side) is let go in the game too, where the original's
-rule would drop it.
+rule would drop it. A page opened over the flight changes nothing of it: a key held then (R for the throttle) is let go
+as the numpad's key it was pressed as.
 
 **The throttle by one key**: R more, D less, held as the numpad's + and - (the original does nothing with either letter);
 beside the rudder's Z and X, with the stick on the arrows. A track written has the numpad's keys. On the Mac Command with the arrows up and down is Page Up and Page Down, its top row F1 to

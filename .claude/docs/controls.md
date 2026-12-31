@@ -52,9 +52,14 @@ Alt, the pause's menu's Escape):
 - A usual chord taken from its function does nothing.
 - Any other gives the function's own key; Ctrl, Shift and Alt are let go or pressed round it as that key needs, and put
   back. A function given with Ctrl is pressed and let go at once. A trim held keeps its Ctrl, and other keys pressed
-  meanwhile are given without it.
+  or let go meanwhile are given without it: under Ctrl the game takes a key let go for a command and what its press
+  began (the trigger, a stick's key, the wheel brakes) would go on. A function's own key is let go as it was pressed,
+  without Ctrl and Alt, also under the player's own Ctrl; a key that passes keeps the player's own Ctrl, as the
+  original's keyboard has it.
 - After a right Shift let go so, a key nobody has is let go: the original swallows the next release then.
-- A function held by two things is let go with the last one. The window left: nothing is held.
+- A function held by two things is let go with the last one. The window left: nothing is held; what a device's
+  button or hat held is let go in the game then (`FlightControls::letGo`: the system tells of the keyboard's keys let
+  go, not of a device's) and does nothing until it is pressed anew.
 
 While a page is open over the flight the keys are the page's as they are, but for the one that opens and closes
 GRAPHICS (unless the page itself uses it) and Ctrl+Q, while that still ends the flight.
@@ -73,7 +78,13 @@ GRAPHICS (unless the page itself uses it) and Ctrl+Q, while that still ends the 
 - The four axes are put together from all devices; of two for the same one the last moved by a hand counts. A stick
   makes a joystick for the simulation; pedals or a lever alone lie over the virtual joystick (`gamepad.md`), which the
   keyboard's keys move.
-- A control of a gamepad that is assigned leaves the pad's own layout; the others keep it.
+- A control of a gamepad that is assigned leaves the pad's own layout; the others keep it. Its stick assigned (to
+  tune or reverse it) makes no joystick for the simulation (`FlightControls::stick`): it lies over the pad's own
+  virtual joystick, whose triggers, shoulders and keys go on moving the throttle and the rudder. Beside a real
+  joystick, what the pad has assigned stays the flight's also while the pad's own layout flies in the joystick's place
+  (`padDevice`).
+- A joystick without a rudder or a throttle leaves that one to the keyboard's keys (`sim.md` "The joystick": the
+  program's calibration reads only the axes the device has). An axis the player set to NOTHING counts as lacking.
 - A device taken away lets go what it held; back again, it goes on.
 - With `joystick` = `game` and `su27.ini` without a joystick only gamepads are read.
 

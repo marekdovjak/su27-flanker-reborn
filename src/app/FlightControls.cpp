@@ -180,13 +180,32 @@ void FlightControls::meet(std::span<const data::DeviceState> devices, ControlKey
     }
 }
 
+void FlightControls::letGo(ControlKeys& keys)
+{
+    for (size_t d = 0; d < known_.size(); ++d)
+    {
+        for (size_t b = 0; b < profiles_[d].count; ++b)
+        {
+            if (known_[d].held[b])
+            {
+                known_[d].held[b] = false;
+                known_[d].next[b] = UINT64_MAX;
+                keys.release(profiles_[d].bindings[b].function);
+            }
+        }
+    }
+}
+
 void FlightControls::readAxes(std::span<const data::DeviceState> devices, bool joysticks)
 {
     // A hand's move, not the device's tremble.
     constexpr int32_t kMoved = 65536 / 16;
     device_ = {};
+    padDevice_ = {};
     reading_ = {};
+    stick_ = false;
     std::array<bool, data::kAxisFunctions> has{};
+    std::array<bool, data::kAxisFunctions> byPad{};
     std::array<int16_t, data::kAxisFunctions> readings = rest_;
     for (size_t function = 0; function < data::kAxisFunctions; ++function)
     {
@@ -201,6 +220,8 @@ void FlightControls::readAxes(std::span<const data::DeviceState> devices, bool j
                 {
                     continue;
                 }
+                stick_ = stick_ || (!devices[d].id.gamepad &&
+                                    (function == data::kAxisRoll || function == data::kAxisPitch));
                 const int16_t now = devices[d].axes[binding.control.number];
                 int16_t& last = known_[d].last[b];
                 const bool hand = now - last > kMoved || last - now > kMoved;
@@ -216,6 +237,7 @@ void FlightControls::readAxes(std::span<const data::DeviceState> devices, bool j
         {
             const data::DeviceBinding& binding = profiles_[source.device].bindings[source.binding];
             has[function] = true;
+            byPad[function] = devices[source.device].id.gamepad;
             const bool lever = function == data::kAxisThrottle;
             if (!aside_)
             {
@@ -228,6 +250,9 @@ void FlightControls::readAxes(std::span<const data::DeviceState> devices, bool j
     device_.present = has[data::kAxisRoll] || has[data::kAxisPitch];
     device_.rudder = has[data::kAxisRudder];
     device_.throttle = has[data::kAxisThrottle];
+    padDevice_.present = byPad[data::kAxisRoll] || byPad[data::kAxisPitch];
+    padDevice_.rudder = byPad[data::kAxisRudder];
+    padDevice_.throttle = byPad[data::kAxisThrottle];
     reading_.x = readings[data::kAxisRoll];
     reading_.y = readings[data::kAxisPitch];
     reading_.rudder = readings[data::kAxisRudder];

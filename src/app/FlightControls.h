@@ -45,6 +45,9 @@ public:
     void refresh(std::span<const data::DeviceState> devices, uint64_t us, bool listens, bool joysticks,
                  ControlKeys& keys);
 
+    // The window was left: what the devices hold is let go in the game now (the system tells of no button's letting go
+    // there), and does nothing until it is pressed anew.
+    void letGo(ControlKeys& keys);
     // The assignments are others: what is held is let go at the next refresh, and the devices are met anew.
     void changed()
     {
@@ -69,6 +72,18 @@ public:
     bool anyAxis() const
     {
         return device_.present || device_.throttle || device_.rudder;
+    }
+    // A joystick gives the stick: the flight has a real joystick. A gamepad's assigned stick alone is none: it lies
+    // over the pad's own virtual joystick, as pedals or a lever alone do (gamepad.md).
+    bool stick() const
+    {
+        return stick_;
+    }
+    // Of `device()`, the axes a gamepad gives now: they stay the flight's while the pad's own layout flies in a
+    // joystick's place.
+    const sim::JoystickDevice& padDevice() const
+    {
+        return padDevice_;
     }
     // A button, a hat or an axis of a joystick was moved by a hand at the last refresh.
     bool moved() const
@@ -110,7 +125,9 @@ private:
     };
     std::array<Source, data::kAxisFunctions> sources_{}; // the one moved last of each axis
     sim::JoystickDevice device_;
+    sim::JoystickDevice padDevice_;
     sim::JoystickReading reading_;
+    bool stick_ = false;
     bool moved_ = false;
     bool fresh_ = false;
     bool aside_ = false;

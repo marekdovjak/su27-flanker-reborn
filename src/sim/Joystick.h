@@ -56,6 +56,10 @@ struct JoystickSetup
     data::JoystickCalibration calibration;
 };
 
+// This program's own calibration for a device (the player has none): data::defaultJoystickCalibration, reading only
+// the axes the device has, so that the keys move a rudder or a throttle it lacks.
+data::JoystickCalibration joystickCalibrationFor(const JoystickDevice& device);
+
 // An axis as the controls read it: the calibration's lowest and highest made the distances from the centre below and
 // above it (16 bits).
 struct JoystickAxis
