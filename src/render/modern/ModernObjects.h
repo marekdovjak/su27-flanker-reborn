@@ -622,6 +622,7 @@ private:
     bool day_ = false;
     bool night_ = false;
     float sizeFactor_ = 1.0f;
+    float plumeFactor_ = 1.0f;  // the plumes' reach over the original's
     int32_t distanceShift_ = 5; // a distance's shift (the camera's units)
     float cameraScale_ = 1.0f;
     std::array<float, 3> lightSizes_{}; // the light points' symbols' sides (1 x 1, the middle, the largest)

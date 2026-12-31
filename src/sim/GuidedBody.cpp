@@ -501,6 +501,15 @@ void GuidedBody::fly(const World& world, Vector3s along)
     orthonormalize(pose.axes);
 }
 
+int32_t GuidedBody::smokeLeft() const
+{
+    if ((state & kWentOff) == 0)
+    {
+        return -1;
+    }
+    return age < kSmokeSteps ? kSmokeSteps - age : 0;
+}
+
 // Gone off: a trail where it is, itself a smoke for a while, its motor past the entries that burn.
 void GuidedBody::burnOut(World& world)
 {

@@ -147,6 +147,10 @@
     <ClCompile Include="..\..\src\render\modern\SeaLook.cpp" />
     <ClInclude Include="..\..\src\render\modern\SmokeLook.h" />
     <ClCompile Include="..\..\src\render\modern\SmokeLook.cpp" />
+    <ClInclude Include="..\..\src\render\modern\FlameLook.h" />
+    <ClCompile Include="..\..\src\render\modern\FlameLook.cpp" />
+    <ClInclude Include="..\..\src\render\modern\CloudLook.h" />
+    <ClCompile Include="..\..\src\render\modern\CloudLook.cpp" />
     <ClInclude Include="..\..\src\render\modern\TileNoise.h" />
     <ClInclude Include="..\..\src\render\modern\ShadowGround.h" />
     <ClCompile Include="..\..\src\render\modern\ShadowGround.cpp" />

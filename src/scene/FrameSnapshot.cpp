@@ -262,6 +262,7 @@ bool bodyStateWords(const sim::World& world, const sim::SimObject& body, DrawnOb
         {
             object.states[1] = static_cast<int16_t>(guided->age);
             object.stateCount = 2;
+            object.stepsLeft = guided->smokeLeft();
         }
         else
         {

@@ -79,6 +79,14 @@ float lesser(float a, float b)
     return a < b ? a : b;
 }
 
+// How much is left of what thins out over the last quarter of its reach (the soft smoke, the clouds): none at its end.
+float thinning(float away, float reach)
+{
+    constexpr float kThins = 0.25f;
+    const float left = reach > 0.0f ? 1.0f - away / reach : 0.0f;
+    return left <= 0.0f ? 0.0f : (left < kThins ? left / kThins : 1.0f);
+}
+
 // A share (0 to 1) as the draws hold it.
 uint8_t partOf255(float share)
 {
@@ -392,7 +400,12 @@ void ModernObjects::buildScene(const scene::FrameSnapshot& snapshot, const Moder
     const float original =
         across > 0 ? static_cast<float>(camera.halfHeight) * corners.distance / static_cast<float>(across) : 0.0f;
     const float detail = settings_.detail == 0 ? 1.0f : static_cast<float>(settings_.detail);
-    sizeFactor_ = original > 0.0f ? camera.pixelsY / original * detail : detail;
+    const float pixels = original > 0.0f ? camera.pixelsY / original : 1.0f;
+    sizeFactor_ = pixels * detail;
+    // A plume's reach is the original's of its puff's size on the target: with more pixels it is seen farther, by the
+    // objects' multiplier once more at most (so at 1 the original's).
+    const float farther = settings_.distance == 0 ? 1.0f : static_cast<float>(settings_.distance);
+    plumeFactor_ = farther * (pixels < 1.0f ? 1.0f : lesser(pixels, farther));
     // The distances' shift: the camera's (the radar screen's looks their own).
     distanceShift_ = screen_ != nullptr ? (snapshot.screenDistanceShift & 0x1F) : 5;
     cameraScale_ = camera.scale > 0.0f ? camera.scale : 1.0f;
@@ -660,11 +673,10 @@ void ModernObjects::softCloud(const scene::DrawnObject& object, const ModernCame
     const data::ObjectKind& type = models_->kinds[object.kind & 0x1FF];
     const Vec3 at = camera.relative(object.drawn.position);
     // Thinner over its last part, so that none comes at once.
-    constexpr float kThins = 0.25f;
     const float reach = static_cast<float>(type.drawDistance) * 32.0f * static_cast<float>(multiplier);
-    const float left = 1.0f - squareRoot(dot(at, at)) / reach;
+    const float share = thinning(squareRoot(dot(at, at)), reach);
     float depth = 0.0f;
-    if (!(left > 0.0f) || !inView(camera, at, reachOf(type, meshIndex), depth))
+    if (!(share > 0.0f) || !inView(camera, at, reachOf(type, meshIndex), depth))
     {
         return;
     }
@@ -676,7 +688,7 @@ void ModernObjects::softCloud(const scene::DrawnObject& object, const ModernCame
     const scene::ColourWords colours = ownColours(meshes_->mesh(meshIndex).shape);
     CloudPlace place;
     place.at = at;
-    place.share = left < kThins ? left / kThins : 1.0f;
+    place.share = share;
     place.seed = object.kind * 1031u;
     place.top = ownColour(cloudShapes_->top[shape], colours);
     place.under = ownColour(cloudShapes_->under[shape], colours);
@@ -733,9 +745,13 @@ void ModernObjects::listObject(const scene::DrawnObject& object, const scene::sm
         return;
     }
     float asModel = shown;
+    // An explosion or another effect: as far as the multiplier says, whatever the detail (it has no mark beyond it).
+    const bool effect = object.stateCount == 2 && object.stepsLeft >= 0;
     if (type.drawDistance < kNearKinds)
     {
-        const float near = static_cast<float>(type.drawDistance >> 1) * sizeFactor_;
+        const float byDistance = static_cast<float>(multiplier);
+        const float factor = effect && byDistance > sizeFactor_ ? byDistance : sizeFactor_;
+        const float near = static_cast<float>(type.drawDistance >> 1) * factor;
         const float within = fadeShare(!(away > near), near - away, near - awayThen);
         if (within < 1.0f && object.farMark)
         {
@@ -827,7 +843,7 @@ void ModernObjects::listObject(const scene::DrawnObject& object, const scene::sm
     rootKind_ = kind;
     rootCell_ = false;
     rootLod_ = lodInt;
-    if (softens() && object.afterGround && object.stateCount == 2 && object.stepsLeft >= 0)
+    if (softens() && effect)
     {
         uint8_t& soft = softKinds_[kind & 0x1FF];
         if (soft == 0)
@@ -886,6 +902,7 @@ void ModernObjects::trail(const scene::DrawnTrail& t, const TrailStart* start, c
     {
         return;
     }
+    const float thins = softens() ? thinning(squareRoot(dot(origin, origin)), reach) : 1.0f;
     // The places from the newest to the end, each its width's and its pattern's measures (classic's arithmetic).
     struct Place
     {
@@ -1008,7 +1025,7 @@ void ModernObjects::trail(const scene::DrawnTrail& t, const TrailStart* start, c
             soft[k].at = place.at;
             soft[k].across = across[k];
             soft[k].half = place.half;
-            soft[k].share = place.share;
+            soft[k].share = thins * place.share;
             soft[k].along = kTilesAStep * static_cast<float>(place.laid);
         }
         if (start != nullptr && speed > 0.0f)
@@ -1080,14 +1097,16 @@ void ModernObjects::plume(const scene::DrawnPlume& p, float steps, const Vec3* s
     float size = static_cast<float>(p.size);
     Vec3 at = source != nullptr ? *source : camera.relative(p.position);
     // The original's reach: 256 times the size by the depth in its scaled camera space, not by the straight way (its
-    // depth's scale below 1, so a plume farther than 256 sizes is still drawn), here times the objects' multiplier.
+    // depth's scale below 1, so a plume farther than 256 sizes is still drawn), here times the plumes' factor.
     const HalfTangents half = halfTangents(camera);
     const float depthScale = half.x < half.y ? half.x : half.y;
-    const float reach = (size + 1.0f) * 256.0f * static_cast<float>(settings_.distance == 0 ? 1u : settings_.distance);
-    if (!(dot(camera.axes[2], at) * depthScale < reach))
+    const float reach = (size + 1.0f) * 256.0f * plumeFactor_;
+    const float deep = dot(camera.axes[2], at) * depthScale;
+    if (!(deep < reach))
     {
         return;
     }
+    const float thins = softens() ? thinning(deep, reach) : 1.0f;
     // From a puff to the next, what that grows by, and the two ways the thin smoke sways.
     const auto times = [](const Vec3& v, float by) { return Vec3{v.x * by, v.y * by, v.z * by}; };
     const auto sum = [](const Vec3& a, const Vec3& b) { return Vec3{a.x + b.x, a.y + b.y, a.z + b.z}; };
@@ -1193,11 +1212,12 @@ void ModernObjects::plume(const scene::DrawnPlume& p, float steps, const Vec3* s
             made.radius = s.size;
             made.ground = ground;
             made.seed = seed + 0x9E37u * s.born;
+            const float share = thins * s.share;
             if (s.thin)
             {
                 // Darker near the fire.
                 made.colour = mixed(grey, black, s.dense / kDenseFirst * 0.7f);
-                made.share = s.share * densityOf(s.dense);
+                made.share = share * densityOf(s.dense);
                 made.nearer = kSmokeNearer;
                 made.drift = kSmokeDrift * age;
             }
@@ -1208,7 +1228,7 @@ void ModernObjects::plume(const scene::DrawnPlume& p, float steps, const Vec3* s
                 const float left = s.dense / kDenseFirst;
                 made.colour =
                     mixed(black, mixed(red, yellow, densityOf(s.dense)), left < kBurns ? left / kBurns : 1.0f);
-                made.share = s.share * (0.6f + 0.4f * left);
+                made.share = share * (0.6f + 0.4f * left);
                 made.ground = kNoSmokeGround;
                 made.nearer = kFireNearer;
                 made.drift = kFireDrift * age;

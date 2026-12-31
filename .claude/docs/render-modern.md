@@ -572,14 +572,18 @@ here is how they are drawn and the multipliers.
   colour and its pattern's share over it. The farthest first, after the marks, depth tested, none written, each drawn
   4 of its sizes nearer (as classic's order); a plume that rises from an object from where the smooth motion has it.
   Seen within 256 times its size by the depth in the original's scaled camera space (its scale below 1, so farther
-  than that by the straight way), times the objects' multiplier.
+  than that by the straight way), times the objects' multiplier; and since that is a rule of how large a puff is on the
+  target, times how much larger than the original's this target is, by the multiplier once more at most (`plumeFactor_`:
+  at `object-distance` 1 the original's reach).
   **The eye in the smoke**: a puff whose sphere is not wholly before the eye but in the view (the original's test in
   its scaled camera space, `originalSphereSeen`) the original draws at the eye, its largest, over the whole view,
   while the plume's own sphere (32 sizes) is not wholly before the eye; here a quad over the view just past the
   nearest depth in the puff's colour and pattern (the smooth look's disc at its middle). Until 2026-12-24 such a puff
   was left out (`CAS_1` at step 1,520, the cockpit in a plume's thin smoke).
 - **The bodies in the air** (M6c step 9) are objects as any other, with their state words (`scene.md` "The bodies'
-  state words"), an effect's model times its scale, a guided missile's mark far away. The random shapes (an
+  state words"), an effect's model times its scale, a guided missile's mark far away. An effect has no mark, so beyond
+  half its kind's draw distance, where a model as small as the detail says would be one, it is drawn by the objects' multiplier
+  whatever the detail: an explosion is seen as far with `detail` 1. The random shapes (an
   explosion, a canopy's flutter) are drawn new every half step, about as often as the original's machine drew: at every
   refresh of the window they would blur. An explosion's translucent smoke near an aircraft lies before or behind it by
   the depth of each pixel, where classic puts the whole model before or behind.
@@ -659,10 +663,13 @@ dense stays the original's course; only how it is drawn changes. Three settings 
   kinds do is looked at once, `softMesh`): each model of such faces is one puff, larger flat faces a patch on the ground, all
   its other faces are drawn as they were. The model is posed at its age and a step later, and each puff goes evenly between the two, so it
   moves at every refresh and not once a step. The original's draws of chance are made by the puff's place in the
-  model, the same in both. The smoke's grey is the mean of the original's white and black faces. It thins out over its last half second, where
+  model, the same in both. A guided missile that went off is its own explosion for its last second, no effect
+  (`DrawnObject::stepsLeft` is of both). The smoke's grey is the mean of the original's white and black faces. It thins out over its last half second, where
   the original's is there until it is gone; what a burst sends under the ground comes up from it.
 - **A plume**: the dark puffs near its source are fire that turns to smoke as it thins. **A trail**: one ribbon with the
   billows along it, which stay where they were laid.
+- **The end of their reach**: a plume and a trail thin out over its last quarter (`thinning`), as the clouds do, instead of
+  going at once.
 - **The order**: every piece of a picture from the farthest, in each depth pass after the marks, the depth tested, none written; at most
   8,192 pieces (`kMaxPieces`, the rest counted in `ObjectsReport::leftOut`). A puff thins toward the ground under it, so it has no
   straight edge there.
@@ -1227,7 +1234,7 @@ each, **verified** 2026-12-22): the mission's ground units drawn by both.
 
 `tests/unit/render/SmokeLookTests.cpp`: the billows' tile repeating, from its creases to its tops; a puff facing the eye, the
 farthest first, none behind or beside the view; the haze as the eye comes in; what a burst sends into the ground; an
-effect's puffs between two ages; more pieces than the room, counted. `ModernObjectsTests.cpp` has a plume, a trail and an explosion with the look, in the
+effect's puffs between two ages; more pieces than the room, counted. `ModernObjectsTests.cpp` has a plume, a trail and an explosion (an effect, a missile that went off) with the look, a plume thinner towards the end of its reach, a far explosion with a low detail, in the
 smooth look only, and a flame. `FlameLookTests.cpp`: what is a flame and what is none, its layers' ends and widths; the same
 density from the side and from behind, even along it, none past its rim; fewer pieces farther off. `CloudLookTests.cpp`: an outline filled, nothing outside it, an end with bulges far too small;
 a piece's shades from beside, above and below; far off fewer pieces, their shares together without a jump. `ModernObjectsTests.cpp` has the layer by the

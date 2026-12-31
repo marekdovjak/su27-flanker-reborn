@@ -1168,7 +1168,7 @@ glare is not made for it.
 A smoke plume (`weapons.md` "The smoke plume") is an object of kind 0 with `plume` the index of its `DrawnPlume` (at most
 128 a picture; more counted in `plumesLeftOut`): where it rises from (its object's position, else its own), its size and
 age, whether it rises from an object, that one's velocity, axes and place in the snapshot. `farMark` marks what is drawn
-as a mark far away (an aircraft, a guided missile), `modelScale` an effect's scale, `stepsLeft` the steps until it is gone, `playerShownClock` the last
+as a mark far away (an aircraft, a guided missile), `modelScale` an effect's scale, `stepsLeft` the steps until it is gone (a guided body's too once it went off: its explosion is itself), `playerShownClock` the last
 picture that drew the player's aircraft ("The bodies' state words").
 
 A trail (`sim.md` "Trails") is in the snapshot as an object of kind 0 (no model) with `trail` the index of its

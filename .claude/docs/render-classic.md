@@ -613,8 +613,9 @@ ones, and any of a player's own). Drawn first in the scene, before the objects a
   constants. No shadow, no colours of their own.
 - **For whom**: the view's camera, the mirrors' too. The radar screen's camera and a model drawn alone have none.
 - **Against the original** (**verified** 2026-12-31): the later mission's track `INTERCEP` from outside, recorded by the original at the
-  steps 80 to 480, clouds in each picture: in five of six frames all 295,680 pixels of the world the same; in the sixth 23 beside the
-  aircraft differ, none on a cloud (why is not known; the original was recorded once, so its own noise is not known either).
+  steps 80 to 480, clouds in each picture: in five of six frames all 295,680 pixels of the world the same; in the sixth 23 of the
+  aircraft differ, all 23 the same without the layer: not the clouds' (21 of them one shade apart; the original was recorded once, so its
+  own noise is not known).
 
 ### The items drawn
 
