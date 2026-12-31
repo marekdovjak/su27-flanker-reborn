@@ -223,7 +223,8 @@ purpose: a program needs at least the C library it was built against.
   rounding and its speed. Three are off (`app-window-graphics-keys`, `-touch`, `-sea`, "Disabled" in the summary): they fly
   with the strong sea or relief, which takes the processor seconds a picture. All of them: about 9 minutes with
   `REBORN_JOBS=12` (**measured** 2026-12-31). `REBORN_TEST_JOBS` gives the tests a `-j` other than the compilers': 9 runs
-  three with a window at once.
+  three with a window at once. The pictures the tests compare (some 14 GB) are deleted when all passed; after a failure they
+  stay in `build/tests/`.
 - **On the graphics card, in WSL itself**: the program `check-app.sh` built runs there too, and so do its tests:
   `DISPLAY=:0 GALLIUM_DRIVER=d3d12 SDL_VIDEO_DRIVER=x11 ctest --test-dir ~/reborn-build/linux-app/build -R <name>` (Mesa over
   Direct3D 12). The three above passed there (2026-12-31), as fast with the strong sea as with the soft one.

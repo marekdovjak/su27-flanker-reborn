@@ -37,6 +37,8 @@ in_container "$work" -- cmake --build build -j "$jobs"
 drawn=(-e LIBGL_ALWAYS_SOFTWARE=1 -e LP_NUM_THREADS=2 -e XDG_RUNTIME_DIR=/tmp --shm-size=1g "${mounts[@]}")
 in_container "$work" "${drawn[@]}" -e SDL_VIDEO_DRIVER=x11 -- \
     xvfb-run -a -s "-screen 0 2560x1440x24" ctest --test-dir build --output-on-failure -j "$test_jobs" "$@"
+# The tests that compared their pictures passed: gigabytes nobody looks at. After a failure they stay.
+rm -rf "$work"/build/tests/{smooth-pictures,modern-es2,modern-pictures,modern-pictures-depth24}
 
 # Wayland, by a compositor without a screen: the window shown there, in it and over the whole screen.
 [ -n "$game" ] || exit 0

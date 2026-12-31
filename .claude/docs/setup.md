@@ -56,6 +56,9 @@ linux-app` (about 3 GB, a few minutes, from Debian's servers).
 To see the program in a window on Windows' own screen, with its sound, WSL (WSLg) needs what a desktop has and a bare Ubuntu
 lacks; Marek's command, for it asks for the password: `sudo apt-get install -y libgl1 libegl1 libgles2 libpulse0
 libdecor-0-plugin-1-gtk zenity`. The graphics card then draws with `GALLIUM_DRIVER=d3d12` set.
+Two things of WSLg's own (**seen** 2026-12-31): the first window after WSL starts can come minimized, only as a button in
+Windows' taskbar; and `[WARN:COPY MODE]` in a window's title says that WSLg got no memory shared with Windows and copies each
+picture, so how smooth the flight is there says nothing of the program.
 
 ## Symbian, compiler B: symbian-platform in WSL
 
