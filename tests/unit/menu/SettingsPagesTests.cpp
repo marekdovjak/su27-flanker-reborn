@@ -427,6 +427,63 @@ TEST_CASE("settings pages: back to the defaults, this page's alone")
     CHECK(p.pages.settings().outsideTurn == 90);
 }
 
+TEST_CASE("settings pages: back to the defaults leaves alone what the page does not show")
+{
+    data::ProgramSettings own;
+    own.fullscreen = true; // a tablet's window is one always, whatever the file says
+    own.touch = data::TouchSetting::Off;
+    own.joystick = data::JoystickSetting::Off;
+    own.joystickInvert = {true, false, false, false};
+    own.mapPerspective = false;
+    Pages tablet;
+    tablet.facts = {false, true, false, false};
+    tablet.pages.setSettings(own);
+    CHECK(tablet.tap("defaults") == "renderer,field-of-view,");
+    CHECK(tablet.pages.settings().fullscreen);
+    tablet.tap("tab-controls");
+    CHECK(tablet.tap("defaults") == "touch,gamepad,outside-mouse,");
+    CHECK(tablet.pages.settings().touch == data::ProgramSettings{}.touch);
+    CHECK(tablet.pages.settings().joystick == data::JoystickSetting::Off);
+    CHECK(tablet.pages.settings().joystickInvert[0]);
+    tablet.tap("tab-game");
+    CHECK(tablet.tap("defaults") == "corrections,callsign,record,sharing,editor-map,");
+
+    Pages phone({844, 390, 1.0f}, true);
+    phone.facts = tablet.facts;
+    phone.pages.setSettings(own);
+    phone.tap("tab-game");
+    CHECK(phone.tap("defaults") == "corrections,callsign,record,sharing,");
+    CHECK_FALSE(phone.pages.settings().mapPerspective);
+
+    Pages desktop;
+    desktop.pages.setSettings(own);
+    desktop.tap("tab-controls");
+    CHECK(desktop.tap("defaults") == "gamepad,joystick,joystick-invert,outside-mouse,");
+    CHECK(desktop.pages.settings().touch == data::TouchSetting::Off);
+
+    // Over a flight of a tablet, the page PICTURE.
+    menu::OverFlight flight;
+    Pages over({1280, 800, 1.0f}, false, &flight);
+    over.facts = tablet.facts;
+    over.pages.setSettings(own);
+    over.pages.openOverFlight(SettingsPages::OverPage::Picture);
+    CHECK(over.tap("defaults") == "renderer,field-of-view,");
+    CHECK(over.pages.settings().fullscreen);
+}
+
+TEST_CASE("settings pages: what changed is given once")
+{
+    Pages p;
+    p.tap("tab-sound");
+    p.pages.setSoundVolume(35);
+    p.pages.setSoundVolume(40);
+    CHECK(p.taken() == "sound-volume,");
+    CHECK(p.taken().empty()); // no picture was built between them
+    p.pages.setSoundVolume(45);
+    CHECK(p.taken() == "sound-volume,");
+    CHECK(p.taken().empty());
+}
+
 TEST_CASE("settings pages: back to the defaults of a weaker device")
 {
     const data::ProgramSettings weaker = data::weakerDeviceSettings();

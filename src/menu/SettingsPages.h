@@ -80,7 +80,7 @@ public:
     }
     // The sound's volume, %, as a flight left it (the phone's keys): changed as on its page.
     void setSoundVolume(uint32_t percent);
-    // The settings changed since the last call, by their names in the file; good until the next build.
+    // The settings changed since the last call, by their names in the file, each once; good until the next build.
     std::span<const std::string_view> takeChanged();
 
     // The tabs and the page of the one chosen under the row of the page's name; whether the game's folder is to be
@@ -185,7 +185,7 @@ private:
     size_t callsignLength_ = 0;
     std::array<std::string_view, kMostNames> changed_{};
     size_t changedCount_ = 0;
-    size_t takenCount_ = 0; // of them, given to the application and dropped at the next change
+    size_t takenCount_ = 0; // of them, given to the application and dropped at the next call, change or build
 };
 
 } // namespace reborn::menu

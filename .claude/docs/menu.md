@@ -218,8 +218,8 @@ that cannot be written says why.
   A device that has the modern picture alone, by a small chip (`smallChip`: Symbian, `player.md` "The modern look"), has
   the page Graphics besides, without the relief of the hills, the sea, the smoke and the shadows (it keeps them
   as they are), the smooth edges and the pictures a second.
-- **Back to the defaults** is the page's alone; the game's folder stays. They are the device's (`app.md` "The
-  settings").
+- **Back to the defaults** is the page's alone; the game's folder stays, and so does what the page does not show on
+  this device (a tablet's window is always the whole display). They are the device's (`app.md` "The settings").
 - **The game's folder**: a chosen one is checked as at the start (`app.md` "The start") before it is kept; then the
   missions are its own. One that is not the game is named with what is missing, the old one stays.
 - **The callsign** that cannot be one (`data::isCallsign`) is not kept, the last good one stays. A flight takes

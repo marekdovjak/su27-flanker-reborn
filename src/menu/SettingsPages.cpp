@@ -66,17 +66,14 @@ void SettingsPages::setSettings(const data::ProgramSettings& settings)
 
 std::span<const std::string_view> SettingsPages::takeChanged()
 {
+    dropTaken(); // given already
     takenCount_ = changedCount_;
     return {changed_.data(), changedCount_};
 }
 
 void SettingsPages::changed(std::string_view name)
 {
-    if (takenCount_ != 0)
-    {
-        changedCount_ = 0;
-        takenCount_ = 0;
-    }
+    dropTaken();
     for (size_t i = 0; i < changedCount_; ++i)
     {
         if (changed_[i] == name)
@@ -688,6 +685,15 @@ bool SettingsPages::build(ui::Ui& ui, const SettingsFacts& facts, std::string_vi
 void SettingsPages::defaults(const SettingsFacts& facts)
 {
     const data::ProgramSettings& usual = defaults_;
+    // What the page does not show here stays as it is: a tablet's window is always the whole display.
+    const auto shows = [&](std::string_view name)
+    {
+        return name == "fullscreen"                              ? facts.fullscreen
+               : name == "touch"                                 ? facts.touch
+               : name == "joystick" || name == "joystick-invert" ? facts.joystick
+               : name == "editor-map"                            ? facts.editor && !phone_
+                                                                 : true;
+    };
     std::span<const std::string_view> names;
     switch (tab_)
     {
@@ -700,7 +706,7 @@ void SettingsPages::defaults(const SettingsFacts& facts)
             break;
         }
         settings_.renderer = usual.renderer;
-        settings_.fullscreen = usual.fullscreen;
+        settings_.fullscreen = shows("fullscreen") ? usual.fullscreen : settings_.fullscreen;
         settings_.fieldOfView = usual.fieldOfView;
         names = kPictureNames;
         break;
@@ -730,10 +736,13 @@ void SettingsPages::defaults(const SettingsFacts& facts)
         names = kSoundNames;
         break;
     case Tab::Controls:
-        settings_.touch = usual.touch;
+        settings_.touch = shows("touch") ? usual.touch : settings_.touch;
         settings_.gamepad = usual.gamepad;
-        settings_.joystick = usual.joystick;
-        settings_.joystickInvert = usual.joystickInvert;
+        if (shows("joystick"))
+        {
+            settings_.joystick = usual.joystick;
+            settings_.joystickInvert = usual.joystickInvert;
+        }
         settings_.outsideMouse = usual.outsideMouse;
         names = kControlsNames;
         if (table_ != nullptr)
@@ -755,14 +764,17 @@ void SettingsPages::defaults(const SettingsFacts& facts)
         }
         settings_.callsign = usual.callsign;
         settings_.sharing = usual.sharing;
-        settings_.mapPerspective = usual.mapPerspective;
+        settings_.mapPerspective = shows("editor-map") ? usual.mapPerspective : settings_.mapPerspective;
         callsignLength_ = 0;
         names = kGameNames;
         break;
     }
     for (const std::string_view name : names)
     {
-        changed(name);
+        if (shows(name))
+        {
+            changed(name);
+        }
     }
 }
 
