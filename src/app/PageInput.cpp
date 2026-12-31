@@ -51,6 +51,7 @@ std::optional<Input> PageInput::read(const platform::Event& event, bool typing)
     {
         Input input = pointer(Input::Kind::Wheel, false);
         input.amount = event.wheel;
+        input.scroll = event.wheelTurned ? -event.wheel : event.wheel;
         return input;
     }
     case platform::EventType::FingerDown:

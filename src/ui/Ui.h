@@ -32,7 +32,7 @@ struct Input
         Down,     // the left button or a finger
         Up,       // let go
         Cancel,   // the pointer is gone
-        Wheel,    // notches up: `amount`
+        Wheel,    // notches up: `amount`; what scrolls by them: `scroll`
         Go,       // the next element that way: `direction`
         Next,     // Tab
         Previous, // Shift+Tab
@@ -56,6 +56,7 @@ struct Input
     float x = 0.0f;
     float y = 0.0f;
     float amount = 0.0f;
+    float scroll = 0.0f; // the notches as the system wants a list moved (the other way with its natural scrolling)
     std::string_view text; // must live until the page is built
 };
 

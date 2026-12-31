@@ -25,6 +25,15 @@ platform::Event finger(Type type, uint64_t which, float x)
     return event;
 }
 
+platform::Event wheel(float notches, bool turned)
+{
+    platform::Event event;
+    event.type = Type::MouseWheel;
+    event.wheel = notches;
+    event.wheelTurned = turned;
+    return event;
+}
+
 platform::Event key(std::string_view name, Type type = Type::KeyDown, bool repeat = false)
 {
     const std::optional<PageInput::Place> place = PageInput::placeNamed(name);
@@ -58,6 +67,22 @@ TEST_CASE("page input: the first finger is the pointer, the left button too")
     CHECK_FALSE(input.read(mouse, false));
     mouse.button = platform::MouseButton::Left;
     CHECK(input.read(mouse, false)->kind == Kind::Down);
+}
+
+TEST_CASE("page input: the wheel's notches, and for a list the way the system scrolls")
+{
+    PageInput page;
+    // A wheel as it is: both the same.
+    std::optional<Input> input = page.read(wheel(2.0f, false), false);
+    REQUIRE(input);
+    CHECK(input->kind == Kind::Wheel);
+    CHECK(input->amount == 2.0f);
+    CHECK(input->scroll == 2.0f);
+    // Natural scrolling (the Mac's default): the notches are the device's, a list moves the other way.
+    input = page.read(wheel(2.0f, true), false);
+    REQUIRE(input);
+    CHECK(input->amount == 2.0f);
+    CHECK(input->scroll == -2.0f);
 }
 
 TEST_CASE("page input: the keys")

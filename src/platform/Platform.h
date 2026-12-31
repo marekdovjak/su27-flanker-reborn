@@ -445,6 +445,9 @@ struct Event
     float dx = 0.0f;
     float dy = 0.0f;
     float wheel = 0.0f;
+    // The system turns the wheel round for scrolling ("natural scrolling", the Mac's default, a touchpad's on Linux):
+    // a list is to move the other way than the notches say. What is brought nearer by the wheel goes by the notches.
+    bool wheelTurned = false;
     uint64_t finger = 0;
     // The text typed, in UTF-8 with a 0 after it: whole letters; a longer one comes as several events in a row.
     std::array<char, 32> text{};

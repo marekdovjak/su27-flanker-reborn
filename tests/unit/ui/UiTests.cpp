@@ -68,6 +68,7 @@ struct Page
         Input input;
         input.kind = Kind::Wheel;
         input.amount = notches;
+        input.scroll = notches;
         ui->toPixels(x, y, input.x, input.y);
         send(input);
     }

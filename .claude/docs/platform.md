@@ -141,7 +141,8 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
 - **Typed text**: `Text` and `Edit`, only while a field is open ("Typed text").
 - **The mouse and the fingers**: `MouseDown` and `MouseUp` (the button: left, middle, right, other), `MouseMotion`
   (the place, the move since the event before and the buttons held, bit `1 << button`), `MouseWheel` (notches,
-  positive away from the player whatever the system's natural scrolling: SDL's flipped direction turned back; a fine
+  positive away from the player whatever the system's natural scrolling: SDL's flipped direction turned back, and
+  `wheelTurned` says that it was, so that a list scrolls the system's way while a zoom goes by the notches; a fine
   wheel's parts as fractions); `FingerDown`, `FingerMotion`, `FingerUp` (a touch cancelled comes as lifted), each with
   the finger's own number while it touches. Places and moves in the window's drawing area's pixels from its top left
   (`pixelSize`'s): SDL's mouse places, which are in the window's units, times the window's pixel density; a finger's

@@ -1689,7 +1689,8 @@ bool pollEvent(Event& event)
             }
             event = Event{};
             event.type = EventType::MouseWheel;
-            event.wheel = sdlEvent.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -sdlEvent.wheel.y : sdlEvent.wheel.y;
+            event.wheelTurned = sdlEvent.wheel.direction == SDL_MOUSEWHEEL_FLIPPED;
+            event.wheel = event.wheelTurned ? -sdlEvent.wheel.y : sdlEvent.wheel.y;
             const float density = pixelDensity(sdlEvent.wheel.windowID);
             event.x = sdlEvent.wheel.mouse_x * density;
             event.y = sdlEvent.wheel.mouse_y * density;

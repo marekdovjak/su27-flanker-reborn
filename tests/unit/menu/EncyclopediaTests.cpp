@@ -149,6 +149,7 @@ struct Program
         ui::Input input;
         input.kind = kind;
         input.amount = amount;
+        input.scroll = amount;
         ui.toPixels(x, y, input.x, input.y);
         return send(input);
     }

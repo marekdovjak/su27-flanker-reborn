@@ -884,7 +884,7 @@ void Ui::scrollBy(Scroll& scroll, const Box& box, float content, bool elements)
     {
         if (input_.kind == Kind::Wheel && box.contains(input_.x, input_.y))
         {
-            scroll.at -= input_.amount * kNotch;
+            scroll.at -= input_.scroll * kNotch;
             scroll.speed = 0.0f;
             used_ = true;
         }
