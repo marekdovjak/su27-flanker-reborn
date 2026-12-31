@@ -68,6 +68,8 @@ public:
     bool write(std::span<const uint8_t> bytes) override;
     // The file closed; false with the reason in error when a write failed.
     bool close(std::string& error);
+    // The file, when it is open, closed and deleted: no flight began for it.
+    void drop();
     bool isOpen() const
     {
         return open_;

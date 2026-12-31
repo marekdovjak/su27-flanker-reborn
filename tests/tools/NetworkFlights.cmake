@@ -144,7 +144,11 @@ if(NOT kept MATCHES "^127\\.0\\.0\\.1")
   message(FATAL_ERROR "The address of the host found is not kept: ${kept}")
 endif()
 
-# A host whose address is none of this computer's: no flight began, and the message says so.
+# A host whose address is none of this computer's: no flight began, and the message says so; no empty recording is left
+# though each flight is to be recorded.
+file(READ "${OUT}/host/reborn.ini" settings)
+string(REPLACE "# record = off" "record = on" settings "${settings}")
+file(WRITE "${OUT}/host/reborn.ini" "${settings}")
 file(READ "${OUT}/host.txt" script)
 string(REPLACE "wait
 expect JOIN A GAME" "wait
@@ -161,6 +165,10 @@ execute_process(
 message("${output}${errors}")
 if(NOT "${output}${errors}" MATCHES "cannot be (used|opened|had)" OR "${output}${errors}" MATCHES "script[^\n]*line [0-9]+:|host.txt: line")
   message(FATAL_ERROR "The host without a network is not told so")
+endif()
+file(GLOB recordings "${OUT}/host/tracks/*")
+if(NOT settings MATCHES "\nrecord = on" OR recordings)
+  message(FATAL_ERROR "A game that did not begin left a recording: ${recordings}")
 endif()
 
 # Each track played: whose it is, to its last record.

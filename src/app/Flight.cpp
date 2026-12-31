@@ -207,6 +207,20 @@ bool TrackFile::close(std::string& error)
     return true;
 }
 
+void TrackFile::drop()
+{
+    if (!open_)
+    {
+        return;
+    }
+    open_ = false;
+    file_.close();
+    if (!platform::removeFile(path_.c_str()))
+    {
+        platform::log((path_ + ": cannot be deleted (" + platform::lastError() + ")").c_str());
+    }
+}
+
 bool isNetworkTrack(const FlightFiles& files, int32_t& player)
 {
     data::Mission mission;

@@ -210,7 +210,8 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
   (`*.TRK`) as the original's recorder writes one (`mission.md` "Writing a track"), straight through as it goes;
   "Wrote <path>: the flight as a track" at the end, before it "The track: <n> records over <m> steps". The path as
   given (relative: the current folder). Without it a mission flown in the window is recorded when the setting
-  `record` is on ("The settings"). A file that cannot be made: exit 1 before the flight. Played by `--play` (in this
+  `record` is on ("The settings"). A file that cannot be made: exit 1 before the flight. In the window it is deleted
+  again when no flight begins (the mission is damaged, no host answers). Played by `--play` (in this
   program or the original's): the flight's own trace up to its last record's step (`verification.md` "Record and
   replay").
 - `--host`, `--join <address>[:<port>]`, `--callsign <name>`, `--net-address <address>`: a network game in the window

@@ -540,6 +540,19 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
     {
         return kExitFailed;
     }
+    // Without a flight (no host answers, the mission is damaged) no empty recording is left.
+    struct TrackOfNone
+    {
+        TrackFile& track;
+        bool began = false;
+        ~TrackOfNone()
+        {
+            if (!began)
+            {
+                track.drop();
+            }
+        }
+    } trackOfNone{files.track};
     // The keys the window gives go into the trace's scripted controls: its head is written at the end.
     if (!options.trace.empty())
     {
@@ -774,6 +787,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
         run.finish();
         return netGame.givenUp() ? 0 : kExitFailed;
     }
+    trackOfNone.began = true;
     if (news != nullptr)
     {
         news->began = true;
