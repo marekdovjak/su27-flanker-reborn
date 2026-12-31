@@ -11,8 +11,6 @@
 #include "core/X86.h"
 #include "sim/SimObject.h"
 
-
-
 namespace reborn::render::classic
 {
 
@@ -22,7 +20,7 @@ using core::fixed::Vector3i;
 
 namespace
 {
-constexpr uint16_t kFlagDay = 0x1;   // the camera's flag: the shadows drawn
+constexpr uint16_t kFlagDay = 0x1; // the camera's flag: the shadows drawn
 constexpr uint16_t kFlagRadarMap = 0x4000;
 
 // The model draw flags (the original's global).
@@ -52,7 +50,6 @@ constexpr int32_t kKindsWithShape = 0x16B;
 constexpr uint8_t kLevelDetail = data::kModelLevelDetail;
 constexpr uint8_t kLevelLines = data::kModelLevelLines;
 constexpr uint8_t kLevelLit = data::kModelLevelLit;
-
 
 int16_t low16(int32_t value)
 {
@@ -768,8 +765,7 @@ void WorldDraw::drawModel(const data::ModelShape& shape, const ColourSlots* colo
     {
         // Near enough to need no clipping: projected to pixels when beyond one and a half sizes.
         const int32_t size = head.size;
-        const int16_t limit =
-            low16(x86::sar(x86::add(size >> 1, size), (int32_t{shift} + c.distanceShift) & 0x1F));
+        const int16_t limit = low16(x86::sar(x86::add(size >> 1, size), (int32_t{shift} + c.distanceShift) & 0x1F));
         if (static_cast<uint32_t>(current.distanceTo(Vector3s{0, 0, 0})) >
             static_cast<uint32_t>(static_cast<int32_t>(limit)))
         {
@@ -989,8 +985,8 @@ void WorldDraw::drawModel(const data::ModelShape& shape, const ColourSlots* colo
             if ((sceneSlot(0) & 1) != 0 && facePoints(current, face, face.cornerCount(), 2, made))
             {
                 const uint16_t light = face.line().colour;
-                const uint16_t word = (light & data::kModelColourIndexed) == 0 ? static_cast<uint16_t>(light | 0x10)
-                                                                              : resolve(light);
+                const uint16_t word =
+                    (light & data::kModelColourIndexed) == 0 ? static_cast<uint16_t>(light | 0x10) : resolve(light);
                 const uint8_t ramp = tables_.colourRamps[word & 0x1F];
                 raster.setColour(static_cast<uint8_t>(kColourBase + ramp));
                 if (halfSize_ < modelDistance_)
@@ -1185,8 +1181,7 @@ void WorldDraw::drawParts(const data::ModelShape& shape, const data::ModelFace& 
         axis = {low16(x86::sar(x86::mul(k, int32_t{axis.x}), 14)), low16(x86::sar(x86::mul(k, int32_t{axis.y}), 14)),
                 low16(x86::sar(x86::mul(k, int32_t{axis.z}), 14))};
     };
-    const auto move = [&](Vector3i to)
-    { transform.pose.position = fixed::toOuter(transform.pose, to); };
+    const auto move = [&](Vector3i to) { transform.pose.position = fixed::toOuter(transform.pose, to); };
 
     // The commands decoded by scene's PartCommands, each composed here in 16 bits as the original's.
     scene::PartCommands commands(shape, face, colours, slots_, drawSeed_);

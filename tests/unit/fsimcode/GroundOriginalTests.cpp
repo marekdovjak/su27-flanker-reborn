@@ -53,10 +53,10 @@ constexpr uint32_t kPolygonClassId = 0x4139B0;
 constexpr uint32_t kPointsClassId = 0x413900;
 constexpr uint32_t kGroundQueryInit = 0x4030E0; // this (query 0x28 bytes, filter at +0x1A null; centre*, radius, flags)
 constexpr uint32_t kGroundQueryNext = 0x403150; // this (query): the entry's object, or 0; the distance at +0x24
-constexpr uint32_t kLineOfSight = 0x4127A0;    // cdecl (from {x, y, z}*, to*, hit* or null): 1 free, 0 met
-constexpr uint32_t kSegmentHit = 0x412CE0;     // cdecl (from {x, y, z}*, to*, hit*): the fraction, or -1
-constexpr uint32_t kMeshHitSegment = 0x401E50; // this (mesh; from (z, x, y)*, to*, limit, hit* or null)
-constexpr uint32_t kSegmentHitsBox = 0x416DE0; // cdecl (min (z, x, y)*, max*, from*, to*, hit* or null)
+constexpr uint32_t kLineOfSight = 0x4127A0;     // cdecl (from {x, y, z}*, to*, hit* or null): 1 free, 0 met
+constexpr uint32_t kSegmentHit = 0x412CE0;      // cdecl (from {x, y, z}*, to*, hit*): the fraction, or -1
+constexpr uint32_t kMeshHitSegment = 0x401E50;  // this (mesh; from (z, x, y)*, to*, limit, hit* or null)
+constexpr uint32_t kSegmentHitsBox = 0x416DE0;  // cdecl (min (z, x, y)*, max*, from*, to*, hit* or null)
 constexpr uint32_t kOriginalKinds = 0x47E9A8;   // the kinds: 0x12 bytes each, their flags at +0xA
 
 class Random
@@ -946,8 +946,8 @@ int16_t originalBoxHit(const TerrainPoint& min, const TerrainPoint& max, const T
 
 int16_t originalMeshHit(uint8_t* mesh, const TerrainPoint& from, const TerrainPoint& to, int16_t limit)
 {
-    const uint32_t args[4] = {address(from.data()), address(to.data()), static_cast<uint32_t>(static_cast<uint16_t>(limit)),
-                              0};
+    const uint32_t args[4] = {address(from.data()), address(to.data()),
+                              static_cast<uint32_t>(static_cast<uint16_t>(limit)), 0};
     const OriginalResult r = original().image.callThis(kMeshHitSegment, address(mesh), args, 4);
     return r.exception != 0 ? int16_t{0x5A5A} : static_cast<int16_t>(r.eax);
 }

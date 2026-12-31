@@ -423,11 +423,13 @@ void playTracksOfPart(size_t part)
     Game& g = game();
     REQUIRE(g.result.error == GameDataError::None);
     std::vector<std::filesystem::path> files = gameFiles(".TRK");
-    std::sort(files.begin(), files.end(), [](const std::filesystem::path& a, const std::filesystem::path& b) {
-        const auto sizeA = std::filesystem::file_size(a);
-        const auto sizeB = std::filesystem::file_size(b);
-        return sizeA != sizeB ? sizeA > sizeB : a < b;
-    });
+    std::sort(files.begin(), files.end(),
+              [](const std::filesystem::path& a, const std::filesystem::path& b)
+              {
+                  const auto sizeA = std::filesystem::file_size(a);
+                  const auto sizeB = std::filesystem::file_size(b);
+                  return sizeA != sizeB ? sizeA > sizeB : a < b;
+              });
     size_t played = 0;
     size_t quit = 0;
     size_t passedBy = 0;

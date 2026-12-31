@@ -19,14 +19,14 @@ using core::fixed::Vector3i;
 
 namespace
 {
-constexpr uint32_t kAskPolygon = 0x100D;    // a polygon item's room (0x400 points)
+constexpr uint32_t kAskPolygon = 0x100D; // a polygon item's room (0x400 points)
 constexpr uint8_t kNoColour = 0xFF;
-constexpr uint8_t kTrailFill = 2;           // the pattern transparent where its bits are clear
-constexpr uint8_t kTrailShift = 3;          // the ring's places are world units >> 3
-constexpr uint8_t kNearUnits = 5;           // drawn only while the transform's unit is below this
-constexpr int16_t kFaded = 0xF0;            // a place whose width's measure reaches this is the ring's end
-constexpr int16_t kAlongStep = 4;           // the measure grows by this a place (the newest by its steps' part)
-constexpr int16_t kLastPlace = 39;          // the ring's last place (40 used)
+constexpr uint8_t kTrailFill = 2;  // the pattern transparent where its bits are clear
+constexpr uint8_t kTrailShift = 3; // the ring's places are world units >> 3
+constexpr uint8_t kNearUnits = 5;  // drawn only while the transform's unit is below this
+constexpr int16_t kFaded = 0xF0;   // a place whose width's measure reaches this is the ring's end
+constexpr int16_t kAlongStep = 4;  // the measure grows by this a place (the newest by its steps' part)
+constexpr int16_t kLastPlace = 39; // the ring's last place (40 used)
 // The ribbon's quad: a place's two vertices, then the next place's in reverse.
 constexpr std::array<uint16_t, 4> kRibbon = {0, 1, 3, 2};
 
@@ -98,10 +98,9 @@ void WorldDraw::drawTrail(const scene::DrawnTrail& trail)
     const Vector3s half = {low16(x86::sar(low16(int32_t{end.x} - newest.x), 1)),
                            low16(x86::sar(low16(int32_t{end.y} - newest.y), 1)),
                            low16(x86::sar(low16(int32_t{end.z} - newest.z), 1))};
-    const Vector3i fromEye = {
-        x86::add(x86::sar(x86::sub(trail.position.x, c.pose.position.x), 3), int32_t{half.x}),
-        x86::add(x86::sar(x86::sub(trail.position.y, c.pose.position.y), 3), int32_t{half.y}),
-        x86::add(x86::sar(x86::sub(trail.position.z, c.pose.position.z), 3), int32_t{half.z})};
+    const Vector3i fromEye = {x86::add(x86::sar(x86::sub(trail.position.x, c.pose.position.x), 3), int32_t{half.x}),
+                              x86::add(x86::sar(x86::sub(trail.position.y, c.pose.position.y), 3), int32_t{half.y}),
+                              x86::add(x86::sar(x86::sub(trail.position.z, c.pose.position.z), 3), int32_t{half.z})};
     Vector3s eye{};
     fixed::scaleTo14(fromEye, eye);
     Vector3s across = fixed::cross14(eye, half);
@@ -194,8 +193,7 @@ void WorldDraw::drawTrail(const scene::DrawnTrail& trail)
                     item.pattern = pattern;
                 }
                 const int32_t depth = x86::sar(int32_t{corners[at].z}, depthShift);
-                addPolygon(item, std::span<const ScreenPoint>(clip_.data(), static_cast<size_t>(result.count)),
-                           depth);
+                addPolygon(item, std::span<const ScreenPoint>(clip_.data(), static_cast<size_t>(result.count)), depth);
             }
             measure = low16(int32_t{measure} + (piece == 0 ? first : kAlongStep));
         }

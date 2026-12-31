@@ -1,7 +1,8 @@
 // The views F3, F4, F6 and F8 and F9's target without the game (every platform; .claude/docs/scene.md "The tower view",
 // "The outside view", "The chase view"): the tower's place beside the subject's path and its zoom, the ground units'
 // and the ships' outside views with their objects and their cameras' places, the chase view without the weapons, the
-// seat letting go of their objects, the outside views' target. The recorded flights show the same views (verification.md "The pictures' ratchet").
+// seat letting go of their objects, the outside views' target. The recorded flights show the same views
+// (verification.md "The pictures' ratchet").
 #include "core/Pose.h"
 #include "scene/Views.h"
 #include "sim/Keys.h"
@@ -249,7 +250,8 @@ TEST_CASE("other views: F8 the ship, its camera's place along and up it, kept ou
             continue;
         }
         const Vector3s& shift = f.views.outsideShift;
-        const Vector3s back{static_cast<int16_t>(-f.views.outsideOffset.x), static_cast<int16_t>(-f.views.outsideOffset.y),
+        const Vector3s back{static_cast<int16_t>(-f.views.outsideOffset.x),
+                            static_cast<int16_t>(-f.views.outsideOffset.y),
                             static_cast<int16_t>(-f.views.outsideOffset.z)};
         const Vector3s local = core::fixed::toInner(f.boat.drawn.axes, back);
         const int32_t along = lengthOf(local.x + shift.x);

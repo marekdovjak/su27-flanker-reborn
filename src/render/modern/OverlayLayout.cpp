@@ -201,7 +201,7 @@ size_t overlayTrapezoids(std::span<const scene::OverlayCorner> corners,
             }
         }
         sortFew(active.data(), activeCount,
-                  [&](const Side* a, const Side* b) { return a->at(middle) < b->at(middle); });
+                [&](const Side* a, const Side* b) { return a->at(middle) < b->at(middle); });
         for (size_t i = 0; i + 1 < activeCount && count < out.size(); i += 2)
         {
             OverlayTrapezoid& t = out[count++];

@@ -427,8 +427,8 @@ void PlayerAircraft::masterModeButton(World& world)
         return;
     }
     // Another master mode: the autopilot keeps only its altitude hold (released when it was not holding it).
-    autopilot.active = (autopilot.active & Autopilot::kHoldAltitude) != 0 ? Autopilot::kHoldAltitude
-                                                                          : Autopilot::kRelease;
+    autopilot.active =
+        (autopilot.active & Autopilot::kHoldAltitude) != 0 ? Autopilot::kHoldAltitude : Autopilot::kRelease;
     autopilot.modes = Autopilot::kEngage | Autopilot::kRelease | Autopilot::kHoldAltitude;
     lamps &= ~uint32_t{kLampAuto};
     fireControl.enterMasterMode(world);

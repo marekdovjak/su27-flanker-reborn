@@ -83,7 +83,7 @@ std::array<uint8_t, kWaveHeadSize> waveHead(uint32_t rate, uint32_t samples)
 {
     std::array<uint8_t, kWaveHeadSize> head{};
     size_t at = 0;
-    const auto text = [&](const char(&word)[5])
+    const auto text = [&](const char (&word)[5])
     {
         for (size_t i = 0; i < 4; ++i)
         {

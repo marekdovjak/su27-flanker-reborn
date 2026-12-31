@@ -15,7 +15,8 @@ namespace reborn::app
 uint32_t numberByChance()
 {
 #if defined(__linux__) && !defined(__ANDROID__)
-    // Not by random_device: GCC's asks for a newer system than all the rest of the program (build.md "Building for Linux").
+    // Not by random_device: GCC's asks for a newer system than all the rest of the program (build.md "Building for
+    // Linux").
     uint32_t chance = 0;
     if (getrandom(&chance, sizeof chance, GRND_NONBLOCK) != static_cast<ssize_t>(sizeof chance))
     {

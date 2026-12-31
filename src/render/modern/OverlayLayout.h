@@ -1,5 +1,5 @@
-// Where the modern renderer draws the 2D overlay (.claude/docs/render-modern.md "The overlay"): the original's 640 x 480
-// frame scaled to the target's height and centred across (decisions.md 2026-12-17), the world on both sides; the
+// Where the modern renderer draws the 2D overlay (.claude/docs/render-modern.md "The overlay"): the original's 640 x
+// 480 frame scaled to the target's height and centred across (decisions.md 2026-12-17), the world on both sides; the
 // outside views' status line across the target's width; the HUD's anchor, the place on the overlay where the
 // aircraft's nose is projected (the HUD's boresight), so the HUD's pitch line at 0 lies on the drawn horizon at any
 // aspect and field of view. Portable, no GL.

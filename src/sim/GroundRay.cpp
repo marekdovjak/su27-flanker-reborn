@@ -14,7 +14,7 @@ using x86::shl;
 
 namespace
 {
-constexpr int32_t kGravity = 0x4E7A; // the vertical velocity's change a step << 14 (9.81 m/s^2)
+constexpr int32_t kGravity = 0x4E7A;  // the vertical velocity's change a step << 14 (9.81 m/s^2)
 constexpr int32_t kGravity4 = 0x139E; // and << 12
 
 int32_t divide(int32_t a, int32_t b)

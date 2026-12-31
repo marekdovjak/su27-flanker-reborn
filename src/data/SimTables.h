@@ -18,17 +18,17 @@ namespace reborn::data
 {
 
 // The places of the tables in SCE 1.5's FSIM.LBB: addresses of its loaded image.
-inline constexpr uint32_t kAircraftTypesAddress = 0x4663E0;  // 14 records
-inline constexpr uint32_t kAirfieldSlotsAddress = 0x463708;  // 6 addresses of airfield records
-inline constexpr uint32_t kOlderAirfieldAddress = 0x463608;  // the sixth slot's airfield for files below FM15
-inline constexpr uint32_t kWeaponTypesAddress = 0x467D30;    // 70 addresses of weapon type records (0: none)
-inline constexpr uint32_t kGearContactAddress = 0x463B84;    // the contact height, the pose's height, the point
-inline constexpr uint32_t kSwitchTravelAddress = 0x465948;   // 7 16-bit travels
-inline constexpr uint32_t kSideKindsAddress = 0x465918;      // three tables of 8 words: the kinds of a side's models
-inline constexpr uint32_t kCloudGeneratorAddress = 0x47BAA0; // the clouds' generator's state before any flight
-inline constexpr uint32_t kCloudKindsAddress = 0x47BA80;     // 8 object kinds a cloud is drawn from
-inline constexpr uint32_t kEngineNozzlesAddress = 0x4638B8;  // the player's two engines' nozzles, 6 bytes each
-inline constexpr uint32_t kSmokeOffsetsAddress = 0x4638C8;   // the T key's two smoke trails' offsets, 8 bytes apart
+inline constexpr uint32_t kAircraftTypesAddress = 0x4663E0;   // 14 records
+inline constexpr uint32_t kAirfieldSlotsAddress = 0x463708;   // 6 addresses of airfield records
+inline constexpr uint32_t kOlderAirfieldAddress = 0x463608;   // the sixth slot's airfield for files below FM15
+inline constexpr uint32_t kWeaponTypesAddress = 0x467D30;     // 70 addresses of weapon type records (0: none)
+inline constexpr uint32_t kGearContactAddress = 0x463B84;     // the contact height, the pose's height, the point
+inline constexpr uint32_t kSwitchTravelAddress = 0x465948;    // 7 16-bit travels
+inline constexpr uint32_t kSideKindsAddress = 0x465918;       // three tables of 8 words: the kinds of a side's models
+inline constexpr uint32_t kCloudGeneratorAddress = 0x47BAA0;  // the clouds' generator's state before any flight
+inline constexpr uint32_t kCloudKindsAddress = 0x47BA80;      // 8 object kinds a cloud is drawn from
+inline constexpr uint32_t kEngineNozzlesAddress = 0x4638B8;   // the player's two engines' nozzles, 6 bytes each
+inline constexpr uint32_t kSmokeOffsetsAddress = 0x4638C8;    // the T key's two smoke trails' offsets, 8 bytes apart
 inline constexpr uint32_t kCollisionPointsAddress = 0x4638D8; // the player's five collision points, 6 bytes each
 
 // The ejection seat's motion, then (+0x10) its parachute's.

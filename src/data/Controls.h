@@ -160,10 +160,10 @@ struct AxisTuning
     static constexpr uint8_t kMostDeadZone = 50;
     static constexpr int8_t kMostCurve = 100;
     static constexpr uint8_t kLeastRange = 10;
-    uint8_t deadZone = 0;    // %, of the way from the middle (the throttle: from idle), that gives nothing
-    int8_t curve = 0;        // -100 (quick about the middle) to 100 (gentle there)
-    uint8_t range = 100;     // %, of the way that already gives the whole
-    uint8_t output = 100;    // %, of the whole that the end gives
+    uint8_t deadZone = 0; // %, of the way from the middle (the throttle: from idle), that gives nothing
+    int8_t curve = 0;     // -100 (quick about the middle) to 100 (gentle there)
+    uint8_t range = 100;  // %, of the way that already gives the whole
+    uint8_t output = 100; // %, of the whole that the end gives
     bool reversed = false;
     // The simulation squares the stick's and the rudder's deflection after all this, as the original; true: it does
     // not. Nothing for the throttle, which is never squared.

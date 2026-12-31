@@ -25,9 +25,18 @@ public:
     void hex(const char* name, uint64_t value, int digits);
     void flag(const char* name, bool value);
 
-    const char* data() const { return buffer_; }
-    size_t size() const { return used_; }
-    bool overflowed() const { return overflow_; }
+    const char* data() const
+    {
+        return buffer_;
+    }
+    size_t size() const
+    {
+        return used_;
+    }
+    bool overflowed() const
+    {
+        return overflow_;
+    }
 
 private:
     void begin(const char* name);

@@ -27,8 +27,8 @@ struct RadarScreenContact
 struct RadarScreenContacts
 {
     static constexpr size_t kEntries = 30;
-    static constexpr uint32_t kPeriod = 0x48;        // the steps until the next drawing takes them again
-    static constexpr int32_t kReported = 0x493E00;   // a reported contact farther than this is left out
+    static constexpr uint32_t kPeriod = 0x48;      // the steps until the next drawing takes them again
+    static constexpr int32_t kReported = 0x493E00; // a reported contact farther than this is left out
 
     // Taken again (the original's RadarScreen::updateContacts, called by the radar's search step and by a drawing
     // whose clock has run out): the next one due in kPeriod steps; while the radar or the EOS searches the fire

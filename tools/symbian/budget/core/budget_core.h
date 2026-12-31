@@ -13,13 +13,13 @@ namespace budget
 {
 struct Body
 {
-    int32_t position[3];    // 1/256 m
-    int32_t velocity[3];    // 1/256 m per s, in the body's frame
-    uint16_t yaw;           // 65536 = a full turn
+    int32_t position[3]; // 1/256 m
+    int32_t velocity[3]; // 1/256 m per s, in the body's frame
+    uint16_t yaw;        // 65536 = a full turn
     uint16_t pitch;
     uint16_t roll;
-    uint16_t bearing;       // to the origin, from the last step
-    uint32_t range;         // to the origin, 1/256 m, from the last step
+    uint16_t bearing; // to the origin, from the last step
+    uint32_t range;   // to the origin, 1/256 m, from the last step
 };
 
 class World
@@ -32,7 +32,10 @@ public:
     // One 1/16 s step over every body; returns a checksum of the new state.
     uint32_t step();
 
-    size_t bodies() const { return count_; }
+    size_t bodies() const
+    {
+        return count_;
+    }
 
 private:
     Body* body_ = nullptr;

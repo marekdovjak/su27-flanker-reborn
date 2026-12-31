@@ -8,7 +8,7 @@ namespace budget
 {
 namespace
 {
-const int kTableBits = 10;              // 1024 entries for a full turn
+const int kTableBits = 10; // 1024 entries for a full turn
 const int kTableSize = 1 << kTableBits;
 int32_t g_sine[kTableSize];
 bool g_tableBuilt = false;
@@ -25,7 +25,7 @@ int32_t taylorSineQ30(int64_t xQ30)
     const int64_t x2 = (xQ30 * xQ30) >> 30;
     int64_t term = xQ30;
     int64_t sum = xQ30;
-    const int64_t divisors[] = {6, 20, 42, 72};    // (2k)(2k+1)
+    const int64_t divisors[] = {6, 20, 42, 72}; // (2k)(2k+1)
 
     for (int64_t divisor : divisors)
     {
@@ -44,7 +44,7 @@ void buildSineTable()
         return;
     }
 
-    const int64_t piQ30 = 3373259426ll;    // pi * 2^30
+    const int64_t piQ30 = 3373259426ll; // pi * 2^30
     const int quarter = kTableSize / 4;
 
     for (int i = 0; i <= quarter; ++i)
@@ -153,7 +153,7 @@ bool World::create(size_t bodies)
 
         for (int axis = 0; axis < 3; ++axis)
         {
-            seed = seed * 1664525u + 1013904223u;    // a linear congruential generator, fixed
+            seed = seed * 1664525u + 1013904223u; // a linear congruential generator, fixed
             b.position[axis] = static_cast<int32_t>(seed >> 8) - (1 << 23);
             seed = seed * 1664525u + 1013904223u;
             b.velocity[axis] = static_cast<int32_t>((seed >> 16) & 0x3FFF) - 0x2000;
@@ -216,7 +216,8 @@ uint32_t World::step()
         const int64_t y = b.position[1];
         const int64_t z = b.position[2];
         // Each square fits in 64 bits; their sum only unsigned.
-        b.range = squareRoot64(static_cast<uint64_t>(x * x) + static_cast<uint64_t>(y * y) + static_cast<uint64_t>(z * z));
+        b.range =
+            squareRoot64(static_cast<uint64_t>(x * x) + static_cast<uint64_t>(y * y) + static_cast<uint64_t>(z * z));
         b.bearing = arcTangent2(b.position[1], b.position[0]);
 
         // A few neighbours: the nearest of the next four, as a stand-in for the objects' checks of each other.
@@ -228,8 +229,8 @@ uint32_t World::step()
             const int64_t dx = o.position[0] - x;
             const int64_t dy = o.position[1] - y;
             const int64_t dz = o.position[2] - z;
-            const uint64_t d2 = static_cast<uint64_t>(dx * dx) + static_cast<uint64_t>(dy * dy) +
-                                static_cast<uint64_t>(dz * dz);
+            const uint64_t d2 =
+                static_cast<uint64_t>(dx * dx) + static_cast<uint64_t>(dy * dy) + static_cast<uint64_t>(dz * dz);
             nearest = d2 < nearest ? d2 : nearest;
         }
 

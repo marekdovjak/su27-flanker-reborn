@@ -25,7 +25,11 @@ void sampleTables(data::PictureTables& t)
     t = data::PictureTables{};
     for (size_t s = 0; s < data::kGroundStyles; ++s)
     {
-        t.groundStyles[s] = {0, static_cast<uint8_t>(0x10 + s), static_cast<uint8_t>(0x20 + s), 0xFF, 0,
+        t.groundStyles[s] = {0,
+                             static_cast<uint8_t>(0x10 + s),
+                             static_cast<uint8_t>(0x20 + s),
+                             0xFF,
+                             0,
                              static_cast<int16_t>(0x7FF0 - static_cast<int16_t>(s))};
     }
     t.groundStyles[3].depth = 0x7FFF;
@@ -53,8 +57,9 @@ void sampleTables(data::PictureTables& t)
 // The builder and its output, large: on the heap.
 struct Built
 {
-    Built() : builder(new GroundChunkBuilder), vertices(new std::array<GroundVertex, 4096>),
-              indices(new std::array<uint32_t, 8192>), scratch(new std::array<uint32_t, 8192>)
+    Built()
+        : builder(new GroundChunkBuilder), vertices(new std::array<GroundVertex, 4096>),
+          indices(new std::array<uint32_t, 8192>), scratch(new std::array<uint32_t, 8192>)
     {
     }
     ~Built()
@@ -219,8 +224,8 @@ TEST_CASE("ground meshes: a chunk's polygons, points, dots and meshes, the layer
         if (cell == 5)
         {
             const MapBytes::TileMark tile = sub.beginTile(2);
-            const std::array<std::array<int16_t, 2>, 6> l{{{0, 0}, {400, 0}, {400, 100}, {100, 100}, {100, 400},
-                                                           {0, 400}}};
+            const std::array<std::array<int16_t, 2>, 6> l{
+                {{0, 0}, {400, 0}, {400, 100}, {100, 100}, {100, 400}, {0, 400}}};
             sub.polygonAt(4, 4, l);
             sub.points(7, 2);
             sub.endTile(tile);
@@ -328,10 +333,10 @@ TEST_CASE("ground meshes: a chunk's polygons, points, dots and meshes, the layer
                             std::span<const uint32_t>(built.indices->data() + b.flatIndexCount(), b.meshIndexCount()),
                             subX + 60.0f, subZ + 20.0f, height));
     CHECK(near(height, 10.0f));
-    CHECK_FALSE(drawnMeshHeight(std::span<const GroundVertex>(built.vertices->data(), b.vertexCount()),
-                                std::span<const uint32_t>(built.indices->data() + b.flatIndexCount(),
-                                                          b.meshIndexCount()),
-                                subX + 20.0f, subZ + 60.0f, height));
+    CHECK_FALSE(
+        drawnMeshHeight(std::span<const GroundVertex>(built.vertices->data(), b.vertexCount()),
+                        std::span<const uint32_t>(built.indices->data() + b.flatIndexCount(), b.meshIndexCount()),
+                        subX + 20.0f, subZ + 60.0f, height));
     // The skirts: each outer edge above sea level carried straight down to it, the corners' normals and shades kept
     // at the top, the face's colour at the bottom; the upper corners the near face's.
     float skirtArea = 0.0f;

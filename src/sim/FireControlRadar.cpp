@@ -184,8 +184,8 @@ void FireControl::search(World& world)
     {
         return;
     }
-    const int32_t limit =
-        radar.contactLimit < static_cast<int32_t>(kMaxContacts) ? radar.contactLimit : static_cast<int32_t>(kMaxContacts);
+    const int32_t limit = radar.contactLimit < static_cast<int32_t>(kMaxContacts) ? radar.contactLimit
+                                                                                  : static_cast<int32_t>(kMaxContacts);
     for (int32_t i = 0; i < limit; ++i)
     {
         contacts[static_cast<size_t>(i)].object.set(nullptr);
@@ -315,8 +315,8 @@ void FireControl::track(World& world)
     const int32_t s = sine16(trig, player.heading);
     const int32_t vx = object.velocity.x;
     const int32_t vz = object.velocity.z;
-    aspect = static_cast<int16_t>(arctangent(trig, sar(mul(vx, s), 14) + sar(mul(vz, c), 14),
-                                             sar(mul(vz, s), 14) - sar(mul(vx, c), 14)));
+    aspect = static_cast<int16_t>(
+        arctangent(trig, sar(mul(vx, s), 14) + sar(mul(vz, c), 14), sar(mul(vz, s), 14) - sar(mul(vx, c), 14)));
     if ((flags & kRadarSearching) != 0)
     {
         trackByRadar(world);
@@ -376,8 +376,8 @@ void FireControl::trackByRadar(World& world)
         return;
     }
     scanClock = x86::add(world.clock, kTrackPeriod);
-    SimObject* const picked = seekerPick(world, kObjectSeenByRadar, kTrackCone, distance, world.player, target.get(),
-                                         direction);
+    SimObject* const picked =
+        seekerPick(world, kObjectSeenByRadar, kTrackCone, distance, world.player, target.get(), direction);
     if (picked == nullptr)
     {
         flags = static_cast<uint16_t>(flags & ~kRadarOn);
@@ -564,7 +564,8 @@ void FireControl::groundLocked(World& world)
     if ((world.clock & kLockPeriod) == 0)
     {
         if (magnitude16(pointAzimuth) <= radar.groundHalfWidth &&
-            magnitude16(pointElevation) <= radar.groundHalfHeight && sim::lineOfSight(world, player.pose.position, point))
+            magnitude16(pointElevation) <= radar.groundHalfHeight &&
+            sim::lineOfSight(world, player.pose.position, point))
         {
             pointSeen = 1;
         }

@@ -20,15 +20,15 @@
 #else
 extern "C"
 {
-double sqrt(double value);
-float sqrtf(float value);
-double sin(double value);
-double cos(double value);
-double atan2(double y, double x);
-double exp(double value);
-double pow(double base, double exponent);
-double fmod(double value, double divisor);
-void* memcpy(void* destination, const void* source, std::size_t count);
+    double sqrt(double value);
+    float sqrtf(float value);
+    double sin(double value);
+    double cos(double value);
+    double atan2(double y, double x);
+    double exp(double value);
+    double pow(double base, double exponent);
+    double fmod(double value, double divisor);
+    void* memcpy(void* destination, const void* source, std::size_t count);
 }
 #define PROBE_C_LIBRARY "declared"
 #endif
@@ -47,8 +47,14 @@ using std::pow;
 using std::sin;
 using std::sqrt;
 #else
-double sqrt(double value) { return ::sqrt(value); }
-float sqrt(float value) { return ::sqrtf(value); }
+double sqrt(double value)
+{
+    return ::sqrt(value);
+}
+float sqrt(float value)
+{
+    return ::sqrtf(value);
+}
 using ::atan2;
 using ::cos;
 using ::exp;
@@ -187,7 +193,10 @@ volatile int g_constructorSeed = 0x5EED;
 
 struct StaticProbe
 {
-    StaticProbe() : value(g_constructorSeed) { g_constructorCalls = g_constructorCalls + 1; }
+    StaticProbe() : value(g_constructorSeed)
+    {
+        g_constructorCalls = g_constructorCalls + 1;
+    }
 
     int value;
 };

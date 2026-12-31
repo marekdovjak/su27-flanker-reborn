@@ -105,8 +105,8 @@ TEST_CASE("controls page: every function is in the table, in its group")
     CHECK(t.says("KEYBOARD")); // without a device the axes are not the first
     CHECK(t.says("No joystick or gamepad"));
     size_t found = 0;
-    for (const std::string_view group :
-         {"group-axes", "group-flight", "group-weapons", "group-sensors", "group-wingmen", "group-views", "group-program"})
+    for (const std::string_view group : {"group-axes", "group-flight", "group-weapons", "group-sensors",
+                                         "group-wingmen", "group-views", "group-program"})
     {
         t.tap(group);
         for (const data::ControlFunction& function : data::controlFunctions())

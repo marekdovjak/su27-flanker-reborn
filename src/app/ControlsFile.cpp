@@ -115,9 +115,9 @@ std::span<const data::DeviceState> Devices::read()
         for (size_t before = 0; before < i; ++before)
         {
             const data::DeviceId& other = states_[before].id;
-            state.id.ordinal = static_cast<uint8_t>(state.id.ordinal + (other.vendor == raw.vendor &&
-                                                                        other.product == raw.product &&
-                                                                        other.gamepad == raw.gamepad));
+            state.id.ordinal =
+                static_cast<uint8_t>(state.id.ordinal + (other.vendor == raw.vendor && other.product == raw.product &&
+                                                         other.gamepad == raw.gamepad));
         }
         state.name = raw.name;
         state.axisCount = std::min<uint32_t>(raw.axisCount, data::DeviceState::kMostAxes);

@@ -49,17 +49,17 @@ public:
     enum AimMode : uint8_t
     {
         kAimNothing = 0,
-        kAimMissile = 1,       // an air-to-air missile at the sensors' target
-        kAimSeeker = 2,        // an infrared missile whose own seeker finds the target
-        kAimTvMissile = 3,     // a ground missile whose seeker the pilot steers
-        kAimAntiRadar = 4,     // a missile at a radar the radar warning hears
-        kAimRadarMissile = 5,  // a missile at the ground radar's object
-        kAimGunAir = 6,        // the gun outside ЗЕМЛЯ
-        kAimGunGround = 7,     // the gun and the rockets in ЗЕМЛЯ
-        kAimBombs = 8,         // the bombs' impact point
-        kAimBombsAtPoint = 9,  // the bombs at a point laid down
-        kAimGuidedBomb = 10,   // the KAB
-        kAimCleared = 11,      // nothing chosen: cleared at the next step
+        kAimMissile = 1,      // an air-to-air missile at the sensors' target
+        kAimSeeker = 2,       // an infrared missile whose own seeker finds the target
+        kAimTvMissile = 3,    // a ground missile whose seeker the pilot steers
+        kAimAntiRadar = 4,    // a missile at a radar the radar warning hears
+        kAimRadarMissile = 5, // a missile at the ground radar's object
+        kAimGunAir = 6,       // the gun outside ЗЕМЛЯ
+        kAimGunGround = 7,    // the gun and the rockets in ЗЕМЛЯ
+        kAimBombs = 8,        // the bombs' impact point
+        kAimBombsAtPoint = 9, // the bombs at a point laid down
+        kAimGuidedBomb = 10,  // the KAB
+        kAimCleared = 11,     // nothing chosen: cleared at the next step
     };
     static constexpr size_t kMaxContacts = 10;
 

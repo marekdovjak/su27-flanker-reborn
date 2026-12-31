@@ -91,8 +91,8 @@ struct FlightSetup
     // (its head's device and calibration, its `joy.*` controls). Else --joystick's script of the readings: a joystick
     // that answers, with every axis it names, read whatever su27.ini says. Else the device the window reads
     // (FlightRun::windowJoystick), used as `joystickUse` says. The calibration: the program's file (86 bytes as the
-    // original reads it; empty: this program's own for the device, joystickCalibrationFor; another size: no joystick, as
-    // the original).
+    // original reads it; empty: this program's own for the device, joystickCalibrationFor; another size: no joystick,
+    // as the original).
     std::string_view joystick;                    // --joystick: name=value@step,...; empty: none
     std::string_view joystickCalibrationPath;     // the calibration's file, for messages
     std::span<const uint8_t> joystickCalibration; // its bytes

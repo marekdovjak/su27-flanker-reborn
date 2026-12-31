@@ -1244,13 +1244,12 @@ bool FlightRun::open()
         }
         const bool marked =
             setup.network == nullptr || data::writeNetworkGameMark(*setup.track, setup.network->ownPlayer());
-        if (!marked ||
-            !(setup.joined != nullptr
-                  ? data::writeJoinedTrackHead(*setup.track, world.head, setup.joined->title, p.game->callsign,
-                                               setup.joined->weather, setup.joined->group, world.corrections,
-                                               world.ownObjectDetail)
-                  : data::writeTrackHead(*setup.track, *p.mission, world.head, p.game->callsign, world.corrections,
-                                         world.ownObjectDetail)))
+        if (!marked || !(setup.joined != nullptr
+                             ? data::writeJoinedTrackHead(*setup.track, world.head, setup.joined->title,
+                                                          p.game->callsign, setup.joined->weather, setup.joined->group,
+                                                          world.corrections, world.ownObjectDetail)
+                             : data::writeTrackHead(*setup.track, *p.mission, world.head, p.game->callsign,
+                                                    world.corrections, world.ownObjectDetail)))
         {
             host.log("The track cannot be written");
             p.failed();

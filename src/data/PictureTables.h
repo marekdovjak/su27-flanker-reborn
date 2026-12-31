@@ -16,12 +16,12 @@ namespace reborn::data
 {
 
 // The places in SCE 1.5's FSIM.LBB.
-inline constexpr uint32_t kColourTablesAddress = 0x47BAC8;        // the view camera's tables: addresses, see below
-inline constexpr uint32_t kColourRampsAddress = 0x464830;         // the address of the colour ramps in use
-inline constexpr uint32_t kDefaultBrightnessAddress = 0x464838;   // 16 brightnesses (16 bits)
-inline constexpr uint32_t kDefaultRampsAddress = 0x464858;        // 16 ramps (8 bits)
-inline constexpr uint32_t kDotSymbolsAddress = 0x4658A8;          // 8 addresses of symbols
-inline constexpr uint32_t kFillPatternsAddress = 0x465EA8;        // the fill patterns, 8 bytes each
+inline constexpr uint32_t kColourTablesAddress = 0x47BAC8;      // the view camera's tables: addresses, see below
+inline constexpr uint32_t kColourRampsAddress = 0x464830;       // the address of the colour ramps in use
+inline constexpr uint32_t kDefaultBrightnessAddress = 0x464838; // 16 brightnesses (16 bits)
+inline constexpr uint32_t kDefaultRampsAddress = 0x464858;      // 16 ramps (8 bits)
+inline constexpr uint32_t kDotSymbolsAddress = 0x4658A8;        // 8 addresses of symbols
+inline constexpr uint32_t kFillPatternsAddress = 0x465EA8;      // the fill patterns, 8 bytes each
 // The radar screen's camera has its own tables (`scene.md` "The radar screen"): the ground polygons' styles of each of
 // its two looks and the colour ramps it draws with; its sky's bands and its meshes' styles are none (it draws only the
 // terrain) and its brightnesses are the view's.

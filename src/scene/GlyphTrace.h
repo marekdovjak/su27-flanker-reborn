@@ -124,8 +124,8 @@ private:
     int32_t width_ = 0;
     int32_t height_ = 0;
     bool full_ = false;
-    std::array<int16_t, kPixels> part_{};   // per pixel: 0 not set, -1 not numbered yet, else its part's number
-    std::array<uint8_t, kPixels> used_{};   // per pixel: the directions already followed, 1 << direction
+    std::array<int16_t, kPixels> part_{};    // per pixel: 0 not set, -1 not numbered yet, else its part's number
+    std::array<uint8_t, kPixels> used_{};    // per pixel: the directions already followed, 1 << direction
     std::array<uint8_t, kCorners> starts_{}; // per pixel corner: the outline's sides that start there
     std::array<uint32_t, kPixels> todo_{};   // the flood's stack (x | y << 16)
     std::array<Edge, kMaxEdges> edges_;

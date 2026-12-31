@@ -95,9 +95,9 @@ struct RadarScreenInputs
     core::fixed::Vector3s direction{}; // the fire control's: the TV camera looks along it
     core::fixed::Vector3i aimPoint{};  // the TV camera's terrain is centred on it
     core::fixed::Vector3s noseUp{};    // the player's nose axis, which the scope's camera takes reversed as its up
-    bool tvPicture = false;        // the TV's picture is on (the fire control's line of sight)
-    bool groundTargetHeld = false; // the aim point's object
-    int32_t contactCount = 0;      // the fire control's own
+    bool tvPicture = false;            // the TV's picture is on (the fire control's line of sight)
+    bool groundTargetHeld = false;     // the aim point's object
+    int32_t contactCount = 0;          // the fire control's own
     int32_t currentContact = 0;
     bool launchBlink = false; // the HUD's launch blink hides the target's texts
     RadarScreenTarget target{};

@@ -27,7 +27,8 @@ namespace
 {
 
 // The natural logarithm of a positive value and a power of one near 1 (Symbian's compiler A has no <cmath>): halved
-// or doubled to near 1, then the series of the inverse hyperbolic tangent; the exponential's series, halved and squared.
+// or doubled to near 1, then the series of the inverse hyperbolic tangent; the exponential's series, halved and
+// squared.
 double logarithm(double x)
 {
     double whole = 0.0;

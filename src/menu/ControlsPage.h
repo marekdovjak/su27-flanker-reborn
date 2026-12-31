@@ -151,9 +151,9 @@ private:
     bool opened_ = false; // just now
     bool add_ = false;
     uint8_t function_ = 0;
-    uint8_t with_ = 0;       // Ctrl, Shift and Alt held while a key is waited for
-    size_t tunedAt_ = 0;     // which of the axes that do the function
-    Words<160> told_;        // what the last assignment took from another function
+    uint8_t with_ = 0;   // Ctrl, Shift and Alt held while a key is waited for
+    size_t tunedAt_ = 0; // which of the axes that do the function
+    Words<160> told_;    // what the last assignment took from another function
 };
 
 } // namespace reborn::menu

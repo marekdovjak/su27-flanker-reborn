@@ -66,8 +66,7 @@ std::optional<PictureTables> readPictureTables(std::span<const uint8_t> fsim)
     }
     tables.skyBandsHead = *head;
     const uint32_t firstBand = *bands + static_cast<uint32_t>(sizeof(SkyBandsHead));
-    if (tables.skyBandCount() > kSkyBandsMax ||
-        !recordsAt(*image, firstBand, tables.skyBandCount(), tables.skyBands))
+    if (tables.skyBandCount() > kSkyBandsMax || !recordsAt(*image, firstBand, tables.skyBandCount(), tables.skyBands))
     {
         return std::nullopt;
     }

@@ -1010,8 +1010,9 @@ TEST_CASE("reference frames: the 2D overlay's primitives and pixels against the 
         {
             report << kind << " " << count << " ";
         }
-        report << "ours), " << r.screenItems << " of the radar screen's camera picture; pixels " << (r.pixelsCompared - r.pixelsDiffer)
-               << "/" << r.pixelsCompared << " the same, " << r.pixelsLeftOut << " left out";
+        report << "ours), " << r.screenItems << " of the radar screen's camera picture; pixels "
+               << (r.pixelsCompared - r.pixelsDiffer) << "/" << r.pixelsCompared << " the same, " << r.pixelsLeftOut
+               << " left out";
         if (!r.first.empty())
         {
             report << "\n  first: " << r.first;

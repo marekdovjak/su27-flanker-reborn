@@ -404,7 +404,8 @@ void Navigation::landing(PlayerAircraft& player, World& world)
         const Vector3s cross = cross14(approach.along, direction);
         const int32_t ahead = dot14(direction, approach.along);
         wantedCourse = static_cast<uint16_t>(arctangent(trig, neg(int32_t{direction.z}), direction.x) & 0x3FFF);
-        const int16_t across = static_cast<int16_t>(neg(int32_t{static_cast<int16_t>(arctangent(trig, cross.y, ahead))}));
+        const int16_t across =
+            static_cast<int16_t>(neg(int32_t{static_cast<int16_t>(arctangent(trig, cross.y, ahead))}));
         localizer = across;
         courseError = across;
         // Above or below the glide path: the angle up from the threshold.
@@ -561,8 +562,8 @@ void Navigation::holdCourse(PlayerAircraft& player)
     }
     else
     {
-        const int32_t turn = add(add(divide(mul(int32_t{player.rates.y}, 9), 6), mul(int32_t{error}, 3)),
-                                 player.betaDelta);
+        const int32_t turn =
+            add(add(divide(mul(int32_t{player.rates.y}, 9), 6), mul(int32_t{error}, 3)), player.betaDelta);
         const int32_t step = sar(mul(turn, 2), 3);
         if (step < -kRudderStep)
         {

@@ -46,8 +46,8 @@ void RadarScreenContacts::picture(World& world, bool chosen, bool drawn)
     }
     // The master modes whose screen is the map with the contacts (scene's drawing of the screen has the same choice).
     const int16_t mode = world.keys.masterMode;
-    const bool contactsDrawn = mode == kMasterLongRange || mode == kMasterCloseCombat || mode == kMasterBoresight ||
-                               mode == kMasterHelmet;
+    const bool contactsDrawn =
+        mode == kMasterLongRange || mode == kMasterCloseCombat || mode == kMasterBoresight || mode == kMasterHelmet;
     if (contactsDrawn && due(world))
     {
         update(world);
@@ -60,8 +60,7 @@ void RadarScreenContacts::update(World& world)
     const PlayerAircraft& player = world.player;
     const FireControl& fire = player.fireControl;
     const uint8_t side = player.side;
-    const bool searching =
-        (fire.flags & (FireControl::kRadarSearching | FireControl::kEosSearching)) != 0;
+    const bool searching = (fire.flags & (FireControl::kRadarSearching | FireControl::kEosSearching)) != 0;
     int32_t found = searching ? fire.contactCount : 0;
     current = 0;
     if (found > 0)

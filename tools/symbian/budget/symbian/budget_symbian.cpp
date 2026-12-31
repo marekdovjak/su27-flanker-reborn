@@ -34,19 +34,31 @@ _LIT(KResultFile, "C:\\Data\\reborn-budget-" BUDGET_TAG ".txt");
 _LIT(KMassMemoryFile, "E:\\Data\\reborn-budget-" BUDGET_TAG ".txt");
 
 const TInt kReportSize = 16 * 1024;
-const TInt kBlock = 256 * 1024;                 // allocation probes take memory in blocks of this size
-const TInt kMaxBlocks = 512;                    // at most 128 MB, so a probe never takes all of a phone
-const TInt kLargeHeap = 64 * 1024 * 1024;       // the heap of the thread made for the heap probe
+const TInt kBlock = 256 * 1024;           // allocation probes take memory in blocks of this size
+const TInt kMaxBlocks = 512;              // at most 128 MB, so a probe never takes all of a phone
+const TInt kLargeHeap = 64 * 1024 * 1024; // the heap of the thread made for the heap probe
 const TUint32 kPattern = 0xA5A5A5A5u;
 
 // The report: "name=value" lines; a line that does not fit is dropped and counted, never a panic.
 class Report
 {
 public:
-    TBool Create() { return iText.Create(kReportSize) == KErrNone; }
-    void Close() { iText.Close(); }
-    const TDesC8& Text() const { return iText; }
-    TInt Dropped() const { return iDropped; }
+    TBool Create()
+    {
+        return iText.Create(kReportSize) == KErrNone;
+    }
+    void Close()
+    {
+        iText.Close();
+    }
+    const TDesC8& Text() const
+    {
+        return iText;
+    }
+    TInt Dropped() const
+    {
+        return iDropped;
+    }
 
     // Format(...), not FormatList(VA_LIST): symbian-platform's headers mangle VA_LIST unlike the phone's euser.
     template <typename... Arguments>
@@ -108,7 +120,7 @@ TInt64 Microseconds()
 
     if (now < last)
     {
-        high += static_cast<TInt64>(1) << 32;    // the counter wrapped
+        high += static_cast<TInt64>(1) << 32; // the counter wrapped
     }
 
     last = now;
@@ -170,9 +182,9 @@ void RunCpu(Report& report)
 
 struct HeapProbe
 {
-    TInt heapMax;        // this thread's heap's maximum
-    TInt userAlloc;      // bytes User::Alloc gave in blocks, until it failed or the cap
-    TInt operatorNew;    // bytes operator new (nothrow) gave in blocks
+    TInt heapMax;     // this thread's heap's maximum
+    TInt userAlloc;   // bytes User::Alloc gave in blocks, until it failed or the cap
+    TInt operatorNew; // bytes operator new (nothrow) gave in blocks
 };
 
 void ProbeHeap(HeapProbe& probe)
@@ -218,9 +230,9 @@ TInt HeapThread(TAny* argument)
 
 struct StackProbe
 {
-    TInt size;     // the thread's stack, from StackInfo
-    TInt used;     // the deepest the workload's step reached, from the thread's start
-    TBool atMost;  // the step stayed above the painted part: "used" is then an upper bound
+    TInt size;    // the thread's stack, from StackInfo
+    TInt used;    // the deepest the workload's step reached, from the thread's start
+    TBool atMost; // the step stayed above the painted part: "used" is then an upper bound
     uint32_t checksum;
 };
 
@@ -331,7 +343,7 @@ TInt RunThread(Report& report, const char* name, TThreadFunction function, TAny*
 
     if (type != EExitKill || reason != KErrNone)
     {
-        TBuf8<KMaxExitCategoryName + 1> category8;    // room for the terminating zero
+        TBuf8<KMaxExitCategoryName + 1> category8; // room for the terminating zero
         category8.Copy(category);
         category8.ZeroTerminate();
         report.Line("%s.exit=type %d, category '%s', reason %d", name, type, category8.Ptr(), reason);

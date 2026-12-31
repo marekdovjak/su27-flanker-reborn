@@ -30,10 +30,16 @@ class OwnedAircraft
 {
 public:
     OwnedAircraft() : aircraft_(new AiAircraft()) {}
-    ~OwnedAircraft() { delete aircraft_; }
+    ~OwnedAircraft()
+    {
+        delete aircraft_;
+    }
     OwnedAircraft(const OwnedAircraft&) = delete;
     OwnedAircraft& operator=(const OwnedAircraft&) = delete;
-    AiAircraft* operator->() const { return aircraft_; }
+    AiAircraft* operator->() const
+    {
+        return aircraft_;
+    }
 
 private:
     AiAircraft* aircraft_;

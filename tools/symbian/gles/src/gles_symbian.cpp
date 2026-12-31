@@ -37,18 +37,30 @@ _LIT(KMassMemoryFile, "E:\\Data\\reborn-gles-" GLES_TAG ".txt");
 const TInt kReportSize = 32 * 1024;
 const TInt kQuietMicroseconds = 10 * 1000 * 1000;
 const TInt kInteractiveMicroseconds = 60 * 1000 * 1000;
-const TInt kExitCorner = 80;     // pixels: a tap in the top-right square of this size ends an interactive run
+const TInt kExitCorner = 80; // pixels: a tap in the top-right square of this size ends an interactive run
 const TInt kMaxEventsLogged = 400;
-const TInt kDragsPerLoggedDrag = 10;    // a drag sends one event per frame: only every 10th is logged
+const TInt kDragsPerLoggedDrag = 10; // a drag sends one event per frame: only every 10th is logged
 
 // The report: "name=value" lines in an 8-bit buffer. A line that does not fit is dropped and counted, never a panic.
 class Report
 {
 public:
-    TBool Create() { return iText.Create(kReportSize) == KErrNone; }
-    void Close() { iText.Close(); }
-    const TDesC8& Text() const { return iText; }
-    TInt Dropped() const { return iDropped; }
+    TBool Create()
+    {
+        return iText.Create(kReportSize) == KErrNone;
+    }
+    void Close()
+    {
+        iText.Close();
+    }
+    const TDesC8& Text() const
+    {
+        return iText;
+    }
+    TInt Dropped() const
+    {
+        return iDropped;
+    }
 
     // Forwards to TDes8::Format(...), not FormatList(VA_LIST): symbian-platform's headers mangle VA_LIST
     // differently from the phone's euser export, so FormatList does not link with compiler B.
@@ -195,12 +207,11 @@ const char kVertexShader[] =
     "}\n";
 
 // The triangle is one flat green (so a pixel inside it has a known colour), the clear colour blue.
-const char kFragmentShader[] =
-    "precision mediump float;\n"
-    "varying vec3 v_color;\n"
-    "void main() {\n"
-    "  gl_FragColor = vec4(v_color, 1.0);\n"
-    "}\n";
+const char kFragmentShader[] = "precision mediump float;\n"
+                               "varying vec3 v_color;\n"
+                               "void main() {\n"
+                               "  gl_FragColor = vec4(v_color, 1.0);\n"
+                               "}\n";
 
 GLuint CompileShader(Report& report, GLenum kind, const char* source, const char* name)
 {
@@ -267,8 +278,8 @@ void LogEvent(Report& report, TUint32 ms, const TWsEvent& event, TInt& logged, T
         report.Line("event=%u ms key up scan %d", ms, event.Key()->iScanCode);
         break;
     case EEventPointer:
-        report.Line("event=%u ms pointer type %d at %d,%d", ms, event.Pointer()->iType,
-                    event.Pointer()->iPosition.iX, event.Pointer()->iPosition.iY);
+        report.Line("event=%u ms pointer type %d at %d,%d", ms, event.Pointer()->iType, event.Pointer()->iPosition.iX,
+                    event.Pointer()->iPosition.iY);
         break;
     case EEventFocusGained:
         report.Line("event=%u ms focus gained", ms);
@@ -334,22 +345,20 @@ TUint32 MicrosecondsSince(TUint32 ticks)
     return frequency > 0 ? static_cast<TUint32>((static_cast<TUint64>(elapsed) * 1000000u) / frequency) : 0u;
 }
 
-const char kFillVertexShader[] =
-    "attribute vec2 a_position;\n"
-    "attribute vec2 a_uv;\n"
-    "varying vec2 v_uv;\n"
-    "void main() {\n"
-    "  gl_Position = vec4(a_position, 0.0, 1.0);\n"
-    "  v_uv = a_uv;\n"
-    "}\n";
+const char kFillVertexShader[] = "attribute vec2 a_position;\n"
+                                 "attribute vec2 a_uv;\n"
+                                 "varying vec2 v_uv;\n"
+                                 "void main() {\n"
+                                 "  gl_Position = vec4(a_position, 0.0, 1.0);\n"
+                                 "  v_uv = a_uv;\n"
+                                 "}\n";
 
-const char kFillFragmentShader[] =
-    "precision mediump float;\n"
-    "uniform sampler2D u_texture;\n"
-    "varying vec2 v_uv;\n"
-    "void main() {\n"
-    "  gl_FragColor = texture2D(u_texture, v_uv);\n"
-    "}\n";
+const char kFillFragmentShader[] = "precision mediump float;\n"
+                                   "uniform sampler2D u_texture;\n"
+                                   "varying vec2 v_uv;\n"
+                                   "void main() {\n"
+                                   "  gl_FragColor = texture2D(u_texture, v_uv);\n"
+                                   "}\n";
 
 GLuint CompileShader(Report& report, GLenum kind, const char* source, const char* name);
 
@@ -435,7 +444,8 @@ void RunFill(Report& report, EGLint width, EGLint height)
         const TInt layerCounts[] = {1, 4, 16};
 
         // Every case on one target of the given size (the current framebuffer).
-        const auto measure = [&](const char* target, TInt targetWidth, TInt targetHeight) {
+        const auto measure = [&](const char* target, TInt targetWidth, TInt targetHeight)
+        {
             glViewport(0, 0, targetWidth, targetHeight);
             report.Line("fill.%s.size=%dx%d", target, targetWidth, targetHeight);
 
@@ -553,8 +563,19 @@ const char* DrawLoop(Report& report, reborn::symbian_window::AppWindow& app, TBo
     report.Line("egl.client_apis=%s", Text(eglQueryString(display, EGL_CLIENT_APIS)));
     report.Text("egl.extensions", eglQueryString(display, EGL_EXTENSIONS));
 
-    const EGLint wanted[] = {EGL_SURFACE_TYPE, EGL_WINDOW_BIT, EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT,
-                             EGL_RED_SIZE, 5, EGL_GREEN_SIZE, 6, EGL_BLUE_SIZE, 5, EGL_DEPTH_SIZE, 16, EGL_NONE};
+    const EGLint wanted[] = {EGL_SURFACE_TYPE,
+                             EGL_WINDOW_BIT,
+                             EGL_RENDERABLE_TYPE,
+                             EGL_OPENGL_ES2_BIT,
+                             EGL_RED_SIZE,
+                             5,
+                             EGL_GREEN_SIZE,
+                             6,
+                             EGL_BLUE_SIZE,
+                             5,
+                             EGL_DEPTH_SIZE,
+                             16,
+                             EGL_NONE};
     EGLConfig configs[16];
     EGLint count = 0;
 
@@ -665,7 +686,8 @@ const char* DrawLoop(Report& report, reborn::symbian_window::AppWindow& app, TBo
     glEnableVertexAttribArray(1);
     glViewport(0, 0, width, height);
     // Keeps the triangle's shape on a screen that is not square.
-    const auto keepShape = [&]() {
+    const auto keepShape = [&]()
+    {
         const GLfloat shorter = static_cast<GLfloat>(width < height ? width : height);
         glUniform2f(scaleLocation, shorter / width, shorter / height);
     };
@@ -674,9 +696,10 @@ const char* DrawLoop(Report& report, reborn::symbian_window::AppWindow& app, TBo
     // The screen turned (the E7's keyboard slid out, the 808 turned on its side): the window server hides a window
     // group whose screen mode is not the current one and takes its focus, so the application follows the mode, the
     // window takes the new size and EGL gets a new surface for it.
-    TBool current = ETrue;    // the context is current on a valid surface
-    TBool timeNextSwap = EFalse;    // the first swap after a screen change is timed
-    const auto followScreen = [&](TUint32 ms) -> TBool {
+    TBool current = ETrue;       // the context is current on a valid surface
+    TBool timeNextSwap = EFalse; // the first swap after a screen change is timed
+    const auto followScreen = [&](TUint32 ms) -> TBool
+    {
         const TUint32 began = User::FastCounter();
         const TPixelsAndRotation sizeAndRotation = app.FollowScreen();
         const TInt mode = app.screen->CurrentScreenMode();
@@ -723,15 +746,16 @@ const char* DrawLoop(Report& report, reborn::symbian_window::AppWindow& app, TBo
 
     TRequestStatus eventStatus;
     ws.EventReady(&eventStatus);
-    TBool armed = ETrue;    // an EventReady request is outstanding (or completed and not yet consumed)
+    TBool armed = ETrue; // an EventReady request is outstanding (or completed and not yet consumed)
     const TUint32 start = User::NTickCount();
     const TInt seconds = SecondsAsked();
-    const TUint32 limit = fill          ? 0u
-                          : seconds > 0 ? static_cast<TUint32>(seconds) * 1000u
-                                        : static_cast<TUint32>((quiet ? kQuietMicroseconds : kInteractiveMicroseconds) / 1000);
+    const TUint32 limit = fill ? 0u
+                          : seconds > 0
+                              ? static_cast<TUint32>(seconds) * 1000u
+                              : static_cast<TUint32>((quiet ? kQuietMicroseconds : kInteractiveMicroseconds) / 1000);
     report.Line("run.limit_ms=%u", limit);
     static const char kTimeLimit[] = "time limit";
-    const char* ending = kTimeLimit;    // anything else: the run ends now
+    const char* ending = kTimeLimit; // anything else: the run ends now
     TInt frames = 0;
     TInt checks = 0;
     TInt checksPassed = 0;
@@ -779,8 +803,8 @@ const char* DrawLoop(Report& report, reborn::symbian_window::AppWindow& app, TBo
 
                 if (checks <= 3)
                 {
-                    report.Line("check.%d=frame %d centre %d,%d,%d corner %d,%d,%d %s", checks, frames, centre.r, centre.g,
-                                centre.b, corner.r, corner.g, corner.b, passed ? "ok" : "WRONG");
+                    report.Line("check.%d=frame %d centre %d,%d,%d corner %d,%d,%d %s", checks, frames, centre.r,
+                                centre.g, centre.b, corner.r, corner.g, corner.b, passed ? "ok" : "WRONG");
                 }
             }
 
@@ -866,7 +890,7 @@ const char* DrawLoop(Report& report, reborn::symbian_window::AppWindow& app, TBo
                 ending = "surface lost";
             }
             else if (!quiet && event.Type() == EEventKey &&
-                (event.Key()->iCode == EKeyEscape || event.Key()->iCode == EKeyNo))
+                     (event.Key()->iCode == EKeyEscape || event.Key()->iCode == EKeyNo))
             {
                 ending = "key";
             }

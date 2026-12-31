@@ -32,9 +32,9 @@ bool near1(float a, float b, float within)
 scene::ViewCamera pitchedCamera(int32_t y, int16_t sine, int16_t cosine)
 {
     scene::ViewCamera camera;
-    camera.pose.axes.axis[0] = {0x4000, 0, 0};                                     // right
+    camera.pose.axes.axis[0] = {0x4000, 0, 0};                                                  // right
     camera.pose.axes.axis[1] = {0, static_cast<int16_t>(-cosine), static_cast<int16_t>(-sine)}; // down
-    camera.pose.axes.axis[2] = {0, static_cast<int16_t>(-sine), cosine};           // ahead
+    camera.pose.axes.axis[2] = {0, static_cast<int16_t>(-sine), cosine};                        // ahead
     camera.pose.position = {1000, y, 2000};
     camera.rect.set(0, 0, 640, 480);
     camera.corners = scene::cockpitCorners(camera.rect, 100, 100);
@@ -83,8 +83,8 @@ TEST_CASE("modern overlay: the HUD's pitch line at 0 on the drawn horizon at 4:3
     hud.centreX = 0x13F;
     hud.centreY = 0xB0;
     const modern::Vec3 nose{0.0f, 0.0f, 1.0f};
-    for (const std::array<int32_t, 2> size : {std::array<int32_t, 2>{640, 480}, std::array<int32_t, 2>{1920, 1080},
-                                              std::array<int32_t, 2>{2560, 1080}})
+    for (const std::array<int32_t, 2> size :
+         {std::array<int32_t, 2>{640, 480}, std::array<int32_t, 2>{1920, 1080}, std::array<int32_t, 2>{2560, 1080}})
     {
         modern::ModernCamera camera;
         REQUIRE(camera.place(view, modern::CameraTarget{size[0], size[1], modern::kFieldOfViewOriginal}));

@@ -296,9 +296,8 @@ TEST_CASE("original: a unit's antenna turned for its model")
         std::memcpy(&headingAfter, theirs.data() + 2, 2);
         std::memcpy(&pitchAfter, theirs.data() + 4, 2);
         std::memcpy(&clockAfter, theirs.data() + 6, 2);
-        const bool same = result.exception == 0 && words == ours && count == before + 3 &&
-                          bitsAfter == turned.bits && headingAfter == turned.heading && pitchAfter == turned.pitch &&
-                          clockAfter == turned.clock;
+        const bool same = result.exception == 0 && words == ours && count == before + 3 && bitsAfter == turned.bits &&
+                          headingAfter == turned.heading && pitchAfter == turned.pitch && clockAfter == turned.clock;
         if (!same)
         {
             if (differences == 0)

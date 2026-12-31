@@ -117,11 +117,11 @@ public:
 // What the sample model holds.
 struct Sample
 {
-    uint16_t colour = 0x0F03;        // the square's front colour word
-    bool patterned = false;          // the square a patterned face (kind 3) instead
-    uint16_t secondColour = 0xFFFF;  // its second colour
-    uint16_t partVisibility = 0;     // a part (a nested square, moved along y) hidden by this word
-    bool shadow = false;             // a shadow of the square
+    uint16_t colour = 0x0F03;       // the square's front colour word
+    bool patterned = false;         // the square a patterned face (kind 3) instead
+    uint16_t secondColour = 0xFFFF; // its second colour
+    uint16_t partVisibility = 0;    // a part (a nested square, moved along y) hidden by this word
+    bool shadow = false;            // a shadow of the square
     // The square a smooth polygon: its corners 0, 2, 4, 6 and 6 again, each corner's normal the vertex after it;
     // all four normals the same, or each its own.
     bool smoothFace = false;
@@ -140,9 +140,9 @@ void writeModel(Bytes& b, const Sample& s)
         b.u8(0);
         b.u16(400); // the size
         b.u16(0);
-        b.u8(0);    // byte 7
+        b.u8(0); // byte 7
         b.u8(0);
-        b.u16(0);   // the shift
+        b.u16(0); // the shift
         for (int i = 0; i < 16; ++i)
         {
             b.u8(0);
@@ -154,10 +154,8 @@ void writeModel(Bytes& b, const Sample& s)
         b.set16(at + 0x11, b.here());
         const std::array<std::array<int16_t, 3>, 4> places{
             std::array<int16_t, 3>{-200, -200, 0}, {200, -200, 0}, {200, 200, 0}, {-200, 200, 0}};
-        const std::array<std::array<int16_t, 3>, 4> normals{std::array<int16_t, 3>{0, 0, -kOne},
-                                                            {kOne, 0, 0},
-                                                            {0, static_cast<int16_t>(-kOne), 0},
-                                                            {0, 0, kOne / 2}};
+        const std::array<std::array<int16_t, 3>, 4> normals{
+            std::array<int16_t, 3>{0, 0, -kOne}, {kOne, 0, 0}, {0, static_cast<int16_t>(-kOne), 0}, {0, 0, kOne / 2}};
         b.u16(sample.smoothFace ? 8 : 4);
         for (size_t i = 0; i < 4; ++i)
         {

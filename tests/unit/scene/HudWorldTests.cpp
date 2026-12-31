@@ -1,6 +1,7 @@
-// The HUD's world-bound parts drawn again at an attitude (scene's drawHudWorld, .claude/docs/scene.md "The HUD") on a HUD layout the test writes: the record the HUD leaves in its list, the parts at the step's
-// attitude where the list put them (within the original's rounding), at sub-pixel places between, the tape's labels
-// following the heading. Every platform.
+// The HUD's world-bound parts drawn again at an attitude (scene's drawHudWorld, .claude/docs/scene.md "The HUD") on a
+// HUD layout the test writes: the record the HUD leaves in its list, the parts at the step's attitude where the list
+// put them (within the original's rounding), at sub-pixel places between, the tape's labels following the heading.
+// Every platform.
 #include "core/FixedMath.h"
 #include "data/HudLayout.h"
 #include "scene/Hud.h"

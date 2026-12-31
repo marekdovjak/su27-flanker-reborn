@@ -1,7 +1,7 @@
-// The simulation's rates in one place (.claude/docs/sim.md "The rates"): the world's step a second (the objects, the AI,
-// the older modes' move, the player's 1/16 s step) and the player's live flight-model sub-steps in each (FM15's 128 Hz
-// move). The defaults are the original's and every reference flight runs on them; another value is a deviation
-// for measurements (`--rates`; decisions.md 2026-12-19): the quantities that assume 1/16 s are listed in sim.md.
+// The simulation's rates in one place (.claude/docs/sim.md "The rates"): the world's step a second (the objects, the
+// AI, the older modes' move, the player's 1/16 s step) and the player's live flight-model sub-steps in each (FM15's 128
+// Hz move). The defaults are the original's and every reference flight runs on them; another value is a deviation for
+// measurements (`--rates`; decisions.md 2026-12-19): the quantities that assume 1/16 s are listed in sim.md.
 #pragma once
 
 #include "core/Types.h"

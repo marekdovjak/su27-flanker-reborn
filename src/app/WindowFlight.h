@@ -23,7 +23,7 @@ platform::WindowSettings flightWindow(const Options& options, const data::Progra
 // What the menu tells of a flight beside its exit code.
 struct FlightNews
 {
-    bool began = false;   // the world stood and, in a network game, the other side was there
+    bool began = false; // the world stood and, in a network game, the other side was there
     // The window's GL context was made anew in the flight (the system took it, Android; --press's `renew`): what the
     // caller keeps of GL over the flight is gone with the old one, and the flight's own check of it is used up.
     bool renewed = false;

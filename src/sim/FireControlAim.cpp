@@ -100,8 +100,7 @@ int16_t sideAngle(const TrigTables& trig, const Vector3s& v)
 
 int16_t upAngle(const TrigTables& trig, const Vector3s& v)
 {
-    return static_cast<int16_t>(
-        arctangent(trig, v.y, static_cast<int32_t>(length2(int32_t{v.x}, int32_t{v.z}))));
+    return static_cast<int16_t>(arctangent(trig, v.y, static_cast<int32_t>(length2(int32_t{v.x}, int32_t{v.z}))));
 }
 
 // The player's speed over the ground without the wind, the way ahead level along the flight path.
@@ -149,8 +148,7 @@ void FireControl::aimStep(World& world)
     // (The original reads a weapon chosen in every mode but the first and the last.)
     static const data::WeaponType kNone{};
     const int32_t selected = world.player.stations.selectedWeapon;
-    const data::WeaponType& weapon =
-        selected < 0 ? kNone : world.game.weapons.types[static_cast<size_t>(selected)];
+    const data::WeaponType& weapon = selected < 0 ? kNone : world.game.weapons.types[static_cast<size_t>(selected)];
     switch (aimMode)
     {
     case kAimMissile:
@@ -501,22 +499,17 @@ void FireControl::levelAngles(const World& world)
     const TrigTables& trig = world.game.trigTables();
     const int32_t c = cosine16(trig, world.player.heading);
     const int32_t s = sine16(trig, world.player.heading);
-    const auto part = [](int16_t v, int32_t factor)
-    {
-        return static_cast<int16_t>(sar(mul(int32_t{v}, factor), 14));
-    };
+    const auto part = [](int16_t v, int32_t factor) { return static_cast<int16_t>(sar(mul(int32_t{v}, factor), 14)); };
     const int32_t ahead = static_cast<int16_t>(part(direction.x, c) - part(direction.z, s));
     const int32_t aside = static_cast<int16_t>(part(direction.z, c) + part(direction.x, s));
     azimuth = static_cast<int16_t>(arctangent(trig, aside, ahead));
-    elevation =
-        static_cast<int16_t>(arctangent(trig, direction.y, static_cast<int32_t>(length2(ahead, aside))));
+    elevation = static_cast<int16_t>(arctangent(trig, direction.y, static_cast<int32_t>(length2(ahead, aside))));
 }
 
 bool FireControl::missileZone(World& world, const SimObject& object)
 {
     PlayerAircraft& player = world.player;
-    const data::WeaponType& weapon =
-        world.game.weapons.types[static_cast<size_t>(player.stations.selectedWeapon)];
+    const data::WeaponType& weapon = world.game.weapons.types[static_cast<size_t>(player.stations.selectedWeapon)];
     directionTo(world, object);
     bodyAngles(world);
     markAzimuth = static_cast<int16_t>(azimuth >> 2);
@@ -575,8 +568,7 @@ void FireControl::aimGunAir(World& world, const data::WeaponType& weapon)
         return;
     }
     const TrigTables& trig = world.game.trigTables();
-    const Vector3s place =
-        toOuter(player.pose.axes, world.game.weapons.stationLayouts[player.typeIndex].places[0]);
+    const Vector3s place = toOuter(player.pose.axes, world.game.weapons.stationLayouts[player.typeIndex].places[0]);
     const Vector3i gun{add(player.pose.position.x, int32_t{place.x}), add(player.pose.position.y, int32_t{place.y}),
                        add(player.pose.position.z, int32_t{place.z})};
     Vector3s lead;
@@ -617,9 +609,7 @@ void FireControl::aimGunGround(World& world, const data::WeaponType& weapon)
     groundRangeAhead(world);
     const Vector3s& nose = player.pose.axes.axis[0];
     const auto shot = [&](int16_t own, int16_t along)
-    {
-        return static_cast<int16_t>(own + sar(mul(int32_t{along}, int32_t{weapon.muzzleSpeed()}), 14));
-    };
+    { return static_cast<int16_t>(own + sar(mul(int32_t{along}, int32_t{weapon.muzzleSpeed()}), 14)); };
     const Vector3s v{shot(player.airVelocity.x, nose.x), shot(player.airVelocity.y, nose.y),
                      shot(player.airVelocity.z, nose.z)};
     // The shot's time to the ground, held within the times of the weapon's near and far ranges.
@@ -637,9 +627,8 @@ void FireControl::aimGunGround(World& world, const data::WeaponType& weapon)
     }
     const int32_t t = time;
     const TrigTables& trig = world.game.trigTables();
-    const Vector3s inBody =
-        toInner(player.pose.axes,
-                unit({mul(int32_t{v.x}, t), sub(mul(int32_t{v.y}, t), shotDrop(t)), mul(int32_t{v.z}, t)}));
+    const Vector3s inBody = toInner(
+        player.pose.axes, unit({mul(int32_t{v.x}, t), sub(mul(int32_t{v.y}, t), shotDrop(t)), mul(int32_t{v.z}, t)}));
     markAzimuth = sideAngle(trig, inBody);
     markElevation = upAngle(trig, inBody);
     if (world.corrections.has(data::Correction::AimMarks))
@@ -683,8 +672,8 @@ void FireControl::aimBombs(World& world, const data::WeaponType& weapon)
     minRange = 0;
     if (distance > 0)
     {
-        const bool level = player.pose.axes.axis[1].y > 0 && elevation < radar.closeCombatTop &&
-                           player.speed < kBombsFastest;
+        const bool level =
+            player.pose.axes.axis[1].y > 0 && elevation < radar.closeCombatTop && player.speed < kBombsFastest;
         const bool inSight = elevation > radar.closeCombatBottom;
         if (level && inSight)
         {
@@ -706,9 +695,9 @@ void FireControl::aimBombs(World& world, const data::WeaponType& weapon)
                 static_cast<int16_t>(static_cast<uint16_t>(world.clock) - static_cast<uint16_t>(lastShotClock));
             if ((world.input.keys & kButtonFire) != 0 && waited > kPointKeyWait)
             {
-                const Vector3s ray{
-                    static_cast<int16_t>(sar(mul(cosine16(trig, markAzimuth), kPointRayAhead), 14)), kPointRayDown,
-                    static_cast<int16_t>(sar(mul(sine16(trig, markAzimuth), kPointRayAhead), 14))};
+                const Vector3s ray{static_cast<int16_t>(sar(mul(cosine16(trig, markAzimuth), kPointRayAhead), 14)),
+                                   kPointRayDown,
+                                   static_cast<int16_t>(sar(mul(sine16(trig, markAzimuth), kPointRayAhead), 14))};
                 if (rayToGround(aimPoint, player.pose.position, toOuter(player.pose.axes, ray)))
                 {
                     aimMode = kAimBombsAtPoint;
@@ -751,7 +740,9 @@ void FireControl::aimBombsAtPoint(World& world, const data::WeaponType& weapon)
     const Vector3s pointWay = unit(toPoint);
     const int16_t aside =
         static_cast<int16_t>(arctangent(trig, cross14(pointWay, impactWay).y, dot14(pointWay, impactWay)));
-    const int16_t steer = aside < -kSteerMost ? static_cast<int16_t>(-kSteerMost) : aside > kSteerMost ? kSteerMost : aside;
+    const int16_t steer = aside < -kSteerMost  ? static_cast<int16_t>(-kSteerMost)
+                          : aside > kSteerMost ? kSteerMost
+                                               : aside;
     aimMarkX = static_cast<int16_t>(steer >> 1);
     markAzimuth = aimMarkX;
     aimMarkY = 0;
@@ -785,8 +776,7 @@ void FireControl::aimGuidedBomb(World& world, const data::WeaponType& weapon)
     {
         if (steerSeeker(world) && distance <= kGuidedBombFarthest && takeLockKey(world))
         {
-            groundTarget.set(
-                groundObjectNear(world, aimPoint, mulShift14Wide(distance, kPickRadius), targetFilter, 0));
+            groundTarget.set(groundObjectNear(world, aimPoint, mulShift14Wide(distance, kPickRadius), targetFilter, 0));
             if (groundTarget.get() != nullptr)
             {
                 readyStations = selectedStations;
@@ -857,10 +847,12 @@ bool FireControl::steerSeeker(World& world)
         {
             elevation = static_cast<int16_t>(elevation + kSeekerStep);
         }
-        azimuth = azimuth < -kSeekerMost ? static_cast<int16_t>(-kSeekerMost)
-                                         : azimuth > kSeekerMost ? kSeekerMost : azimuth;
-        elevation = elevation < -kSeekerMost ? static_cast<int16_t>(-kSeekerMost)
-                                             : elevation > seekerLimit ? seekerLimit : elevation;
+        azimuth = azimuth < -kSeekerMost  ? static_cast<int16_t>(-kSeekerMost)
+                  : azimuth > kSeekerMost ? kSeekerMost
+                                          : azimuth;
+        elevation = elevation < -kSeekerMost  ? static_cast<int16_t>(-kSeekerMost)
+                    : elevation > seekerLimit ? seekerLimit
+                                              : elevation;
         seekerAxisFromAngles(world);
     }
     if ((world.clock & kSightPeriod) == 0)

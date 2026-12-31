@@ -15,9 +15,9 @@ class SimObject;
 // How far `target` is seen by its heat along `direction` (to it, 1.14): 30 km from behind, 0 head-on.
 int32_t infraredRange(const SimObject& target, const core::fixed::Vector3s& direction);
 
-// The moving object with one of the kind flags `seen` (DecoyFlag), no weapon, nearest to the seeker within its cone (the
-// cosine `cone` of its angle off `direction`) and within 0x5780 of `distance`, no farther than `current`'s distance +
-// 0x5780; the last of equally near ones. `current` when none fits: the pick itself never loses a target.
+// The moving object with one of the kind flags `seen` (DecoyFlag), no weapon, nearest to the seeker within its cone
+// (the cosine `cone` of its angle off `direction`) and within 0x5780 of `distance`, no farther than `current`'s
+// distance + 0x5780; the last of equally near ones. `current` when none fits: the pick itself never loses a target.
 SimObject* seekerPick(const World& world, uint32_t seen, int16_t cone, int32_t distance, const SimObject& seeker,
                       SimObject* current, const core::fixed::Vector3s& direction);
 

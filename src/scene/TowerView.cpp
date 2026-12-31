@@ -17,12 +17,12 @@ using fixed::Vector3s;
 
 namespace
 {
-constexpr int32_t kTowerReach = 0x32C80;     // 6.5 km from the subject
-constexpr uint16_t kTowerKindFlag = 0x20;    // a kind with a tower to look from (the airfields' towers, a lighthouse)
-constexpr int32_t kTowerHeightRadii = 0x20;  // its top: so many of its kind's radius above its place
-constexpr int32_t kBesideLowest = 0x40;      // the place beside the subject's path at least this high
-constexpr int16_t kZoomMost = 10;            // the halvings of the way at most
-constexpr int32_t kZoomNearest = 0x500;      // a halving that leaves the way this short or shorter is given back
+constexpr int32_t kTowerReach = 0x32C80;    // 6.5 km from the subject
+constexpr uint16_t kTowerKindFlag = 0x20;   // a kind with a tower to look from (the airfields' towers, a lighthouse)
+constexpr int32_t kTowerHeightRadii = 0x20; // its top: so many of its kind's radius above its place
+constexpr int32_t kBesideLowest = 0x40;     // the place beside the subject's path at least this high
+constexpr int16_t kZoomMost = 10;           // the halvings of the way at most
+constexpr int32_t kZoomNearest = 0x500;     // a halving that leaves the way this short or shorter is given back
 } // namespace
 
 void Views::towerEnter(sim::World& world)

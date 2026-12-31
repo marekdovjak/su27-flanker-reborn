@@ -53,8 +53,9 @@ float arcTangent2(float y, float x)
     const bool swapped = ay > ax;
     const float z = swapped ? ax / ay : ay / ax;
     const float z2 = z * z;
-    float a = z * (0.99997726f +
-                   z2 * (-0.33262347f + z2 * (0.19354346f + z2 * (-0.11643287f + z2 * (0.05265332f + z2 * -0.01172120f)))));
+    float a =
+        z * (0.99997726f +
+             z2 * (-0.33262347f + z2 * (0.19354346f + z2 * (-0.11643287f + z2 * (0.05265332f + z2 * -0.01172120f)))));
     if (swapped)
     {
         a = kPi / 2.0f - a;

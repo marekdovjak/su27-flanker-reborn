@@ -88,12 +88,13 @@ TEST_CASE("controls: the names of keys and of a device's controls go there and b
     CHECK(keyPlaceOf("0x300") == 0);
 
     std::array<char, 16> name{};
-    for (const std::string_view text :
-         {"button1", "button64", "hat1-up", "hat4-right", "hat1-down", "hat2-left", "axis1", "axis16", "axis3+", "axis3-"})
+    for (const std::string_view text : {"button1", "button64", "hat1-up", "hat4-right", "hat1-down", "hat2-left",
+                                        "axis1", "axis16", "axis3+", "axis3-"})
     {
         CHECK(deviceControlName(control(text), name) == text);
     }
-    for (const std::string_view text : {"button0", "button65", "button", "hat1", "hat5-up", "hat1-in", "axis17", "axis", "x"})
+    for (const std::string_view text :
+         {"button0", "button65", "button", "hat1", "hat5-up", "hat1-in", "axis17", "axis", "x"})
     {
         CHECK(deviceControlOf(text) == DeviceControl{});
     }

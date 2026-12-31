@@ -73,11 +73,20 @@ class Owned
 {
 public:
     Owned() : object_(new T()) {}
-    ~Owned() { delete object_; }
+    ~Owned()
+    {
+        delete object_;
+    }
     Owned(const Owned&) = delete;
     Owned& operator=(const Owned&) = delete;
-    T& operator*() const { return *object_; }
-    T* operator->() const { return object_; }
+    T& operator*() const
+    {
+        return *object_;
+    }
+    T* operator->() const
+    {
+        return object_;
+    }
 
 private:
     T* object_;

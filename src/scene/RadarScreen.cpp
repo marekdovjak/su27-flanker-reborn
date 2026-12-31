@@ -354,8 +354,8 @@ void ScreenDraw::drawMap(uint32_t parts, uint32_t frameFlags, bool ahead)
             // In the screen's 16-bit coordinates, as the original.
             const int16_t across16 = static_cast<int16_t>(across);
             const int16_t down16 = static_cast<int16_t>(down);
-            list_.thickLine(sub(point[0], across16), sub(point[1], down16), add(point[0], across16), add(point[1], down16),
-                            3);
+            list_.thickLine(sub(point[0], across16), sub(point[1], down16), add(point[0], across16),
+                            add(point[1], down16), 3);
         }
         if (in_.approachShown)
         {
@@ -440,15 +440,15 @@ void ScreenDraw::drawMap(uint32_t parts, uint32_t frameFlags, bool ahead)
 void ScreenDraw::drawScope()
 {
     const size_t step = static_cast<size_t>(in_.groundStep) < data::kGroundSteps ? static_cast<size_t>(in_.groundStep)
-                                                                                : data::kGroundSteps - 1;
+                                                                                 : data::kGroundSteps - 1;
     uint32_t flags = t_.scopeFrameFlags[step];
     const int32_t across = in_.pointAzimuth;
     const int32_t up = in_.pointElevation;
     // A quarter of the point's distance: the camera's height above it, and >> 13 the frame's number.
-    const int32_t quarter = sar(core::fixed::approxLength3(sub(in_.point.x, in_.position.x),
-                                                          sub(in_.point.y, in_.position.y),
-                                                          sub(in_.point.z, in_.position.z)),
-                               2);
+    const int32_t quarter =
+        sar(core::fixed::approxLength3(sub(in_.point.x, in_.position.x), sub(in_.point.y, in_.position.y),
+                                       sub(in_.point.z, in_.position.z)),
+            2);
     state_.number = sar(quarter, 0xD);
     if (!in_.pointSeen)
     {
@@ -516,8 +516,8 @@ void ScreenDraw::drawTv()
         // At the player, looking along the fire control's direction (not normalised: the original's look flags 6),
         // its terrain centred on the aim point.
         cameraCorners(kTvHalfWidth, kTvDistance);
-        cameraPicture(in_.position, in_.direction, core::fixed::Vector3s{0, -0x4000, 0}, 6, state_.camera.pose.axes.axis[1],
-                      in_.aimPoint, kTvDistanceShift, false);
+        cameraPicture(in_.position, in_.direction, core::fixed::Vector3s{0, -0x4000, 0}, 6,
+                      state_.camera.pose.axes.axis[1], in_.aimPoint, kTvDistanceShift, false);
     }
     frame(flags);
 }
@@ -680,8 +680,8 @@ RadarScreenInputs radarScreenInputs(const sim::World& world, const OverlayData& 
         in.target.distance = f.distance;
         in.target.closingSpeed = f.closingSpeed;
         const std::string_view name = targetName(world, data.tables, *target);
-        in.target.nameLength = static_cast<uint8_t>(name.size() < in.target.name.size() ? name.size()
-                                                                                       : in.target.name.size());
+        in.target.nameLength =
+            static_cast<uint8_t>(name.size() < in.target.name.size() ? name.size() : in.target.name.size());
         for (size_t i = 0; i < in.target.nameLength; ++i)
         {
             in.target.name[i] = name[i];
@@ -710,9 +710,8 @@ RadarScreenInputs radarScreenInputs(const sim::World& world, const OverlayData& 
                        (n.mode == sim::Navigation::kReturn || n.mode == sim::Navigation::kLanding);
     if (in.approachShown)
     {
-        const size_t slot = static_cast<size_t>(n.approachSlot) < data::kAirfieldSlots
-                                ? static_cast<size_t>(n.approachSlot)
-                                : 0u;
+        const size_t slot =
+            static_cast<size_t>(n.approachSlot) < data::kAirfieldSlots ? static_cast<size_t>(n.approachSlot) : 0u;
         in.approachAirfield = world.airfields.slot(slot).position;
         in.approachEntry = n.approach.entry;
     }

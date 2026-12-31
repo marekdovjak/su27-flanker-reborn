@@ -1,6 +1,6 @@
+#include "app/MenuWindow.h"
 #include "app/ControlsFile.h"
 #include "app/FlightControls.h"
-#include "app/MenuWindow.h"
 
 #include "app/Callsign.h"
 #include "app/Capture.h"
@@ -17,12 +17,12 @@
 #include "app/LastMission.h"
 #include "app/LiveBackground.h"
 #include "app/MenuScript.h"
-#include "app/StartPlan.h"
 #include "app/MissionFolders.h"
 #include "app/PageInput.h"
 #include "app/ReceivedFiles.h"
 #include "app/Settings.h"
 #include "app/Start.h"
+#include "app/StartPlan.h"
 #include "app/WindowFlight.h"
 #include "data/Debriefing.h"
 #include "data/GameText.h"
@@ -245,8 +245,8 @@ private:
     // ---- the flights
 
     // `notBegun`: the message's title when the flight did not begin. `edited`: the editor's, which then tells of it.
-    int fly(const Options& asked, const std::string& file,
-            std::string_view notBegun = "The flight ended with an error", bool edited = false)
+    int fly(const Options& asked, const std::string& file, std::string_view notBegun = "The flight ended with an error",
+            bool edited = false)
     {
         // A mission flown (hosted too; one who joins takes the host's): its seed, the time unless given or scripted.
         Options flight = asked;

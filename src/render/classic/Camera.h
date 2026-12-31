@@ -59,17 +59,17 @@ class Camera;
 // which keeps the transform being drawn with as its current one (a stack).
 struct Transform
 {
-    Pose pose{};                 // the model in camera space: axes 1.14, the position in world units
-    bool projected = false;      // the vertex functions project (projectToPixels)
-    int16_t clip = 0;            // copied from the parent transform (a model's sphere test)
-    Camera* camera = nullptr;    // its camera (none for the camera's own)
-    Transform* saved = nullptr;  // the camera's current transform before this one
-    Pose scaled{};               // the pose times the camera's scale, the position >> unit
-    Pose applied{};              // what the vertex functions use: scaled, or projected
-    uint8_t shift = 0;           // the vertices are in units of 2^shift world units
-    uint8_t unit = 0;            // camera space is in units of 2^unit (shift, more when the position needs it)
-    uint8_t extraShift = 0;      // the eye shortened by this many more bits
-    Vector3s eye{};              // the camera's position in the model's frame
+    Pose pose{};                // the model in camera space: axes 1.14, the position in world units
+    bool projected = false;     // the vertex functions project (projectToPixels)
+    int16_t clip = 0;           // copied from the parent transform (a model's sphere test)
+    Camera* camera = nullptr;   // its camera (none for the camera's own)
+    Transform* saved = nullptr; // the camera's current transform before this one
+    Pose scaled{};              // the pose times the camera's scale, the position >> unit
+    Pose applied{};             // what the vertex functions use: scaled, or projected
+    uint8_t shift = 0;          // the vertices are in units of 2^shift world units
+    uint8_t unit = 0;           // camera space is in units of 2^unit (shift, more when the position needs it)
+    uint8_t extraShift = 0;     // the eye shortened by this many more bits
+    Vector3s eye{};             // the camera's position in the model's frame
 
     // Transform_link, Transform_unlink.
     void link(Camera& owner);
@@ -157,15 +157,15 @@ public:
 
     ScreenView view{};
     int16_t flags = 0;
-    int16_t unknown16 = 0;      // cleared by init, read by nothing known
-    int16_t distanceShift = 0;  // 5
-    Vector3s scale{};           // camera space's scale, 0x4000 = 1: the view is x = +-z, y = +-z there
-    int16_t halfWidth = 0;      // pixels from the centre to where x = z
+    int16_t unknown16 = 0;     // cleared by init, read by nothing known
+    int16_t distanceShift = 0; // 5
+    Vector3s scale{};          // camera space's scale, 0x4000 = 1: the view is x = +-z, y = +-z there
+    int16_t halfWidth = 0;     // pixels from the centre to where x = z
     int16_t halfHeight = 0;
     Transform* current = nullptr;
-    Transform own{};            // world to camera
-    Pose pose{};                // the camera in the world
-    Pose flattened{};           // its own pose sheared along the sun onto y = 0: the shadows
+    Transform own{};  // world to camera
+    Pose pose{};      // the camera in the world
+    Pose flattened{}; // its own pose sheared along the sun onto y = 0: the shadows
     ViewCorners corners{};
     int16_t sunLight = 0;
     int16_t ambient = 0;

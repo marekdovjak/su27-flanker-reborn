@@ -49,18 +49,29 @@ constexpr std::array<KeyName, 96> kKeyNames{{
 // The key script's names that are not the trace's: the names of the keys the recorder's script takes, as the code it
 // puts into the key queue (the scan code, an extended key's + 0x20: so its numpad / is 0x55, not the window's 0x74).
 constexpr std::array<KeyName, 46> kScriptNames{{
-    {0x02, "d1"},       {0x03, "d2"},           {0x04, "d3"},          {0x05, "d4"},
-    {0x06, "d5"},       {0x07, "d6"},           {0x08, "d7"},          {0x09, "d8"},
-    {0x0A, "d9"},       {0x0B, "d0"},           {0x0C, "oemminus"},    {0x0D, "oemplus"},
-    {0x0E, "back"},     {0x1A, "oemopenbrackets"}, {0x1B, "oem6"},     {0x1B, "oemclosebrackets"},
-    {0x1C, "return"},   {0x1D, "controlkey"},   {0x1D, "lcontrolkey"}, {0x27, "oem1"},
-    {0x27, "oemsemicolon"}, {0x28, "oem7"},     {0x28, "oemquotes"},   {0x29, "oem3"},
-    {0x29, "oemtilde"}, {0x2A, "shiftkey"},     {0x2A, "lshiftkey"},   {0x2B, "oem5"},
-    {0x2B, "oembackslash"}, {0x33, "oemcomma"}, {0x34, "oemperiod"},   {0x35, "oem2"},
-    {0x35, "oemquestion"}, {0x36, "rshiftkey"}, {0x37, "multiply"},    {0x38, "menu"},
-    {0x38, "lmenu"},    {0x3A, "capital"},      {0x4A, "subtract"},    {0x4E, "add"},
-    {0x53, "decimal"},  {0x55, "divide"},       {0x69, "prior"},       {0x71, "next"},
-    {0x45, "pause"},    {0x46, "scroll"},
+    {0x02, "d1"},           {0x03, "d2"},
+    {0x04, "d3"},           {0x05, "d4"},
+    {0x06, "d5"},           {0x07, "d6"},
+    {0x08, "d7"},           {0x09, "d8"},
+    {0x0A, "d9"},           {0x0B, "d0"},
+    {0x0C, "oemminus"},     {0x0D, "oemplus"},
+    {0x0E, "back"},         {0x1A, "oemopenbrackets"},
+    {0x1B, "oem6"},         {0x1B, "oemclosebrackets"},
+    {0x1C, "return"},       {0x1D, "controlkey"},
+    {0x1D, "lcontrolkey"},  {0x27, "oem1"},
+    {0x27, "oemsemicolon"}, {0x28, "oem7"},
+    {0x28, "oemquotes"},    {0x29, "oem3"},
+    {0x29, "oemtilde"},     {0x2A, "shiftkey"},
+    {0x2A, "lshiftkey"},    {0x2B, "oem5"},
+    {0x2B, "oembackslash"}, {0x33, "oemcomma"},
+    {0x34, "oemperiod"},    {0x35, "oem2"},
+    {0x35, "oemquestion"},  {0x36, "rshiftkey"},
+    {0x37, "multiply"},     {0x38, "menu"},
+    {0x38, "lmenu"},        {0x3A, "capital"},
+    {0x4A, "subtract"},     {0x4E, "add"},
+    {0x53, "decimal"},      {0x55, "divide"},
+    {0x69, "prior"},        {0x71, "next"},
+    {0x45, "pause"},        {0x46, "scroll"},
 }};
 
 constexpr char kHexDigits[] = "0123456789abcdef";
@@ -225,9 +236,8 @@ std::optional<size_t> parseKeyScript(std::string_view script, std::span<Scripted
             }
             const size_t plus = entry.find('+', sign);
             const std::optional<uint8_t> code = scriptKeyCode(entry.substr(0, sign));
-            const std::optional<uint32_t> step = scriptNumber(entry.substr(sign + 1, plus == std::string_view::npos
-                                                                                     ? std::string_view::npos
-                                                                                     : plus - sign - 1));
+            const std::optional<uint32_t> step = scriptNumber(
+                entry.substr(sign + 1, plus == std::string_view::npos ? std::string_view::npos : plus - sign - 1));
             const std::optional<uint32_t> held =
                 plus == std::string_view::npos ? std::optional<uint32_t>(1) : scriptNumber(entry.substr(plus + 1));
             if (!code || !step || !held || count + 2 > out.size())

@@ -41,8 +41,7 @@ TEST_CASE("clipper: inside, across a side, outside")
     const std::array<ClipCorner, 3> outside = {
         {{200, 0, 100, kOutXPlus}, {300, 0, 100, kOutXPlus}, {200, 50, 100, kOutXPlus}}};
     CHECK(clipAndProject(100, 100, out, outside, true).count == 0);
-    const std::array<ClipCorner, 3> behind = {
-        {{0, 0, -5, kOutNear}, {10, 0, 0, kOutNear}, {0, 10, 1, kOutNear}}};
+    const std::array<ClipCorner, 3> behind = {{{0, 0, -5, kOutNear}, {10, 0, 0, kOutNear}, {0, 10, 1, kOutNear}}};
     CHECK(clipAndProject(100, 100, out, behind, true).count == 0);
 
     // Two corners inside give their two points.

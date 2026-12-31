@@ -158,8 +158,10 @@ void FlightControls::meet(std::span<const data::DeviceState> devices, ControlKey
         for (size_t b = 0; b < profile.count; ++b)
         {
             const data::DeviceControl& control = profile.bindings[b].control;
-            const bool axis = control.kind == Kind::Axis || control.kind == Kind::AxisLow || control.kind == Kind::AxisHigh;
-            known_[d].last[b] = axis && data::deviceHas(devices[d], control) ? devices[d].axes[control.number] : int16_t{0};
+            const bool axis =
+                control.kind == Kind::Axis || control.kind == Kind::AxisLow || control.kind == Kind::AxisHigh;
+            known_[d].last[b] =
+                axis && data::deviceHas(devices[d], control) ? devices[d].axes[control.number] : int16_t{0};
             // One held as it comes (since the menu) does nothing until it is pressed anew.
             known_[d].held[b] = false;
             known_[d].next[b] = data::deviceControlHeld(devices[d], control) ? UINT64_MAX : 0;
@@ -168,14 +170,15 @@ void FlightControls::meet(std::span<const data::DeviceState> devices, ControlKey
                 (axis ? padAxes_ : padButtons_) |= 1u << control.number;
             }
         }
-        const bool was = std::any_of(before.begin(), before.end(), [&](const Known& k) { return k.id == devices[d].id; });
+        const bool was =
+            std::any_of(before.begin(), before.end(), [&](const Known& k) { return k.id == devices[d].id; });
         if (!was)
         {
-            news_.push_back((devices[d].id.gamepad ? "The gamepad: " : "The joystick: ") + std::string(devices[d].name) +
-                            ", " + std::to_string(devices[d].axisCount) + " axes, " +
+            news_.push_back((devices[d].id.gamepad ? "The gamepad: " : "The joystick: ") +
+                            std::string(devices[d].name) + ", " + std::to_string(devices[d].axisCount) + " axes, " +
                             std::to_string(devices[d].buttonCount) + " buttons, " +
-                            std::to_string(devices[d].hatCount) + (devices[d].hatCount == 1 ? " hat, " : " hats, ") + std::to_string(profile.count) +
-                            " controls assigned");
+                            std::to_string(devices[d].hatCount) + (devices[d].hatCount == 1 ? " hat, " : " hats, ") +
+                            std::to_string(profile.count) + " controls assigned");
         }
     }
 }
@@ -220,8 +223,8 @@ void FlightControls::readAxes(std::span<const data::DeviceState> devices, bool j
                 {
                     continue;
                 }
-                stick_ = stick_ || (!devices[d].id.gamepad &&
-                                    (function == data::kAxisRoll || function == data::kAxisPitch));
+                stick_ =
+                    stick_ || (!devices[d].id.gamepad && (function == data::kAxisRoll || function == data::kAxisPitch));
                 const int16_t now = devices[d].axes[binding.control.number];
                 int16_t& last = known_[d].last[b];
                 const bool hand = now - last > kMoved || last - now > kMoved;

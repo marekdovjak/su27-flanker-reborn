@@ -64,7 +64,7 @@ public:
     // glyphs.
     data::InstrumentTables instruments{};
     size_t attitudeTape = 0;
-    std::span<uint8_t> hsiBytes; // hkurs.dat
+    std::span<uint8_t> hsiBytes;    // hkurs.dat
     std::span<uint8_t> screenBytes; // tv.dat: the radar screen's glyphs (a copy, as the layout's)
     data::HsiLayout hsi;
     std::span<uint8_t> compassGlyph;

@@ -20,8 +20,7 @@ constexpr int32_t kHeatFromBehind = 0xEA6; // the range from behind >> 8
 
 int32_t infraredRange(const SimObject& target, const Vector3s& direction)
 {
-    const int32_t behind = static_cast<int16_t>(
-        x86::sar(dot14(direction, target.pose.axes.axis[0]), 1) + kOne14);
+    const int32_t behind = static_cast<int16_t>(x86::sar(dot14(direction, target.pose.axes.axis[0]), 1) + kOne14);
     return x86::shl(int32_t{static_cast<int16_t>(x86::sar(x86::mul(behind, kHeatFromBehind), 14))}, 8);
 }
 

@@ -216,7 +216,10 @@ void FlightGraphics::setArea(const ui::Area& area, bool touch)
     area_ = area;
     pageTouch_ = touch;
     phone_ = touch && (area.height - area.top - area.bottom) / area.scale < menu::Menu::kPhoneHigh;
-    page_->ui.setArea(area, showsControls() ? menu::Menu::kLeast : phone_ ? menu::Menu::kPhone : kLeast,
+    page_->ui.setArea(area,
+                      showsControls() ? menu::Menu::kLeast
+                      : phone_        ? menu::Menu::kPhone
+                                      : kLeast,
                       menu::Menu::kUsual);
 }
 

@@ -57,8 +57,7 @@ public:
 
     // The parts, also for the tests.
     // To a point: the course error from the flight path's level direction, the wanted course, the level distance.
-    void toPoint(const PlayerAircraft& player, const core::fixed::TrigTables& trig,
-                 const core::fixed::Vector3i& point);
+    void toPoint(const PlayerAircraft& player, const core::fixed::TrigTables& trig, const core::fixed::Vector3i& point);
     // The pitch the autopilot wants for `wantedAltitude`.
     // (`whole`: Correction::Rounding, here and below.)
     void holdAltitude(PlayerAircraft& player, const core::fixed::TrigTables& trig, bool whole = false);

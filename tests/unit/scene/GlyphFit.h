@@ -47,7 +47,8 @@ inline float segmentDistance2(float px, float py, float ax, float ay, float bx, 
 
 inline float triangleDistance(float px, float py, const float* t)
 {
-    const auto side = [&](float ax, float ay, float bx, float by) { return (bx - ax) * (py - ay) - (by - ay) * (px - ax); };
+    const auto side = [&](float ax, float ay, float bx, float by)
+    { return (bx - ax) * (py - ay) - (by - ay) * (px - ax); };
     const float s0 = side(t[0], t[1], t[2], t[3]);
     const float s1 = side(t[2], t[3], t[4], t[5]);
     const float s2 = side(t[4], t[5], t[0], t[1]);
@@ -130,7 +131,8 @@ inline GlyphFit glyphFit(const scene::GlyphBitmap& glyph, std::span<const float>
             float best = 100.0f;
             for (size_t i = 0; i < count && best > 0.0f; ++i)
             {
-                const float d = triangleDistance(static_cast<float>(x), static_cast<float>(y), triangles.data() + i * 6);
+                const float d =
+                    triangleDistance(static_cast<float>(x), static_cast<float>(y), triangles.data() + i * 6);
                 best = d < best ? d : best;
             }
             fit.bitmapToShape = best > fit.bitmapToShape ? best : fit.bitmapToShape;

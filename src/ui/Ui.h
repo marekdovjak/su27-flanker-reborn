@@ -56,7 +56,7 @@ struct Input
     float x = 0.0f;
     float y = 0.0f;
     float amount = 0.0f;
-    float scroll = 0.0f; // the notches as the system wants a list moved (the other way with its natural scrolling)
+    float scroll = 0.0f;   // the notches as the system wants a list moved (the other way with its natural scrolling)
     std::string_view text; // must live until the page is built
 };
 

@@ -75,9 +75,7 @@ constexpr uint32_t kStrlenImport = 0x51C49C;
 class Random
 {
 public:
-    explicit Random(uint32_t seed) : state_(seed != 0 ? seed : 0x9E3779B9u)
-    {
-    }
+    explicit Random(uint32_t seed) : state_(seed != 0 ? seed : 0x9E3779B9u) {}
     uint32_t next()
     {
         state_ ^= state_ << 13;
@@ -338,7 +336,8 @@ void makeCorners(Random& random, Call& call, int32_t count, uint16_t width, uint
         if (!call.corners.empty() && random.chance(10))
         {
             const Corner& before = call.corners.back();
-            corner = random.chance(50) ? before : (random.chance(50) ? Corner{corner.x, before.y} : Corner{before.x, corner.y});
+            corner = random.chance(50) ? before
+                                       : (random.chance(50) ? Corner{corner.x, before.y} : Corner{before.x, corner.y});
         }
         call.corners.push_back(corner);
     }
@@ -529,9 +528,7 @@ std::string describe(const Call& call)
 class Worker
 {
 public:
-    Worker(uint32_t seed, const GameData& game) : random_(seed), game_(game)
-    {
-    }
+    Worker(uint32_t seed, const GameData& game) : random_(seed), game_(game) {}
 
     bool create(const std::string& fsim, std::string& error)
     {
@@ -571,7 +568,10 @@ public:
         {
             // The batch's target.
             const uint32_t shape = random_.next() % 100;
-            stride_ = shape < 70 ? uint16_t{640} : shape < 80 ? uint16_t{644} : shape < 90 ? uint16_t{1000} : uint16_t{321};
+            stride_ = shape < 70   ? uint16_t{640}
+                      : shape < 80 ? uint16_t{644}
+                      : shape < 90 ? uint16_t{1000}
+                                   : uint16_t{321};
             height_ = shape < 85 ? uint16_t{480} : static_cast<uint16_t>(random_.range(1, 480));
             const uint32_t previousSize = frameSize_;
             frameSize_ = uint32_t{stride_} * height_;
@@ -748,13 +748,15 @@ private:
         uint32_t mineResult = 0;
         switch (call.kind)
         {
-        case Kind::Pixel: {
+        case Kind::Pixel:
+        {
             const uint32_t args[] = {u(a[0]), u(a[1]), u(a[2])};
             result = image_.callStack(kPixel, args, 3);
             mine_.pixel(a[0], a[1], static_cast<uint8_t>(a[2]));
             break;
         }
-        case Kind::ReadPixel: {
+        case Kind::ReadPixel:
+        {
             const uint32_t args[] = {u(a[0]), u(a[1])};
             result = image_.callStack(kReadPixel, args, 2);
             mineResult = mine_.readPixel(a[0], a[1]);
@@ -765,32 +767,37 @@ private:
             }
             break;
         }
-        case Kind::Line: {
+        case Kind::Line:
+        {
             const uint32_t args[] = {u(a[0]), u(a[1]), u(a[2]), u(a[3])};
             result = image_.callStack(kLine, args, 4);
             mine_.line(a[0], a[1], a[2], a[3]);
             break;
         }
-        case Kind::LineClipped: {
+        case Kind::LineClipped:
+        {
             const uint32_t args[] = {u(a[0]), u(a[1]), u(a[2]), u(a[3])};
             result = image_.callStack(kLineClipped, args, 4);
             mine_.lineClipped(a[0], a[1], a[2], a[3]);
             break;
         }
-        case Kind::Polyline: {
+        case Kind::Polyline:
+        {
             const uint32_t args[] = {u(a[0]), corners, u(a[1])};
             result = image_.callStack(kPolyline, args, 3);
             mine_.polyline(a[0], call.corners, a[1]);
             break;
         }
-        case Kind::ThickLine: {
+        case Kind::ThickLine:
+        {
             const uint32_t args[] = {u(a[0]), u(a[1]), u(a[2]), u(a[3]), u(a[4])};
             result = image_.callStack(kThickLine, args, 5);
             mine_.thickLine(a[0], a[1], a[2], a[3], a[4]);
             break;
         }
         case Kind::Polygon:
-        case Kind::SmoothPolygon: {
+        case Kind::SmoothPolygon:
+        {
             if (call.kind == Kind::Polygon)
             {
                 const uint32_t args[] = {u(a[0]), corners};
@@ -804,32 +811,37 @@ private:
             mine_.polygon(a[0], call.corners);
             break;
         }
-        case Kind::Rectangle: {
+        case Kind::Rectangle:
+        {
             const uint32_t args[] = {u(a[0]), u(a[1]), u(a[2]), u(a[3])};
             result = image_.callStack(kRectangle, args, 4);
             mine_.rectangle(a[0], a[1], a[2], a[3]);
             break;
         }
-        case Kind::Points: {
+        case Kind::Points:
+        {
             const uint32_t args[] = {u(a[0]), corners, address(originalBytes.data())};
             result = image_.callStack(kPoints, args, 3);
             mine_.points(a[0], call.corners, call.bytes);
             break;
         }
-        case Kind::Markers: {
+        case Kind::Markers:
+        {
             const uint32_t args[] = {u(a[0]), corners, u(a[1])};
             result = image_.callStack(kMarkers, args, 3);
             mine_.markers(a[0], call.corners, static_cast<uint8_t>(a[1]));
             break;
         }
-        case Kind::Symbol: {
+        case Kind::Symbol:
+        {
             const uint32_t args[] = {address(originalBytes.data()), u(a[0]), u(a[1])};
             result = image_.callStack(kSymbol, args, 3);
             mine_.symbol(call.bytes, a[0], a[1]);
             break;
         }
         case Kind::Text:
-        case Kind::TextBox: {
+        case Kind::TextBox:
+        {
             const uint32_t args[] = {u(a[0]), u(a[1]), address(originalBytes.data()), u(a[2])};
             result = image_.callStack(call.kind == Kind::Text ? kText : kTextBox, args, 4);
             if (call.kind == Kind::Text)
@@ -842,13 +854,15 @@ private:
             }
             break;
         }
-        case Kind::Picture: {
+        case Kind::Picture:
+        {
             const uint32_t args[] = {address(originalBytes.data()), u(a[0]), u(a[1])};
             result = image_.callStack(kPicture, args, 3);
             mine_.picture(call.bytes, a[0], a[1]);
             break;
         }
-        case Kind::ClipRect: {
+        case Kind::ClipRect:
+        {
             const uint32_t args[] = {u(a[0]), u(a[1]), u(a[2]), u(a[3])};
             result = image_.callStack(kClipRect, args, 4);
             const bool notEmpty = mine_.narrowClipRect(a[0], a[1], a[2], a[3]);
@@ -876,7 +890,8 @@ private:
         }
         if (divisionFault != (mine_.anomalies(Anomaly::DivisionFault) != faultsBefore))
         {
-            problem = divisionFault ? "the original's division faulted, here not" : "a division fault here, not in the original";
+            problem = divisionFault ? "the original's division faulted, here not"
+                                    : "a division fault here, not in the original";
             return false;
         }
         if (!divisionFault && anomalies() != anomaliesBefore)
@@ -961,8 +976,7 @@ void compare(const char* name, Generator generate, uint64_t calls)
     {
         thread.join();
     }
-    const double seconds =
-        std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
+    const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
     for (const std::string& error : errors)
     {
         REQUIRE_MESSAGE(error.empty(), error);
@@ -984,8 +998,8 @@ void pixelCall(Random& random, Call& call, uint16_t width, uint16_t height, size
     {
         // Read inside the target only: past it the original reads whatever lies there.
         // One inverted across x gives a glyph a row of 65,535 pixels, read past the font.
-    s.clip.x1 = std::max<int16_t>(s.clip.x1, 0);
-    s.clip.x2 = std::max<int16_t>(s.clip.x2, s.clip.x1);
+        s.clip.x1 = std::max<int16_t>(s.clip.x1, 0);
+        s.clip.x2 = std::max<int16_t>(s.clip.x2, s.clip.x1);
         s.clip.y1 = std::max<int16_t>(s.clip.y1, 0);
         s.clip.x2 = std::min<int16_t>(s.clip.x2, static_cast<int16_t>(width - 1));
         s.clip.y2 = std::min<int16_t>(s.clip.y2, static_cast<int16_t>(height - 1));
@@ -1059,7 +1073,10 @@ void polygonCall(Random& random, Call& call, uint16_t width, uint16_t height, si
     }
     call.kind = kind < 12 ? Kind::SmoothPolygon : Kind::Polygon;
     const uint32_t size = random.next() % 100;
-    const int32_t count = size < 3 ? random.range(-2, 1) : size < 10 ? 2 : size < 85 ? random.range(3, 8) : random.range(9, 60);
+    const int32_t count = size < 3    ? random.range(-2, 1)
+                          : size < 10 ? 2
+                          : size < 85 ? random.range(3, 8)
+                                      : random.range(9, 60);
     makeCorners(random, call, std::max(count, 1), width, height);
     call.a[0] = count;
     if (random.chance(1))
@@ -1159,7 +1176,7 @@ void mixedCall(Random& random, Call& call, uint16_t width, uint16_t height, size
 {
     // Every kind in one sequence: the state one routine leaves (the patterns' tables, the fill's routines) seen by
     // the next.
-    static constexpr Generator kinds[] = {pixelCall,  lineCall,   polylineCall, polygonCall, polygonCall,
+    static constexpr Generator kinds[] = {pixelCall,   lineCall,   polylineCall, polygonCall, polygonCall,
                                           polygonCall, symbolCall, textCall,     pictureCall, clipCall};
     kinds[random.next() % (sizeof kinds / sizeof kinds[0])](random, call, width, height, fonts);
 }

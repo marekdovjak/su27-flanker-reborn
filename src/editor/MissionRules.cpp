@@ -102,9 +102,7 @@ void setWeatherValues(data::WeatherRecord& record, const WeatherValues& values)
     record.unused28 = std::bit_cast<std::array<uint8_t, 12>>(kept);
     // Given back, not written through a reference: the record is packed, and GCC binds none to its fields.
     const auto gust = [](int16_t now, int32_t was, int32_t wanted)
-    {
-        return wanted != was ? static_cast<int16_t>(wanted * 2) : now;
-    };
+    { return wanted != was ? static_cast<int16_t>(wanted * 2) : now; };
     record.turbulenceLimit = gust(record.turbulenceLimit, before.gusts[0], values.gusts[0]);
     record.turbulenceMid = gust(record.turbulenceMid, before.gusts[1], values.gusts[1]);
     record.turbulenceHigh = gust(record.turbulenceHigh, before.gusts[2], values.gusts[2]);

@@ -37,7 +37,8 @@ struct FrameManifestEntry
 enum class FrameManifestError : uint8_t
 {
     None,
-    UnknownWord, // a word that is not step, view, file, random, refreshed, pictures or time (or craters, first in its line)
+    UnknownWord, // a word that is not step, view, file, random, refreshed, pictures or time (or craters, first in its
+                 // line)
     NoValue,     // a word without its value
     BadStep,     // a step, a count of random numbers or pictures or a time that is no number
     BadName,     // a view that is no name, a file name with a slash or of more than 255 bytes

@@ -16,7 +16,7 @@ enum class Instrument : uint8_t
 {
     Readouts, // the flight's data beside the front while the pilot looks far off it
     Compass,
-    RadarScreen,  // from here on: chosen only without a padlock
+    RadarScreen, // from here on: chosen only without a padlock
     AlphaAndLoad,
     RadarAltimeter,
     WarningLamps,

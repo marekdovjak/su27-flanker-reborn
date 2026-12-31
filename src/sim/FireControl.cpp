@@ -34,14 +34,14 @@ constexpr uint32_t kKindRadarMissile = 0x467;
 constexpr uint32_t kKindAntiRadar = 0x489;
 constexpr uint32_t kKindAntiRadar2 = 0x48A;
 
-constexpr uint32_t kFamilyBits = 0x7F0;           // a kind's family: without its low nibble
-constexpr uint32_t kNotFamily = 0xFFFFF80F;       // a wanted kind with none of these is a family
-constexpr uint32_t kCategoryBits = 0xFFFFFF00;    // a kind without its guidance
-constexpr uint32_t kGroundWeaponBits = 0xE0;      // the guidance of a weapon for the ground
-constexpr int16_t kSeekerLimit = 0x1C7;           // the seeker is steered no higher than this
-constexpr int16_t kGuidedBombSeeker = -0x1C7;     // the KAB's seeker starts looking down
-constexpr int16_t kGroundCursorStart = -0x1C7;    // the ground radar's cursor starts below the horizon
-constexpr int16_t kFilterTv = 4;                  // the kind flags the seekers of the ground weapons look for
+constexpr uint32_t kFamilyBits = 0x7F0;        // a kind's family: without its low nibble
+constexpr uint32_t kNotFamily = 0xFFFFF80F;    // a wanted kind with none of these is a family
+constexpr uint32_t kCategoryBits = 0xFFFFFF00; // a kind without its guidance
+constexpr uint32_t kGroundWeaponBits = 0xE0;   // the guidance of a weapon for the ground
+constexpr int16_t kSeekerLimit = 0x1C7;        // the seeker is steered no higher than this
+constexpr int16_t kGuidedBombSeeker = -0x1C7;  // the KAB's seeker starts looking down
+constexpr int16_t kGroundCursorStart = -0x1C7; // the ground radar's cursor starts below the horizon
+constexpr int16_t kFilterTv = 4;               // the kind flags the seekers of the ground weapons look for
 constexpr int16_t kFilterHeat = 1;
 constexpr int16_t kFilterRadar = 0x200;
 
@@ -288,9 +288,8 @@ void FireControl::setAimMode(World& world)
         else if (sar(static_cast<int32_t>(kind), 8) == static_cast<int32_t>(data::WeaponCategory::Missile))
         {
             // The missile's own seeker in ФИ0, and in ШЛЕМ with no sensor looking while the helmet works.
-            const bool bySeeker =
-                mode == kMasterBoresight ||
-                (mode == kMasterHelmet && (flags & kSearching) == 0 && (world.player.failures & kFailHelmet) == 0);
+            const bool bySeeker = mode == kMasterBoresight || (mode == kMasterHelmet && (flags & kSearching) == 0 &&
+                                                               (world.player.failures & kFailHelmet) == 0);
             if (!bySeeker)
             {
                 aimMode = kAimMissile;

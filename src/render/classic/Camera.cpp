@@ -27,12 +27,13 @@ int16_t mulShift14Short(int32_t a, int32_t b)
 
 // One row of a short product through the applied pose's column c (the components of the three axes): 2 or 3 terms
 // summed in 32 bits.
-int32_t sum2(const Pose& m, int16_t Vector3s::*c, const Vertex2& v)
+int32_t sum2(const Pose& m, int16_t Vector3s::* c, const Vertex2& v)
 {
-    return x86::add(x86::mul(int32_t{m.axes.axis[0].*c}, int32_t{v.x}), x86::mul(int32_t{m.axes.axis[1].*c}, int32_t{v.y}));
+    return x86::add(x86::mul(int32_t{m.axes.axis[0].*c}, int32_t{v.x}),
+                    x86::mul(int32_t{m.axes.axis[1].*c}, int32_t{v.y}));
 }
 
-int32_t sum3(const Pose& m, int16_t Vector3s::*c, const Vector3s& v)
+int32_t sum3(const Pose& m, int16_t Vector3s::* c, const Vector3s& v)
 {
     return x86::add(x86::add(x86::mul(int32_t{m.axes.axis[0].*c}, int32_t{v.x}),
                              x86::mul(int32_t{m.axes.axis[1].*c}, int32_t{v.y})),
@@ -463,8 +464,7 @@ DivisionFault Camera::prepare()
     {
         spanY = 1;
     }
-    view.originY =
-        x86::add(view.top, lowWord(x86::idiv(int64_t{x86::mul(int32_t{view.height}, top)}, spanY).quotient));
+    view.originY = x86::add(view.top, lowWord(x86::idiv(int64_t{x86::mul(int32_t{view.height}, top)}, spanY).quotient));
     halfWidth = x86::add(x86::sar(view.width, 1), int16_t{1});
     halfHeight = x86::add(x86::sar(view.height, 1), int16_t{1});
 

@@ -482,7 +482,8 @@ TEST_CASE("flight controls: a gamepad's assigned stick is no joystick: it lies o
     CHECK_FALSE(f.stick());
     CHECK_FALSE(f.moved());
 
-    // Over the virtual joystick: the stick the pad's assigned one, tuned; the throttle and the rudder the virtual one's.
+    // Over the virtual joystick: the stick the pad's assigned one, tuned; the throttle and the rudder the virtual
+    // one's.
     scene::VirtualStick own;
     own.setThrottle(0x400);
     const sim::JoystickReading flown = app::virtualReading(own, &f.reading(), f.device());
@@ -516,7 +517,8 @@ TEST_CASE("flight controls: a script's joystick")
     d = app::scriptedDevice(entries, 13);
     CHECK(d.pressed == 0);
     CHECK(d.hats[0] == 0);
-    for (const char* const bad : {"button17@1", "button1", "button1@x", "button1@1=5", "hat2-up@1", "axis1@1=200", "a@1"})
+    for (const char* const bad :
+         {"button17@1", "button1", "button1@x", "button1@1=5", "hat2-up@1", "axis1@1=200", "a@1"})
     {
         CAPTURE(bad);
         CHECK_FALSE(app::readDeviceScript(bad, entries, wrong));

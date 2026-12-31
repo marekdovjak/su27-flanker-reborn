@@ -16,8 +16,8 @@
 #include <array>
 #include <cstdint>
 #include <memory>
-#include <vector>
 #include <string>
+#include <vector>
 
 using namespace reborn;
 using reborn::test::OriginalImage;
@@ -25,8 +25,8 @@ using reborn::test::OriginalImage;
 namespace
 {
 // The routines and globals of SCE 1.5's FSIM.LBB.
-constexpr uint32_t kMapSetup = 0x43B45B;    // RadarMap::setup (thiscall: the zoom and `ahead` on the stack)
-constexpr uint32_t kMapToScreen = 0x43B58D; // RadarMap::toScreen (thiscall: the two points on the stack)
+constexpr uint32_t kMapSetup = 0x43B45B;            // RadarMap::setup (thiscall: the zoom and `ahead` on the stack)
+constexpr uint32_t kMapToScreen = 0x43B58D;         // RadarMap::toScreen (thiscall: the two points on the stack)
 constexpr uint32_t kPlayer = 0x481D50;              // the player's aircraft
 constexpr uint32_t kPlayerHeading = kPlayer + 0x8D; // its heading, 14 bits a full turn
 constexpr uint32_t kPlayerPosition = kPlayer + 0x13 + 0x12; // its pose's position
@@ -157,12 +157,12 @@ Harness& harness()
 
 // The radar screen's camera in SCE 1.5's FSIM.LBB and the fields its placement writes.
 constexpr uint32_t kRadarCamera = 0x482FF0;
-constexpr uint32_t kCameraView = 0x4;      // originX, originY, width, height, left, top, right, bottom
-constexpr uint32_t kCameraScale = 0x1A;    // x, y, z
-constexpr uint32_t kCameraHalf = 0x20;     // half width, half height
-constexpr uint32_t kCameraPose = 0xA1;     // the axes (three Vec3s), then the position (Vec3i) at +0x12
-constexpr uint32_t kCameraCorners = 0xE1;  // left, top, right, bottom, distance
-constexpr uint32_t kCameraOwn = 0x28;      // the camera's own transform: its pose (the inverse), its position at +0x12
+constexpr uint32_t kCameraView = 0x4;     // originX, originY, width, height, left, top, right, bottom
+constexpr uint32_t kCameraScale = 0x1A;   // x, y, z
+constexpr uint32_t kCameraHalf = 0x20;    // half width, half height
+constexpr uint32_t kCameraPose = 0xA1;    // the axes (three Vec3s), then the position (Vec3i) at +0x12
+constexpr uint32_t kCameraCorners = 0xE1; // left, top, right, bottom, distance
+constexpr uint32_t kCameraOwn = 0x28;     // the camera's own transform: its pose (the inverse), its position at +0x12
 constexpr uint32_t kCameraSetViewRect = 0x403080;
 constexpr uint32_t kCameraSetCorners = 0x402E70;
 constexpr uint32_t kCameraLookAlong = 0x402F70;
@@ -202,10 +202,10 @@ TEST_CASE("radar screen original: its camera placed as each look places it")
         // The corners as the look's own helper makes them (the original's setCameraCorners).
         int32_t up = half * int32_t{word(kCameraView + 6)} / int32_t{word(kCameraView + 4)};
         up = up * int32_t{h.at<int16_t>(0x47E29A)} / int32_t{h.at<int16_t>(0x47E29C)};
-        const uint32_t corners[] = {
-            static_cast<uint32_t>(static_cast<uint16_t>(-half)), static_cast<uint32_t>(static_cast<uint16_t>(-up)),
-            static_cast<uint32_t>(static_cast<uint16_t>(half)), static_cast<uint32_t>(static_cast<uint16_t>(up)),
-            static_cast<uint32_t>(distance)};
+        const uint32_t corners[] = {static_cast<uint32_t>(static_cast<uint16_t>(-half)),
+                                    static_cast<uint32_t>(static_cast<uint16_t>(-up)),
+                                    static_cast<uint32_t>(static_cast<uint16_t>(half)),
+                                    static_cast<uint32_t>(static_cast<uint16_t>(up)), static_cast<uint32_t>(distance)};
         h.image.callThis(kCameraSetCorners, self, corners, 5);
         h.put(kRadarCamera + 0x18, static_cast<int16_t>(shift));
         // Where it looks: the TV along the fire control's direction (not normalised, flags 6), the scope straight down
@@ -246,8 +246,8 @@ TEST_CASE("radar screen original: its camera placed as each look places it")
         camera.setCorners(static_cast<int16_t>(-half), static_cast<int16_t>(-up), static_cast<int16_t>(half),
                           static_cast<int16_t>(up), distance);
         camera.distanceShift = static_cast<int16_t>(shift);
-        camera.lookAlong({at[0], at[1], at[2]}, {forward[0], forward[1], forward[2]},
-                         {upward[0], upward[1], upward[2]}, look);
+        camera.lookAlong({at[0], at[1], at[2]}, {forward[0], forward[1], forward[2]}, {upward[0], upward[1], upward[2]},
+                         look);
 
         const auto check = [&](const char* what, int32_t theirs, int32_t ours)
         {
@@ -297,8 +297,7 @@ TEST_CASE("radar screen original: its camera placed as each look places it")
         check("own y", h.at<int32_t>(kRadarCamera + kCameraOwn + 0x16), camera.own.pose.position.y);
         check("own z", h.at<int32_t>(kRadarCamera + kCameraOwn + 0x1A), camera.own.pose.position.z);
     }
-    MESSAGE(400, " placements compared (the camera, its corners, its scale and its inverse); ", differences,
-            " differ");
+    MESSAGE(400, " placements compared (the camera, its corners, its scale and its inverse); ", differences, " differ");
     CHECK_MESSAGE(differences == 0, first);
 }
 
@@ -325,16 +324,15 @@ TEST_CASE("radar screen original: a tile's transform through its camera, both lo
                                  static_cast<uint32_t>(static_cast<uint16_t>(-0x4000)), uint32_t{0x4000},
                                  uint32_t{0x4000}, uint32_t{0x4000}};
         h.image.callThis(kCameraSetCorners, cameraAt, seed, 5);
-        const uint32_t rect[] = {uint32_t{481}, uint32_t{339},
-                                 static_cast<uint32_t>(scene::kRadarScreenCameraWidth),
+        const uint32_t rect[] = {uint32_t{481}, uint32_t{339}, static_cast<uint32_t>(scene::kRadarScreenCameraWidth),
                                  static_cast<uint32_t>(scene::kRadarScreenCameraHeight)};
         h.image.callThis(kCameraSetViewRect, cameraAt, rect, 4);
         int32_t up = half * int32_t{scene::kRadarScreenCameraHeight} / int32_t{scene::kRadarScreenCameraWidth};
         up = up * int32_t{h.at<int16_t>(0x47E29A)} / int32_t{h.at<int16_t>(0x47E29C)};
-        const uint32_t corners[] = {
-            static_cast<uint32_t>(static_cast<uint16_t>(-half)), static_cast<uint32_t>(static_cast<uint16_t>(-up)),
-            static_cast<uint32_t>(static_cast<uint16_t>(half)), static_cast<uint32_t>(static_cast<uint16_t>(up)),
-            static_cast<uint32_t>(distance)};
+        const uint32_t corners[] = {static_cast<uint32_t>(static_cast<uint16_t>(-half)),
+                                    static_cast<uint32_t>(static_cast<uint16_t>(-up)),
+                                    static_cast<uint32_t>(static_cast<uint16_t>(half)),
+                                    static_cast<uint32_t>(static_cast<uint16_t>(up)), static_cast<uint32_t>(distance)};
         h.image.callThis(kCameraSetCorners, cameraAt, corners, 5);
 
         // A tile's pose: random axes made square, a place of the world's size.
@@ -347,7 +345,7 @@ TEST_CASE("radar screen original: a tile's transform through its camera, both lo
         }
         core::fixed::orthonormalize(axes);
         const core::fixed::Vector3i place{random.range(-16000000, 16000000), random.range(-400000, 400000),
-                                         random.range(-16000000, 16000000)};
+                                          random.range(-16000000, 16000000)};
         const uint8_t shift = static_cast<uint8_t>(random.range(1, 7));
 
         // The original's transform (0x79 bytes): its pose, then its camera at +0x24.
@@ -357,8 +355,8 @@ TEST_CASE("radar screen original: a tile's transform through its camera, both lo
         const uint32_t cameraPointer = cameraAt;
         std::memcpy(buffer.data() + 0x24, &cameraPointer, sizeof cameraPointer);
         const uint32_t args[] = {uint32_t{shift}};
-        if (h.image.callThis(kPrepareTransform, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(buffer.data())),
-                             args, 1)
+        if (h.image
+                .callThis(kPrepareTransform, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(buffer.data())), args, 1)
                 .exception != 0)
         {
             continue; // the original faulted on this state; ours may too
@@ -375,7 +373,12 @@ TEST_CASE("radar screen original: a tile's transform through its camera, both lo
         t.pose.position = place;
         t.prepare(shift);
 
-        const auto word = [&](uint32_t at) { int16_t v{}; std::memcpy(&v, buffer.data() + at, sizeof v); return v; };
+        const auto word = [&](uint32_t at)
+        {
+            int16_t v{};
+            std::memcpy(&v, buffer.data() + at, sizeof v);
+            return v;
+        };
         const auto byteAt = [&](uint32_t at) { return buffer[at]; };
         const auto check = [&](const char* what, int32_t theirs, int32_t ours)
         {
@@ -457,21 +460,22 @@ TEST_CASE("radar screen original: the map's setup and its transform, random head
         if (theirs.xFromX != ours.xFromX || theirs.yFromX != ours.yFromX || theirs.xFromZ != ours.xFromZ ||
             theirs.yFromZ != ours.yFromZ || theirs.centreX != ours.centreX || theirs.centreZ != ours.centreZ)
         {
-            differ(i, "zoom " + std::to_string(zoom) + " ahead " + std::to_string(ahead ? 1 : 0) +
-                          " pos " + std::to_string(in.position.x) + "," + std::to_string(in.position.z) +
-                          " heading " + std::to_string(in.heading) + ": the map: original (" + std::to_string(theirs.xFromX) + "," + std::to_string(theirs.yFromX) +
-                          "," + std::to_string(theirs.xFromZ) + "," + std::to_string(theirs.yFromZ) + "," +
-                          std::to_string(theirs.centreX) + "," + std::to_string(theirs.centreZ) + "), ours (" +
-                          std::to_string(ours.xFromX) + "," + std::to_string(ours.yFromX) + "," +
-                          std::to_string(ours.xFromZ) + "," + std::to_string(ours.yFromZ) + "," +
-                          std::to_string(ours.centreX) + "," + std::to_string(ours.centreZ) + ")");
+            differ(i, "zoom " + std::to_string(zoom) + " ahead " + std::to_string(ahead ? 1 : 0) + " pos " +
+                          std::to_string(in.position.x) + "," + std::to_string(in.position.z) + " heading " +
+                          std::to_string(in.heading) + ": the map: original (" + std::to_string(theirs.xFromX) + "," +
+                          std::to_string(theirs.yFromX) + "," + std::to_string(theirs.xFromZ) + "," +
+                          std::to_string(theirs.yFromZ) + "," + std::to_string(theirs.centreX) + "," +
+                          std::to_string(theirs.centreZ) + "), ours (" + std::to_string(ours.xFromX) + "," +
+                          std::to_string(ours.yFromX) + "," + std::to_string(ours.xFromZ) + "," +
+                          std::to_string(ours.yFromZ) + "," + std::to_string(ours.centreX) + "," +
+                          std::to_string(ours.centreZ) + ")");
             continue;
         }
         // A point of the world through both transforms.
         for (int p = 0; p < 4; ++p)
         {
             const core::fixed::Vector3i at{random.range(-8000000, 8000000), random.range(0, 400000),
-                                          random.range(-8000000, 8000000)};
+                                           random.range(-8000000, 8000000)};
             std::array<int32_t, 3> point{at.x, at.y, at.z};
             std::array<int16_t, 2> theirsOut{};
             const uint32_t outArgs[] = {static_cast<uint32_t>(reinterpret_cast<uintptr_t>(theirsOut.data())),

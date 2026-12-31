@@ -105,7 +105,9 @@ TEST_CASE("glyph trace: an area's outline is its pixels' edges")
     const std::span<const float> tri = t.tracer->triangles();
     for (size_t i = 0; i + 5 < tri.size(); i += 6)
     {
-        const float a = ((tri[i + 2] - tri[i]) * (tri[i + 5] - tri[i + 1]) - (tri[i + 4] - tri[i]) * (tri[i + 3] - tri[i + 1])) * 0.5f;
+        const float a =
+            ((tri[i + 2] - tri[i]) * (tri[i + 5] - tri[i + 1]) - (tri[i + 4] - tri[i]) * (tri[i + 3] - tri[i + 1])) *
+            0.5f;
         area += a < 0.0f ? -a : a;
     }
     CHECK(area > 27.99f);

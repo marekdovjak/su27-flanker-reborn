@@ -186,9 +186,9 @@ bool ControlsPage::setDevices(std::span<const data::DeviceState> devices)
             {
                 continue;
             }
-            const DeviceControl control{axis                              ? Kind::Axis
+            const DeviceControl control{axis                           ? Kind::Axis
                                         : now.axes[a] > device.from[a] ? Kind::AxisHigh
-                                                                          : Kind::AxisLow,
+                                                                       : Kind::AxisLow,
                                         a, 0};
             if (axis || data::deviceControlHeld(now, control))
             {
@@ -365,12 +365,12 @@ void ControlsPage::sayKey(Words<Size>& words, const data::KeyChord& chord) const
     {
         const std::string_view rest = name.substr(kPad.size());
         words.add("Num ");
-        words.add(rest == "Plus"    ? "+"
-                  : rest == "Minus" ? "-"
-                  : rest == "Star"  ? "*"
-                  : rest == "Slash" ? "/"
+        words.add(rest == "Plus"     ? "+"
+                  : rest == "Minus"  ? "-"
+                  : rest == "Star"   ? "*"
+                  : rest == "Slash"  ? "/"
                   : rest == "Period" ? "."
-                                    : rest);
+                                     : rest);
         return;
     }
     words.add(name);
@@ -537,8 +537,8 @@ float ControlsPage::placeOf(uint8_t function) const
 
 size_t ControlsPage::build(ui::Ui& ui, const Box& box, Box& rest)
 {
-    constexpr std::array<std::string_view, data::kControlGroups + 1> kGroups{
-        "AXES", "FLIGHT", "WEAPONS", "SENSORS", "WINGMEN", "VIEWS", "PROGRAM", "OPTIONS"};
+    constexpr std::array<std::string_view, data::kControlGroups + 1> kGroups{"AXES",    "FLIGHT", "WEAPONS", "SENSORS",
+                                                                             "WINGMEN", "VIEWS",  "PROGRAM", "OPTIONS"};
     constexpr std::array<std::string_view, data::kControlGroups + 1> kGroupNames{
         "group-axes",    "group-flight", "group-weapons", "group-sensors",
         "group-wingmen", "group-views",  "group-program", "group-options"};
@@ -592,8 +592,7 @@ size_t ControlsPage::build(ui::Ui& ui, const Box& box, Box& rest)
              14.0f, Weight::Regular, 0.75f, Align::Left, box.w - 8.0f);
     ui.label(box.x + 4.0f, box.bottom() - 28.0f,
              told_.empty() ? "Press a cell to change it. A control held now is lit." : told_.text(), 14.0f,
-             told_.empty() ? Weight::Regular : Weight::Strong, told_.empty() ? 0.75f : 1.0f, Align::Left,
-             box.w - 8.0f);
+             told_.empty() ? Weight::Regular : Weight::Strong, told_.empty() ? 0.75f : 1.0f, Align::Left, box.w - 8.0f);
 
     const Box view{box.x, y + 11.0f, box.w, box.bottom() - kUnder - y - 11.0f};
     size_t count = 0;
@@ -729,11 +728,11 @@ void ControlsPage::buildOpen(ui::Ui& ui)
     held.add((with_ & data::kWithAlt) != 0 ? "Alt + " : "");
     held.add("...");
     ui.label(well.x + well.w / 2.0f, well.y + 34.0f,
-             keys && with_ != 0   ? held.text()
-             : keys               ? "Press a key"
-             : deviceCount_ == 0  ? "Connect a joystick or a gamepad"
-             : axis               ? "Move the axis from one end to the other"
-                                  : "Press a button, the hat, or push an axis",
+             keys && with_ != 0  ? held.text()
+             : keys              ? "Press a key"
+             : deviceCount_ == 0 ? "Connect a joystick or a gamepad"
+             : axis              ? "Move the axis from one end to the other"
+                                 : "Press a button, the hat, or push an axis",
              20.0f, Weight::Strong, 1.0f, Align::Middle, wide - 20.0f);
     ui.label(well.x + well.w / 2.0f, well.y + 58.0f,
              keys ? "with Ctrl, Shift or Alt too; Escape leaves it as it is"
@@ -836,14 +835,14 @@ void ControlsPage::tune(ui::Ui& ui)
         y += high;
         return value;
     };
-    tuning.deadZone = static_cast<uint8_t>(
-        percent("tune-dead-zone", lever ? "Dead zone at idle" : "Dead zone in the middle", tuning.deadZone, 0,
-                data::AxisTuning::kMostDeadZone));
-    tuning.curve = static_cast<int8_t>(percent("tune-curve", lever ? "Curve: gentler near idle" : "Curve: gentler in the middle",
-                                               tuning.curve, -data::AxisTuning::kMostCurve,
-                                               data::AxisTuning::kMostCurve));
-    tuning.range = static_cast<uint8_t>(percent("tune-range", "Range: the way that gives the whole", tuning.range,
-                                                data::AxisTuning::kLeastRange, 100));
+    tuning.deadZone =
+        static_cast<uint8_t>(percent("tune-dead-zone", lever ? "Dead zone at idle" : "Dead zone in the middle",
+                                     tuning.deadZone, 0, data::AxisTuning::kMostDeadZone));
+    tuning.curve =
+        static_cast<int8_t>(percent("tune-curve", lever ? "Curve: gentler near idle" : "Curve: gentler in the middle",
+                                    tuning.curve, -data::AxisTuning::kMostCurve, data::AxisTuning::kMostCurve));
+    tuning.range = static_cast<uint8_t>(
+        percent("tune-range", "Range: the way that gives the whole", tuning.range, data::AxisTuning::kLeastRange, 100));
     tuning.output = static_cast<uint8_t>(
         percent("tune-output", "Most the end gives", tuning.output, data::AxisTuning::kLeastRange, 100));
     ui.label(x, y + 27.0f, "Reversed", 16.0f, Weight::Strong);
@@ -905,7 +904,8 @@ void ControlsPage::tune(ui::Ui& ui)
         straight = true;
     }
     const size_t sources = axisSources(function_);
-    if (sources > 1 && ui.button("tune-next", {button.right() + 14.0f, button.y, 180.0f, button.h}, "THE OTHER AXIS", look))
+    if (sources > 1 &&
+        ui.button("tune-next", {button.right() + 14.0f, button.y, 180.0f, button.h}, "THE OTHER AXIS", look))
     {
         tunedAt_ = (tunedAt_ + 1) % sources;
     }

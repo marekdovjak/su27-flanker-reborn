@@ -47,7 +47,7 @@ public:
     {
         const int32_t next = index + 1;
         return next < 0 || static_cast<size_t>(next) >= bands_.size() ? uint8_t{0}
-                                                                       : bands_[static_cast<size_t>(next)].colour;
+                                                                      : bands_[static_cast<size_t>(next)].colour;
     }
 
 private:

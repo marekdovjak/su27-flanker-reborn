@@ -1,8 +1,8 @@
 // A picture of a phone's screen as the window server gives it (.claude/docs/player.md "A picture of the phone's
 // screen"): no window of its own, so what is on the screen stays there. One picture into
 //   E:\Data\Su27FlankerReborn\User\screen.bmp
-// (24 bits, rows from the bottom; the program's command line names another file instead of `screen`), then its end; what
-// failed goes into screen.txt beside it. No leaves.
+// (24 bits, rows from the bottom; the program's command line names another file instead of `screen`), then its end;
+// what failed goes into screen.txt beside it. No leaves.
 #include <e32base.h>
 #include <e32std.h>
 #include <f32file.h>

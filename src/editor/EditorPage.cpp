@@ -2020,7 +2020,8 @@ void EditorPage::addPointAt(double x, double y)
     }
     if (group.record.task == kGroundAlertTask)
     {
-        tell("On ground alert", "This flight waits on the ground at its one point. Give it another task to plan a route.");
+        tell("On ground alert",
+             "This flight waits on the ground at its one point. Give it another task to plan a route.");
         return;
     }
     const MapPoint to = camera_.toGround(x, y, ground_);

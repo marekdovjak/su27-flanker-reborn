@@ -1,5 +1,6 @@
 // The portable part of the headless program on Symbian: a flight's command line read into sim's runner, the files
-// and the trace through the Symbian part (tools/symbian/shared/Bridge.h, FlightIo.h). Built as the portable libraries are (allow-list headers).
+// and the trace through the Symbian part (tools/symbian/shared/Bridge.h, FlightIo.h). Built as the portable libraries
+// are (allow-list headers).
 #include "HeadlessRun.h"
 
 #include "FlightIo.h"
@@ -22,8 +23,8 @@ namespace
 using bridge::FolderFiles;
 using bridge::Host;
 using bridge::Io;
-using bridge::Path;
 using bridge::log;
+using bridge::Path;
 using bridge::readFile;
 
 // The pictures' frames, each a whole file in the folder of --pictures.

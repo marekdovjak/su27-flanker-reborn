@@ -68,8 +68,8 @@ uint8_t flatColour(const data::PictureTables& tables, uint16_t colour, int16_t a
 }
 
 uint8_t litColour(const data::PictureTables& tables, uint16_t colour, const fixed::Vector3s& normal,
-                  const fixed::Axes& current, const fixed::Vector3s& sunDirCamera, int16_t sunLight,
-                  int16_t ambient, uint8_t base)
+                  const fixed::Axes& current, const fixed::Vector3s& sunDirCamera, int16_t sunLight, int16_t ambient,
+                  uint8_t base)
 {
     int16_t light = ambient;
     if (sunLight != 0)

@@ -363,9 +363,8 @@ std::span<uint8_t> OverlayData::screenGlyph(size_t index) const
         return {};
     }
     const uint32_t offset = static_cast<uint32_t>(screenBytes[2 * index] | screenBytes[2 * index + 1] << 8);
-    return offset < data::kRadarScreenOffsetBase
-               ? std::span<uint8_t>()
-               : symbolIn(screenBytes, offset - data::kRadarScreenOffsetBase);
+    return offset < data::kRadarScreenOffsetBase ? std::span<uint8_t>()
+                                                 : symbolIn(screenBytes, offset - data::kRadarScreenOffsetBase);
 }
 
 std::span<uint8_t> OverlayData::rangeRing(size_t index) const

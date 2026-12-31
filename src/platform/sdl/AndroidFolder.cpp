@@ -54,7 +54,8 @@ DialogPath copyFolder(const char* title, const char* to, std::span<const char* c
     const jmethodID start =
         env->GetMethodID(type, "startFolderCopy", "(Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;)V");
     const jmethodID state = start != nullptr ? env->GetMethodID(type, "folderCopyState", "()I") : nullptr;
-    const jmethodID error = state != nullptr ? env->GetMethodID(type, "folderCopyError", "()Ljava/lang/String;") : nullptr;
+    const jmethodID error =
+        state != nullptr ? env->GetMethodID(type, "folderCopyError", "()Ljava/lang/String;") : nullptr;
     jint is = kRuns;
     std::string reason = "The application's Java part has no copy of a folder";
     if (error != nullptr)

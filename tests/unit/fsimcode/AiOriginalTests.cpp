@@ -462,7 +462,8 @@ void flownManoeuvre(Random& random, AiAircraft& a, AiAircraft& b)
     aboveTheCeiling(random, a, b);
 }
 
-// The formation's glued phase asks it every step: the other phases; in formation, no attack ordered (the player's orders).
+// The formation's glued phase asks it every step: the other phases; in formation, no attack ordered (the player's
+// orders).
 void notGlued(Random& random, AiAircraft& a, AiAircraft& b)
 {
     if (a.phase == 3)

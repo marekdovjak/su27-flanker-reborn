@@ -79,8 +79,8 @@ BombFall bombFall(uint32_t kind, const Vector3i& position, const Vector3s& veloc
     else
     {
         const int32_t lead = divide(shl(down, 14), pull);
-        int32_t root = static_cast<int32_t>(squareRoot(
-            static_cast<uint32_t>(add(divide(shl(position.y, 9), sar(pull, 6)), mul(lead, lead)))));
+        int32_t root = static_cast<int32_t>(
+            squareRoot(static_cast<uint32_t>(add(divide(shl(position.y, 9), sar(pull, 6)), mul(lead, lead)))));
         if (pull < 0)
         {
             root = x86::neg(root);

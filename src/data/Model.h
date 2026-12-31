@@ -96,8 +96,8 @@ struct REBORN_PACKED ModelPartRecord
     uint8_t kind;
     // Kind 0x10: the nested model's offset (0: the part is not drawn); 0x11: the object kind; 0x12: the colour slot.
     uint16_t reference;
-    uint16_t visibility;          // 0: always drawn; else a slot's bit that hides the part
-    int16_t pivot[3]; // x, y, z
+    uint16_t visibility; // 0: always drawn; else a slot's bit that hides the part
+    int16_t pivot[3];    // x, y, z
     uint16_t commandCount;
 };
 

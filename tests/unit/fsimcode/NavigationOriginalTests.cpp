@@ -410,7 +410,8 @@ TEST_CASE("navigation (original): the course held")
         if (random.chance(50))
         {
             // Nearly on course: the rudder's trim.
-            s.navigation.courseError = static_cast<int16_t>(x86::add(int32_t{s.player->beta}, random.range(-0x80, 0x80)));
+            s.navigation.courseError =
+                static_cast<int16_t>(x86::add(int32_t{s.player->beta}, random.range(-0x80, 0x80)));
         }
         s.put(o);
         const OriginalResult r = o.image.callThis(kHoldCourse, o.mapped(kNavigation));
@@ -471,10 +472,11 @@ TEST_CASE("navigation (original): to a point")
     {
         s.make(random);
         const Vector3i& at = s.player->pose.position;
-        Vector3i point = random.chance(90)
-                             ? Vector3i{x86::add(at.x, random.range(-3000000, 3000000)), random.range(0, 0x40000),
-                                        x86::add(at.z, random.range(-3000000, 3000000))}
-                             : Vector3i{x86::add(at.x, random.range(-64, 64)), at.y, x86::add(at.z, random.range(-64, 64))};
+        Vector3i point =
+            random.chance(90)
+                ? Vector3i{x86::add(at.x, random.range(-3000000, 3000000)), random.range(0, 0x40000),
+                           x86::add(at.z, random.range(-3000000, 3000000))}
+                : Vector3i{x86::add(at.x, random.range(-64, 64)), at.y, x86::add(at.z, random.range(-64, 64))};
         s.put(o);
         const uint32_t args[1] = {address(&point)};
         const OriginalResult r = o.image.callThis(kToPoint, o.mapped(kNavigation), args, 1);

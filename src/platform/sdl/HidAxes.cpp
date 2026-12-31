@@ -101,9 +101,9 @@ bool hidAxesOf(std::span<const uint8_t> descriptor, HidAxes& axes)
             value |= uint32_t{descriptor[at + 1 + i]} << (8 * i);
         }
         const uint32_t signBit = size == 0 ? 0 : uint32_t{1} << (8 * size - 1);
-        const int32_t valueSigned =
-            size == 4 || (value & signBit) == 0 ? static_cast<int32_t>(value)
-                                                : static_cast<int32_t>(value) - static_cast<int32_t>(signBit) * 2;
+        const int32_t valueSigned = size == 4 || (value & signBit) == 0
+                                        ? static_cast<int32_t>(value)
+                                        : static_cast<int32_t>(value) - static_cast<int32_t>(signBit) * 2;
         at += 1 + size;
 
         if (type == 1) // kept until changed

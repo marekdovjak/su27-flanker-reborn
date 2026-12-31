@@ -45,7 +45,8 @@ TEST_CASE("trace keys: the recorder's key script, its CTRL steps one after its s
 {
     std::array<data::ScriptedKey, 16> keys{};
     size_t badAt = 0;
-    const std::optional<size_t> count = data::parseKeyScript("PageUp@16,Down@280+24,h@8,Add@3+2,0x1d@5,NumPad5@1", keys, badAt);
+    const std::optional<size_t> count =
+        data::parseKeyScript("PageUp@16,Down@280+24,h@8,Add@3+2,0x1d@5,NumPad5@1", keys, badAt);
     REQUIRE(count.has_value());
     REQUIRE(*count == 12u);
     CHECK(keys[0].step == 2u); // NumPad5@1 pressed: handled after step 1

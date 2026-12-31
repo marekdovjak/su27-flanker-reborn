@@ -258,8 +258,8 @@ TEST_CASE("rasteriser: pictures of forms 1 and 2")
     CHECK(c.at(4, 5) == 4);
 
     // Form 2, 4 x 1: a gap of 1, then 2 pixels.
-    const std::array<uint8_t, 30> runs = {0x49, 2, 4, 0, 1, 0, 0, 0, 0, 0, 0, 0, 20, 0, 0, 0, 30, 0, 0, 0,
-                                          1,    0, 1, 0, 2, 0, 7, 8, 0, 0};
+    const std::array<uint8_t, 30> runs = {0x49, 2,  4, 0, 1, 0, 0, 0, 0, 0, 0, 0, 20, 0, 0,
+                                          0,    30, 0, 0, 0, 1, 0, 1, 0, 2, 0, 7, 8,  0, 0};
     Canvas r;
     r.frame.fill(1);
     r.r.picture(runs, 2, 2);

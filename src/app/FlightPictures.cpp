@@ -8,8 +8,7 @@ namespace reborn::app
 
 FlightPictures::FlightPictures(std::string folder, std::string writer, std::string flightFile, sim::GameFiles& files,
                                sim::FlightHost& host)
-    : folder_(std::move(folder)), writer_(std::move(writer)), flightFile_(std::move(flightFile)),
-      pictures_(files, host)
+    : folder_(std::move(folder)), writer_(std::move(writer)), flightFile_(std::move(flightFile)), pictures_(files, host)
 {
     pictures_.setProperties(writer_, flightFile_);
 }

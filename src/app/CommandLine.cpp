@@ -431,9 +431,9 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         else if (argument == "--play" || argument == "--mission" || argument == "--trace" ||
                  argument == "--controls-from" || argument == "--keys" || argument == "--clock-from" ||
                  argument == "--press" || argument == "--frame-times" || argument == "--mouse" ||
-                 argument == "--gamepad-script" || argument == "--device-script" || argument == "--debriefing" || argument == "--record" ||
-                 argument == "--joystick" || argument == "--joystick-calibration" || argument == "--video" ||
-                 argument == "--video-sound" || argument == "--graphics-script")
+                 argument == "--gamepad-script" || argument == "--device-script" || argument == "--debriefing" ||
+                 argument == "--record" || argument == "--joystick" || argument == "--joystick-calibration" ||
+                 argument == "--video" || argument == "--video-sound" || argument == "--graphics-script")
         {
             std::string_view text;
             if (!value(text))
@@ -442,12 +442,11 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
             }
             if (text.empty())
             {
-                error =
-                    std::string(argument) + (argument == "--keys" || argument == "--press" || argument == "--mouse" ||
-                                                     argument == "--joystick" || argument == "--gamepad-script" ||
-                                                     argument == "--device-script"
-                                                 ? " needs a script"
-                                                 : " needs a file");
+                error = std::string(argument) + (argument == "--keys" || argument == "--press" ||
+                                                         argument == "--mouse" || argument == "--joystick" ||
+                                                         argument == "--gamepad-script" || argument == "--device-script"
+                                                     ? " needs a script"
+                                                     : " needs a file");
                 return false;
             }
             std::string& target = argument == "--play"                   ? options.play

@@ -40,8 +40,7 @@ bool EventList::missionPending() const
     for (const Event* event = first_; event != nullptr; event = event->next_)
     {
         const EventType type = event->type();
-        if (type == EventType::FlightGroup || type == EventType::AircraftDestruction ||
-            type == EventType::Destruction)
+        if (type == EventType::FlightGroup || type == EventType::AircraftDestruction || type == EventType::Destruction)
         {
             return true;
         }

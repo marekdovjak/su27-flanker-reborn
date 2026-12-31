@@ -66,8 +66,8 @@ int16_t joystickDeflection(const JoystickAxis& axis, int16_t reading, bool linea
 data::JoystickCalibration joystickCalibrationFor(const JoystickDevice& device)
 {
     data::JoystickCalibration calibration = data::defaultJoystickCalibration();
-    const int32_t lacks = (device.rudder ? 0 : data::kJoystickAxisRudder) |
-                          (device.throttle ? 0 : data::kJoystickAxisThrottle);
+    const int32_t lacks =
+        (device.rudder ? 0 : data::kJoystickAxisRudder) | (device.throttle ? 0 : data::kJoystickAxisThrottle);
     calibration.axes = static_cast<uint8_t>(calibration.axes & ~lacks);
     return calibration;
 }

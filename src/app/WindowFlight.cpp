@@ -522,7 +522,8 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
     if (!readFlightFiles(options, files, setup) ||
         !readPresses(options.press, presses, pressedReports, renewals, timedPresses) ||
         !readMouse(options.mouse, mouseScript, touchScript) ||
-        !readGamepadScript(options.gamepadScript, gamepadScript) || !readDevices(options.deviceScript, deviceScript) || !capturePath(options, capture))
+        !readGamepadScript(options.gamepadScript, gamepadScript) || !readDevices(options.deviceScript, deviceScript) ||
+        !capturePath(options, capture))
     {
         return kExitFailed;
     }
@@ -714,15 +715,15 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
     // joystick is.
     FlightGamepad gamepad;
     // Axes without a stick (pedals, a throttle's lever): the virtual joystick has the stick, for the keys.
-    const bool loneAxes = flightControls.anyAxis() && !realJoystick.present && !touch.on() &&
-                          setup.joystickUse == sim::JoystickUse::On;
+    const bool loneAxes =
+        flightControls.anyAxis() && !realJoystick.present && !touch.on() && setup.joystickUse == sim::JoystickUse::On;
     if (gamepadRead || !gamepadScript.empty() || loneAxes)
     {
         const bool flies = options.play.empty();
         gamepad.setAssigned(flightControls.padButtons(), flightControls.padAxes());
         gamepad.start(flies, inAir, std::move(gamepadScript), touch.on() ? &touch.stick() : nullptr);
-        if (flies && !touch.on() && (gamepad.connected() || loneAxes) && !realJoystick.present && options.joystick.empty() &&
-            options.controlsFrom.empty())
+        if (flies && !touch.on() && (gamepad.connected() || loneAxes) && !realJoystick.present &&
+            options.joystick.empty() && options.controlsFrom.empty())
         {
             gamepad.flyAlone();
             setup.windowJoystickStart = gamepad.reading(&flightControls.reading(), flightControls.device());
@@ -997,7 +998,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
             break;
         }
     };
-    bool joystickMoved = false; // by a hand, since the last frame
+    bool joystickMoved = false;    // by a hand, since the last frame
     bool cellsLeftOutTold = false; // the snapshot's room for the changed cells was passed: logged once
     sim::WindowKeys windowKeys;
     NumpadByAlt numpad;          // the numpad's keys by the others (app.md "Without a numpad")
@@ -1401,7 +1402,8 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
         }
         return true;
     };
-    // A key as the game's own keyboard has it, whatever the player pressed for it: the program's first, then the game's.
+    // A key as the game's own keyboard has it, whatever the player pressed for it: the program's first, then the
+    // game's.
     const auto keyGiven = [&](const platform::Event& event)
     {
         if (event.scanCode == kScanLeftShift || event.scanCode == kScanRightShift)
@@ -1426,8 +1428,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
                 }
             }
         }
-        else if (event.key == platform::Key::F12 || event.scanCode == kScanF12 ||
-                 event.scanCode == kScanPrintScreen)
+        else if (event.key == platform::Key::F12 || event.scanCode == kScanF12 || event.scanCode == kScanPrintScreen)
         {
             // F12 is the program's: the picture's mode at this refresh, never the game's; PrtScn and
             // Shift+F12 the report key.
@@ -1511,8 +1512,8 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
         controlKeys.key(event.scanCode, down, event.repeat);
         fromKeyboard = nullptr;
     };
-    // The axes the flight's joystick was loaded with: another one assigned is the next flight's. A track played has none
-    // of the player's.
+    // The axes the flight's joystick was loaded with: another one assigned is the next flight's. A track played has
+    // none of the player's.
     const auto flightAxes = [&]() -> uint32_t
     {
         const sim::JoystickDevice& has = setup.windowJoystick;
@@ -1521,8 +1522,8 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
             return menu::ControlsPage::kEveryAxis;
         }
         const uint32_t stick = has.present ? 1u << data::kAxisRoll | 1u << data::kAxisPitch : 0u;
-        const uint32_t others = (has.rudder ? 1u << data::kAxisRudder : 0u) |
-                                (has.throttle ? 1u << data::kAxisThrottle : 0u);
+        const uint32_t others =
+            (has.rudder ? 1u << data::kAxisRudder : 0u) | (has.throttle ? 1u << data::kAxisThrottle : 0u);
         return run.joystickReads() ? stick | others : 0u;
     };
     // What the page changed: from this picture on. The window's own samples are settled when it opens, so another

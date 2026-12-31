@@ -267,8 +267,8 @@ CollisionHit Collision::check(World& world, SimObject& object)
             {
                 // (Corrected: a unit a mission puts on a mountain is looked for too.)
                 const GroundHeight under = world.ground->height(at.z, at.x);
-                height = cellObjectsLookHeight(height, under.fault == x86::DivisionFault::None ? under.height : 0,
-                                               true);
+                height =
+                    cellObjectsLookHeight(height, under.fault == x86::DivisionFault::None ? under.height : 0, true);
             }
             if (height < kLowObjectBelow)
             {

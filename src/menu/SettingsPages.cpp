@@ -667,8 +667,8 @@ bool SettingsPages::build(ui::Ui& ui, const SettingsFacts& facts, std::string_vi
     // Of the page GAME only these two wait for a flight; a device without other players has the recording alone there.
     const bool someWait = tab_ == Tab::Game && facts.network;
     ui.label(button.x - 14.0f, button.y + 29.0f,
-             someWait ? (phone_ ? "Recording, bug fixes: next flight"
-                                : "Recording and bug fixes: from the next flight on")
+             someWait
+                 ? (phone_ ? "Recording, bug fixes: next flight" : "Recording and bug fixes: from the next flight on")
              : !inFlight    ? "Holds from the next flight on"
              : !facts.touch ? "Holds from the next flight on; in flight: Esc"
              : phone_       ? "In flight too: its menu, GRAPHICS"
@@ -1106,10 +1106,11 @@ bool SettingsPages::game(ui::Ui& ui, const SettingsFacts& facts, std::string_vie
     {
         changed("sharing");
     }
-    if (facts.corrections && ui.toggle("corrections",
-                                       row(ui, "Fix the original's bugs",
-                                           "in aiming, missiles, AI and air defence; off: as the original has them", 160.0f),
-                                       settings_.corrections))
+    if (facts.corrections &&
+        ui.toggle("corrections",
+                  row(ui, "Fix the original's bugs",
+                      "in aiming, missiles, AI and air defence; off: as the original has them", 160.0f),
+                  settings_.corrections))
     {
         changed("corrections");
     }

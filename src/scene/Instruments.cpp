@@ -2,8 +2,8 @@
 
 #include "core/X86.h"
 #include "scene/Hud.h"
-#include "scene/RadarScreen.h"
 #include "scene/HudDraw.h"
+#include "scene/RadarScreen.h"
 #include "scene/TextFormat.h"
 #include "sim/World.h"
 
