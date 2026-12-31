@@ -26,6 +26,7 @@ symbian_add_executable(reborn_player_clang
   ${shared}/SymbianIo.cpp
   ${shared}/FlightIo.cpp
   ${shared}/AppWindow.cpp
+  ${shared}/FloatToLong.cpp
 )
 target_include_directories(reborn_player_clang PRIVATE ${shared} ${PROJECT_SOURCE_DIR}/src)
 target_compile_definitions(reborn_player_clang PRIVATE REBORN_PLAYER_TAG="clang" REBORN_PLAYER_UID3=0xE527000F

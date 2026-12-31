@@ -5,6 +5,7 @@
 symbian_add_executable(reborn_unit_clang
   ${CMAKE_CURRENT_SOURCE_DIR}/UnitTestsSymbian.cpp
   ${PROJECT_SOURCE_DIR}/tools/symbian/player/Heap.cpp
+  ${PROJECT_SOURCE_DIR}/tools/symbian/shared/FloatToLong.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/TestRunner.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/BuildTests.cpp
   # First of the cases with large objects: before Heap.cpp the runtime had room for its blocks only here.

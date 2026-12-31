@@ -1323,10 +1323,10 @@ TEST_CASE("modern objects: a model whose parts only stand is one draw of all of 
     const auto take = [&](const Group& group) -> const modern::ModelMesh&
     {
         writeGroup(g.bytes, group);
-        REQUIRE(g.models.models[kKind].open(g.bytes.bytes()) == data::ModelError::None);
+        CHECK(g.models.models[kKind].open(g.bytes.bytes()) == data::ModelError::None);
         kept->count = 0;
         g.meshes.build(g.models, &KeptMeshes::keep, kept.get());
-        REQUIRE(g.meshes.meshCount() == 2);
+        CHECK(g.meshes.meshCount() == 2);
         objects.setModels(&g.models, &g.meshes, &g.tables);
         objects.setMap(nullptr);
         objects.setSettings(modern::ObjectSettings{1, 1, 3});
@@ -1820,7 +1820,7 @@ TEST_CASE("modern objects: a smoke plume's puffs, as many as the original's, lar
     {
         puffs(distance, 68, reach);
         modern::ModernCamera camera;
-        REQUIRE(camera.place(g.snapshot.camera, modern::CameraTarget{1280, 960, modern::kFieldOfViewOriginal}));
+        CHECK(camera.place(g.snapshot.camera, modern::CameraTarget{1280, 960, modern::kFieldOfViewOriginal}));
         objects.build(g.snapshot, camera);
         return objects.report().puffs;
     };

@@ -519,7 +519,7 @@ TEST_CASE("track writer: the corrections' record, only with one on, another flig
     {
         written(again, corrections);
         Mission one;
-        REQUIRE(one.open(out.bytes(), MissionStart::Play) == MissionError::None);
+        CHECK(one.open(out.bytes(), MissionStart::Play) == MissionError::None);
         MissionRecordCursor cursor = one.records();
         MissionRecord r;
         uint32_t count = 0;

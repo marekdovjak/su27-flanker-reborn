@@ -67,7 +67,7 @@ the window server's ways and the budgets (`architecture.md` "A window with EGL a
 - `tools/symbian/shared/` — shared by the Symbian programs: `Bridge.h` (the built-in types between a program's two
   parts), `SymbianIo.h`/`.cpp` (files, the log, a flight's memory, the counter), `FlightIo.h`/`.cpp` (a flight's
   command line in the program's folders, the flight's file found, the game's files, the flight's host),
-  `AppWindow.h`/`.cpp` (the full-screen window, also the window test's).
+  `AppWindow.h`/`.cpp` (the full-screen window, also the window test's), `FloatToLong.cpp` (what compiler B's runtime lacks).
 
 ## What it plays
 

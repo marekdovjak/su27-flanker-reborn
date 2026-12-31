@@ -947,6 +947,8 @@ spaces, 120 columns. Names: types `PascalCase`, functions and variables `camelCa
   system's error not known then). The headless program's Symbian part asks again for up to 5 s while a file is in
   use and logs the system's error of a file it cannot write ("A file not written: the system's error <n>").
 - **`REQUIRE` inside a lambda that returns a value** builds with doctest (it throws) but not on Symbian, whose minimal framework's `REQUIRE` is a `return;`: use `CHECK` there.
+- **A `float` cast to `int64_t`** needs `__aeabi_f2lz`, which Symbian B's runtime lacks (it has the `double`'s alone, and
+  Clang turns a cast by `double` back into it): `tools/symbian/shared/FloatToLong.cpp` gives it to the player and the tests.
 - `cmake -P` scripts need their own `cmake_minimum_required`, or `if(... IN_LIST ...)` is not understood.
 - MSVC 14.44 (VS 2022) warns C4127 where a test compares a `const` pointer that is `nullptr` (the game tests without
   `REBORN_GAME_DIR`); 14.52 (VS 2026) does not. The fallbacks are plain pointers (`const char* kGameDir = nullptr`).
