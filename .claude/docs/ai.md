@@ -335,6 +335,8 @@ aircraft").
   across the missile's way, level or climbing, two to each side (alone a drawn one; one beyond the fourth keeps the
   manoeuvre it had: the original's slip, `corrections.md`), then drag and beam in turn, `0x140`
   steps each, with decoys after a drawn delay; the missile gone, the nearest enemy within 10 km is fought (mode 3).
+  In the first phase a missile already gone leaves the phase where it is (the original's own, **read**: its first
+  phase goes on only while the missile lives); the others end with it.
 - **An attack answered** (1 locked, 8 tracked, 6 hit, `0x12`; `0x11` handed on), in `FM10` files by the draw `sim.md`
   has. A wingman's, or one handed on, goes to its flight: a moving attacker to the first joined member with an
   air-to-air missile and those before it within 4 km of it (`0xE`), one on the ground (none of the flight has it as its

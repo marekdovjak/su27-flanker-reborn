@@ -1019,7 +1019,26 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
     uint64_t missedAll = 0; // refreshes missed
     bool running = options.frames != 0;
     bool first = true;
-    bool failed = false;
+    // Set where something failed, right after its reason was logged: the first reason is kept for the flight's last
+    // line, which a box without a console and the menu's message show (app.md "The start").
+    struct Failed
+    {
+        bool is = false;
+        std::string why;
+        Failed& operator=(bool on)
+        {
+            if (on && !is)
+            {
+                why = platform::lastLogLine();
+            }
+            is = is || on;
+            return *this;
+        }
+        explicit operator bool() const
+        {
+            return is;
+        }
+    } failed;
     bool windowLeft = false;
     // The next modern picture of the world is drawn with its whole ground (app.md "A flight in the window"): a flight's
     // first, and the first after the graphics were made anew. Not on a tablet or a phone, where it takes too long.
@@ -2502,15 +2521,18 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
                           .c_str());
     }
     const bool recorded = closeFlightTrack(files);
+    std::string notWritten = recorded ? std::string() : std::string(platform::lastLogLine());
     if (failed || outcome.exitCode != 0)
     {
         // Again as the last line: what a box without a console shows (app.md "The start").
-        platform::log(
-            ("The flight failed: " + (pictures.error().empty() ? std::string("the reason is above") : pictures.error()))
-                .c_str());
+        const std::string why = !pictures.error().empty() ? std::string(pictures.error())
+                                : !failed.why.empty()     ? failed.why
+                                                          : std::string("the reason is above");
+        platform::log(("The flight failed: " + why).c_str());
         return kExitFailed;
     }
     const bool traced = writeFlightTrace(options, files, outcome.traceSteps);
+    notWritten = traced || !notWritten.empty() ? notWritten : std::string(platform::lastLogLine());
     std::string debriefing = options.debriefing;
     if (debriefing.empty())
     {
@@ -2521,8 +2543,12 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
         }
         debriefing = pathIn(user, "debrf.tmp");
     }
-    if (!writeFlightDebriefing(debriefing, files) || !traced || !recorded)
+    const bool debriefed = writeFlightDebriefing(debriefing, files);
+    notWritten = debriefed || !notWritten.empty() ? notWritten : std::string(platform::lastLogLine());
+    if (!debriefed || !traced || !recorded)
     {
+        // (The reason once more as the last line: what was written after it is not what went wrong.)
+        platform::log(("The flight's files were not all written: " + notWritten).c_str());
         return kExitFailed;
     }
     if (news != nullptr)

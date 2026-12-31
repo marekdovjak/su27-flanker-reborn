@@ -382,6 +382,8 @@ trace ${OUT}/no such folder/at.trace
 tap fly
 wait
 expect The flight ended with an error
+expect not all written
+lacks Wrote
 tap ok
 lacks The flight ended with an error
 tap menu

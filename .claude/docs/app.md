@@ -405,7 +405,8 @@ given to such a start (`reborn --renderer classic`); those that need `--mission`
 **Without a console** (started from Explorer; `platform.md` "The console and the log") the log goes into `reborn.log`
 in the user's folder, this run's alone; the last run's is kept as `reborn.old.log`. A person's start that ends with
 an error, a wrong command line among them, says the log's last line in a message box, so the reason is always logged
-last. With a console it is only logged.
+last: a flight in the window keeps the first thing that failed and ends its log with it ("The flight failed: ...",
+"The flight's files were not all written: ..."), whatever was logged after it. With a console it is only logged.
 
 ## A flight without a window
 
