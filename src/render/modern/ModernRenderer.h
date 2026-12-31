@@ -162,10 +162,11 @@ public:
         ground_.setBuildBudget(us, heavySteps);
     }
     // Before the picture itself, whatever is drawn into a picture of its own: the mirrors, the radar screen's camera
-    // picture (once a step of the simulation), the cockpit's pictures, the glyphs; and nothing of the world where the
-    // cockpit hides it. Every driver is quicker so (a chip that draws in tiles puts the picture away and takes it back
-    // for each otherwise). Off, for a comparison: each where the list has it, the screen's straight into the picture,
-    // the whole world. The same pixels, but for some at the edges of what the screen's camera sees.
+    // picture (kept for the step, setScreenSteps, in a picture without samples; with them drawn at every picture), the
+    // cockpit's pictures, the glyphs; and nothing of the world where the cockpit hides it. Every driver is quicker
+    // so (a chip that draws in tiles puts the picture away and takes it back for each otherwise). Off, for a
+    // comparison: each where the list has it, the screen's straight into the picture, the whole world. The same
+    // pixels, but for some at the edges of what the screen's camera sees.
     void setApartFirst(bool on)
     {
         apartFirst_ = on;

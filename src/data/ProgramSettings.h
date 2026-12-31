@@ -214,7 +214,8 @@ struct ProgramSettings
     SoundInterpolation soundInterpolation = SoundInterpolation::Cubic;
 
     // The outside view by the mouse and touch (scene.md "The outside view by the mouse and touch"): on in the modern
-    // picture, off in classic flat (the original's style; decided 2026-12-21), each the player's choice.
+    // picture, off in the classic ones, flat and smooth (the original's style; decided 2026-12-21), each the player's
+    // choice.
     static constexpr uint32_t kMinTurn = 10;
     static constexpr uint32_t kMaxTurn = 1440;
     static constexpr uint32_t kMaxWheel = 100;
@@ -223,7 +224,7 @@ struct ProgramSettings
     static constexpr uint32_t kMaxFarthest = 10000;
     static constexpr uint32_t kMaxEase = 1000;
     bool outsideMouse = true;         // in the modern picture
-    bool outsideMouseClassic = false; // in classic flat
+    bool outsideMouseClassic = false; // in classic flat and classic smooth
     uint32_t outsideTurn = 180;       // degrees a drag across the window's height turns
     InvertSetting outsideInvert = InvertSetting::None;
     uint32_t outsideWheel = 15;      // percent nearer or farther a notch of the wheel

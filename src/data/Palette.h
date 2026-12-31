@@ -68,7 +68,7 @@ struct KeptColour
 struct GamePalette
 {
     static constexpr size_t kColours = 236;
-    // The day's colours: 160..235 follow the time of day (planned with it); the nearest colour of SCE 1.5 looks only
+    // The day's colours: 160..235 follow the time of day (models.md); the nearest colour of SCE 1.5 looks only
     // at those before them.
     static constexpr size_t kFirstDayColour = 160;
     static constexpr size_t kKeptColours = 7;

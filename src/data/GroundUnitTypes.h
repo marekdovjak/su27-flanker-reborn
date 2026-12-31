@@ -24,7 +24,7 @@ inline constexpr uint32_t kMountTypesAddress = 0x4681C8;      // 19 records
 inline constexpr size_t kGroundUnitTypes = 30; // a unit record's type below this indexes them
 inline constexpr size_t kRadarTypes = 14;
 inline constexpr size_t kMountTypes = 19;
-// What this program keeps of the types' lists, all types together (SCE 1.5: 82 mounts, 42 fire channels).
+// What this program keeps of the types' lists, all types together (SCE 1.5: 82 mounts, 45 fire channels).
 inline constexpr size_t kMaxUnitMounts = 128;
 inline constexpr size_t kMaxUnitChannels = 64;
 

@@ -1,9 +1,9 @@
 // The player on Symbian (.claude/docs/player.md): the game's menu with the flights from it, or the flight the player's
 // file names; a track played at the original's pace with classic flat's picture, a mission flown by the fingers and the
-// keyboard; no sound. Two threads: the flight's (256 KB of stack, a heap up to 64 MB: architecture.md "The budgets")
-// runs the menu (PlayerMenu.cpp) and the simulation, draws each picture (PlayerRun.cpp) and hands it over, made
-// 480 x 360; the window's (begun by the program's main thread, which only waits for its end: that one's stack is too
-// small for the menu's live scene) owns the window (the shared AppWindow) and has the graphics chip show the latest
+// keyboard, with the sound. Two threads: the flight's (256 KB of stack, a heap up to 64 MB: architecture.md "The
+// budgets") runs the menu (PlayerMenu.cpp) and the simulation, draws each picture (PlayerRun.cpp) and hands it over,
+// made 480 x 360; the window's (begun by the program's main thread, which only waits for its end: that one's stack is
+// too small for the menu's live scene) owns the window (the shared AppWindow) and has the graphics chip show the latest
 // picture (ScreenGl): its colours, black bars beside, turned a quarter when the screen is in portrait, so the picture
 // always lies in landscape, over it the flown flight's controls. Where the chip cannot, the same goes into a bitmap of
 // the screen's size. A third thread loads the menu's scene (LiveScene.cpp), quietly beside them. The window's fingers

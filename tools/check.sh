@@ -210,7 +210,7 @@ part_mac() {
     bash tools/compare-pictures.sh "$pictures_base" build/check/mac-frames
 }
 
-# The Visual Studio solution: up to date with CMake's build and building (build.md "The Visual Studio solution").
+# The Visual Studio solution: up to date with CMake's build and building (build.md "A Visual Studio solution").
 part_vs() {
     python tools/vs/generate.py || return 1
     if ! git diff --quiet -- vs || [ -n "$(git ls-files --others --exclude-standard -- vs)" ]; then

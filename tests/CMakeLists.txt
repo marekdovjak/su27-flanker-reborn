@@ -584,8 +584,8 @@ if(TARGET frame-replay AND TARGET reborn_frame_samples)
   frame_replay_test(picture 1 "Wrote replay-difference.bmp" --picture replay-difference.bmp replay-pixel.bmp)
   frame_replay_test(manifest 1 "2 frames replayed, 1 differs" --manifest replay.txt)
 
-  # M6a's frames too, but AIR6's cockpit view: three of its frames hold primitives this replay does not draw yet
-  # (verification.md "M6a's references"); M6c's but CAS_1's and PINPOINT's cockpit views (verification.md "M6c's
+  # M6a's frames too, but AIR6's cockpit view: three of its frames have pixels that no replay of one frame's primitives
+  # gives (verification.md "M6a's references"); M6c's but CAS_1's and PINPOINT's cockpit views (verification.md "M6c's
   # references").
   foreach(flight AIR1 AIR1-outside T_FTOFF_CLIMB T_FTOFF_CLIMB-outside T_FREEF_TURNS T_FREEF_TURNS-outside
       AIR6-outside AIR6_ROUTE AIR6_ROUTE-outside KVOTCHUR_TURNS KVOTCHUR_TURNS-outside
@@ -678,9 +678,6 @@ if(TARGET reborn-headless AND TARGET trace-diff)
   endforeach()
 endif()
 
-# The debriefing (debrf.tmp): the same flights with --debriefing against the original's own file, byte for byte
-# (debriefing.md "Tests"; a flight the gate did not hold to its end would take -DPART=1: the events before its step).
-# Skipped without the files.
 # A flight flown by a joystick's script, replayed from its trace (sim.md "The joystick", "Tests").
 if(TARGET reborn-headless AND TARGET trace-diff)
   add_test(NAME joystick-flight
@@ -696,6 +693,9 @@ if(TARGET reborn-headless AND TARGET trace-diff)
   set_tests_properties(corrections-replay PROPERTIES SKIP_REGULAR_EXPRESSION "Corrected replay skipped:" TIMEOUT 300)
 endif()
 
+# The debriefing (debrf.tmp): the same flights with --debriefing against the original's own file, byte for byte
+# (debriefing.md "Tests"; a flight the gate did not hold to its end would take -DPART=1: the events before its step).
+# Skipped without the files.
 if(TARGET reborn-headless)
   add_executable(reborn_debriefing_check tools/DebriefingCheck.cpp)
   target_link_libraries(reborn_debriefing_check PRIVATE reborn::data)
@@ -918,8 +918,9 @@ if(REBORN_BUILD_APP)
   # driver's ES profile; Mesa's on Linux), and the path without the optional features. Skipped (77) where no window
   # with that context opens (no display, no driver).
   # With the modern renderer's own cases (gl/ModernTests.cpp: its camera, the depth's passes, the bands' slices
-  # without a context; the backdrop and the sun drawn and read back with one; gl/SmoothMotionTests.cpp: the smooth
-  # motion on snapshots the tests write; gl/ModernOverlayTests.cpp: the 2D overlay; render-modern.md "Tests").
+  # without a context; the backdrop and the sun drawn and read back with one; the smooth motion on
+  # snapshots the tests write is in unit/render/SmoothMotionTests.cpp; gl/ModernOverlayTests.cpp: the 2D overlay;
+  # render-modern.md "Tests").
   # gl/SmoothTests.cpp: classic smooth's picture drawn and read back; gl/PictureScaleTests.cpp: the classic pictures
   # scaled into a window (render-classic.md "Tests").
   add_executable(reborn_gl_tests gl/GlTests.cpp gl/GlTestContext.h gl/ModernTests.cpp gl/ModernOverlayTests.cpp

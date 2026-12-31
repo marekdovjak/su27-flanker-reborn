@@ -1,5 +1,5 @@
 # Where the Linux program is built and tested (.claude/docs/build.md "Building for Linux"): GCC 13 on Debian 12, whose
-# older C library decides on how old a system the program still starts. Made by tools/linux/container.sh.
+# older C library decides on how old a system the program still starts. Made by tools/linux/common.sh.
 FROM gcc:13-bookworm
 
 RUN echo 'deb http://deb.debian.org/debian bookworm-backports main' > /etc/apt/sources.list.d/backports.list \

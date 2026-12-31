@@ -1,4 +1,4 @@
-// The models as meshes for the GPU (.claude/docs/render-modern.md "The models"): each model of the objects' kinds and
+// The models as meshes for the GPU (.claude/docs/render-modern.md "The objects"): each model of the objects' kinds and
 // each model nested in one built once: its faces as triangles (concave polygons too, up to 128 corners), each corner
 // with its normal (a smooth face's own, Gouraud) and its face's plane (the eye's side chooses the front or the back
 // colour), the lines and the light points; its levels of detail as ranges of each list (a level draws the faces

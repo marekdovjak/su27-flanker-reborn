@@ -1,6 +1,6 @@
-// The game's sounds as both styles play them (.claude/docs/audio.md "The sounds"): each of data's 17 sounds as the
-// original loads it, made signed and brought to its loudness (normaliseSamples); a sound the game has not (snd08.snd in
-// SCE 1.5) or that is damaged stays missing and is never played, as in the original.
+// The game's sounds as both styles play them (.claude/docs/audio.md "The sounds' files"): each of data's 17 sounds as
+// the original loads it, made signed and brought to its loudness (normaliseSamples); a sound the game has not (snd08.snd
+// in SCE 1.5) or that is damaged stays missing and is never played, as in the original.
 #pragma once
 
 #include "core/Types.h"

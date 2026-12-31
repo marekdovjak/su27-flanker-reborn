@@ -19,7 +19,8 @@ bool errorStream = false;
 
 void startPosixConsole()
 {
-    // A terminal, a pipe or a file. A program started from the desktop has /dev/null (the Mac's Finder) or nothing.
+    // A terminal, a pipe or a file. A program started from the desktop has /dev/null (the Mac's Finder), or on
+    // Linux what its session gives it (a socket or a file).
     struct stat info{};
     errorStream = fstat(STDERR_FILENO, &info) == 0 && (!S_ISCHR(info.st_mode) || isatty(STDERR_FILENO) != 0);
 }

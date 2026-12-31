@@ -146,7 +146,7 @@ public:
     // Camera_sphereVisible: a sphere in camera space against the view by the scale: -1, 0 or 0x1F.
     core::fixed::Quotient sphereVisible(const Vector3s& centre, int32_t radius) const;
     // Camera_sphereInView: a sphere of the current transform's frame: its centre into camera space (out), then
-    // sphereInView's test with the camera's scale.
+    // the free sphereInView's test with the camera's scale, but the view widened by one radius, not by three.
     int32_t sphereInView(Vector3s& out, const Vector3s& centre, int32_t radius) const;
 
     // The start of DrawScene: the sun's direction in camera space, the shadows' pose (flag 1), the root transform

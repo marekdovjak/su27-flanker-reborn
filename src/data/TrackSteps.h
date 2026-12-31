@@ -59,7 +59,7 @@ struct TrackRecord
     int16_t lookElevation = 0;                          // with kTrackLookElevation
     bool hasPacket = false;
     int32_t packetSender = 0;
-    uint32_t packetTime = 0; // the sender's time, in ms
+    uint32_t packetTime = 0; // the recording player's own time when it was taken in, in ms
     std::span<const uint8_t> packet;
     // The original stops here: controls without both written bits. Its keys are read and handled, its mask read, the
     // rest not; the flight ends before this step's objects.

@@ -84,7 +84,7 @@ public:
     // A claim with no end let go after `hold` steps: its end the clock's low 16 bits on by it (0 or -1 there: 1).
     void releaseClaim(World& world, int16_t hold);
 
-    // Its record as read (a flight saved as a mission writes it back, M9).
+    // Its record as read (the original writes it back into a flight saved as a mission; this program saves none).
     data::UnitRecord record{};
     int32_t heading = 0; // the record's (14 bits a turn)
     // An attacker's claim on it: 0 free, -1 claimed with no end yet, else the clock's low 16 bits it ends at.

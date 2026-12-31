@@ -1,5 +1,5 @@
-# The backend of this platform: sdl (Windows, macOS, iOS, Android), with the app. Symbian has none yet: only what the GL
-# layer asks (glProcAddress), which the player gives (tools/symbian/player/GlFunctions.cpp). The tests without the app
+# The backend of this platform: sdl (Windows, macOS, Linux, iOS, Android), with the app. Symbian has none: only what the
+# GL layer asks (glProcAddress), which the player gives (tools/symbian/player/GlFunctions.cpp). The tests without the app
 # have a platform without a graphics driver.
 if(REBORN_SYMBIAN)
   reborn_add_library(platform)

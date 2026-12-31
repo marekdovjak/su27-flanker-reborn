@@ -570,7 +570,7 @@ uint32_t DestructionEvent::runStage(World& world)
         object->record.flags = static_cast<uint8_t>(object->record.flags | kRecordDestroyed);
         object->record.kind = wreck;
         detachCell(world, *object);
-        // (Its record kept for a flight saved as a mission: M9.)
+        // (The original keeps its record for a flight saved as a mission; this program saves none.)
     }
     const Vector3i& at = object->pose.position;
     const int32_t size = kind.radius <= kSmallObject ? x86::shl(int32_t{kind.radius}, 8) : 0;

@@ -136,7 +136,7 @@ enum class LoadError : uint8_t
 
 std::string_view loadErrorText(LoadError error);
 
-// What the load made and what it did not make yet (the AI and the ground come with M6).
+// What the load made of the mission's records.
 struct LoadResult
 {
     LoadError error = LoadError::None;
@@ -382,7 +382,7 @@ public:
     RadarScreenContacts radarScreenContacts;
     // A view key of the window (the key queue) came while a track played: the track's own view keys are dropped.
     bool trackViewKeysDropped = false;
-    // The cursor buttons do not turn the view (the original's flag; nothing sets it yet).
+    // The cursor buttons do not turn the view (the original's flag: in ДВБ and ЗЕМЛЯ they move the radar's cursor).
     bool viewKeysBlocked = false;
     // The drawn poses predicted between the steps below FM15 (the original's; off: drawn where the simulation has
     // them, as the reference frames of AIR1 are recorded).

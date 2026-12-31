@@ -497,7 +497,7 @@ distance (and the original's least and most), its pitch within half a turn betwe
 `-0x2000..0x2000`; the views' limits come back after each frame, so a drag past a limit builds nothing up. The middle
 button sets the target none (the numpad's camera again). The gestures are taken only while the outside view is shown
 and the setting of the picture shown is on: `outside-mouse` in the modern picture (on), `outside-mouse-classic` in
-classic flat (off: the original's style keeps the original's controls unless the player chooses). The look stays
+the classic ones, flat and smooth (off: the original's style keeps the original's controls unless the player chooses). The look stays
 across F12 (both renderers show the same camera: F12 changes the picture, not the camera), across F1 and back, and
 across the next object.
 

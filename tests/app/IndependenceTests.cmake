@@ -5,9 +5,7 @@
 # skipped without the game or where no window opens. Included by tests/CMakeLists.txt with window_test set.
 #
 # The table, one way a line: "<way>|<MODE>|<the way's own arguments>|<settings: name=value,...>|<note>". A new way of
-# drawing (a renderer, a smooth way, a setting) is a new line. The note is printed by the test: what it waits for.
-# The settings start checking when the program uses them: the distances and the detail with M5 steps 5 and 6 (until
-# then they are read and stored, and the test passes on the rest).
+# drawing (a renderer, a smooth way, a setting) is a new line. The note, when there is one, is printed by the test.
 set(reborn_independence_flight
   "--seed 1234 --steps 1200 --keys ctrl@0+5,a@0,a@1,a@2,a@3,a@4,H@8,Left@300+10,F2@400,Right@700+10,F1@800,Right@1100+10")
 # The mouse's and the fingers' gestures given in the outside view (--mouse, by frame).
@@ -37,8 +35,8 @@ set(reborn_independence_ways
   "size-1280x720|keys|--size 1280x720 --display-clock 60 --press f12@20,f12@60||"
   "size-2560x1080|keys|--size 2560x1080 --display-clock 60 --press f12@20,f12@60||"
   # The distances' and the detail's multipliers at 1 (the original's) and at their highest.
-  "multipliers-1|keys|--display-clock 60|ground-distance=1,object-distance=1,detail=1|pending M5 step 6: the object distance and the detail are not used yet (the ground distance is)"
-  "multipliers-64|keys|--display-clock 60|ground-distance=64,object-distance=64,detail=64|pending M5 step 6: the object distance and the detail are not used yet (the ground distance is)"
+  "multipliers-1|keys|--display-clock 60|ground-distance=1,object-distance=1,detail=1|"
+  "multipliers-64|keys|--display-clock 60|ground-distance=64,object-distance=64,detail=64|"
   # The flight by fingers over the script's (the stick then the virtual joystick's): the window's controls replayed.
   "touch|press|--display-clock 60 --touch on --mouse touch@10=throttle/0/-60+6,touch@20=stick/50/10+20,touch@30=menu,touch@34=jammer,touch@50=stick/-40/0+30,touch@60=navigation||"
   # The flight by a gamepad over the script's, alone and with the touch controls' stick.

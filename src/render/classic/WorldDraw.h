@@ -102,7 +102,7 @@ enum class WorldAnomaly : uint8_t
     PoolNull,     // an item the full pool cannot give where the original writes through a null item
     TableIndex,   // a style, band or pattern past its table (the original reads on past it)
     VertexBuffer, // a mesh's vertices past the original's buffer on its stack, or a corner past those made
-    RadarMap,     // the radar screen's map (camera flag 0x4000): planned (M6)
+    RadarMap,     // the radar screen's map (camera flag 0x4000): drawn, so nothing reports it
     CameraFault,  // a division fault of the camera's preparation or the sky's corners: nothing drawn
     ModelFault,   // a division fault inside a model's drawing: the rest of its item left out (the original's catch)
     ModelData,    // a model's colour, slot, pattern or vertex read past what this code holds (the original reads on)
@@ -330,7 +330,7 @@ private:
     std::array<Corner, kClipPoints> drawCorners_{};
 
     // The objects' drawing.
-    static constexpr size_t kModelItems = kDrawPoolBytes / 0x12A + 1; // the pool's room of model items
+    static constexpr size_t kModelItems = kDrawPoolBytes / 0x12A + 1; // this code's (the original's: the list's)
     static constexpr size_t kModelVertices = 1022;                    // DrawModel's corners on its stack
     static constexpr int32_t kModelDepth = 24;                        // the nesting followed (SCE 1.5: 6, the shadow)
     static constexpr size_t kSmoothCorners = 512;                     // DrawModel's corners' colours on its stack

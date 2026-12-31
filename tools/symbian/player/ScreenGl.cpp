@@ -231,7 +231,8 @@ TBool ScreenGl::Open(RWindow& window, const char*& failed)
 }
 
 // The textures of the 480 x 360 picture and the controls' layer, once: the modern look and the menu do without them,
-// and some phones' chips have little memory (player.md "The chip's memory").
+// and some phones' chips have little memory (player.md "What the E7's and the X7's
+// driver wants").
 TBool ScreenGl::OpenPicture()
 {
     if (tiles_ != nullptr)

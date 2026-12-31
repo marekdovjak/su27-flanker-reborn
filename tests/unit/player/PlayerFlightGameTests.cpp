@@ -1,7 +1,7 @@
 // The Symbian player's portable part on the desktop (with REBORN_GAME_DIR; without it the cases say so and pass): a
 // mission flown by a script of the phone's fingers and keys as its window hands them over, the time a clock of the
 // test's own; its trace then replayed headless from the controls in its head: the same, byte for byte
-// (.claude/docs/player.md "Flying", "Tests").
+// (.claude/docs/player.md "Flying", "The tests").
 #include "Phone.h"
 #include "PlayerSound.h"
 

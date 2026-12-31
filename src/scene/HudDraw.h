@@ -30,7 +30,7 @@ enum Element : uint32_t
     kElementTargetData = 0x8000,
 };
 
-inline constexpr int32_t kAngleUnit = 0x472; // the angle the HUD's scale gives its pixels for (6.25 degrees)
+inline constexpr int32_t kAngleUnit = 0x472; // the angle the HUD's scale gives its pixels for (25 degrees)
 
 // a * b / c: the product's low 32 bits divided (the original's MulDivInt and its inline sums).
 inline int32_t mulDivInt(int32_t a, int32_t b, int32_t c)

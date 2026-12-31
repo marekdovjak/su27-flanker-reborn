@@ -62,7 +62,7 @@ inline constexpr uint8_t kEngineColourBase = 10;
 
 // A face's resolved colour word as its entry: lit by the normal (`lit`: the word's scene bit and the level's lit flag,
 // scene's colourLit), else flat by the ambient (its light computed as classic's) or the ramp's own index. With the
-// tables' ramps remapped (the radar screen's camera, render-classic.md "The ramps remapped") the light is scaled by
+// tables' ramps remapped (the radar screen's camera, scene.md "The ramps remapped") the light is scaled by
 // its ramp's brightness and the ramp taken through the table again, as classic's.
 ShadeEntry shadeEntry(const data::PictureTables& tables, uint16_t word, bool lit, int16_t ambient);
 

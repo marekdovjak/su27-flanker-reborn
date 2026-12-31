@@ -1,6 +1,6 @@
-// Su-27 Flanker Reborn: the program (.claude/docs/app.md). So far: the command line, the check of the game folder,
-// a window with a GL 3.3 context cleared to one colour, F12 logged; the data viewer and its capture; a flight in the
-// window, or without one, and its state trace.
+// Su-27 Flanker Reborn: the program (.claude/docs/app.md): the command line, then by the start's plan the menu with its
+// flights, one flight in the window or without one, or the data viewer and its capture; the exit code, and a failure's
+// reason in a box where nobody sees the log.
 #include "app/Capture.h"
 #include "app/CommandLine.h"
 #include "app/Display.h"

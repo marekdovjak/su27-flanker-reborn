@@ -1,7 +1,7 @@
 # The modern renderer: its portable parts (the camera, the backdrop's geometry, the smooth motion, the overlay's
 # layout, the models' meshes and the objects chosen and posed) on every platform, without GL; beside them with the app,
-# and on Symbian for its menu's live scene, the parts that draw through GL (the ground's cache, the objects' painter,
-# the overlay, the renderer) (build.md "The libraries and their rules").
+# and on Symbian for its menu's live scene and its flights, the parts that draw through GL (the ground's cache, the
+# objects' painter, the overlay, the renderer) (build.md "The libraries and their rules").
 set(sources
   ModernCamera.h ModernCamera.cpp SkyBackdrop.h SkyBackdrop.cpp Stars.h Stars.cpp LampGlow.h PictureFade.h
   HillRelief.h HillRelief.cpp SeaLook.h SeaLook.cpp SmokeLook.h SmokeLook.cpp FlameLook.h FlameLook.cpp

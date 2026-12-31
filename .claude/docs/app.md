@@ -914,7 +914,7 @@ F the flaps, B the air brake, W the wheel brakes, A the autopilot's bank and pit
 cockpit, F2 the outside view (F2 again: the next object); the numpad's 4 6 8 2 turn the view (the cockpit's look, the
 outside view's angle), 5 ahead, numpad * and / nearer and farther (outside); without a numpad with an Alt held ("Without a numpad"), and in the modern picture's outside views, `,` `/` `;` `.` turn it held and `=` `-` are nearer and farther (`scene.md` "Without a numpad"); in the outside view also a drag of the
 mouse (either button) or a finger round the aircraft, the wheel or a pinch nearer and farther, the middle button the
-numpad's view again (in classic flat with `--outside-mouse-classic on`); S pauses, Ctrl+A speeds the time up (S
+numpad's view again (in the classic pictures with `--outside-mouse-classic on`); S pauses, Ctrl+A speeds the time up (S
 again: the normal speed); Ctrl+Q ends the flight, as END FLIGHT of Escape's menu. The capture is the last picture shown (Ctrl+Q at the moment
 wanted); a relative name goes into the user's folder (`%APPDATA%\Su27 Flanker Reborn\Reborn\`), the trace into the
 current folder. Then the flight replayed headless from its own trace:

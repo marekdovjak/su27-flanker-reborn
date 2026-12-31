@@ -1,6 +1,6 @@
 // The 2D overlay of a picture (.claude/docs/scene.md "The 2D overlay"): what the original draws after its 3D world. The
 // cockpit view (F1): the cockpit's pictures at the pan's offset, the HUD and the instruments; the views that
-// follow an object (F2): the status line at the frame's foot. The radio's messages at the top come with the radio.
+// follow an object (F2): the status line at the frame's foot; the radio's messages at the top.
 #pragma once
 
 #include "scene/Hud.h"

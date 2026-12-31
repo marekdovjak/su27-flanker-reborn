@@ -514,7 +514,7 @@ bool readUnitRecord(World& world, const data::UnitRecord& in)
     {
         // A wreck: a ground object of the record's kind in its map cell, with no health, out of the world (no id). The
         // original keeps the object it made only as its entry's; nothing reads it but a query, which lets it go: the
-        // entry alone here. (Its record kept for a flight saved as a mission: M9.)
+        // entry alone here. (It keeps its record for a flight saved as a mission; this program saves none.)
         record.type = kUnitStaticObject;
         GroundObject wreck;
         place(world, wreck, record.kind, record);

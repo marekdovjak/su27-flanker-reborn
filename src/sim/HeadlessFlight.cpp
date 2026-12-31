@@ -2157,7 +2157,7 @@ std::string_view flightArgumentsUsage()
            "  --pictures <folder>  the classic renderer's pictures written there as frames, with their digests\n"
            "  --picture-steps <manifest>  the steps whose pictures are written: a frames' manifest (step <n> lines)\n"
            "  --view <view>     the view from the first step: outside (F2), tower (F3), ground (F4), chase (F6),\n"
-           "                    ship (F8)\n"
+           "                    ship (F8), map (F10), clock (F11)\n"
            "  --mirrors <use>   the cockpit's rear-view mirrors: off, game (as su27.ini says, default) or on\n"
            "  --rates <p>+<w>   the player's and the world's steps a second: 128+16 (the original's, default),\n"
            "                    128+128 or 256+256; for measurements: the per-step quantities are not scaled\n"

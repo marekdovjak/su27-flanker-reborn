@@ -574,7 +574,7 @@ LoadResult World::load(const data::Mission& mission, const LoadOptions& options)
         }
         case data::MissionRecordType::TargetMark:
         {
-            // Read, kept (for a flight saved as a mission: M9), and run when the mission's objects are in place.
+            // Read, kept, and run when the mission's objects are in place.
             if (groundStore == nullptr)
             {
                 result.error = LoadError::TooManyGroundObjects;
@@ -593,7 +593,7 @@ LoadResult World::load(const data::Mission& mission, const LoadOptions& options)
         }
         case data::MissionRecordType::MapHit:
         {
-            // Applied as it is read, and kept (a flight saved as a mission writes the list back: M9).
+            // Applied as it is read, and kept (the original writes the list back into a flight saved as a mission).
             const data::MapHitRecord hit = record.as<data::MapHitRecord>();
             if (groundStore == nullptr)
             {
