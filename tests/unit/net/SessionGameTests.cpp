@@ -3,6 +3,8 @@
 // "Tests").
 #define _CRT_SECURE_NO_WARNINGS // std::fopen, as the other platforms have it
 #include "net/PlayersNews.h"
+#include "sim/GuidedBody.h"
+#include "sim/Keys.h"
 #include "unit/net/TwoFlights.h"
 
 using namespace reborn;
@@ -194,6 +196,60 @@ TEST_CASE("net (game): a hit counts at both players, each way, and the last one 
     f.guest.session->leave();
     f.run(1000);
     CHECK(hostWorld.objects.find(guestId) == nullptr);
+}
+
+TEST_CASE("net (game): a guided object another player's aircraft lets go is told to the views that may follow it")
+{
+    if (noGame())
+    {
+        return;
+    }
+    const auto flights = std::make_unique<TwoFlights>("MISSION/NC_A2A1.MIS");
+    TwoFlights& f = *flights;
+    REQUIRE(f.startHost());
+    f.join();
+    f.run(8000);
+    REQUIRE(f.guest.session->stage() == Session::Stage::Flying);
+    World& hostWorld = *f.host.world;
+    World& guestWorld = *f.guest.world;
+    // The guest's views: what F5 or F7 watching the host's aircraft would be told.
+    struct Told final : sim::ViewKeys
+    {
+        void viewKey(World&, uint8_t) override {}
+        void viewCommand(World&, uint8_t) override {}
+        void weaponReleased(World&, const SimObject& from, SimObject& released) override
+        {
+            ++count;
+            shooter = &from;
+            weapon = &released;
+        }
+        int count = 0;
+        const SimObject* shooter = nullptr;
+        const SimObject* weapon = nullptr;
+    } told;
+    sim::ViewKeys* const before = guestWorld.viewKeys;
+    guestWorld.viewKeys = &told;
+
+    size_t slot = 0;
+    const auto& types = hostWorld.game.weapons.types;
+    while (slot < types.size() && (!types[slot].present || (types[slot].kind & 0xFFFFFF00u) != 0x400))
+    {
+        ++slot;
+    }
+    REQUIRE(slot < types.size());
+    SimObject* const target = hostWorld.objects.find(guestWorld.player.id);
+    REQUIRE(target != nullptr);
+    sim::GuidedBody* const body = hostWorld.newGuidedBody();
+    REQUIRE(body != nullptr);
+    body->make(hostWorld, hostWorld.player, {0, 0, 0}, hostWorld.player.pose.axes.axis[0], *target,
+               static_cast<uint8_t>(slot), nullptr);
+    hostWorld.objects.add(*body);
+    f.run(1000);
+    CHECK(told.count == 1);
+    CHECK(told.shooter == guestWorld.objects.find(hostWorld.player.id));
+    REQUIRE(told.weapon != nullptr);
+    CHECK(told.weapon->id == body->id);
+    guestWorld.viewKeys = before;
 }
 
 TEST_CASE("net (game): a player who leaves takes its aircraft along; the host's leaving ends the flight")

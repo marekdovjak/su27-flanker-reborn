@@ -303,6 +303,9 @@ the frames recorded in them (`PINPOINT` step 1,040 in F5; `GATTACK1` step 1,040 
   (`ViewKeys::weaponReleased`; not the barrel's, not an unguided one with a motor, not a decoy, not a store
   jettisoned). The view keeps the last one released by the aircraft it watches (`weaponsOf`) and takes it at its next picture when it is still alive: the same distance in world units, now in the
   weapon's own radius; the view's distance before is kept.
+- In a network game the views are told of another computer's guided object too, when it first comes, by its owner
+  (`net::ObjectStates::make`, as the original's reader of its state; **read**); of another computer's dropped object
+  nothing tells, in the original either.
 - While a weapon is watched alive the ones released after it by the same aircraft are taken too. While its end is
   looked at none is (F5: the view's drawing follows a release only of a live object, **read**); the view then goes
   back to the aircraft and that release is forgotten.

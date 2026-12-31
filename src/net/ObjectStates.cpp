@@ -942,6 +942,16 @@ SimObject* ObjectStates::make(World& world, ByteReader& in, int32_t lagSteps)
         }
         return nullptr;
     }
+    // A guided object of another computer's aircraft: the views that follow its owner's releases are told, as the
+    // original's reader tells them (not of a dropped one, of which only its release at its own computer tells).
+    if (const sim::Weapon* const weapon = object->weapon(); weapon != nullptr && weapon->guidedBody() != nullptr)
+    {
+        const SimObject* const owner = static_cast<const sim::GuidedBody&>(*object).owner.get();
+        if (world.viewKeys != nullptr && owner != nullptr)
+        {
+            world.viewKeys->weaponReleased(world, *owner, *object);
+        }
+    }
     if (object->effect() != nullptr && object->kind == sim::kKindDecoy)
     {
         if (sim::Trail* const trail = world.newTrail())
