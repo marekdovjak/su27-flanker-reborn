@@ -343,6 +343,12 @@ inline String operator+(String a, const char* b)
     return a;
 }
 
+inline String operator+(String a, char b)
+{
+    a += b;
+    return a;
+}
+
 template <typename Number>
 String to_string(Number number)
 {
