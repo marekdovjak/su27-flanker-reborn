@@ -248,6 +248,13 @@ set pixel's square, every set pixel's centre within a pixel of the triangles (`t
 **Verified** 2026-12-20 on all five fonts' 256 characters and the HUD layout's 19 glyphs: the farthest outline point
 0.96 pixel from its bitmap (`font6x8`), 0.58 in the others and 0.84 in the HUD's; the farthest pixel 0.71.
 
+**The straight strokes** (`GlyphTracer::takeStrokes`, for `render-modern.md` "A symbol's straight strokes as lines"): the parts of a glyph
+that are nothing but straight lines a pixel wide are taken out of its bitmap and given as lines. Such a part is either
+level and upright runs of at least 4 pixels that meet (a scale's tick, one end free and the other within a run, at least 3), or one
+slanted line the tracer makes straight. Shorter runs are the stairs of a slope, a curve or a letter, and a part with them stays whole.
+Where two strokes meet, one ends within the other, so no edge is drawn twice. **Verified** 2027-01-01 on the HUD layout's 19 glyphs: the strokes
+and what is left, traced, within a pixel of the bitmap both ways.
+
 ## PNG
 
 This program's own pictures for people (the report key's, `app.md` "The report key") are PNGs, written by `data`'s
@@ -305,8 +312,9 @@ reads it.
   frees it. A deliberate fault (the older form's glyphs not transposed) fails it.
 - `tests/unit/scene/GlyphTraceTests.cpp` (every platform, Symbian with A and B included): an empty glyph, one too
   large refused, a lone pixel two triangles, a rectangle exactly its area, a staired diagonal, lines a pixel wide, a
-  circle, each within a pixel both ways; a glyph's bitmap from a converted font, from a symbol and from a picture's
+  circle, each within a pixel both ways; a scale's strokes and where they end, a slanted one, and what is no stroke
+  left in the glyph; a glyph's bitmap from a converted font, from a symbol and from a picture's
   pixels of one colour.
 - `tests/unit/scene/GlyphTraceGameTests.cpp` (the desktop, with `REBORN_GAME_DIR`; without it the cases pass with a
   message): every character of the five fonts and every glyph of the HUD's layout traced, each within a pixel both
-  ways (above).
+  ways (above), the HUD's with their strokes taken out too, and which of them are strokes alone.

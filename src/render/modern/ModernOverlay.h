@@ -43,6 +43,8 @@ struct OverlayReport
     size_t picturesMade = 0;  // the pictures drawn anew into their kept picture (their inputs changed)
     size_t covering = 0;      // the pictures that hide some of the world under them (prepare)
     size_t glyphsTraced = 0;  // glyphs traced into the atlas
+    size_t strokes = 0;       // the symbols' strokes drawn as lines (OverlaySettings::strokesAsLines)
+    size_t atlasTexels = 0;   // the texels the atlas' cells take now
     size_t glyphsMissing = 0; // characters or symbols not drawn (not traced, or no room)
     bool hudAnchored = false; // the HUD moved to its anchor
     bool sides = false;       // the cockpit drawn with its sides (a window wider than 4:3)
@@ -78,10 +80,13 @@ struct OverlaySettings
     // The texels of a glyph's cell at most (a larger glyph at half as many a pixel, or a quarter): the HUD in every
     // mode and the helmet's sight have room together.
     int32_t largestCell = 512 * 512;
+    // A symbol's straight strokes (the HUD's vertical scale, the heading tape's line, the marks below the boresight)
+    // drawn as the lines are, not from the atlas: where the largest symbols get few texels a pixel there.
+    bool strokesAsLines = false;
 };
 
 // A chip of a phone with a small screen: 640 x 360.
-inline constexpr OverlaySettings kSmallOverlay{704, 4, false, true, true, false, 32 * 1024};
+inline constexpr OverlaySettings kSmallOverlay{704, 4, false, true, true, false, 32 * 1024, true};
 
 class ModernOverlay
 {
@@ -184,6 +189,8 @@ private:
         int32_t height = 0;
         int32_t hotX = 0;
         int32_t hotY = 0;
+        size_t firstStroke = 0; // its strokes drawn as lines, among strokes_
+        size_t strokeCount = 0;
     };
 
     // A picture kept at the target's size.
@@ -260,11 +267,23 @@ private:
         gl::GLuint texture = 0;
         uint32_t first = 0;          // among the numbers
         uint32_t count = 0;          // corners
+        int32_t colour = 0;          // the palette's, or kSeveralColours
         const Kept* tiled = nullptr; // a picture in tiles: its own corners, triangles
     };
 
+    // Numbers of one draw gathered one after another.
+    struct Run
+    {
+        uint32_t batch = 0;
+        uint32_t first = 0; // among the numbers
+        uint32_t numbers = 0;
+    };
+
+    static constexpr int32_t kSeveralColours = -1;
     static constexpr size_t kMaxBatches = 128;
+    static constexpr size_t kMaxRuns = 256;
     static constexpr size_t kMaxCells = 1024;
+    static constexpr size_t kMaxStrokes = 512;
     static constexpr size_t kMaxKept = 6;
     static constexpr size_t kMaxNumbers = 6 * 256 * kNumbers[0];
     static constexpr size_t kMaxTiles = 384;
@@ -282,9 +301,11 @@ private:
     bool findEdges(const Kept& kept);
     void drawItem(const scene::OverlayItem& item, float shiftX, float shiftY);
     bool clipped(const scene::OverlayItem& item);
-    float* gather(BatchKind kind, const std::array<int32_t, 4>& box, gl::GLuint texture, size_t count);
+    float* gather(BatchKind kind, const std::array<int32_t, 4>& box, gl::GLuint texture, size_t count, int32_t colour);
+    const float* inOrder();
     float* tint(float* out, const scene::OverlayItem& item, float spread) const;
     void drawLine(const scene::OverlayItem& item, float shiftX, float shiftY);
+    void line(const scene::OverlayItem& item, float fromX, float fromY, float toX, float toY, float width);
     void drawPolygon(const scene::OverlayItem& item);
     void drawTrapezoids(const scene::OverlayItem& item);
     void drawText(const scene::OverlayItem& item, float shiftX, float shiftY);
@@ -365,6 +386,9 @@ private:
     uint32_t atlasStarts_ = 0; // how many times it was emptied
     std::array<Cell, kMaxCells> cells_;
     size_t cellCount_ = 0;
+    std::array<scene::GlyphTracer::Edge, kMaxStrokes> strokes_; // the cells', in the glyphs' pixels
+    size_t strokeCount_ = 0;
+    size_t atlasTexels_ = 0;
     static constexpr int32_t kMaxColumns = 2048 / 4;
     std::array<int32_t, kMaxColumns> filled_{}; // to which row each column of blocks is taken
     bool atlasChanged_ = false;
@@ -397,9 +421,12 @@ private:
     size_t numberCount_ = 0;
     std::array<Batch, kMaxBatches> batches_{};
     size_t batchCount_ = 0;
-    std::array<int32_t, 4> box_{};        // the item's now drawn
-    scene::OverlayList* world_ = nullptr; // the HUD's world-bound parts made at this refresh
-    scene::OverlayList* side_ = nullptr;  // the instruments as a window with the cockpit's sides shows them
+    std::array<Run, kMaxRuns> runs_{};
+    size_t runCount_ = 0;
+    std::array<float, kMaxNumbers> ordered_; // the same with each draw's together (inOrder)
+    std::array<int32_t, 4> box_{};           // the item's now drawn
+    scene::OverlayList* world_ = nullptr;    // the HUD's world-bound parts made at this refresh
+    scene::OverlayList* side_ = nullptr;     // the instruments as a window with the cockpit's sides shows them
     // The cockpit's front picture, whose pixels are the lamps' shapes; whether pictureIndices_ holds it now.
     std::span<const uint8_t> front_;
     bool frontExpanded_ = false;

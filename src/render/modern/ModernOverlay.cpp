@@ -585,6 +585,7 @@ bool ModernOverlay::create(const Functions& functions, char* log, size_t logSize
     }
 
     cellCount_ = 0;
+    strokeCount_ = 0;
     frame_ = 0; // the palette's texture is filled at the first list
     filled_.fill(0);
 
@@ -658,6 +659,7 @@ void ModernOverlay::destroy()
     sideBytes_ = {};
     sideCanvas_ = false;
     cellCount_ = 0;
+    strokeCount_ = 0;
     gl_ = nullptr;
 }
 
@@ -677,6 +679,8 @@ void ModernOverlay::clearAtlas()
 
     ++atlasStarts_;
     cellCount_ = 0;
+    strokeCount_ = 0;
+    atlasTexels_ = 0;
     filled_.fill(0);
     f.bindFramebuffer(kFramebuffer, atlasFramebuffer_);
     f.disable(kScissorTest);
@@ -742,6 +746,8 @@ bool ModernOverlay::place(Cell& c)
         filled_[static_cast<size_t>(i)] = lowest + h;
     }
 
+    atlasTexels_ += static_cast<size_t>(w) * static_cast<size_t>(h);
+
     return true;
 }
 
@@ -758,7 +764,7 @@ const ModernOverlay::Cell* ModernOverlay::cell(const uint8_t* source, uint32_t c
 
     send(); // the outline's triangles take the vertices' place
 
-    if (cellCount_ == kMaxCells)
+    if (cellCount_ == kMaxCells || strokeCount_ + scene::GlyphTracer::kMaxStrokes > strokes_.size())
     {
         // Full: the atlas begun again (the glyphs still wanted come back as they are drawn).
         clearAtlas();
@@ -780,6 +786,18 @@ const ModernOverlay::Cell* ModernOverlay::cell(const uint8_t* source, uint32_t c
     else if (code == kSymbolCode)
     {
         read = scene::symbolGlyph(bytes, *glyph_, c->hotX, c->hotY);
+
+        if (read && settings_.strokesAsLines)
+        {
+            tracer_->takeStrokes(*glyph_);
+            c->firstStroke = strokeCount_;
+            c->strokeCount = tracer_->strokes().size();
+
+            for (const scene::GlyphTracer::Edge& stroke : tracer_->strokes())
+            {
+                strokes_[strokeCount_++] = stroke;
+            }
+        }
     }
     else
     {
@@ -823,9 +841,17 @@ const ModernOverlay::Cell* ModernOverlay::cell(const uint8_t* source, uint32_t c
     if (!place(*c))
     {
         // No room: the atlas begun again with this glyph first.
-        const Cell made = *c;
+        Cell made = *c;
 
         clearAtlas();
+
+        for (size_t i = 0; i < made.strokeCount; ++i)
+        {
+            strokes_[i] = strokes_[made.firstStroke + i];
+        }
+
+        made.firstStroke = 0;
+        strokeCount_ = made.strokeCount;
         cells_[0] = made;
         cellCount_ = 1;
         c = &cells_[0];
@@ -910,32 +936,86 @@ bool ModernOverlay::clipped(const scene::OverlayItem& item)
     return true;
 }
 
-// Room for `count` more corners of that kind within the box; its first number.
-float* ModernOverlay::gather(BatchKind kind, const std::array<int32_t, 4>& box, GLuint texture, size_t count)
+// Room for `count` more corners of that kind within the box, of the palette's colour; their first number. They join an
+// earlier draw when all that was gathered since is of the same colour: one colour over itself is the same in any order.
+float* ModernOverlay::gather(BatchKind kind, const std::array<int32_t, 4>& box, GLuint texture, size_t count,
+                             int32_t colour)
 {
     const size_t numbers = count * kNumbers[static_cast<size_t>(kind)];
 
-    if (numberCount_ + numbers > vertices_.size() || batchCount_ == batches_.size())
+    if (numberCount_ + numbers > vertices_.size() || batchCount_ == batches_.size() || runCount_ == runs_.size())
     {
         send();
     }
 
-    Batch* last = batchCount_ == 0 ? nullptr : &batches_[batchCount_ - 1];
+    size_t at = batchCount_; // the draw they join, among batches_
 
-    if (last == nullptr || last->kind != kind || last->box != box || last->texture != texture ||
-        kind == BatchKind::Picture)
+    for (size_t i = batchCount_; i > 0 && kind != BatchKind::Picture; --i)
     {
-        last = &batches_[batchCount_++];
-        *last = {kind, box, texture, static_cast<uint32_t>(numberCount_), 0, nullptr};
+        const Batch& batch = batches_[i - 1];
+
+        if (batch.kind == kind && batch.box == box && batch.texture == texture)
+        {
+            at = i - 1;
+            break;
+        }
+
+        if (batch.colour != colour || colour == kSeveralColours)
+        {
+            break;
+        }
     }
 
-    last->count += static_cast<uint32_t>(count);
+    if (at == batchCount_)
+    {
+        batches_[batchCount_++] = {kind, box, texture, static_cast<uint32_t>(numberCount_), 0, colour, nullptr};
+    }
+
+    Batch& batch = batches_[at];
+
+    batch.count += static_cast<uint32_t>(count);
+    batch.colour = batch.colour == colour ? colour : kSeveralColours;
+
+    if (runCount_ == 0 || runs_[runCount_ - 1].batch != at)
+    {
+        runs_[runCount_++] = {static_cast<uint32_t>(at), static_cast<uint32_t>(numberCount_), 0};
+    }
+
+    runs_[runCount_ - 1].numbers += static_cast<uint32_t>(numbers);
 
     float* const out = vertices_.data() + numberCount_;
 
     numberCount_ += numbers;
 
     return out;
+}
+
+// The numbers gathered, each draw's together: as they are, or put in order when some joined an earlier draw.
+const float* ModernOverlay::inOrder()
+{
+    if (runCount_ == batchCount_)
+    {
+        return vertices_.data();
+    }
+
+    uint32_t to = 0;
+
+    for (size_t i = 0; i < batchCount_; ++i)
+    {
+        const uint32_t first = to;
+
+        for (size_t k = i; k < runCount_; ++k)
+        {
+            for (uint32_t n = 0; runs_[k].batch == i && n < runs_[k].numbers; ++n)
+            {
+                ordered_[to++] = vertices_[runs_[k].first + n];
+            }
+        }
+
+        batches_[i].first = batches_[i].tiled != nullptr ? 0 : first;
+    }
+
+    return ordered_.data();
 }
 
 // The item's colour at a corner, and what the glyphs' program reads besides (kSpreadGlyphVertex).
@@ -957,8 +1037,9 @@ void ModernOverlay::send()
 {
     const size_t count = batchCount_;
     const size_t numbers = numberCount_;
+    const float* const corners = inOrder();
 
-    batchCount_ = numberCount_ = 0;
+    batchCount_ = numberCount_ = runCount_ = 0;
 
     if (count == 0)
     {
@@ -983,7 +1064,7 @@ void ModernOverlay::send()
 
     if (numbers != 0)
     {
-        stream_.write(f, kArrayBuffer, static_cast<GLsizeiptr>(numbers * sizeof(float)), vertices_.data(),
+        stream_.write(f, kArrayBuffer, static_cast<GLsizeiptr>(numbers * sizeof(float)), corners,
                       StreamBuffer::Data::Passes);
     }
 
@@ -1028,11 +1109,11 @@ void ModernOverlay::send()
         const GLsizei stride = static_cast<GLsizei>(kNumbers[kind] * sizeof(float));
         const GLuint pairs = static_cast<GLuint>(picture ? kNumbers[kind] : kNumbers[kind] - 4) / 2;
         const GLuint vectors = picture ? pairs : pairs + 1;
-        const StreamBuffer* const corners = batch.tiled != nullptr ? &batch.tiled->tiles : &stream_;
+        const StreamBuffer* const from = batch.tiled != nullptr ? &batch.tiled->tiles : &stream_;
 
-        if (corners != bound)
+        if (from != bound)
         {
-            bound = corners;
+            bound = from;
             bound->bind(f, kArrayBuffer);
         }
 
@@ -1044,7 +1125,7 @@ void ModernOverlay::send()
             }
 
             f.vertexAttribPointer(k, k < pairs ? 2 : 4, kFloat, kFalse, stride,
-                                  corners->at((batch.first + k * 2) * sizeof(float)));
+                                  from->at((batch.first + k * 2) * sizeof(float)));
         }
 
         for (GLuint k = vectors; k < arrays; ++k)
@@ -1128,14 +1209,20 @@ void ModernOverlay::drawLine(const scene::OverlayItem& item, float shiftX, float
         return;
     }
 
-    // The ends' pixels' centres on the target; the line a pixel's width across its run, half a pixel past its ends.
-    const scene::OverlayPart part = item.state.part;
     const float cx = static_cast<float>(item.state.centreX) + 0.5f + shiftX;
     const float cy = static_cast<float>(item.state.centreY) + 0.5f + shiftY;
-    const float x1 = mapping_.partX(part, cx + item.fx1);
-    const float y1 = mapping_.y(cy + item.fy1);
-    const float x2 = mapping_.partX(part, cx + item.fx2);
-    const float y2 = mapping_.y(cy + item.fy2);
+
+    line(item, cx + item.fx1, cy + item.fy1, cx + item.fx2, cy + item.fy2, item.width * static_cast<float>(item.thick));
+}
+
+// A line between its ends' pixels' centres on the overlay: its width across its run, half a pixel past its ends.
+void ModernOverlay::line(const scene::OverlayItem& item, float fromX, float fromY, float toX, float toY, float width)
+{
+    const scene::OverlayPart part = item.state.part;
+    const float x1 = mapping_.partX(part, fromX);
+    const float y1 = mapping_.y(fromY);
+    const float x2 = mapping_.partX(part, toX);
+    const float y2 = mapping_.y(toY);
     float dx = x2 - x1;
     float dy = y2 - y1;
     const float length = squareRootOf(dx * dx + dy * dy);
@@ -1154,14 +1241,14 @@ void ModernOverlay::drawLine(const scene::OverlayItem& item, float shiftX, float
     const float s = mapping_.scale;
     const float run = magnitude(dx) > magnitude(dy) ? magnitude(dx) : magnitude(dy);
     const float along = length * 0.5f + 0.5f * s;
-    const float across = 0.5f * item.width * static_cast<float>(item.thick) * run * s;
+    const float across = 0.5f * width * run * s;
     const float mx = (x1 + x2) * 0.5f;
     const float my = (y1 + y2) * 0.5f;
     const float ea = along + 1.0f;
     const float ec = across + 1.0f;
     const std::array<std::array<float, 2>, 6> corners = {
         {{-ea, -ec}, {ea, -ec}, {ea, ec}, {-ea, -ec}, {ea, ec}, {-ea, ec}}};
-    float* out = gather(BatchKind::Vectors, box_, 0, corners.size());
+    float* out = gather(BatchKind::Vectors, box_, 0, corners.size(), item.state.colour);
 
     for (const std::array<float, 2>& c : corners)
     {
@@ -1227,7 +1314,7 @@ void ModernOverlay::drawPolygon(const scene::OverlayItem& item)
     const float my = (top + bottom) * 0.5f;
     const std::array<std::array<float, 2>, 6> corners6 = {
         {{-1.0f, -1.0f}, {1.0f, -1.0f}, {1.0f, 1.0f}, {-1.0f, -1.0f}, {1.0f, 1.0f}, {-1.0f, 1.0f}}};
-    float* out = gather(BatchKind::Vectors, box_, 0, corners6.size());
+    float* out = gather(BatchKind::Vectors, box_, 0, corners6.size(), item.state.colour);
 
     for (const std::array<float, 2>& c : corners6)
     {
@@ -1292,7 +1379,7 @@ void ModernOverlay::drawTrapezoids(const scene::OverlayItem& item)
                                                              {lt - leftBeyond, top},
                                                              {rb + rightBeyond, bottom},
                                                              {lb - leftBeyond, bottom}}};
-        float* out = gather(BatchKind::Vectors, box_, 0, places.size());
+        float* out = gather(BatchKind::Vectors, box_, 0, places.size(), item.state.colour);
 
         for (const std::array<float, 2>& p : places)
         {
@@ -1328,7 +1415,7 @@ void ModernOverlay::quad(const scene::OverlayItem& item, float left, float top, 
     // A quarter of a pixel of the target in the atlas' texels, by the cell's own.
     const float spread =
         settings_.atlasMipmaps ? 0.0f : 0.25f * static_cast<float>(c.oversample) / (mapping_.scale * side);
-    float* out = gather(BatchKind::Glyphs, box_, atlas_, corners.size());
+    float* out = gather(BatchKind::Glyphs, box_, atlas_, corners.size(), item.state.colour);
 
     for (const std::array<float, 4>& corner : corners)
     {
@@ -1385,7 +1472,7 @@ void ModernOverlay::drawSymbol(const scene::OverlayItem& item, float shiftX, flo
 
     const Cell* c = cell(item.symbol.data(), kSymbolCode, item.symbol);
 
-    if (c == nullptr || !c->traced)
+    if (c == nullptr || (!c->traced && c->strokeCount == 0))
     {
         return;
     }
@@ -1393,6 +1480,21 @@ void ModernOverlay::drawSymbol(const scene::OverlayItem& item, float shiftX, flo
     const scene::OverlayPart part = item.state.part;
     const float gx = static_cast<float>(item.state.centreX) + item.fx1 + shiftX - static_cast<float>(c->hotX);
     const float gy = static_cast<float>(item.state.centreY) + item.fy1 + shiftY - static_cast<float>(c->hotY);
+
+    for (size_t i = 0; i < c->strokeCount; ++i)
+    {
+        const scene::GlyphTracer::Edge& stroke = strokes_[c->firstStroke + i];
+
+        line(item, gx + 0.5f + stroke.a.x, gy + 0.5f + stroke.a.y, gx + 0.5f + stroke.b.x, gy + 0.5f + stroke.b.y,
+             1.0f);
+    }
+
+    report_.strokes += c->strokeCount;
+
+    if (!c->traced)
+    {
+        return;
+    }
 
     quad(item, mapping_.partX(part, gx - 1.0f), mapping_.y(gy - 1.0f),
          mapping_.partX(part, gx + static_cast<float>(c->width) + 1.0f),
@@ -2092,7 +2194,7 @@ void ModernOverlay::drawKept(const Kept& kept)
         return;
     }
 
-    gather(BatchKind::Picture, {}, kept.target.texture, 0);
+    gather(BatchKind::Picture, {}, kept.target.texture, 0, kSeveralColours);
 
     Batch& batch = batches_[batchCount_ - 1];
 
@@ -2122,7 +2224,7 @@ void ModernOverlay::show(GLuint texture, const TargetBox& box, const TargetBox& 
     const float t2 = static_cast<float>(box.top + box.height - seen.top - seen.height) / height;
     const std::array<float, 16> corners = {left, top,    s1, t1, right, top,    s2, t1,
                                            left, bottom, s1, t2, right, bottom, s2, t2};
-    float* out = gather(BatchKind::Picture, {}, texture, 4);
+    float* out = gather(BatchKind::Picture, {}, texture, 4, kSeveralColours);
 
     for (const float number : corners)
     {
@@ -2583,6 +2685,7 @@ void ModernOverlay::draw(const scene::OverlayList& list, const scene::OverlayDat
     drawSides(list.count());
     worldParts(list.count(), true);
     send();
+    report_.atlasTexels = atlasTexels_;
     f.disable(kScissorTest);
     f.disable(kBlend);
     f.depthMask(kTrue);

@@ -78,6 +78,20 @@ public:
         Point b;
     };
 
+    // The glyph's parts that are straight strokes a pixel wide and nothing else (a scale, a tape's line, a cross, a
+    // slanted mark) taken out of it: strokes() then has them as lines, to be drawn as the overlay's lines are (a pixel
+    // wide across their run, half a pixel past both ends; an end that meets another stroke lies half a pixel back, so
+    // the two are not drawn over each other's edge). What is left in the glyph is to be traced. A glyph of more than
+    // kMaxStrokes keeps them all.
+    void takeStrokes(GlyphBitmap& glyph);
+
+    std::span<const Edge> strokes() const
+    {
+        return std::span<const Edge>(strokes_.data(), strokeCount_);
+    }
+
+    static constexpr size_t kMaxStrokes = 64;
+
 private:
     static constexpr int32_t kSide = GlyphBitmap::kMaxSide;
     static constexpr size_t kPixels = static_cast<size_t>(kSide) * kSide;
@@ -115,6 +129,7 @@ private:
         return part(x, y) != 0;
     }
 
+    bool read(const GlyphBitmap& glyph);
     bool number(int32_t x, int32_t y, int16_t numbered);
     bool area(int16_t which);
     bool slope(size_t first, size_t count);
@@ -122,6 +137,10 @@ private:
     bool joined(int32_t x, int32_t y, int32_t dir) const;
     int32_t joints(int32_t x, int32_t y) const;
     bool lines();
+    bool partStrokes(int16_t which);
+    bool levelStrokes(int16_t which);
+    bool addStroke(Point a, Point b);
+    bool walk(int32_t& x, int32_t& y, int32_t dir, size_t& count);
     bool follow(int32_t x, int32_t y, int32_t dir);
     size_t straighten(size_t count, bool closed);
     bool segment(Point a, Point b, float before, float behind);
@@ -145,6 +164,8 @@ private:
     std::array<int32_t, kMaxLine> corners_{};
     std::array<float, kMaxTriangles * 6> out_{};
     size_t count_ = 0;
+    std::array<Edge, kMaxStrokes> strokes_{};
+    size_t strokeCount_ = 0;
 };
 
 } // namespace reborn::scene

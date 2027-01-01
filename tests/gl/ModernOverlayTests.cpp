@@ -5,7 +5,8 @@
 // and 21:9 (pictures the test writes) the same in every pixel as the three pictures drawn as one, the sides covered,
 // and 4:3 unchanged; an enlarged picture's staircase a straight edge, the same after a larger picture; a panel with
 // gaps the same where the world under it is left out; a lamp recolouring the panel's pixels at the pan's place, in 4:3
-// and beside the sides; a thick line drawn once over its whole width.
+// and beside the sides; a thick line drawn once over its whole width; a small chip's settings: a symbol's strokes drawn
+// as lines on its pixels, the same when the atlas starts again; a draw joined over others of its colour.
 #include <doctest/doctest.h>
 
 #include "gl/GlTestContext.h"
@@ -953,6 +954,184 @@ TEST_CASE("modern overlay: a small chip's settings: a picture made smaller the m
         CHECK(is(small.pixel(76, 100), mixed(2, 2), 2)); // two thirds of each of columns 1 and 2
         CHECK(is(small.pixel(77, 100), mixed(1, 3), 2)); // a third of column 2 and column 3 whole
     }
+}
+
+TEST_CASE("modern overlay: what is of one colour joins an earlier draw, over another colour it does not")
+{
+    reborn::render::gl::Functions* context = glTestContext();
+
+    REQUIRE(context != nullptr);
+
+    std::array<uint8_t, 6 + 256 * 8> font{};
+
+    font[0] = 1;
+    font[2] = 8;
+    font[4] = 8;
+
+    for (size_t row = 1; row <= 6; ++row)
+    {
+        font[6 + 'A' * 8 + row] = 0x7E;
+    }
+
+    const std::array<char, 1> text = {'A'};
+    const data::FramePalette palette = overlayPalette();
+
+    for (const uint8_t second : {uint8_t{41}, uint8_t{40}})
+    {
+        CAPTURE(second);
+
+        Overlaid drawn;
+
+        REQUIRE(drawn.make(*context));
+        drawn.snapshot->camera.rect.set(0, 0, 640, 480); // no black outside the view
+
+        scene::OverlayList& list = *drawn.list;
+
+        list.setFont(scene::OverlayFont::Font8x8, font);
+        list.state().colour = 41;
+        list.rectangle(100, 100, 119, 120);
+        list.text(200, 100, text, 1);
+        list.state().colour = second;
+        list.rectangle(200, 100, 203, 120); // over the letter's left part
+        list.state().colour = 41;
+        list.text(220, 100, text, 1);
+        list.line(300, 100, 340, 100);
+        REQUIRE(drawn.capture(640, 480));
+        CHECK(drawn.renderer->overlayReport().draws == (second == 41 ? 2 : 4));
+        CHECK(is(drawn.pixel(110, 110), palette[41], 1));
+        CHECK(is(drawn.pixel(202, 103), palette[second], 1));
+        CHECK(is(drawn.pixel(205, 103), palette[41], 8));
+        CHECK(is(drawn.pixel(223, 103), palette[41], 8));
+        CHECK(is(drawn.pixel(320, 100), palette[41], 2));
+    }
+}
+
+TEST_CASE("modern overlay: a small chip's settings: a symbol's strokes drawn as lines on its pixels")
+{
+    reborn::render::gl::Functions* context = glTestContext();
+
+    REQUIRE(context != nullptr);
+
+    // A scale of the file's form, 8 x 100, its hot spot at its foot: a stem in column 7, a tick of 5 pixels from
+    // column 3 at every 33rd row.
+    std::array<uint8_t, 10 + 100> scale{};
+
+    scale[0] = 8;
+    scale[2] = 100;
+    scale[4] = 7;
+    scale[6] = 99;
+    scale[8] = 1;
+
+    for (size_t row = 0; row < 100; ++row)
+    {
+        scale[10 + row] = row % 33 == 0 ? 0x1F : 0x01;
+    }
+
+    const data::FramePalette palette = overlayPalette();
+
+    const auto show = [&](Overlaid& drawn, const modern::OverlaySettings& settings, int32_t width, int32_t height)
+    {
+        REQUIRE(drawn.make(*context, settings));
+        drawn.list->state().colour = 41;
+        drawn.list->symbol(scale, 300, 250); // the stem in column 300, rows 151 .. 250
+        REQUIRE(drawn.capture(width, height));
+        CHECK(drawn.renderer->overlayReport().glyphsMissing == 0);
+    };
+
+    Overlaid lines;
+
+    show(lines, modern::kSmallOverlay, 640, 480);
+    CHECK(lines.renderer->overlayReport().strokes == 5);
+    CHECK(lines.renderer->overlayReport().glyphsTraced == 0);
+    CHECK(lines.renderer->overlayReport().atlasTexels == 0);
+    CHECK(lines.renderer->overlayReport().draws == 1);
+
+    // Classic's pixels, and no others.
+    for (int32_t y = 145; y < 256; ++y)
+    {
+        for (int32_t x = 290; x < 306; ++x)
+        {
+            CAPTURE(x);
+            CAPTURE(y);
+
+            const bool set = y > 150 && y < 251 && (x == 300 || (x > 295 && x < 300 && (y - 151) % 33 == 0));
+
+            CHECK(is(lines.pixel(x, y), palette[41], set ? 1 : 30) == set);
+        }
+    }
+
+    // At the phones' three quarters the same light as from an atlas of 8 texels a pixel, no more where strokes meet.
+    modern::OverlaySettings fine = modern::kSmallOverlay;
+
+    fine.strokesAsLines = false;
+    fine.atlasSide = 2048;
+    fine.atlasOversample = 8;
+    fine.largestCell = 512 * 512;
+
+    Overlaid small;
+    Overlaid traced;
+
+    show(small, modern::kSmallOverlay, 640, 360);
+    show(traced, fine, 640, 360);
+    CHECK(traced.renderer->overlayReport().strokes == 0);
+    CHECK(traced.renderer->overlayReport().glyphsTraced == 1);
+    CHECK(differing(small.rgba, traced.rgba, 640, 360, 0, 640, 24) == 0);
+
+    // The defaults know no strokes.
+    Overlaid usual;
+
+    show(usual, {}, 640, 480);
+    CHECK(usual.renderer->overlayReport().strokes == 0);
+    CHECK(usual.renderer->overlayReport().glyphsTraced == 1);
+}
+
+TEST_CASE("modern overlay: a small chip's settings: a symbol's strokes kept when the atlas starts again with it")
+{
+    reborn::render::gl::Functions* context = glTestContext();
+
+    REQUIRE(context != nullptr);
+
+    // The large frame with an upright stroke within it: the frame in the atlas, the stroke a line.
+    constexpr size_t kSymbols = 40;
+    std::array<uint8_t, 10 + 120 * 15> symbol = largeSymbol();
+
+    for (size_t row = 20; row < 100; ++row)
+    {
+        symbol[10 + row * 15 + 7] = 0x01; // column 63
+    }
+
+    std::vector<std::array<uint8_t, 10 + 120 * 15>> symbols(kSymbols, symbol);
+    Overlaid drawn;
+
+    REQUIRE(drawn.make(*context, modern::kSmallOverlay));
+
+    const auto show = [&](Overlaid& shown, size_t i)
+    {
+        shown.list->begin(scene::OverlayState{});
+        shown.list->state().colour = 41;
+        shown.list->symbol(symbols[i], 200, 200);
+        REQUIRE(shown.capture(640, 480));
+        CHECK(shown.renderer->overlayReport().glyphsMissing == 0);
+        CHECK(shown.renderer->overlayReport().strokes == 1);
+    };
+
+    Overlaid fresh;
+
+    REQUIRE(fresh.make(*context, modern::kSmallOverlay));
+    show(fresh, 0);
+
+    bool again = false;
+
+    for (size_t i = 0; i < kSymbols; ++i)
+    {
+        const size_t before = drawn.renderer->overlayReport().atlasTexels;
+
+        show(drawn, i);
+        again = again || drawn.renderer->overlayReport().atlasTexels < before;
+        CHECK(differing(drawn.rgba, fresh.rgba, 640, 480, 0, 640, 0) == 0);
+    }
+
+    CHECK(again);
 }
 
 TEST_CASE("modern overlay: a thick line drawn once over its whole width")

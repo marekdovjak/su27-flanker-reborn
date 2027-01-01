@@ -136,6 +136,10 @@ constexpr int32_t kDx[8] = {1, 0, -1, 0, 1, -1, -1, 1};
 constexpr int32_t kDy[8] = {0, 1, 0, -1, 1, 1, -1, -1};
 constexpr int32_t kBack[8] = {2, 3, 0, 1, 6, 7, 4, 5};
 constexpr int16_t kUnknown = -1;
+// A stroke's pixels at least: a shorter one is a stair of a slope, a curve or a letter. A scale's tick, one end free
+// and the other on a stroke's run, may have fewer.
+constexpr int32_t kLeastStroke = 4;
+constexpr int32_t kLeastTick = 3;
 
 int32_t clampIndex(int32_t v, int32_t lo, int32_t hi)
 {
@@ -243,16 +247,15 @@ bool colourGlyph(std::span<const uint8_t> pixels, std::span<const uint8_t> drawn
     return true;
 }
 
-bool GlyphTracer::trace(const GlyphBitmap& glyph)
+// The glyph's pixels, none of them numbered; false when it has none or is too large.
+bool GlyphTracer::read(const GlyphBitmap& glyph)
 {
-    count_ = 0;
-    full_ = false;
     width_ = glyph.width;
     height_ = glyph.height;
 
     if (width_ <= 0 || height_ <= 0 || width_ > kSide || height_ > kSide)
     {
-        return width_ >= 0 && height_ >= 0 && width_ <= kSide && height_ <= kSide;
+        return false;
     }
 
     for (int32_t y = 0; y < height_; ++y)
@@ -262,6 +265,19 @@ bool GlyphTracer::trace(const GlyphBitmap& glyph)
             part_[index(x, y)] = glyph.at(x, y) ? kUnknown : int16_t{0};
             used_[index(x, y)] = 0;
         }
+    }
+
+    return true;
+}
+
+bool GlyphTracer::trace(const GlyphBitmap& glyph)
+{
+    count_ = 0;
+    full_ = false;
+
+    if (!read(glyph))
+    {
+        return width_ >= 0 && height_ >= 0 && width_ <= kSide && height_ <= kSide;
     }
 
     // The parts numbered; each area drawn and taken out, then the lines of what is left.
@@ -668,18 +684,214 @@ bool GlyphTracer::lines()
     return true;
 }
 
-// The line from an end or a crossing to the next one.
-bool GlyphTracer::follow(int32_t x, int32_t y, int32_t dir)
+// ---- strokes ----
+
+void GlyphTracer::takeStrokes(GlyphBitmap& glyph)
 {
-    if (!joined(x, y, dir) || (used_[index(x, y)] & (1 << dir)) != 0)
+    strokeCount_ = 0;
+
+    if (!read(glyph))
     {
-        return true;
+        return;
     }
 
-    const int32_t x0 = x;
-    const int32_t y0 = y;
+    int16_t numbered = 0;
+
+    for (int32_t y = 0; y < height_; ++y)
+    {
+        for (int32_t x = 0; x < width_; ++x)
+        {
+            if (part_[index(x, y)] != kUnknown)
+            {
+                continue;
+            }
+
+            ++numbered;
+
+            const size_t before = strokeCount_;
+
+            if (number(x, y, numbered) || !partStrokes(numbered))
+            {
+                if (strokeCount_ == kMaxStrokes)
+                {
+                    strokeCount_ = 0;
+                    return;
+                }
+
+                strokeCount_ = before;
+
+                // Not taken: not to be met again below.
+                for (int16_t& p : std::span<int16_t>(part_.data(), index(0, height_)))
+                {
+                    p = p == numbered ? int16_t{0} : p;
+                }
+            }
+        }
+    }
+
+    for (size_t i = 0; i < index(0, height_); ++i)
+    {
+        glyph.pixels[i] = part_[i] != 0 ? uint8_t{0} : glyph.pixels[i];
+    }
+}
+
+// The part as strokes, when it is nothing else: level and upright ones that meet, or one slanted line.
+bool GlyphTracer::partStrokes(int16_t which)
+{
+    bool slanted = false;
+    int32_t ends = 0;
+    int32_t endX = 0;
+    int32_t endY = 0;
+    bool oneLine = true;
+
+    for (int32_t y = 0; y < height_; ++y)
+    {
+        for (int32_t x = 0; x < width_; ++x)
+        {
+            if (part(x, y) != which)
+            {
+                continue;
+            }
+
+            const int32_t j = joints(x, y);
+
+            for (int32_t dir = 4; dir < 8; ++dir)
+            {
+                slanted = slanted || joined(x, y, dir);
+            }
+
+            if (j == 1)
+            {
+                ++ends;
+                endX = x;
+                endY = y;
+            }
+
+            oneLine = oneLine && (j == 1 || j == 2);
+        }
+    }
+
+    if (!slanted)
+    {
+        return levelStrokes(which);
+    }
+
+    if (!oneLine || ends != 2)
+    {
+        return false;
+    }
+
+    int32_t dir = 0;
+
+    while (!joined(endX, endY, dir))
+    {
+        ++dir;
+    }
+
     size_t count = 0;
 
+    if (!walk(endX, endY, dir, count) || count < static_cast<size_t>(kLeastStroke) || straighten(count, false) != 2)
+    {
+        return false;
+    }
+
+    return addStroke(straight_[0], straight_[1]);
+}
+
+bool GlyphTracer::levelStrokes(int16_t which)
+{
+    for (int32_t y = 0; y < height_; ++y)
+    {
+        for (int32_t x = 0; x < width_; ++x)
+        {
+            if (part(x, y) != which)
+            {
+                continue;
+            }
+
+            bool stroke = false;
+
+            for (int32_t dir = 0; dir < 2; ++dir)
+            {
+                const int32_t dx = kDx[dir];
+                const int32_t dy = kDy[dir];
+
+                if (!set(x + dx, y + dy) && !set(x - dx, y - dy))
+                {
+                    continue;
+                }
+
+                stroke = true;
+
+                if (set(x - dx, y - dy))
+                {
+                    continue; // not its first pixel
+                }
+
+                int32_t n = 1;
+
+                while (set(x + dx * n, y + dy * n))
+                {
+                    ++n;
+                }
+
+                // On how many sides another stroke goes on from an end: none, a corner (one), within its run (two).
+                const auto sides = [&](int32_t ex, int32_t ey)
+                { return (set(ex + dy, ey + dx) ? 1 : 0) + (set(ex - dy, ey - dx) ? 1 : 0); };
+                const int32_t lastX = x + dx * (n - 1);
+                const int32_t lastY = y + dy * (n - 1);
+                const int32_t first = sides(x, y);
+                const int32_t last = sides(lastX, lastY);
+                const bool tick = first + last == 2 && first != last;
+
+                if (n < (tick ? kLeastTick : kLeastStroke))
+                {
+                    return false;
+                }
+
+                // A level stroke goes round a corner, an upright one stops within it; either stops within a run.
+                const int32_t within = dir == 0 ? 2 : 1;
+                const float from = first >= within ? 0.5f : 0.0f;
+                const float to = last >= within ? 0.5f : 0.0f;
+                const float fx = static_cast<float>(dx);
+                const float fy = static_cast<float>(dy);
+
+                if (!addStroke({static_cast<float>(x) + fx * from, static_cast<float>(y) + fy * from},
+                               {static_cast<float>(lastX) - fx * to, static_cast<float>(lastY) - fy * to}))
+                {
+                    return false;
+                }
+            }
+
+            if (!stroke)
+            {
+                return false; // a lone pixel
+            }
+        }
+    }
+
+    return true;
+}
+
+bool GlyphTracer::addStroke(Point a, Point b)
+{
+    if (strokeCount_ == kMaxStrokes)
+    {
+        return false;
+    }
+
+    strokes_[strokeCount_++] = Edge{a, b};
+
+    return true;
+}
+
+// Along the line's pixels from an end or a crossing to the next one: into line_, x and y then the last. False: no room.
+bool GlyphTracer::walk(int32_t& x, int32_t& y, int32_t dir, size_t& count)
+{
+    const int32_t x0 = x;
+    const int32_t y0 = y;
+
+    count = 0;
     line_[count++] = Point{static_cast<float>(x), static_cast<float>(y)};
 
     for (;;)
@@ -710,6 +922,26 @@ bool GlyphTracer::follow(int32_t x, int32_t y, int32_t dir)
                 break;
             }
         }
+    }
+
+    return true;
+}
+
+// The line from an end or a crossing to the next one.
+bool GlyphTracer::follow(int32_t x, int32_t y, int32_t dir)
+{
+    if (!joined(x, y, dir) || (used_[index(x, y)] & (1 << dir)) != 0)
+    {
+        return true;
+    }
+
+    const int32_t x0 = x;
+    const int32_t y0 = y;
+    size_t count = 0;
+
+    if (!walk(x, y, dir, count))
+    {
+        return false;
     }
 
     const bool closed = x == x0 && y == y0;

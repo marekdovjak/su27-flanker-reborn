@@ -14,7 +14,6 @@ Cut by Marek on 2027-01-01 to what stands here (`decisions.md`); what comes next
   the mission's panel says it); values that take their time by single presses, such as a start an hour later.
 - **Android**: its part in `tools/check.sh`. A key for a release only before others get the package
   (`decisions.md` 2026-12-29).
-- **Symbian**: the HUD's vertical scale and the horizon's line as lines, not from the atlas (Marek's idea).
 
 ## The modern picture's extras: optional
 

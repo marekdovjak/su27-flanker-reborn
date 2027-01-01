@@ -1,7 +1,7 @@
 // The overlay's glyphs traced into outlines (scene's GlyphTrace, .claude/docs/pictures.md "The glyphs traced") on
 // glyphs the tests draw: an area's outline, a line's pixels, a closed line, a lone pixel, each outline within a pixel
-// of its bitmap; a glyph's bitmap from a converted font, from a symbol and from
-// a picture's pixels of one colour. Every platform. The game's own glyphs:
+// of its bitmap; the straight strokes taken out of a glyph, curves, stairs and areas left; a glyph's bitmap from a
+// converted font, from a symbol and from a picture's pixels of one colour. Every platform. The game's own glyphs:
 // GlyphTraceGameTests.cpp.
 #include "scene/GlyphTrace.h"
 
@@ -210,6 +210,129 @@ TEST_CASE("glyph trace: a closed line (a circle) is followed round")
 
     CHECK(fit.shapeToBitmap <= 1.0f);
     CHECK(fit.bitmapToShape <= 1.0f);
+}
+
+TEST_CASE("glyph trace: a scale is strokes that meet without lying over each other's edge")
+{
+    // A stem of 20 rows with a tick at its top (a corner), one in its middle and one at its foot, to the left, and a
+    // short one between.
+    Traced t;
+
+    t.size(6, 20);
+
+    for (int32_t y = 0; y < 20; ++y)
+    {
+        t.set(5, y);
+    }
+
+    for (const int32_t y : {0, 10, 19})
+    {
+        for (int32_t x = 1; x < 5; ++x)
+        {
+            t.set(x, y);
+        }
+    }
+
+    t.set(3, 5);
+    t.set(4, 5);
+    t.tracer->takeStrokes(*t.glyph);
+
+    const std::span<const GlyphTracer::Edge> strokes = t.tracer->strokes();
+
+    REQUIRE(strokes.size() == 5);
+
+    const auto is = [&](size_t i, float ax, float ay, float bx, float by)
+    { return strokes[i].a.x == ax && strokes[i].a.y == ay && strokes[i].b.x == bx && strokes[i].b.y == by; };
+
+    CHECK(is(0, 1.0f, 0.0f, 5.0f, 0.0f));  // round the corner
+    CHECK(is(1, 5.0f, 0.5f, 5.0f, 18.5f)); // within the two at its ends
+    CHECK(is(2, 3.0f, 5.0f, 4.5f, 5.0f));
+    CHECK(is(3, 1.0f, 10.0f, 4.5f, 10.0f));
+    CHECK(is(4, 1.0f, 19.0f, 5.0f, 19.0f));
+
+    // Nothing of it left to trace.
+    REQUIRE(t.tracer->trace(*t.glyph));
+    CHECK(t.tracer->triangleCount() == 0);
+}
+
+TEST_CASE("glyph trace: a slanted line is one stroke; a curve, stairs, an area, a short line and a lone pixel stay")
+{
+    Traced t;
+
+    t.size(40, 40);
+
+    for (int32_t i = 0; i < 6; ++i)
+    {
+        t.set(i * 2, i);
+        t.set(i * 2 + 1, i);
+    }
+
+    t.tracer->takeStrokes(*t.glyph);
+    REQUIRE(t.tracer->strokes().size() == 1);
+
+    const GlyphTracer::Edge line = t.tracer->strokes()[0];
+
+    CHECK(line.a.x + line.b.x == 11.0f);
+    CHECK(line.a.y + line.b.y == 5.0f);
+
+    // A ring with cut corners, stairs joined by their sides, a block, three pixels, one.
+    t.size(40, 40);
+
+    const auto ring = [&](int32_t x, int32_t y)
+    {
+        for (int32_t i = 1; i < 6; ++i)
+        {
+            t.set(x + i, y);
+            t.set(x + i, y + 6);
+            t.set(x, y + i);
+            t.set(x + 6, y + i);
+        }
+    };
+
+    ring(1, 1);
+
+    for (int32_t i = 0; i < 6; ++i)
+    {
+        t.set(12 + i, 1 + i);
+        t.set(13 + i, 1 + i);
+    }
+
+    for (int32_t i = 0; i < 16; ++i)
+    {
+        t.set(2 + i % 4, 20 + i / 4);
+    }
+
+    for (const int32_t x : {10, 11, 12, 20})
+    {
+        t.set(x, 30);
+    }
+
+    int32_t before = 0;
+
+    for (const uint8_t p : t.glyph->pixels)
+    {
+        before += p;
+    }
+
+    // And one stroke beside them: it alone is taken.
+    for (int32_t y = 10; y < 30; ++y)
+    {
+        t.set(35, y);
+    }
+
+    t.tracer->takeStrokes(*t.glyph);
+    REQUIRE(t.tracer->strokes().size() == 1);
+    CHECK(t.tracer->strokes()[0].a.x == 35.0f);
+    CHECK(t.tracer->strokes()[0].b.y == 29.0f);
+
+    int32_t after = 0;
+
+    for (const uint8_t p : t.glyph->pixels)
+    {
+        after += p;
+    }
+
+    CHECK(after == before);
 }
 
 TEST_CASE("glyph trace: a glyph's bitmap from a converted font and from a symbol")

@@ -976,7 +976,10 @@ resolution, after the depth's passes; without a placed camera (no tables, no vie
   store, each corner with its colour (and a glyph with how far its places lie apart), so neighbours of one kind, clip and
   texture are one draw whatever their colours. All is sent at once when the list ends, before the radar screen's world or
   a mirror is drawn straight into the target (`ModernOverlay::send`), or when the store is full, then drawn in the
-  list's order (`OverlayReport::draws`): a small chip's driver waits at every sending.
+  list's order (`OverlayReport::draws`): a small chip's driver waits at every sending. An item also joins an earlier draw
+  (`gather`) when all gathered since has its colour: one colour over itself is the same in any order, to the last bit of
+  a channel. The HUD, whose lines and letters take turns in one colour, takes so 15 to 22 draws a picture with the cockpit instead
+  of 20 to 27 (**measured** 2027-01-01, nine cockpit pictures). `send` then puts each draw's corners together first (`inOrder`).
 - **The cockpit's pictures** (`IMG`, their colours mapped in the cockpit's light): each drawn once into a kept target
   the size of its region on the window (the picture within its clip), through the frame's palette; enlarged, its
   edges smoothed by the shim's `smooth_pixels` shader (ported to GLSL ES 1.00: stairs of an edge made slopes, corners
@@ -998,9 +1001,25 @@ resolution, after the depth's passes; without a placed camera (no tables, no vie
   (`precision highp sampler2D`): a sampler is `lowp` there by itself, and where an edge lies between colours nearly as far from
   both sides the lost bits decide it another way (seen on both of the notebook's cards, up to 113 of 255 in a pixel). A kept picture cannot be darkened instead: which neighbours are blended and what is an
   edge is decided by how far the colours lie apart, which the fade changes.
+- **A symbol's straight strokes as lines** (`OverlaySettings::strokesAsLines`, on in `kSmallOverlay` alone): the parts of a
+  symbol that are straight lines a pixel wide and nothing else are taken out of it when it is first drawn
+  (`GlyphTracer::takeStrokes`, `pictures.md` "The glyphs traced") and drawn as the list's lines are, at the same places; what
+  is left, if anything, comes from the atlas as before. So no symbol is named and nothing is written by hand. What it takes of the HUD's layout:
+  - the range scale (5 x 146 pixels) and the landing's scale (23 x 147; its numbers, a part of the symbol, stay in the atlas);
+  - the heading tape's line with its ticks (394 x 4), the long level line under the heading;
+  - the marks below the boresight (127 x 53, twelve straight marks), the boresight's cross and the two frames of a contact.
+
+  The line at the aircraft's pitch and the aircraft's symbol are lines of the list itself and never were in the atlas; the
+  helmet's sight (103 x 101) is a thick ring, no strokes, and stays. On a phone these had cells of 28 x 592 (the range scale), 50 x 298, 396 x 6
+  (the tape's line, one texel a pixel) and 258 x 110 texels. **Measured** 2027-01-01 at 640 x 360: the cells take a third to two
+  fifths fewer texels (65,408 instead of 103,472 in `AIR1.TRK`, 119,728 instead of 180,624 in `CAS_1.TRK`), for one or two draws more
+  than without (16 to 23, still fewer than before the joining). The picture is nearly the same: 490 to 770 pixels differ, 60 to 290 of them by
+  more than 8 of 255, at most 52, all along those strokes. A level or upright line between two rows or columns of the target is still
+  drawn over both, dimmer: that comes of its place, not of the atlas. With the defaults at 1920 x 1080 and 2560 x 1440 the
+  strokes would change up to 84 of 255 in a pixel, so they stay off there.
 - **On a small graphics chip** (`OverlaySettings`, given to `create`; `kSmallOverlay` for a phone of 640 x 360): an
   atlas of 704 x 704 of 16 bits (32 where the driver draws into no 16) with 4 texels a pixel, the largest glyphs with
-  fewer (`largestCell`), without mipmaps (made anew they would cost a picture some ms whenever a glyph comes; EKA2L1
+  fewer (`largestCell`), the symbols' straight strokes as lines (above), without mipmaps (made anew they would cost a picture some ms whenever a glyph comes; EKA2L1
   makes none): a pixel is the mean of four places of it; no `smooth_pixels` program, which such a chip can refuse and
   which no target of 480 rows or fewer uses; a picture made smaller is the mean of the pixels it covers instead of the
   nearest, in two steps (`reducedInTwo`): first in its colours at its own size, into one target kept for all of them,
@@ -1281,7 +1300,9 @@ HUD's angles of axes as the simulation's and its attitude moved by a turn (its s
 classic's pixels, outside the view black, a text's glyph traced once, the status line's bar across 1920 x 1080; an enlarged staircase a straight edge, the same after a larger picture; a lamp recolouring the
 panel's pixels where the pan has it, at 1440 x 1080 and beside the sides at 1920 x 1080; a thick line over its whole
 width once; a picture whose glyphs start the atlas again
-the same in every pixel as one from an empty atlas; the
+the same in every pixel as one from an empty atlas; lines and letters of one colour two draws, one of another colour between them
+in its place; with a small chip's settings a scale the test writes exactly on classic's pixels without the atlas, at 640 x 360 as from
+an atlas of 8 texels a pixel, and a symbol's stroke kept when the atlas starts again with it; the
 cockpit's sides at 1920 x 1080 and 2560 x 1080 (a front and its two neighbours the test writes, an edge slanting across
 them) the same in every pixel as the three drawn as one picture (no seam), the sides covered, and at 1440 x 1080 the
 picture the same with the cockpit's record as without it; a panel with gaps over a world, the same in every pixel with the
