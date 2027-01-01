@@ -2,7 +2,7 @@
 
 ## Overview
 
-A small Symbian program (M8 of `.claude/plans/roadmap-plan.md`): it begins with the game's menu ("The menu"), plays a
+The game on Symbian, whole (`architecture.md` "The game on Symbian"): it begins with the game's menu ("The menu"), plays a
 recording or flies a mission chosen there and comes back to it. The flight runs at the original's pace in the modern
 look, drawn by the phone's graphics chip ("The modern look"), or in classic flat, drawn by the processor, landscape, on the
 whole display: 640 x 360, on the E6 640 x 480 ("The display's rows"); the pilot flies by the fingers and by a keyboard, the
@@ -21,8 +21,7 @@ flight it runs (`sim.md` "A flight in a window", "The time loop"), the picture i
 `render-classic.md` "A flight's pictures", its size: "The small picture" there), the touch controls themselves (`touch.md`: their
 layout for a small phone, what each finger does), the menu's pages (`menu.md`), their elements and drawing (`ui.md`),
 the keys' effects (`sim.md` "The keys"), the builds (`build.md`),
-the window server's ways and the budgets (`architecture.md` "A window with EGL and OpenGL ES 2.0", "The budgets"), the M8 game
-(**planned**).
+the window server's ways and the budgets (`architecture.md` "A window with EGL and OpenGL ES 2.0", "The budgets").
 
 ## Key Files
 
@@ -64,7 +63,8 @@ the window server's ways and the budgets (`architecture.md` "A window with EGL a
 - `tools/symbian/player/CMakeLists.txt`, `tools/symbian/player/symbian.toml` — compiler B's target and package (UID
   0xE527000F), on the phone "Su-27 Flanker Reborn" with the icon `icon.svg` (`build.md` "The icon"); compiler A's build is in `tests/symbian/build-gcc14.cmd` (UID 0xE527000E).
 - `tools/symbian/player/run-player.sh` — the check in EKA2L1: the pictures against the PC's, the pace, the back key;
-  `tools/symbian/player/run-flight.sh`, `tools/symbian/player/run-menu.sh` — a mission flown, the menu used.
+  `tools/symbian/player/run-flight.sh`, `tools/symbian/player/run-menu.sh` — a mission flown, the menu used;
+  `tools/symbian/player/run-away.sh` — another program in front.
 - `tools/symbian/player/compare-screen.py` — a captured screen against the PC's frame of the same step, scaled the
   same way.
 - `tools/symbian/shared/` — shared by the Symbian programs: `Bridge.h` (the built-in types between a program's two
@@ -85,7 +85,9 @@ Any other line is a flight that begins at once and ends the program with it. It 
 `--play <name>`, or a flight's command line as the headless program takes it (`sim.md` "A flight run headless":
 `--play AIR1.TRK`, `--mission T_FREEF.MIS --controls-from <trace>`, `--steps`, `--seed`, ...; the game folder `Game\`
 unless `--game` names another; no `--pictures`). A `--mission` without `--controls-from`, `--keys`, `--joystick` and
-`--pacing steps` is flown by hand, and needs no `--steps`: the pilot ends it; everything else is only shown. The words of the player's own
+`--pacing steps` is flown by hand, and needs no `--steps`: the pilot ends it; everything else is only shown. Such a flight
+is the original's as everywhere (the seed 0, the object detail of `su27.ini`, no corrections) unless `--seed`,
+`--object-detail` or `--corrections` says otherwise. The words of the player's own
 (and `--sound`, `--sound-volume`: "The sound"):
 
 | Word | What it does |
@@ -125,12 +127,21 @@ of itself: the E7 and the E6 say nothing of their keyboards (error -5) and are k
 - **The input**: the first finger is the pointer; a second one is looked at only on the encyclopedia's model. The keyboard's arrows move, Enter,
   Space and the middle of the E6's arrows press, Backspace and Escape go back, letters go into the search; Tab, Home, End,
   Page Up and Page Down as on the desktop.
+- **What a mission from the menu flies with** is what it flies with on the other platforms: its seed is the phone's clock
+  (the seconds since 1970), so what a mission leaves to chance comes out anew each time; the map's objects are kept by
+  `object-detail` of the settings (3, all of them) in the simulation and the picture alike, so what is seen can be hit; the
+  original's bugs are fixed unless the page GAME says no (`corrections.md`). A recording has all three from its own flight,
+  the game's recordings are the original's. The mission that writes its trace (`-trace`) keeps the seed 0, the game's detail
+  and the original's bugs, to be compared. The log: `player.rules=`. The whole object detail costs the
+  simulation next to nothing ("What the whole object detail costs"). Should it cost a phone too much, it is one number for
+  both: `settings.objectDetail` in `ModernFlight.cpp`'s `phoneSettings`, or `object-detail` in
+  `User\reborn.ini` on that phone alone.
 - **A flight** is flown as any other ("Flying"); a recording has the buttons to watch it (`touch.md`: the view, the
   pause, the menu with END FLIGHT). Escape, the right soft key and, for a recording, Backspace end the flight and not
   the program. Then the page after it with the debriefing. The debriefing's names of objects come from the original's editor
   (`Game\SU27.EXE`); without it they are numbers.
 - **The settings**: PICTURE (the mirrors and the side marks), GRAPHICS (the modern look's, "The modern look"; not with
-  `-renderer classic`), SOUND (the style and the volume), GAME (the flight recorded or not); the others do nothing here
+  `-renderer classic`), SOUND (the style and the volume), GAME (the flight recorded or not, the original's bugs fixed or not); the others do nothing here
   and are not shown (`menu.md` "The settings"). They are kept in `User\reborn.ini`, the
   desktop's file (`app.md` "The settings"), its other lines left as they are.
 - **A flight recorded** goes to `User\tracks\<mission>-<n>.TRK` as it is written, the way a trace does, and is offered on
@@ -142,7 +153,8 @@ of itself: the E7 and the E6 say nothing of their keyboards (error -5) and are k
   Its size is measured once from three looks far away: the kind's own radius in the game is what hits are looked for in,
   and a model may be many times larger or smaller. The picture is drawn again only when it is turned, and lies between the page's
   two layers (`PagePicture`), as on the desktop.
-- **The end**: QUIT, the red key, or the program sent to the background.
+- **The end**: QUIT, or the program closed from the phone's list of programs. Another program in front only makes the page
+  wait ("How it runs", "Another program in front").
 
 ### The live background
 
@@ -271,23 +283,36 @@ point).
 - **The pace**: the original's (`sim.md` "The time loop"), but always at its quickest level, at most a picture in 31 ms.
   The original goes to a slower level after a late picture and comes back only after many early ones; on the phones it
   so slept half of the time after one slow picture (**measured** 2026-12-28).
-- **The end**: Escape, the red key, the right soft key or Backspace (as a key or a key's scan code), a tap in the
+- **Another program in front** (a call, the locked keys, the red or the menu key: the red key itself never reaches a
+  program), once this one has had the focus: as on the iPhone (`platform.md` "Behind another program") the flight stands and
+  goes on where it was. The window's thread lets every finger and key go (`Lost`) and sets `away`; the flight's thread comes
+  to it at its next frame or wait (`Player::waitWhileAway`), closes the sound's stream, so the call has the sound and the
+  volume keys, writes the log and waits on a semaphore: no step, no picture, no processor taken. In front again the last
+  picture is shown at once, the stream opened anew, and the time away is taken off the flight's clock (`Player::stood`), so
+  its trace replays as that of a flight never left. The menu's pages wait the same way, then draw and go on with their live
+  scene. The log: `player.focus=`, `player.away=`, `player.back=`. A program started without the focus (a locked phone) goes
+  on until it has had it. Checked on the desktop (`PlayerFlightGameTests.cpp`, `PlayerMenuGameTests.cpp`) and in
+  EKA2L1 (`run-away.sh`, "Another program in front, checked"); not tried on a phone, nor is it known what the chip does
+  with this program's textures when another one needs its memory meanwhile.
+- **The phone's list of programs** has the player in it with both compilers: the window group is named as applications name
+  theirs (`AppWindow.cpp`). Closed there (`EEventUser` with the system's shutdown) it ends.
+- **The end**: Escape, the right soft key or Backspace (as a key or a key's scan code), a tap in the
   screen's top right corner (64 pixels; touch phones, the emulator; only a track of the player's file); from the menu
-  the keys end only the flight ("The menu"); or the program sent to the background after it
-  had the focus (the red key and the menu key do that on the phones, the red key itself never reaches a program;
-  `architecture.md` "A window with EGL and OpenGL ES 2.0"); or the flight's thread ending (a flight that cannot be
-  played). The flight stops at its next frame; its thread is waited for 5 s, then ended.
+  the keys end only the flight ("The menu"); the red key where it comes as a key; or the program closed from the list of
+  programs; or the flight's thread ending (a flight that cannot be played). The flight stops at its next frame; its thread is waited for 5 s, then ended.
 - **Waits** of the flight's thread go through a timer of its own (`RTimer::HighRes`): in EKA2L1 a `User::After` of
   50 ms took 4 to 90 s now and then.
 - **The screen stays lit**: `User::ResetInactivityTime()` every 32 pictures.
 - **The log** `E:\Data\Su27FlankerReborn\User\reborn-player-<gcc14|clang>.txt` (and `RDebug`), written whole every
-  5 s and at each flight's end: `player.flight=`, the flight's own lines, `player.first_picture=` (its frame's ms),
+  5 s and at each flight's end: `player.flight=`, the flight's own lines, `player.rules=` (the seed, the object detail, the
+  original's bugs fixed or left), `player.first_picture=` (its frame's ms),
   `player.shown_by=` (`OpenGL ES 2.0`, or `the window server:` and why), `player.frame=` (the first eight frames and any later one more than a second after the one before: its time, step
   and wait), `player.screen=` (the mode, its size and rotation, the turn: 0 none, 1 clockwise, 2 anticlockwise),
   `player.pace=` every 5 s and `player.played=` at the end (from the second frame's end, so that the first
   picture's lateness made up in the second does not count: the wall clock's ms, the steps, the pictures shown, the
   steps a second), after each of them `player.work=` (how many ms the flight's thread worked on a picture on average: the
-  step, the drawing, the picture handed over), `player.key=`, `player.key_down=`, `player.tap=`, `player.focus=`, `player.held_step=`,
+  step, the drawing, the picture handed over), `player.key=`, `player.key_down=`, `player.tap=`, `player.focus=`, `player.away=`
+  and `player.back=` (another program in front), `player.held_step=`,
   `player.held=yes`, `player.again=`; of a flown mission `player.controls=` (whether its joystick is read and the controls
   drawn), `player.flying=yes` after the first picture, `player.input=` (the fingers, the most at once, the keys),
   `player.outside=` (how far the outside view was turned, up and brought near when the flight ended), `player.trace=`;
@@ -451,7 +476,8 @@ it does for a picture is the limit there, 21 to 26 ms (`performance.md`). A flig
 **Measured** 2026-12-29; the phones showed none of it.
 
 - In the first minutes after WSL has started, a flight's first picture came after almost two minutes with the emulator idle
-  (twice); then never. A run that stands at `player.controls=yes`: once more.
+  (twice); then never. A run that stands at `player.controls=yes`: once more. On 2027-01-01 a run stood still at the reading
+  of `User\reborn.ini` and one early in a flight, once each and not seen again in some 30 runs; the cause is not known.
 - A uniform set that the program does not have is an error there (`glGetError`), and the flight ends: ask for its place
   first.
 - With a target of the overlay made anew at another size for each of the cockpit's pictures, the screen stood still at an
@@ -548,6 +574,31 @@ take-off flown by a person's fingers, 31 touches, two at once, 1531 steps at 15.
 second, 613931 values the same as the PC's replay of its trace. At that rate it was slow and lagged to the hand; since 2026-12-28 it
 draws 32 pictures a second. Not tried by hand: the phones' keyboards, one connected, the gun on the phone, the 808.
 
+### Another program in front, checked
+
+`tools/symbian/player/run-away.sh <gcc14|clang>` puts another window in front in EKA2L1 by a script's hand ("A script's
+hand", `away`): over the menu for 3 s, over a flight of `T_FREEF.MIS` for 8 and for 2 s with the stick held as it comes; then
+the flight is ended and the program by QUIT. It fails unless the menu rested once and the flight twice, the flight has only
+the steps of the time in front, the program ended by QUIT and the trace is the PC's of the same controls. **Verified**
+2027-01-01 with both builds: 236 steps and 94636 values the same with A, 217 to 237 steps and 87017 to 95037 values with B.
+There the other window is the player's own: a call, the locked keys and the phone's list of programs are not tried.
+
+### What the whole object detail costs
+
+**Measured** 2027-01-01: the simulation with the detail 3 (all the map's objects) against 0 (the game's own `su27.ini` here); the
+modern picture was drawn with 3 before too. Not tried on a phone.
+
+| Where | 0 | 3 |
+|---|---|---|
+| EKA2L1, B: `CAS_1`, `AIR1`, `PINPOINT`, a step on average (the second run of each) | 0.008, 0.004, 0.007 ms | 0.009, 0.005, 0.007 ms |
+| the same, the slowest step | 0.21, 0.18, 0.24 ms | 0.21, 0.21, 0.24 ms |
+| the same, the heap | 13159, 13131, 13151 KB | the same |
+| Linux on the PC: `MB1-0600` of `TB_VS_MB`, all its 115292 steps, two runs | 0.510, 0.511 s | 0.519, 0.506 s |
+| the PC: the player 70 m over the map's densest 16 km, 370 against 1796 objects, 99 of 100 steps within | 1.3 to 1.5 us | 1.5 to 1.7 us |
+
+The heap is the same because the objects' pool has one size (`MapCells::kMaxEntries`). EKA2L1's times are not a phone's: they
+only say that the two do not differ.
+
 ### The menu
 
 `tools/symbian/player/run-menu.sh <gcc14|clang>` uses it in EKA2L1 by a script's finger, about two minutes: the missions,
@@ -564,8 +615,11 @@ keys), `HandScriptTests.cpp` (a script's lines and their times), `TouchLayerTest
 and, with the game, `PlayerFlightGameTests.cpp`: the player's portable part run on the desktop with a script of fingers
 (two at once) and keys as the window hands them over, a take-off and a flight by the keyboard, each trace replayed
 headless byte for byte, the outside view turned by one finger and brought nearer by two, the flight by the keyboard in both looks (`Phone.h`'s modern phone counts the pictures it is
-asked for and draws none); `PlayerMenuGameTests.cpp`: the menu used so, its list the desktop's of the same folder in the same
-order, ten flights that keep no memory, a recording watched and left, the settings kept and a flight recorded, the
+asked for and draws none), a flight left twice for another program, once for ten minutes, and gone on with in both
+looks, its trace replayed the same and its sound closed meanwhile, the program closed while it waits; `PlayerMenuGameTests.cpp`: the menu used so, its list the desktop's of the same folder in the same
+order, ten flights that keep no memory, a recording watched and left, the settings kept and a flight recorded, the seed by
+the clock, the object detail and the corrections of a mission, of its recording, of a flight compared and of one named, the pages
+waiting behind another program, the
 encyclopedia opened, turned by one and two fingers and left, every object's model drawn from four sides, none empty,
 none cut.
 
@@ -583,9 +637,11 @@ same way (`HandScript`, `PlayerSymbian.cpp`). Never left on a phone. A command a
 | `MS finger N X Y TOX TOY FOR` | finger N down, moved evenly for FOR ms, up; two that overlap are a pinch |
 | `MS key SCAN CODE [MODIFIERS [FOR]]` | a key down and up after FOR ms: its scan code, its character's code, the modifiers' bits; a number, `0x..` or `'u'` |
 | `MS picture NAME` | the program of "A picture of the phone's screen" started, the picture in `User\NAME.bmp` |
-| `MS leave` | the player ended as by the red key |
+| `MS away FOR` | another window in front for FOR ms, as a call's: the player rests, then goes on |
+| `MS leave` | the flight ended as by the red key; in the menu nothing |
 
-The log: `player.hand=` (how many commands, the first wrong line or 0), `player.hand_picture=` (each picture asked for).
+The log: `player.hand=` (how many commands, the first wrong line or 0), `player.hand_picture=` (each picture asked for),
+`player.hand_away=`.
 
 ### The fingers' test
 

@@ -60,8 +60,8 @@ reading under which the code does something sensible.
 
 - **The menu**: SETTINGS, GAME, "Fix the original's bugs" (the setting `corrections`, `app.md` "The settings"; on by
   default, decided 2026-12-31): all of them in every mission flown from the menu or the editor from the next flight
-  on. Not a network game's, whose computers must fly alike and whose other one may be the original. Not on Symbian,
-  whose player flies the original's simulation.
+  on. Not a network game's, whose computers must fly alike and whose other one may be the original. On
+  Symbian too (`player.md` "The menu").
 - **The command line**, above the setting: `--corrections none|all|<names with commas>` (`reborn`, `reborn-headless`).
   A flight named there (`--mission`), flown without a window or hosted has none without it, whatever the setting.
   Both end in `FlightSetup`, `LoadOptions`, `World::corrections`.

@@ -107,6 +107,20 @@ TEST_CASE("hand script: a tap in the menu, then two fingers in a flight")
     CHECK(at(hand, Hands::Watch, 30000).empty());
 }
 
+TEST_CASE("hand script: another window in front for a while, once")
+{
+    HandScript hand;
+    Input input{};
+
+    REQUIRE(hand.open("flight\n500 away 3000\n") == 0);
+    CHECK(hand.next(Hands::Flight, 1000, input) == HandScript::Given::Nothing);
+    CHECK(hand.next(Hands::Flight, 1499, input) == HandScript::Given::Nothing);
+    CHECK(hand.next(Hands::Flight, 1500, input) == HandScript::Given::Away);
+    CHECK(input.code == 3000);
+    CHECK(hand.next(Hands::Flight, 1600, input) == HandScript::Given::Nothing);
+    CHECK(hand.open("menu\n500 away\n") == 2);
+}
+
 TEST_CASE("hand script: a line that cannot be read is named")
 {
     HandScript hand;

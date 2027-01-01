@@ -53,6 +53,10 @@ public:
     void start(const data::ProgramSettings& settings, bridge::FolderFiles& files, const sim::World& world);
     // After each frame of the simulation.
     void frame(const sim::World& world);
+    // The flight left and come back to: the stream closed meanwhile, for who is in front; what was not heard is
+    // dropped.
+    void pause();
+    void resume();
     // Its thread ended and the flight's sound told in the log.
     void end();
 
@@ -84,6 +88,7 @@ private:
     data::SoundTables tables_;
     audio::FlightSound sound_;
     audio::SampleFormat format_ = audio::SampleFormat::Unsigned8;
+    uint32_t rate_ = kRate;
     uint32_t volume_ = 100; // %
     bool volumeSet_ = false;
     size_t had_ = 0; // of the game's sounds

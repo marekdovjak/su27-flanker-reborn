@@ -4,7 +4,8 @@
 
 What the program needs of the system, behind one interface: the program's start, the window and its GL context,
 input events, files and the user's folder, the log. It knows nothing of the game. Backends: `sdl` (SDL3: Windows, macOS, Linux, iOS,
-Android), `symbian` (native, **planned**, M8; the game on Symbian has its own system code until then, `player.md`). State
+Android). The game on Symbian does not use it and has its own system code (`player.md`; why: `architecture.md` "The game on
+Symbian"). State
 (0.6.0): the SDL backend with one window (shown or hidden,
 in a window or borderless fullscreen, Alt+Enter between them), OpenGL 3.3 core or OpenGL ES 2.0 with the samples, depth
 and stencil bits and swap interval asked, every key of the PC keyboard by its place (its scan code) and a few by name, the window's keyboard
@@ -70,8 +71,7 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
 - **The window**: one object per window with its GL context, made current, high pixel density, resizable unless
   asked otherwise. `WindowSettings` asks:
   - `context`: `Core33` (desktop OpenGL 3.3, core profile; the default) or `Es2` (OpenGL ES 2.0: on the desktop the
-    driver's ES profile, `WGL_EXT_create_context_es2_profile` on Windows; on Linux Mesa's through EGL; Symbian's own,
-    M8). A driver may give a later ES than 2.0; the GL layer reads which (`render-gl.md`). The program's `--gl es2`
+    driver's ES profile, `WGL_EXT_create_context_es2_profile` on Windows; on Linux Mesa's through EGL). A driver may give a later ES than 2.0; the GL layer reads which (`render-gl.md`). The program's `--gl es2`
     (`app.md`). `nativeContext()` is the kind the system has of its own, the program's without `--gl`: `Es2` on the
     iPad, the iPhone (SDL's UIKit window over Apple's OpenGL ES) and Android, which have no desktop OpenGL, else
     `Core33`. There the window is the whole screen, whatever `fullscreen` says.
@@ -443,8 +443,8 @@ Reborn/Reborn/` (`XDG_DATA_HOME` in place of `~/.local/share` when it is set). O
 `sharedFolder()`, the app's documents, which the Files app shows under the program's name: the settings, the log and the
 tracks are found there by the person too. On Android too: there `sharedFolder()` is the app's own folder in the storage a
 computer sees over the cable, `Android/data/io.github.marekdovjak.su27flankerreborn/files/` (the system's own file
-manager hides it from Android 11 on); without that storage SDL's preference path, inside the app. **Planned**: Symbian
-a folder on the memory card (its backend, M8).
+manager hides it from Android 11 on); without that storage SDL's preference path, inside the app. On Symbian a
+folder on the memory card (`architecture.md` "Data").
 
 ## Linux
 

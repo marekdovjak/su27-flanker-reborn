@@ -42,7 +42,6 @@ the ES 2.0 base with any extra optional per platform, never on Symbian.
 - **A Visual Studio solution for Symbian** (Marek's idea, 2026-12-26; low priority as all of Symbian), its own as Android's.
   `../symbian-vs-devkit` builds with GCC 14.2 on Windows and debugs by F5 on the E7 and the 808 through CODA (its readme; in
   EKA2L1 without single step). To find out: whether the player builds with it.
-- **M8, the rest of Symbian** (low priority, Marek 2026-12-26): the native platform backend on the toolchain M0 chose.
 
 ## Done
 
@@ -88,3 +87,4 @@ written and closed: M0 to M6 `git show f26c2b3:.claude/plans/roadmap-plan.md`, t
 | Symbian: the modern look by the graphics chip, with sound (`symbian-modern-plan.md`: the trials of the speed) | 2026-12-29 | `player.md`, `performance.md` |
 | Android on the tablet, with a player's package (`android-plan.md`) | 2026-12-29 | `build.md`, `platform.md`, `performance.md` |
 | The controls assigned by the player (`controls-plan.md`) | 2026-12-30 | `controls.md` |
+| Symbian closed (M8): the player is the game there, no backend of `platform`; its missions fly as on the other platforms, another program in front makes it wait | 2027-01-01 | `player.md`, `architecture.md` "The game on Symbian" |

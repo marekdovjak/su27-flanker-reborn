@@ -5,7 +5,9 @@
 #include "FlightIo.h"
 #include "PlayerBridge.h"
 
+#include "data/Corrections.h"
 #include "data/FlightNotes.h"
+#include "data/Mission.h"
 #include "data/ProgramSettings.h"
 #include "sim/HeadlessFlight.h"
 
@@ -24,6 +26,11 @@ struct FlightOrder
     std::string_view trace;  // the flight's trace, its whole path; empty: none
     std::string_view record; // the mission flown written as a recording, its whole path; empty: not, and
                              // not beside a trace (the phone writes one file as the flight goes)
+    // Of a mission flown: its seed, the original's bugs fixed, and the map's objects that the simulation and the
+    // picture keep (0 to 3, or the game's su27.ini's). A recording has its own.
+    uint32_t seed = 0;
+    data::Corrections corrections;
+    int32_t objectDetail = data::kGameObjectDetail;
     sim::MirrorsUse mirrors = sim::MirrorsUse::Game;
     bool sideColours = false; // the sides' markings in colours
     // What the modern picture draws (ground-distance to render-scale); null: classic flat's.

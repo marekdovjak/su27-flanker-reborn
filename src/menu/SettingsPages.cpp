@@ -1338,7 +1338,9 @@ bool SettingsPages::game(ui::Ui& ui, const SettingsFacts& facts, std::string_vie
     if (facts.corrections &&
         ui.toggle("corrections",
                   row(ui, "Fix the original's bugs",
-                      "in aiming, missiles, AI and air defence; off: as the original has them", 160.0f),
+                      smallChip_ ? "in aiming, missiles, AI and air defence" // (its letters are larger)
+                                 : "in aiming, missiles, AI and air defence; off: as the original has them",
+                      160.0f),
                   settings_.corrections))
     {
         changed("corrections");

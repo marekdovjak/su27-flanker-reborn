@@ -181,6 +181,8 @@ int runFlightLine(bridge::Io& io, const char* line, unsigned length)
     setup.seed = arguments.seed;
     setup.split = arguments.split;
     setup.rates = arguments.rates;
+    setup.corrections = arguments.corrections;
+    setup.objectDetail = arguments.objectDetail;
     setup.writer = "reborn-headless " REBORN_VERSION;
     setup.trace = tracing ? &trace : nullptr;
     setup.time = arguments.time;

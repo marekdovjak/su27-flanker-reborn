@@ -78,10 +78,13 @@ struct Phone
     std::vector<std::string> read;                 // the files' paths in their order
     std::vector<std::unique_ptr<uint8_t[]>> stays; // the menu's memory
     size_t pages = 0;
-    uint32_t stopAt = 0;            // the program ends then; 0: never
-    size_t pagePictures = 0;        // the pages with another picture of a model
-    std::vector<size_t> staysAfter; // the blocks of it after each of the menu's flights
-    std::vector<uint8_t> trace;     // the file openTrace made last
+    uint32_t stopAt = 0;                              // the program ends then; 0: never
+    std::vector<std::pair<uint32_t, uint32_t>> aways; // another program in front, from and to by the ms since the start
+    std::vector<uint32_t> restedAt;                   // the clock at each rest
+    bool restedSounding = false;                      // the sound's stream open in one
+    size_t pagePictures = 0;                          // the pages with another picture of a model
+    std::vector<size_t> staysAfter;                   // the blocks of it after each of the menu's flights
+    std::vector<uint8_t> trace;                       // the file openTrace made last
     std::string traceName;
     std::vector<std::string> lines;
     std::vector<uint32_t> layer = std::vector<uint32_t>(player::kLayerPixels);
@@ -102,6 +105,7 @@ struct Phone
     size_t scenesBegun = 0;
     bool scenes = false;
     uint32_t dayMs = 12 * 60 * 60 * 1000; // at the clock's 0
+    uint32_t startedAt = 1798761600;      // the seconds since 1970 at the clock's 0
     uint32_t clockSetAt = 0;              // the day's time an hour later from then; 0: never
     std::vector<int64_t> sceneTimes;      // of each scene, at its first page
     std::string sceneError;
@@ -281,6 +285,18 @@ struct Phone
         screen.stopping = [](void* c) { return of(c).stopAt != 0 && of(c).now > of(c).stopAt; };
         screen.milliseconds = [](void* c) { return of(c).now; };
         screen.sleep = [](void* c, unsigned ms) { of(c).now += ms; };
+
+        screen.away = [](void* c) { return of(c).awayUntil() != 0; };
+
+        screen.rest = [](void* c)
+        {
+            Phone& p = of(c);
+
+            p.restedAt.push_back(p.now);
+            p.restedSounding = p.restedSounding || p.soundOpen;
+            p.now = std::max(p.now, p.awayUntil());
+        };
+
         screen.hands = [](void* c, player::Hands whose) { of(c).byHand = whose == player::Hands::Flight; };
 
         screen.input = [](void* c, Input* input)
@@ -345,6 +361,8 @@ struct Phone
 
             return phone.dayMs + phone.now + (set ? 60u * 60u * 1000u : 0u);
         };
+
+        screen.seconds = [](void* c) { return of(c).startedAt + of(c).now / 1000; };
 
         screen.sceneBegin = [](void* c, void (*work)(void*, bridge::Io&), void* user)
         {
@@ -425,6 +443,20 @@ struct Phone
         }
 
         return screen;
+    }
+
+    // When the program now in front goes; 0: none is.
+    uint32_t awayUntil() const
+    {
+        for (const auto& [from, to] : aways)
+        {
+            if (now >= from + 1000 && now < to + 1000 && (stopAt == 0 || now <= stopAt))
+            {
+                return to + 1000;
+            }
+        }
+
+        return 0;
     }
 
     player::Ending fly(const std::string& line)

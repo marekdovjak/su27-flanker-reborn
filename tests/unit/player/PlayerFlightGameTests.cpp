@@ -309,6 +309,80 @@ TEST_CASE("player flight game: flown by the keyboard, replayed the same")
     }
 }
 
+TEST_CASE("player flight game: left for another program twice and gone on with, replayed the same")
+{
+    if (!gameThere())
+    {
+        return;
+    }
+
+    for (const bool modern : {false, true})
+    {
+        CAPTURE(modern);
+
+        const uint32_t late = modern ? 6100 : 0;
+        const uint32_t call = 10 * 60 * 1000;
+        Phone phone;
+
+        phone.modern = modern;
+        phone.sounds = true;
+        phone.aways = {{late + 3000, late + 3000 + call}, {late + call + 6000, late + call + 7000}};
+        phone.key(late + 1000, late + 20 * call, 0x0E); // to the left, held when the call comes
+
+        Input lost{};
+
+        lost.kind = Input::Kind::Lost; // as the window gives it
+        phone.script.emplace_back(late + 3000, lost);
+        phone.key(late + call + 4000, late + call + 5000, 0x11);            // back
+        phone.key(late + call + 12000, late + call + 12100, 'Q', 17, 0xA0); // Ctrl+Q
+
+        const player::Ending ending = phone.fly("--mission T_FREEF.MIS --seed 1234 --split 0 --trace live.trace "
+                                                "--sound modern --sound-volume 100");
+
+        INFO(phone.log());
+        CHECK(ending == player::Ending::Ended);
+        CHECK(phone.restedAt.size() == 2);
+        CHECK_FALSE(phone.restedSounding);
+        CHECK(phone.soundsOpened == 3);
+        CHECK(phone.soundGaps == (modern ? 1 : 0)); // the modern look's first pictures, as in a flight never left
+        CHECK_FALSE(phone.soundOpen);
+
+        bool same = false;
+        const std::vector<Moment> moments = replayed(phone, "T_FREEF.MIS", same);
+
+        CHECK(same);
+        REQUIRE(moments.size() >= 9);
+
+        // 12 s less the second time away at 16 steps a second: no step of the ten minutes, none lost.
+        CHECK(moments.back().step >= 160);
+        CHECK(moments.back().step <= 192);
+        CHECK(moments[2].bank < -1000);
+        CHECK(std::abs(moments[5].bank - moments[4].bank) < 100); // the stick let go
+        CHECK(moments.back().altitude > moments[5].altitude);     // and pulled after the return
+    }
+}
+
+TEST_CASE("player flight game: the program ended while another is in front ends the flight at once")
+{
+    if (!gameThere())
+    {
+        return;
+    }
+
+    Phone phone;
+
+    phone.sounds = true;
+    phone.aways = {{2000, 60 * 60 * 1000}};
+    phone.stopAt = 2000 + 1000 + 30; // closed from the list of programs soon after
+
+    const player::Ending ending = phone.fly("--mission T_FREEF.MIS --sound modern --sound-volume 100");
+
+    INFO(phone.log());
+    CHECK(ending == player::Ending::Stopped);
+    CHECK(phone.soundsOpened == 1);
+    CHECK_FALSE(phone.soundOpen);
+}
+
 TEST_CASE("player sound: the phone's volume keys step from nothing to the whole and stay there")
 {
     CHECK(player::volumeAfter(100, 1) == 100);

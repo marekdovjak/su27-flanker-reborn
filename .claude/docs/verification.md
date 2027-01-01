@@ -999,7 +999,7 @@ edge walk's rounding (`render-classic.md` "The polygon") against the exact line.
 
 ### The modern picture in OpenGL ES 2.0
 
-The modern renderer uses OpenGL ES 2.0's feature set only (`render-gl.md`), so the phones can draw it (M8). Kept by
+The modern renderer uses OpenGL ES 2.0's feature set only (`render-gl.md`), so the phones can draw it. Kept by
 `ctest`'s `modern-es2-<flight>`, every flight with a file in `tests/modern/` (`tests/tools/ModernEs2.cmake`): the
 modern pictures of `modern-agree-<flight>` (the world alone and with the overlay, 640 x 480, the flat look, the original's field of view,
 reach and detail) drawn twice, in a hidden window with `--gl core` (desktop GL 3.3) and with `--gl es2` (OpenGL ES
@@ -1436,7 +1436,7 @@ GCC and Clang on Linux and A and B in EKA2L1; the joystick's units (`JoystickTes
 (`SmoothPictureTests.cpp`, `ConvexTilesTests.cpp`) pass there (522 cases on Symbian, no failure); the 38 `sim-*`
 flights on Linux and the 35 of `run-flights.sh` equal their references, all 954 frames of the 23 flights of pictures
 the same byte for byte as Windows x64 Release's (GCC, Clang, A, B), the seven `TB_VS_MB` tracks played to their ends
-on A and B. Classic smooth's picture itself is drawn only with a window (Windows; Symbian's with M8). Not yet run: the
+on A and B. Classic smooth's picture itself is drawn only with a window (Windows; the phones have none). Not yet run: the
 Mac (off), the phones.
 
 The mirrors, the clock's and map's views, the ground radar's point at the recording's own pictures and M6g's survey
@@ -1469,7 +1469,7 @@ original's: no build is compared with another byte for byte; each build runs the
 **Verified** 2026-12-21 (M5 step 12): MSVC x64 Debug and Release, GCC and Clang on Linux, Apple Clang on the Mac
 (arm64), and A and B in EKA2L1 (the camera, the bands' slices, the smooth motion, the overlay's layout, the models'
 meshes and the objects chosen and posed: 292 cases, no failure). The modern pictures themselves are compared
-between two contexts on one machine ("The modern picture in OpenGL ES 2.0"); between platforms with M7 and M8.
+between two contexts on one machine ("The modern picture in OpenGL ES 2.0").
 
 ## Local checks
 

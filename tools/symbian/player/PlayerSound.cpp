@@ -137,26 +137,51 @@ void PlayerSound::frame(const sim::World& world)
     sound_.frame(world);
 }
 
+void PlayerSound::pause()
+{
+    if (open_)
+    {
+        sound_.pause();
+        open_ = false;
+        screen_.soundClose(screen_.context);
+    }
+}
+
+void PlayerSound::resume()
+{
+    if (playing_ && !open_)
+    {
+        playing_ = start(format_, rate_);
+
+        if (playing_)
+        {
+            sound_.resume();
+        }
+    }
+}
+
 void PlayerSound::end()
 {
     if (open_)
     {
-        playing_ = false;
         open_ = false;
         screen_.soundClose(screen_.context);
-
-        if (volumeSet_)
-        {
-            bridge::Path line;
-
-            bridge::log(io_, line.add("player.volume=").number(volume_).add(" %, by the phone's keys").view());
-        }
     }
+
+    if (playing_ && volumeSet_)
+    {
+        bridge::Path line;
+
+        bridge::log(io_, line.add("player.volume=").number(volume_).add(" %, by the phone's keys").view());
+    }
+
+    playing_ = false;
 }
 
 bool PlayerSound::start(audio::SampleFormat format, uint32_t rate)
 {
     format_ = format;
+    rate_ = rate;
     open_ = screen_.soundOpen(screen_.context, rate);
 
     return open_;

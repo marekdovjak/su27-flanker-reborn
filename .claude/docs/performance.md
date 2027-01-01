@@ -24,7 +24,7 @@ from these numbers (`app.md` "The settings", `menu.md` "The settings").
 - **Reference machines**: the slowest target phone (an ARM11 at 680 MHz), a faster one (1.3 GHz), a Windows PC.
 - **Measured**: the time of one 1/16 s step of the simulation (the worst over a flight, headless), the frame time of
   each renderer, the peak memory.
-- **Budgets** for the phones are set in M0 from measurements there and checked at M3, M4, M6 and M8: the simulation's
+- **Budgets** for the phones are set in M0 from measurements there and checked at M3, M4 and M6: the simulation's
   step within a quarter of its 62.5 ms (15.6 ms, `architecture.md` "The budgets"), in a thread with 256 KB of stack
   and a heap of up to 64 MB.
 
