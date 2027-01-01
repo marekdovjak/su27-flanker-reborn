@@ -33,12 +33,7 @@ the ES 2.0 base with any extra optional per platform, never on Symbian.
 
 ## Later
 
-- **A Visual Studio solution for Android** (Marek, 2026-12-26: separate, not in `vs/Su27FlankerReborn.slnx`, which must open and
-  build without Android's tools). Written by `tools/vs/generate.py` over the same sources; its projects start this project's
-  own CMake presets and scripts (build, package, install, start), so there is one build, not two. To find out: whether Visual
-  Studio can debug the C++ code on the device (its own Android part for C++ is a download to ask for; the NDK brings LLDB,
-  not GDB). If not comfortably, the solution builds and starts, and that is said. *Check*: built and started in the emulator
-  from Visual Studio; a breakpoint, if debugging works.
+- **Android debugged from Visual Studio**: only with a download (`build.md` "A Visual Studio solution for Android").
 - **M8, the rest of Symbian** (low priority, Marek 2026-12-26): the native platform backend on the toolchain M0 chose.
 
 ## Done

@@ -208,6 +208,29 @@ it is relative; nothing of a machine is in it.
   trace-diff and frame-diff cases, the reference flights) are not in the solution: run the built programs by hand,
   or the CMake build.
 
+## A Visual Studio solution for Android
+
+`vs/android/Su27FlankerRebornAndroid.slnx`, apart from the one for Windows, which needs nothing of Android. One project
+that starts `tools/android/app.sh`, so there is one build: the package it makes is `app.sh`'s own. What the machine needs is
+`setup.md` "Android", Git for Windows and Python.
+
+- **Open** it in Visual Studio; the sources of the program and its libraries, Android's Java part and the scripts are in the
+  project, written by `tools/vs/generate.py` from CMake's model for Windows (Android's tools are not asked).
+- **The configuration** says what for: `Debug Emulator`, `Release Emulator` (x86-64), `Debug Device`, `Release Device`
+  (ARM 64).
+- **Build** makes `build/android/app/flanker-reborn.apk`, only what changed compiled. Errors are in the Error List and lead
+  to their line. A build cancelled ends everything it started (`tools/android/limited.py`).
+- **Ctrl+F5** builds, installs and starts it (`tools/vs/run-android.sh`), its log in a window: S there stops the program, any
+  other key leaves it running. The emulator is this project's own, started when it does not run, and has no window
+  (`emulator.sh screen FILE.png` takes its picture, `emulator.sh stop` ends it). A device: the only one connected, else
+  `RebornAndroidDevice` in `vs/local.props`.
+- **No debugging of the C++ code**: F5 does what Ctrl+F5 does. Visual Studio debugs Android through GDB alone, and the NDK
+  has had none since r24, only LLDB. What it would take is a download: Visual Studio's component `Component.MDD.Android`
+  ("C++ Android development tools", 1.3 MB, which Microsoft no longer supports) and the NDK r23c
+  (`Component.Android.NDK.R23C`, 788 MB) for its GDB, older than what r30's Clang writes. Not tried.
+- **`vs/android/Android.props`** (by hand): the commands and IntelliSense's settings, the NDK's Clang with its headers. `ToolsetISenseIdentifier` chooses
+  Visual Studio's engine for Android; without it the sources are read as Microsoft's compiler reads them.
+
 ## A Visual Studio solution for Symbian
 
 `vs/symbian/Su27FlankerRebornSymbian.slnx`: the player alone, one project that starts

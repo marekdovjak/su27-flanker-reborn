@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- How vs/android's project builds, starts and reads the sources (.claude/docs/build.md "A Visual Studio solution for
+     Android"). Written by hand, not by tools/vs/generate.py; imported after Microsoft.Cpp.props. The configurations:
+     Debug or Release, for the emulator (x86-64) or a device (ARM 64). -->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <RebornAbi>x86_64</RebornAbi>
+    <RebornAbi Condition="$(Configuration.EndsWith(' Device'))">arm64-v8a</RebornAbi>
+    <RebornAndroidConfig>$(Configuration.Split(' ')[0])</RebornAndroidConfig>
+    <RebornBash>$([MSBuild]::GetRegistryValueFromView('HKEY_LOCAL_MACHINE\SOFTWARE\GitForWindows', 'InstallPath', null, RegistryView.Registry64))\bin\bash.exe</RebornBash>
+    <!-- The NDK as tools/android/common.sh finds it: for IntelliSense alone; the scripts look for themselves. -->
+    <RebornNdk>$(ANDROID_NDK_HOME)</RebornNdk>
+    <RebornNdks>$(LOCALAPPDATA)\Android\Sdk\ndk</RebornNdks>
+    <RebornNdks Condition="'$(ANDROID_HOME)'!=''">$(ANDROID_HOME)\ndk</RebornNdks>
+    <RebornNdks Condition="!Exists('$(RebornNdks)')">$(USERPROFILE)\Android\ndk</RebornNdks>
+    <RebornNdk Condition="'$(RebornNdk)'=='' and Exists('$(RebornNdks)')">$([System.Text.RegularExpressions.Regex]::Replace($([System.String]::Join(';', $([System.IO.Directory]::GetDirectories('$(RebornNdks)')))), '^.*;', ''))</RebornNdk>
+  </PropertyGroup>
+
+  <!-- limited.py: whatever the build starts ends with it, a build cancelled in Visual Studio too. -->
+  <PropertyGroup>
+    <RebornBuild>cd /d "$(RebornRoot)" &amp;&amp; set "REBORN_APP_CONFIG=$(RebornAndroidConfig)" &amp;&amp; python -I tools\android\limited.py 3600 "$(RebornBash)" tools/android/app.sh build $(RebornAbi)</RebornBuild>
+    <RebornClean>cd /d "$(RebornRoot)" &amp;&amp; (if exist build\android-app-$(RebornAbi.Replace('x86_64', 'x64').Replace('arm64-v8a', 'arm64')) rmdir /s /q build\android-app-$(RebornAbi.Replace('x86_64', 'x64').Replace('arm64-v8a', 'arm64'))) &amp;&amp; (if exist build\android\app\flanker-reborn.apk del build\android\app\flanker-reborn.apk)</RebornClean>
+    <NMakeBuildCommandLine>$(RebornBuild)</NMakeBuildCommandLine>
+    <NMakeCleanCommandLine>$(RebornClean)</NMakeCleanCommandLine>
+    <NMakeReBuildCommandLine>$(RebornClean) &amp;&amp; $(RebornBuild)</NMakeReBuildCommandLine>
+    <NMakeOutput>$(RebornRoot)build\android\app\flanker-reborn.apk</NMakeOutput>
+  </PropertyGroup>
+
+  <!-- Ctrl+F5 (and F5: no debugger for Android here): installed, started, its log in the window. -->
+  <PropertyGroup>
+    <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
+    <LocalDebuggerCommand>$(RebornBash)</LocalDebuggerCommand>
+    <LocalDebuggerCommandArguments>tools/vs/run-android.sh $(Configuration.Split(' ')[1])</LocalDebuggerCommandArguments>
+    <LocalDebuggerCommandArguments Condition="'$(RebornAndroidDevice)'!=''">$(LocalDebuggerCommandArguments) $(RebornAndroidDevice)</LocalDebuggerCommandArguments>
+    <LocalDebuggerWorkingDirectory>$(RebornRoot)</LocalDebuggerWorkingDirectory>
+  </PropertyGroup>
+
+  <!-- IntelliSense: Visual Studio's own engine for Android (ToolsetISenseIdentifier; without it the engine reads the
+       sources as Microsoft's compiler), the NDK's headers; the API level is what the engine does not know itself. -->
+  <PropertyGroup>
+    <CLToolPath>$(RebornNdk)\toolchains\llvm\prebuilt\windows-x86_64\bin</CLToolPath>
+    <CLToolExe>clang++.exe</CLToolExe>
+    <RebornTriple>x86_64-none-linux-android24</RebornTriple>
+    <RebornTriple Condition="'$(RebornAbi)'=='arm64-v8a'">aarch64-none-linux-android24</RebornTriple>
+    <RebornSysroot>$(CLToolPath)\..\sysroot\usr\include</RebornSysroot>
+    <RebornClangHeaders Condition="Exists('$(CLToolPath)')">$([System.Text.RegularExpressions.Regex]::Replace($([System.String]::Join(';', $([System.IO.Directory]::GetDirectories('$(CLToolPath)\..\lib\clang')))), '^.*;', ''))</RebornClangHeaders>
+    <IncludePath>$(RebornSysroot)\c++\v1;$(RebornClangHeaders)\include;$(RebornSysroot)\$(RebornTriple.Replace('none-linux-android24', 'linux-android'));$(RebornSysroot)</IncludePath>
+    <ExternalIncludePath></ExternalIncludePath>
+    <ToolsetISenseIdentifier>Android.x64*</ToolsetISenseIdentifier>
+    <ToolsetISenseIdentifier Condition="'$(RebornAbi)'=='arm64-v8a'">Android.arm64*</ToolsetISenseIdentifier>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <ClangMode>true</ClangMode>
+      <CppLanguageStandard>c++20</CppLanguageStandard>
+      <AdditionalOptions>--target=$(RebornTriple) -Wall -Wextra -Wpedantic</AdditionalOptions>
+      <PreprocessorDefinitions>__ANDROID_MIN_SDK_VERSION__=24;__ANDROID_API__=24;REBORN_VERSION="$(RebornVersion)"</PreprocessorDefinitions>
+      <PreprocessorDefinitions Condition="'$(RebornAndroidConfig)'=='Release'">NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <!-- SDL's headers, where app.sh takes them from: the desktop's build, else Android's own. -->
+      <AdditionalIncludeDirectories>$(RebornRoot)src;$(RebornRoot)build\windows-msvc-x64\_deps\sdl3-src\include;$(RebornRoot)build\android-app-x64\_deps\sdl3-src\include;$(RebornRoot)build\android-app-arm64\_deps\sdl3-src\include;$(RebornRoot)build\vs-cmake\x64\_deps\sdl3-src\include</AdditionalIncludeDirectories>
+    </ClCompile>
+  </ItemDefinitionGroup>
+</Project>

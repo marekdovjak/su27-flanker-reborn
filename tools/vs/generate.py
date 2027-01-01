@@ -10,7 +10,7 @@ the third party's projects and the solution. Every path in the output is relativ
 not know, or an absolute path in what it writes, stops it.
 
 The phones' solutions have one project each, which starts this project's own scripts (their Android.props and
-Symbian.props, by hand) and lists the sources: Symbian's from
+Symbian.props, by hand) and lists the sources: Android's from the same model, Symbian's from
 tests/symbian/build-gcc14.cmd. Neither needs its phone's tools here.
 
 Run from anywhere on Windows with Visual Studio installed:
@@ -967,6 +967,8 @@ def write_solution(targets, sdl_platforms, written):
 
 
 PHONES = {
+    "android": ("Su27FlankerRebornAndroid", "Android.props",
+                ["Debug Emulator", "Release Emulator", "Debug Device", "Release Device"]),
     "symbian": ("Su27FlankerRebornSymbian", "Symbian.props", ["Debug", "Release"]),
 }
 
@@ -974,6 +976,16 @@ PHONES = {
 def files_of(patterns):
     """Repository paths of the files that match, in an order of their own; build output and caches are in none."""
     return sorted({f.relative_to(ROOT).as_posix() for p in patterns for f in ROOT.glob(p) if f.is_file()})
+
+
+def android_sources(targets):
+    """The application's sources: those of every library and of the program in src/, but Windows' own resources."""
+    found = set()
+    for t in targets.values():
+        if t.source_dir.split("/")[0] == "src":
+            found.update(s for s in target_sources(t)[0] if s.startswith("src/") and "/windows/" not in s)
+    return sorted(found) + files_of(["src/app/android/**/*.java", "src/app/android/**/*.xml", "tools/android/*.*",
+                                     "tools/vs/run-android.sh"])
 
 
 def symbian_sources():
@@ -1093,6 +1105,7 @@ def main():
     write_sdl_project(sdl_pin["folder"], sdl_platforms, written)
     write_fetch_project(pins, written)
     write_solution(targets, sdl_platforms, written)
+    write_phone("android", android_sources(targets), written)
     player = symbian_sources()
     write_phone("symbian", player, written, symbian_parts(player))
 
