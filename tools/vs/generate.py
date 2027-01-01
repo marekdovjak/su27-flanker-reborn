@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Writes the Visual Studio solution vs/Su27FlankerReborn.slnx and its projects from CMake's own model of the build.
+"""Writes the Visual Studio solution vs/Su27FlankerReborn.slnx and its projects from CMake's own model of the build, and
+the two for the phones, vs/android/ and vs/symbian/.
 
 CMake stays the build of record (.claude/docs/build.md "A Visual Studio solution"). This configures the presets
 windows-msvc-x64 and windows-msvc-x86 into build/vs-cmake/<arch> with a File API query (codemodel v2), reads every
@@ -7,6 +8,10 @@ target of this project, its sources, compiler settings and libraries, and writes
 the third party's projects and the solution. Every path in the output is relative; the two local folders of the tests
 (REBORN_GAME_DIR, REBORN_TRACES_DIR) become MSBuild properties of vs/local.props. A compiler or linker flag it does
 not know, or an absolute path in what it writes, stops it.
+
+The phones' solutions have one project each, which starts this project's own scripts (their Android.props and
+Symbian.props, by hand) and lists the sources: Symbian's from
+tests/symbian/build-gcc14.cmd. Neither needs its phone's tools here.
 
 Run from anywhere on Windows with Visual Studio installed:
     python tools/vs/generate.py            configure both presets and write vs/
@@ -694,7 +699,7 @@ def write_target(t, targets, written):
                   written)
 
 
-def write_filters(name, items, written):
+def write_filters(name, items, written, folder_out=None):
     folders = set()
     for _, _, folder in items:
         parts = folder.split("/")
@@ -715,7 +720,7 @@ def write_filters(name, items, written):
                   f"    </{kind}>"]
     lines.append("  </ItemGroup>")
     lines.append("</Project>")
-    write_text(project_dir(name) / f"{name}.vcxproj.filters", "\n".join(lines) + "\n", written)
+    write_text((folder_out or project_dir(name)) / f"{name}.vcxproj.filters", "\n".join(lines) + "\n", written)
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -958,6 +963,102 @@ def write_solution(targets, sdl_platforms, written):
 
 
 # ---------------------------------------------------------------------------------------------------------------------
+# The phones
+
+
+PHONES = {
+    "symbian": ("Su27FlankerRebornSymbian", "Symbian.props", ["Debug", "Release"]),
+}
+
+
+def files_of(patterns):
+    """Repository paths of the files that match, in an order of their own; build output and caches are in none."""
+    return sorted({f.relative_to(ROOT).as_posix() for p in patterns for f in ROOT.glob(p) if f.is_file()})
+
+
+def symbian_sources():
+    """The player's sources: build-gcc14.cmd's lists but the tests and the headless program, and their headers."""
+    text = (ROOT / "tests" / "symbian" / "build-gcc14.cmd").read_text(encoding="utf-8")
+    names = [n for m in re.finditer(r"^for %%f in \((.*?)\) do \($", text, re.M) for n in m.group(1).split()]
+    names += re.findall(r"^call :(?:compile|symbian) ([^%\s]+)", text, re.M)
+    places = {"player": "tools/symbian/player", "shared": "tools/symbian/shared", "src": "src"}
+    sources = set()
+    for name in names:
+        top, rest = name.replace("\\", "/").split("/", 1)
+        if top in places:
+            path = f"{places[top]}/{rest}.cpp"
+            if not (ROOT / path).is_file():
+                raise GenerateError(f"tests/symbian/build-gcc14.cmd: no such source: {path}")
+            sources.add(path)
+    if not any(s.startswith("tools/") for s in sources) or not any(s.startswith("src/") for s in sources):
+        raise GenerateError("tests/symbian/build-gcc14.cmd: its lists of sources not found")
+    folders = {str(Path(s).parent.as_posix()) for s in sources} - {"src/app"}
+    headers = files_of([f"{f}/*.h" for f in sorted(folders | {"src/core"})] + ["src/app/VirtualJoystick.h"])
+    return sorted(sources | set(headers)) + files_of([
+        "tests/symbian/build-gcc14.cmd", "tools/symbian/compile-changed.py", "tools/symbian/player/*.sh",
+        "tools/symbian/coda/*.py", "tools/vs/run-symbian.ps1"])
+
+
+def symbian_parts(sources):
+    """Those of the player's sources that build-gcc14.cmd compiles with the SDK's headers, gcce.h first."""
+    text = (ROOT / "tests" / "symbian" / "build-gcc14.cmd").read_text(encoding="utf-8")
+    names = " ".join(re.findall(r"^call :symbian ([^%\s]+)", text, re.M)
+                     + re.findall(r"^for %%f in \((.*?)\) do \(\n\s*call :symbian ", text, re.M))
+    parts = {s for s in sources if s.endswith(".cpp") and s.startswith("tools/symbian/")
+             and s[len("tools/symbian/"):-len(".cpp")].replace("/", "\\") in names.split()}
+    if not parts:
+        raise GenerateError("tests/symbian/build-gcc14.cmd: its Symbian parts not found")
+    return parts
+
+
+def phone_item(source, sdk_parts):
+    item = f'    <{item_kind(source)} Include="{relative_from_project(source)}"'
+    if source not in sdk_parts:
+        return [item + " />"]
+    return [item + ">",
+            "      <AdditionalIncludeDirectories>$(RebornSdkFolders);%(AdditionalIncludeDirectories)"
+            "</AdditionalIncludeDirectories>",
+            "      <ForcedIncludeFiles>$(RebornSdkFirst)</ForcedIncludeFiles>",
+            f"    </{item_kind(source)}>"]
+
+
+def write_phone(folder, sources, written, sdk_parts=frozenset()):
+    name, props, configs = PHONES[folder]
+    version = re.search(r"^project\(Su27FlankerReborn VERSION (\S+)", (ROOT / "CMakeLists.txt").read_text(encoding="utf-8"),
+                        re.M).group(1)
+    lines = project_header(name, ["x64"], configs, "Makefile")
+    lines += ["  <PropertyGroup>",
+              f"    <RebornVersion>{version}</RebornVersion>",
+              "  </PropertyGroup>",
+              f'  <Import Project="$(MSBuildThisFileDirectory){props}" />',
+              "  <ItemGroup>"]
+    lines += [line for s in sources for line in phone_item(s, sdk_parts)]
+    lines += ["  </ItemGroup>",
+              '  <Import Project="$(VCTargetsPath)\\Microsoft.Cpp.targets" />',
+              "</Project>"]
+    write_text(VS / folder / f"{name}.vcxproj", "\n".join(lines) + "\n", written)
+    write_filters(name, [(item_kind(s), relative_from_project(s), str(Path(s).parent.as_posix())) for s in sources],
+                  written, VS / folder)
+
+    lines = ["<!-- Generated by tools/vs/generate.py: do not edit, regenerate"
+             f" (.claude/docs/build.md \"A Visual Studio solution for {folder.capitalize()}\"). -->",
+             "<Solution>",
+             "  <Configurations>"]
+    if configs != ["Debug", "Release"]:  # those two are Visual Studio's default
+        lines += [f'    <BuildType Name="{c}" />' for c in configs]
+    lines += ['    <Platform Name="x64" />',
+              "  </Configurations>",
+              '  <Folder Name="/solution/">',
+              f'    <File Path="{props}" />',
+              '    <File Path="../local.props.example" />',
+              '    <File Path="../Reborn.props" />',
+              "  </Folder>",
+              f'  <Project Path="{name}.vcxproj" DefaultStartup="true" Id="{guid(name)[1:-1].lower()}" />',
+              "</Solution>"]
+    write_text(VS / folder / f"{name}.slnx", "\n".join(lines) + "\n", written)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
 
 
 def main():
@@ -992,18 +1093,20 @@ def main():
     write_sdl_project(sdl_pin["folder"], sdl_platforms, written)
     write_fetch_project(pins, written)
     write_solution(targets, sdl_platforms, written)
+    player = symbian_sources()
+    write_phone("symbian", player, written, symbian_parts(player))
 
     # Projects of targets that are gone.
     current = {t for t in targets} | {"SDL3", FETCH_PROJECT}
     for folder in VS.iterdir():
-        if folder.is_dir() and folder.name not in current:
+        if folder.is_dir() and folder.name not in current and folder.name not in PHONES:
             files = list(folder.iterdir())
             if files and all(f.name.endswith((".vcxproj", ".vcxproj.filters")) for f in files):
                 for f in files:
                     f.unlink()
                 folder.rmdir()
                 print(f"generate: removed vs/{folder.name}/ (no such target now)")
-    print(f"generate: wrote {len(written)} files: vs/{SOLUTION} and {len(current)} projects")
+    print(f"generate: wrote {len(written)} files: vs/{SOLUTION} and {len(current)} projects, vs/android, vs/symbian")
 
 
 if __name__ == "__main__":

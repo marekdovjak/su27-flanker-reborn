@@ -10,5 +10,7 @@
     <!-- A track reborn run from Visual Studio plays, e.g. GATTACK1.TRK (a path, else its name in the game folder or
          its MISSION folder); empty: the data viewer. Needs RebornGameDir. -->
     <RebornPlay></RebornPlay>
+    <!-- vs/symbian: the address CODA shows on the phone, as 192.168.1.50:1534. -->
+    <RebornSymbianPhone></RebornSymbianPhone>
   </PropertyGroup>
 </Project>

@@ -649,7 +649,7 @@ tools/msvc.cmd      a command in the Visual Studio tools' environment
 tools/trace-diff/   the comparison of two state traces, a desktop program (trace.md)
 tools/frame-diff/   the comparison of two recorded frames, a desktop program (frames.md)
 tools/              the other desktop programs, the checks, the packages, Linux and Android: build.md "Key Files"
-vs/                 the Visual Studio solution, generated (build.md)
+vs/                 the Visual Studio solutions, generated: Windows, android/, symbian/ (build.md)
 docs/               the project's page and the readme's pictures (website.md, video.md)
 third_party/        SDL3, doctest; ANGLE planned: each pinned by version and hash, its licence listed
 .claude/            the knowledge base, rules, plans, hooks

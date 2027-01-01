@@ -84,10 +84,12 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
 - `tests/symbian/` — the portable unit tests as a Symbian program, its builds with compilers A and B.
 - `tools/msvc.cmd`, `tools/msvc-x86.cmd`, `tools/msvc-arm64.cmd` — run a command in the Visual Studio x64 (x86, ARM64)
   tools' environment.
-- `tools/vs/generate.py` — writes the Visual Studio solution and its projects from CMake's model ("A Visual Studio
+- `tools/vs/generate.py` — writes the Visual Studio solutions (Windows, Android, Symbian) and their projects from CMake's model ("A Visual Studio
   solution").
 - `vs/` — the solution `vs/Su27FlankerReborn.slnx`, a project per target (generated), `vs/Reborn.props` (written by
-  hand), `vs/local.props.example`.
+  hand), `vs/local.props.example`; `vs/android/` and `vs/symbian/`, the phones' solutions, each a project (generated) with
+  its `.props` (by hand).
+- `tools/vs/run-android.sh`, `tools/vs/run-symbian.ps1` — what Ctrl+F5 starts in the phones' solutions.
 - `tools/check.sh` — the local check: every build and test of the development machine in one run.
 - `tools/package.sh`, `tools/package-mac.sh`, `tools/package-linux.sh`, `tools/package-android.sh` — the packages for a
   player on Windows, the Mac, Linux and Android ("The package"); `tools/package/linux/add-to-menu.sh` — goes into Linux's;
@@ -206,6 +208,27 @@ it is relative; nothing of a machine is in it.
   trace-diff and frame-diff cases, the reference flights) are not in the solution: run the built programs by hand,
   or the CMake build.
 
+## A Visual Studio solution for Symbian
+
+`vs/symbian/Su27FlankerRebornSymbian.slnx`: the player alone, one project that starts
+`tests/symbian/build-gcc14.cmd player` ("Building for Symbian"; `C:\Symbian` as `setup.md` says).
+
+- **Build**, `Release`: `build/symbian/reborn_player_gcc14.sisx`, the same program as the whole script makes (the
+  `.exe` differs in its time and checksum alone), and its `.elf` with the debugger's information. `Debug`: the same with
+  `-Og`, into `build/symbian/debug/`. The sources are compiled where they lie, only what changed, `REBORN_JOBS` (4) at a
+  time: a minute the first time, three seconds when nothing changed.
+- **The sources** listed are those of the script's own lists, with their headers.
+- **Ctrl+F5** installs the player by CODA and starts it (`tools/vs/run-symbian.ps1`, `tools/symbian/coda/coda.py`);
+  the phone's address is `RebornSymbianPhone` in `vs/local.props`.
+- **No debugging**: F5 does what Ctrl+F5 does. Tried with `symbian-vs-devkit`'s `coda_gdbserver.py` and a made-up phone
+  (2027-01-01): gdb stops at a line of the sources, but Visual Studio's `Debug.MIDebugLaunch`, called by a script from F5,
+  started no debugger. Ctrl+F5 and the player's own log are the way.
+- **`vs/symbian/Symbian.props`** (by hand): the commands and IntelliSense's settings, the script's defines and folders.
+  `ToolsetISenseIdentifier` chooses Visual Studio's engine for GCC on ARM; without it every header of GCC is an error. The
+  parts with the SDK's headers, which the script compiles apart, have them in the project file by file;
+  `vs/symbian/IntelliSense.h`, read by IntelliSense alone, silences two errors GCC does not find in the SDK. IntelliSense
+  takes the headers the build fixes, so those parts are right after the first build.
+
 ## Building for Linux
 
 GCC, x86-64. On a Linux machine with GCC 13, CMake 3.28, Ninja and SDL3's development packages (the list is
@@ -276,6 +299,8 @@ with M8.
   symbian\build-gcc14.cmd` (`tools/check.sh` writes it), and `send.sh` queues it in the main checkout's `build/vm`.
   The objects go to the linker through response files (`lib.rsp`, `tests.rsp`, `headless.rsp` in the work folder
   `C:\reborn-build\unit-gcc14`; `shared.rsp`, `player.rsp` and `gl.rsp`, what draws by OpenGL, too): the list is longer than cmd's 8,191 characters.
+  `build-gcc14.cmd player [debug]` builds the player alone for the work on it, only what changed
+  ("A Visual Studio solution for Symbian"; `tools/symbian/compile-changed.py`).
   Its two lists of sources (the libraries' and the tests') are written by hand: `tools/symbian/check-gcc14-lists.sh`
   compares them with CMake's (the `.cpp` files of
   `src/{data,sim,scene,ui,menu,render/{classic,modern,gl,ui,touch},audio}`'s

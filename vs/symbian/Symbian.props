@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- How vs/symbian's project builds, starts and reads the sources (.claude/docs/build.md "A Visual Studio solution for
+     Symbian"). Written by hand, not by tools/vs/generate.py; imported after Microsoft.Cpp.props. Release is the player
+     tests/symbian/build-gcc14.cmd makes for everybody, Debug the same with -Og. -->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <RebornMode>player</RebornMode>
+    <RebornMode Condition="'$(Configuration)'=='Debug'">player debug</RebornMode>
+    <RebornOut>$(RebornRoot)build\symbian\</RebornOut>
+    <RebornOut Condition="'$(Configuration)'=='Debug'">$(RebornRoot)build\symbian\debug\</RebornOut>
+    <RebornWork>$(RebornRoot)build\symbian\player-gcc14</RebornWork>
+    <RebornWork Condition="'$(Configuration)'=='Debug'">$(RebornRoot)build\symbian\player-gcc14-debug</RebornWork>
+  </PropertyGroup>
+
+  <!-- limited.py: whatever the build starts ends with it, a build cancelled in Visual Studio too. -->
+  <PropertyGroup>
+    <RebornBuild>cd /d "$(RebornRoot)" &amp;&amp; python -I tools\android\limited.py 1800 "$(ComSpec)" /c tests\symbian\build-gcc14.cmd $(RebornMode)</RebornBuild>
+    <RebornClean>(if exist "$(RebornWork)" rmdir /s /q "$(RebornWork)") &amp;&amp; (if exist "$(RebornOut)reborn_player_gcc14.sisx" del "$(RebornOut)reborn_player_gcc14.sisx" "$(RebornOut)reborn_player_gcc14.elf")</RebornClean>
+    <NMakeBuildCommandLine>$(RebornBuild)</NMakeBuildCommandLine>
+    <NMakeCleanCommandLine>$(RebornClean)</NMakeCleanCommandLine>
+    <NMakeReBuildCommandLine>$(RebornClean) &amp;&amp; $(RebornBuild)</NMakeReBuildCommandLine>
+    <NMakeOutput>$(RebornOut)reborn_player_gcc14.sisx</NMakeOutput>
+  </PropertyGroup>
+
+  <!-- Ctrl+F5: installed on the phone by CODA and started (F5 the same: no debugger here). -->
+  <PropertyGroup>
+    <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
+    <LocalDebuggerCommand>$(SystemRoot)\System32\WindowsPowerShell\v1.0\powershell.exe</LocalDebuggerCommand>
+    <LocalDebuggerCommandArguments>-NoProfile -ExecutionPolicy Bypass -File tools\vs\run-symbian.ps1 -Package "$(NMakeOutput)" -Phone "$(RebornSymbianPhone)"</LocalDebuggerCommandArguments>
+    <LocalDebuggerWorkingDirectory>$(RebornRoot)</LocalDebuggerWorkingDirectory>
+  </PropertyGroup>
+
+  <!-- IntelliSense: Visual Studio's own engine for GCC on ARM (ToolsetISenseIdentifier; without it the engine reads the
+       sources as Microsoft's compiler), GCC 14.2's headers, the defines and folders of build-gcc14.cmd. The parts with
+       the SDK's headers have RebornSdk... in the project, file by file. -->
+  <PropertyGroup>
+    <RebornEpoc>C:\Symbian\SymbianSR1Qt474\epoc32\include</RebornEpoc>
+    <CLToolPath>C:\Symbian\gcc-14.2.0\bin</CLToolPath>
+    <CLToolExe>arm-none-symbianelf-g++.exe</CLToolExe>
+    <RebornGcc>$(CLToolPath)\..\arm-none-symbianelf\include</RebornGcc>
+    <IncludePath>$(RebornGcc)\c++\14.2.0;$(RebornGcc)\c++\14.2.0\arm-none-symbianelf;$(CLToolPath)\..\lib\gcc\arm-none-symbianelf\14.2.0\include;$(CLToolPath)\..\lib\gcc\arm-none-symbianelf\14.2.0\include-fixed;$(RebornGcc)</IncludePath>
+    <RebornSdkFolders>$(RebornWork)\fix;$(RebornEpoc);$(RebornEpoc)\mw;$(RebornEpoc)\platform\mw;$(RebornEpoc)\platform;$(RebornEpoc)\variant</RebornSdkFolders>
+    <RebornSdkFirst>$(MSBuildThisFileDirectory)IntelliSense.h;$(RebornWork)\fix\gcce\gcce.h</RebornSdkFirst>
+    <ExternalIncludePath></ExternalIncludePath>
+    <ToolsetISenseIdentifier>Linux.arm*</ToolsetISenseIdentifier>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <ClangMode>true</ClangMode>
+      <CppLanguageStandard>c++20</CppLanguageStandard>
+      <AdditionalOptions>-march=armv6 -mthumb-interwork -marm -mfloat-abi=soft -Wall -Wextra</AdditionalOptions>
+      <PreprocessorDefinitions>__declspec(x)=__attribute__((x));__MARM_INTERWORK__;_UNICODE;__SYMBIAN32__;__EPOC32__;__MARM__;__EABI__;__MARM_ARMV5__;__GCCE__;__EXE__;NDEBUG;__Nokia_Symbian_Belle_SDK_v1_0__;__SUPPORT_CPP_EXCEPTIONS__;__PRODUCT_INCLUDE__="$(RebornEpoc.Replace('\', '/'))/symbian_os.hrh";REBORN_VERSION="$(RebornVersion)";REBORN_PLAYER_TAG="gcc14";REBORN_PLAYER_UID3=0xE527000E</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(RebornRoot)src;$(RebornRoot)tests;$(RebornRoot)tools\symbian\shared</AdditionalIncludeDirectories>
+    </ClCompile>
+  </ItemDefinitionGroup>
+</Project>
