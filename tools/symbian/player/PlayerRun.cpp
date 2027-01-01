@@ -671,6 +671,14 @@ Ending flyOrder(bridge::Io& io, Screen& screen, const FlightOrder& order, Flight
     asked.arguments.trace = order.trace;
     asked.arguments.record = !order.plays && order.trace.empty() ? order.record : std::string_view();
     asked.arguments.mirrors = order.mirrors;
+
+    if (!order.plays)
+    {
+        asked.arguments.seed = order.seed;
+        asked.arguments.corrections = order.corrections;
+        asked.arguments.objectDetail = order.objectDetail;
+    }
+
     asked.words.modern = order.modern != nullptr;
     asked.flown = !order.plays;
     asked.order = &order;
@@ -724,6 +732,8 @@ Ending run(Io& io, Screen& screen, const Asked& asked)
     setup.seed = arguments.seed;
     setup.split = arguments.split;
     setup.rates = arguments.rates;
+    setup.corrections = arguments.corrections;
+    setup.objectDetail = arguments.objectDetail;
     setup.mirrors = arguments.mirrors;
     setup.sideColours = asked.order != nullptr && asked.order->sideColours;
     setup.writer = "reborn-player " REBORN_VERSION;
@@ -826,6 +836,18 @@ Ending run(Io& io, Screen& screen, const Asked& asked)
         run.finish();
 
         return Ending::Failed;
+    }
+
+    {
+        const sim::World& world = run.world();
+        Path rules;
+
+        rules.add("player.rules=seed ").number(world.head.stamp);
+        rules.add(", object detail ").signedNumber(world.objectDetail);
+        rules.add(world.corrections == data::kAllCorrections ? ", the original's bugs fixed"
+                  : world.corrections.any()                  ? ", some of the original's bugs fixed"
+                                                             : ", the original's bugs left");
+        log(io, rules.view());
     }
 
     data::ProgramSettings own;

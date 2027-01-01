@@ -103,7 +103,7 @@ grep -E '^player\.(look|made|orders|chip|picture)=' "$out/reborn-player-$tag.txt
 if [ -n "$held" ] && [ -n "$turn" ] && [ -f "$out/screen.png" ]; then
     mkdir -p "$out/pc" "$out/pc-user"
     printf 'step %s\n' "$held" > "$out/pc-manifest.txt"
-    printf '%s\n' "settings-version = 2" "ground-distance = 1" "object-distance = 1" "detail = 1" "object-detail = 3" \
+    printf '%s\n' "settings-version = 2" "ground-distance = 1" "object-distance = 1" "detail = 1" \
         "night-lights = off" "detail-fade = off" \
         > "$out/pc-user/reborn.ini"
     timeout 100 "$app" --game "$(place "$game")" --play AIR1.TRK --steps "$((held + 20))" --user "$(place "$out/pc-user")" \

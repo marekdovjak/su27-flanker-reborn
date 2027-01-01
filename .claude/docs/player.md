@@ -85,7 +85,9 @@ Any other line is a flight that begins at once and ends the program with it. It 
 `--play <name>`, or a flight's command line as the headless program takes it (`sim.md` "A flight run headless":
 `--play AIR1.TRK`, `--mission T_FREEF.MIS --controls-from <trace>`, `--steps`, `--seed`, ...; the game folder `Game\`
 unless `--game` names another; no `--pictures`). A `--mission` without `--controls-from`, `--keys`, `--joystick` and
-`--pacing steps` is flown by hand, and needs no `--steps`: the pilot ends it; everything else is only shown. The words of the player's own
+`--pacing steps` is flown by hand, and needs no `--steps`: the pilot ends it; everything else is only shown. Such a flight
+is the original's as everywhere (the seed 0, the object detail of `su27.ini`, no corrections) unless `--seed`,
+`--object-detail` or `--corrections` says otherwise. The words of the player's own
 (and `--sound`, `--sound-volume`: "The sound"):
 
 | Word | What it does |
@@ -125,12 +127,20 @@ of itself: the E7 and the E6 say nothing of their keyboards (error -5) and are k
 - **The input**: the first finger is the pointer; a second one is looked at only on the encyclopedia's model. The keyboard's arrows move, Enter,
   Space and the middle of the E6's arrows press, Backspace and Escape go back, letters go into the search; Tab, Home, End,
   Page Up and Page Down as on the desktop.
+- **What a mission from the menu flies with** is what it flies with on the other platforms: its seed is the phone's clock
+  (the seconds since 1970), so what a mission leaves to chance comes out anew each time; the map's objects are kept by
+  `object-detail` of the settings (3, all of them) in the simulation and the picture alike, so what is seen can be hit; the
+  original's bugs are fixed unless the page GAME says no (`corrections.md`). A recording has all three from its own flight,
+  the game's recordings are the original's. The mission that writes its trace (`-trace`) keeps the seed 0, the game's detail
+  and the original's bugs, to be compared. The log: `player.rules=`. Should the whole object detail cost a phone too much,
+  it is one number for both: `settings.objectDetail` in `ModernFlight.cpp`'s `phoneSettings`, or `object-detail` in
+  `User\reborn.ini` on that phone alone (not measured yet).
 - **A flight** is flown as any other ("Flying"); a recording has the buttons to watch it (`touch.md`: the view, the
   pause, the menu with END FLIGHT). Escape, the right soft key and, for a recording, Backspace end the flight and not
   the program. Then the page after it with the debriefing. The debriefing's names of objects come from the original's editor
   (`Game\SU27.EXE`); without it they are numbers.
 - **The settings**: PICTURE (the mirrors and the side marks), GRAPHICS (the modern look's, "The modern look"; not with
-  `-renderer classic`), SOUND (the style and the volume), GAME (the flight recorded or not); the others do nothing here
+  `-renderer classic`), SOUND (the style and the volume), GAME (the flight recorded or not, the original's bugs fixed or not); the others do nothing here
   and are not shown (`menu.md` "The settings"). They are kept in `User\reborn.ini`, the
   desktop's file (`app.md` "The settings"), its other lines left as they are.
 - **A flight recorded** goes to `User\tracks\<mission>-<n>.TRK` as it is written, the way a trace does, and is offered on
@@ -281,7 +291,8 @@ point).
   50 ms took 4 to 90 s now and then.
 - **The screen stays lit**: `User::ResetInactivityTime()` every 32 pictures.
 - **The log** `E:\Data\Su27FlankerReborn\User\reborn-player-<gcc14|clang>.txt` (and `RDebug`), written whole every
-  5 s and at each flight's end: `player.flight=`, the flight's own lines, `player.first_picture=` (its frame's ms),
+  5 s and at each flight's end: `player.flight=`, the flight's own lines, `player.rules=` (the seed, the object detail, the
+  original's bugs fixed or left), `player.first_picture=` (its frame's ms),
   `player.shown_by=` (`OpenGL ES 2.0`, or `the window server:` and why), `player.frame=` (the first eight frames and any later one more than a second after the one before: its time, step
   and wait), `player.screen=` (the mode, its size and rotation, the turn: 0 none, 1 clockwise, 2 anticlockwise),
   `player.pace=` every 5 s and `player.played=` at the end (from the second frame's end, so that the first
@@ -565,7 +576,8 @@ and, with the game, `PlayerFlightGameTests.cpp`: the player's portable part run 
 (two at once) and keys as the window hands them over, a take-off and a flight by the keyboard, each trace replayed
 headless byte for byte, the outside view turned by one finger and brought nearer by two, the flight by the keyboard in both looks (`Phone.h`'s modern phone counts the pictures it is
 asked for and draws none); `PlayerMenuGameTests.cpp`: the menu used so, its list the desktop's of the same folder in the same
-order, ten flights that keep no memory, a recording watched and left, the settings kept and a flight recorded, the
+order, ten flights that keep no memory, a recording watched and left, the settings kept and a flight recorded, the seed by
+the clock, the object detail and the corrections of a mission, of its recording, of a flight compared and of one named, the
 encyclopedia opened, turned by one and two fingers and left, every object's model drawn from four sides, none empty,
 none cut.
 

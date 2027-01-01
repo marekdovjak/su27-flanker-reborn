@@ -102,6 +102,7 @@ struct Phone
     size_t scenesBegun = 0;
     bool scenes = false;
     uint32_t dayMs = 12 * 60 * 60 * 1000; // at the clock's 0
+    uint32_t startedAt = 1798761600;      // the seconds since 1970 at the clock's 0
     uint32_t clockSetAt = 0;              // the day's time an hour later from then; 0: never
     std::vector<int64_t> sceneTimes;      // of each scene, at its first page
     std::string sceneError;
@@ -345,6 +346,8 @@ struct Phone
 
             return phone.dayMs + phone.now + (set ? 60u * 60u * 1000u : 0u);
         };
+
+        screen.seconds = [](void* c) { return of(c).startedAt + of(c).now / 1000; };
 
         screen.sceneBegin = [](void* c, void (*work)(void*, bridge::Io&), void* user)
         {

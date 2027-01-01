@@ -60,7 +60,11 @@ data::ProgramSettings phoneSettings()
     settings.groundDistance = 1;
     settings.objectDistance = 1;
     settings.detail = 1;
+
+    // Of a mission flown, for its simulation and its picture alike; should it ever cost a phone too much, lower it here
+    // for both (or object-detail in User\reborn.ini on the one phone).
     settings.objectDetail = 3;
+
     settings.antialiasing = 0;
     settings.nightLights = false;
     settings.detailFade = false;
@@ -302,8 +306,7 @@ bool ModernFlight::make(unsigned long long (*microseconds)())
 
     objects.distance = settings_.objectDistance;
     objects.detail = settings_.detail;
-    objects.cellDetail = settings_.objectDetail == data::ProgramSettings::kObjectDetailGame ? pictures_.objectDetail()
-                                                                                            : settings_.objectDetail;
+    objects.cellDetail = pictures_.objectDetail(); // the flight's own: what is seen is what can be hit
     modern.setObjectSettings(objects);
     modern.setMirrorsInTurn(!alike_);
     modern.setScreenSteps(alike_ ? 1 : 2);

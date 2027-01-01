@@ -299,9 +299,8 @@ clock has run out. No step reads them, so the trace leaves them out.
 Which of the map's objects (houses, trees, bridges; 83,459 of them in SCE 1.5) a flight has is one number, 0 to 3
 (`World::objectDetail`, `data.md` "The settings", `map.md` "The cells' objects"): the simulation's cells keep them by
 it, so what can be hit, destroyed and flown into, and every picture draws them by it (the classic ones and the modern
-one take it from the world), so nothing is drawn that the simulation has not and nothing stands unseen. Not so in
-Symbian's player, whose modern picture draws by its own setting over a simulation with the game's (`player.md`), and
-which takes `--object-detail` and does nothing with it.
+one take it from the world), so nothing is drawn that the simulation has not and nothing stands unseen. The
+menu on Symbian gives its flights the setting's number as the others do (`player.md` "The menu").
 
 - **The game's own** (`su27.ini`'s, `LoadOptions::objectDetail` = `data::kGameObjectDetail`): the original's setup.
   Every comparison with the original flies so: the reference flights, a flight without a window, one named on the

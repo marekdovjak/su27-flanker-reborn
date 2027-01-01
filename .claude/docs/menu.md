@@ -216,7 +216,7 @@ that cannot be written says why.
   page and every device.
 - **What a device has not is not shown**: the full screen, the joystick and the game's folder on the iPad, the iPhone
   and Android, the touch controls on a computer, `editor-map` on a phone. A device with classic flat alone, no sound,
-  no controls to choose, no network or no corrections (Symbian) says so in `SettingsFacts` (`modern`, `sound`,
+  no controls to choose, no network (Symbian) or no corrections says so in `SettingsFacts` (`modern`, `sound`,
   `controls`, `network`, `corrections`): the pages
   with nothing left are not there, and Picture then holds the two choices of classic flat, `mirrors` and `side-marks`.
   A device that has the modern picture alone, by a small chip (`smallChip`: Symbian, `player.md` "The modern look"), has

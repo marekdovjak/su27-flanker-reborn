@@ -35,11 +35,13 @@ constexpr Place kTabGame{65.0, 130.0}; // the settings' pages
 constexpr Place kMirrorsOn{571.0, 86.0};
 constexpr Place kColours{540.0, 163.0};
 constexpr Place kRecord{590.0, 86.0};
+constexpr Place kCorrections{590.0, 163.0};
 constexpr Place kFirstLine{98.0, 120.0};
 constexpr Place kThirdLine{120.0, 170.0}; // of the encyclopedia's list
 constexpr Place kPlay{540.0, 28.0};
 constexpr Place kAgain{320.0, 132.0}; // the page after a flight
 constexpr Place kToList{320.0, 198.0};
+constexpr Place kWatch{205.0, 254.0}; // after a flight recorded
 constexpr Place kBack{55.0, 28.0};
 constexpr Place kFlightMenu{40.0, 27.0}; // in the flight
 constexpr Place kEndFlight{142.0, 31.0};
@@ -272,6 +274,199 @@ TEST_CASE("player menu game: the settings are kept in the file, the flight recor
     inOrder(kGameDir, expected);
     CHECK(count(phone, "player.files=" + std::to_string(expected.size() + 2)) == 1);
     CHECK(phone.blocks.empty());
+}
+
+namespace
+{
+// The first page's mission flown so many times and each recorded, by the settings' file `own`; `more`: pressed on the
+// page GAME before them.
+Phone flownAndRecorded(const std::string& own, uint32_t startedAt, int times, std::optional<Place> more = std::nullopt)
+{
+    Phone phone;
+
+    phone.startedAt = startedAt;
+    phone.written["user\\reborn.ini"].assign(own.begin(), own.end());
+
+    if (more)
+    {
+        press(phone, 20000, kSettings);
+        press(phone, 21000, kTabGame);
+        press(phone, 22000, *more);
+        press(phone, 23000, kBack);
+    }
+
+    uint32_t at = 26000;
+
+    for (int i = 0; i < times; ++i)
+    {
+        press(phone, at, i == 0 ? kFly : kAgain);
+        press(phone, at + 6000, kFlightMenu);
+        press(phone, at + 6500, kEndFlight);
+        at += 23000;
+    }
+
+    press(phone, at, kToList);
+    press(phone, at + 1000, kBack);
+    press(phone, at + 2000, kQuit);
+
+    const player::MenuEnding ending = phone.menu("");
+
+    INFO(phone.log());
+    CHECK(ending == player::MenuEnding::Quit);
+    CHECK(count(phone, "Flew T_FREEF.MIS") == static_cast<size_t>(times));
+
+    return phone;
+}
+
+// What the log says of each flight's seed, object detail and corrections.
+std::vector<std::string> rulesOf(const Phone& phone)
+{
+    const std::string begin = "player.rules=";
+    std::vector<std::string> all;
+
+    for (const std::string& line : phone.lines)
+    {
+        if (line.rfind(begin, 0) == 0)
+        {
+            all.push_back(line.substr(begin.size()));
+        }
+    }
+
+    return all;
+}
+
+const std::string kRecords = "settings-version = 2\nrecord = on\n";
+} // namespace
+
+TEST_CASE("player menu game: a mission takes its chance from the phone's clock, its recording keeps all of it")
+{
+    if (!gameThere())
+    {
+        return;
+    }
+
+    const Phone phone = flownAndRecorded(kRecords, 1000000, 2);
+    const std::vector<std::string> flown = rulesOf(phone);
+
+    REQUIRE(flown.size() == 2);
+
+    // The ms of the phone's clock at the presses: 1000 later than the script's.
+    CHECK(flown[0].rfind("seed 10000", 0) == 0);
+    CHECK(flown[0] != flown[1]);
+
+    for (const std::string& rules : flown)
+    {
+        CHECK(rules.find(", object detail 3, the original's bugs fixed") != std::string::npos);
+    }
+
+    // Watched from the page after the flight: with the flight's own, which are not the game's.
+    Phone watched;
+
+    watched.written["user\\reborn.ini"].assign(kRecords.begin(), kRecords.end());
+    press(watched, 20000, kFly);
+    press(watched, 26000, kFlightMenu);
+    press(watched, 26500, kEndFlight);
+    press(watched, 49000, kWatch);
+    press(watched, 51000, kFlightMenu);
+    press(watched, 51500, kEndFlight);
+    press(watched, 74000, kToList);
+    press(watched, 75000, kBack);
+    press(watched, 76000, kQuit);
+
+    const player::MenuEnding ending = watched.menu("");
+
+    INFO(watched.log());
+    CHECK(ending == player::MenuEnding::Quit);
+    CHECK(count(watched, "Played ") == 1);
+
+    const std::vector<std::string> both = rulesOf(watched);
+
+    REQUIRE(both.size() == 2);
+    CHECK(both[0] == both[1]);
+    CHECK(both[0].find(", object detail 3, the original's bugs fixed") != std::string::npos);
+}
+
+TEST_CASE("player menu game: the original's bugs left when they are switched off on the page GAME")
+{
+    if (!gameThere())
+    {
+        return;
+    }
+
+    Phone phone = flownAndRecorded("settings-version = 2\nobject-detail = 1\n", 1000000, 1, kCorrections);
+    const std::vector<std::string> flown = rulesOf(phone);
+
+    REQUIRE(flown.size() == 1);
+    CHECK(flown[0].find(", object detail 1, the original's bugs left") != std::string::npos);
+
+    const std::vector<uint8_t>& kept = phone.written["user\\reborn.ini"];
+
+    CHECK(std::string(kept.begin(), kept.end()) == "settings-version = 2\nobject-detail = 1\ncorrections = off\n");
+}
+
+TEST_CASE("player menu game: a flight that writes its trace and a recording of the game's are the original's")
+{
+    if (!gameThere())
+    {
+        return;
+    }
+
+    std::string detail; // the game's own, by the line of a flight that names no other
+
+    {
+        Phone named;
+
+        named.stopAt = 2000;
+        named.fly("--mission T_FREEF.MIS --trace live.trace");
+
+        REQUIRE(rulesOf(named).size() == 1);
+        CHECK(rulesOf(named)[0].rfind("seed 0, object detail ", 0) == 0);
+        CHECK(rulesOf(named)[0].find(", the original's bugs left") != std::string::npos);
+        detail = rulesOf(named)[0];
+    }
+
+    Phone phone;
+
+    press(phone, 20000, kFly);
+    press(phone, 22000, kFlightMenu);
+    press(phone, 22500, kEndFlight);
+    press(phone, 44000, kToList);
+    press(phone, 45000, kBack);
+    press(phone, 46000, kRecordings);
+    press(phone, 47000, kFirstLine);
+    press(phone, 48000, kPlay);
+    press(phone, 50000, kFlightMenu);
+    press(phone, 50500, kEndFlight);
+    press(phone, 72000, kToList);
+    press(phone, 73000, kBack);
+    press(phone, 74000, kQuit);
+
+    const player::MenuEnding ending = phone.menu("-trace live.trace");
+
+    INFO(phone.log());
+    CHECK(ending == player::MenuEnding::Quit);
+
+    const std::vector<std::string> both = rulesOf(phone);
+
+    REQUIRE(both.size() == 2);
+    CHECK(both[0] == detail);
+    CHECK(both[1].substr(both[1].find(", ")) == detail.substr(detail.find(", "))); // (a track's seed is its own)
+}
+
+TEST_CASE("player menu game: the words of the player's file name the seed, the object detail and the corrections")
+{
+    if (!gameThere())
+    {
+        return;
+    }
+
+    Phone phone;
+
+    phone.stopAt = 2000;
+    phone.fly("--mission T_FREEF.MIS --seed 77 --object-detail 2 --corrections all");
+    INFO(phone.log());
+    REQUIRE(rulesOf(phone).size() == 1);
+    CHECK(rulesOf(phone)[0] == "seed 77, object detail 2, the original's bugs fixed");
 }
 
 TEST_CASE("player menu game: the volume set by the phone's keys in a flight is kept in the file")

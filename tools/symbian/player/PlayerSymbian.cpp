@@ -504,6 +504,17 @@ unsigned ScreenDayMs(void*)
     return ((at.Hour() * 60 + at.Minute()) * 60 + at.Second()) * 1000u + at.MicroSecond() / 1000u;
 }
 
+unsigned ScreenSeconds(void*)
+{
+    _LIT(KFrom, "19700000:"); // the 1st of January
+
+    TTime now;
+
+    now.UniversalTime();
+
+    return static_cast<unsigned>((now.Int64() - TTime(KFrom).Int64()) / 1000000);
+}
+
 TInt SceneMain(TAny* any)
 {
     SceneThread& scene = *static_cast<SceneThread*>(any);
@@ -850,34 +861,15 @@ TInt PlayFlights(Flight& flight)
 {
     Shared& shared = *flight.shared;
     reborn::bridge::Io& io = flight.bridge;
-    reborn::player::Screen screen{&flight,
-                                  &ScreenShow,
-                                  &ScreenStopping,
-                                  &ScreenMilliseconds,
-                                  &ScreenSleep,
-                                  &ScreenHands,
-                                  &ScreenInput,
-                                  reinterpret_cast<unsigned*>(shared.layer),
-                                  &ScreenLock,
-                                  &ScreenUnlock,
-                                  &ScreenPage,
-                                  &ScreenKeep,
-                                  &ScreenFlightOver,
-                                  kUserFolder,
-                                  HasLetters(flight),
-                                  &ScreenDayMs,
-                                  &ScreenSceneBegin,
-                                  &ScreenSceneReady,
-                                  &ScreenSceneEnd,
-                                  &ScreenFlight,
-                                  &ScreenFlightDrawn,
-                                  &ScreenSoundOpen,
-                                  &ScreenSoundClose,
-                                  &ScreenSoundPut,
-                                  &ScreenSoundQueued,
-                                  &ScreenSoundClear,
-                                  &ScreenSoundGaps,
-                                  &ScreenSoundSteps};
+    reborn::player::Screen screen{
+        &flight,           &ScreenShow,        &ScreenStopping,    &ScreenMilliseconds,
+        &ScreenSleep,      &ScreenHands,       &ScreenInput,       reinterpret_cast<unsigned*>(shared.layer),
+        &ScreenLock,       &ScreenUnlock,      &ScreenPage,        &ScreenKeep,
+        &ScreenFlightOver, kUserFolder,        HasLetters(flight), &ScreenDayMs,
+        &ScreenSeconds,    &ScreenSceneBegin,  &ScreenSceneReady,  &ScreenSceneEnd,
+        &ScreenFlight,     &ScreenFlightDrawn, &ScreenSoundOpen,   &ScreenSoundClose,
+        &ScreenSoundPut,   &ScreenSoundQueued, &ScreenSoundClear,  &ScreenSoundGaps,
+        &ScreenSoundSteps};
     RBuf8 line;
     const TBool named = !MenuOrdered() && PlayerLine(flight, line);
     const TBool asked = named && line.Left(KMenuWord().Length()) == KMenuWord;

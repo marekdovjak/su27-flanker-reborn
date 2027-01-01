@@ -131,6 +131,8 @@ struct Screen
     bool letters;
     // The time of day in ms.
     unsigned (*dayMs)(void* context);
+    // The system's time in whole seconds since 1970: what a mission flown takes its chance from.
+    unsigned (*seconds)(void* context);
     // What the pages' scene is loaded by: `work` called on a thread of its own, quieter than this one, with an Io whose
     // memory stays until sceneEnd. One at a time; false: it cannot be begun.
     bool (*sceneBegin)(void* context, void (*work)(void* user, bridge::Io& io), void* user);

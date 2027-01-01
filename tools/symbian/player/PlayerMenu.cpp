@@ -220,7 +220,7 @@ public:
         facts.settings.joystick = false;
         facts.settings.gameFolder = false;
         facts.settings.editor = false;
-        facts.settings.corrections = false;
+        facts.settings.corrections = true;
         facts.settings.modern = false;
         facts.settings.smallChip = !classic_;
         facts.settings.sound = screen_.soundOpen != nullptr;
@@ -1495,7 +1495,13 @@ private:
 
             trace.add(nextTrace_);
             nextTrace_ = {};
-            order.trace = trace.view();
+            order.trace = trace.view(); // to be compared: the seed 0, the game's own detail, the original's bugs
+        }
+        else if (!track)
+        {
+            order.seed = screen_.seconds(screen_.context);
+            order.corrections = settings.corrections ? data::kAllCorrections : data::Corrections{};
+            order.objectDetail = settings.objectDetail;
         }
 
         FlightNews news;
