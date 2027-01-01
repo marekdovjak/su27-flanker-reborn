@@ -15,7 +15,7 @@ original's look at F12. The player's own game data are required and never in the
 - the Mac, the iPad and the iPhone by touch (M7); the network game at home, with the original too (M10);
 - the start menu, the mission editor, the debriefing's page and the encyclopedia (M9).
 
-Next: what Marek left in the roadmap (the editor's box, the free look, little else). Built too: sharing missions and
+Next: what Marek left in the roadmap (the free look, little else). Built too: sharing missions and
 recordings (by the system's own window, over the home network, a file received from the system), Android (it flies on
 Marek's tablet), Linux (released since 0.6.0, tried in a container and WSL, on no real PC);
 Symbian (M8: the game's menu with its missions and recordings, in the program `tools/symbian/player/`, without the editor

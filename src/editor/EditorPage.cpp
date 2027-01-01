@@ -42,6 +42,10 @@ constexpr std::array<const char*, 13> kActions{
     "TURN",        "TAKE OFF",  "LAND",       "DROP BOMBS",  "MISSILE, GROUND", "MISSILE, SHIP", "ROCKETS",
     "LOOP BEGINS", "LOOP ENDS", "WINGMEN ON", "WINGMEN OFF", "HEIGHT LOCKED",   "HEIGHT FREE"};
 
+// What is taken of a height and a speed written, in m and km/h; what the type can fly is held to after it.
+constexpr int32_t kMostHeight = 30000;
+constexpr int32_t kMostSpeed = 3000;
+
 // 1/2 m/s and km/h, as the original's editor turns one into the other: 800 km/h is 444.
 int32_t speedOf(int32_t kmh)
 {
@@ -146,6 +150,9 @@ constexpr float kPenUp = 1000.0f;
 using Stroke = std::array<float, 2>;
 constexpr std::array kSelectIcon{Stroke{-7, -10}, Stroke{8, 2},  Stroke{1, 3},  Stroke{4, 11},
                                  Stroke{0, 12},   Stroke{-3, 4}, Stroke{-7, 8}, Stroke{-7, -10}};
+constexpr std::array kBoxIcon{Stroke{-11, -5}, Stroke{-11, -10},  Stroke{-5, -10},   Stroke{kPenUp, 0}, Stroke{5, -10},
+                              Stroke{11, -10}, Stroke{11, -5},    Stroke{kPenUp, 0}, Stroke{11, 5},     Stroke{11, 10},
+                              Stroke{5, 10},   Stroke{kPenUp, 0}, Stroke{-5, 10},    Stroke{-11, 10},   Stroke{-11, 5}};
 constexpr std::array kAircraftIcon{Stroke{0, -12}, Stroke{3, -3},  Stroke{12, 5},  Stroke{3, 4},
                                    Stroke{5, 11},  Stroke{0, 9},   Stroke{-5, 11}, Stroke{-3, 4},
                                    Stroke{-12, 5}, Stroke{-3, -3}, Stroke{0, -12}};
@@ -168,7 +175,8 @@ struct Kind
     std::span<const Stroke> icon;
 };
 
-constexpr std::array<Kind, 7> kKinds{{{"select", "SELECT", kSelectIcon},
+constexpr std::array<Kind, 8> kKinds{{{"select", "SELECT", kSelectIcon},
+                                      {"box", "BOX", kBoxIcon},
                                       {"aircraft", "AIRCRAFT", kAircraftIcon},
                                       {"defence", "AIR DEF.", kDefenceIcon},
                                       {"ship", "SHIP", kShipIcon},
@@ -446,10 +454,11 @@ void EditorPage::findMarks()
 
 // ---- opened and saved
 
-void EditorPage::opened(std::string_view file, bool own)
+void EditorPage::opened(std::string_view file, bool own, bool recordingBehind)
 {
     file_ = file;
     own_ = own;
+    recordingBehind_ = recordingBehind;
     shown_ = false;
     over_ = Over::None;
     gesture_ = Gesture::None;
@@ -466,6 +475,7 @@ void EditorPage::savedAs(std::string_view file)
 {
     file_ = file;
     own_ = true;
+    recordingBehind_ = false;
 }
 
 void EditorPage::tell(std::string_view title, std::string_view text)
@@ -488,20 +498,37 @@ void EditorPage::save(EditorAction& action, EditorAction::What how)
 {
     saves_ = how;
 
-    if (own_)
+    if (!own_)
     {
-        action.what = how;
-        action.name = file_;
-        action.replace = true;
-
-        return;
+        askName(""); // its first save: a name of its own, never the game's file
     }
+    else if (recordingBehind() && document_.changed())
+    {
+        over_ = Over::Recording;
+        overNew_ = true;
+    }
+    else
+    {
+        saveInto(action);
+    }
+}
 
-    // Its first save: a name of its own, never the game's file.
+void EditorPage::saveInto(EditorAction& action)
+{
+    action.what = saves_;
+    action.name = file_;
+    action.replace = true;
+}
+
+void EditorPage::askName(std::string_view more)
+{
+    constexpr size_t kLongest = 32;
     std::string name = file_.substr(0, file_.rfind('.'));
 
+    name.erase(0, name.find_last_of("/\\") + 1); // the folder's name is not the mission's
     std::erase_if(name, [](char c) { return !isMissionName(std::string_view(&c, 1)) && c != ' '; });
-    name = name.empty() ? "MISSION" : name.substr(0, 32);
+    name = name.empty() ? "MISSION" : name.substr(0, kLongest - more.size());
+    name += more;
     nameLength_ = name.size();
     std::copy(name.begin(), name.end(), name_.begin());
     over_ = Over::Name;
@@ -740,7 +767,11 @@ EditorAction EditorPage::build(ui::Ui& ui)
 
         if (ui.back())
         {
-            if (mode_ != Mode::Select)
+            if (gesture_ == Gesture::PressBox || gesture_ == Gesture::Box)
+            {
+                dropBox();
+            }
+            else if (mode_ != Mode::Select)
             {
                 setMode(Mode::Select);
             }
@@ -982,7 +1013,8 @@ void EditorPage::drawMap(ui::Ui& ui)
                 continue;
             }
 
-            if (selected && (document_.isSelected(item.id) || document_.isSelected(item.id, 0)))
+            if ((selected && (document_.isSelected(item.id) || document_.isSelected(item.id, 0))) ||
+                (gesture_ == Gesture::Box && inBox(x, y)))
             {
                 circle(canvas, x, y, 26.0 * size, kSelected.with(0.28f), kSelected, 2.5f);
             }
@@ -1042,6 +1074,14 @@ void EditorPage::drawMap(ui::Ui& ui)
         }
     }
 
+    if (gesture_ == Gesture::Box)
+    {
+        const Box box{static_cast<float>(std::min(downX_, boxX_)), static_cast<float>(std::min(downY_, boxY_)),
+                      static_cast<float>(std::abs(boxX_ - downX_)), static_cast<float>(std::abs(boxY_ - downY_))};
+
+        canvas.box(box, kSelected.with(0.1f), 0.0f, kSelected, 1.5f);
+    }
+
     canvas.unclip(before);
 }
 
@@ -1086,17 +1126,18 @@ void EditorPage::strip(ui::Ui& ui)
     for (size_t i = 0; i < kKinds.size(); ++i)
     {
         const Box box{strip_.x + 6.0f, strip_.y + 6.0f + static_cast<float>(i) * (high + 4.0f), strip_.w - 12.0f, high};
-        constexpr std::array<Mode, 7> kModes{Mode::Select,  Mode::NewFlight, Mode::NewUnit, Mode::NewUnit,
-                                             Mode::NewUnit, Mode::NewUnit,   Mode::NewMark};
+        constexpr std::array<Mode, 8> kModes{Mode::Select,  Mode::Box,     Mode::NewFlight, Mode::NewUnit,
+                                             Mode::NewUnit, Mode::NewUnit, Mode::NewUnit,   Mode::NewMark};
+        constexpr size_t kFirstUnit = 3;
         const Mode mode = kModes[i];
-        const auto sign = static_cast<UnitSign>(i >= 2 && i <= 5 ? i - 2 : 0);
+        const auto sign = static_cast<UnitSign>(mode == Mode::NewUnit ? i - kFirstUnit : 0);
         const bool on = mode == Mode::NewUnit ? mode_ == mode && newSign_ == sign
                         : i == 0              ? mode_ == Mode::Select || mode_ == Mode::AddPoints
                                               : mode_ == mode;
-        const bool usable = i == 0                  ? true
-                            : i == 1                ? canAdd()
-                            : mode == Mode::NewUnit ? canPlace()
-                                                    : !document_.readOnly();
+        const bool usable = mode == Mode::Select || mode == Mode::Box ? true
+                            : mode == Mode::NewFlight                 ? canAdd()
+                            : mode == Mode::NewUnit                   ? canPlace()
+                                                                      : !document_.readOnly();
         ButtonLook look;
 
         look.kind = on ? ButtonKind::On : usable ? ButtonKind::Bare : ButtonKind::Dim;
@@ -1458,17 +1499,17 @@ void EditorPage::missionPanel(ui::Ui& ui)
         words += std::string(faultText(found.fault)) + "\n\n";
     }
 
-    if (document_.hasTail())
+    if (recordingBehind())
     {
         words += "A longer recording lies behind the mission in its file. It is lost when a changed mission is "
                  "saved.\n\n";
     }
 
     words += facts_.touch
-                 ? "Tap a thing on the map to select it, then drag it. One finger beside it moves the map, two "
-                   "fingers zoom."
-                 : "Click a thing on the map to select it, then drag it. The wheel zooms, the right button "
-                   "moves the map.";
+                 ? "Tap a thing on the map to select it, then drag it. BOX selects several. One finger beside them "
+                   "moves the map, two fingers zoom."
+                 : "Click a thing on the map to select it, then drag it. With Shift a click adds another, a drag all "
+                   "in a box. The wheel zooms, the right button moves the map.";
 
     float bottom = ui.height() - 14.0f;
 
@@ -1798,6 +1839,18 @@ uint32_t EditorPage::steps(ItemId id, int32_t point, int32_t what)
     return stepsJoin_;
 }
 
+uint32_t EditorPage::steps(const ui::Ui::NumberResult& put, ItemId id, int32_t point, int32_t what)
+{
+    if (!put.typed)
+    {
+        return steps(id, point, what);
+    }
+
+    stepsOf_ = {}; // the presses after it are another step
+
+    return ++joins_;
+}
+
 void EditorPage::flightTab(ui::Ui& ui, const Item& item, const Group& group, float y)
 {
     const size_t pilots = std::min<size_t>(group.record.countMinus1 + size_t{1}, MissionDocument::kMaxGroupAircraft);
@@ -2064,33 +2117,31 @@ void EditorPage::routeTab(ui::Ui& ui, const Item& item, const Group& group, floa
         }
         else
         {
-            if (const int32_t by =
-                    ui.stepper("height", control(ui, y, high, "Height"), number(std::lround(now.y / kUnits)) + " m");
-                by != 0)
+            const auto up = static_cast<int32_t>(std::lround(now.y / kUnits));
+
+            if (const auto put = ui.number("height", control(ui, y, high, "Height"), number(up) + " m", 0, kMostHeight);
+                put.any())
             {
                 // The step grows with the height; a height between two steps goes to the nearer one that way.
-                const auto from = static_cast<int32_t>(std::lround(now.y / kUnits));
-                const int32_t below = from + (by < 0 ? -1 : 0);
+                const int32_t below = up + (put.by < 0 ? -1 : 0);
                 const int32_t step = below < 200 ? 10 : below < 2000 ? 50 : below < 6000 ? 100 : 500;
-                const int32_t to = by > 0 ? (from / step + 1) * step : (from + step - 1) / step * step - step;
 
-                now.y = std::max(to, 0) * 32;
+                now.y = std::max(turned(up, put, step, 1000), 0) * 32;
                 rules.holdPoint(group.record.type, now);
-                setPoint(document_, item.id, at, now, steps(item.id, point, 3));
+                setPoint(document_, item.id, at, now, steps(put, item.id, point, 3));
             }
 
             y += high;
 
-            if (const int32_t by =
-                    ui.stepper("speed", control(ui, y, high, "Speed"), number(kmhOf(now.speed)) + " km/h");
-                by != 0)
-            {
-                const int32_t from = kmhOf(now.speed);
-                const int32_t to = by > 0 ? (from / 10 + 1) * 10 : (from + 9) / 10 * 10 - 10;
+            const int32_t kmh = kmhOf(now.speed);
 
-                now.speed = static_cast<int16_t>(speedOf(to));
+            if (const auto put =
+                    ui.number("speed", control(ui, y, high, "Speed"), number(kmh) + " km/h", 0, kMostSpeed);
+                put.any())
+            {
+                now.speed = static_cast<int16_t>(speedOf(turned(kmh, put, 10, 100)));
                 rules.holdPoint(group.record.type, now);
-                setPoint(document_, item.id, at, now, steps(item.id, point, 4));
+                setPoint(document_, item.id, at, now, steps(put, item.id, point, 4));
             }
 
             y += high;
@@ -2235,7 +2286,7 @@ void EditorPage::setMode(Mode mode)
 {
     mode_ = mode;
 
-    if (mode != Mode::Select && mode != Mode::AddPoints)
+    if (mode != Mode::Select && mode != Mode::Box && mode != Mode::AddPoints)
     {
         sheet_ = Sheet::None;
         document_.select({});
@@ -2251,10 +2302,13 @@ void EditorPage::banner(ui::Ui& ui)
         return;
     }
 
+    const bool box = mode_ == Mode::Box;
     const bool flight = mode_ == Mode::NewFlight;
     const bool unit = mode_ == Mode::NewUnit;
     const bool mark = mode_ == Mode::NewMark;
-    std::string more = flight ? "On an airfield it takes off" : "On an airfield it lands. Drag a point to move it.";
+    std::string more = box      ? "Then they are moved, copied or deleted together"
+                       : flight ? "On an airfield it takes off"
+                                : "On an airfield it lands. Drag a point to move it.";
 
     if (unit)
     {
@@ -2275,7 +2329,8 @@ void EditorPage::banner(ui::Ui& ui)
     banner_ = {left + (panel_.x - left - wide) / 2.0f, barHigh_ + 12.0f, wide, 64.0f};
     ui.panel(banner_, 0.95f, 14.0f);
     ui.label(banner_.x + 22.0f, banner_.y + 28.0f,
-             unit              ? "Tap the map where it stands"
+             box               ? "Drag a box over what you want to select"
+             : unit            ? "Tap the map where it stands"
              : mark            ? "Tap the map at the target"
              : !flight         ? "Tap the map to add points"
              : somebodyPlays() ? "Tap the map where the flight begins"
@@ -2285,10 +2340,10 @@ void EditorPage::banner(ui::Ui& ui)
 
     ButtonLook look;
 
-    look.kind = flight ? ButtonKind::Plain : ButtonKind::Go;
+    look.kind = flight || box ? ButtonKind::Plain : ButtonKind::Go;
 
-    if (ui.button("mode-done", {banner_.right() - 126.0f, banner_.y + 8.0f, 118.0f, 48.0f}, flight ? "CANCEL" : "DONE",
-                  look))
+    if (ui.button("mode-done", {banner_.right() - 126.0f, banner_.y + 8.0f, 118.0f, 48.0f},
+                  flight || box ? "CANCEL" : "DONE", look))
     {
         setMode(Mode::Select);
     }
@@ -2678,6 +2733,34 @@ void EditorPage::overPage(ui::Ui& ui, EditorAction& action)
 
         break;
 
+    case Over::Recording:
+        if (first)
+        {
+            ui.focus("save-new");
+        }
+
+        head("A recording would be lost");
+        ui.longText("message", text,
+                    file_ + " has a longer recording behind its mission, which is lost when the changed mission is "
+                            "saved over it. Saved as new, that file stays as it is.",
+                    17.0f, 26.0f);
+
+        if (button("save-anyway", 0, 3, "SAVE ANYWAY", ButtonKind::Red))
+        {
+            close();
+            saveInto(action);
+        }
+        else if (button("save-new", 1, 3, "SAVE AS NEW", ButtonKind::Go))
+        {
+            askName(" 2");
+        }
+        else if (button("not-saved", 2, 3, "CANCEL", ButtonKind::Plain) || ui.back())
+        {
+            close();
+        }
+
+        break;
+
     case Over::Name:
     {
         if (first)
@@ -2854,6 +2937,63 @@ void EditorPage::tap(double x, double y)
     over_ = Over::Which;
 }
 
+void EditorPage::tapBeside(double x, double y)
+{
+    findMarks();
+
+    double nearest = facts_.touch ? 30.0 : 16.0;
+    ItemId id = 0;
+
+    for (const Mark& mark : marks_)
+    {
+        const double away = std::hypot(mark.x - x, mark.y - y);
+
+        if (mark.picked.point < 0 && away <= nearest)
+        {
+            nearest = away;
+            id = mark.picked.id;
+        }
+    }
+
+    if (id != 0)
+    {
+        document_.toggle(id);
+    }
+}
+
+void EditorPage::dropBox()
+{
+    if (gesture_ == Gesture::PressBox || gesture_ == Gesture::Box)
+    {
+        gesture_ = Gesture::None;
+    }
+}
+
+bool EditorPage::inBox(double x, double y) const
+{
+    return x >= std::min(downX_, boxX_) && x <= std::max(downX_, boxX_) && y >= std::min(downY_, boxY_) &&
+           y <= std::max(downY_, boxY_);
+}
+
+void EditorPage::selectBox()
+{
+    // What is seen in it: a thing's own mark, a flight's its aircraft.
+    std::vector<ItemId> caught;
+
+    findMarks();
+
+    for (const Mark& mark : marks_)
+    {
+        if (mark.picked.point < 0 && inBox(mark.x, mark.y))
+        {
+            caught.push_back(mark.picked.id);
+        }
+    }
+
+    document_.selectThings(caught, boxAdds_);
+    mode_ = caught.empty() ? mode_ : Mode::Select; // the next drag moves them
+}
+
 void EditorPage::beginGrab(double x, double y)
 {
     if (gesture_ == Gesture::Drag && dragMoved_)
@@ -2906,6 +3046,14 @@ void EditorPage::mapInput(ui::Ui& ui)
             grabbed_ = camera_.toGround(x, y, ground_);
             gesture_ = Gesture::PressMap;
 
+            if (mode_ == Mode::Box || (mode_ == Mode::Select && input.shift))
+            {
+                gesture_ = Gesture::PressBox;
+                boxAdds_ = input.shift;
+
+                return;
+            }
+
             // Only what is selected can be dragged: the nearest of it under the pointer.
             if (mode_ != Mode::Select && mode_ != Mode::AddPoints)
             {
@@ -2951,8 +3099,17 @@ void EditorPage::mapInput(ui::Ui& ui)
             dragMoved_ = false;
             ++joins_;
         }
+        else if (gesture_ == Gesture::PressBox && moved)
+        {
+            gesture_ = Gesture::Box;
+        }
 
-        if (gesture_ == Gesture::Pan)
+        if (gesture_ == Gesture::Box)
+        {
+            boxX_ = std::clamp<double>(x, map_.x, map_.right());
+            boxY_ = std::clamp<double>(y, map_.y, map_.bottom());
+        }
+        else if (gesture_ == Gesture::Pan)
         {
             camera_.put(grabbed_, x, y, ground_);
         }
@@ -2996,6 +3153,19 @@ void EditorPage::mapInput(ui::Ui& ui)
             {
                 tap(x, y);
             }
+        }
+        else if (gesture_ == Gesture::PressBox && boxAdds_)
+        {
+            tapBeside(x, y);
+        }
+        else if (gesture_ == Gesture::PressBox)
+        {
+            tap(x, y);
+            mode_ = document_.selection().empty() && over_ == Over::None ? mode_ : Mode::Select;
+        }
+        else if (gesture_ == Gesture::Box)
+        {
+            selectBox();
         }
         else if (gesture_ == Gesture::Drag && dragMoved_)
         {

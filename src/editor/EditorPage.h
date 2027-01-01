@@ -81,8 +81,9 @@ public:
 
     // The ground's heights, once the map is read; the marks lie on it then.
     void setGround(GroundHeight ground, const MapBounds& bounds);
-    // The document was opened: `file` its name in a folder, `own` whether SAVE writes that file.
-    void opened(std::string_view file, bool own);
+    // The document was opened: `file` its name in a folder, `own` whether SAVE writes that file; `recordingBehind`:
+    // that file has a longer recording behind its mission which the document does not know of (work that was left).
+    void opened(std::string_view file, bool own, bool recordingBehind = false);
     // It was written as `file`.
     void savedAs(std::string_view file);
 
@@ -94,6 +95,12 @@ public:
     bool own() const
     {
         return own_;
+    }
+
+    // The file has a longer recording behind its mission, lost when the changed mission is saved over it.
+    bool recordingBehind() const
+    {
+        return document_.hasTail() || recordingBehind_;
     }
 
     EditorAction build(ui::Ui& ui);
@@ -113,6 +120,9 @@ public:
     {
         gesture_ = Gesture::None;
     }
+
+    // The right button or Escape while a box is drawn: the selection stays as it was.
+    void dropBox();
 
     bool overMap(double x, double y) const;
 
@@ -145,6 +155,7 @@ private:
         Leave,
         Share, // the work goes into the file before it is given on, or not
         Name,
+        Recording, // the file's longer recording would be lost
         Replace,
         Message,
         Which,
@@ -156,6 +167,7 @@ private:
     enum class Mode : uint8_t
     {
         Select,
+        Box, // a drag draws a box round what is to be selected
         NewFlight,
         AddPoints, // of the flight in hand
         NewUnit,   // of newSign_, until another mode is chosen
@@ -205,8 +217,10 @@ private:
         None,
         PressMap,  // down beside what is selected
         PressItem, // down on it
+        PressBox,  // down where a box may begin
         Pan,
         Drag,
+        Box,
         Grab,
     };
 
@@ -248,6 +262,8 @@ private:
     void banner(ui::Ui& ui);
     // The number that joins the presses of one control on one thing.
     uint32_t steps(ItemId id, int32_t point, int32_t what);
+    // The same of a number, which is a step of its own when it was written.
+    uint32_t steps(const ui::Ui::NumberResult& put, ItemId id, int32_t point, int32_t what);
     void setMode(Mode mode);
     bool canAdd() const;
     bool somebodyPlays() const;
@@ -270,7 +286,7 @@ private:
     void placingPanel(ui::Ui& ui);
     // `whose`: another's list begins at the kind it has.
     bool kindList(ui::Ui& ui, const ui::Box& box, UnitSign sign, uint16_t& kind, int64_t whose);
-    bool courseRow(ui::Ui& ui, float y, float high, int32_t& course);
+    ui::Ui::NumberResult courseRow(ui::Ui& ui, float y, float high, int32_t& course);
     bool markChoice(ui::Ui& ui, float y, uint8_t& mode);
     void openSheet(Sheet sheet);
     void sheetPanel(ui::Ui& ui);
@@ -292,10 +308,15 @@ private:
     ItemId playerLater() const; // the player's flight when it is not there from the beginning, else 0
     void mapInput(ui::Ui& ui);
     void tap(double x, double y);
+    void tapBeside(double x, double y); // with Shift: the thing there is selected too, or no more
+    bool inBox(double x, double y) const;
+    void selectBox();
     void showMission();
     void deleteThem();
     // `how`: Save, SaveLeave or SaveShare.
     void save(EditorAction& action, EditorAction::What how);
+    void saveInto(EditorAction& action); // the file it was opened from
+    void askName(std::string_view more); // after the file's own name
 
     MissionDocument& document_;
     Clipboard& clipboard_;
@@ -306,6 +327,7 @@ private:
     bool shown_ = false; // the mission was brought into view since it was opened
     std::string file_;
     bool own_ = false;
+    bool recordingBehind_ = false;
 
     // The page's parts, in points.
     float barHigh_ = 58.0f;
@@ -354,6 +376,9 @@ private:
     double dragY_ = 0.0;
     uint32_t joins_ = 0; // the last number given to what is one step of the history
     bool dragMoved_ = false;
+    double boxX_ = 0.0; // the box's corner under the pointer; the other one is where it was pressed
+    double boxY_ = 0.0;
+    bool boxAdds_ = false;
     double pointerX_ = -1.0;
     double pointerY_ = -1.0;
 

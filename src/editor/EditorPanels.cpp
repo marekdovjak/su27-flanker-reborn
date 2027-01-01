@@ -253,7 +253,7 @@ void EditorPage::placingPanel(ui::Ui& ui)
 
     int32_t course = courseOf(newHeading_);
 
-    if (courseRow(ui, y, high, course))
+    if (courseRow(ui, y, high, course).any())
     {
         newHeading_ = headingOf(course);
     }
@@ -263,20 +263,13 @@ void EditorPage::placingPanel(ui::Ui& ui)
              -1 - static_cast<int64_t>(newSign_));
 }
 
-bool EditorPage::courseRow(ui::Ui& ui, float y, float high, int32_t& course)
+ui::Ui::NumberResult EditorPage::courseRow(ui::Ui& ui, float y, float high, int32_t& course)
 {
-    const int32_t by = ui.stepper("course", control(ui, y, high, "Course"), std::to_string(course) + "\u00B0");
+    const auto put = ui.number("course", control(ui, y, high, "Course"), std::to_string(course) + "\u00B0", 0, 360);
 
-    if (by == 0)
-    {
-        return false;
-    }
+    course = put.any() ? (turned(course, put, 10, 90) + 360) % 360 : course;
 
-    constexpr int32_t kStep = 10;
-
-    course = ((by > 0 ? course / kStep + 1 : (course + kStep - 1) / kStep - 1) * kStep + 360) % 360;
-
-    return true;
+    return put;
 }
 
 bool EditorPage::markChoice(ui::Ui& ui, float y, uint8_t& mode)
@@ -375,10 +368,10 @@ void EditorPage::unitPanel(ui::Ui& ui, const Item& item)
 
     int32_t course = courseOf(unit.heading);
 
-    if (courseRow(ui, y, high, course))
+    if (const auto put = courseRow(ui, y, high, course); put.any())
     {
         unit.heading = headingOf(course);
-        setUnit(document_, id, unit, steps(id, -1, 10));
+        setUnit(document_, id, unit, steps(put, id, -1, 10));
     }
 
     y += high;
@@ -578,19 +571,25 @@ void EditorPage::weatherSheet(ui::Ui& ui, float y)
     WeatherValues values = weatherOf(*kept);
     int32_t what = 20;
     int32_t changed = 0;
+    ui::Ui::NumberResult by; // how it was
 
+    // `one`: what the text counts as 1. In hand it goes by `large`.
     const auto step = [&](std::string_view name, std::string_view words, std::string_view text, int32_t& value,
-                          int32_t each, int32_t least, int32_t most, bool round)
+                          int32_t one, int32_t each, int32_t large, int32_t least, int32_t most, bool round)
     {
         ++what;
 
-        if (const int32_t by = ui.stepper(name, control(ui, y, high, words, kWords), text, 16.0f); by != 0)
+        auto put = ui.number(name, control(ui, y, high, words, kWords), text, least / one, most / one, 16.0f);
+
+        if (put.any())
         {
-            const int32_t next = by > 0 ? value - ((value % each) + each) % each + each
-                                        : value + (each - ((value % each) + each) % each) % each - each;
+            put.value *= one;
+
+            const int32_t next = turned(value, put, each, large);
 
             value = round ? (next + most) % most : std::clamp(next, least, most);
             changed = what;
+            by = put;
         }
 
         y += high;
@@ -607,16 +606,16 @@ void EditorPage::weatherSheet(ui::Ui& ui, float y)
 
     const auto degrees = [](int32_t value) { return std::to_string(value) + "\u00B0"; };
 
-    step("temperature", "Temperature", std::to_string(values.temperature) + " \u00B0C", values.temperature, 1, -40, 45,
-         false);
-    step("pressure", "Pressure", std::to_string(values.pressure) + " hPa", values.pressure, 1, 930, 1070, false);
-    step("wind-low", "Wind low", metres(values.windLow), values.windLow, 2, 0, 60, false);
-    step("wind-low-from", "blows from", degrees(values.windLowFrom), values.windLowFrom, 10, 0, 360, true);
-    step("wind-high", "Wind high", metres(values.windHigh), values.windHigh, 2, 0, 120, false);
-    step("wind-high-from", "blows from", degrees(values.windHighFrom), values.windHighFrom, 10, 0, 360, true);
-    step("gusts-hills", "Gusts, hills", metres(2 * values.gusts[0]), values.gusts[0], 1, 0, 30, false);
-    step("gusts-mid", "at 2.4 km", metres(2 * values.gusts[1]), values.gusts[1], 1, 0, 30, false);
-    step("gusts-high", "at 8.4 km", metres(2 * values.gusts[2]), values.gusts[2], 1, 0, 30, false);
+    step("temperature", "Temperature", std::to_string(values.temperature) + " \u00B0C", values.temperature, 1, 1, 10,
+         -40, 45, false);
+    step("pressure", "Pressure", std::to_string(values.pressure) + " hPa", values.pressure, 1, 1, 10, 930, 1070, false);
+    step("wind-low", "Wind low", metres(values.windLow), values.windLow, 2, 2, 10, 0, 60, false);
+    step("wind-low-from", "blows from", degrees(values.windLowFrom), values.windLowFrom, 1, 10, 90, 0, 360, true);
+    step("wind-high", "Wind high", metres(values.windHigh), values.windHigh, 2, 2, 20, 0, 120, false);
+    step("wind-high-from", "blows from", degrees(values.windHighFrom), values.windHighFrom, 1, 10, 90, 0, 360, true);
+    step("gusts-hills", "Gusts, hills", metres(2 * values.gusts[0]), values.gusts[0], 1, 1, 5, 0, 30, false);
+    step("gusts-mid", "at 2.4 km", metres(2 * values.gusts[1]), values.gusts[1], 1, 1, 5, 0, 30, false);
+    step("gusts-high", "at 8.4 km", metres(2 * values.gusts[2]), values.gusts[2], 1, 1, 5, 0, 30, false);
 
     bool joined = changed != 0;
 
@@ -630,8 +629,8 @@ void EditorPage::weatherSheet(ui::Ui& ui, float y)
 
     if (values.clouds)
     {
-        step("cloud-base", "Clouds from", number(values.cloudBase) + " m", values.cloudBase, 100, kLeastCloudBase,
-             kMostCloudBase, false);
+        step("cloud-base", "Clouds from", number(values.cloudBase) + " m", values.cloudBase, 1, 100, 500,
+             kLeastCloudBase, kMostCloudBase, false);
         joined = joined || changed == what;
     }
 
@@ -640,7 +639,7 @@ void EditorPage::weatherSheet(ui::Ui& ui, float y)
         data::WeatherRecord record = *kept;
 
         setWeatherValues(record, values);
-        setWeather(document_, record, joined ? steps(0, -1, changed) : 0);
+        setWeather(document_, record, joined ? steps(by, 0, -1, changed) : 0);
     }
 }
 

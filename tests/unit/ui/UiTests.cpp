@@ -340,6 +340,122 @@ TEST_CASE("ui: a number held down goes on faster and faster")
     CHECK(after[2] >= 58); // at every picture
 }
 
+TEST_CASE("ui: a number in hand: larger steps, written, held to its ends, let go")
+{
+    int number = 50;
+    int other = 7;
+    int larger = 0;
+    int back = 0;
+
+    Page page(
+        [&](Ui& ui)
+        {
+            std::array<char, 12> text{};
+            int rest = number < 0 ? -number : number;
+            size_t at = text.size();
+
+            do
+            {
+                text[--at] = static_cast<char>('0' + rest % 10);
+                rest /= 10;
+            } while (rest != 0);
+
+            // Above the one that is written in, so built before it.
+            const Ui::NumberResult above = ui.number("above", {100, 20, 246, 48}, "7", 0, 90);
+            const Ui::NumberResult put =
+                ui.number("height", {100, 100, 246, 48}, {&text[at], text.size() - at}, -40, 200);
+
+            other = above.typed ? above.value : other + above.by;
+            number = put.typed ? put.value : number + put.by * (put.large ? 100 : 1);
+            larger += put.large ? 1 : 0;
+            CHECK(put.any() == (put.by != 0 || put.typed));
+            back += ui.back() ? 1 : 0;
+        });
+
+    const auto tap = [&page](float x) { page.press(x, 120); };
+    constexpr float kMinus = 120;
+    constexpr float kMiddle = 222;
+    constexpr float kPlus = 330;
+    Box place;
+    float caret = 0.0f;
+
+    tap(kPlus);
+    CHECK(number == 51);
+    CHECK_FALSE(page.ui->typing(place, caret));
+    tap(kMiddle);
+    CHECK(number == 51);
+    CHECK(page.ui->typing(place, caret));
+    tap(kPlus);
+    CHECK(number == 151);
+    page.go(Direction::Left);
+    CHECK(number == 51);
+    CHECK(larger == 2);
+    tap(kMiddle); // let go
+    tap(kMinus);
+    CHECK(number == 50);
+    CHECK(larger == 2);
+
+    // Written: taken by Enter, by a press elsewhere, by going on with the keys, by − and +.
+    tap(kMiddle);
+    page.type("1");
+    page.type("20");
+    page.send({});
+    CHECK(number == 50);
+    CHECK(page.ui->spoken() == "7\n120_\n");
+    page.send(Kind::Erase);
+    page.send(Kind::Press);
+    CHECK(number == 12);
+    CHECK_FALSE(page.ui->typing(place, caret));
+    page.type("34"); // the one the keys are at
+    page.press(500, 500);
+    CHECK(number == 34);
+    tap(kMiddle);
+    page.type("-5");
+    page.go(Direction::Up);
+    page.send({});
+    CHECK(number == -5);
+    tap(kMiddle);
+    page.type("60");
+    tap(kPlus);
+    CHECK(number == 160);
+
+    // Out of range: the nearest it may be; nothing and a sign alone are no number.
+    page.type("5555");
+    page.send(Kind::Press);
+    CHECK(number == 200);
+    tap(kMiddle);
+    page.type("-99");
+    page.send(Kind::Press);
+    CHECK(number == -40);
+    tap(kMiddle);
+    page.type("-");
+    page.send(Kind::Press);
+    CHECK(number == -40);
+
+    // Escape lets it go as it was, and is not the page's.
+    tap(kMiddle);
+    page.type("77");
+    page.send(Kind::Back);
+    CHECK(number == -40);
+    CHECK(back == 0);
+    page.send(Kind::Back);
+    CHECK(back == 1);
+
+    // Another number, built before it, is pressed.
+    tap(kMiddle);
+    page.type("88");
+    page.press(222, 40);
+    CHECK(number == 88);
+    CHECK(other == 7);
+
+    // By a finger the system's keyboard stays away.
+    page.finger = true;
+    tap(kMiddle);
+    CHECK_FALSE(page.ui->typing(place, caret));
+    tap(kPlus);
+    CHECK(number == 188);
+}
+
 TEST_CASE("ui: a time of day: its parts pressed, turned, written, by Enter")
 {
     int32_t time = 12 * 3600;

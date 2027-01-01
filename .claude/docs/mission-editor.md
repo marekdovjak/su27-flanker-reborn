@@ -49,8 +49,8 @@ the ground's picture (`render-map.md`), an object's page in the encyclopedia (`e
   written anew as `FM15` (`mission.md` "Writing a mission"), as the original's editor does. Changes taken back
   bring the file's bytes back.
 - **The tail** some files have behind the mission (a longer track they were saved over) is kept while nothing is changed
-  and lost at a save of a changed mission; the panel says so while there is one (`hasTail()`). So is an extra head (no
-  file of the game has one).
+  and lost at a save of a changed mission; the panel says so while there is one (`hasTail()`), and a save over that file
+  asks first ("The files"). So is an extra head (no file of the game has one), unasked.
 - **Damaged**: what the reader refuses is not opened; a file whose records run past its end (four of the game folder) is
   `readOnly()`: every command refuses.
 - **A new mission** is an empty one at noon, the player's side Russia, the skills open, the original's map 500 km up.
@@ -105,16 +105,16 @@ about ("A flight").
 
 - **The bar**: the way back, the mission's title with a dot while it is not saved, undo and redo, copy and paste, the
   time, WEATHER and BRIEFING ("The mission itself"), MORE (the map's view, select all), SHARE ("The files"), SAVE, FLY.
-- **The strip** at the left: SELECT and what can be put on the map: AIRCRAFT ("A flight"), AIR DEF., SHIP, RADAR,
+- **The strip** at the left: SELECT, BOX ("The map") and what can be put on the map: AIRCRAFT ("A flight"), AIR DEF., SHIP, RADAR,
   OBJECT, TARGET ("Units, objects and targets"). AIRCRAFT, the units and OBJECT are dim when the player's `SU27.EXE`
-  cannot be read, all but SELECT in a damaged mission.
+  cannot be read, all but SELECT and BOX in a damaged mission.
 - **The panel** at the right: of a flight three tabs ("A flight"), of a unit, an object or a mark its values, of nothing the mission's counts and what the checks found, and ADD YOUR FLIGHT while nobody is
   the player. INFO beside the name of a flight, a unit or an object opens the encyclopedia at it (`EditorAction::Show`
   with the object's kind; a flight's by its aircraft type, `FlightRules::kindOf`). The editor stays open under that
   page: back from it the selection, the history and the map are as they were.
 - **Deleted** by the button at the panel's foot, no key: on ROUTE the point in hand (DELETE POINT; the flight stays in
   hand at the point before), else the whole flight, the unit, the mark or all that is selected.
-- **Escape** ends what is being put on the map, then closes the mission's sheet, then lets the selection go, then leaves
+- **Escape** takes back a box being drawn, ends BOX or what is being put on the map, then closes the mission's sheet, then lets the selection go, then leaves
   as MENU does.
 - **MENU** leads back to where the editor was opened from; on the first page its button is then the one in hand.
 - **The status line**: the place under the pointer in kilometres north and east of the map's middle, its ground's
@@ -150,8 +150,9 @@ about ("A flight").
   when it is no load of the task, also when the task changes. Only a flight made here since the mission was opened
   follows its task with the usual load, until another is chosen. The type's highest weight is in no table found, so
   the sketch's bar of it is not there.
-- **ROUTE**: a point at a time: its action, height (steps of 10 m near the ground, up to 500 m high up), speed (10
-  km/h) and arrival (10 s, or written; it changes the speed there, within what the type can fly). Take-off is offered at the first point, landing at the last.
+- **ROUTE**: a point at a time: its action, height (steps of 10 m near the ground, up to 500 m high up; in hand 1,000
+  m), speed (10 km/h; in hand 100) and arrival (10 s; in hand an hour, a minute, a second), each written too
+  (`ui.md` "Numbers and times") and held to what the type can fly; the arrival changes the speed there. Take-off is offered at the first point, landing at the last.
   ADD POINTS puts further ones after the point in hand, before a landing. Under it the whole route, its time and the
   fuel at its end: an estimate from the type's range, the tanks it carries not counted.
 - The arrival is the original editor's (`editor.md` "The route"); it is not in the file.
@@ -163,7 +164,7 @@ about ("A flight").
   course stay for the next. The names are those of the player's `SU27.EXE`.
 - **OBJECT** is a thing that only stands there: vehicles and command posts, parked aircraft, also air defence, radars
   and ships that do not fight. No buildings: those are the map's own.
-- **In hand**: the side, the skill and by chance (not of an object), the course by 10°, and the list of its sort: another
+- **In hand**: the side, the skill and by chance (not of an object), the course by 10° (in hand by 90, or written), and the list of its sort: another
   kind takes its place. A launcher and its system's radar work only together, 5 km from each other at the most
   (`sim.md`): the panel says so of each. A ship on land is said to be there, not moved.
 - **A target mark**: to attack or to defend. It is the simulation that finds what it means: the nearest thing that can be
@@ -177,7 +178,8 @@ about ("A flight").
 - **Your failures** (YOUR FAILURES under the rules): each of the thirteen systems works, fails at a time or within one;
   a time the list has not stays until another is chosen.
 - **The weather**: none of its own, or the temperature, the pressure, two winds, three turbulences, the clouds and their
-  height (2,000 to 4,000 m, what the simulation holds them to). Only what follows from a number that was changed is
+  height (2,000 to 4,000 m, what the simulation holds them to). Each number in hand goes by a larger step or is written.
+  Only what follows from a number that was changed is
   worked out anew.
 - **The title and the briefing** on a page over the map, one step of the history when it is left by DONE or Escape;
   CANCEL leaves the texts as they were. The file's letters are Western Europe's: another becomes a question mark, and
@@ -203,7 +205,15 @@ about ("A flight").
 - **One finger or the left button** moves the map; only what is selected already can be dragged, so a finger that means
   the map moves nothing. A thing goes by the way of the pointer and does not jump under it. A whole drag is one step of
   the history.
-- **A tap** selects; several things in one place are asked about; a tap on nothing lets go.
+- **A tap** selects; several things in one place are asked about; a tap on nothing lets go. With Shift it adds the
+  nearest thing to what is selected, or takes it away.
+- **A box** selects several: with Shift a drag of the left button, wherever it begins, beside what is selected already;
+  without a keyboard BOX in the strip, where a drag of one finger or the left button selects what is in the box instead
+  (with Shift beside). In it is what is seen in it: a thing's own mark, a flight's its aircraft, by its place on the page
+  (`EditorPage::inBox`), so hills and the view do not matter; a route's points are not caught. They have their rings while it is
+  drawn. A box that caught something goes back to SELECT, so the next drag on one of them moves them all; one that
+  caught nothing stays in BOX with nothing selected. A second finger, the right button and Escape take it back, the
+  selection as it was. No step of the history.
 - **While points are added** (ADD POINTS) a tap on a point of the route chooses it, and a drag then moves it, as
   otherwise; the next point comes after the one chosen. A tap on the airfield it began from, at the route's end, is the
   landing there.
@@ -216,8 +226,10 @@ about ("A flight").
 
 - A mission of the game is opened **as a copy**: its first SAVE asks for a name (plain letters, digits, spaces, `-`,
   `_`) and writes `missions` of the user's folder; one of that name there is replaced only after a question. The
-  player's own is saved where it is, in a folder of `missions` too. Written beside and then renamed: a full disk leaves the old one whole.
-- **The work not saved** is kept in `editor/unsaved.mis` and `unsaved.txt` (whose it is) of the user's folder, a moment
+  player's own is saved where it is, in a folder of `missions` too. A save that would lose **the longer recording behind**
+  the file's mission asks: SAVE ANYWAY, SAVE AS NEW (the name's box; the file stays as it is) or CANCEL. Written beside and then renamed: a full disk leaves the old one whole.
+- **The work not saved** is kept in `editor/unsaved.mis` and `unsaved.txt` (whose it is, and whether its
+  file has a recording behind the mission, which the work has not) of the user's folder, a moment
   after each change and when the program is put aside, since a tablet may end it then. The editor's next start opens it,
   also when another mission was asked for (it then says so). Saved or left without saving it is deleted.
 - **SHARE** gives on the mission's file (`sharing.md` "The pages"; Marek, 2026-12-27), so the work goes into it first: one
@@ -237,19 +249,21 @@ about ("A flight").
 - **The directions**: the world's x is north and z east, `sim::Ground::height` takes z first; an object's heading goes
   against the clock (`courseOf`, `headingOf`), an airfield's with it.
 - **A control's presses join** into one step of the history by `EditorPage::steps(item, point, what)`: a new control
-  needs a `what` of its own, or it joins another's.
+  needs a `what` of its own, or it joins another's. A number that was written (`Ui::NumberResult::typed`) is a step of its
+  own, and the presses after it another.
 - **The weather's numbers come back** (`weatherOf`) from bytes the simulation does not read. Only `setWeatherValues`
   keeps both sides in step; never write one alone.
 - **Clang says more than the Visual C++ build** (an unused capture is an error there): a step is built on the Mac before
   its commit. **With the Mac's display asleep** the window's tests stand still until their time is out (seen 2026-12-26
   with `app-window-editor`): `caffeinate -u -t 3` lights it, `caffeinate -d` keeps it on.
-- **A script** (`--menu-script`, its words in `menu.md` "A script"): what `editor put`, `press` and `drag` touch must be
+- **A script** (`--menu-script`, its words in `menu.md` "A script"): what `editor put`, `box`, `press` and `drag` touch must be
   over the map as it is shown, not under a panel. `drag` moves only what is in hand already.
 
 ## Tests
 
 `editor camera: ...`, `editor page: ...`: a place pressed and seen the same at every zoom in both views, a waypoint
-dragged over hills landing at the same place in both, one step back for a drag, two fingers, the questions, the first
+dragged over hills landing at the same place in both, one step back for a drag, two fingers, a box in both views and
+taken back, the numbers in hand and written, the questions, the first
 view of a mission with nothing in it at three windows' shapes. A mission made of nothing, a flight's every value, a load
 chosen, another type, each taken back. Each kind of unit put and changed, the rules, the failures, the weather, the
 texts, all taken back to the first bytes. A classified mission changed keeps its class and password.

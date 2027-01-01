@@ -470,7 +470,7 @@ bool EditorWindow::open(const std::string& path, bool own, std::string& error)
 
 bool EditorWindow::openLeftWork(std::string& error)
 {
-    // Two lines: the mission's file, and whether it is the player's own.
+    // The mission's file, whether it is the player's own, and whether it has a recording the work does not hold.
     std::vector<uint8_t> about;
     std::string unread;
 
@@ -481,6 +481,7 @@ bool EditorWindow::openLeftWork(std::string& error)
 
     std::string file;
     bool own = false;
+    bool recording = false;
 
     if (readWholeFile(parts_->workPath("unsaved.txt"), about, unread))
     {
@@ -490,9 +491,10 @@ bool EditorWindow::openLeftWork(std::string& error)
         std::getline(lines, file);
         std::getline(lines, kind);
         own = kind == "own" && !file.empty();
+        recording = own && std::getline(lines, kind) && kind == "recording";
     }
 
-    parts_->page.opened(file, own);
+    parts_->page.opened(file, own, recording);
 
     // It counts as changed until it is saved: what is in the player's folder is not this.
     parts_->document.neverSaved();
@@ -529,7 +531,8 @@ void EditorWindow::keepWork()
         return;
     }
 
-    const std::string about = p.page.file() + "\n" + (p.page.own() ? "own" : "copy") + "\n";
+    const std::string about =
+        p.page.file() + "\n" + (p.page.own() ? "own" : "copy") + "\n" + (p.page.recordingBehind() ? "recording\n" : "");
     std::string error;
     const std::string part = p.workPath("unsaved.new");
 
@@ -878,6 +881,10 @@ bool EditorWindow::event(const platform::Event& event, const ui::Ui& ui, bool& c
             p.rightHeld = true;
             page.beginGrab(x, y);
         }
+        else
+        {
+            page.dropBox();
+        }
 
         return true;
 
@@ -1105,9 +1112,50 @@ bool EditorWindow::script(std::string_view line, ui::Ui& ui, const std::function
         return true;
     }
 
+    if (word == "box") // a drag from one place to another; with `held` it goes on
+    {
+        std::array<double, 4> km{};
+        std::array<double, 4> at{};
+        std::string held;
+
+        if (!(words >> km[0] >> km[1] >> km[2] >> km[3]))
+        {
+            why = "box takes <north km> <east km> <north km> <east km> [held]";
+            return false;
+        }
+
+        words >> held;
+
+        for (size_t i = 0; i < 4; i += 2)
+        {
+            editor::MapPoint to{km[i] * 1000.0, km[i + 1] * 1000.0, 0.0};
+
+            to.up = page.ground()(to.north, to.east);
+            page.camera().toPage(to, at[i], at[i + 1]);
+        }
+
+        if (!page.overMap(at[0], at[1]))
+        {
+            why = "the box begins where the map is not seen";
+            return false;
+        }
+
+        for (const Kind kind : {Kind::Down, Kind::Move, Kind::Up})
+        {
+            const size_t corner = kind == Kind::Down ? 0 : 2;
+            ui::Input input;
+
+            input.kind = kind == Kind::Up && held == "held" ? Kind::None : kind;
+            ui.toPixels(static_cast<float>(at[corner]), static_cast<float>(at[corner + 1]), input.x, input.y);
+            feed(input);
+        }
+
+        return true;
+    }
+
     if (word != "press" && word != "drag")
     {
-        why = "the editor knows look, put, press and drag";
+        why = "the editor knows look, put, box, press and drag";
         return false;
     }
 

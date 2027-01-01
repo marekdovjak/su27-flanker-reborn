@@ -221,6 +221,12 @@ wait
 tap to-editor
 wait
 expect Flight 2
+editor look 10 20 250
+tap box
+expect Drag a box
+editor box 60 75 -20 -20
+expect 2 things selected
+lacks Drag a box
 tap menu
 wait
 quit

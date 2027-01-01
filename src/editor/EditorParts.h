@@ -1,6 +1,8 @@
 // The numbers and words the editor's page and its panels write alike.
 #pragma once
 
+#include "ui/Ui.h"
+
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -28,6 +30,20 @@ inline std::string number(int64_t value)
     }
 
     return value < 0 ? "-" + digits : digits;
+}
+
+// A number turned by − or + to the next whole `small` that way, by `large` while it is in hand; or as it was written.
+inline int32_t turned(int32_t value, const ui::Ui::NumberResult& put, int32_t small, int32_t large)
+{
+    if (put.typed)
+    {
+        return put.value;
+    }
+
+    const int32_t step = put.large ? large : small;
+    const int32_t below = value - (value % step + step) % step;
+
+    return put.by > 0 ? below + step : below == value ? below - step : below;
 }
 
 inline std::string clockText(int64_t steps, bool seconds)

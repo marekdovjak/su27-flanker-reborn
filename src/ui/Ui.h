@@ -217,6 +217,25 @@ public:
     // A number's text between − and +: -1 or 1 pressed, 0 nothing. Held down it goes on, faster and faster.
     int32_t stepper(std::string_view name, const Box& box, std::string_view text, float size = 17.0f);
 
+    // A number of many steps between − and +. A press on it or Enter takes it in hand: − and + then go by the page's
+    // larger step, digits write it (Enter or going elsewhere takes them, Escape does not). Pressed again it is let go.
+    struct NumberResult
+    {
+        int32_t by = 0;     // as of a stepper
+        bool large = false; // by the larger step
+        bool typed = false; // `value` was written, held to the lowest and the highest
+        int32_t value = 0;
+
+        bool any() const
+        {
+            return by != 0 || typed;
+        }
+    };
+
+    // `text`: the number as it is shown; `low` and `high` of what is written, in what the text counts in.
+    NumberResult number(std::string_view name, const Box& box, std::string_view text, int32_t low, int32_t high,
+                        float size = 17.0f);
+
     // A time of day between − and +. Its hours, minutes and seconds are taken in hand by a press or by Enter: − and +
     // go by that one, digits write it and go on to the next. With none in hand − and + go by `usual` seconds.
     struct ClockResult
@@ -481,6 +500,22 @@ private:
         size_t part = kNone; // the hours, the minutes, the seconds
         int32_t digit = -1;  // the first digit of two
     } clock_;
+
+    // The number in hand and what is written of it.
+    struct
+    {
+        Id id = 0;
+        int32_t value = 0;
+        int32_t digits = 0;
+        bool minus = false;
+    } number_;
+
+    // Written in a number the page builds after the one that was pressed: it takes it when it comes.
+    struct
+    {
+        Id id = 0;
+        int32_t value = 0;
+    } written_;
 
     // The field typed into.
     size_t caret_ = 0;

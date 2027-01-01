@@ -327,7 +327,8 @@ the menu comes even with `--hidden-window` or `--frames` (which each flight then
   day, whole at once (a script has the calm one otherwise). `renew`: everything
   of GL made anew, as after Android took the context. `quit`.
 - `editor <words>` with the editor open: `look <km north> <km east> <metres a point>`, `put <km north> <km east>` (the
-  map pressed there), `press <what> <n>` and `drag
+  map pressed there), `box <km north> <km east> <km north> <km east> [held]` (a drag from one place to the other, with
+  `held` not let go; not in a film), `press <what> <n>` and `drag
   <what> <n> <km north> <km east>`, what being `flight`, `unit` or `mark` in the file's order, `flight 1.3` its third
   point after the start. `wait` waits for its map too.
 - `write`: a text of 8,000 letters in a field over the whole window (`ui.md` "Fields of text"), to be tried by hand with

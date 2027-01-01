@@ -9,9 +9,6 @@ Cut by Marek on 2027-01-01 to what stands here (`decisions.md`); what comes next
 
 ## Left from what is built
 
-- **The mission editor**: several things selected by a box (half built: `MissionDocument::selectBox` with its tests;
-  nothing on the page calls it yet); a question before the old recording behind a mission is lost (now
-  the mission's panel says it); values that take their time by single presses, such as a start an hour later.
 - **Android**: a key for a release only before others get the package
   (`decisions.md` 2026-12-29).
 
@@ -80,3 +77,4 @@ written and closed: M0 to M6 `git show f26c2b3:.claude/plans/roadmap-plan.md`, t
 | Android on the tablet, with a player's package (`android-plan.md`) | 2026-12-29 | `build.md`, `platform.md`, `performance.md` |
 | The controls assigned by the player (`controls-plan.md`) | 2026-12-30 | `controls.md` |
 | Symbian closed (M8): the player is the game there, no backend of `platform`; its missions fly as on the other platforms, another program in front makes it wait | 2027-01-01 | `player.md`, `architecture.md` "The game on Symbian" |
+| The mission editor's rest: a box that selects several, the question before a recording is lost, numbers in hand and written | 2027-01-01 | `mission-editor.md`, `ui.md` "Numbers and times" |

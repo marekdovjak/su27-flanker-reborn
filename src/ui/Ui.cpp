@@ -13,7 +13,7 @@ constexpr float kBarWide = 14.0f;     // where the mouse takes a list's bar
 constexpr uint64_t kTwice = 450;      // ms between the two presses of a row
 constexpr uint64_t kRepeatFrom = 400; // ms a number's button is held before it goes on
 constexpr uint64_t kRepeatEach = 70;
-constexpr uint64_t kRepeatHours = 160; // a day has only 24
+constexpr uint64_t kRepeatLarge = 160; // the hours, of which a day has only 24, and a number's larger steps
 constexpr float kNotch = 72.0f;        // points a notch of the wheel scrolls
 
 float least(float a, float b)
@@ -627,6 +627,159 @@ int32_t Ui::stepper(std::string_view name, const Box& box, std::string_view text
     return by;
 }
 
+Ui::NumberResult Ui::number(std::string_view name, const Box& box, std::string_view text, int32_t low, int32_t high,
+                            float size)
+{
+    using Kind = Input::Kind;
+    const Id id = idOf(name);
+    const bool usable = add(id, box, true);
+    const auto inHand = [&] { return number_.id == id; };
+    NumberResult result;
+
+    const auto put = [&](int32_t value)
+    {
+        result.typed = true;
+        result.value = value < low ? low : value > high ? high : value;
+    };
+
+    // What is written is the number once the person goes on.
+    const auto finish = [&]
+    {
+        const bool written = number_.digits != 0;
+        const int32_t value = number_.minus ? -number_.value : number_.value;
+
+        if (written && inHand())
+        {
+            put(value);
+        }
+        else if (written)
+        {
+            written_ = {number_.id, value};
+        }
+
+        number_ = {number_.id};
+
+        return written && inHand();
+    };
+
+    if (usable && written_.id == id)
+    {
+        put(written_.value);
+        written_ = {};
+    }
+
+    if (usable && inHand() && (focus_ != id || (input_.kind == Kind::Down && !over(box))))
+    {
+        finish();
+        number_ = {};
+    }
+
+    const bool enter = usable && !used_ && focus_ == id && input_.kind == Kind::Press;
+    const bool down = usable && !used_ && input_.kind == Kind::Down && over(box);
+    const int32_t turned = ends(id, box, usable, inHand() ? kRepeatLarge : 0);
+    const float end = endWide(box);
+    const Box middle{box.x + end, box.y, box.w - 2.0f * end, box.h};
+
+    if (enter || (down && (inHand() || over(middle))))
+    {
+        finish();
+
+        if (enter || over(middle))
+        {
+            number_ = {inHand() ? Id{0} : id};
+        }
+    }
+    else if (turned != 0 && !(inHand() && finish()))
+    {
+        result.by = turned;
+        result.large = inHand();
+    }
+    else if (usable && !used_ && focus_ == id)
+    {
+        if (input_.kind == Kind::Text)
+        {
+            used_ = true;
+            number_ = inHand() ? number_ : decltype(number_){id};
+
+            const int32_t longest = -low > high ? -low : high;
+
+            for (const char c : input_.text)
+            {
+                if (c == '-' && low < 0 && number_.digits == 0)
+                {
+                    number_.minus = !number_.minus;
+                }
+                else if (c >= '0' && c <= '9' && number_.value <= longest) // one digit too many: held to the highest
+                {
+                    number_.digits += number_.digits == 0 || number_.value != 0 ? 1 : 0; // no 0 before the others
+                    number_.value = 10 * number_.value + (c - '0');
+                }
+            }
+        }
+        else if (inHand() && (input_.kind == Kind::Erase || input_.kind == Kind::Delete))
+        {
+            used_ = true;
+            number_.minus = number_.minus && number_.digits != 0;
+            number_.digits -= number_.digits != 0 ? 1 : 0;
+            number_.value /= 10;
+        }
+        else if (inHand() && input_.kind == Kind::Back)
+        {
+            used_ = true;
+            number_ = {};
+        }
+    }
+
+    const bool taken = usable && focus_ == id && inHand();
+    std::array<char, 16> words{};
+    size_t at = words.size();
+
+    if (taken && (number_.digits != 0 || number_.minus))
+    {
+        int32_t rest = number_.value;
+
+        words[--at] = '_';
+
+        for (int32_t i = 0; i < number_.digits; ++i, rest /= 10)
+        {
+            words[--at] = static_cast<char>('0' + rest % 10);
+        }
+
+        if (number_.minus)
+        {
+            words[--at] = '-';
+        }
+
+        text = {&words[at], words.size() - at};
+    }
+
+    size = letters(size);
+
+    const float room = middle.w - (large_ ? 4.0f : 8.0f);
+    const float line = box.y + box.h / 2.0f;
+
+    if (taken || (usable && !finger_ && over(middle)))
+    {
+        const float wide = least(textWidth(text, size, Weight::Strong) + 12.0f, room);
+
+        canvas_.box({middle.x + (middle.w - wide) / 2.0f, line - size * 0.75f, wide, size * 1.5f},
+                    taken ? kGreen.with(0.9f) : kLight.with(0.12f), 5.0f);
+    }
+
+    write(box.x + box.w / 2.0f, line + size * 0.35f, text, size, Weight::Strong, 1.0f, Align::Middle, room);
+
+    if (taken && !finger_)
+    {
+        typing_ = true;
+        typingLines_ = false;
+        typedInto_ = id;
+        typingBox_ = box;
+        typingCaret_ = box.w / 2.0f;
+    }
+
+    return result;
+}
+
 Ui::ClockResult Ui::clock(std::string_view name, const Box& box, int32_t now, bool seconds, int32_t usual, float size)
 {
     using Kind = Input::Kind;
@@ -671,7 +824,7 @@ Ui::ClockResult Ui::clock(std::string_view name, const Box& box, int32_t now, bo
 
     const bool enter = usable && !used_ && focus_ == id && input_.kind == Kind::Press;
     const bool down = usable && !used_ && input_.kind == Kind::Down && over(box);
-    const int32_t turned = ends(id, box, usable, inHand() && clock_.part == 0 ? kRepeatHours : 0);
+    const int32_t turned = ends(id, box, usable, inHand() && clock_.part == 0 ? kRepeatLarge : 0);
 
     if (down)
     {

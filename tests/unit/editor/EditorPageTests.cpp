@@ -152,6 +152,7 @@ struct Editor
     ItemId player = 0;
     ItemId enemy = 0;
     ItemId unit = 0;
+    bool shift = false; // held
 
     // `shared`: another editor's clipboard, as the application gives one to every mission it opens.
     explicit Editor(bool perspective = true, bool touch = false, Clipboard* shared = nullptr)
@@ -211,6 +212,7 @@ struct Editor
 
         input.kind = kind;
         input.finger = finger;
+        input.shift = shift;
         ui.toPixels(static_cast<float>(x), static_cast<float>(y), input.x, input.y);
         send(input);
     }
@@ -221,6 +223,35 @@ struct Editor
         point(Kind::Down, x, y);
         point(Kind::Up, x, y);
         send({});
+    }
+
+    // A drag from one corner of a box to the other.
+    void box(double x0, double y0, double x1, double y1, bool finger = false)
+    {
+        point(Kind::Down, x0, y0, finger);
+        point(Kind::Move, (x0 + x1) / 2.0, (y0 + y1) / 2.0, finger);
+        point(Kind::Move, x1, y1, finger);
+        point(Kind::Up, x1, y1, finger);
+        send({});
+    }
+
+    std::array<double, 2> placeOf(const Picked& picked)
+    {
+        std::array<double, 2> at{};
+
+        REQUIRE(page.placeOf(picked, at[0], at[1]));
+        REQUIRE(page.overMap(at[0], at[1]));
+
+        return at;
+    }
+
+    void type(std::string_view text)
+    {
+        ui::Input input;
+
+        input.kind = Kind::Text;
+        input.text = text;
+        send(input);
     }
 
     void press(const Picked& picked)
@@ -494,6 +525,126 @@ TEST_CASE("editor page: the map is moved by what is not selected; a second finge
     CHECK(std::hypot(nowX - 560.0, nowY - 300.0) < 0.1);
 }
 
+TEST_CASE("editor page: a box selects what is seen in it, in both views over hills; all of it moves, one undo")
+{
+    for (const bool perspective : {true, false})
+    {
+        CAPTURE(perspective);
+
+        Editor e(perspective);
+        const std::vector<uint8_t> before = e.document.save();
+        const std::array<double, 2> player = e.placeOf({e.player, -1});
+        const std::array<double, 2> enemy = e.placeOf({e.enemy, -1});
+        const std::array<double, 2> unit = e.placeOf({e.unit, -1});
+
+        // Just round the two flights' own marks, whatever the hills make of the ground below them.
+        const double left = std::min(player[0], enemy[0]) - 3.0;
+        const double right = std::max(player[0], enemy[0]) + 3.0;
+        const double top = std::min(player[1], enemy[1]) - 3.0;
+        const double bottom = std::max(player[1], enemy[1]) + 3.0;
+
+        REQUIRE((unit[0] < left || unit[0] > right || unit[1] < top || unit[1] > bottom));
+        e.shift = true;
+        e.box(right, bottom, left, top); // from any corner
+        CHECK(e.document.selection() == Selection{{e.player}, {e.enemy}});
+
+        // With Shift beside what is selected, and begun over something selected.
+        e.box(unit[0] - 3.0, unit[1] - 3.0, unit[0] + 9.0, unit[1] + 9.0);
+        CHECK(e.document.selection().size() == 3);
+        e.box(unit[0] - 20.0, unit[1] - 20.0, unit[0] - 6.0, unit[1] - 6.0); // nothing in it
+        CHECK(e.document.selection().size() == 3);
+
+        // A tap with Shift takes one away and adds it.
+        e.press({e.unit, -1});
+        CHECK(e.document.selection() == Selection{{e.player}, {e.enemy}});
+        e.press({e.unit, -1});
+        CHECK(e.document.selection().size() == 3);
+        e.press({e.unit, -1});
+        CHECK(e.document.save() == before);
+        e.shift = false;
+
+        // A drag of one of them moves both, and is one step.
+        const auto at = [&e](ItemId id) { return groupOf(*e.document.find(id)).route[0]; };
+        const data::WaypointRecord first = at(e.player);
+        const data::WaypointRecord second = at(e.enemy);
+
+        e.box(enemy[0], enemy[1], enemy[0] + 50.0, enemy[1] + 20.0);
+        CHECK(at(e.enemy).x != second.x);
+        CHECK(at(e.player).x - first.x == at(e.enemy).x - second.x);
+        CHECK(at(e.player).z - first.z == at(e.enemy).z - second.z);
+        e.tap("undo");
+        CHECK(e.document.save() == before);
+    }
+}
+
+TEST_CASE("editor page: BOX in the strip, by a finger; a second finger, Escape and the right button take the box back")
+{
+    for (const bool touch : {false, true})
+    {
+        CAPTURE(touch);
+
+        Editor e(true, touch);
+        const std::array<double, 2> enemy = e.placeOf({e.enemy, -1});
+        const std::array<double, 2> unit = e.placeOf({e.unit, -1});
+        const auto round = [&](const std::array<double, 2>& at)
+        { e.box(at[0] - 15.0, at[1] - 15.0, at[0] + 15.0, at[1] + 15.0, touch); };
+
+        const auto begin = [&]
+        {
+            e.point(Kind::Down, enemy[0] - 15.0, enemy[1] - 15.0, touch);
+            e.point(Kind::Move, enemy[0] + 15.0, enemy[1] + 15.0, touch);
+        };
+
+        e.press({e.unit, -1});
+        e.tap("box");
+        CHECK(e.document.isSelected(e.unit)); // until a box takes another
+        CHECK(e.says("Drag a box"));
+
+        // Taken back: the selection as it was, and the mode stays.
+        begin();
+        e.page.beginGrab(500.0, 350.0);
+        e.point(Kind::Cancel, 500.0, 350.0, touch);
+        e.page.endGrab();
+        CHECK(e.document.selection() == Selection{{e.unit}});
+        begin();
+        e.page.dropBox();
+        e.point(Kind::Up, enemy[0] + 15.0, enemy[1] + 15.0, touch);
+        CHECK(e.document.selection() == Selection{{e.unit}});
+        begin();
+        e.back();
+        e.point(Kind::Up, enemy[0] + 15.0, enemy[1] + 15.0, touch);
+        CHECK(e.document.selection() == Selection{{e.unit}});
+        CHECK(e.says("Drag a box"));
+
+        // It replaces; the next drag moves what it caught, so the mode is over.
+        round(enemy);
+        CHECK(e.document.selection() == Selection{{e.enemy}});
+        CHECK_FALSE(e.says("Drag a box"));
+
+        // With nothing in it: still BOX, nothing selected. With Shift it adds.
+        e.tap("box");
+        e.box(unit[0] + 40.0, unit[1] + 40.0, unit[0] + 60.0, unit[1] + 60.0, touch);
+        CHECK(e.document.selection().empty());
+        CHECK(e.says("Drag a box"));
+        round(unit);
+        CHECK(e.document.selection() == Selection{{e.unit}});
+        e.tap("box");
+        e.shift = true;
+        round(enemy);
+        e.shift = false;
+        CHECK(e.document.selection().size() == 2);
+
+        e.tap("box");
+        e.back();
+        CHECK_FALSE(e.says("Drag a box"));
+        CHECK(e.document.selection().size() == 2);
+        e.tap("box");
+        e.tap("mode-done");
+        CHECK_FALSE(e.says("Drag a box"));
+        CHECK_FALSE(e.document.changed());
+    }
+}
+
 TEST_CASE("editor page: several things in one place are asked about; a tap on nothing lets go")
 {
     Editor e;
@@ -675,6 +826,77 @@ TEST_CASE("editor page: saving, the name of a copy, one of that name, leaving wi
     CHECK(e.last.replace);
     e.page.savedAs("GAME.MIS");
     CHECK(e.page.own());
+}
+
+TEST_CASE("editor page: a save that would lose the recording behind the mission asks first")
+{
+    Editor e;
+    std::vector<uint8_t> file = e.document.save();
+
+    file.insert(file.end(), {0xD, 0, 1, 2, 3});
+
+    const auto open = [&](std::string_view name, bool own)
+    {
+        REQUIRE(e.document.open(file) == data::MissionError::None);
+        REQUIRE(e.document.hasTail());
+        e.page.opened(name, own);
+    };
+
+    const auto change = [&e] { REQUIRE(setTitle(e.document, "x")); };
+    constexpr std::string_view kAsked = "A recording would be lost";
+
+    open("folder/LONG.MIS", true);
+    CHECK_FALSE(e.shows("save")); // not changed: nothing is lost
+    change();
+    CHECK(e.tap("save") == What::Nothing);
+    CHECK(e.says(kAsked));
+    CHECK(e.tap("not-saved") == What::Nothing);
+    CHECK_FALSE(e.says(kAsked));
+    CHECK(e.page.key(EditorKey::Save).what == What::Nothing);
+    CHECK(e.says(kAsked));
+    e.back();
+    CHECK_FALSE(e.says(kAsked));
+    CHECK(e.document.hasTail());
+
+    // As a new one: under another name, the old file as it is.
+    e.tap("save");
+    CHECK(e.tap("save-new") == What::Nothing);
+    CHECK(e.says("Save the mission as"));
+    CHECK(e.tap("save-it") == What::Save);
+    CHECK(e.last.name == "LONG 2.MIS");
+    CHECK_FALSE(e.last.replace);
+
+    // Over it, also on the way out and to a share; once.
+    e.tap("menu");
+    CHECK(e.tap("save-leave") == What::Nothing);
+    CHECK(e.says(kAsked));
+    CHECK(e.tap("save-anyway") == What::SaveLeave);
+    e.tap("share");
+    CHECK(e.tap("save-share") == What::Nothing);
+    CHECK(e.tap("save-anyway") == What::SaveShare);
+    e.tap("save");
+    CHECK(e.tap("save-anyway") == What::Save);
+    CHECK(e.last.name == "folder/LONG.MIS");
+    CHECK(e.last.replace);
+    e.document.saved(e.document.save());
+    e.page.savedAs("folder/LONG.MIS");
+    REQUIRE(setTitle(e.document, "y"));
+    CHECK(e.tap("save") == What::Save);
+
+    // A game's mission is saved as a copy: its file keeps its own.
+    open("GAME.MIS", false);
+    change();
+    CHECK(e.tap("save") == What::Nothing);
+    CHECK_FALSE(e.says(kAsked));
+    CHECK(e.says("Save the mission as"));
+    e.back();
+
+    // Work that was left holds no recording; the page is told of the file's.
+    e.document.saved(e.document.save());
+    e.page.opened("LONG.MIS", true, true);
+    REQUIRE(setTitle(e.document, "z"));
+    e.tap("save");
+    CHECK(e.says(kAsked));
 }
 
 TEST_CASE("editor page: shared as it was saved; with work not saved a question first")
@@ -1269,6 +1491,106 @@ TEST_CASE("editor page: a point's action, height, speed and arrival; a take-off 
     CHECK(inHand(e).route[0].y == 2000 * 32);
 }
 
+TEST_CASE("editor page: a height, a speed and a course in hand go by larger steps and are written")
+{
+    Editor e;
+
+    e.press(Picked{e.player});
+    e.tap("point-after");
+    e.tap("point-after"); // point 1
+
+    const std::vector<uint8_t> before = e.document.save();
+
+    const auto press = [&e](std::string_view name, float from) // of its width
+    {
+        e.send({});
+
+        ui::Box box;
+
+        REQUIRE(e.ui.find(name, box));
+        e.press(box.x + box.w * from, box.y + box.h / 2.0f);
+    };
+
+    const auto point = [&e] { return inHand(e).route[1]; };
+
+    const auto enter = [&e]
+    {
+        ui::Input input;
+
+        input.kind = Kind::Press;
+        e.send(input);
+        e.send({});
+    };
+
+    press("height", 0.5f);
+    CHECK(e.document.save() == before);
+    press("height", 0.95f);
+    press("height", 0.95f);
+    press("height", 0.95f);
+    CHECK(point().y == 4000 * 32);
+    press("height", 0.05f);
+    CHECK(point().y == 3000 * 32);
+    e.tap("undo"); // all of them one step
+    CHECK(e.document.save() == before);
+
+    // Written: a step of its own, between the presses of the same number.
+    press("height", 0.95f);
+    CHECK(point().y == 1050 * 32);
+    press("height", 0.5f);
+    e.type("2345");
+    CHECK(point().y == 1050 * 32); // not yet
+    enter();
+    CHECK(point().y == 2345 * 32);
+    press("height", 0.95f);
+    CHECK(point().y == 2400 * 32);
+    e.tap("undo");
+    CHECK(point().y == 2345 * 32);
+    e.tap("undo");
+    CHECK(point().y == 1050 * 32);
+    e.tap("undo");
+    CHECK(e.document.save() == before);
+
+    // What the type cannot fly is held; Escape leaves it. A press on a number above takes what was written below.
+    press("height", 0.5f);
+    e.type("99999");
+    enter();
+    CHECK(point().y == 12000 * 32);
+    press("height", 0.5f);
+    e.type("500");
+    e.back();
+    CHECK(point().y == 12000 * 32);
+    press("height", 0.5f);
+    e.type("3000");
+    enter();
+    press("speed", 0.5f); // 900 km/h
+    press("speed", 0.05f);
+    CHECK(point().speed == 444); // 800 km/h
+    press("speed", 0.5f);        // let go
+    press("speed", 0.5f);
+    e.type("720");
+    press("height", 0.5f);
+    CHECK(point().speed == 400);
+    CHECK(point().y == 3000 * 32);
+
+    // A unit's course: by right angles, and round.
+    e.press({e.unit, -1});
+
+    const auto course = [&e] { return courseOf(e.document.find(e.unit)->as<data::UnitRecord>().heading); };
+
+    REQUIRE(course() == 0);
+    press("course", 0.95f);
+    CHECK(course() == 10);
+    press("course", 0.5f);
+    press("course", 0.95f);
+    CHECK(course() == 90);
+    press("course", 0.05f);
+    press("course", 0.05f);
+    CHECK(course() == 270);
+    e.type("45");
+    enter();
+    CHECK(course() == 45);
+}
+
 TEST_CASE("editor page: units, objects and targets put on the map one after another and changed")
 {
     for (const bool touch : {false, true})
@@ -1486,6 +1808,38 @@ TEST_CASE("editor page: the time and the rules, the failures, the weather, each 
         CHECK(now.gusts[2] == 1);
         CHECK(now.clouds);
         CHECK(now.cloudBase == 2100);
+
+        // Written, below zero too, in what the page counts in; in hand by ten degrees. Taken back again.
+        const auto write = [&e](std::string_view name, std::string_view text)
+        {
+            e.tap(name);
+            e.type(text);
+
+            ui::Input enter;
+
+            enter.kind = Kind::Press;
+            e.send(enter);
+            e.send({});
+        };
+
+        write("temperature", "-7");
+        CHECK(weatherOf(weather()).temperature == -7);
+        write("temperature", "-99");
+        CHECK(weatherOf(weather()).temperature == -40);
+        e.tap("temperature");
+        end("temperature", true);
+        CHECK(weatherOf(weather()).temperature == -30);
+        write("wind-low", "12");
+        CHECK(weatherOf(weather()).windLow == 24); // in half m/s
+        write("wind-low-from", "360");
+        CHECK(weatherOf(weather()).windLowFrom == 0);
+
+        for (int i = 0; i < 5; ++i)
+        {
+            e.tap("undo");
+        }
+
+        CHECK(weatherOf(weather()) == now);
         e.tap("sheet-done");
         CHECK(e.says("The mission"));
 

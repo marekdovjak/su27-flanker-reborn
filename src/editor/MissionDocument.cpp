@@ -303,18 +303,24 @@ void MissionDocument::select(const Selection& picked)
     selection_ = std::move(kept);
 }
 
-void MissionDocument::toggle(Picked picked)
+void MissionDocument::toggle(ItemId id)
 {
-    Selection now = selection_;
-    const auto at = std::find(now.begin(), now.end(), picked);
+    Selection now;
+    bool was = false;
 
-    if (at != now.end())
+    for (const Picked& picked : selection_)
     {
-        now.erase(at);
+        was = was || picked.id == id;
+
+        if (picked.id != id)
+        {
+            now.push_back({picked.id});
+        }
     }
-    else
+
+    if (!was)
     {
-        now.push_back(picked);
+        now.push_back({id});
     }
 
     select(now);
@@ -333,20 +339,18 @@ void MissionDocument::selectAll()
     }
 }
 
-void MissionDocument::selectBox(int32_t x0, int32_t z0, int32_t x1, int32_t z1, bool adds)
+void MissionDocument::selectThings(const std::vector<ItemId>& things, bool adds)
 {
-    Selection now = adds ? selection_ : Selection();
+    Selection now;
 
-    for (const Item& item : state_.items)
+    for (const Picked& picked : adds ? selection_ : Selection())
     {
-        int32_t x = 0;
-        int32_t z = 0;
+        now.push_back({picked.id});
+    }
 
-        if (placeOf(item, x, z) && x >= std::min(x0, x1) && x <= std::max(x0, x1) && z >= std::min(z0, z1) &&
-            z <= std::max(z0, z1))
-        {
-            now.push_back({item.id});
-        }
+    for (const ItemId id : things)
+    {
+        now.push_back({id});
     }
 
     select(now);

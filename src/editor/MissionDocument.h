@@ -172,12 +172,12 @@ public:
     bool isSelected(ItemId id, int32_t point = -1) const;
     // What is not in the mission is left out, and the same twice.
     void select(const Selection& picked);
-    // Added when it was not selected, else taken away.
-    void toggle(Picked picked);
+    // Beside what is selected: added when nothing of it was, else taken away. What is selected is whole things then.
+    void toggle(ItemId id);
     // Everything with a place on the map.
     void selectAll();
-    // The things within the box (the groups by their route's first point), beside those selected when `adds`.
-    void selectBox(int32_t x0, int32_t z0, int32_t x1, int32_t z1, bool adds);
+    // These things, each whole; beside those selected when `adds`.
+    void selectThings(const std::vector<ItemId>& things, bool adds);
 
     bool canUndo() const
     {

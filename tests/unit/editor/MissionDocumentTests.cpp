@@ -444,18 +444,28 @@ TEST_CASE("editor: the selection")
     REQUIRE(document.open(someMission()) == data::MissionError::None);
     document.selectAll();
     CHECK(document.selection().size() == 6); // all but the record nobody knows
-    document.selectBox(250, 250, 50, 50, false);
-    CHECK(document.selection().size() == 2);
-    document.selectBox(290, 290, 310, 310, true);
-    CHECK(document.selection().size() == 3);
 
     const ItemId group = document.items()[0].id;
+    const ItemId second = document.items()[1].id;
+    const ItemId third = document.items()[2].id;
 
-    document.toggle({group, 2});
-    CHECK(document.isSelected(group, 2));
-    CHECK_FALSE(document.isSelected(group));
-    document.toggle({group, 2});
-    CHECK_FALSE(document.isSelected(group, 2));
+    document.selectThings({second, third}, false);
+    CHECK(document.selection() == Selection{{second}, {third}});
+    document.select({{group, 2}});
+    document.selectThings({second, second}, true);
+    CHECK(document.selection() == Selection{{group}, {second}}); // whole things
+    document.selectThings({}, true);
+    CHECK(document.selection().size() == 2);
+    document.select({{group, 2}});
+    document.toggle(second);
+    CHECK(document.selection() == Selection{{group}, {second}});
+    document.toggle(second);
+    CHECK(document.selection() == Selection{{group}});
+    document.select({{group, 2}, {second}});
+    document.toggle(group);
+    CHECK(document.selection() == Selection{{second}});
+    document.selectThings({}, false);
+    CHECK(document.selection().empty());
     document.select({{group, 9}, {999}, {group}, {group}});
     CHECK(document.selection() == Selection{{group}});
 

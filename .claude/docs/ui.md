@@ -57,6 +57,11 @@ scrolled, where the keys are, the cursor) `Ui` keeps by the element's name; a na
 
 - **A number** (`Ui::stepper`) lies between − and +. Held down it goes on after 0.4 s, 14 times a second, after 1.5 s
   twice as fast, after 3 s about 70 times a second. The arrows left and right are − and +.
+- **A number of many steps** (`Ui::number`) is the same until it is taken in hand, by a press on it or by Enter: − and +
+  then go by the page's larger step (`NumberResult::large`; held, 6 times a second), and digits write it, a minus too where it may
+  be below zero. What is written counts at Enter, at − or + and when the person goes elsewhere, held to the lowest and the
+  highest the page gives; Backspace drops a digit, Escape lets the number go as it was, another press lets it go. A
+  finger takes it without the system's keyboard coming up.
 - **A time of day** (`Ui::clock`, Marek, 2026-12-26: eight hours by the minute took too long) is the same, and its
   hours, minutes and seconds are taken in hand one by one, by a press on them or by Enter: − and + then go by that one
   (the hours held go on 6 times a second). With none in hand they go by the step the page gives.
