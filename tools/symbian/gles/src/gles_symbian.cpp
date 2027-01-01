@@ -1051,17 +1051,9 @@ TInt Run()
     reborn::symbian_window::AppWindow app;
     const char* failed = nullptr;
 
-#if !defined(GLES_ENTRY_MAIN)
-    const TBool name = ETrue;
-#else
-    const TBool name = EFalse;
-#endif
+    const TInt error = app.Open(TUid::Uid(GLES_UID3), _L("Reborn GLES " GLES_TAG), failed);
 
-    const TInt error = app.Open(TUid::Uid(GLES_UID3), _L("Reborn GLES " GLES_TAG), name, failed);
-
-#if !defined(GLES_ENTRY_MAIN)
     report.Line("ws.task_list_name=%d", app.nameError);
-#endif
 
     if (error == KErrNone)
     {

@@ -25,6 +25,7 @@ public:
         Nothing,
         Event,   // `input`
         Picture, // of the screen: name()
+        Away,    // another window in front for `input.code` ms
     };
 
     // The file's text (a command a line, `#` starts a comment); it stays the caller's while the script runs. 0: read;
@@ -56,6 +57,7 @@ private:
             Key,
             Picture,
             Leave,
+            Away,
         };
         Kind kind = Kind::Finger;
         uint32_t at = 0;

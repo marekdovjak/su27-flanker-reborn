@@ -185,6 +185,11 @@ bool HandScript::read(std::string_view text)
         c.kind = Kind::Leave;
         good = line.count == 2;
     }
+    else if (what == "away")
+    {
+        c.kind = Kind::Away;
+        good = line.count == 3 && line.number(2, c.during);
+    }
 
     if (good)
     {
@@ -339,6 +344,12 @@ HandScript::Given HandScript::give(Command& c, uint32_t since, Input& input)
 
         return Given::Event;
 
+    case Command::Kind::Away:
+        input.code = c.during;
+        c.done = kAll;
+
+        return Given::Away;
+
     default:
         c.done = kAll;
         return Given::Nothing;
@@ -368,7 +379,9 @@ HandGives handNext(void* hand, Hands hands, unsigned ms, Input* input, char (&na
 
     if (given != HandScript::Given::Picture)
     {
-        return given == HandScript::Given::Event ? HandGives::Event : HandGives::Nothing;
+        return given == HandScript::Given::Event  ? HandGives::Event
+               : given == HandScript::Given::Away ? HandGives::Away
+                                                  : HandGives::Nothing;
     }
 
     const std::string_view called = script.name();

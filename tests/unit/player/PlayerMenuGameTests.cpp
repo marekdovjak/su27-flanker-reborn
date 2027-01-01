@@ -469,6 +469,38 @@ TEST_CASE("player menu game: the words of the player's file name the seed, the o
     CHECK(rulesOf(phone)[0] == "seed 77, object detail 2, the original's bugs fixed");
 }
 
+TEST_CASE("player menu game: the pages wait while another program is in front, and go on")
+{
+    if (!gameThere())
+    {
+        return;
+    }
+
+    Phone phone;
+
+    phone.scenes = true;
+    phone.aways = {{20000, 21000}, {30000, 50000}, {70000, 75000}};
+    press(phone, 25000, kSettings);
+    press(phone, 55000, kBack);
+    press(phone, 60000, kFly); // the third time in the flight
+    press(phone, 80000, kFlightMenu);
+    press(phone, 81000, kEndFlight);
+    press(phone, 104000, kToList);
+    press(phone, 105000, kBack);
+    press(phone, 106000, kQuit);
+
+    const player::MenuEnding ending = phone.menu("");
+
+    INFO(phone.log());
+    CHECK(ending == player::MenuEnding::Quit);
+    CHECK(phone.restedAt.size() == 3);
+    CHECK(count(phone, "player.away=in the menu") == 2);
+    CHECK(count(phone, "player.back=in the menu") == 2);
+    CHECK(count(phone, "player.away=at step ") == 1);
+    CHECK(count(phone, "Flew T_FREEF.MIS") == 1);
+    CHECK(phone.sceneError.empty());
+}
+
 TEST_CASE("player menu game: the volume set by the phone's keys in a flight is kept in the file")
 {
     if (!gameThere())

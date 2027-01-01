@@ -278,6 +278,18 @@ private:
                 return MenuEnding::Stopped;
             }
 
+            if (screen_.away(screen_.context))
+            {
+                // Another program is in front: the page waits for its turn, and the scene goes on from there.
+                bridge::log(io_, "player.away=in the menu");
+                screen_.rest(screen_.context);
+                bridge::log(io_, "player.back=in the menu");
+                sceneRests_ = scene_ != nullptr;
+                dirty_ = true;
+
+                continue;
+            }
+
             readInputs();
             dirty_ = (menu_.page() == MenuPage::Encyclopedia ? openBook() : closeBook() || readFiles()) || dirty_;
 

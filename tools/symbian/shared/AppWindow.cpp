@@ -1,35 +1,32 @@
 // A full-screen window from the window server (AppWindow.h).
 #include "AppWindow.h"
 
-// Compiler B (REBORN_ENTRY_MAIN: symbian-platform's main() start-up) has no TTrap to link, and its plain start-up does
-// not survive a leave from system code (it ended the window test without a report on the 808): no task list name.
-#if !defined(REBORN_ENTRY_MAIN)
-#include <apgwgnam.h>
-#endif
-
 namespace reborn::symbian_window
 {
 
-#if !defined(REBORN_ENTRY_MAIN)
 namespace
 {
-// Names the window group as applications do (its application's UID and caption), so the task switcher lists it and
-// starting it again from the menu brings this one to the front instead of a second copy. Leaves on no memory.
-void NameForTaskList(RWsSession& ws, RWindowGroup& group, TUid uid, const TDesC& caption)
+// Names the window group as applications do (its application's UID and caption), so the phone's list of programs has it
+// and starting it again from the menu brings this one to the front instead of a second copy. The name as
+// CApaWindowGroupName writes it, a 0 between its parts: the status (two hexadecimal digits: nothing set), the UID
+// (eight), the caption, no document. By itself and not by that class, whose calls leave: compiler B's plain start-up
+// does not survive a leave.
+TInt NameForTaskList(RWindowGroup& group, TUid uid, const TDesC& caption)
 {
-    CApaWindowGroupName* name = CApaWindowGroupName::NewLC(ws);
+    TBuf<96> name;
 
-    name->SetAppUid(uid);
-    name->SetCaptionL(caption);
-    name->SetHidden(EFalse);
-    name->SetSystem(EFalse);
-    name->SetWindowGroupName(group);
-    CleanupStack::PopAndDestroy(name);
+    name.Format(_L("%02x"), 0);
+    name.Append(TChar(0));
+    name.AppendFormat(_L("%08x"), uid.iUid);
+    name.Append(TChar(0));
+    name.Append(caption.Left(name.MaxLength() - name.Length() - 1));
+    name.Append(TChar(0));
+
+    return group.SetName(name);
 }
 } // namespace
-#endif
 
-TInt AppWindow::Open(TUid uid, const TDesC& caption, TBool nameForTaskList, const char*& failed, TBool everyFinger)
+TInt AppWindow::Open(TUid uid, const TDesC& caption, const char*& failed, TBool everyFinger)
 {
     TInt error = ws.Connect();
 
@@ -64,21 +61,7 @@ TInt AppWindow::Open(TUid uid, const TDesC& caption, TBool nameForTaskList, cons
 
     groupMade_ = ETrue;
 
-#if !defined(REBORN_ENTRY_MAIN)
-    if (nameForTaskList)
-    {
-        // Without memory for the name the program goes on unnamed.
-        TRAP(nameError, NameForTaskList(ws, group, uid, caption));
-    }
-    else
-#else
-    (void)uid;
-    (void)nameForTaskList;
-#endif
-
-    {
-        group.SetName(caption);
-    }
+    nameError = NameForTaskList(group, uid, caption); // without memory for it the program goes on unnamed
 
     group.SetOrdinalPosition(0);
     group.EnableScreenChangeEvents();

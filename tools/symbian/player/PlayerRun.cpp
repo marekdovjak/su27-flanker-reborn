@@ -309,7 +309,7 @@ public:
 
         for (uint32_t moment = now(); static_cast<int32_t>(due - moment) > 0; moment = now())
         {
-            if (screen_.stopping(screen_.context))
+            if (screen_.stopping(screen_.context) || screen_.away(screen_.context))
             {
                 return true;
             }
@@ -358,6 +358,39 @@ public:
     void stood(uint32_t ms)
     {
         stood_ += ms;
+    }
+
+    // Another program in front: the flight stands, silent, until this one is there again. Its clock does not go on
+    // meanwhile, so it goes on as if it had never been left (the fingers and the keys were let go).
+    void waitWhileAway(PlayerSound* sound, uint32_t step)
+    {
+        if (!screen_.away(screen_.context))
+        {
+            return;
+        }
+
+        const uint32_t from = now();
+        Path left;
+
+        log(io_, left.add("player.away=at step ").number(step).view());
+
+        if (sound != nullptr)
+        {
+            sound->pause();
+        }
+
+        screen_.rest(screen_.context);
+
+        if (sound != nullptr && !screen_.stopping(screen_.context))
+        {
+            sound->resume();
+        }
+
+        const uint32_t ms = now() - from;
+        Path back;
+
+        stood(ms);
+        log(io_, back.add("player.back=after ").number(ms).add(" ms").view());
     }
 
     // The pace logged every kPaceLogMs.
@@ -929,6 +962,8 @@ Ending run(Io& io, Screen& screen, const Asked& asked)
 
     for (uint32_t frame = 0;; ++frame)
     {
+        player.waitWhileAway(heard.sound, run.stepsDone());
+
         if (screen.stopping(screen.context))
         {
             ending = Ending::Stopped;

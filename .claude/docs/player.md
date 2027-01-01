@@ -152,7 +152,8 @@ of itself: the E7 and the E6 say nothing of their keyboards (error -5) and are k
   Its size is measured once from three looks far away: the kind's own radius in the game is what hits are looked for in,
   and a model may be many times larger or smaller. The picture is drawn again only when it is turned, and lies between the page's
   two layers (`PagePicture`), as on the desktop.
-- **The end**: QUIT, the red key, or the program sent to the background.
+- **The end**: QUIT, or the program closed from the phone's list of programs. Another program in front only makes the page
+  wait ("How it runs", "Another program in front").
 
 ### The live background
 
@@ -281,12 +282,22 @@ point).
 - **The pace**: the original's (`sim.md` "The time loop"), but always at its quickest level, at most a picture in 31 ms.
   The original goes to a slower level after a late picture and comes back only after many early ones; on the phones it
   so slept half of the time after one slow picture (**measured** 2026-12-28).
-- **The end**: Escape, the red key, the right soft key or Backspace (as a key or a key's scan code), a tap in the
+- **Another program in front** (a call, the locked keys, the red or the menu key: the red key itself never reaches a
+  program), once this one has had the focus: as on the iPhone (`platform.md` "Behind another program") the flight stands and
+  goes on where it was. The window's thread lets every finger and key go (`Lost`) and sets `away`; the flight's thread comes
+  to it at its next frame or wait (`Player::waitWhileAway`), closes the sound's stream, so the call has the sound and the
+  volume keys, writes the log and waits on a semaphore: no step, no picture, no processor taken. In front again the last
+  picture is shown at once, the stream opened anew, and the time away is taken off the flight's clock (`Player::stood`), so
+  its trace replays as that of a flight never left. The menu's pages wait the same way, then draw and go on with their live
+  scene. The log: `player.focus=`, `player.away=`, `player.back=`. A program started without the focus (a locked phone) goes
+  on until it has had it. Checked on the desktop (`PlayerFlightGameTests.cpp`, `PlayerMenuGameTests.cpp`); not tried on a phone,
+  nor is it known what the chip does with this program's textures when another one needs its memory meanwhile.
+- **The phone's list of programs** has the player in it with both compilers: the window group is named as applications name
+  theirs (`AppWindow.cpp`). Closed there (`EEventUser` with the system's shutdown) it ends.
+- **The end**: Escape, the right soft key or Backspace (as a key or a key's scan code), a tap in the
   screen's top right corner (64 pixels; touch phones, the emulator; only a track of the player's file); from the menu
-  the keys end only the flight ("The menu"); or the program sent to the background after it
-  had the focus (the red key and the menu key do that on the phones, the red key itself never reaches a program;
-  `architecture.md` "A window with EGL and OpenGL ES 2.0"); or the flight's thread ending (a flight that cannot be
-  played). The flight stops at its next frame; its thread is waited for 5 s, then ended.
+  the keys end only the flight ("The menu"); the red key where it comes as a key; or the program closed from the list of
+  programs; or the flight's thread ending (a flight that cannot be played). The flight stops at its next frame; its thread is waited for 5 s, then ended.
 - **Waits** of the flight's thread go through a timer of its own (`RTimer::HighRes`): in EKA2L1 a `User::After` of
   50 ms took 4 to 90 s now and then.
 - **The screen stays lit**: `User::ResetInactivityTime()` every 32 pictures.
@@ -298,7 +309,8 @@ point).
   `player.pace=` every 5 s and `player.played=` at the end (from the second frame's end, so that the first
   picture's lateness made up in the second does not count: the wall clock's ms, the steps, the pictures shown, the
   steps a second), after each of them `player.work=` (how many ms the flight's thread worked on a picture on average: the
-  step, the drawing, the picture handed over), `player.key=`, `player.key_down=`, `player.tap=`, `player.focus=`, `player.held_step=`,
+  step, the drawing, the picture handed over), `player.key=`, `player.key_down=`, `player.tap=`, `player.focus=`, `player.away=`
+  and `player.back=` (another program in front), `player.held_step=`,
   `player.held=yes`, `player.again=`; of a flown mission `player.controls=` (whether its joystick is read and the controls
   drawn), `player.flying=yes` after the first picture, `player.input=` (the fingers, the most at once, the keys),
   `player.outside=` (how far the outside view was turned, up and brought near when the flight ended), `player.trace=`;
@@ -575,9 +587,11 @@ keys), `HandScriptTests.cpp` (a script's lines and their times), `TouchLayerTest
 and, with the game, `PlayerFlightGameTests.cpp`: the player's portable part run on the desktop with a script of fingers
 (two at once) and keys as the window hands them over, a take-off and a flight by the keyboard, each trace replayed
 headless byte for byte, the outside view turned by one finger and brought nearer by two, the flight by the keyboard in both looks (`Phone.h`'s modern phone counts the pictures it is
-asked for and draws none); `PlayerMenuGameTests.cpp`: the menu used so, its list the desktop's of the same folder in the same
+asked for and draws none), a flight left twice for another program, once for ten minutes, and gone on with in both
+looks, its trace replayed the same and its sound closed meanwhile, the program closed while it waits; `PlayerMenuGameTests.cpp`: the menu used so, its list the desktop's of the same folder in the same
 order, ten flights that keep no memory, a recording watched and left, the settings kept and a flight recorded, the seed by
-the clock, the object detail and the corrections of a mission, of its recording, of a flight compared and of one named, the
+the clock, the object detail and the corrections of a mission, of its recording, of a flight compared and of one named, the pages
+waiting behind another program, the
 encyclopedia opened, turned by one and two fingers and left, every object's model drawn from four sides, none empty,
 none cut.
 
@@ -595,9 +609,11 @@ same way (`HandScript`, `PlayerSymbian.cpp`). Never left on a phone. A command a
 | `MS finger N X Y TOX TOY FOR` | finger N down, moved evenly for FOR ms, up; two that overlap are a pinch |
 | `MS key SCAN CODE [MODIFIERS [FOR]]` | a key down and up after FOR ms: its scan code, its character's code, the modifiers' bits; a number, `0x..` or `'u'` |
 | `MS picture NAME` | the program of "A picture of the phone's screen" started, the picture in `User\NAME.bmp` |
-| `MS leave` | the player ended as by the red key |
+| `MS away FOR` | another window in front for FOR ms, as a call's: the player rests, then goes on |
+| `MS leave` | the flight ended as by the red key; in the menu nothing |
 
-The log: `player.hand=` (how many commands, the first wrong line or 0), `player.hand_picture=` (each picture asked for).
+The log: `player.hand=` (how many commands, the first wrong line or 0), `player.hand_picture=` (each picture asked for),
+`player.hand_away=`.
 
 ### The fingers' test
 

@@ -132,7 +132,7 @@ set PORTOBJ="@%WORK%\lib.rsp" "@%WORK%\shared.rsp" "@%WORK%\headless.rsp" "%WORK
 set MORELIBS=%E%/release/armv5/lib/hal.dso
 call :program reborn_headless_gcc14 0xE527000C "Reborn headless %TAG%" "%WORK%\obj\HeadlessSymbian.o" || exit /b 1
 set PORTOBJ="@%WORK%\lib.rsp" "@%WORK%\shared.rsp" "@%WORK%\player.rsp" "@%WORK%\gl.rsp" "%WORK%\obj\ScreenGl.o" "%WORK%\obj\GlFunctions.o" "%WORK%\obj\SoundStream.o" "%WORK%\obj\SoundSpeaker.o" "%WORK%\obj\SymbianIo.o" "%WORK%\obj\AppWindow.o"
-set MORELIBS=%E%/release/armv5/lib/hal.dso %E%/release/armv5/lib/ws32.dso %E%/release/armv5/lib/fbscli.dso %E%/release/armv5/lib/apgrfx.dso %E%/release/armv5/lib/libegl.dso %E%/release/armv5/lib/libglesv2.dso %E%/release/armv5/lib/mediaclientaudiostream.dso %E%/release/armv5/lib/remconcoreapi.dso %E%/release/armv5/lib/remconinterfacebase.dso
+set MORELIBS=%E%/release/armv5/lib/hal.dso %E%/release/armv5/lib/ws32.dso %E%/release/armv5/lib/fbscli.dso %E%/release/armv5/lib/libegl.dso %E%/release/armv5/lib/libglesv2.dso %E%/release/armv5/lib/mediaclientaudiostream.dso %E%/release/armv5/lib/remconcoreapi.dso %E%/release/armv5/lib/remconinterfacebase.dso
 call :program reborn_player_gcc14 0xE527000E "Reborn player %TAG%" "%WORK%\obj\PlayerSymbian.o" || exit /b 1
 exit /b 0
 

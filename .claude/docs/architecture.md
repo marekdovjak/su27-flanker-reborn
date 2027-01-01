@@ -415,10 +415,9 @@ x64):
   start-up makes its own, and B has no `TTrap` to link. B's headers mangle `VA_LIST` unlike the phone's `euser`, so
   `TDes8::FormatList` does not link with B; `Format(...)` does.
 - **The task list**: a window group gets into the task switcher, and a start from the menu brings it to the front,
-  only when named as applications are (`CApaWindowGroupName` with the application's UID). That call can leave; B's
-  plain start-up does not survive a leave from system code (the test ended without a report on the 808), so only A
-  names its group; B's leave support comes with its "native surface" profile (`native_leave_personality`), not
-  looked at yet.
+  only when named as applications are (`CApaWindowGroupName` with the application's UID). That class's calls can leave,
+  and B's plain start-up does not survive a leave from system code (the test ended without a report on the 808), so the
+  shared window writes the name's characters itself (`AppWindow.cpp`), the same with A and B.
 - **Without the focus** the window server lets a window's swaps through only about every 800 ms; the test stops
   drawing on `EEventFocusLost` and waits for `EEventFocusGained`, as a game must; it starts paused when its group
   is not the focused one (`GetFocusWindowGroup`; a locked phone gives no focus and no event at all). A failed swap,

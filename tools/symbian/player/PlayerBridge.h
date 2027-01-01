@@ -106,6 +106,10 @@ struct Screen
     // The wall clock in ms (any origin, wrapping at 32 bits) and a wait of so many ms (ended early when stopping).
     unsigned (*milliseconds)(void* context);
     void (*sleep)(void* context, unsigned ms);
+    // Another program is in front (a call, the locked keys, the phone's menu) after this one was: nothing is to be
+    // drawn, heard or flown. `rest` writes the log and waits until this one is in front again or the program is ending.
+    bool (*away)(void* context);
+    void (*rest)(void* context);
     // Whose the fingers and the keys are from now on; what waits of them is dropped.
     void (*hands)(void* context, Hands whose);
     // The next finger or key since the last call; false: none.
@@ -190,6 +194,7 @@ enum class HandGives
     Nothing,
     Event,   // `input`
     Picture, // of the screen, `name` (ending with a 0)
+    Away,    // another window in front for `input`'s `code` ms
 };
 const unsigned kHandName = 33;
 unsigned handBytes();

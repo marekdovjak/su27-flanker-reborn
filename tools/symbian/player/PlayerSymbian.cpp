@@ -9,11 +9,12 @@
 // the screen's size. A third thread loads the menu's scene (LiveScene.cpp), quietly beside them. The window's fingers
 // and keys go through a queue to the flight's thread. The red key (the program sent to the background), Escape and
 // the right soft key end it; a flight only shown also Backspace and a tap in the corner. In the menu's flights these
-// lead back to the menu (but for the red key).
+// lead back to the menu (but for the red key). Another program in front (a call, the locked keys, the red or the menu
+// key) makes this one rest until it is in front again; the phone's list of programs ends it.
 //   reborn_player_<tag>.exe    the flight of E:\Data\Su27FlankerReborn\player.txt, else (or with -menu there) the menu;
 //                              without a graphics chip to show it the first track (*.TRK by name) of Game\MISSION\
-// The log: User\reborn-player-<tag>.txt (and RDebug), written every 5 s and at the end. No leaves but the task list's
-// name under a TRAP (compiler A): the same file builds with compiler A (E32Main) and B (main()).
+// The log: User\reborn-player-<tag>.txt (and RDebug), written every 5 s and at the end. No leaves: the same file builds
+// with compiler A (E32Main) and B (main()).
 #include "AppWindow.h"
 #include "PlayerBridge.h"
 #include "ScreenGl.h"
@@ -67,7 +68,12 @@ _LIT(KLogFile, "E:\\Data\\Su27FlankerReborn\\User\\reborn-player-" REBORN_PLAYER
 _LIT(KThreadName, "reborn-player-flight");
 _LIT(KWindowThreadName, "reborn-player-window");
 _LIT(KSceneThreadName, "reborn-player-scene");
+_LIT(KOtherThreadName, "reborn-player-other");
 _LIT(KCaption, "Su-27 Flanker Reborn");
+// What the phone's list of programs and the system short of memory send to close a program (apgtask.h's
+// EApaSystemEventShutdown and EApaSystemEventSecureShutdown; compiler B's platform headers have no such file).
+const TInt kSystemShutdown = 1;
+const TInt kSystemSecureShutdown = 100;
 const TInt kStack = 256 * 1024;
 const TInt kWindowStack = 192 * 1024; // the modern renderer's (LiveScene.cpp)
 const TInt kHeapMax = 64 * 1024 * 1024;
@@ -94,6 +100,8 @@ struct Shared
     TBool fresh = EFalse;                     // a picture not shown yet
     TRequestStatus* waiting = nullptr;        // the main thread's request for the next picture
     TBool stop = EFalse;                      // the program is ending
+    TBool away = EFalse;                      // another program is in front, after this one was
+    RSemaphore back;                          // signalled when it is no more, and at the end
     TUint32* layer = nullptr;                 // the controls' pixels (in the flight thread's heap, as `picture`)
     TUint8 used[reborn::player::kLayerTiles]; // the layer's tiles with anything drawn
     TUint16 drawn[reborn::player::kLayerTileRows] = {}; // its tiles drawn again that the window has not taken yet
@@ -174,6 +182,18 @@ TBool Stopping(Shared& shared)
     shared.lock.Signal();
 
     return stop;
+}
+
+// Another program is in front and this one is not ending.
+TBool Away(Shared& shared)
+{
+    shared.lock.Wait();
+
+    const TBool away = shared.away && !shared.stop;
+
+    shared.lock.Signal();
+
+    return away;
 }
 
 // The wall clock in ms from the fast counter (its wraps counted), else the system's ticks.
@@ -287,6 +307,29 @@ void ScreenSleep(void* context, unsigned ms)
     }
 }
 
+bool ScreenAway(void* context)
+{
+    return Away(*static_cast<Flight*>(context)->shared);
+}
+
+// Nothing runs while it waits: the phone's processor is the other program's.
+void ScreenRest(void* context)
+{
+    Flight& flight = *static_cast<Flight*>(context);
+
+    if (!Away(*flight.shared))
+    {
+        return;
+    }
+
+    FlushLog(flight);
+
+    while (Away(*flight.shared))
+    {
+        flight.shared->back.Wait();
+    }
+}
+
 void ScreenHands(void* context, reborn::player::Hands whose)
 {
     Shared& shared = *static_cast<Flight*>(context)->shared;
@@ -296,6 +339,59 @@ void ScreenHands(void* context, reborn::player::Hands whose)
     shared.menu = shared.menu || whose == reborn::player::Hands::Menu;
     shared.inputCount = 0;
     shared.lock.Signal();
+}
+
+// The checks' other program: a window group in front of the player's for so many ms, without a window, as a call's
+// takes the focus.
+TInt OtherMain(TAny* ms)
+{
+    CTrapCleanup* const cleanup = CTrapCleanup::New();
+    RWsSession ws;
+    TInt error = cleanup == nullptr ? KErrNoMemory : ws.Connect();
+
+    if (error == KErrNone)
+    {
+        RWindowGroup group(ws);
+        RTimer timer;
+
+        error = group.Construct(reinterpret_cast<TUint32>(&group), ETrue);
+
+        if (error == KErrNone && (error = timer.CreateLocal()) == KErrNone)
+        {
+            TRequestStatus status;
+
+            group.SetOrdinalPosition(0);
+            ws.Flush();
+            timer.HighRes(status, reinterpret_cast<TInt>(ms) * 1000);
+            User::WaitForRequest(status);
+            timer.Close();
+        }
+
+        group.Close();
+        ws.Close();
+    }
+
+    delete cleanup;
+
+    return error;
+}
+
+void HandAway(Flight& flight, TInt ms)
+{
+    RThread other;
+    const TInt error = other.Create(KOtherThreadName, OtherMain, KDefaultStackSize, KMinHeapSize, 0x40000,
+                                    reinterpret_cast<TAny*>(ms), EOwnerThread);
+
+    if (error == KErrNone)
+    {
+        other.Resume();
+        other.Close();
+    }
+
+    TBuf8<64> line;
+
+    line.Format(_L8("player.hand_away=%d ms, error %d"), ms, error);
+    LogLine(flight.io, line);
 }
 
 // The checks' script: what it gives now beside the window's own fingers and keys; its pictures of the screen are taken
@@ -308,6 +404,12 @@ bool HandInput(Flight& flight, reborn::player::Hands hands, reborn::player::Inpu
     {
         char called[reborn::player::kHandName];
         const Gives given = reborn::player::handNext(flight.hand, hands, FlightMs(flight), input, called);
+
+        if (given == Gives::Away)
+        {
+            HandAway(flight, static_cast<TInt>(input->code));
+            continue;
+        }
 
         if (given != Gives::Picture)
         {
@@ -861,15 +963,37 @@ TInt PlayFlights(Flight& flight)
 {
     Shared& shared = *flight.shared;
     reborn::bridge::Io& io = flight.bridge;
-    reborn::player::Screen screen{
-        &flight,           &ScreenShow,        &ScreenStopping,    &ScreenMilliseconds,
-        &ScreenSleep,      &ScreenHands,       &ScreenInput,       reinterpret_cast<unsigned*>(shared.layer),
-        &ScreenLock,       &ScreenUnlock,      &ScreenPage,        &ScreenKeep,
-        &ScreenFlightOver, kUserFolder,        HasLetters(flight), &ScreenDayMs,
-        &ScreenSeconds,    &ScreenSceneBegin,  &ScreenSceneReady,  &ScreenSceneEnd,
-        &ScreenFlight,     &ScreenFlightDrawn, &ScreenSoundOpen,   &ScreenSoundClose,
-        &ScreenSoundPut,   &ScreenSoundQueued, &ScreenSoundClear,  &ScreenSoundGaps,
-        &ScreenSoundSteps};
+    reborn::player::Screen screen{&flight,
+                                  &ScreenShow,
+                                  &ScreenStopping,
+                                  &ScreenMilliseconds,
+                                  &ScreenSleep,
+                                  &ScreenAway,
+                                  &ScreenRest,
+                                  &ScreenHands,
+                                  &ScreenInput,
+                                  reinterpret_cast<unsigned*>(shared.layer),
+                                  &ScreenLock,
+                                  &ScreenUnlock,
+                                  &ScreenPage,
+                                  &ScreenKeep,
+                                  &ScreenFlightOver,
+                                  kUserFolder,
+                                  HasLetters(flight),
+                                  &ScreenDayMs,
+                                  &ScreenSeconds,
+                                  &ScreenSceneBegin,
+                                  &ScreenSceneReady,
+                                  &ScreenSceneEnd,
+                                  &ScreenFlight,
+                                  &ScreenFlightDrawn,
+                                  &ScreenSoundOpen,
+                                  &ScreenSoundClose,
+                                  &ScreenSoundPut,
+                                  &ScreenSoundQueued,
+                                  &ScreenSoundClear,
+                                  &ScreenSoundGaps,
+                                  &ScreenSoundSteps};
     RBuf8 line;
     const TBool named = !MenuOrdered() && PlayerLine(flight, line);
     const TBool asked = named && line.Left(KMenuWord().Length()) == KMenuWord;
@@ -937,6 +1061,7 @@ TInt PlayFlights(Flight& flight)
 
             while (!Stopping(shared))
             {
+                ScreenRest(&flight);
                 Wait(flight, 100000);
 
                 if (FlightMs(flight) - flight.lastLog >= kLogEveryMs)
@@ -1092,6 +1217,24 @@ void GiveLost(Shared& shared)
     Give(shared, input);
 }
 
+// Another program came in front of this one, or went: every finger and key is let go, the flight's thread rests or
+// goes on.
+void SetAway(Shared& shared, TBool away)
+{
+    GiveLost(shared);
+    shared.lock.Wait();
+
+    const TBool was = shared.away;
+
+    shared.away = away;
+    shared.lock.Signal();
+
+    if (was && !away)
+    {
+        shared.back.Signal();
+    }
+}
+
 // The menu's flight is to end and the program to go on: no ending.
 const char* Leave(Shared& shared)
 {
@@ -1129,13 +1272,7 @@ public:
 
     TInt Open(const char*& failed)
     {
-#if !defined(REBORN_ENTRY_MAIN)
-        const TBool name = ETrue;
-#else
-        const TBool name = EFalse;
-#endif
-
-        TInt error = app_.Open(TUid::Uid(REBORN_PLAYER_UID3), KCaption, name, failed, ETrue);
+        TInt error = app_.Open(TUid::Uid(REBORN_PLAYER_UID3), KCaption, failed, ETrue);
 
         if (error == KErrNone)
         {
@@ -1717,19 +1854,35 @@ const char* Loop(Shared& shared, Window& window, RThread& thread, TRequestStatus
             case EEventFocusGained:
                 focused = ETrue;
                 UiLine(shared, _L8("player.focus=gained"));
+                SetAway(shared, EFalse);
+                window.Draw(ETrue); // what was there, until the next picture
                 break;
 
             case EEventFocusLost:
-                // The red key or the menu key sent the program to the background (the red key itself never reaches
-                // it); a program started without the focus goes on until it has had it.
+                // A call, the locked keys, or the red or the menu key sent the program behind (the red key itself never
+                // reaches it): it rests. One started without the focus goes on until it has had it.
                 UiLine(shared, _L8("player.focus=lost"));
 
                 if (focused)
                 {
-                    ending = "sent to the background";
+                    SetAway(shared, ETrue);
+                }
+
+                focused = EFalse;
+                break;
+
+            case EEventUser:
+            {
+                // The phone's list of programs, or the system short of memory, closes this one.
+                const TInt what = *reinterpret_cast<const TInt*>(event.EventData());
+
+                if (what == kSystemShutdown || what == kSystemSecureShutdown)
+                {
+                    ending = "closed by the system";
                 }
 
                 break;
+            }
 
             case EEventScreenDeviceChanged:
                 GiveLost(shared); // the fingers' places are the old mode's
@@ -1765,6 +1918,7 @@ const char* Loop(Shared& shared, Window& window, RThread& thread, TRequestStatus
     shared.waiting = nullptr;
     shared.lock.Signal();
     shared.pageDone.Signal(); // the menu may be waiting for its page
+    shared.back.Signal();     // or the flight to go on
 
     if (pictureArmed)
     {
@@ -1826,7 +1980,8 @@ TInt RunWindow()
 
     shared.ui = RThread().Id();
 
-    if (shared.lock.CreateLocal() != KErrNone || shared.pageDone.CreateLocal(0) != KErrNone)
+    if (shared.lock.CreateLocal() != KErrNone || shared.pageDone.CreateLocal(0) != KErrNone ||
+        shared.back.CreateLocal(0) != KErrNone)
     {
         return KErrNoMemory;
     }
@@ -1888,6 +2043,7 @@ TInt RunWindow()
     AppendToLog(line);
     RDebug::Printf("reborn_player %s: %s, %d", REBORN_PLAYER_TAG, ending, result);
     shared.pageDone.Close();
+    shared.back.Close();
     shared.lock.Close();
 
     return result;
