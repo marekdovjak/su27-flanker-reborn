@@ -7,10 +7,10 @@
 // picture (ScreenGl): its colours, black bars beside, turned a quarter when the screen is in portrait, so the picture
 // always lies in landscape, over it the flown flight's controls. Where the chip cannot, the same goes into a bitmap of
 // the screen's size. A third thread loads the menu's scene (LiveScene.cpp), quietly beside them. The window's fingers
-// and keys go through a queue to the flight's thread. The red key (the program sent to the background), Escape and
-// the right soft key end it; a flight only shown also Backspace and a tap in the corner. In the menu's flights these
-// lead back to the menu (but for the red key). Another program in front (a call, the locked keys, the red or the menu
-// key) makes this one rest until it is in front again; the phone's list of programs ends it.
+// and keys go through a queue to the flight's thread. Escape and the right soft key end it; a flight only shown also
+// Backspace and a tap in the corner. In the menu's flights these lead back to the menu. Another program in front (a
+// call, the locked keys, the red or the menu key) makes this one rest until it is in front again; the phone's list of
+// programs ends it.
 //   reborn_player_<tag>.exe    the flight of E:\Data\Su27FlankerReborn\player.txt, else (or with -menu there) the menu;
 //                              without a graphics chip to show it the first track (*.TRK by name) of Game\MISSION\
 // The log: User\reborn-player-<tag>.txt (and RDebug), written every 5 s and at the end. No leaves: the same file builds

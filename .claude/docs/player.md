@@ -63,7 +63,8 @@ the window server's ways and the budgets (`architecture.md` "A window with EGL a
 - `tools/symbian/player/CMakeLists.txt`, `tools/symbian/player/symbian.toml` — compiler B's target and package (UID
   0xE527000F), on the phone "Su-27 Flanker Reborn" with the icon `icon.svg` (`build.md` "The icon"); compiler A's build is in `tests/symbian/build-gcc14.cmd` (UID 0xE527000E).
 - `tools/symbian/player/run-player.sh` — the check in EKA2L1: the pictures against the PC's, the pace, the back key;
-  `tools/symbian/player/run-flight.sh`, `tools/symbian/player/run-menu.sh` — a mission flown, the menu used.
+  `tools/symbian/player/run-flight.sh`, `tools/symbian/player/run-menu.sh` — a mission flown, the menu used;
+  `tools/symbian/player/run-away.sh` — another program in front.
 - `tools/symbian/player/compare-screen.py` — a captured screen against the PC's frame of the same step, scaled the
   same way.
 - `tools/symbian/shared/` — shared by the Symbian programs: `Bridge.h` (the built-in types between a program's two
@@ -131,9 +132,10 @@ of itself: the E7 and the E6 say nothing of their keyboards (error -5) and are k
   `object-detail` of the settings (3, all of them) in the simulation and the picture alike, so what is seen can be hit; the
   original's bugs are fixed unless the page GAME says no (`corrections.md`). A recording has all three from its own flight,
   the game's recordings are the original's. The mission that writes its trace (`-trace`) keeps the seed 0, the game's detail
-  and the original's bugs, to be compared. The log: `player.rules=`. Should the whole object detail cost a phone too much,
-  it is one number for both: `settings.objectDetail` in `ModernFlight.cpp`'s `phoneSettings`, or `object-detail` in
-  `User\reborn.ini` on that phone alone (not measured yet).
+  and the original's bugs, to be compared. The log: `player.rules=`. The whole object detail costs the
+  simulation next to nothing ("What the whole object detail costs"). Should it cost a phone too much, it is one number for
+  both: `settings.objectDetail` in `ModernFlight.cpp`'s `phoneSettings`, or `object-detail` in
+  `User\reborn.ini` on that phone alone.
 - **A flight** is flown as any other ("Flying"); a recording has the buttons to watch it (`touch.md`: the view, the
   pause, the menu with END FLIGHT). Escape, the right soft key and, for a recording, Backspace end the flight and not
   the program. Then the page after it with the debriefing. The debriefing's names of objects come from the original's editor
@@ -289,8 +291,9 @@ point).
   picture is shown at once, the stream opened anew, and the time away is taken off the flight's clock (`Player::stood`), so
   its trace replays as that of a flight never left. The menu's pages wait the same way, then draw and go on with their live
   scene. The log: `player.focus=`, `player.away=`, `player.back=`. A program started without the focus (a locked phone) goes
-  on until it has had it. Checked on the desktop (`PlayerFlightGameTests.cpp`, `PlayerMenuGameTests.cpp`); not tried on a phone,
-  nor is it known what the chip does with this program's textures when another one needs its memory meanwhile.
+  on until it has had it. Checked on the desktop (`PlayerFlightGameTests.cpp`, `PlayerMenuGameTests.cpp`) and in
+  EKA2L1 (`run-away.sh`, "Another program in front, checked"); not tried on a phone, nor is it known what the chip does
+  with this program's textures when another one needs its memory meanwhile.
 - **The phone's list of programs** has the player in it with both compilers: the window group is named as applications name
   theirs (`AppWindow.cpp`). Closed there (`EEventUser` with the system's shutdown) it ends.
 - **The end**: Escape, the right soft key or Backspace (as a key or a key's scan code), a tap in the
@@ -473,7 +476,8 @@ it does for a picture is the limit there, 21 to 26 ms (`performance.md`). A flig
 **Measured** 2026-12-29; the phones showed none of it.
 
 - In the first minutes after WSL has started, a flight's first picture came after almost two minutes with the emulator idle
-  (twice); then never. A run that stands at `player.controls=yes`: once more.
+  (twice); then never. A run that stands at `player.controls=yes`: once more. On 2027-01-01 a run stood still at the reading
+  of `User\reborn.ini` and one early in a flight, once each and not seen again in some 30 runs; the cause is not known.
 - A uniform set that the program does not have is an error there (`glGetError`), and the flight ends: ask for its place
   first.
 - With a target of the overlay made anew at another size for each of the cockpit's pictures, the screen stood still at an
@@ -569,6 +573,31 @@ Classic flat on the phones, 2026-12-26 on the E7: a
 take-off flown by a person's fingers, 31 touches, two at once, 1531 steps at 15.9 a second and about 7 pictures a
 second, 613931 values the same as the PC's replay of its trace. At that rate it was slow and lagged to the hand; since 2026-12-28 it
 draws 32 pictures a second. Not tried by hand: the phones' keyboards, one connected, the gun on the phone, the 808.
+
+### Another program in front, checked
+
+`tools/symbian/player/run-away.sh <gcc14|clang>` puts another window in front in EKA2L1 by a script's hand ("A script's
+hand", `away`): over the menu for 3 s, over a flight of `T_FREEF.MIS` for 8 and for 2 s with the stick held as it comes; then
+the flight is ended and the program by QUIT. It fails unless the menu rested once and the flight twice, the flight has only
+the steps of the time in front, the program ended by QUIT and the trace is the PC's of the same controls. **Verified**
+2027-01-01 with both builds: 236 steps and 94636 values the same with A, 217 to 237 steps and 87017 to 95037 values with B.
+There the other window is the player's own: a call, the locked keys and the phone's list of programs are not tried.
+
+### What the whole object detail costs
+
+**Measured** 2027-01-01: the simulation with the detail 3 (all the map's objects) against 0 (the game's own `su27.ini` here); the
+modern picture was drawn with 3 before too. Not tried on a phone.
+
+| Where | 0 | 3 |
+|---|---|---|
+| EKA2L1, B: `CAS_1`, `AIR1`, `PINPOINT`, a step on average (the second run of each) | 0.008, 0.004, 0.007 ms | 0.009, 0.005, 0.007 ms |
+| the same, the slowest step | 0.21, 0.18, 0.24 ms | 0.21, 0.21, 0.24 ms |
+| the same, the heap | 13159, 13131, 13151 KB | the same |
+| Linux on the PC: `MB1-0600` of `TB_VS_MB`, all its 115292 steps, two runs | 0.510, 0.511 s | 0.519, 0.506 s |
+| the PC: the player 70 m over the map's densest 16 km, 370 against 1796 objects, 99 of 100 steps within | 1.3 to 1.5 us | 1.5 to 1.7 us |
+
+The heap is the same because the objects' pool has one size (`MapCells::kMaxEntries`). EKA2L1's times are not a phone's: they
+only say that the two do not differ.
 
 ### The menu
 
