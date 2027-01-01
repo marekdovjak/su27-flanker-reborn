@@ -99,12 +99,12 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
 - `tools/check-mac.sh` — everything, the app too, on a Mac over SSH with Apple Clang; `tools/mac-common.sh` — what it
   shares with `tools/package-mac.sh` (the way to the Mac, the tree and SDL3's archive sent there; only a
   file whose content changed gets a new time, so that what is built there is always built of what was sent).
-- `tools/android/` — Android ("Building for Android"): `check.sh` (the libraries and their tests built and run in the
+- `tools/android/` — Android ("Building for Android"): `part.sh` (its parts of `tools/check.sh`), `check.sh` (the libraries and their tests built and run in the
   emulator), `app.sh` (the application built, packed, installed and started), `emulator.sh` (this project's own virtual
   devices), `pictures.sh` (the pictures compared with Windows'), `pad.py` (the gamepads of a check), `package.py` (a
   package put together without Gradle), `new-key.sh` ("The key of Android's package"),
   `sdl-test.sh` with `sdl-test/` (one of SDL's own tests as a package), `device-run/` (what lets this PC's `ctest` run
-  the device's programs), `common.sh` (where the SDK, the NDK and Java are).
+  the device's programs), `limited.py` (a program with a limit of time), `common.sh` (where the SDK, the NDK and Java are).
 - `tools/compare-pictures.sh` — two builds' pictures compared byte for byte by their manifests and digests (the
   frames too where they are), a line per flight; by default the flights the frame tests register (`frame-<flight>`:
   those with `tests/frames/<flight>.txt`), a flight neither build drew skipped with a note, a folder of a flight no
@@ -405,14 +405,25 @@ the files its arguments name over `adb`, runs it there, brings back what it wrot
   the old ones stay until the next one.
 - **The PC's paths hold on the device**: every program runs in `/data/local/tmp/reborn/pc`, where `C:/Users/...` is an
   ordinary relative path. The paths compiled into the unit tests stay as they are.
-- **`trace-diff` on a trace over 64 MB runs on the PC** (the program of `build/windows-msvc-x64`, Release, when it is
+- **`trace-diff` on a trace over 16 MB runs on the PC** (the program of `build/windows-msvc-x64`, Release, when it is
   built): the references of M6g are up to a gigabyte each. The trace compared is still the one the device's program
-  wrote. Its own tests and the smaller references run on the device.
+  wrote, and a trace that large is removed there once it is brought here. Its own tests and the smaller references run on the device.
 - **Files go over `adb` compressed with zstd** (`-z zstd`): a trace comes at 150 MB/s, by `adb`'s own choice at 20.
-- **The device needs about 18 GB** with the game and every reference the flights' clocks ask for; two runs of `ctest` at once
-  are fine, one per processor too.
+- **The device's storage is 16 GB at most**, as the file behind it on the PC only grows, whatever is deleted inside. The
+  game and the references take about 4 GB of it; what a run writes there (this checkout's build folder) is removed before it
+  and after it, and when little is free what killed runs of any checkout left too. Storage that stays full ends the run
+  with that reason (exit 3), not with failed tests. Until 2027-01-01 every flight's trace up to 64 MB stayed there, 14 GB a run.
+- **The emulator's memory is 4 GB** (`REBORN_EMULATOR_MEMORY`), 5.4 GB of this PC; with the 6 GB it had until 2027-01-01 it
+  took 7.3 GB. Less is not to be had: asked for 3 GB, the emulator gives an image with Android 17 its 4 GB all the same.
+- **A call of `adb` that fails is made again**, three times in all: on a busy PC its server now and then does not answer in
+  time, the client takes it for dead, and a test failed for nothing (seen 2027-01-01).
+- **Two runs of `ctest` at once** are fine, one per processor too.
 
-The emulator's image with Android 15 translates ARM 64 code too, programs of `adb shell` among them, so
+Every step that could wait for ever has a limit (`tools/android/limited.py`, which ends whatever the program started and can
+watch the emulator's process): one call of `adb` 30 s, the emulator's start 240 s, its whole run a day (an hour when
+`tools/check.sh` started it). The `adb` server started for it connects itself to no device on the network.
+
+The emulator's images with Android 15 and 17 translate ARM 64 code too, programs of `adb shell` among them, so
 `REBORN_ANDROID_PRESET=android-arm64 bash tools/android/check.sh test` runs the devices' build there, more slowly.
 
 ### A package without Gradle
@@ -447,10 +458,20 @@ VM's `C:\reborn-build`, the Mac's `~/reborn-check`) are configured anew for it.
 | `linux-app` | `tools/linux/check-app.sh` in WSL ("Building for Linux"): the whole program with GCC in a container, warnings as errors, its tests with a window drawn by the processor, a flight on Wayland; `REBORN_JOBS` compilers (6), `REBORN_TEST_JOBS` for the tests |
 | `symbian-b-emulator` | `tools/symbian/check-gcc14-lists.sh` (A's source lists against CMake's), `tests/symbian/build-clang.sh`, then the unit tests in EKA2L1 (its window shows for a moment), then `run-flights.sh emulator clang` |
 | `symbian-a-emulator` | `tools/symbian/check-gcc14-lists.sh`, then `tests/symbian/build-gcc14.cmd` natively when the Symbian tools are in `C:\Symbian` (always, no `--vm` needed), else with `--vm` in the VM (its runner open); then the same in EKA2L1 with `gcc14` |
+| `android-tests` | `tools/android/part.sh tests`: the libraries and the tests for x86-64 and ARM 64 (Release, warnings as errors), then the x86-64 ones in this project's emulator ("The tests in the emulator") but the labels `survey` and `live`; then its `joystick-flight` trace and its pictures against Windows x64 Release's. Those labels are the other 115 recordings and 30 missions, 745 of the whole suite's 1,035 s of tests: the same portable code as `linux-clang` flies, by the same compiler's family for the same processor; `tools/android/check.sh test` runs them too |
+| `android-app` | `tools/android/part.sh app`: the application built for both processors, installed in the emulator, `app.sh check` and `check-touch`, then `pictures.sh` ("The application on Android") |
 | `phone-<name>` | with `--phone HOST:PORT NAME` (repeatable): `tests/symbian/run-on-phone.sh`, then `run-flights.sh phone` with both builds; after large steps only |
 | `mac-apple-clang` | with `--mac USER@HOST`: `tools/check-mac.sh` over SSH: the repository's files, the reference traces (and the flights' own recordings that `tests/tracks` names) and the game's own files copied to `~/reborn-check/` on the Mac (the game only when it changed), the traces kept there and only what is new or changed sent (of M6g's survey and live missions the first recording of each pair, about 45 GB once, under 2 GB through `xz`; left out with their tests when the Mac's disk would keep under 20 GB free, or with `REBORN_MAC_SURVEY=0`; the tests with a window left out behind a locked screen; what is left out stands under the part's line of the table; `REBORN_MAC_SSH` holds more options for `ssh`, as `-o HostKeyAlias=NAME` for a Mac reached by its address), built with Apple Clang for arm64 (Release, warnings as errors, with the app; SDL3's archive sent from this machine's build when it has one, so nothing is downloaded), `ctest` with the flights and pictures (`setup.md` "A Mac"; the tests that open a window, the label `window`, need somebody signed in at the Mac's screen, `REBORN_MAC_WINDOWS=0` leaves them out; its display is turned on and kept on for them by `caffeinate`: a display asleep has no refreshes and a hidden window's swap waits for one for ever, as the menu's test did for its 300 s on 2026-12-27); then the Mac's manifests and digests brought back (`build/check/mac-frames`) and compared with Windows x64 Release's |
 
-`--only windows|vs|linux|symbian|vm|phones|mac` runs one group (`windows` includes `vs`), `--only` with a part's name of the table that part alone: parts with build folders of their own can run at the same time, each in a call of its own (the two emulator parts one after the other). Each part writes `build/check/<part>.log`; the script prints
+**Android's two parts** run when the machine has Android's tools; without them one line says what is missing and nothing
+fails. The first one starts the emulator and the end of `tools/check.sh` stops it, after a failure or Ctrl+C too; one that
+ran before is used and left running. With everything built and the game already on the virtual device both take 8 minutes
+(**measured** 2027-01-01, `-j 4`: `android-tests` 168 s, 132 of them the tests; `android-app` 307 s, 236 of them the 44 runs
+of pictures; 93 and 283 s with the emulator running before); a first build comes on top. Each step in the emulator has a limit of time
+and ends at once when the emulator does. They reach the emulator alone, whatever `REBORN_ANDROID_SERIAL` names. What
+Windows has not drawn or built (run `windows-msvc` first) is named as left out under the part's line.
+
+`--only windows|vs|linux|symbian|android|vm|phones|mac` runs one group (`windows` includes `vs`), `--only` with a part's name of the table that part alone: parts with build folders of their own can run at the same time, each in a call of its own (Symbian's two emulator parts one after the other, Android's too). Each part writes `build/check/<part>.log`; the script prints
 a line per part and ends with 1 when one failed.
 
 `tools/check-linux.sh gcc|clang` also runs alone on a Linux machine. Its Clang is `REBORN_CLANG`, else `clang++` on
@@ -733,7 +754,7 @@ given by the system"), running or not; the first time after the simulator's star
 
 `bash tools/android/app.sh build` makes `build/android/app/flanker-reborn.apk` for the emulator and for devices
 (`build x86_64` or `build arm64-v8a` for one); `install` puts it into the emulator or on a device, `start` starts it
-with a command line, `log` shows its lines in the system's log, `stop` ends it. It needs what `setup.md` "Android" names,
+with a command line, `remove` takes it away with the game's copy, `log` shows its lines in the system's log, `stop` ends it. It needs what `setup.md` "Android" names,
 and SDL's source, which it takes from the desktop's build folder.
 
 - **The library**: with `ANDROID` the target `reborn` is a shared library, `libmain.so`, SDL linked into it. Java alone

@@ -188,7 +188,8 @@ On Windows; nothing here needs an administrator once the SDK is installed. The s
 in its usual place or by the variable named.
 
 1. **Android's SDK** (`ANDROID_HOME`): platform tools (`adb`), build tools 35 or later (`aapt2`, `d8`, `zipalign`,
-   `apksigner`), a platform (`android.jar`), the emulator and a system image for x86-64 with Android 15. Visual Studio's
+   `apksigner`), a platform (`android.jar`), the emulator and a system image for x86-64 (Android 15 and 17 are tried; the newest
+   there is gets used, also one with Google's shop: no root is needed). Visual Studio's
    setup for .NET MAUI brings all of these (`C:\Program Files (x86)\Android\android-sdk`), Android Studio its own
    (`%LOCALAPPDATA%\Android\Sdk`).
 2. **The NDK** (`ANDROID_NDK_HOME`), release 28 or later (r30 is used): in the SDK's `ndk\` or in `~/Android/ndk/`,
@@ -202,5 +203,5 @@ in its usual place or by the variable named.
    tools/android/emulator.sh stop`. The desktop program must have been built once (SDL's source comes from there).
 
 Gradle and Android Studio are not needed. The virtual devices (`reborn_tablet`, `reborn_phone`) are made in
-`build/android/avd`, 32 GB at most each and about 20 GB with the game and the references; those in the user's
+the main checkout's `build/android/avd` (a worktree uses the same ones), 16 GB at most each; those in the user's
 `~/.android/avd` are not touched, and `adb` runs on a port of its own (5047), so that an IDE's keeps running.

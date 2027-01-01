@@ -5,6 +5,7 @@
 #   tools/android/app.sh build [x86_64] [arm64-v8a]   the package build/android/app/flanker-reborn.apk with these
 #                                                     processors (both without a word), signed by a key made for tests
 #   tools/android/app.sh install                      into the emulator (or REBORN_ANDROID_SERIAL's device)
+#   tools/android/app.sh remove                       takes it from there with its folder, the game's copy too
 #   tools/android/app.sh start [ARGUMENT...]          starts it with this command line
 #   tools/android/app.sh log                          the program's and the system's lines about it since that start
 #   tools/android/app.sh stop                         ends it
@@ -558,8 +559,9 @@ check-touch) shift; check_touch "$@" ;;
 check-gamepad) shift; check_gamepad "$@" ;;
 build) shift; build "$@" ;;
 install) device install -r "$package" ;;
+remove) device uninstall "$name" ;;
 start) shift; start "$@" ;;
 stop) device shell am force-stop "$name" ;;
 log) device logcat -d -v time SDL:V SDL/APP:V AndroidRuntime:E DEBUG:E libc:E ActivityManager:W libEGL:W '*:S' | tr -d '\r' ;;
-*) echo "build, install, start, log, stop, check, check-copy, check-menu, check-touch, check-gamepad or check-received" >&2; exit 2 ;;
+*) echo "build, install, remove, start, log, stop, check, check-copy, check-menu, check-touch, check-gamepad or check-received" >&2; exit 2 ;;
 esac

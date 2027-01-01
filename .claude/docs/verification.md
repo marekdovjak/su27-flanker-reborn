@@ -1067,7 +1067,8 @@ rasteriser decides the edges and which of two of the ground's faces in one plane
 OpenGL ES 2.0 on Windows: 44 runs (19 of the modern picture, 25 of classic smooth), every one of the 1,808 classic flat
 frames the same. The modern picture: at least 99.40 % in every picture but `AIR6_ROUTE-outside`'s step 1440, 98.63 % (the
 ground's faces). Classic smooth: at least 99.74 % (without the allowance of 3 `CAS_1`'s step 1440 has 86.48 %: one shade of
-a large face, as on the Mac). Not yet run: a device's own driver.
+a large face, as on the Mac). **Verified** 2027-01-01 (Android 17, 0.6.2) by `tools/check.sh`'s `android-app` against an
+AMD Radeon RX 6800's: the same 44 runs, every one of the 1,808 classic flat frames the same; the modern picture at least 99.36 % in every picture, classic smooth at least 99.74 %. Not yet run: a device's own driver.
 
 ## The oracle
 
@@ -1458,7 +1459,10 @@ for what needs the app or a window. **Verified** 2026-12-26 in the emulator (And
 translation, not by an ARM processor), the same numbers as those tests have on Windows x64. The 96 are the survey's
 debriefings, whose recordings were not on that machine. The 1,203 frames of the 28 flights of pictures and the
 joystick's flight are the same byte for byte as Windows x64 Release's with both. Of the unit tests the three that
-compare with the CPU's own instructions in assembly are Windows x64's alone. Not yet run: a real device.
+compare with the CPU's own instructions in assembly are Windows x64's alone. Not yet run: a real device. **Verified** again 2027-01-01 (0.6.2,
+Android 17, x86-64): of 598 tests 502 pass and 96 are skipped (the survey's debriefings whose recordings are not on
+this machine, as before), none fails; the 1,203 frames of the 28 flights of pictures and the joystick's
+flight the same as Windows x64 Release's. `android-tests` runs 308 of them, none skipped.
 
 The modern renderer's parts without GL (`render-modern.md` "Tests") are float math of this program's own, not the
 original's: no build is compared with another byte for byte; each build runs their tests within the tests' bounds.
@@ -1479,7 +1483,8 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
 
 - **`tools/check.sh`** (Git Bash on Windows; `build.md` "The local check"): the builds and the unit tests on
   Windows (MSVC x64, Debug and Release, and x86 Release; the Visual Studio solution), Linux in WSL (GCC and Clang, x64;
-  the whole program in a container, `linux-app`) and Symbian B in EKA2L1; Symbian A too where its tools are in
+  the whole program in a container, `linux-app`), Symbian B in EKA2L1 and, where Android's tools are, Android in its
+  emulator (the tests without the survey's and the live flights; the application, its flights and pictures); Symbian A too where its tools are in
   `C:\Symbian`, else with `--vm`; with `--mac` everything on a Mac with Apple Clang (arm64), the app and its window too. The phones (`--phone`) only after
   large steps, such as the end of a milestone, or when only a phone can show it. With the game and the references
   every part also flies the reference flights ("The simulation's gate", "Determinism across builds").

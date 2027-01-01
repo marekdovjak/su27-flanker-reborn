@@ -2,17 +2,18 @@
 # The local check before a commit that changes code: every build and test this machine can run, in one go. Run from
 # Git Bash on the Windows development machine (setup.md); WSL does the Linux and Symbian parts.
 #   tools/check.sh                    Windows MSVC x64 (Debug and Release) and x86, Linux GCC and Clang, the whole
-#                                     program on Linux, Symbian B in EKA2L1
+#                                     program on Linux, Symbian B in EKA2L1, Android in its emulator when its tools
+#                                     are here (left out with a line when not)
 #   tools/check.sh --vm               also Symbian A in EKA2L1, built in the VM (its runner must be open); with the
 #                                     Symbian tools in C:\\Symbian (build.md) A is built natively and runs without --vm
 #   tools/check.sh --phone HOST:PORT NAME [--phone ...]
 #                                     also both Symbian builds on a phone through CODA (after large steps only)
 #   tools/check.sh --mac USER@HOST     also the portable part on a Mac with Apple Clang (tools/check-mac.sh)
-#   tools/check.sh --only windows|vs|linux|symbian|vm|phones|mac
+#   tools/check.sh --only windows|vs|linux|symbian|android|vm|phones|mac
 #   tools/check.sh --only PART         one part by its name in the table (linux-gcc, linux-clang, linux-app,
-#                                     windows-msvc, windows-msvc-x86, symbian-a-emulator, symbian-b-emulator): parts that
-#                                     share no build folder can run at the same time, each in a call of its own (the
-#                                     emulator's one at a time)
+#                                     windows-msvc, windows-msvc-x86, symbian-a-emulator, symbian-b-emulator,
+#                                     android-tests, android-app): parts that share no build folder can run at the same
+#                                     time, each in a call of its own (an emulator's one at a time)
 # The Windows part also checks the Visual Studio solution: vs/ regenerated (tools/vs/generate.py) must equal the
 # committed one, and the solution builds (x64 Debug) with the newest Visual Studio's MSBuild.
 # With the game folder (REBORN_GAME_DIR, else the Windows x64 build folder's) and the reference traces, every part
@@ -232,6 +233,25 @@ part_vs() {
     rm -f "$lib"
     "$msbuild" vs/Su27FlankerReborn.slnx -m:1 -p:CL_MPCount=4 -nodeReuse:false -p:Configuration=Debug -p:Platform=x64 -v:m -nologo
 }
+# Android in this project's emulator, which the first of the two starts and the end of this script stops, also after a
+# failure or Ctrl+C; one that ran before is left running (tools/android/part.sh; build.md "The local check").
+android_env() { REBORN_GAME_DIR="$game" REBORN_TRACES_DIR="$traces" bash tools/android/part.sh "$@"; }
+part_android_tests() {
+    android_env tests || return 1
+    if [ -n "$game" ] && [ -f "$joystick_base" ]; then
+        build/windows-msvc-x64/tools/trace-diff/Release/trace-diff.exe "$joystick_base" \
+            build/android-x64/tests/joystick/joystick.trace || return 1
+        echo "the joystick's flight the same as Windows x64 Release's"
+    else
+        echo "left out: the joystick's flight against Windows' (no game folder or no $joystick_base)"
+    fi
+    if [ -d "$pictures_base" ]; then
+        compare_pictures build/android-x64/tests/frames/Release
+    else
+        echo "left out: the pictures against Windows' (no $pictures_base: windows-msvc draws them)"
+    fi
+}
+part_android_app() { android_env app; }
 names=()
 results=()
 run() { # NAME FUNCTION [ARGS]: one part, its log, its line in the table
@@ -258,6 +278,17 @@ wanted linux linux-app && run linux-app part_linux_app
 wanted symbian symbian-b-emulator && run symbian-b-emulator part_symbian_b
 { [ $with_vm = 1 ] || [ "$only" = vm ] || { native_symbian_a && wanted symbian symbian-a-emulator; }; } &&
     run symbian-a-emulator part_symbian_a
+if wanted android android-tests || wanted android android-app; then
+    if missing=$(bash tools/android/part.sh ready 2>&1); then
+        trap 'bash tools/android/part.sh stop' EXIT
+        trap 'exit 130' INT TERM
+        wanted android android-tests && run android-tests part_android_tests
+        wanted android android-app && run android-app part_android_app
+        bash tools/android/part.sh stop
+    else
+        printf '%-22s left out: %s\n' android "$missing"
+    fi
+fi
 if [ ${#phones[@]} -gt 0 ] && { [ -z "$only" ] || [ "$only" = phones ]; }; then
     for phone in "${phones[@]}"; do
         set -- $phone

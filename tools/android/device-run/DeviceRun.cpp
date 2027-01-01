@@ -10,7 +10,8 @@
 //     "manifest.txt" its whole folder.
 //   - What an output option names (--trace, --pictures, ...) is removed there first and brought here after.
 //   - trace-diff on traces larger than kLargest runs here, by the PC's own trace-diff: the references of M6g are
-//     hundreds of megabytes each. This program's trace in the comparison is the device's all the same.
+//     hundreds of megabytes each, and what is compared here does not stay there. This program's trace in the comparison
+//     is the device's all the same.
 // Its exit code is the program's; 125 when adb or the device failed.
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -38,9 +39,10 @@ namespace
 constexpr const char* kRoot = "/data/local/tmp/reborn/pc";
 constexpr const char* kAndroid = ".android"; // the Android program's name beside this one: under its own name there
 constexpr const char* kTemporary = "/data/local/tmp/reborn/tmp";
-constexpr std::uintmax_t kLargest = 64u << 20;
+constexpr std::uintmax_t kLargest = 16u << 20;
 constexpr const char* kCompression = "zstd"; // a trace comes at 150 MB/s, by adb's own choice at 20
 constexpr int kFailed = 125;
+constexpr int kAttempts = 3;   // of a call of adb
 constexpr int kSeconds = 1200; // the longest run there, so that nothing is left running when this side is ended
 
 [[noreturn]] void fail(const std::string& text)
@@ -195,9 +197,30 @@ std::vector<std::string> adb(std::vector<std::string> words)
     return command;
 }
 
+// Whether to call adb once more: on a PC with much else to do its server sometimes does not answer in time, and the
+// client then takes it for dead. Every call here can be made again.
+bool again(int& attempt)
+{
+    if (++attempt >= kAttempts)
+    {
+        return false;
+    }
+
+    std::fprintf(stderr, "device-run: adb failed, once more\n");
+    Sleep(3000);
+
+    return true;
+}
+
 std::string must(std::vector<std::string> words)
 {
-    const Ended ended = run(adb(words), true);
+    Ended ended{};
+    int attempt = 0;
+
+    do
+    {
+        ended = run(adb(words), true);
+    } while (ended.code != 0 && again(attempt));
 
     if (ended.code != 0)
     {
@@ -263,7 +286,13 @@ void send(std::vector<std::string> files, const std::vector<std::string>& folder
     }
 
     // A file that is not there makes stat fail: only the lines count.
-    const Ended answer = run(adb({"shell", "-n", question + " 2>/dev/null; echo device-run"}), true);
+    Ended answer{};
+    int attempt = 0;
+
+    do
+    {
+        answer = run(adb({"shell", "-n", question + " 2>/dev/null; echo device-run"}), true);
+    } while (answer.output.find("device-run") == std::string::npos && again(attempt));
 
     if (answer.output.find("device-run") == std::string::npos)
     {
@@ -470,7 +499,13 @@ int main(int count, char** words)
     command += "; code=$?; [ $code -lt 20 ] && code=$((code + 100)); exit $code";
     std::fflush(stdout);
 
-    int code = run(adb({"shell", "-n", command}), false).code;
+    int code = 0;
+    int attempt = 0;
+
+    do
+    {
+        code = run(adb({"shell", "-n", command}), false).code; // under 100: adb's own
+    } while (code < 100 && again(attempt));
 
     if (code < 100)
     {
