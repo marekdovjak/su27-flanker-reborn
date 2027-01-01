@@ -2,7 +2,7 @@
 
 A new program that does what *Su-27 Flanker SCE 1.5* does, written anew, public under MIT. One application: the
 simulator, its menu and its mission editor. Windows 11 and macOS first, then Linux, iPadOS and iOS from the source,
-Android, later Symbian Anna/Belle. The simulation faithful to the original step by step; the picture modern, with the
+Android, Symbian Anna/Belle. The simulation faithful to the original step by step; the picture modern, with the
 original's look at F12. The player's own game data are required and never in the repository.
 
 **Status (2027-01-01): version 0.6.2, for Windows 11, macOS and Linux.** Built, one line each in
@@ -18,8 +18,9 @@ original's look at F12. The player's own game data are required and never in the
 Next: what Marek left in the roadmap (the editor's box, the free look, little else). Built too: sharing missions and
 recordings (by the system's own window, over the home network, a file received from the system), Android (it flies on
 Marek's tablet), Linux (released since 0.6.0, tried in a container and WSL, on no real PC);
-Symbian has a player of tracks and missions and is of low priority. Decided in M0: Symbian builds with symbian-platform
-(B), GCC 14.2 (A) as the second build, C++20.
+Symbian (M8: the game's menu with its missions and recordings, in the program `tools/symbian/player/`, without the editor
+and the network; of low priority). Decided in M0: Symbian builds with symbian-platform (B), GCC 14.2 (A) as the second
+build, C++20.
 
 Start with `.claude/docs/brief.md` and `.claude/docs/architecture.md`; the order of the work:
 `.claude/plans/roadmap-plan.md`; decisions and what waits for Marek: `.claude/docs/decisions.md`. Where an area's
