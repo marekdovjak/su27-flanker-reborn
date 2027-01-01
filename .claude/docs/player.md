@@ -2,7 +2,7 @@
 
 ## Overview
 
-A small Symbian program (M8 of `.claude/plans/roadmap-plan.md`): it begins with the game's menu ("The menu"), plays a
+The game on Symbian, whole (`architecture.md` "The game on Symbian"): it begins with the game's menu ("The menu"), plays a
 recording or flies a mission chosen there and comes back to it. The flight runs at the original's pace in the modern
 look, drawn by the phone's graphics chip ("The modern look"), or in classic flat, drawn by the processor, landscape, on the
 whole display: 640 x 360, on the E6 640 x 480 ("The display's rows"); the pilot flies by the fingers and by a keyboard, the
@@ -21,8 +21,7 @@ flight it runs (`sim.md` "A flight in a window", "The time loop"), the picture i
 `render-classic.md` "A flight's pictures", its size: "The small picture" there), the touch controls themselves (`touch.md`: their
 layout for a small phone, what each finger does), the menu's pages (`menu.md`), their elements and drawing (`ui.md`),
 the keys' effects (`sim.md` "The keys"), the builds (`build.md`),
-the window server's ways and the budgets (`architecture.md` "A window with EGL and OpenGL ES 2.0", "The budgets"), the M8 game
-(**planned**).
+the window server's ways and the budgets (`architecture.md` "A window with EGL and OpenGL ES 2.0", "The budgets").
 
 ## Key Files
 

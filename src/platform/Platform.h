@@ -1,6 +1,7 @@
 // The platform: the program's start, window, GL context, input, files and the user's folder, log. Knows nothing of the
 // game
-// (.claude/docs/platform.md). One backend per platform: sdl/ (SDL3: Windows, macOS, iOS, Android); symbian/ later (M8).
+// (.claude/docs/platform.md). One backend per platform: sdl/ (SDL3: Windows, macOS, Linux, iOS, Android), none/.
+// The game on Symbian has its own system code (.claude/docs/player.md).
 // Only standard headers the portable libraries may use: render/gl includes this file.
 #pragma once
 

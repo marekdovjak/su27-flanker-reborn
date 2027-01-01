@@ -77,7 +77,7 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
 - `tools/video/` — `video-encode`, a flight's video into an MP4, on Windows alone (`video.md` "The encoder").
 - `tools/symbian/headless/` — the headless simulation as a Symbian program, and `run-flights.sh`, the reference
   flights run by it in EKA2L1 or on a phone and compared here, the budget's flights timed ("Building for Symbian").
-- `tools/symbian/player/` — the demo-track player on Symbian (`player.md`); `tools/symbian/shared/` — the Symbian
+- `tools/symbian/player/` — the game on Symbian (`player.md`); `tools/symbian/shared/` — the Symbian
   code the programs share (the bridge between a program's two parts, files and log, the window).
 - `tests/unit/Test.h`, `tests/unit/TestRunner.h`, `tests/unit/TestRunner.cpp` — the portable tests' macros: doctest on
   the desktop, the small runner where doctest cannot run.
@@ -248,9 +248,9 @@ the desktops' own handling of a full screen are not known.
 
 ## Building for Symbian
 
-The portable libraries, their unit tests, the headless simulation and the demo-track player (`player.md`), as M0
-decided (`decisions.md`, `architecture.md` "Building for Symbian"); the platform backend and the app for Symbian come
-with M8.
+The portable libraries, their unit tests, the headless simulation and the game, called the player (`player.md`), as M0
+decided (`decisions.md`, `architecture.md` "Building for Symbian"). The player is the game on Symbian: no backend of
+`platform` and no `app` are built there (`architecture.md` "The game on Symbian").
 
 - **B, symbian-platform** (in WSL): `tests/symbian/build-clang.sh` configures this project's own `CMakeLists.txt`
   with the SDK's toolchain file (`symbian-arm.cmake`, ARMv6 in ARM instructions, `-O3`, Release, warnings as errors), builds

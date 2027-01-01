@@ -8,7 +8,7 @@ option(REBORN_WARNINGS_AS_ERRORS "Warnings of this project's code are errors" OF
 option(REBORN_BUILD_TOOLS "The desktop tools (tools/trace-diff, tools/frame-diff, tools/frame-replay, tools/headless)" ON)
 
 # Symbian: symbian-platform's toolchain file (tests/symbian/build-clang.sh) sets SYMBIAN_TARGET_ARCH. Only the portable
-# libraries and their tests as a Symbian program; the app's platform backend for Symbian comes with M8.
+# libraries and their tests as a Symbian program; the game there is tools/symbian/player, without src/platform and src/app.
 if(DEFINED SYMBIAN_TARGET_ARCH)
   set(REBORN_SYMBIAN ON)
   enable_language(ASM) # the startup code of symbian-platform's executables

@@ -37,7 +37,7 @@ app          command line, modes, main loop, F12, settings
  ├ sim       world, objects, flight model, AI, weapons, avionics, mission, tracks
  ├ data      game folder, libraries, file structs and their converters
  └ core      types, x86 integer arithmetic, fixed-point and pose math, random numbers
-platform     window, GL context, input, time, files, sound output          (sdl │ symbian)
+platform     window, GL context, input, time, files, sound output          (sdl)
 ```
 
 A library depends only on those below it. `platform` knows nothing of the game; `app` ties everything together.
@@ -59,7 +59,7 @@ A library depends only on those below it. `platform` knows nothing of the game; 
 | `render/map` | the whole map's ground and its objects from above, for the editor (`render-map.md`) | `scene`, `render/gl`, `render/modern` (the objects' shapes) |
 | `render/model` | one object's model to look at, for the encyclopedia (`encyclopedia.md`) | `scene`, `render/gl`, `render/modern` (its models) |
 | `render/gl` | a thin OpenGL / OpenGL ES layer: loader, shaders, textures, the platforms' differences | `core`, `platform` |
-| `platform` | window, GL context, input events, time, files and paths, sound output, the app's life cycle on phones. Backends: `sdl` (SDL3: Windows, macOS, Linux, iOS, Android), `none` (the builds without the app), `symbian` (native, **planned**) | - |
+| `platform` | window, GL context, input events, time, files and paths, sound output, the app's life cycle on phones. Backends: `sdl` (SDL3: Windows, macOS, Linux, iOS, Android), `none` (the builds without the app; Symbian's player has its own system code, "The game on Symbian") | - |
 | `ui` | the menu's and the editor's own elements (`ui.md`): buttons, lists, fields for the mouse, fingers, keys and a gamepad, their letters; they give shapes and know no GL | `core` |
 | `menu` | the start menu (`menu.md`): its pages, the settings' and the encyclopedia's among them, the list of missions and recordings; portable, without a window, knows no editor | `core`, `data`, `ui` |
 | `editor` | the mission editor (`mission-editor.md`): the document, its history and commands, the checks, the map's camera, the page; no window, no GL, no simulation (the ground's heights are given to it) | `core`, `data`, `ui` |
@@ -466,7 +466,7 @@ x64):
   the 3D world 24 to 42 ms on average on the E7 (slowest 36 to 128 ms), 12 to 21 ms on the 808 (slowest 19 to
   40 ms); the cockpit view's overlay 10 to 27 ms more on the E7, 6 to 15 ms on the 808, outside about 1 ms. With the
   simulation's step (its worst a sixth of its quarter), the 808 draws the original's 16 pictures a second in classic
-  flat with room; the E7 about one picture per step on average, not at its slowest, before any presentation (M8).
+  flat with room; the E7 about one picture per step on average, not at its slowest, before any presentation.
 
 #### Debugging from the console (M0 step 6)
 
@@ -571,6 +571,20 @@ breakpoints, from the console; Carbide is not needed.
   the arithmetic); not the phones' budgets or timing, and not debugging through CODA (it has its own GDB stub, not
   tried). A run takes 5 to 15 s.
 
+### The game on Symbian
+
+The player (`tools/symbian/player/`, `player.md`) is the game on Symbian, not a step towards one: the same `core`, `data`,
+`sim`, `scene`, `audio`, `menu`, `ui` and renderers as everywhere, with its own system part in place of `platform` and
+`app`. There is no backend `src/platform/symbian` and none is to come:
+
+- `app` and a backend of `Platform.h` need the C++ library's strings, containers and files. Compiler A has only a
+  freestanding one, so this would end compiler A, and with it a build and a debugger on Windows itself.
+- On the phone the simulation goes on while the chip draws: two threads (`player.md` "How it runs"). `app`'s flight in a
+  window is one loop in one thread; the phones would lose their pace by it, or it would be bent for them.
+- Each way adds code that has to be kept, and gives the player nothing they do not have.
+
+What the phones' version leaves out: the mission editor, the network game and sharing, a gamepad, typing on the screen.
+
 ## The language and the rules of the code
 
 - **C++20** everywhere (decided 2026-12-18 by M0, `decisions.md`): MSVC (Visual Studio 2022 or later), GCC, Apple Clang, the NDK's Clang,
@@ -630,7 +644,7 @@ breakpoints, from the console; Carbide is not needed.
   | `E:\Data\Su27FlankerReborn\Test\` | development only, never needed by a player: the headless program's flights, scripted controls, traces (`Traces\`) and log (`build.md` "Building for Symbian") |
 
   The headless program on Symbian takes `Game\` when its command line names no game folder, the player too
-  (`player.md`); the game for Symbian (M8, **planned**) will take the same folders.
+  (`player.md`).
 
 ## The folders
 
@@ -639,7 +653,7 @@ CMakeLists.txt, CMakePresets.json, .clang-format
 cmake/              the libraries' rules, the check of the includes (build.md)
 src/core  src/data  src/sim  src/scene  src/audio  src/net
 src/render/gl  src/render/classic  src/render/modern  src/render/touch  src/render/ui  src/render/map  src/render/model
-src/platform/sdl  src/platform/none        (planned: src/platform/symbian)
+src/platform/sdl  src/platform/none
 src/ui  src/menu  src/editor  src/app
 tests/unit  tests/gl  tests/app  tests/net  tests/joystick  tests/symbian  tests/tools
 tests/tracks  tests/frames  tests/modern  tests/smooth     the reference flights' arguments and limits (verification.md)
