@@ -180,6 +180,7 @@ None.
 | 2026-12-31 | **Symbian's budgets are no gate** (Marek, at the audit's question about the E7's 26 ms step against the 15.6 ms budget): Symbian is a hobby here; what its phones measure is written down and holds nothing up. |
 | 2026-12-31 | **0.6.1 with the audit's fixes** (Marek, after a second reading of the changes by another agent found nothing that must be fixed: "Ak bude vsetko ok, mergni a pushni. Potom novy release na github"): for Windows (Intel and AMD, ARM), the Mac and Linux. |
 | 2026-12-31 | **0.6.2 with the joystick's first reading** (Marek, who found the throttle at half its way at a mission's start with the lever at idle: "sprav novy release s tymto fixom"): for Windows (Intel and AMD, ARM), the Mac and Linux. |
+| 2027-01-01 | **The roadmap cut** (Marek): left are the editor's box, its question before a recording is lost and its larger steps of a value, Android in `tools/check.sh`, the HUD's lines on Symbian, the free look with OpenTrack, the glints, the sun's bloom and real shadows only if he asks, the Visual Studio solutions for Android and Symbian and the rest of Symbian. All else is out of the plan: the lists of what to try by hand and to measure, the other extras (E5, E13, E15, E17's rest), the campaigns, the help, the network beyond home, the tilting, and the simulation's finer steps (M6h; `--rates` stays for measurements). |
 
 ## Waiting for Marek
 

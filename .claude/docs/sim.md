@@ -397,7 +397,7 @@ AI, the older modes' move, the player's 1/16 s step, the clock) and the player's
 test runs on them. `--rates <player>+<world>` (`FlightSetup::rates`, `readRates`; `app.md` "The command line") gives
 `128+128` (`{128, 1}`: a world step at each 128 Hz move) or `256+256` (`{256, 1}`): a deliberate deviation for
 measurements (M5 step 8, Marek's candidates for the modern mode), off by default, recorded in the trace's head
-(`rates`, `trace.md`); a real option is put off (Marek, 2026-12-26: `roadmap-plan.md` "Later", M6h). What follows the
+(`rates`, `trace.md`); a real option is not planned (Marek, 2027-01-01, `decisions.md`). What follows the
 rates already: the frame clock's time
 into steps and sub-steps and the split, the snapshot's step length and through it the modern picture's smooth motion.
 What does not, so another rate is not the original's flight (measured 2026-12-20 on `T_FREEF.MIS`: at `128+128` the
