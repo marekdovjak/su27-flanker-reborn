@@ -1,0 +1,1531 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="src">
+      <UniqueIdentifier>{84FC43E6-6F13-5605-813B-814F8DB4DD62}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\app">
+      <UniqueIdentifier>{FEF6CD45-A546-5A91-BD53-57571EB762A6}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\audio">
+      <UniqueIdentifier>{B78B55CD-4FB4-5360-83E8-0F60464342E5}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\core">
+      <UniqueIdentifier>{A5677A39-55C7-5998-8124-8FABBC8A4F37}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\data">
+      <UniqueIdentifier>{C3AB3739-C5DF-51CC-9F6A-A58863FF86CF}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\menu">
+      <UniqueIdentifier>{E1DB1C32-CC54-5BB0-8C4C-4C5FFB232952}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\render">
+      <UniqueIdentifier>{CD255697-28C0-54A4-AC20-B26A48BD88F2}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\render\classic">
+      <UniqueIdentifier>{E11AFB19-8585-5DA5-A6A6-18449D1B68C4}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\render\gl">
+      <UniqueIdentifier>{A8B5EC81-176A-50B7-AB19-8CB9B624576C}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\render\modern">
+      <UniqueIdentifier>{3DD34806-8E28-524D-85C0-739439FF6F12}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\render\touch">
+      <UniqueIdentifier>{8C157676-988F-559F-BDE4-6FAC6424ECC2}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\render\ui">
+      <UniqueIdentifier>{E905EF42-2238-5C0F-B330-21FA095C92D6}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\scene">
+      <UniqueIdentifier>{CDBB189F-8D91-5BA8-B59D-EFDF89D1064C}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\sim">
+      <UniqueIdentifier>{C3DBD3B5-A99D-5179-8CAD-8598C04A1986}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\ui">
+      <UniqueIdentifier>{1D0828C5-B019-5EAB-ACFD-C756A15679A3}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="tests">
+      <UniqueIdentifier>{E7082E33-30E8-5A74-B3C8-6E08785DF3C9}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="tests\symbian">
+      <UniqueIdentifier>{974B971F-331D-5639-902D-3B288E52B028}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="tools">
+      <UniqueIdentifier>{34CE1126-FF39-5686-9714-FCD8ABED810C}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="tools\symbian">
+      <UniqueIdentifier>{8CCBA9C1-C820-5192-919F-E6CEB15D56AF}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="tools\symbian\coda">
+      <UniqueIdentifier>{41952902-86F5-5D22-9008-306D9C5B8653}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="tools\symbian\player">
+      <UniqueIdentifier>{13B635B0-7123-50FA-95D9-BF32EFBEDA94}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="tools\symbian\shared">
+      <UniqueIdentifier>{1CD2CB05-F377-50BE-BD51-164487141950}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="tools\vs">
+      <UniqueIdentifier>{532B9C4F-AC91-50D2-B355-1E9D611A35F2}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="..\..\src\app\VirtualJoystick.cpp">
+      <Filter>src\app</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\app\VirtualJoystick.h">
+      <Filter>src\app</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\audio\FlightSound.cpp">
+      <Filter>src\audio</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\audio\FlightSound.h">
+      <Filter>src\audio</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\audio\ModernSound.cpp">
+      <Filter>src\audio</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\audio\ModernSound.h">
+      <Filter>src\audio</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\audio\OriginalSound.cpp">
+      <Filter>src\audio</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\audio\OriginalSound.h">
+      <Filter>src\audio</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\audio\SampleRoutines.cpp">
+      <Filter>src\audio</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\audio\SampleRoutines.h">
+      <Filter>src\audio</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\audio\SoundBank.cpp">
+      <Filter>src\audio</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\audio\SoundBank.h">
+      <Filter>src\audio</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\audio\SoundOutput.h">
+      <Filter>src\audio</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\audio\SoundRecording.cpp">
+      <Filter>src\audio</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\audio\SoundRecording.h">
+      <Filter>src\audio</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\core\Bytes.h">
+      <Filter>src\core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\core\FixedMath.h">
+      <Filter>src\core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\core\Pose.h">
+      <Filter>src\core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\core\Random.h">
+      <Filter>src\core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\core\Types.h">
+      <Filter>src\core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\core\X86.h">
+      <Filter>src\core</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\Controls.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\Controls.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\Corrections.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\Corrections.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\data\Crc16.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\Debriefing.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\Debriefing.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\DebriefingSummary.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\DebriefingSummary.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\EditorTables.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\EditorTables.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\FileLookup.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\FileLookup.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\data\FlightNotes.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\Font.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\Font.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\Frame.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\Frame.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\FrameCompare.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\FrameCompare.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\FrameManifest.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\FrameManifest.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\FrameTimes.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\FrameTimes.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\FsimTables.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\FsimTables.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\GameFiles.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\GameFiles.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\GameText.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\GameText.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\GroundUnitTypes.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\GroundUnitTypes.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\HudLayout.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\HudLayout.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\InstrumentTables.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\InstrumentTables.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\JoystickCalibration.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\JoystickCalibration.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\Library.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\Library.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\Map.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\Map.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\MapTables.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\MapTables.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\MirrorFile.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\MirrorFile.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\Mission.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\Mission.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\MissionSummary.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\MissionSummary.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\MissionWriter.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\MissionWriter.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\Model.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\Model.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\ObjectKinds.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\ObjectKinds.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\OverlayTables.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\OverlayTables.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\Palette.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\Palette.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\Pcx.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\Pcx.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\PeImage.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\PeImage.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\Picture.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\Picture.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\PictureTables.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\PictureTables.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\Png.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\Png.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\ProgramSettings.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\ProgramSettings.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\Settings.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\Settings.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\Sha256.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\Sha256.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\SharedFile.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\SharedFile.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\SimTables.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\SimTables.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\Sound.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\Sound.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\Symbol.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\Symbol.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\TechTexts.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\TechTexts.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\TimeOfDay.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\TimeOfDay.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\Trace.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\Trace.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\TraceCompare.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\TraceCompare.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\TraceKeys.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\TraceKeys.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\TrackSteps.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\TrackSteps.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\TrackWriter.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\TrackWriter.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\ViewTables.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\ViewTables.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\WeaponTables.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\WeaponTables.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\menu\ControlsPage.cpp">
+      <Filter>src\menu</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\menu\ControlsPage.h">
+      <Filter>src\menu</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\menu\DebriefingPage.cpp">
+      <Filter>src\menu</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\menu\DebriefingPage.h">
+      <Filter>src\menu</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\menu\Encyclopedia.cpp">
+      <Filter>src\menu</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\menu\Encyclopedia.h">
+      <Filter>src\menu</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\menu\EncyclopediaPage.cpp">
+      <Filter>src\menu</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\menu\EncyclopediaPage.h">
+      <Filter>src\menu</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\menu\Menu.cpp">
+      <Filter>src\menu</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\menu\Menu.h">
+      <Filter>src\menu</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\menu\MissionList.cpp">
+      <Filter>src\menu</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\menu\MissionList.h">
+      <Filter>src\menu</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\menu\SettingsPages.cpp">
+      <Filter>src\menu</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\menu\SettingsPages.h">
+      <Filter>src\menu</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\menu\SharePage.cpp">
+      <Filter>src\menu</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\menu\SharePage.h">
+      <Filter>src\menu</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\menu\Words.h">
+      <Filter>src\menu</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\classic\Camera.cpp">
+      <Filter>src\render\classic</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\classic\Camera.h">
+      <Filter>src\render\classic</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\classic\Clipper.cpp">
+      <Filter>src\render\classic</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\classic\Clipper.h">
+      <Filter>src\render\classic</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\classic\ConvexTiles.cpp">
+      <Filter>src\render\classic</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\classic\ConvexTiles.h">
+      <Filter>src\render\classic</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\classic\DrawList.cpp">
+      <Filter>src\render\classic</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\classic\DrawList.h">
+      <Filter>src\render\classic</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\classic\FlightPictures.cpp">
+      <Filter>src\render\classic</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\classic\FlightPictures.h">
+      <Filter>src\render\classic</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\render\classic\FramePresenter.h">
+      <Filter>src\render\classic</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\classic\OverlayDraw.cpp">
+      <Filter>src\render\classic</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\classic\OverlayDraw.h">
+      <Filter>src\render\classic</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\classic\PicturePlace.cpp">
+      <Filter>src\render\classic</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\classic\PicturePlace.h">
+      <Filter>src\render\classic</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\render\classic\PictureScaler.h">
+      <Filter>src\render\classic</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\classic\Primitives.cpp">
+      <Filter>src\render\classic</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\classic\Primitives.h">
+      <Filter>src\render\classic</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\classic\Rasteriser.cpp">
+      <Filter>src\render\classic</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\classic\Rasteriser.h">
+      <Filter>src\render\classic</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\classic\RasteriserBlit.cpp">
+      <Filter>src\render\classic</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\render\classic\RasteriserFill.cpp">
+      <Filter>src\render\classic</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\classic\RasteriserMath.h">
+      <Filter>src\render\classic</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\classic\ScreenPicture.cpp">
+      <Filter>src\render\classic</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\classic\ScreenPicture.h">
+      <Filter>src\render\classic</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\classic\Shading.cpp">
+      <Filter>src\render\classic</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\classic\Shading.h">
+      <Filter>src\render\classic</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\classic\SmallOverlay.cpp">
+      <Filter>src\render\classic</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\classic\SmallOverlay.h">
+      <Filter>src\render\classic</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\classic\SmoothPicture.cpp">
+      <Filter>src\render\classic</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\classic\SmoothPicture.h">
+      <Filter>src\render\classic</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\render\classic\SmoothRenderer.h">
+      <Filter>src\render\classic</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\classic\SpanCopy.cpp">
+      <Filter>src\render\classic</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\classic\SpanCopy.h">
+      <Filter>src\render\classic</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\classic\WorldDraw.cpp">
+      <Filter>src\render\classic</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\classic\WorldDraw.h">
+      <Filter>src\render\classic</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\classic\WorldObjects.cpp">
+      <Filter>src\render\classic</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\render\classic\WorldSmoke.cpp">
+      <Filter>src\render\classic</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\render\classic\WorldTrails.cpp">
+      <Filter>src\render\classic</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\render\gl\Gl.cpp">
+      <Filter>src\render\gl</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\gl\Gl.h">
+      <Filter>src\render\gl</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\gl\MeshParts.cpp">
+      <Filter>src\render\gl</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\gl\MeshParts.h">
+      <Filter>src\render\gl</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\modern\CloudLook.cpp">
+      <Filter>src\render\modern</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\modern\CloudLook.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\modern\FlameLook.cpp">
+      <Filter>src\render\modern</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\modern\FlameLook.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\modern\GatheredObjects.cpp">
+      <Filter>src\render\modern</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\modern\GatheredObjects.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\modern\GroundCells.cpp">
+      <Filter>src\render\modern</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\modern\GroundCells.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\modern\HillRelief.cpp">
+      <Filter>src\render\modern</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\modern\HillRelief.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\render\modern\LampGlow.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\modern\ModelMeshes.cpp">
+      <Filter>src\render\modern</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\modern\ModelMeshes.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\modern\ModernCamera.cpp">
+      <Filter>src\render\modern</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\modern\ModernCamera.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\modern\ModernGround.cpp">
+      <Filter>src\render\modern</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\modern\ModernGround.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\modern\ModernObjects.cpp">
+      <Filter>src\render\modern</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\modern\ModernObjects.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\modern\ModernOverlay.cpp">
+      <Filter>src\render\modern</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\modern\ModernOverlay.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\modern\ModernRenderer.cpp">
+      <Filter>src\render\modern</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\modern\ModernRenderer.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\modern\ObjectPainter.cpp">
+      <Filter>src\render\modern</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\modern\ObjectPainter.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\modern\OverlayLayout.cpp">
+      <Filter>src\render\modern</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\modern\OverlayLayout.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\modern\PackedCorners.cpp">
+      <Filter>src\render\modern</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\modern\PackedCorners.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\modern\PictureFade.cpp">
+      <Filter>src\render\modern</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\modern\PictureFade.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\modern\PictureTiles.cpp">
+      <Filter>src\render\modern</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\modern\PictureTiles.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\modern\SeaLook.cpp">
+      <Filter>src\render\modern</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\modern\SeaLook.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\modern\ShadowGround.cpp">
+      <Filter>src\render\modern</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\modern\ShadowGround.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\modern\SkyBackdrop.cpp">
+      <Filter>src\render\modern</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\modern\SkyBackdrop.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\modern\SmokeLook.cpp">
+      <Filter>src\render\modern</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\modern\SmokeLook.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\modern\SmokePainter.cpp">
+      <Filter>src\render\modern</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\modern\SmokePainter.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\modern\SmoothMotion.cpp">
+      <Filter>src\render\modern</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\modern\SmoothMotion.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\modern\Stars.cpp">
+      <Filter>src\render\modern</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\modern\Stars.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\render\modern\TileNoise.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\touch\TouchPainter.cpp">
+      <Filter>src\render\touch</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\touch\TouchPainter.h">
+      <Filter>src\render\touch</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\ui\UiPainter.cpp">
+      <Filter>src\render\ui</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\ui\UiPainter.h">
+      <Filter>src\render\ui</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\ChaseView.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\scene\CockpitSides.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\scene\CockpitSides.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\FlightViews.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\scene\FlightViews.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\FrameSnapshot.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\scene\FrameSnapshot.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\GamepadControls.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\scene\GamepadControls.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\GlyphTrace.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\scene\GlyphTrace.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\GroundMeshes.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\scene\GroundMeshes.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\Hud.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\scene\Hud.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\scene\HudDraw.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\scene\HudInputs.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\HudModes.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\scene\InstrumentInputs.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\Instruments.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\scene\Instruments.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\LateFlight.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\scene\LateFlight.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\MapView.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\scene\MenuScene.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\scene\MenuScene.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\Mirrors.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\scene\Mirrors.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\ModelColours.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\scene\ModelColours.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\ModelParts.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\scene\ModelParts.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\Notice.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\scene\Notice.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\ObjectModels.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\scene\ObjectModels.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\OutsideLook.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\scene\OutsideLook.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\Overlay.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\scene\Overlay.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\Overlay2D.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\scene\Overlay2D.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\OverlayData.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\scene\OverlayData.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\Padlock.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\scene\PictureLooks.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\scene\PictureLooks.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\PoseSmoothing.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\scene\PoseSmoothing.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\RadarScreen.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\scene\RadarScreen.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\scene\RadarScreenInputs.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\Scene.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\scene\Scene.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\ScreenPalette.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\scene\ScreenPalette.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\TerrainBlocks.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\scene\TerrainBlocks.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\TextFormat.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\scene\TextFormat.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\TouchControls.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\scene\TouchControls.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\TouchLayout.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\scene\TouchLettering.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\scene\TouchLettering.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\TouchPicture.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\scene\TouchShapes.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\TowerView.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\scene\Views.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\scene\Views.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\VirtualStick.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\scene\VirtualStick.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\AiAircraft.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\AiAircraft.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\AiAttack.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\sim\AiCombat.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\sim\AiDefence.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\sim\AiFlight.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\sim\AiMessages.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\sim\AiModes.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\sim\AiPursuit.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\sim\AiWeapons.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\sim\Aircraft.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\Aircraft.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\Airfields.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\Airfields.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\Atmosphere.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\Atmosphere.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\BombFall.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\BombFall.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\Collision.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\Collision.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\Controls.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\Controls.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\DebriefingLog.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\DebriefingLog.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\DropBody.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\DropBody.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\Effect.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\Effect.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\EjectionSeat.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\EjectionSeat.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\Engines.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\Engines.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\Events.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\Events.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\FireControl.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\FireControl.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\FireControlAim.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\sim\FireControlRadar.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\sim\FlightGroup.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\FlightGroup.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\FrameClock.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\FrameClock.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\GameData.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\GameData.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\Ground.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\Ground.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\GroundObjects.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\GroundObjects.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\GroundRay.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\GroundRay.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\GroundUnitSteps.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\sim\GuidedBody.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\GuidedBody.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\GunLead.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\GunLead.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\HeadlessFlight.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\HeadlessFlight.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\Hits.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\Hits.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\Input.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\Input.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\Joystick.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\Joystick.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\Keys.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\Keys.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\MapCells.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\MapCells.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\MovingObject.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\MovingObject.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\Navigation.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\Navigation.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\sim\NetworkGame.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\sim\ObjectHold.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\ObjectList.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\ObjectList.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\PlayerAircraft.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\PlayerAircraft.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\PlayerCommand.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\sim\PlayerMessages.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\sim\PlayerRegimes.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\sim\PlayerStep.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\sim\RadarScreenContacts.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\RadarScreenContacts.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\Radio.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\Radio.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\sim\Rates.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\RemoteAircraft.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\RemoteAircraft.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\SeekerPick.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\SeekerPick.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\Sensors.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\Sensors.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\Shell.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\Shell.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\SideContacts.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\SideContacts.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\sim\SimObject.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\SmokePlume.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\SmokePlume.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\sim\SoundRequests.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\Stations.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\Stations.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\TerrainAhead.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\TerrainAhead.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\TimeOfDay.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\TimeOfDay.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\TraceRecorder.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\TraceRecorder.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\TrackPlayer.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\TrackPlayer.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\Trail.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\Trail.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\UnitChannel.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\UnitFire.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\UnitMount.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\sim\Weapon.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\Weapon.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\WeaponStore.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\WeaponStore.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\World.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\World.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\ui\Canvas.cpp">
+      <Filter>src\ui</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\ui\Canvas.h">
+      <Filter>src\ui</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\ui\Font.cpp">
+      <Filter>src\ui</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\ui\Font.h">
+      <Filter>src\ui</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\ui\GlyphAtlas.cpp">
+      <Filter>src\ui</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\ui\GlyphAtlas.h">
+      <Filter>src\ui</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\ui\TextArea.cpp">
+      <Filter>src\ui</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\ui\TextArea.h">
+      <Filter>src\ui</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\ui\Ui.cpp">
+      <Filter>src\ui</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\ui\Ui.h">
+      <Filter>src\ui</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\tools\symbian\player\GlFunctions.cpp">
+      <Filter>tools\symbian\player</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\tools\symbian\player\GlFunctions.h">
+      <Filter>tools\symbian\player</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\tools\symbian\player\HandScript.cpp">
+      <Filter>tools\symbian\player</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\tools\symbian\player\HandScript.h">
+      <Filter>tools\symbian\player</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\tools\symbian\player\LiveScene.cpp">
+      <Filter>tools\symbian\player</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\tools\symbian\player\LiveScene.h">
+      <Filter>tools\symbian\player</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\tools\symbian\player\ModelBook.cpp">
+      <Filter>tools\symbian\player</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\tools\symbian\player\ModelBook.h">
+      <Filter>tools\symbian\player</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\tools\symbian\player\ModernFlight.cpp">
+      <Filter>tools\symbian\player</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\tools\symbian\player\ModernFlight.h">
+      <Filter>tools\symbian\player</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\tools\symbian\player\PagePainter.cpp">
+      <Filter>tools\symbian\player</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\tools\symbian\player\PlayerBridge.h">
+      <Filter>tools\symbian\player</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\tools\symbian\player\PlayerControls.cpp">
+      <Filter>tools\symbian\player</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\tools\symbian\player\PlayerControls.h">
+      <Filter>tools\symbian\player</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\tools\symbian\player\PlayerFlight.h">
+      <Filter>tools\symbian\player</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\tools\symbian\player\PlayerKeys.cpp">
+      <Filter>tools\symbian\player</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\tools\symbian\player\PlayerKeys.h">
+      <Filter>tools\symbian\player</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\tools\symbian\player\PlayerMenu.cpp">
+      <Filter>tools\symbian\player</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tools\symbian\player\PlayerRun.cpp">
+      <Filter>tools\symbian\player</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tools\symbian\player\PlayerSound.cpp">
+      <Filter>tools\symbian\player</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\tools\symbian\player\PlayerSound.h">
+      <Filter>tools\symbian\player</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\tools\symbian\player\PlayerSymbian.cpp">
+      <Filter>tools\symbian\player</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tools\symbian\player\ScreenGl.cpp">
+      <Filter>tools\symbian\player</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\tools\symbian\player\ScreenGl.h">
+      <Filter>tools\symbian\player</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\tools\symbian\player\SoundSpeaker.cpp">
+      <Filter>tools\symbian\player</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\tools\symbian\player\SoundSpeaker.h">
+      <Filter>tools\symbian\player</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\tools\symbian\player\SoundStream.cpp">
+      <Filter>tools\symbian\player</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\tools\symbian\player\SoundStream.h">
+      <Filter>tools\symbian\player</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\tools\symbian\player\TouchLayer.cpp">
+      <Filter>tools\symbian\player</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\tools\symbian\player\TouchLayer.h">
+      <Filter>tools\symbian\player</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\tools\symbian\shared\AppWindow.cpp">
+      <Filter>tools\symbian\shared</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\tools\symbian\shared\AppWindow.h">
+      <Filter>tools\symbian\shared</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\tools\symbian\shared\Bridge.h">
+      <Filter>tools\symbian\shared</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\tools\symbian\shared\FlightIo.cpp">
+      <Filter>tools\symbian\shared</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\tools\symbian\shared\FlightIo.h">
+      <Filter>tools\symbian\shared</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\tools\symbian\shared\SymbianIo.cpp">
+      <Filter>tools\symbian\shared</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\tools\symbian\shared\SymbianIo.h">
+      <Filter>tools\symbian\shared</Filter>
+    </ClInclude>
+    <None Include="..\..\tests\symbian\build-gcc14.cmd">
+      <Filter>tests\symbian</Filter>
+    </None>
+    <None Include="..\..\tools\symbian\coda\coda.py">
+      <Filter>tools\symbian\coda</Filter>
+    </None>
+    <None Include="..\..\tools\symbian\coda\symbols.py">
+      <Filter>tools\symbian\coda</Filter>
+    </None>
+    <None Include="..\..\tools\symbian\coda\usb_bridge.py">
+      <Filter>tools\symbian\coda</Filter>
+    </None>
+    <None Include="..\..\tools\symbian\compile-changed.py">
+      <Filter>tools\symbian</Filter>
+    </None>
+    <None Include="..\..\tools\symbian\player\run-away.sh">
+      <Filter>tools\symbian\player</Filter>
+    </None>
+    <None Include="..\..\tools\symbian\player\run-flight.sh">
+      <Filter>tools\symbian\player</Filter>
+    </None>
+    <None Include="..\..\tools\symbian\player\run-menu.sh">
+      <Filter>tools\symbian\player</Filter>
+    </None>
+    <None Include="..\..\tools\symbian\player\run-player.sh">
+      <Filter>tools\symbian\player</Filter>
+    </None>
+    <None Include="..\..\tools\vs\run-symbian.ps1">
+      <Filter>tools\vs</Filter>
+    </None>
+  </ItemGroup>
+</Project>
